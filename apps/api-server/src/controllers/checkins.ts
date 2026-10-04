@@ -223,7 +223,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       where: { id: { in: userIds } },
       select: { id: true, fullName: true, username: true, departmentId: true, teamId: true }
     });
-    const userMap = new Map(users.map(u => [u.id, u]));
+    const userMap = new Map<string, any>(users.map(u => [u.id, u]));
 
     const validCheckins = checkins.filter(chk => {
       const chkTime = new Date(chk.deviceTime).getTime();

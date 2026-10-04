@@ -39,7 +39,7 @@ export class SocketService {
         }
       });
 
-      assignments.forEach(assignment => {
+      assignments.forEach((assignment: any) => {
         if (assignment.departmentId) {
           rooms.push(`${orgPrefix}:department:${assignment.departmentId}`);
         }

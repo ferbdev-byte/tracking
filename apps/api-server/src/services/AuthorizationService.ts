@@ -62,8 +62,8 @@ export class AuthorizationService {
         }
       });
 
-      const departmentIds = assignments.map(a => a.departmentId).filter(Boolean) as string[];
-      const teamIds = assignments.map(a => a.teamId).filter(Boolean) as string[];
+      const departmentIds = assignments.map((a: any) => a.departmentId).filter(Boolean) as string[];
+      const teamIds = assignments.map((a: any) => a.teamId).filter(Boolean) as string[];
 
       const ownerField = this.resourceMappings[resource];
       if (!ownerField) {
