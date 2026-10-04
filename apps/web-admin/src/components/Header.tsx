@@ -1,8 +1,59 @@
-import { Bell, Search, User, Activity, AlertTriangle, CheckCircle2, Clock, X, WifiOff, CloudLightning } from 'lucide-react';
+'use client';
+
+import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import { changelog, NEW_COUNT, type ChangelogEntry } from '@/data/changelog';
+
+const TYPE_CONFIG: Record<ChangelogEntry['type'], {
+  icon: React.ReactNode;
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  label: string;
+}> = {
+  feature: {
+    icon: <Sparkles size={15} strokeWidth={2.5} />,
+    color: 'text-blue-400',
+    bgColor: 'rgba(59,130,246,0.12)',
+    borderColor: 'rgba(59,130,246,0.3)',
+    label: 'Tính năng mới',
+  },
+  fix: {
+    icon: <Wrench size={15} strokeWidth={2.5} />,
+    color: 'text-emerald-400',
+    bgColor: 'rgba(52,211,153,0.12)',
+    borderColor: 'rgba(52,211,153,0.3)',
+    label: 'Sửa lỗi',
+  },
+  improvement: {
+    icon: <Zap size={15} strokeWidth={2.5} />,
+    color: 'text-amber-400',
+    bgColor: 'rgba(251,191,36,0.12)',
+    borderColor: 'rgba(251,191,36,0.3)',
+    label: 'Cải tiến',
+  },
+  security: {
+    icon: <Shield size={15} strokeWidth={2.5} />,
+    color: 'text-red-400',
+    bgColor: 'rgba(248,113,113,0.12)',
+    borderColor: 'rgba(248,113,113,0.3)',
+    label: 'Bảo mật',
+  },
+};
+
+function timeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+  if (mins < 60) return `${mins} phút trước`;
+  if (hours < 24) return `${hours} giờ trước`;
+  return `${days} ngày trước`;
+}
 
 export default function Header() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [markedRead, setMarkedRead] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -18,6 +69,9 @@ export default function Header() {
   const toggleActivityFeed = () => {
     window.dispatchEvent(new CustomEvent('toggle-activity-feed'));
   };
+
+  const unreadCount = markedRead ? 0 : NEW_COUNT;
+
   return (
     <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 backdrop-blur-md sm:px-6 h-16 shrink-0 flex items-center justify-between">
       {/* Left / Breadcrumb area */}
@@ -40,7 +94,7 @@ export default function Header() {
         </div>
 
         {/* Activity Feed Toggle */}
-        <button 
+        <button
           onClick={toggleActivityFeed}
           className="relative w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-accent)] transition-colors"
           title="Bật/tắt lịch sử hoạt động"
@@ -48,68 +102,88 @@ export default function Header() {
           <Activity size={18} />
         </button>
 
-        {/* Notifications */}
+        {/* Notifications / Changelog */}
         <div className="relative" ref={notifRef}>
-          <button 
+          <button
             onClick={() => setIsNotifOpen(!isNotifOpen)}
             className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
               isNotifOpen ? 'bg-[var(--fp-accent)] text-white' : 'hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
             }`}
+            title="Cập nhật hệ thống"
           >
             <Bell size={18} />
-            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--fp-accent)] ring-2 ring-[var(--fp-bg-base)]"></span>
+            {unreadCount > 0 && (
+              <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--fp-accent)] ring-2 ring-[var(--fp-bg-base)]" />
+            )}
           </button>
 
           {/* Dropdown Panel */}
           {isNotifOpen && (
-            <div className="absolute top-full right-0 mt-3 w-[340px] bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
+            <div className="absolute top-full right-0 mt-3 w-[360px] bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
+              {/* Header */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--fp-border)]">
-                <h3 className="font-bold text-[var(--fp-text-primary)] text-[14px]">Thông báo</h3>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--fp-accent)]/20 text-[var(--fp-accent)]">
-                  2 mới
-                </span>
-              </div>
-              <div className="max-h-[350px] overflow-y-auto">
-                
-                {/* Alert Item 1 */}
-                <div className="flex items-start gap-4 p-4 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-all cursor-pointer group relative">
-                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-orange-500 to-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  <div className="relative mt-1">
-                    <div className="absolute inset-0 bg-gradient-to-br from-orange-500/40 to-red-600/40 blur-md rounded-full group-hover:blur-lg transition-all"></div>
-                    <div className="relative p-2.5 rounded-xl bg-[var(--fp-bg-panel)] border border-orange-500/30 text-orange-400 shrink-0 shadow-lg shadow-orange-500/10">
-                      <WifiOff size={16} strokeWidth={2.5} />
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0 pt-0.5">
-                    <p className="text-[13px] font-bold text-[var(--fp-text-primary)] tracking-wide">Mất tín hiệu kéo dài</p>
-                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-1 leading-relaxed">Lê Văn B (Kỹ thuật) đã mất tín hiệu GPS quá 15 phút.</p>
-                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1.5 flex items-center gap-1.5 font-mono">
-                      <Clock size={11} className="text-[var(--fp-text-muted)]" /> 5 phút trước
-                    </p>
-                  </div>
+                <div>
+                  <h3 className="font-bold text-[var(--fp-text-primary)] text-[14px]">Cập nhật hệ thống</h3>
+                  <p className="text-[11px] text-[var(--fp-text-muted)] mt-0.5">Lịch sử các phiên bản mới nhất</p>
                 </div>
-
-                {/* Alert Item 2 */}
-                <div className="flex items-start gap-4 p-4 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-all cursor-pointer group relative">
-                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-emerald-400 to-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                  <div className="relative mt-1">
-                    <div className="absolute inset-0 bg-gradient-to-br from-emerald-400/40 to-teal-500/40 blur-md rounded-full group-hover:blur-lg transition-all"></div>
-                    <div className="relative p-2.5 rounded-xl bg-[var(--fp-bg-panel)] border border-emerald-400/30 text-emerald-400 shrink-0 shadow-lg shadow-emerald-500/10">
-                      <CloudLightning size={16} strokeWidth={2.5} />
-                    </div>
-                  </div>
-                  <div className="flex-1 min-w-0 pt-0.5">
-                    <p className="text-[13px] font-bold text-[var(--fp-text-primary)] tracking-wide">Đồng bộ hoàn tất</p>
-                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-1 leading-relaxed">Tất cả dữ liệu ngoại tuyến đã được đồng bộ lên máy chủ an toàn.</p>
-                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1.5 flex items-center gap-1.5 font-mono">
-                      <Clock size={11} className="text-[var(--fp-text-muted)]" /> 12 phút trước
-                    </p>
-                  </div>
-                </div>
-
+                {unreadCount > 0 && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--fp-accent)]/20 text-[var(--fp-accent)]">
+                    {unreadCount} mới
+                  </span>
+                )}
               </div>
+
+              {/* Changelog entries */}
+              <div className="max-h-[380px] overflow-y-auto">
+                {changelog.map((entry, idx) => {
+                  const cfg = TYPE_CONFIG[entry.type];
+                  const isNew = !markedRead && idx < NEW_COUNT;
+                  return (
+                    <div
+                      key={entry.version}
+                      className="flex items-start gap-3 px-4 py-3.5 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-all relative"
+                    >
+                      {/* New indicator */}
+                      {isNew && (
+                        <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-[var(--fp-accent)]" />
+                      )}
+
+                      {/* Icon */}
+                      <div
+                        className={`mt-0.5 p-2 rounded-lg shrink-0 ${cfg.color}`}
+                        style={{ background: cfg.bgColor, border: `1px solid ${cfg.borderColor}` }}
+                      >
+                        {cfg.icon}
+                      </div>
+
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[13px] font-bold text-[var(--fp-text-primary)] truncate">{entry.title}</p>
+                          <span
+                            className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded ${cfg.color}`}
+                            style={{ background: cfg.bgColor }}
+                          >
+                            v{entry.version}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[var(--fp-text-secondary)] mt-0.5 leading-relaxed">{entry.description}</p>
+                        <p className="text-[11px] text-[var(--fp-text-muted)] mt-1.5 flex items-center gap-1.5 font-mono">
+                          <Clock size={11} />
+                          {timeAgo(entry.date)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Footer */}
               <div className="p-3 bg-[var(--fp-bg-base)]/80 backdrop-blur-md border-t border-[var(--fp-border)] text-center">
-                <button className="text-[12px] font-bold text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] transition-colors uppercase tracking-widest">
+                <button
+                  onClick={() => setMarkedRead(true)}
+                  className="text-[12px] font-bold text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] transition-colors uppercase tracking-widest"
+                >
                   Đánh dấu đã đọc tất cả
                 </button>
               </div>
