@@ -1,0 +1,165 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { BlurView } from 'expo-blur';
+import { connectSocket } from '../services/SocketClient';
+import { restoreActiveShiftRuntime } from '../services/ShiftRestore';
+import { theme } from '../theme';
+
+// Screens
+import LoginScreen from '../screens/LoginScreen';
+import HomeScreen from '../screens/HomeScreen';
+import TrackingScreen from '../screens/TrackingScreen';
+import ProfileScreen from '../screens/ProfileScreen';
+import ManagerDashboardScreen from '../screens/ManagerDashboardScreen';
+import CheckinHistoryScreen from '../screens/CheckinHistoryScreen';
+import TasksScreen from '../screens/TasksScreen';
+import TaskDetailScreen from '../screens/TaskDetailScreen';
+import AnimatedButton from '../components/AnimatedButton';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+function CustomTabBar({ state, descriptors, navigation }: any) {
+  return (
+    <View style={styles.tabBarWrapper}>
+      <BlurView intensity={40} tint="dark" style={styles.tabBarInner}>
+        {state.routes.map((route: any, index: number) => {
+          const { options } = descriptors[route.key];
+          const isFocused = state.index === index;
+
+          const onPress = () => {
+            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+            if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          };
+
+          let Icon = Home;
+          if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
+          if (route.name === 'TasksTab') Icon = ClipboardList;
+          if (route.name === 'TrackingTab') Icon = MapPin;
+          if (route.name === 'ProfileTab') Icon = User;
+
+          const color = isFocused ? theme.colors.primary : theme.colors.textSecondary;
+
+          return (
+            <AnimatedButton key={route.key} onPress={onPress} style={styles.tabItem}>
+              <View style={styles.iconContainer}>
+                <Icon color={color} size={24} strokeWidth={isFocused ? 2.5 : 2} />
+                {isFocused && <View style={styles.activeDot} />}
+              </View>
+              <Text style={[styles.tabText, { color, fontWeight: isFocused ? '600' : '500' }]}>
+                {options.title}
+              </Text>
+            </AnimatedButton>
+          );
+        })}
+      </BlurView>
+    </View>
+  );
+}
+
+function TabNavigator() {
+  const [role, setRole] = useState<string>('USER');
+
+  useEffect(() => {
+    const checkRole = async () => {
+      try {
+        const userData = await AsyncStorage.getItem('user');
+        if (userData) {
+          const user = JSON.parse(userData);
+          if (user.role) setRole(user.role.toUpperCase());
+          
+          const status = await AsyncStorage.getItem('attendance_shift_status');
+          if (status === 'ACTIVE' && user.id) {
+            await restoreActiveShiftRuntime(user.id);
+          }
+        }
+      } catch (e) {
+        console.warn('[AppNavigator] restore failed:', e);
+      }
+    };
+    checkRole();
+    connectSocket();
+  }, []);
+
+  const isManagerOrAdmin = role === 'MANAGER' || role === 'ADMIN';
+
+  return (
+    <Tab.Navigator
+      tabBar={(props) => <CustomTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
+      {isManagerOrAdmin ? (
+        <Tab.Screen name="ManagerDashboardTab" component={ManagerDashboardScreen} options={{ title: 'Giám sát' }} />
+      ) : (
+        <Tab.Screen name="HomeTab" component={HomeScreen} options={{ title: 'Tổng quan' }} />
+      )}
+      <Tab.Screen name="TasksTab" component={TasksScreen} options={{ title: 'Nhiệm vụ' }} />
+      <Tab.Screen name="TrackingTab" component={TrackingScreen} options={{ title: 'Hiện trường' }} />
+      <Tab.Screen name="ProfileTab" component={ProfileScreen} options={{ title: 'Hồ sơ' }} />
+    </Tab.Navigator>
+  );
+}
+
+export default function AppNavigator() {
+  return (
+    <Stack.Navigator 
+      initialRouteName="Login"
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: theme.colors.background },
+        animation: 'fade', // Smooth premium transitions
+      }}
+    >
+      <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="MainTabs" component={TabNavigator} />
+      <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
+      <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
+    </Stack.Navigator>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabBarWrapper: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    backgroundColor: 'transparent',
+  },
+  tabBarInner: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    backgroundColor: 'rgba(9, 9, 11, 0.8)', // semi-transparent zinc-950
+  },
+  tabItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  iconContainer: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 32,
+    width: 32,
+  },
+  activeDot: {
+    position: 'absolute',
+    bottom: -6,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.primary,
+  },
+  tabText: {
+    fontSize: 10,
+    marginTop: 6,
+  }
+});

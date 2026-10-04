@@ -1,0 +1,78 @@
+module.exports = ({ config }) => ({
+  ...config,
+  name: "FieldPulse",
+  slug: "mobile",
+  version: "1.0.0",
+  orientation: "portrait",
+  icon: "./assets/icon.png",
+  userInterfaceStyle: "light",
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "com.tracking.mobile",
+    infoPlist: {
+      UIBackgroundModes: [
+        "location",
+        "fetch"
+      ]
+    }
+  },
+  android: {
+    package: "com.tracking.mobile",
+    adaptiveIcon: {
+      backgroundColor: "#E6F4FE",
+      foregroundImage: "./assets/android-icon-foreground.png",
+      backgroundImage: "./assets/android-icon-background.png",
+      monochromeImage: "./assets/android-icon-monochrome.png"
+    },
+    predictiveBackGestureEnabled: false,
+    permissions: [
+      "ACCESS_COARSE_LOCATION",
+      "ACCESS_FINE_LOCATION",
+      "ACCESS_BACKGROUND_LOCATION",
+      "FOREGROUND_SERVICE",
+      "FOREGROUND_SERVICE_LOCATION",
+      "CAMERA",
+      "POST_NOTIFICATIONS",
+      "RECEIVE_BOOT_COMPLETED"
+    ]
+  },
+  web: {
+    favicon: "./assets/favicon.png"
+  },
+  plugins: [
+    [
+      "expo-location",
+      {
+        locationAlwaysAndWhenInUsePermission: "Cho phép ứng dụng sử dụng vị trí của bạn để chấm công và ghi nhận lộ trình di chuyển.",
+        locationAlwaysPermission: "Cho phép ứng dụng sử dụng vị trí nền để ghi nhận lộ trình khi màn hình khóa.",
+        locationWhenInUsePermission: "Cho phép ứng dụng sử dụng vị trí của bạn khi đang mở app.",
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true
+      }
+    ],
+    "expo-sqlite",
+    [
+      "expo-camera",
+      {
+        "cameraPermission": "Cho phép ứng dụng sử dụng Camera để chụp ảnh xác thực khi check-in."
+      }
+    ],
+    [
+      "expo-image-picker",
+      {
+        "photosPermission": "Cho phép ứng dụng truy cập thư viện ảnh."
+      }
+    ]
+  ],
+  updates: {
+    url: "https://u.expo.dev/39e9c5c0-d9c3-470e-ba22-163b31b10ebc"
+  },
+  runtimeVersion: {
+    policy: "appVersion"
+  },
+  extra: {
+    eas: {
+      projectId: "39e9c5c0-d9c3-470e-ba22-163b31b10ebc"
+    }
+  }
+});

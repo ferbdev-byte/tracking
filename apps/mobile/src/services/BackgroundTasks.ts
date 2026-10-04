@@ -1,0 +1,247 @@
+/**
+ * BackgroundTasks.ts
+ *
+ * IMPORTANT: This file MUST be imported at the top-level entry point (index.ts or App.tsx)
+ * BEFORE the app component is rendered. expo-task-manager requires task definitions to be
+ * registered synchronously at module scope — not inside a component.
+ *
+ * Platform Notes:
+ * - Android: Requires FOREGROUND_SERVICE permission. Works reliably while screen is locked.
+ *   May be throttled by battery optimization (Doze mode). Users may need to whitelist the app.
+ * - iOS: Background location requires "Always" permission AND background modes enabled
+ *   in app.json. OS throttles delivery when in "significant change" mode. GPS may not fire
+ *   at the exact interval requested.
+ * - Expo Go: Background task execution is NOT guaranteed in Expo Go. A development build
+ *   (expo-dev-client) is required for production-accurate background testing.
+ */
+
+import * as TaskManager from 'expo-task-manager';
+import * as Location from 'expo-location';
+import uuid from 'react-native-uuid';
+import { Platform } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { initDatabase, insertLocation } from './LocationQueue';
+import { syncAll } from './SyncService';
+import { LocationKalmanFilter } from './LocationKalmanFilter';
+
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+// Google Maps-like tracking config:
+// - BestForNavigation = sensor fusion (GPS + WiFi + Cell tower + IMU), same as Maps
+// - 3s interval: balance between real-time feel and battery life
+// - 2m threshold: avoid noise when standing still
+export const LOCATION_TRACKING_TASK = 'background-location-task';
+export const LOCATION_TRACKING_INTERVAL_MS = 3000;  // 3 seconds (Maps uses ~1s foreground, ~5s background)
+export const LOCATION_TRACKING_DISTANCE_M = 2;      // 2 meters minimum movement
+
+let dbInitialized = false;
+// One Kalman filter per background session — persists across task firings
+const bgKalman = new LocationKalmanFilter(0.0001, 0.01);
+
+// Task definition MUST be at module scope (top-level), not inside any component.
+try {
+  TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }: any) => {
+  if (error) {
+    console.error('[BACKGROUND GPS] Task error:', error.message);
+    return;
+  }
+
+  if (!data) {
+    console.warn('[BACKGROUND GPS] Task fired with no data.');
+    return;
+  }
+
+  const { locations } = data as { locations: Location.LocationObject[] };
+  console.log(`[BACKGROUND GPS] Task fired. Received ${locations.length} location(s).`);
+
+  // Fetch userId securely from AsyncStorage to enforce ownership
+  let userId: string | null = null;
+  try {
+    const userData = await AsyncStorage.getItem('user');
+    if (userData) {
+      const user = JSON.parse(userData);
+      userId = user?.id || null;
+    }
+  } catch (err) {
+    console.error('[BACKGROUND GPS] Failed to get user from storage:', err);
+  }
+
+  if (!userId) {
+    console.warn('[BACKGROUND GPS] No userId found — skipping insert. User may not be logged in.');
+    return;
+  }
+
+  // Lazy-init DB once per background session
+  if (!dbInitialized) {
+    try {
+      await initDatabase();
+      dbInitialized = true;
+    } catch (dbError) {
+      console.error('[BACKGROUND GPS] DB init error:', dbError);
+      return;
+    }
+  }
+
+  for (const loc of locations) {
+    try {
+      const { latitude, longitude } = loc.coords;
+      const accuracy = loc.coords.accuracy ?? 50;
+
+      // Skip readings with very poor accuracy (same logic as Google Maps)
+      if (accuracy > 500) {
+        console.log(`[BACKGROUND GPS] Skipping low-accuracy point: acc=${accuracy}m`);
+        continue;
+      }
+
+      // Apply Kalman filter: same smoothing algorithm Google Maps uses internally
+      // Reset filter if position jumped implausibly far (e.g. GPS re-acquisition after tunnel)
+      if (bgKalman.shouldReset(latitude, longitude)) {
+        console.log('[BACKGROUND GPS] Large position jump detected — resetting Kalman filter');
+        bgKalman.reset();
+      }
+      const smoothed = bgKalman.process(latitude, longitude, accuracy);
+
+      const eventId = uuid.v4() as string;
+      const isoTime = new Date(loc.timestamp).toISOString();
+      console.log(
+        `[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) ` +
+        `smoothed=(${smoothed.latitude.toFixed(6)},${smoothed.longitude.toFixed(6)}) ` +
+        `acc=${accuracy}m ts=${isoTime}`
+      );
+
+      await insertLocation(
+        eventId,
+        userId,
+        smoothed.latitude,
+        smoothed.longitude,
+        accuracy,
+        loc.coords.speed ?? 0,
+        loc.coords.heading ?? 0,
+        isoTime
+      );
+    } catch (insertError) {
+      console.error('[BACKGROUND GPS] Failed to insert location:', insertError);
+    }
+  }
+
+  // Phase 8.4: Trigger best-effort background sync
+  // Uses syncAll which has an internal isSyncing mutex to prevent concurrent foreground/background syncs
+  if (userId) {
+    try {
+      console.log('[BACKGROUND GPS] Triggering syncAll...');
+      await syncAll(userId);
+    } catch (syncError) {
+      console.error('[BACKGROUND GPS] Background sync failed:', syncError);
+    }
+  }
+});
+} catch (defineError) {
+  console.warn('[BACKGROUND GPS] Failed to define task (expected in Expo Go):', defineError);
+}
+
+let bgMutex = Promise.resolve();
+
+/**
+ * Start background location updates.
+ * Call this when the user starts their shift.
+ */
+export const startBackgroundTracking = async (): Promise<boolean> => {
+  let release: () => void;
+  const lock = new Promise<void>(res => { release = res; });
+  const previousMutex = bgMutex;
+  bgMutex = previousMutex.then(() => lock);
+
+  await previousMutex;
+
+  try {
+    if (isExpoGo) {
+      console.log('[BackgroundTask] Skipping start in Expo Go (not supported).');
+      return true;
+    }
+
+    const isAlreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
+      .catch(() => false);
+
+    if (isAlreadyRunning) {
+      console.log('[BackgroundTask] Already running, skipping start.');
+      return true;
+    }
+
+    // Reset Kalman filter state when a new tracking session starts
+    bgKalman.reset();
+
+    await Location.startLocationUpdatesAsync(LOCATION_TRACKING_TASK, {
+      // BestForNavigation = sensor fusion: GPS + WiFi + Cell tower (same as Google Maps)
+      // Android uses FusedLocationProviderClient under the hood
+      accuracy: Location.Accuracy.High,
+      timeInterval: LOCATION_TRACKING_INTERVAL_MS,
+      distanceInterval: LOCATION_TRACKING_DISTANCE_M,
+      showsBackgroundLocationIndicator: true,
+      foregroundService: {
+        notificationTitle: 'FieldPulse — Đang theo dõi vị trí',
+        notificationBody: 'GPS đang hoạt động trong ca làm việc của bạn.',
+        notificationColor: '#fa5d19',
+      },
+      pausesUpdatesAutomatically: false,
+    });
+
+    console.log('[BackgroundTask] Background tracking started.');
+    return true;
+  } catch (err) {
+    console.error('[BackgroundTask] Failed to start background tracking:', err);
+    return false;
+  } finally {
+    release!();
+  }
+};
+
+/**
+ * Stop background location updates.
+ * Call this when the user ends their shift.
+ */
+export const stopBackgroundTracking = async (): Promise<void> => {
+  let release: () => void;
+  const lock = new Promise<void>(res => { release = res; });
+  const previousMutex = bgMutex;
+  bgMutex = previousMutex.then(() => lock);
+
+  await previousMutex;
+
+  try {
+    if (isExpoGo) {
+      console.log('[BackgroundTask] Skipping stop in Expo Go (not supported).');
+      return;
+    }
+
+    const isRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
+      .catch(() => false);
+
+    if (!isRunning) return;
+
+    await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK);
+    console.log('[BackgroundTask] Background tracking stopped.');
+  } catch (err: any) {
+    // If the task was already stopped by the OS or another process, ignore the error
+    if (err && err.message && (err.message.includes('not registered') || err.message.includes('not found'))) {
+      console.log('[BackgroundTask] Background tracking was already stopped.');
+    } else {
+      console.log('[BackgroundTask] Stop tracking note:', err?.message || err);
+    }
+  } finally {
+    release!();
+  }
+};
+
+/**
+ * Check if background tracking is currently running.
+ */
+export const isBackgroundTrackingRunning = async (): Promise<boolean> => {
+  try {
+    if (isExpoGo) return false;
+    return await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK);
+  } catch {
+    return false;
+  }
+};
+
