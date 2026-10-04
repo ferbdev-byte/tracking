@@ -103,9 +103,9 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
       zIndexOffset={1000}
     >
       <Popup>
-        <div className="text-sm text-center">
-          <b className="text-slate-800">Vị trí hiện tại</b><br/>
-          <span className="text-slate-500 text-xs">Cập nhật: {new Date(location.deviceTime).toLocaleTimeString('vi-VN')}</span>
+        <div style={{ textAlign: 'center', fontSize: 13, padding: '8px 4px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+          <b style={{ color: '#f0f4ff', fontSize: 13, display: 'block', marginBottom: 4 }}>Vị trí hiện tại</b>
+          <span style={{ color: 'rgba(240,244,255,0.75)', fontSize: 11 }}>Cập nhật: {new Date(location.deviceTime).toLocaleTimeString('vi-VN')}</span>
         </div>
       </Popup>
     </Marker>
