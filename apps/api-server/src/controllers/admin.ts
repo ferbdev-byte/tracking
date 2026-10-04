@@ -861,6 +861,10 @@ export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
     // RBAC is now enforced via requirePermission('users.manage') on the route
+    
+    if (process.env.ENABLE_DATA_CLEANUP !== 'true') {
+      return res.status(503).json({ error: 'Tính năng dọn dẹp dữ liệu đang bị khóa trên Server để bảo toàn dữ liệu. Vui lòng cấu hình ENABLE_DATA_CLEANUP=true.' });
+    }
 
 
     const validationResult = cleanOldDataSchema.safeParse(req.query);
@@ -872,6 +876,9 @@ export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const { days } = validationResult.data;
+    if (days < 90) {
+      return res.status(400).json({ error: 'Số ngày lưu trữ tối thiểu là 90 ngày để đảm bảo an toàn.' });
+    }
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 

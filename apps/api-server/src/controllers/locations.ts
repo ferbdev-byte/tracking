@@ -69,7 +69,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
     if (validLocations.length === 0) {
       console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${locations.length} locations outside attendance intervals)`);
-      return res.status(403).json({ error: 'Locations not within any valid attendance session.' });
+      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'Locations not within any valid attendance session.' });
     }
 
     const data = validLocations.map(loc => ({
