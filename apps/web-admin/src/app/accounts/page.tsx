@@ -240,8 +240,10 @@ export default function AccountManagement() {
       });
       if (!res.ok) throw new Error('Không thể dọn dẹp dữ liệu GPS. Vui lòng thử lại.');
       */
+      /*
       const data = await res.json();
       setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
+      */
     } catch (err: any) {
       setRetentionError(err.message);
     } finally {

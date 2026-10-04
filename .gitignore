@@ -20,3 +20,5 @@ coverage/
 # IDEs
 .vscode/
 .idea/
+
+*.dump
