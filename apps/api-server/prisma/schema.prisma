@@ -165,7 +165,7 @@ model Task {
   name           String
   description    String?
   assignedTo     String
-  user           User        @relation(fields: [assignedTo], references: [id])
+  user           User        @relation(fields: [assignedTo], references: [id], onDelete: Cascade)
   status         String      @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
   points         TaskPoint[]
   createdAt      DateTime    @default(now())
@@ -193,7 +193,7 @@ model Location {
   id             String   @id @default(uuid())
   eventId        String?  @unique
   userId         String
-  user           User     @relation(fields: [userId], references: [id])
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   taskId         String?
   latitude       Float
   longitude      Float
@@ -215,7 +215,7 @@ model Checkin {
   id              String    @id @default(uuid())
   eventId         String?   @unique
   userId          String
-  user            User      @relation(fields: [userId], references: [id])
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   latitude        Float
   longitude       Float
   accuracy        Float?
@@ -236,7 +236,7 @@ model Checkin {
 model Attendance {
   id              String    @id @default(uuid())
   userId          String
-  user            User      @relation(fields: [userId], references: [id])
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   startEventId    String?   @unique
   startTime       DateTime
   startLatitude   Float
@@ -269,7 +269,7 @@ model Activity {
   accuracy       Float?
   timestamp      DateTime     @default(now())
 
-  user           User         @relation(fields: [userId], references: [id])
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, timestamp])
@@ -305,7 +305,7 @@ model AuditLog {
   ipAddress      String?
   timestamp      DateTime     @default(now())
 
-  actor          User         @relation(fields: [actorUserId], references: [id])
+  actor          User         @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, timestamp])

@@ -98,5 +98,7 @@ Sử dụng các lệnh sau để kích hoạt quy trình tác chiến chuyên s
 
 Thêm các hướng dẫn cụ thể cho dự án của bạn tại đây.
 
+- **Quản lý file tạm**: Script thử nghiệm (test_*, fix_*) và báo cáo tạm chỉ được tạo trong thư mục `scratch/` (đã nằm trong `.gitignore`), tuyệt đối không tạo ở thư mục gốc, và phải xóa sau khi dùng.
+
 ---
 *Được tạo bởi Antigravity IDE*

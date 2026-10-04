@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: tracking-api
+    env: node
+    buildCommand: npm install && npm run build --workspace=@tracking/api-server
+    startCommand: npm run start --workspace=@tracking/api-server
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

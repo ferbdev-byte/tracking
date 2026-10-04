@@ -22,3 +22,5 @@ coverage/
 .idea/
 
 *.dump
+# Scratch directory for temporary AI scripts and reports
+scratch/
