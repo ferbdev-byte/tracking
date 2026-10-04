@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon } from 'lucide-react';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
   { name: 'Tổ chức', href: '/organization', icon: Building2 },
   { name: 'Tài khoản', href: '/accounts', icon: Users },
+  { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
 ];
 
 export default function Sidebar() {
