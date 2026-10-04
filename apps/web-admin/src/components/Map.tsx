@@ -442,9 +442,9 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
       {/* Company Marker */}
       <Marker position={center} icon={companyIcon}>
         <Popup>
-          <div style={{ textAlign: 'center', padding: '12px 28px', fontFamily: 'inherit' }}>
-            <b style={{ color: '#f0f4ff', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
-            <span style={{ color: 'rgba(240,244,255,0.5)', fontSize: 12 }}>Rạch Giá, An Giang</span>
+          <div style={{ textAlign: 'center', padding: '12px 28px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+            <b style={{ color: '#1e293b', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
+            <span style={{ color: '#64748b', fontSize: 12 }}>Rạch Giá, An Giang</span>
           </div>
         </Popup>
       </Marker>
@@ -453,10 +453,10 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
       {checkins.filter(chk => chk.latitude != null && chk.longitude != null).map((chk, idx) => (
         <Marker key={`checkin-${chk.id || idx}`} position={[chk.latitude, chk.longitude]} icon={checkinIcon}>
           <Popup>
-            <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'inherit' }}>
-              <b style={{ color: '#60a5fa', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
-              <span style={{ fontWeight: 700, color: '#f0f4ff', display: 'block' }}>{chk.userName || chk.userId}</span>
-              <span style={{ color: 'rgba(240,244,255,0.5)', fontSize: 12 }}>
+            <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+              <b style={{ color: '#2563eb', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
+              <span style={{ fontWeight: 700, color: '#1e293b', display: 'block' }}>{chk.userName || chk.userId}</span>
+              <span style={{ color: '#64748b', fontSize: 12 }}>
                 {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
               </span>
             </div>
