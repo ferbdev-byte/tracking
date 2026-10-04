@@ -148,25 +148,27 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
       icon={icon}
       zIndexOffset={isSelected ? 2000 : (marker.trackingStatus === 'LIVE' ? 1000 : 0)}
     >
-      <Popup minWidth={200} maxWidth={260}>
-        <div style={{ padding: '12px 14px', fontFamily: 'inherit' }}>
+      <Popup minWidth={210} maxWidth={260} className="employee-popup">
+        <div style={{ padding: '12px 14px', fontFamily: 'system-ui, -apple-system, sans-serif', minWidth: 200 }}>
           {/* Name row */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
             <div style={{
-              width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
-              background: marker.trackingStatus === 'LIVE' ? 'linear-gradient(135deg,#1e3a5f,#2563eb)' : 'rgba(255,255,255,0.08)',
+              width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
+              background: marker.trackingStatus === 'LIVE' ? 'linear-gradient(135deg,#1e40af,#3b82f6)' : '#e2e8f0',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 11, fontWeight: 800, color: 'white',
-              border: `2px solid ${marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#22c55e' : '#475569'}`,
+              fontSize: 12, fontWeight: 800,
+              color: marker.trackingStatus === 'LIVE' ? 'white' : '#475569',
+              border: `2.5px solid ${marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#22c55e' : '#94a3b8'}`,
+              boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
             }}>
               {(marker.userName || marker.userId).substring(0, 2).toUpperCase()}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#f0f4ff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {marker.userName || marker.userId}
               </div>
               {marker.department && (
-                <div style={{ fontSize: 10, color: 'rgba(240,244,255,0.45)', marginTop: 1 }}>{marker.department}</div>
+                <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>{marker.department}</div>
               )}
             </div>
           </div>
@@ -174,38 +176,38 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
           {/* Status badge */}
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '3px 8px', borderRadius: 6, marginBottom: 10,
-            fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase',
+            padding: '3px 9px', borderRadius: 20, marginBottom: 10,
+            fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
             ...(marker.isLocationStale
-              ? { background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.25)' }
+              ? { background: '#fef3c7', color: '#92400e', border: '1px solid #fbbf24' }
               : marker.trackingStatus === 'LIVE'
-                ? { background: 'rgba(16,185,129,0.12)', color: '#10b981', border: '1px solid rgba(16,185,129,0.25)' }
-                : { background: 'rgba(255,255,255,0.05)', color: 'rgba(240,244,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }
+                ? { background: '#dcfce7', color: '#166534', border: '1px solid #86efac' }
+                : { background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1' }
             )
           }}>
             <span style={{
               width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
-              background: marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#10b981' : '#475569',
+              background: marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#22c55e' : '#94a3b8',
             }} />
             {marker.trackingStatusLabel || (marker.trackingStatus === 'LIVE' ? 'Realtime' : 'Offline')}
           </div>
 
           {/* Metadata */}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(240,244,255,0.5)' }}>
+          <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#64748b' }}>
               <span>Cập nhật</span>
-              <span style={{ color: 'rgba(240,244,255,0.8)', fontWeight: 600 }}>
+              <span style={{ color: '#1e293b', fontWeight: 600 }}>
                 {new Date(marker.deviceTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
             </div>
             {marker.accuracy != null && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'rgba(240,244,255,0.5)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: '#64748b' }}>
                 <span>Độ chính xác</span>
-                <span style={{ color: 'rgba(240,244,255,0.8)', fontWeight: 600 }}>±{Math.round(marker.accuracy)}m</span>
+                <span style={{ color: '#1e293b', fontWeight: 600 }}>±{Math.round(marker.accuracy)}m</span>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(240,244,255,0.3)', marginTop: 2 }}>
-              <span style={{ fontFamily: 'monospace' }}>{marker.latitude.toFixed(5)}, {marker.longitude.toFixed(5)}</span>
+            <div style={{ display: 'flex', justifyContent: 'center', fontSize: 10, color: '#94a3b8', marginTop: 2, fontFamily: 'monospace' }}>
+              {marker.latitude.toFixed(5)}, {marker.longitude.toFixed(5)}
             </div>
           </div>
         </div>
