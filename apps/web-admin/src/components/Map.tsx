@@ -443,8 +443,8 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
       <Marker position={center} icon={companyIcon}>
         <Popup>
           <div style={{ textAlign: 'center', padding: '12px 28px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-            <b style={{ color: '#1e293b', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
-            <span style={{ color: '#64748b', fontSize: 12 }}>Rạch Giá, An Giang</span>
+            <b style={{ color: '#f0f4ff', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
+            <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 12 }}>Rạch Giá, An Giang</span>
           </div>
         </Popup>
       </Marker>
@@ -454,9 +454,9 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
         <Marker key={`checkin-${chk.id || idx}`} position={[chk.latitude, chk.longitude]} icon={checkinIcon}>
           <Popup>
             <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-              <b style={{ color: '#2563eb', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
-              <span style={{ fontWeight: 700, color: '#1e293b', display: 'block' }}>{chk.userName || chk.userId}</span>
-              <span style={{ color: '#64748b', fontSize: 12 }}>
+              <b style={{ color: '#93c5fd', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
+              <span style={{ fontWeight: 700, color: '#f0f4ff', display: 'block' }}>{chk.userName || chk.userId}</span>
+              <span style={{ color: 'rgba(240,244,255,0.55)', fontSize: 12 }}>
                 {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
               </span>
             </div>
