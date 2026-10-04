@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   compress: true, // Enable gzip compression
+  transpilePackages: ['@tracking/shared-types'],
   images: {
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 60,
