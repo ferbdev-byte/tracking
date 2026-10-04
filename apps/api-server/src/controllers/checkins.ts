@@ -107,8 +107,8 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
           await deleteStorageObject('checkins', objectKey);
         } catch (e) {}
       }
-      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
-      return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
+      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=409, deviceTime=${deviceTime}`);
+      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'Check-in must be within an active attendance shift' });
     }
 
     const checkin = await prisma.checkin.create({
@@ -236,7 +236,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
 
     if (validCheckins.length === 0) {
-      return res.status(403).json({ error: 'No check-ins within an active shift' });
+      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'No check-ins within an active shift' });
     }
 
     const data = validCheckins.map(chk => ({
