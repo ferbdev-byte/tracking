@@ -1,0 +1,91 @@
+import { Router } from 'express';
+import { getDashboard, getEmployees, getEmployeeHistory, getDailyReconciliation, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController } from '../controllers/admin';
+import { requirePermission } from '../middleware/authorization';
+import { getOrganization, updateOrganization } from '../controllers/organization';
+import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
+import { getTeams, getTeam, createTeam, updateTeam, deleteTeam } from '../controllers/teams';
+import { getManagerAssignments, createManagerAssignment, deleteManagerAssignment } from '../controllers/managers';
+
+import multer from 'multer';
+import path from 'path';
+
+const router = Router();
+
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const destPath = path.join(__dirname, '../../../uploads/avatars');
+    // Ensure the directory exists
+    if (!require('fs').existsSync(destPath)) {
+      require('fs').mkdirSync(destPath, { recursive: true });
+    }
+    cb(null, destPath);
+  },
+  filename: function (req, file, cb) {
+    // Prevent path traversal by stripping invalid chars
+    const userId = (req.params.id || '').replace(/[^a-zA-Z0-9-]/g, '');
+    
+    // Use the original extension but sanitize it
+    let ext = path.extname(file.originalname).toLowerCase();
+    if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+      ext = '.jpg'; // Fallback or could be rejected by filter
+    }
+    
+    // Use fixed filename per user to allow Supabase upsert to replace old files
+    cb(null, userId + '-avatar' + ext);
+  }
+});
+
+const upload = multer({ 
+  storage: storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    // Only allow specific image MIME types
+    if (file.mimetype.startsWith('image/') && 
+       ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Invalid file type. Only JPEG, PNG and WEBP images are allowed.'));
+    }
+  }
+});
+
+router.get('/dashboard', requirePermission('reports.view'), getDashboard);
+router.get('/employees', requirePermission('users.view'), getEmployees);
+router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
+router.get('/reconciliation', requirePermission('reports.view'), getDailyReconciliation);
+
+// Account Management
+router.get('/accounts', requirePermission('users.manage'), getAccounts);
+router.post('/accounts', requirePermission('users.manage'), createAccount);
+router.put('/accounts/:id/status', requirePermission('users.manage'), updateAccountStatus);
+router.put('/accounts/:id/reset-password', requirePermission('users.manage'), resetPassword);
+router.delete('/accounts/:id', requirePermission('users.manage'), deleteAccount);
+router.put('/accounts/:id/profile', requirePermission('users.manage'), updateProfile);
+router.post('/accounts/:id/avatar', upload.single('avatar'), requirePermission('users.manage'), uploadAvatarController);
+
+// Data Retention (No explicit permission yet, mapped to users.manage as placeholder)
+router.delete('/data/retention', requirePermission('users.manage'), cleanOldData);
+
+// Organization Structure
+router.get('/organization', requirePermission('system.manage'), getOrganization);
+router.put('/organization', requirePermission('system.manage'), updateOrganization);
+
+router.get('/departments', requirePermission('system.manage'), getDepartments);
+router.get('/departments/:id', requirePermission('system.manage'), getDepartment);
+router.post('/departments', requirePermission('system.manage'), createDepartment);
+router.put('/departments/:id', requirePermission('system.manage'), updateDepartment);
+router.delete('/departments/:id', requirePermission('system.manage'), deleteDepartment);
+
+router.get('/teams', requirePermission('system.manage'), getTeams);
+router.get('/teams/:id', requirePermission('system.manage'), getTeam);
+router.post('/teams', requirePermission('system.manage'), createTeam);
+router.put('/teams/:id', requirePermission('system.manage'), updateTeam);
+router.delete('/teams/:id', requirePermission('system.manage'), deleteTeam);
+
+router.get('/manager-assignments', requirePermission('system.manage'), getManagerAssignments);
+router.post('/manager-assignments', requirePermission('system.manage'), createManagerAssignment);
+router.delete('/manager-assignments/:id', requirePermission('system.manage'), deleteManagerAssignment);
+
+export default router;

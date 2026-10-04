@@ -1,0 +1,689 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { authFetch } from '../../lib/auth';
+import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2 } from 'lucide-react';
+import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+interface Account {
+  id: string;
+  username: string;
+  role: string;
+  isActive: boolean;
+  createdAt: string;
+  fullName?: string;
+  employeeCode?: string;
+  phone?: string;
+  email?: string;
+  position?: string;
+  department?: string;
+  departmentId?: string | null;
+  teamId?: string | null;
+  avatarUrl?: string;
+}
+
+export default function AccountManagement() {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  // Create User State
+  const [isCreating, setIsCreating] = useState(false);
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newFullName, setNewFullName] = useState('');
+  const [newEmployeeCode, setNewEmployeeCode] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPosition, setNewPosition] = useState('');
+  const [newDepartmentId, setNewDepartmentId] = useState('');
+  const [newTeamId, setNewTeamId] = useState('');
+  const [createError, setCreateError] = useState('');
+
+  // Reset Password State
+  const [resetId, setResetId] = useState<string | null>(null);
+  const [resetPasswordVal, setResetPasswordVal] = useState('');
+  const [resetError, setResetError] = useState('');
+
+  // Data Retention State
+  const [retentionModalOpen, setRetentionModalOpen] = useState(false);
+  const [retentionDays, setRetentionDays] = useState('30');
+  const [retentionError, setRetentionError] = useState('');
+  const [retentionSuccess, setRetentionSuccess] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    fetchAccountsAndHierarchy();
+  }, []);
+
+  const fetchAccountsAndHierarchy = async () => {
+    try {
+      setLoading(true);
+      const [res, depts, allTeams] = await Promise.all([
+        authFetch(`${API_URL}/api/v1/admin/accounts`),
+        getDepartments().catch(() => []),
+        getTeams().catch(() => []),
+      ]);
+      if (!res.ok) throw new Error('Không thể tải danh sách tài khoản');
+      const data = await res.json();
+      setAccounts(data);
+      setDepartments(depts);
+      setTeams(allTeams);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError('');
+    if (!newUsername || !newPassword) {
+      setCreateError('Vui lòng nhập đầy đủ Username và Password');
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_URL}/api/v1/admin/accounts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          username: newUsername, 
+          password: newPassword,
+          fullName: newFullName,
+          employeeCode: newEmployeeCode,
+          phone: newPhone,
+          email: newEmail,
+          position: newPosition,
+          departmentId: newDepartmentId || undefined,
+          teamId: newTeamId || undefined,
+        })
+      });
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || 'Lỗi khi tạo tài khoản');
+      }
+      setIsCreating(false);
+      setNewUsername('');
+      setNewPassword('');
+      setNewFullName('');
+      setNewEmployeeCode('');
+      setNewPhone('');
+      setNewEmail('');
+      setNewPosition('');
+      setNewDepartmentId('');
+      setNewTeamId('');
+      fetchAccountsAndHierarchy();
+    } catch (err: any) {
+      setCreateError(err.message);
+    }
+  };
+
+  const toggleStatus = async (id: string, currentStatus: boolean) => {
+    if (currentStatus && !window.confirm('Bạn có chắc chắn muốn vô hiệu hóa tài khoản này? Người dùng sẽ bị đăng xuất ngay lập tức.')) {
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: !currentStatus })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
+      }
+      setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
+    } catch (err: any) {
+      alert(err.message);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetError('');
+    if (!resetPasswordVal) {
+      setResetError('Vui lòng nhập mật khẩu mới');
+      return;
+    }
+    try {
+      const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${resetId}/reset-password`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: resetPasswordVal })
+      });
+      if (!res.ok) throw new Error('Lỗi khi đặt lại mật khẩu');
+      setResetId(null);
+      setResetPasswordVal('');
+      alert('Đã đặt lại mật khẩu thành công');
+    } catch (err: any) {
+      setResetError(err.message);
+    }
+  };
+
+  const handleRetention = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRetentionError('');
+    setRetentionSuccess('');
+    
+    if (!retentionDays || isNaN(Number(retentionDays)) || Number(retentionDays) <= 0) {
+      setRetentionError('Số ngày phải lớn hơn 0.');
+      return;
+    }
+
+    try {
+      setIsDeleting(true);
+      const res = await authFetch(`${API_URL}/api/v1/admin/data/retention?days=${retentionDays}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) throw new Error('Không thể dọn dẹp dữ liệu GPS. Vui lòng thử lại.');
+      const data = await res.json();
+      setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
+    } catch (err: any) {
+      setRetentionError(err.message);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const filteredAccounts = accounts.filter(a => 
+    a.username.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    a.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (a.fullName && a.fullName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+    (a.employeeCode && a.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
+  return (
+    <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
+      {/* ── Background Glow ── */}
+      <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full bg-[var(--fp-accent)]/10 blur-[120px] pointer-events-none z-0" />
+
+      {/* Header Section */}
+      <header className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0 bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border-b border-[var(--fp-border)] relative z-10">
+        <div>
+          <h1 className="text-base font-black tracking-tight text-[var(--fp-text-primary)]">Tài khoản &amp; Phân quyền</h1>
+          <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Account Management</p>
+        </div>
+        
+        <button 
+          onClick={() => setIsCreating(true)}
+          className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
+        >
+          <UserPlus size={14} strokeWidth={2.5} aria-hidden="true" />
+          Thêm Nhân Viên
+        </button>
+      </header>
+
+      {/* Content Area */}
+      <div className="flex-1 overflow-auto p-5 flex flex-col gap-4 relative z-10">
+
+        {/* Content Area */}
+        {loading ? (
+          <div className="animate-pulse space-y-4 h-full">
+            <div className="h-full bg-[var(--fp-bg-panel)]/50 backdrop-blur border border-[var(--fp-border)] rounded-2xl shadow-sm"></div>
+          </div>
+        ) : error ? (
+          <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-offline-bg)] rounded-2xl p-8 flex flex-col items-center justify-center flex-1 shadow-[var(--fp-shadow-float)] animate-fp-fade-up">
+            <div className="w-12 h-12 bg-[var(--fp-offline-bg)]/20 text-[var(--fp-offline)] rounded-full flex items-center justify-center mb-4">
+              <FileText size={24} />
+            </div>
+            <p className="font-bold text-[var(--fp-text-primary)] mb-1">Lỗi tải dữ liệu</p>
+            <p className="text-xs font-medium text-[var(--fp-text-muted)] mb-6">{error}</p>
+            <button 
+              onClick={fetchAccountsAndHierarchy} 
+              className="px-4 py-2 bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-white rounded-lg text-xs font-bold transition-all shadow-sm"
+            >
+              Thử lại
+            </button>
+          </div>
+        ) : (
+          <div className="bg-[var(--fp-bg-panel)]/90 backdrop-blur-md rounded-2xl shadow-[var(--fp-shadow-float)] border border-[var(--fp-border)] flex-1 flex flex-col min-h-0 animate-fp-fade-up">
+            {/* Toolbar */}
+            <div className="px-5 py-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-[var(--fp-bg-panel)]/50 shrink-0">
+              <div className="relative w-full sm:w-80">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--fp-text-muted)]" />
+                <input 
+                  type="text"
+                  placeholder="Tìm tài khoản..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
+                />
+              </div>
+              <div className="text-[10px] font-bold text-[var(--fp-text-muted)] uppercase tracking-widest">
+                {filteredAccounts.length} Tài khoản
+              </div>
+            </div>
+            
+            {/* Table */}
+            <div className="flex-1 overflow-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="sticky top-0 bg-[var(--fp-bg-panel)] z-10 shadow-[0_1px_0_0_var(--fp-border)]">
+                  <tr className="text-[10px] uppercase tracking-widest font-bold text-[var(--fp-text-muted)] bg-[var(--fp-bg-panel)]">
+                    <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Tài khoản</th>
+                    <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Phòng ban / Đội ngũ</th>
+                    <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Vai trò</th>
+                    <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Trạng thái</th>
+                    <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Ngày tạo</th>
+                    <th className="px-5 py-3 text-right whitespace-nowrap bg-[var(--fp-bg-panel)]">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredAccounts.map((acc) => (
+                    <tr key={acc.id} className="hover:bg-[var(--fp-bg-card)] transition-colors group">
+                      {/* Name & ID */}
+                      <td className="px-5 py-2.5">
+                        <div className="flex items-center gap-3">
+                          {acc.avatarUrl ? (
+                            <img src={`${API_URL}${acc.avatarUrl}`} alt={acc.username} className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
+                          ) : (
+                            <div className="w-8 h-8 rounded bg-[var(--fp-bg-elevated)] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
+                              {acc.fullName ? acc.fullName.substring(0, 2).toUpperCase() : acc.username.substring(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-bold text-[var(--fp-text-primary)] group-hover:text-[var(--fp-accent)] transition-colors truncate">{acc.fullName || acc.username}</p>
+                            <p className="text-[10px] text-[var(--fp-text-muted)] mt-0.5">
+                              {acc.employeeCode ? <span className="mr-1 font-mono">#{acc.employeeCode}</span> : null}
+                              <span className="font-mono">@{acc.username}</span>
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      
+                      {/* Department & Team */}
+                      <td className="px-5 py-2.5">
+                        {(() => {
+                          const dept = departments.find(d => d.id === acc.departmentId);
+                          const team = teams.find(t => t.id === acc.teamId);
+                          const deptName = dept?.name || acc.department;
+                          const teamName = team?.name;
+
+                          if (!deptName && !teamName) {
+                            return <span className="text-[12px] text-[var(--fp-text-muted)]">—</span>;
+                          }
+
+                          return (
+                            <div className="flex flex-col gap-1">
+                              {deptName && (
+                                <span className="text-[12px] font-bold text-[var(--fp-text-primary)] flex items-center gap-1">
+                                  <Building2 size={12} className="text-[var(--fp-accent)] shrink-0" />
+                                  <span className="truncate">{deptName}</span>
+                                </span>
+                              )}
+                              {teamName && (
+                                <span className="text-[10px] font-bold text-[rgb(192,132,252)] bg-[rgba(168,85,247,0.1)] px-1.5 py-0.5 rounded border border-[rgba(168,85,247,0.2)]/50 w-fit truncate">
+                                  {teamName}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </td>
+
+                      {/* Role */}
+                      <td className="px-5 py-2.5">
+                        {acc.role === 'ADMIN' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[rgb(192,132,252)] bg-[rgba(168,85,247,0.1)] border border-[rgba(168,85,247,0.2)]">
+                            <ShieldAlert size={12} strokeWidth={2.5} /> ADMIN
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[var(--fp-text-secondary)] bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]">
+                            <Users size={12} strokeWidth={2.5} /> USER
+                          </span>
+                        )}
+                      </td>
+                      
+                      {/* Status */}
+                      <td className="px-5 py-2.5">
+                        {acc.isActive ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[var(--fp-live,#22c55e)] bg-[var(--fp-live-bg,rgba(34,197,94,0.1))] border border-[var(--fp-live-bg,rgba(34,197,94,0.2))]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--fp-live-bg,rgba(34,197,94,0.1))]0"></span> ACTIVE
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[var(--fp-text-secondary)] bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]">
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span> DISABLED
+                          </span>
+                        )}
+                      </td>
+                      
+                      {/* Created At */}
+                      <td className="px-5 py-2.5">
+                        <span className="text-[12px] font-mono text-[var(--fp-text-secondary)]">
+                          {new Date(acc.createdAt).toLocaleDateString('vi-VN')}
+                        </span>
+                      </td>
+                      
+                      {/* Action */}
+                      <td className="px-5 py-2.5 text-right">
+                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <a 
+                            href={`/employees/${acc.id}`}
+                            className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] rounded transition-colors"
+                            title="Hồ sơ nhân viên"
+                          >
+                            <UserPlus size={16} strokeWidth={2.5} />
+                          </a>
+                          <button 
+                            onClick={() => setResetId(acc.id)}
+                            className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] rounded transition-colors"
+                            title="Đổi mật khẩu"
+                          >
+                            <KeyRound size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => toggleStatus(acc.id, acc.isActive)}
+                            className={`p-1.5 rounded transition-colors ${
+                              acc.isActive 
+                                ? 'text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))]' 
+                                : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-live,#22c55e)] hover:bg-[var(--fp-live-bg,rgba(34,197,94,0.1))]'
+                            }`}
+                            title={acc.isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
+                          >
+                            <Power size={16} strokeWidth={2.5} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredAccounts.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-16 text-center bg-[var(--fp-bg-panel)]">
+                        <div className="w-10 h-10 bg-[var(--fp-bg-card)] rounded-full flex items-center justify-center mx-auto mb-3">
+                          <Search className="w-5 h-5 text-[var(--fp-text-muted)]" />
+                        </div>
+                        <p className="text-[11px] text-[var(--fp-text-muted)] uppercase tracking-widest font-bold">Không tìm thấy tài khoản</p>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* System Maintenance Section */}
+        <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md rounded-2xl shadow-[var(--fp-shadow-float)] border border-[var(--fp-border)] p-5 shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-4 mt-2 animate-fp-fade-up">
+          <div>
+            <div className="flex items-center gap-2 text-[var(--fp-text-primary)] font-black">
+              <div className="p-1.5 rounded-lg bg-[var(--fp-stale)]/10 text-[var(--fp-stale)] ring-1 ring-[var(--fp-stale)]/20">
+                <Database size={16} />
+              </div>
+              <span className="text-[13px] uppercase tracking-wider text-[var(--fp-stale)]">Bảo trì dữ liệu (Data Retention)</span>
+            </div>
+            <p className="text-[11px] text-[var(--fp-text-muted)] mt-1 ml-9">Xóa lịch sử location và attendance cũ để giảm tải database.</p>
+          </div>
+          <button
+            onClick={() => {
+              setRetentionDays('30');
+              setRetentionError('');
+              setRetentionSuccess('');
+              setRetentionModalOpen(true);
+            }}
+            className="px-4 py-2 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.2))] text-[var(--fp-offline,#ef4444)] rounded text-[12px] md:text-[11px] font-bold transition-all uppercase tracking-wider border border-[var(--fp-offline-bg,rgba(239,68,68,0.2))] shadow-sm whitespace-nowrap w-full md:w-auto"
+          >
+            Dọn dẹp GPS cũ
+          </button>
+        </div>
+      </div>
+
+      {/* Create Account Modal */}
+      {isCreating && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
+            <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
+              <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Thêm Nhân Viên Mới</h3>
+              <button onClick={() => setIsCreating(false)} className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]">
+                <X size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+            <div className="p-6">
+              <form onSubmit={handleCreateAccount} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Username *</label>
+                    <input 
+                      type="text" 
+                      value={newUsername}
+                      onChange={e => setNewUsername(e.target.value)}
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
+                      placeholder="nv_nguyenvan_a"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mật khẩu *</label>
+                    <input 
+                      type="password" 
+                      value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)}
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Họ và Tên</label>
+                    <input 
+                      type="text" 
+                      value={newFullName}
+                      onChange={e => setNewFullName(e.target.value)}
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mã NV</label>
+                    <input 
+                      type="text" 
+                      value={newEmployeeCode}
+                      onChange={e => setNewEmployeeCode(e.target.value)}
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Chức vụ</label>
+                  <input 
+                    type="text" 
+                    value={newPosition}
+                    onChange={e => setNewPosition(e.target.value)}
+                    className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    placeholder="Ví dụ: Nhân viên kỹ thuật, Trưởng ca..."
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Phòng ban</label>
+                    <select
+                      value={newDepartmentId}
+                      onChange={e => {
+                        const nextDeptId = e.target.value;
+                        setNewDepartmentId(nextDeptId);
+                        const validTeam = teams.find(t => t.id === newTeamId && t.departmentId === nextDeptId);
+                        if (!validTeam) {
+                          setNewTeamId('');
+                        }
+                      }}
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    >
+                      <option value="">-- Chưa gán phòng ban --</option>
+                      {departments.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Đội ngũ (Team)</label>
+                    <select
+                      value={newTeamId}
+                      onChange={e => setNewTeamId(e.target.value)}
+                      disabled={!newDepartmentId}
+                      className="w-full bg-[var(--fp-bg-card)] disabled:bg-[var(--fp-bg-elevated)] disabled:text-[var(--fp-text-muted)] border-none rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none transition-colors"
+                    >
+                      <option value="">
+                        {!newDepartmentId ? '-- Chọn phòng ban trước --' : '-- Không gán Team --'}
+                      </option>
+                      {teams
+                        .filter(t => t.departmentId === newDepartmentId)
+                        .map(t => (
+                          <option key={t.id} value={t.id}>{t.name}</option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+                {createError && (
+                  <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium">
+                    {createError}
+                  </div>
+                )}
+                <div className="pt-2">
+                  <button type="submit" className="w-full bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white py-3 rounded-xl font-bold transition-all shadow-sm">
+                    Tạo Tài Khoản
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetId && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
+            <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
+              <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Cấp lại mật khẩu</h3>
+              <button onClick={() => {setResetId(null); setResetError('');}} className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]">
+                <X size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-[var(--fp-text-muted)] text-sm mb-5 font-medium">
+                Nhập mật khẩu mới cho tài khoản <strong className="text-[var(--fp-text-primary)]">{accounts.find(a => a.id === resetId)?.username}</strong>
+              </p>
+              <form onSubmit={handleResetPassword}>
+                <input 
+                  type="password" 
+                  value={resetPasswordVal}
+                  onChange={e => setResetPasswordVal(e.target.value)}
+                  placeholder="Mật khẩu mới"
+                  className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none mb-4 placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
+                />
+                {resetError && (
+                  <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium mb-4">
+                    {resetError}
+                  </div>
+                )}
+                <button type="submit" className="w-full bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white py-3 rounded-xl font-bold transition-all shadow-sm">
+                  Xác Nhận Đổi
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Data Retention Modal */}
+      {retentionModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
+            <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
+              <h3 className="text-lg font-bold text-[var(--fp-text-primary)] flex items-center gap-2">
+                 <div className="w-8 h-8 rounded-lg bg-[var(--fp-stale-bg,rgba(245,158,11,0.1))] text-[var(--fp-stale,#f59e0b)] flex items-center justify-center">
+                    <Database size={16} strokeWidth={2.5} />
+                 </div>
+                 Dọn dẹp dữ liệu GPS
+              </h3>
+              <button 
+                onClick={() => {
+                  setRetentionModalOpen(false);
+                  setRetentionSuccess('');
+                }} 
+                className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)] transition-colors"
+              >
+                <X size={20} strokeWidth={2.5} />
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-[var(--fp-text-muted)] text-sm mb-5 font-medium leading-relaxed">
+                Xóa các bản ghi GPS cũ hơn khoảng thời gian chỉ định để giảm dung lượng lưu trữ cơ sở dữ liệu.
+              </p>
+              
+              <div className="bg-[var(--fp-bg-card)] rounded-xl p-4 mb-6 border border-[var(--fp-border)]">
+                 <ul className="text-sm text-[var(--fp-text-secondary)] space-y-2">
+                    <li className="flex items-start gap-2">
+                       <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
+                       Chỉ dữ liệu vị trí (GPS) cũ sẽ bị xóa vĩnh viễn.
+                    </li>
+                    <li className="flex items-start gap-2">
+                       <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
+                       Tài khoản nhân viên, check-in, và điểm danh <strong className="text-[var(--fp-text-primary)]">không bị ảnh hưởng</strong>.
+                    </li>
+                 </ul>
+              </div>
+
+              <form onSubmit={handleRetention}>
+                <div className="mb-6">
+                  <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Số ngày giữ lại</label>
+                  <div className="relative">
+                    <input 
+                      type="number" 
+                      value={retentionDays}
+                      onChange={e => {
+                        setRetentionDays(e.target.value);
+                        setRetentionError('');
+                        setRetentionSuccess('');
+                      }}
+                      min="1"
+                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 pr-16 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                    />
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[var(--fp-text-muted)] font-medium pointer-events-none">
+                      ngày
+                    </span>
+                  </div>
+                </div>
+                
+                {retentionError && (
+                  <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium mb-4">
+                    {retentionError}
+                  </div>
+                )}
+                
+                {retentionSuccess && (
+                  <div className="p-3 bg-green-50 text-green-700 rounded-lg text-sm font-medium mb-4 flex items-center gap-2">
+                    <Check size={16} strokeWidth={3} />
+                    {retentionSuccess}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <button 
+                    type="button" 
+                    onClick={() => {
+                      setRetentionModalOpen(false);
+                      setRetentionSuccess('');
+                    }}
+                    className="flex-1 bg-[var(--fp-bg-elevated)] hover:bg-[rgba(255,255,255,0.1)] text-[var(--fp-text-primary)] py-3 rounded-xl font-bold transition-all"
+                  >
+                    Hủy bỏ
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={isDeleting}
+                    className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white py-3 rounded-xl font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+                  >
+                    {isDeleting ? 'Đang dọn dẹp...' : 'Dọn dẹp GPS'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

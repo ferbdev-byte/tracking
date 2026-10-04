@@ -1,0 +1,121 @@
+import { createClient } from '@supabase/supabase-js';
+import * as fs from 'fs';
+import * as path from 'path';
+
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+let supabase: any = null;
+if (supabaseUrl && supabaseKey) {
+  supabase = createClient(supabaseUrl, supabaseKey);
+}
+
+/**
+ * Uploads a file to Supabase Storage. Throws an error if Supabase is not configured.
+ */
+export const uploadAvatarToStorage = async (filePath: string, filename: string, mimeType: string): Promise<string> => {
+  if (!supabase) {
+    // Delete the temp file to prevent disk leak
+    try { fs.unlinkSync(filePath); } catch (e) {}
+    throw new Error('Supabase Storage is not configured (missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY). Local fallback is disabled.');
+  }
+
+  try {
+    const fileBuffer = fs.readFileSync(filePath);
+    const { data, error } = await supabase.storage
+      .from('avatars')
+      .upload(filename, fileBuffer, {
+        contentType: mimeType,
+        upsert: true
+      });
+    
+    if (error) {
+      throw new Error(`Supabase upload failed: ${error.message}`);
+    }
+    
+    const { data: publicUrlData } = supabase.storage
+      .from('avatars')
+      .getPublicUrl(filename);
+      
+    // Remove local temp file
+    try {
+      fs.unlinkSync(filePath);
+    } catch (e) {
+      console.warn('Failed to delete temp file:', e);
+    }
+    
+    return publicUrlData.publicUrl + '?t=' + Date.now();
+  } catch (err) {
+    // Ensure temp file is removed even on error
+    try { fs.unlinkSync(filePath); } catch (e) {}
+    throw err;
+  }
+};
+
+export const uploadCheckinPhotoBuffer = async (fileBuffer: Buffer, objectKey: string, mimeType: string): Promise<void> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const targetPath = path.join(__dirname, '../../uploads/checkins', objectKey);
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, fileBuffer);
+    return;
+  }
+
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured (missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY).');
+  }
+
+  const { error } = await supabase.storage
+    .from('checkins')
+    .upload(objectKey, fileBuffer, {
+      contentType: mimeType,
+      upsert: true
+    });
+  
+  if (error) {
+    throw new Error(`Supabase checkin upload failed: ${error.message}`);
+  }
+};
+
+export const getSignedUrl = async (bucket: string, objectKey: string, expiresInSeconds: number): Promise<string> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    return `${API_URL}/api/v1/files/local/${bucket}/${objectKey}`;
+  }
+
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured.');
+  }
+
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUrl(objectKey, expiresInSeconds);
+
+  if (error || !data) {
+    throw new Error(`Failed to generate signed URL: ${error?.message}`);
+  }
+
+  return data.signedUrl;
+};
+
+export const deleteStorageObject = async (bucket: string, objectKey: string): Promise<void> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const targetPath = path.join(__dirname, '../../uploads', bucket, objectKey);
+    if (fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+    return;
+  }
+
+  if (!supabase) {
+    return;
+  }
+
+  const { error } = await supabase.storage
+    .from(bucket)
+    .remove([objectKey]);
+
+  if (error) {
+    throw new Error(`Failed to delete storage object: ${error.message}`);
+  }
+};
+

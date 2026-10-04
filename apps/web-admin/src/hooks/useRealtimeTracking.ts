@@ -1,0 +1,537 @@
+import { useEffect, useState, useRef } from 'react';
+import { io, Socket } from 'socket.io-client';
+import { getToken, authFetch } from '../lib/auth';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+export interface LocationData {
+  userId: string;
+  latitude: number;
+  longitude: number;
+  deviceTime: string;
+  userName?: string;
+  status?: string;
+  checkinCountToday?: number;
+  lastCheckinTime?: string | null;
+  accuracy?: number | null;
+  speed?: number | null;
+  heading?: number | null;
+  trackingStatus?: string;
+  trackingStatusLabel?: string;
+  isLocationStale?: boolean;
+  department?: string | null;
+  team?: string | null;
+  // Timestamp when socket disconnected — used for grace period logic
+  socketDisconnectedAt?: number | null;
+  // true when background GPS is still alive after socket disconnect
+  isBackgroundActive?: boolean;
+}
+
+export interface EmployeeDetail {
+  id: string;
+  name: string;
+  username: string;
+  fullName?: string | null;
+  employeeCode?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  position?: string | null;
+  department: string;
+  departmentId?: string | null;
+  team?: string | null;
+  teamId?: string | null;
+  role: string;
+  roleName?: string;
+  avatarUrl?: string | null;
+  status: string;
+  statusReason?: string;
+  trackingStatus: string;
+  trackingStatusLabel: string;
+  isLocationStale: boolean;
+  secondsSinceLastGps: number | null;
+  shift: {
+    status: 'WORKING' | 'ENDED' | 'NOT_STARTED';
+    startTime: string | null;
+    endTime: string | null;
+    attendanceStartTimeMs: number | null;
+    attendanceEndTimeMs: number | null;
+    lastHeartbeatAt?: string | null;
+  };
+  checkinLocation: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+    timestamp: string;
+  } | null;
+  checkoutLocation: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+    timestamp: string;
+  } | null;
+  lastKnownLocation: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+    speed?: number | null;
+    heading?: number | null;
+    timestamp: string;
+    isStale: boolean;
+  } | null;
+  lastLocation?: {
+    latitude: number;
+    longitude: number;
+    accuracy?: number | null;
+  } | null;
+  lastSeen?: string | null;
+  checkinCountToday?: number;
+  lastCheckinTime?: string | null;
+}
+
+export interface ActivityData {
+  id: string;
+  userId: string;
+  userName: string;
+  type: 'CHECK_IN' | 'START_SHIFT' | 'END_SHIFT';
+  timestamp: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  hasPhoto?: boolean;
+}
+
+export function useRealtimeTracking() {
+  const [markers, setMarkers] = useState<Record<string, LocationData>>({});
+  const [employees, setEmployees] = useState<EmployeeDetail[]>([]);
+  const [checkins, setCheckins] = useState<any[]>([]);
+  const [activities, setActivities] = useState<ActivityData[]>([]);
+  const [dashboardStats, setDashboardStats] = useState<any>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'>('DISCONNECTED');
+
+  // Grace period timers: key = userId, value = setTimeout handle
+  // After socket disconnect, we wait 30s for GPS data before marking OFFLINE
+  const offlineTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  const markUserOffline = (userId: string) => {
+    setMarkers((prev) => {
+      const prevMarker = prev[userId];
+      if (!prevMarker) return prev;
+      return {
+        ...prev,
+        [userId]: {
+          ...prevMarker,
+          status: "OFFLINE",
+          trackingStatus: "OFFLINE",
+          isLocationStale: true,
+          isBackgroundActive: false,
+          socketDisconnectedAt: null,
+        }
+      };
+    });
+    setEmployees((prev) => prev.map(emp =>
+      emp.id === userId ? { ...emp, status: "OFFLINE" } : emp
+    ));
+  };
+
+  const fetchInitialState = async () => {
+    try {
+      setLoading(true);
+      console.log('[PERF] api_requests_start', performance.now()); const [empRes, dashRes] = await Promise.all([
+        authFetch(`${API_URL}/api/v1/admin/employees`),
+        authFetch(`${API_URL}/api/v1/admin/dashboard`)
+      ]);
+
+      if (!empRes.ok) {
+        const errText = await empRes.text().catch(() => 'no text');
+        throw new Error(`Employees fetch failed: ${empRes.status} ${empRes.statusText} - ${errText}`);
+      }
+      if (!dashRes.ok) {
+        const errText = await dashRes.text().catch(() => 'no text');
+        throw new Error(`Dashboard fetch failed: ${dashRes.status} ${dashRes.statusText} - ${errText}`);
+      }
+
+      console.log('[PERF] api_responses_received', performance.now()); const empData: EmployeeDetail[] = await empRes.json();
+      const dashboard = await dashRes.json();
+
+      setEmployees(prev => {
+        if (prev.length === 0) return empData;
+        return empData.map(newEmp => {
+          const oldEmp = prev.find(e => e.id === newEmp.id);
+          if (!oldEmp) return newEmp;
+          
+          const newTime = newEmp.lastKnownLocation?.timestamp || newEmp.lastSeen;
+          const oldTime = oldEmp.lastKnownLocation?.timestamp || oldEmp.lastSeen;
+          
+          if (newTime && oldTime && new Date(oldTime).getTime() > new Date(newTime).getTime()) {
+            // Keep realtime socket state
+            return {
+              ...newEmp,
+              status: oldEmp.status,
+              trackingStatus: oldEmp.trackingStatus,
+              trackingStatusLabel: oldEmp.trackingStatusLabel,
+              isLocationStale: oldEmp.isLocationStale,
+              lastKnownLocation: oldEmp.lastKnownLocation,
+              lastLocation: oldEmp.lastLocation,
+              lastSeen: oldEmp.lastSeen,
+              secondsSinceLastGps: oldEmp.secondsSinceLastGps
+            };
+          }
+          return newEmp;
+        });
+      });
+
+      const initialMarkers: Record<string, LocationData> = {};
+      empData.forEach((emp) => {
+        const loc = emp.lastKnownLocation || emp.lastLocation;
+        if (loc && loc.latitude != null && loc.longitude != null && emp.shift?.status === 'WORKING') {
+          initialMarkers[emp.id] = {
+            userId: emp.id,
+            userName: emp.name,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+            deviceTime: emp.lastKnownLocation?.timestamp || emp.lastSeen || new Date().toISOString(),
+            status: emp.status,
+            checkinCountToday: emp.checkinCountToday,
+            lastCheckinTime: emp.lastCheckinTime,
+            accuracy: loc.accuracy,
+            trackingStatus: emp.trackingStatus,
+            trackingStatusLabel: emp.trackingStatusLabel,
+            isLocationStale: emp.isLocationStale,
+            department: emp.department,
+            team: emp.team
+          };
+        }
+      });
+
+      setMarkers(prev => {
+        if (Object.keys(prev).length === 0) return initialMarkers;
+        const merged = { ...initialMarkers };
+        for (const [id, oldMarker] of Object.entries(prev)) {
+          const newMarker = merged[id];
+          // Only preserve realtime socket state if employee is still WORKING.
+          // If user ended shift, initialMarkers won't have their id → do NOT inject stale marker back.
+          if (!newMarker) continue;
+          if (oldMarker && oldMarker.deviceTime && newMarker.deviceTime) {
+            if (new Date(oldMarker.deviceTime).getTime() > new Date(newMarker.deviceTime).getTime()) {
+              merged[id] = oldMarker;
+            }
+          }
+        }
+        return merged;
+      });
+      setCheckins(dashboard.recentCheckins || []);
+      setActivities(dashboard.recentActivities || []);
+      setDashboardStats({
+        working: dashboard.working,
+        idle: dashboard.idle,
+        offline: dashboard.offline,
+        checkedIn: dashboard.checkedIn,
+        notCheckedIn: dashboard.notCheckedIn,
+        activeShifts: dashboard.activeShifts,
+        liveCount: dashboard.liveCount,
+        recentCount: dashboard.recentCount,
+        staleCount: dashboard.staleCount,
+        offlineTrackingCount: dashboard.offlineTrackingCount,
+        notTrackingCount: dashboard.notTrackingCount,
+        notStartedCount: dashboard.notStartedCount,
+        totalCheckins: dashboard.checkinsToday
+      });
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchInitialState();
+
+    const token = getToken();
+    const newSocket = io(API_URL, {
+      auth: token ? { token } : undefined,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+    });
+    setSocket(newSocket);
+
+    newSocket.on('connect', () => {
+      setConnectionStatus('CONNECTED'); console.log('[PERF] socket_connected', performance.now());
+    });
+
+    // Listen to actual reconnection event from socket.io manager
+    newSocket.io.on('reconnect', () => {
+      setConnectionStatus('CONNECTED'); console.log('[PERF] socket_connected', performance.now());
+      fetchInitialState(); // Refresh REST state on reconnect
+    });
+
+    newSocket.io.on('reconnect_attempt', () => {
+      setConnectionStatus('RECONNECTING');
+    });
+
+    newSocket.on('disconnect', (reason) => {
+      setConnectionStatus(reason === 'io server disconnect' ? 'DISCONNECTED' : 'RECONNECTING');
+    });
+
+    newSocket.on('user_location_update', (data: any) => {
+      console.log(`[Dashboard Socket] Received user_location_update for ${data.userId}: lat=${data.latitude}, lng=${data.longitude}, deviceTime=${data.deviceTime}`);
+      let parsedTime: string | null = null;
+      if (data.deviceTime) {
+        const d = new Date(data.deviceTime);
+        if (!isNaN(d.getTime())) {
+          parsedTime = d.toISOString();
+        }
+      }
+      
+      // Validation tọa độ hợp lệ (-90 đến 90, -180 đến 180)
+      if (
+        data.latitude == null || data.longitude == null ||
+        isNaN(data.latitude) || isNaN(data.longitude) ||
+        data.latitude < -90 || data.latitude > 90 ||
+        data.longitude < -180 || data.longitude > 180
+      ) {
+        return; // Bỏ qua sự kiện có tọa độ không hợp lệ
+      }
+      
+      setMarkers((prev) => {
+        const prevData = prev[data.userId];
+        
+        // Stale-event guard: Chỉ bỏ qua event cũ nếu CẢ HAI có timestamp hợp lệ và event mới cũ hơn
+        if (prevData && prevData.deviceTime && parsedTime) {
+          if (new Date(parsedTime) < new Date(prevData.deviceTime)) {
+            return prev; // Ignore older historical locations
+          }
+        }
+        
+        return {
+          ...prev,
+          [data.userId]: {
+            ...prevData,
+            ...data,
+            userId: data.userId,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            accuracy: data.accuracy ?? prevData?.accuracy,
+            deviceTime: parsedTime || (prevData ? prevData.deviceTime : ''),
+            userName: prevData?.userName || data.userId,
+            trackingStatus: 'LIVE',
+            trackingStatusLabel: 'Trực tuyến',
+            isLocationStale: false,
+          },
+        };
+      });
+
+      setEmployees((prev) => 
+        prev.map((emp) => {
+          if (emp.id !== data.userId) return emp;
+          
+          const finalTime = parsedTime || emp.lastSeen || '';
+          
+          return {
+            ...emp,
+            status: 'WORKING',
+            trackingStatus: 'LIVE',
+            trackingStatusLabel: 'Trực tuyến',
+            isLocationStale: false,
+            secondsSinceLastGps: 0,
+            lastKnownLocation: {
+              latitude: data.latitude,
+              longitude: data.longitude,
+              accuracy: data.accuracy ?? null,
+              speed: data.speed ?? null,
+              heading: data.heading ?? null,
+              timestamp: finalTime,
+              isStale: false
+            },
+            lastLocation: {
+              latitude: data.latitude,
+              longitude: data.longitude,
+              accuracy: data.accuracy ?? null
+            },
+            lastSeen: finalTime
+          };
+        })
+      );
+    });
+
+    newSocket.on('user_heartbeat_update', (data: { userId: string; lastHeartbeatAt: string }) => {
+      console.log(`[Dashboard Socket] Received user_heartbeat_update for ${data.userId}: ${data.lastHeartbeatAt}`);
+      setEmployees((prev) => 
+        prev.map((emp) => {
+          if (emp.id !== data.userId) return emp;
+          
+          // Only update if it's currently STALE or OFFLINE, to avoid overriding LIVE
+          let newStatus = emp.trackingStatus;
+          let newLabel = emp.trackingStatusLabel;
+          
+          if (emp.trackingStatus === 'STALE' || emp.trackingStatus === 'OFFLINE') {
+             newStatus = 'GPS_STALE_HEARTBEAT_RECENT';
+             newLabel = 'Thiết bị vẫn gửi tín hiệu';
+          }
+          
+          return {
+            ...emp,
+            trackingStatus: newStatus,
+            trackingStatusLabel: newLabel
+          };
+        })
+      );
+
+      setMarkers((prev) => {
+        const prevMarker = prev[data.userId];
+        if (!prevMarker) return prev;
+        
+        let newStatus = prevMarker.trackingStatus;
+        let newLabel = prevMarker.trackingStatusLabel;
+        
+        if (prevMarker.trackingStatus === 'STALE' || prevMarker.trackingStatus === 'OFFLINE') {
+           newStatus = 'GPS_STALE_HEARTBEAT_RECENT';
+           newLabel = 'Thiết bị vẫn gửi tín hiệu';
+        }
+        
+        return {
+           ...prev,
+           [data.userId]: {
+             ...prevMarker,
+             trackingStatus: newStatus,
+             trackingStatusLabel: newLabel
+           }
+        };
+      });
+    });
+
+    newSocket.on('new_checkin', (data: any) => {
+      setCheckins((prev) => [data, ...prev]);
+      setDashboardStats((prev: any) => prev ? { ...prev, totalCheckins: prev.totalCheckins + 1 } : prev);
+      
+      const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime).toISOString();
+      // Update checkin count for marker and employee
+      setMarkers((prev) => {
+        const prevData = prev[data.userId];
+        if (!prevData) return prev;
+        return {
+          ...prev,
+          [data.userId]: {
+            ...prevData,
+            checkinCountToday: (prevData.checkinCountToday || 0) + 1,
+            lastCheckinTime: checkinTimeStr
+          }
+        };
+      });
+
+      setEmployees((prev) =>
+        prev.map((emp) => {
+          if (emp.id !== data.userId) return emp;
+          return {
+            ...emp,
+            checkinCountToday: (emp.checkinCountToday || 0) + 1,
+            lastCheckinTime: checkinTimeStr
+          };
+        })
+      );
+    });
+
+    newSocket.on("user_presence", (data) => {
+      if (data.isOnline) {
+        // User came to foreground - cancel any pending offline timer
+        if (offlineTimers.current[data.userId]) {
+          clearTimeout(offlineTimers.current[data.userId]);
+          delete offlineTimers.current[data.userId];
+        }
+        setEmployees((prev) => prev.map(emp =>
+          emp.id === data.userId ? { ...emp, status: "ONLINE" } : emp
+        ));
+        setMarkers((prev) => {
+          const prevMarker = prev[data.userId];
+          if (!prevMarker) return prev;
+          return { ...prev, [data.userId]: { ...prevMarker, status: "ONLINE", socketDisconnectedAt: null, isBackgroundActive: false } };
+        });
+      } else {
+        // User went offline. Could be: background (A) or app killed (B).
+        // Start 30s grace period. If GPS arrives => background alive (A).
+        // If nothing arrives in 30s => killed (B) => mark OFFLINE.
+        const disconnectedAt = Date.now();
+        setMarkers((prev) => {
+          const prevMarker = prev[data.userId];
+          if (!prevMarker) return prev;
+          return { ...prev, [data.userId]: { ...prevMarker, socketDisconnectedAt: disconnectedAt, isBackgroundActive: false } };
+        });
+        setEmployees((prev) => prev.map(emp =>
+          emp.id === data.userId ? { ...emp, status: "BACKGROUND" } : emp
+        ));
+        if (offlineTimers.current[data.userId]) clearTimeout(offlineTimers.current[data.userId]);
+        offlineTimers.current[data.userId] = setTimeout(() => {
+          delete offlineTimers.current[data.userId];
+          markUserOffline(data.userId);
+        }, 30000);
+      }
+    });
+
+    newSocket.on('new_activity', (data: ActivityData) => {
+      setActivities((prev) => {
+        const exists = prev.find(a => a.id === data.id);
+        if (exists) return prev;
+        return [data, ...prev].slice(0, 20);
+      });
+      
+      const eventTimeStr = typeof data.timestamp === 'string' ? data.timestamp : new Date(data.timestamp).toISOString();
+
+      if (data.type === 'START_SHIFT') {
+        setEmployees(prev => prev.map(emp => {
+          if (emp.id === data.userId) {
+            return {
+              ...emp,
+              status: 'WORKING',
+              shift: {
+                ...emp.shift,
+                status: 'WORKING',
+                startTime: eventTimeStr
+              }
+            };
+          }
+          return emp;
+        }));
+        setMarkers(prev => {
+          const prevData = prev[data.userId];
+          if (!prevData) return prev;
+          return {
+            ...prev,
+            [data.userId]: {
+              ...prevData,
+              status: 'WORKING'
+            }
+          };
+        });
+      } else if (data.type === 'END_SHIFT') {
+        setEmployees(prev => prev.map(emp => {
+          if (emp.id === data.userId) {
+            return {
+              ...emp,
+              status: 'ONLINE', // Fall back to ONLINE, user_presence will handle OFFLINE
+              shift: {
+                ...emp.shift,
+                status: 'ENDED',
+                endTime: eventTimeStr
+              }
+            };
+          }
+          return emp;
+        }));
+        setMarkers(prev => {
+          const newMarkers = { ...prev };
+          // PRIVACY ENFORCEMENT: Remove live location marker when shift ends
+          delete newMarkers[data.userId];
+          return newMarkers;
+        });
+      }
+    });
+
+    return () => {
+      newSocket.close();
+    };
+  }, []);
+
+  return { markers, employees, checkins, activities, dashboardStats, socket, loading, error, connectionStatus, refetch: fetchInitialState };
+}

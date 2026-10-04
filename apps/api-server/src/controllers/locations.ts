@@ -1,0 +1,129 @@
+import { Request, Response } from 'express';
+import { prisma } from '../db';
+import { LocationPayload } from '@tracking/shared-types';
+import { socketService } from '../index';
+import { AuthorizedRequest } from '../middleware/authorization';
+import { locationBatchSchema } from '../utils/validation';
+
+export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
+  const authUser = req.authUser;
+  if (!authUser) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  // 1. Zod Validation & Batch Limit Check
+  const validationResult = locationBatchSchema.safeParse(req.body);
+  if (!validationResult.success) {
+    return res.status(400).json({ 
+      error: 'Invalid input data', 
+      details: validationResult.error.errors 
+    });
+  }
+
+  const { locations } = validationResult.data;
+
+  const hasMismatch = locations.some(loc => loc.userId !== authUser.id);
+  if (hasMismatch) {
+    return res.status(403).json({ error: 'Forbidden: userId mismatch' });
+  }
+
+  try {
+    // 2. PRIVACY ENFORCEMENT: Check attendance intervals
+    // Optimize query by finding the min and max deviceTime in the batch
+    const timestamps = locations.map(l => new Date(l.deviceTime).getTime());
+    const minTime = new Date(Math.min(...timestamps));
+    const maxTime = new Date(Math.max(...timestamps));
+
+    const LOCATION_TIME_TOLERANCE_MS = 5 * 60 * 1000; // 5 minutes tolerance
+
+    const relevantAttendances = await prisma.attendance.findMany({
+      where: {
+        userId: authUser.id,
+        startTime: { lte: new Date(maxTime.getTime() + LOCATION_TIME_TOLERANCE_MS) },
+        OR: [
+          { endTime: null },
+          { endTime: { gte: new Date(minTime.getTime() - LOCATION_TIME_TOLERANCE_MS) } }
+        ]
+      }
+    });
+
+    const validLocations = [];
+    for (const loc of locations) {
+      const locTime = new Date(loc.deviceTime).getTime();
+      let isValid = false;
+
+      for (const att of relevantAttendances) {
+        const startTime = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
+        const endTime = att.endTime ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS : Infinity;
+
+        if (locTime >= startTime && locTime <= endTime) {
+          isValid = true;
+          break;
+        }
+      }
+
+      if (isValid) {
+        validLocations.push(loc);
+      }
+    }
+
+    if (validLocations.length === 0) {
+      console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${locations.length} locations outside attendance intervals)`);
+      return res.status(403).json({ error: 'Locations not within any valid attendance session.' });
+    }
+
+    const data = validLocations.map(loc => ({
+      eventId: loc.eventId || null,
+      userId: loc.userId, // Validated to be authUserId
+      organizationId: authUser.organizationId,
+      taskId: loc.taskId || null,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracy: loc.accuracy || null,
+      speed: loc.speed || null,
+      heading: loc.heading || null,
+      deviceTime: new Date(loc.deviceTime),
+    }));
+
+    // 3. Database Insertion (Duplicate events ignored)
+    await prisma.location.createMany({ 
+      data,
+      skipDuplicates: true 
+    });
+    console.log(`[API Server] Inserted ${data.length} locations for user ${authUser.id}`);
+
+    // 4. Determine latest point for real-time dashboard updates
+    const sortedData = [...data].sort((a, b) => a.deviceTime.getTime() - b.deviceTime.getTime());
+    const latestLoc = sortedData[sortedData.length - 1];
+    console.log(`[API Server] Emitting user_location_update: lat=${latestLoc.latitude}, lng=${latestLoc.longitude}`);
+
+    // Emit the latest location for the dashboard (current GPS)
+    const serverReceivedAt = new Date().toISOString();
+    socketService.emitToAuthorizedScope(
+      'user_location_update', 
+      {
+        ...latestLoc,
+        serverReceivedAt
+      }, 
+      authUser.organizationId, 
+      authUser.id, 
+      authUser.departmentId, 
+      authUser.teamId
+    );
+
+    // Emit the entire batch for the detailed history view (historical GPS)
+    socketService.emitToAuthorizedScope(
+      'user_locations_batch', 
+      { userId: authUser.id, locations: data }, 
+      authUser.organizationId, 
+      authUser.id, 
+      authUser.departmentId, 
+      authUser.teamId
+    );
+
+    res.status(201).json({ success: true, count: data.length });
+  } catch (error) {
+    console.error('Error processing location batch:', error);
+    res.status(500).json({ error: 'Failed to process locations' });
+  }
+};

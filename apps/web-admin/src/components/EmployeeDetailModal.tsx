@@ -1,0 +1,346 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera } from 'lucide-react';
+import Link from 'next/link';
+import { EmployeeDetail } from '../hooks/useRealtimeTracking';
+import { getTodayDateStringGMT7 } from '../lib/dateUtils';
+import { authFetch } from '../lib/auth';
+import CheckinPhotoModal from './CheckinPhotoModal';
+
+interface EmployeeDetailModalProps {
+  employee: EmployeeDetail | null;
+  open: boolean;
+  onClose: () => void;
+}
+
+function getTrackingBadge(status: string, isStale: boolean) {
+  switch (status) {
+    case 'LIVE':
+      return { label: 'LIVE', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500 animate-pulse' };
+    case 'RECENT':
+      return { label: 'RECENT', bg: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' };
+    case 'STALE':
+      return { label: 'STALE', bg: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' };
+    case 'GPS_STALE_HEARTBEAT_RECENT':
+      return { label: 'WAITING GPS', bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500' };
+    case 'OFFLINE':
+      return { label: 'OFFLINE', bg: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' };
+    case 'NOT_TRACKING':
+      return { label: 'NO GPS', bg: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400' };
+    default:
+      return { label: 'NO SHIFT', bg: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' };
+  }
+}
+
+export default function EmployeeDetailModal({ employee, open, onClose }: EmployeeDetailModalProps) {
+  const [historyData, setHistoryData] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedCheckinId, setSelectedCheckinId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !employee?.id) {
+      setHistoryData(null);
+      return;
+    }
+    
+    const controller = new AbortController();
+    const fetchHistory = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const todayStr = getTodayDateStringGMT7();
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+        const res = await authFetch(`${API_URL}/api/v1/admin/employees/${employee.id}/history?date=${todayStr}`, { signal: controller.signal });
+        
+        if (!res.ok) {
+           if (res.status === 404) throw new Error("Không tìm thấy dữ liệu");
+           throw new Error("Không thể tải lịch sử");
+        }
+        
+        const data = await res.json();
+        if (!controller.signal.aborted) {
+          setHistoryData(data);
+        }
+      } catch (err: any) {
+        if (err.name !== 'AbortError') {
+          setError(err.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+    
+    fetchHistory();
+    return () => controller.abort();
+  }, [employee?.id, open]);
+
+  const attendances = historyData?.attendances || [];
+  const checkins = historyData?.checkins || [];
+  const timelineEvents: any[] = [];
+  
+  attendances.forEach((a: any) => {
+    timelineEvents.push({ type: 'start', time: new Date(a.startTime), label: 'Bắt đầu ca', id: `start-${a.id}` });
+    if (a.endTime) {
+      timelineEvents.push({ type: 'end', time: new Date(a.endTime), label: 'Kết thúc ca', id: `end-${a.id}` });
+    }
+  });
+  checkins.forEach((c: any) => {
+    timelineEvents.push({ type: 'checkin', time: new Date(c.deviceTime), label: 'Check-in', data: c, id: `chk-${c.id}` });
+  });
+
+  timelineEvents.sort((a, b) => b.time.getTime() - a.time.getTime());
+
+  if (!open || !employee) return null;
+
+  const todayStr = getTodayDateStringGMT7();
+  const badge = getTrackingBadge(employee.trackingStatus, employee.isLocationStale);
+
+  return (
+    <div 
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chi tiết nhân viên ${employee.fullName || employee.name || employee.username}`}
+      className="bg-white w-full h-full flex flex-col overflow-hidden"
+    >
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between bg-slate-50 shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0">
+            {employee.fullName ? employee.fullName.substring(0, 2).toUpperCase() : employee.username.substring(0, 2).toUpperCase()}
+          </div>
+          <div>
+            <h2 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
+              {employee.fullName || employee.name || employee.username}
+            </h2>
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
+              {employee.employeeCode || 'No ID'} • {employee.roleName || employee.role}
+            </p>
+          </div>
+        </div>
+        <button 
+          onClick={onClose}
+          aria-label="Đóng"
+          className="p-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-600 transition-colors"
+        >
+          <X size={16} strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto bg-white p-4 space-y-4">
+        
+        {/* Tracking Status Banner */}
+        <div className={`p-3 rounded border flex items-center justify-between ${badge.bg}`}>
+          <div className="flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${badge.dot}`}></span>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider block">{badge.label}</span>
+              <span className="text-[10px] font-medium opacity-80">
+                {employee.secondsSinceLastGps != null 
+                  ? `Last update: ${employee.secondsSinceLastGps}s ago`
+                  : employee.trackingStatusLabel}
+              </span>
+            </div>
+          </div>
+          {employee.isLocationStale && (
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 flex items-center gap-1 uppercase tracking-wider">
+              <AlertTriangle size={10} /> STALE
+            </span>
+          )}
+        </div>
+
+        {/* Department Info */}
+        <div className="grid grid-cols-2 gap-2">
+          <div className="p-2 rounded bg-slate-50 border border-slate-100">
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
+              <Briefcase size={10} /> Phòng ban
+            </span>
+            <p className="text-xs font-bold text-slate-800">{employee.department || '—'}</p>
+          </div>
+          <div className="p-2 rounded bg-slate-50 border border-slate-100">
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
+              <Users size={10} /> Nhóm
+            </span>
+            <p className="text-xs font-bold text-slate-800">{employee.team || '—'}</p>
+          </div>
+        </div>
+
+        {/* Shift Details */}
+        <div className="rounded border border-slate-200 bg-white overflow-hidden">
+          <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+              <Clock size={12} /> Ca làm việc hôm nay
+            </span>
+            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${
+              employee.shift.status === 'WORKING' 
+                ? 'bg-emerald-100 text-emerald-800' 
+                : employee.shift.status === 'ENDED' 
+                  ? 'bg-slate-200 text-slate-700' 
+                  : 'bg-amber-100 text-amber-800'
+            }`}>
+              {employee.shift.status === 'WORKING' ? 'ACTIVE' : employee.shift.status === 'ENDED' ? 'ENDED' : 'NO SHIFT'}
+            </span>
+          </div>
+          <div className="p-3 grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold block mb-0.5">Check-in</span>
+              <span className="font-bold text-slate-700">
+                {employee.shift.startTime 
+                  ? new Date(employee.shift.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                  : '—'}
+              </span>
+            </div>
+            <div>
+              <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold block mb-0.5">Check-out</span>
+              <span className="font-bold text-slate-700">
+                {employee.shift.endTime 
+                  ? new Date(employee.shift.endTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                  : '—'}
+              </span>
+            </div>
+            <div className="col-span-2 pt-2 border-t border-slate-100">
+              <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold inline-block mr-2">Heartbeat:</span>
+              <span className="font-bold text-slate-700">
+                {employee.shift.lastHeartbeatAt 
+                  ? new Date(employee.shift.lastHeartbeatAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                  : '—'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Location Data */}
+        <div className="space-y-2">
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+            Dữ liệu Vị trí
+          </h3>
+
+          <div className="p-3 rounded border border-blue-100 bg-blue-50/50">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
+                <CheckCircle2 size={12} className="text-blue-600" /> Vị trí Check-in
+              </span>
+              {employee.checkinLocation && (
+                <span className="text-[10px] font-bold text-blue-700 font-mono">
+                  {new Date(employee.checkinLocation.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+            {employee.checkinLocation ? (
+              <div className="text-[11px] text-slate-600 space-y-0.5 font-mono">
+                <p>Lat/Lng: {employee.checkinLocation.latitude.toFixed(6)}, {employee.checkinLocation.longitude.toFixed(6)}</p>
+                {employee.checkinLocation.accuracy && (
+                  <p className="text-[10px] text-slate-500">Acc: ±{Math.round(employee.checkinLocation.accuracy)}m</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 italic">No check-in location</p>
+            )}
+          </div>
+
+          <div className={`p-3 rounded border ${employee.isLocationStale ? 'border-amber-200 bg-amber-50/50' : 'border-emerald-100 bg-emerald-50/50'}`}>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[10px] font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <MapPin size={12} className={employee.isLocationStale ? 'text-amber-600' : 'text-emerald-600'} />
+                {employee.isLocationStale ? 'Vị trí Lần cuối' : 'Vị trí Hiện tại'}
+              </span>
+              {employee.lastKnownLocation && (
+                <span className="text-[10px] font-bold text-slate-600 font-mono">
+                  {new Date(employee.lastKnownLocation.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+            {employee.lastKnownLocation ? (
+              <div className="text-[11px] text-slate-600 space-y-0.5 font-mono">
+                <p>Lat/Lng: {employee.lastKnownLocation.latitude.toFixed(6)}, {employee.lastKnownLocation.longitude.toFixed(6)}</p>
+                <div className="flex items-center gap-3 text-[10px] text-slate-500 font-sans">
+                  {employee.lastKnownLocation.accuracy != null && (
+                    <span>Acc: ±{Math.round(employee.lastKnownLocation.accuracy)}m</span>
+                  )}
+                  {employee.lastKnownLocation.speed != null && (
+                    <span>Speed: {Math.round(employee.lastKnownLocation.speed * 3.6)} km/h</span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 italic">No GPS data</p>
+            )}
+          </div>
+        </div>
+
+        {/* Timeline */}
+        <div className="pt-2">
+          <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+            Nhật ký Hoạt động
+          </h3>
+          
+          {loading ? (
+            <div className="animate-pulse space-y-2">
+              {[1,2,3].map(i => <div key={i} className="h-10 bg-slate-100 rounded"></div>)}
+            </div>
+          ) : error ? (
+            <div className="p-2 bg-red-50 text-red-600 rounded text-[11px] font-bold text-center">
+              {error}
+            </div>
+          ) : timelineEvents.length === 0 ? (
+            <div className="text-center py-4 bg-slate-50 rounded border border-dashed border-slate-200">
+              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">No events today</p>
+            </div>
+          ) : (
+            <div className="bg-white rounded border border-slate-200 p-3">
+              <div className="relative pl-4 border-l border-slate-200 space-y-5">
+                {timelineEvents.map((evt) => (
+                  <div key={evt.id} className="relative">
+                    {/* Node */}
+                    <div className={`absolute -left-[21px] w-2.5 h-2.5 rounded-full ring-[2px] ring-white
+                      ${evt.type === 'start' ? 'bg-emerald-500' : 
+                        evt.type === 'end' ? 'bg-slate-400' : 
+                        'bg-blue-500'}`}
+                    ></div>
+                    
+                    <div className="-mt-1">
+                      <p className={`text-[11px] font-bold font-mono ${evt.type === 'checkin' ? 'text-blue-600' : 'text-slate-800'}`}>
+                        {evt.time.toLocaleTimeString('vi-VN')}
+                      </p>
+                      <p className="text-[11px] font-medium text-slate-600">{evt.label}</p>
+                      
+                      {evt.type === 'checkin' && evt.data.imageUrl && (
+                        <button
+                          onClick={() => setSelectedCheckinId(evt.data.id)}
+                          className="mt-1.5 inline-flex items-center gap-1 bg-slate-100 text-blue-700 hover:bg-slate-200 px-2 py-0.5 rounded text-[10px] font-bold transition-colors uppercase tracking-wider"
+                        >
+                          <Camera size={10} strokeWidth={2.5} /> Xem ảnh
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+      </div>
+
+      {/* Footer Actions */}
+      <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+        <Link
+          href={`/employees/${employee.id}?date=${todayStr}`}
+          className="text-[11px] font-bold text-slate-600 hover:text-blue-700 flex items-center gap-1 transition-colors uppercase tracking-wider"
+        >
+          <ExternalLink size={12} /> Chi tiết lộ trình
+        </Link>
+      </div>
+
+      <CheckinPhotoModal 
+        checkinId={selectedCheckinId} 
+        open={!!selectedCheckinId} 
+        onClose={() => setSelectedCheckinId(null)} 
+      />
+    </div>
+  );
+}

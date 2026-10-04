@@ -1,0 +1,306 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// [NEW]
+model Organization {
+  id            String       @id @default(uuid())
+  name          String
+  
+  users         User[]
+  departments   Department[]
+  teams         Team[]
+  roles         Role[]
+  locations     Location[]
+  checkins      Checkin[]
+  attendances   Attendance[]
+  activities    Activity[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+  tasks         Task[]
+  
+  createdAt     DateTime     @default(now())
+}
+
+// [NEW]
+model Department {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  teams          Team[]
+  users          User[]
+  managers       ManagerAssignment[]
+  
+  createdAt      DateTime     @default(now())
+  @@unique([id, organizationId])
+  @@index([organizationId])
+}
+
+// [NEW]
+model Team {
+  id             String       @id @default(uuid())
+  organizationId String
+  departmentId   String
+  name           String
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  department     Department   @relation(fields: [departmentId, organizationId], references: [id, organizationId])
+  users          User[]
+  managers       ManagerAssignment[]
+  
+  createdAt      DateTime     @default(now())
+  @@unique([id, organizationId])
+  @@unique([id, organizationId, departmentId])
+  @@index([organizationId, departmentId])
+}
+
+// [NEW]
+model Role {
+  id             String       @id @default(uuid())
+  // INTENTIONAL EXCEPTION: organizationId = null represents a global/system role (e.g. ADMIN, MANAGER, EMPLOYEE). 
+  // It is a configuration resource, not a tenant boundary, and MUST remain nullable.
+  organizationId String?
+  name           String       
+  description    String?
+  isSystem       Boolean      @default(false)
+
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  users          User[]
+  permissions    RolePermission[]
+}
+
+// [NEW]
+model Permission {
+  id          String   @id @default(uuid())
+  action      String   @unique 
+  description String?
+  roles       RolePermission[]
+}
+
+// [NEW]
+model RolePermission {
+  roleId       String
+  permissionId String
+  
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  
+  @@id([roleId, permissionId])
+}
+
+// [NEW]
+model ManagerAssignment {
+  id             String      @id @default(uuid())
+  userId         String
+  organizationId String
+  departmentId   String?     
+  teamId         String?     
+  
+  user         User        @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  department   Department? @relation(fields: [departmentId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  team         Team?       @relation(fields: [teamId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// [MODIFIED]
+model User {
+  id             String    @id @default(uuid())
+  username       String    @unique
+  password       String
+  role           String    @default("USER")
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @default(now()) @updatedAt
+  
+  // Profile fields
+  fullName      String?
+  employeeCode  String?
+  phone         String?
+  email         String?
+  position      String?
+  department    String?
+  avatarUrl     String?
+
+  // [NEW] RBAC & Organization (Nullable for Phase 1B-1 backfill, now required in 1B-3)
+  organizationId String
+  roleId         String?
+  departmentId   String?
+  teamId         String?
+
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  rbacRole       Role?         @relation(fields: [roleId], references: [id])
+  orgDepartment  Department?   @relation(fields: [departmentId, organizationId], references: [id, organizationId])
+  team           Team?         @relation(fields: [teamId, organizationId, departmentId], references: [id, organizationId, departmentId])
+  managerAssignments ManagerAssignment[]
+
+  tasks          Task[]
+  locations      Location[]
+  checkins       Checkin[]
+  attendances    Attendance[]
+  activities     Activity[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([departmentId])
+  @@index([teamId])
+}
+
+model Task {
+  id             String      @id @default(uuid())
+  name           String
+  description    String?
+  assignedTo     String
+  user           User        @relation(fields: [assignedTo], references: [id])
+  status         String      @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
+  points         TaskPoint[]
+  createdAt      DateTime    @default(now())
+
+  // [NEW]
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId])
+}
+
+model TaskPoint {
+  id          String   @id @default(uuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id])
+  name        String
+  latitude    Float
+  longitude   Float
+  order       Int
+  status      String   @default("PENDING") // PENDING, ARRIVED, COMPLETED
+}
+
+model Location {
+  id             String   @id @default(uuid())
+  eventId        String?  @unique
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  taskId         String?
+  latitude       Float
+  longitude      Float
+  accuracy       Float?
+  speed          Float?
+  heading        Float?
+  deviceTime     DateTime
+  serverTime     DateTime @default(now())
+
+  // [NEW]
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([userId, deviceTime])
+  @@index([organizationId])
+}
+
+model Checkin {
+  id              String    @id @default(uuid())
+  eventId         String?   @unique
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  latitude        Float
+  longitude       Float
+  accuracy        Float?
+  deviceTime      DateTime
+  serverTime      DateTime  @default(now())
+  imageUrl        String?
+  syncStatus      String?   @default("SYNCED")
+  createdAt       DateTime  @default(now())
+
+  // [NEW]
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([userId, deviceTime])
+  @@index([organizationId])
+}
+
+model Attendance {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  startEventId    String?   @unique
+  startTime       DateTime
+  startLatitude   Float
+  startLongitude  Float
+  startAccuracy   Float?
+  endEventId      String?   @unique
+  endTime         DateTime?
+  endLatitude     Float?
+  endLongitude    Float?
+  endAccuracy     Float?
+  serverTimestamp DateTime  @default(now())
+  lastHeartbeatAt DateTime?
+
+  // [NEW]
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([userId, startTime])
+  @@index([organizationId])
+}
+
+// [NEW]
+model Activity {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  type           String
+  latitude       Float?
+  longitude      Float?
+  accuracy       Float?
+  timestamp      DateTime     @default(now())
+
+  user           User         @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, timestamp])
+  @@index([userId, timestamp])
+}
+
+// [NEW]
+model Notification {
+  id             String       @id @default(uuid())
+  organizationId String
+  userId         String
+  type           String
+  title          String
+  body           String
+  isRead         Boolean      @default(false)
+  timestamp      DateTime     @default(now())
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, userId, isRead])
+}
+
+// [NEW]
+model AuditLog {
+  id             String       @id @default(uuid())
+  organizationId String
+  actorUserId    String
+  action         String
+  resourceType   String
+  resourceId     String?
+  metadata       String?
+  ipAddress      String?
+  timestamp      DateTime     @default(now())
+
+  actor          User         @relation(fields: [actorUserId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, timestamp])
+}

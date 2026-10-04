@@ -1,0 +1,177 @@
+import { Server, Socket } from 'socket.io';
+import { PrismaClient } from '@prisma/client';
+import { AuthUser } from './AuthorizationService';
+import jwt from 'jsonwebtoken';
+
+const prisma = new PrismaClient();
+
+export class SocketService {
+  private io: Server;
+
+  constructor(io: Server) {
+    this.io = io;
+  }
+
+  /**
+   * Determine rooms an authenticated user is allowed to join based on their Role,
+   * Organization, and Assignments.
+   * - Everyone gets a private user room
+   * - Admins get an org-wide admin room
+   * - Managers get rooms for their assigned departments and teams
+   */
+  async getAuthorizedRooms(user: AuthUser): Promise<string[]> {
+    const rooms: string[] = [];
+    const orgPrefix = `org:${user.organizationId}`;
+
+    // 1. Private User Room (for self-events and directed notifications)
+    rooms.push(`${orgPrefix}:user:${user.id}`);
+
+    // 2. Admin Room
+    if (user.role === 'ADMIN') {
+      rooms.push(`${orgPrefix}:admins`);
+    } 
+    // 3. Manager Rooms
+    else if (user.role === 'MANAGER') {
+      const assignments = await prisma.managerAssignment.findMany({
+        where: {
+          userId: user.id,
+          organizationId: user.organizationId
+        }
+      });
+
+      assignments.forEach(assignment => {
+        if (assignment.departmentId) {
+          rooms.push(`${orgPrefix}:department:${assignment.departmentId}`);
+        }
+        if (assignment.teamId) {
+          rooms.push(`${orgPrefix}:team:${assignment.teamId}`);
+        }
+      });
+    }
+
+    return rooms;
+  }
+
+  /**
+   * Helper to emit an event to the authorized scope of a specific resource owner.
+   * e.g., when Employee A checks in, this emits to:
+   *  - Employee A's private room
+   *  - Admin room of Employee A's organization
+   *  - Manager rooms for Employee A's department/team
+   */
+  emitToAuthorizedScope(
+    event: string,
+    data: any,
+    resourceOrgId: string,
+    resourceOwnerId?: string,
+    resourceDepartmentId?: string | null,
+    resourceTeamId?: string | null
+  ) {
+    const orgPrefix = `org:${resourceOrgId}`;
+
+    let target = this.io.to(`${orgPrefix}:admins`);
+
+    if (resourceOwnerId) {
+      target = target.to(`${orgPrefix}:user:${resourceOwnerId}`);
+    }
+
+    if (resourceDepartmentId) {
+      target = target.to(`${orgPrefix}:department:${resourceDepartmentId}`);
+    }
+
+    if (resourceTeamId) {
+      target = target.to(`${orgPrefix}:team:${resourceTeamId}`);
+    }
+
+    target.emit(event, data);
+  }
+
+  /**
+   * Handles a new socket connection, fetches full auth context, and joins rooms.
+   */
+  async handleConnection(socket: Socket) {
+    try {
+      const token = socket.handshake.auth?.token;
+      if (!token) {
+        socket.disconnect(true);
+        return;
+      }
+
+      const secret = process.env.JWT_SECRET;
+      if (!secret) {
+        socket.disconnect(true);
+        return;
+      }
+
+      const payload = jwt.verify(token, secret) as { userId: string };
+      
+      const user = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        include: { rbacRole: true }
+      });
+
+      if (!user || !user.organizationId || !user.roleId || !user.rbacRole) {
+        socket.disconnect(true);
+        return;
+      }
+
+      const authUser: AuthUser = {
+        id: user.id,
+        organizationId: user.organizationId,
+        roleId: user.roleId,
+        role: user.rbacRole.name,
+        departmentId: user.departmentId,
+        teamId: user.teamId
+      };
+
+      (socket as any).authUser = authUser;
+
+      const rooms = await this.getAuthorizedRooms(authUser);
+      rooms.forEach(room => socket.join(room));
+
+      // Emit ONLINE presence
+      this.emitToAuthorizedScope(
+        'user_presence',
+        { userId: authUser.id, isOnline: true, timestamp: new Date() },
+        authUser.organizationId,
+        undefined, // Don't send to self-only, send to admins/managers
+        authUser.departmentId,
+        authUser.teamId
+      );
+
+      socket.on('disconnect', () => {
+        // Emit OFFLINE presence
+        this.emitToAuthorizedScope(
+          'user_presence',
+          { userId: authUser.id, isOnline: false, timestamp: new Date() },
+          authUser.organizationId,
+          undefined,
+          authUser.departmentId,
+          authUser.teamId
+        );
+      });
+
+      socket.on('client_location_update', (data: any) => {
+        this.emitToAuthorizedScope(
+          'user_location_update',
+          {
+            userId: authUser.id,
+            latitude: data.latitude,
+            longitude: data.longitude,
+            accuracy: data.accuracy || 0,
+            deviceTime: data.deviceTime || new Date().toISOString()
+          },
+          authUser.organizationId,
+          authUser.id,
+          authUser.departmentId,
+          authUser.teamId
+        );
+      });
+
+      socket.emit('ready');
+    } catch (error) {
+      console.error('Socket authentication failed:', error);
+      socket.disconnect(true);
+    }
+  }
+}

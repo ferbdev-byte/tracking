@@ -1,0 +1,101 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar } from 'lucide-react';
+
+const navItems = [
+  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
+  { name: 'Tổ chức', href: '/organization', icon: Building2 },
+  { name: 'Tài khoản', href: '/accounts', icon: Users },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside
+      style={{ background: 'var(--fp-sidebar-bg)', borderRight: '1px solid var(--fp-border)' }}
+      className="w-full h-16 md:h-full md:w-[240px] flex flex-row md:flex-col z-[3000] relative shrink-0 shadow-[4px_0_24px_rgba(0,0,0,0.6)] order-first md:order-none"
+      aria-label="Điều hướng chính"
+    >
+      {/* Logo — Desktop only */}
+      <div
+        className="hidden md:flex h-[72px] items-center px-6 shrink-0"
+        style={{ borderBottom: '1px solid var(--fp-border)' }}
+      >
+        <div className="flex items-center gap-3 w-full">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center relative shrink-0"
+            style={{
+              background: 'var(--fp-accent)',
+              boxShadow: '0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255,255,255,0.1)',
+            }}
+          >
+            <Radar className="text-white" size={18} strokeWidth={2.5} aria-hidden="true" />
+          </div>
+          <span className="font-bold text-lg text-white tracking-tight">evon:pulse</span>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <nav
+        className="flex-1 flex flex-row md:flex-col justify-around md:justify-start overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-2"
+        role="navigation"
+      >
+        {navItems.map((item) => {
+          const isActive = pathname === item.href;
+          return (
+            <Link
+              key={item.name}
+              href={item.href}
+              aria-label={item.name}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex items-center gap-3 px-3.5 py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
+                isActive 
+                  ? 'bg-[var(--fp-accent)] text-white shadow-md' 
+                  : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
+              }`}
+              style={{
+                boxShadow: isActive ? '0 4px 14px var(--fp-accent-glow)' : 'none'
+              }}
+            >
+              <item.icon
+                size={18}
+                className="shrink-0"
+                strokeWidth={isActive ? 2.5 : 2}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 font-medium text-[15px] truncate hidden md:block tracking-wide">
+                {item.name}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Logout */}
+      <div
+        className="p-2 md:p-4 shrink-0"
+        style={{ borderTop: '1px solid var(--fp-border)' }}
+      >
+        <button
+          onClick={() => {
+            import('../lib/auth').then(({ removeToken }) => {
+              removeToken();
+              window.location.href = '/login';
+            });
+          }}
+          aria-label="Đăng xuất"
+          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-[var(--fp-text-muted)] hover:bg-[var(--fp-offline-bg)] hover:text-[var(--fp-offline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-offline)]"
+        >
+          <LogOut size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+          <span className="min-w-0 font-medium text-[15px] truncate hidden md:block">
+            Đăng xuất
+          </span>
+        </button>
+      </div>
+    </aside>
+  );
+}

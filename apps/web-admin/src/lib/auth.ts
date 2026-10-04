@@ -1,0 +1,75 @@
+// Client-side token storage for Web Admin
+export const TOKEN_KEY = 'admin_jwt_token';
+
+export function getToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token: string): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function removeToken(): void {
+  if (typeof window === 'undefined') return;
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export function isAuthenticated(): boolean {
+  const token = getToken();
+  if (!token) return false;
+  try {
+    const payloadBase64 = token.split('.')[1];
+    const decodedJson = atob(payloadBase64);
+    const decoded = JSON.parse(decodedJson);
+    if (decoded.role !== 'ADMIN') return false;
+    
+    // Check expiration
+    if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;
+    
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Returns headers with Authorization for API calls.
+ * Returns null if not authenticated.
+ */
+export function getAuthHeaders(): Record<string, string> | null {
+  const token = getToken();
+  if (!token) return null;
+  return { Authorization: `Bearer ${token}` };
+}
+
+/**
+ * Wrapper around fetch that adds Auth header.
+ * On 401, clears token and redirects to /login.
+ */
+export async function authFetch(
+  url: string,
+  options: RequestInit = {}
+): Promise<Response> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, { ...options, headers });
+
+  if (response.status === 401) {
+    removeToken();
+    window.location.href = '/login';
+    // Throw to prevent caller from processing the 401 response
+    throw new Error('Unauthorized: redirecting to login');
+  }
+
+  return response;
+}

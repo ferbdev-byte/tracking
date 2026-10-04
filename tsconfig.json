@@ -1,0 +1,19 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "apps/api-server"
+    },
+    {
+      "path": "apps/web-admin"
+    },
+    {
+      "path": "apps/mobile"
+    },
+    {
+      "path": "packages/shared-types"
+    }
+  ],
+  "compilerOptions": {},
+  "extends": "expo/tsconfig.base"
+}

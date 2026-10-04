@@ -1,0 +1,254 @@
+/**
+ * GAP-001 Offline Queue Ownership Test
+ *
+ * Verifies that the server-side API rejects requests where the userId
+ * in the payload does not match the authenticated user (JWT).
+ *
+ * This prevents the scenario where:
+ *   User A creates offline events → logout → User B login →
+ *   sync sends A's data under B's token → server must DENY
+ *
+ * Scenarios tested:
+ *   A. Location batch with mismatched userId → DENY
+ *   B. Checkin batch with mismatched userId → DENY
+ *   C. Attendance start with mismatched userId → DENY
+ *   D. Self location batch → ALLOW
+ *   E. Self checkin batch → ALLOW
+ *   F. Self attendance → ALLOW
+ *   G. Cross-org queue data → DENY
+ */
+import { PrismaClient } from '@prisma/client';
+import axios from 'axios';
+import jwt from 'jsonwebtoken';
+import { spawn } from 'child_process';
+
+const prisma = new PrismaClient();
+const API_URL = 'http://127.0.0.1:4000/api/v1';
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
+
+async function runTest() {
+  console.log("\n=== GAP-001 OFFLINE QUEUE OWNERSHIP TEST ===\n");
+
+  const serverProcess = spawn('npx', ['ts-node', 'src/index.ts'], {
+    cwd: process.cwd(), shell: true
+  });
+  serverProcess.stdout.on('data', (d: Buffer) => console.log(d.toString()));
+  serverProcess.stderr.on('data', (d: Buffer) => console.error(d.toString()));
+
+  await new Promise(r => setTimeout(r, 4000));
+  const postfix = Date.now().toString();
+  let testsFailed = 0;
+  let orgA: any, orgB: any, userA: any, userB: any, userC: any;
+
+  const assert = (cond: boolean, msg: string, data?: any) => {
+    if (cond) { console.log(`✅ PASS: ${msg}`); }
+    else {
+      console.error(`❌ FAIL: ${msg}`);
+      if (data) console.error(`   Data:`, JSON.stringify(data).substring(0, 200));
+      testsFailed++;
+    }
+  };
+
+  const callApi = async (method: string, path: string, token: string, body?: any) => {
+    try {
+      const res = await axios({
+        method, url: `${API_URL}${path}`,
+        headers: { Authorization: `Bearer ${token}` },
+        data: body,
+      });
+      return { status: res.status, data: res.data };
+    } catch (err: any) {
+      return { status: err.response?.status, data: err.response?.data };
+    }
+  };
+
+  try {
+    // Setup
+    orgA = await prisma.organization.create({ data: { name: `OrgA QueueOwn ${postfix}` } });
+    orgB = await prisma.organization.create({ data: { name: `OrgB QueueOwn ${postfix}` } });
+
+    const roleA = await prisma.role.create({ data: { name: 'EMPLOYEE', isSystem: true } });
+    const roleB = await prisma.role.create({ data: { name: 'EMPLOYEE', isSystem: true } });
+
+    // Setup permission for checkin.create
+    const upsertPermission = async (action: string) => {
+      let p = await prisma.permission.findUnique({ where: { action } });
+      if (!p) p = await prisma.permission.create({ data: { action } });
+      return p;
+    };
+    const pCheckinCreate = await upsertPermission('checkin.create');
+    await prisma.rolePermission.create({ data: { roleId: roleA.id, permissionId: pCheckinCreate.id } });
+    await prisma.rolePermission.create({ data: { roleId: roleB.id, permissionId: pCheckinCreate.id } });
+
+    userA = await prisma.user.create({
+      data: {
+        username: `queue_userA_${postfix}`, password: 'pass',
+        fullName: 'Queue User A', organizationId: orgA.id, roleId: roleA.id,
+      }
+    });
+    userB = await prisma.user.create({
+      data: {
+        username: `queue_userB_${postfix}`, password: 'pass',
+        fullName: 'Queue User B', organizationId: orgA.id, roleId: roleA.id,
+      }
+    });
+    userC = await prisma.user.create({
+      data: {
+        username: `queue_userC_${postfix}`, password: 'pass',
+        fullName: 'Queue User C', organizationId: orgB.id, roleId: roleB.id,
+      }
+    });
+
+    const tokenA = jwt.sign({ userId: userA.id }, JWT_SECRET);
+    const tokenB = jwt.sign({ userId: userB.id }, JWT_SECRET);
+    const tokenC = jwt.sign({ userId: userC.id }, JWT_SECRET);
+
+    const now = new Date().toISOString();
+
+    // ─── Scenario A: Location batch with mismatched userId ─────────────
+    console.log("\n--- SCENARIO A: Location batch userId mismatch ---");
+    let r = await callApi('POST', '/location/batch', tokenB, {
+      locations: [{
+        eventId: `evt_loc_mismatch_${postfix}`,
+        userId: userA.id,  // A's userId but B's token
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        speed: 0, heading: 0, deviceTime: now,
+      }]
+    });
+    assert(r.status === 403, "A. Location batch with A's userId under B's token → DENY", r);
+
+    // ─── Scenario B: Checkin batch with mismatched userId ─────────────
+    console.log("\n--- SCENARIO B: Checkin batch userId mismatch ---");
+    // First create an active attendance for B so the checkin doesn't fail for shift reasons
+    await callApi('POST', '/attendance/start', tokenB, {
+      eventId: `evt_att_start_b_${postfix}`,
+      userId: userB.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+
+    r = await callApi('POST', '/checkins/batch', tokenB, {
+      checkins: [{
+        eventId: `evt_chk_mismatch_${postfix}`,
+        userId: userA.id,  // A's userId but B's token
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        deviceTime: now,
+      }]
+    });
+    assert(r.status === 403, "B. Checkin batch with A's userId under B's token → DENY", r);
+
+    // ─── Scenario C: Attendance start with mismatched userId ─────────────
+    console.log("\n--- SCENARIO C: Attendance start userId mismatch ---");
+    r = await callApi('POST', '/attendance/start', tokenB, {
+      eventId: `evt_att_mismatch_${postfix}`,
+      userId: userA.id,  // A's userId but B's token
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+    assert(r.status === 403, "C. Attendance start with A's userId under B's token → DENY", r);
+
+    // ─── Scenario D: Self location batch ─────────────
+    console.log("\n--- SCENARIO D: Self location batch ---");
+    r = await callApi('POST', '/location/batch', tokenA, {
+      locations: [{
+        eventId: `evt_loc_self_${postfix}`,
+        userId: userA.id,
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        speed: 0, heading: 0, deviceTime: now,
+      }]
+    });
+    assert(r.status === 200 || r.status === 201, "D. Self location batch → ALLOW", r);
+
+    // ─── Scenario E: Self checkin batch ─────────────
+    console.log("\n--- SCENARIO E: Self checkin batch ---");
+    // Start attendance for A first
+    await callApi('POST', '/attendance/start', tokenA, {
+      eventId: `evt_att_start_a_${postfix}`,
+      userId: userA.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+
+    r = await callApi('POST', '/checkins/batch', tokenA, {
+      checkins: [{
+        eventId: `evt_chk_self_${postfix}`,
+        userId: userA.id,
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        deviceTime: now,
+      }]
+    });
+    assert(r.status === 200 || r.status === 201, "E. Self checkin batch → ALLOW", r);
+
+    // ─── Scenario F: Self attendance ─────────────
+    console.log("\n--- SCENARIO F: Self attendance ---");
+    // End the existing one and start fresh
+    await callApi('POST', '/attendance/end', tokenA, {
+      eventId: `evt_att_end_a_${postfix}`,
+      userId: userA.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+    r = await callApi('POST', '/attendance/start', tokenA, {
+      eventId: `evt_att_self_${postfix}`,
+      userId: userA.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+    assert(r.status === 200 || r.status === 201, "F. Self attendance start → ALLOW", r);
+
+    // ─── Scenario G: Cross-org queue data ─────────────
+    console.log("\n--- SCENARIO G: Cross-org queue data ---");
+    r = await callApi('POST', '/location/batch', tokenC, {
+      locations: [{
+        eventId: `evt_loc_crossorg_${postfix}`,
+        userId: userA.id,  // A is in OrgA, C is in OrgB
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        speed: 0, heading: 0, deviceTime: now,
+      }]
+    });
+    assert(r.status === 403, "G. Cross-org location (C token, A userId) → DENY", r);
+
+    r = await callApi('POST', '/checkins/batch', tokenC, {
+      checkins: [{
+        eventId: `evt_chk_crossorg_${postfix}`,
+        userId: userA.id,
+        latitude: 10.0, longitude: 106.0, accuracy: 10,
+        deviceTime: now,
+      }]
+    });
+    assert(r.status === 403, "G. Cross-org checkin (C token, A userId) → DENY", r);
+
+    r = await callApi('POST', '/attendance/start', tokenC, {
+      eventId: `evt_att_crossorg_${postfix}`,
+      userId: userA.id,
+      latitude: 10.0, longitude: 106.0, accuracy: 10,
+      deviceTime: now,
+    });
+    assert(r.status === 403, "G. Cross-org attendance (C token, A userId) → DENY", r);
+
+    // ─── Summary ─────────────
+    console.log(`\n=== QUEUE OWNERSHIP TEST COMPLETE: ${testsFailed === 0 ? 'ALL PASSED' : testsFailed + ' FAILED'} ===\n`);
+
+  } catch (error: any) {
+    console.error("Test framework error:", error.message);
+    testsFailed++;
+  } finally {
+    // Cleanup
+    if (userA) await prisma.attendance.deleteMany({ where: { userId: userA.id } }).catch(() => {});
+    if (userB) await prisma.attendance.deleteMany({ where: { userId: userB.id } }).catch(() => {});
+    if (userC) await prisma.attendance.deleteMany({ where: { userId: userC.id } }).catch(() => {});
+    if (userA) await prisma.checkin.deleteMany({ where: { userId: userA.id } }).catch(() => {});
+    if (userA) await prisma.location.deleteMany({ where: { userId: userA.id } }).catch(() => {});
+    if (orgA) await prisma.user.deleteMany({ where: { organizationId: orgA.id } }).catch(() => {});
+    if (orgB) await prisma.user.deleteMany({ where: { organizationId: orgB.id } }).catch(() => {});
+    if (orgA) await prisma.role.deleteMany({ where: { id: { in: [userA?.roleId, userB?.roleId].filter(Boolean) } } }).catch(() => {});
+    if (orgB) await prisma.role.deleteMany({ where: { id: { in: [userC?.roleId].filter(Boolean) } } }).catch(() => {});
+    if (orgA) await prisma.organization.delete({ where: { id: orgA.id } }).catch(() => {});
+    if (orgB) await prisma.organization.delete({ where: { id: orgB.id } }).catch(() => {});
+    await prisma.$disconnect();
+    serverProcess.kill();
+    process.exit(testsFailed > 0 ? 1 : 0);
+  }
+}
+
+runTest().catch(console.error);

@@ -1,0 +1,11 @@
+{
+  "android": {
+    "package": "com.vongoccuongdev.trackingsystem"
+  },
+  "extra": {
+    "eas": {
+      "projectId": "21f6cd14-0c70-4a38-b5c3-9d9dba1d5d9e"
+    }
+  },
+  "owner": "vongoccuongdev"
+}

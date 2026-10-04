@@ -1,0 +1,169 @@
+import { Request, Response } from 'express';
+import { prisma } from '../db';
+import { socketService } from '../index';
+import { AuthorizedRequest } from '../middleware/authorization';
+import { attendanceSchema } from '../utils/validation';
+
+export const startShift = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const validationResult = attendanceSchema.safeParse(req.body);
+    if (!validationResult.success) {
+      return res.status(400).json({ 
+        error: 'Invalid input data', 
+        details: validationResult.error.errors 
+      });
+    }
+
+    const { eventId, userId, latitude, longitude, accuracy, deviceTime } = validationResult.data;
+
+    if (userId !== authUser.id) {
+      return res.status(403).json({ error: 'Forbidden: userId mismatch' });
+    }
+
+    // Deduplication check
+    if (eventId) {
+      const existing = await prisma.attendance.findUnique({
+        where: { startEventId: eventId },
+      });
+      if (existing) {
+        return res.status(200).json({ success: true, data: existing, message: 'Already processed' });
+      }
+    }
+
+    const attendance = await prisma.attendance.create({
+      data: {
+        startEventId: eventId || undefined,
+        userId,
+        organizationId: authUser.organizationId,
+        startTime: new Date(deviceTime || Date.now()),
+        startLatitude: latitude,
+        startLongitude: longitude,
+        startAccuracy: accuracy || null,
+      },
+      include: { user: { select: { fullName: true, username: true } } }
+    });
+
+    socketService.emitToAuthorizedScope(
+      'new_activity', 
+      {
+        id: attendance.id + '_start',
+        userId: attendance.userId,
+        userName: attendance.user.fullName || attendance.user.username,
+        type: 'START_SHIFT',
+        timestamp: attendance.startTime
+      },
+      authUser.organizationId,
+      attendance.userId,
+      authUser.departmentId,
+      authUser.teamId
+    );
+
+    // Emit the check-in location so the map updates immediately
+    socketService.emitToAuthorizedScope(
+      'user_location_update',
+      {
+        userId: attendance.userId,
+        latitude: attendance.startLatitude,
+        longitude: attendance.startLongitude,
+        accuracy: attendance.startAccuracy,
+        deviceTime: attendance.startTime,
+        eventId: attendance.startEventId
+      },
+      authUser.organizationId,
+      attendance.userId,
+      authUser.departmentId,
+      authUser.teamId
+    );
+
+    res.status(201).json({ success: true, data: attendance });
+  } catch (error) {
+    console.error('Error starting shift:', error);
+    res.status(500).json({ error: 'Failed to start shift' });
+  }
+};
+
+export const endShift = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const validationResult = attendanceSchema.safeParse(req.body);
+    if (!validationResult.success) {
+      return res.status(400).json({ 
+        error: 'Invalid input data', 
+        details: validationResult.error.errors 
+      });
+    }
+
+    const { eventId, userId, latitude, longitude, accuracy, deviceTime } = validationResult.data;
+
+    if (userId !== authUser.id) {
+      return res.status(403).json({ error: 'Forbidden: userId mismatch' });
+    }
+
+    // Deduplication check
+    if (eventId) {
+      const existing = await prisma.attendance.findUnique({
+        where: { endEventId: eventId },
+      });
+      if (existing) {
+        return res.status(200).json({ success: true, data: existing, message: 'Already processed' });
+      }
+    }
+
+    // Find the latest open attendance for the user that started before this end event
+    const openAttendance = await prisma.attendance.findFirst({
+      where: {
+        userId,
+        endTime: null,
+        startTime: { lte: new Date(deviceTime || Date.now()) }
+      },
+      orderBy: {
+        startTime: 'desc',
+      },
+    });
+
+    if (!openAttendance) {
+      return res.status(400).json({ error: 'No active shift found for this time' });
+    }
+
+    const attendance = await prisma.attendance.update({
+      where: { id: openAttendance.id },
+      data: {
+        endEventId: eventId || undefined,
+        endTime: new Date(deviceTime || Date.now()),
+        endLatitude: latitude,
+        endLongitude: longitude,
+        endAccuracy: accuracy || null,
+      },
+      include: { user: { select: { fullName: true, username: true } } }
+    });
+
+    socketService.emitToAuthorizedScope(
+      'new_activity', 
+      {
+        id: attendance.id + '_end',
+        userId: attendance.userId,
+        userName: attendance.user.fullName || attendance.user.username,
+        type: 'END_SHIFT',
+        timestamp: attendance.endTime
+      },
+      authUser.organizationId,
+      attendance.userId,
+      authUser.departmentId,
+      authUser.teamId
+    );
+
+    res.status(200).json({ success: true, data: attendance });
+  } catch (error) {
+    console.error('Error ending shift:', error);
+    res.status(500).json({ error: 'Failed to end shift' });
+  }
+};

@@ -1,0 +1,77 @@
+import express from 'express';
+import cors from 'cors';
+import { createServer } from 'http';
+import { Server } from 'socket.io';
+import dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+// Example of importing from shared types
+import { User, LocationPayload } from '@tracking/shared-types';
+import routes from './routes';
+import path from 'path';
+
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
+const app = express();
+const httpServer = createServer(app);
+
+const isProduction = process.env.NODE_ENV === 'production';
+const corsOptions = {
+  origin: '*',
+};
+
+const io = new Server(httpServer, {
+  cors: { origin: '*' },
+});
+
+// 1. Helmet (Security Headers)
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}));
+
+// 2. CORS
+app.use(cors(corsOptions));
+
+// 3. JSON parser
+app.use(express.json());
+
+// 3.5. Simple Request Logger
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  next();
+});
+
+// 4. General API Rate Limiter
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: parseInt(process.env.RATE_LIMIT_API || '300', 10),
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api/v1', apiLimiter);
+
+app.use('/api/v1', routes);
+
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+import { SocketService } from './services/SocketService';
+
+export const socketService = new SocketService(io);
+
+io.on('connection', (socket) => {
+  socketService.handleConnection(socket);
+});
+
+export { io, httpServer };
+
+const PORT = process.env.PORT || 4000;
+
+// Prevent auto-start if imported in tests
+if (require.main === module) {
+  httpServer.listen(PORT as number, '0.0.0.0', () => {
+    console.log(`API Server running on port ${PORT}`);
+  });
+}

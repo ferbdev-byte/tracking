@@ -1,0 +1,8 @@
+{
+  "files": [],
+  "references": [
+    { "path": "apps/api-server" },
+    { "path": "apps/web-admin" },
+    { "path": "apps/mobile" }
+  ]
+}

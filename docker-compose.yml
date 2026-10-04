@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: tracking_db
+    restart: always
+    environment:
+      POSTGRES_USER: tracking_user
+      POSTGRES_PASSWORD: tracking_password
+      POSTGRES_DB: tracking_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api-server:
+    build:
+      context: .
+      dockerfile: apps/api-server/Dockerfile
+    container_name: tracking_api
+    restart: always
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql://tracking_user:tracking_password@db:5432/tracking_db?schema=public
+      - PORT=4000
+    ports:
+      - "4000:4000"
+
+  web-admin:
+    build:
+      context: .
+      dockerfile: apps/web-admin/Dockerfile
+    container_name: tracking_web
+    restart: always
+    depends_on:
+      - api-server
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:4000
+      - PORT=3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:

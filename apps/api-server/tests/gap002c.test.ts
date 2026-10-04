@@ -1,0 +1,248 @@
+import { PrismaClient } from '@prisma/client';
+import axios from 'axios';
+import { io } from 'socket.io-client';
+
+const prisma = new PrismaClient();
+const API_URL = 'http://127.0.0.1:4000/api/v1';
+const SOCKET_URL = 'http://127.0.0.1:4000';
+
+async function runTest() {
+  console.log("Starting GAP-002-C Verification Test...");
+  const postfix = Date.now().toString();
+  let testsFailed = 0;
+
+  const assert = (cond: boolean, msg: string, data?: any) => {
+    if (cond) { console.log(`✅ PASS: ${msg}`); }
+    else { 
+      console.error(`❌ FAIL: ${msg}`); 
+      if (data) console.error(`   Data:`, data);
+      testsFailed++; 
+    }
+  }
+
+  try {
+    const orgA = await prisma.organization.create({ data: { name: `Org A ${postfix}` } });
+    const orgB = await prisma.organization.create({ data: { name: `Org B ${postfix}` } });
+
+    const roleAdminA = await prisma.role.create({ data: { name: `ADMIN`, isSystem: true, organizationId: orgA.id } });
+    const roleManagerA = await prisma.role.create({ data: { name: `MANAGER`, isSystem: true, organizationId: orgA.id } });
+    const roleUserA = await prisma.role.create({ data: { name: `EMPLOYEE`, isSystem: true, organizationId: orgA.id } });
+
+    const roleAdminB = await prisma.role.create({ data: { name: `ADMIN`, isSystem: true, organizationId: orgB.id } });
+
+    // Permissions
+    const pHistory = await prisma.permission.upsert({
+      where: { action: 'tracking.history' },
+      update: {}, create: { action: 'tracking.history' }
+    });
+    const pDash = await prisma.permission.upsert({
+      where: { action: 'reports.view' },
+      update: {}, create: { action: 'reports.view' }
+    });
+    const pCheckin = await prisma.permission.upsert({
+      where: { action: 'checkin.create' },
+      update: {}, create: { action: 'checkin.create' }
+    });
+
+    for (const rid of [roleAdminA.id, roleManagerA.id, roleAdminB.id]) {
+      await prisma.rolePermission.create({ data: { roleId: rid, permissionId: pHistory.id } });
+      await prisma.rolePermission.create({ data: { roleId: rid, permissionId: pDash.id } });
+    }
+    
+    await prisma.rolePermission.create({ data: { roleId: roleUserA.id, permissionId: pCheckin.id } });
+
+    const dept = await prisma.department.create({ data: { name: 'Dept A', organizationId: orgA.id } });
+    
+    // Seed Users
+    const adminA = await prisma.user.create({
+      data: { username: `adminA_${postfix}`, password: 'password123', roleId: roleAdminA.id, organizationId: orgA.id }
+    });
+    
+    // Assign manager scope
+    const managerAInScope = await prisma.user.create({
+      data: { username: `mgrA_in_${postfix}`, password: 'password123', roleId: roleManagerA.id, organizationId: orgA.id, departmentId: dept.id }
+    });
+    await prisma.managerAssignment.create({ data: { userId: managerAInScope.id, departmentId: dept.id, organizationId: orgA.id } });
+    
+    const managerAOutScope = await prisma.user.create({
+      data: { username: `mgrA_out_${postfix}`, password: 'password123', roleId: roleManagerA.id, organizationId: orgA.id }
+    });
+    const userA = await prisma.user.create({
+      data: { username: `userA_${postfix}`, password: 'password123', roleId: roleUserA.id, organizationId: orgA.id, departmentId: dept.id }
+    });
+    const adminB = await prisma.user.create({
+      data: { username: `adminB_${postfix}`, password: 'password123', roleId: roleAdminB.id, organizationId: orgB.id }
+    });
+
+    // Seed Checkins
+    const checkinWithPhoto = await prisma.checkin.create({
+      data: { userId: userA.id, organizationId: orgA.id, latitude: 10, longitude: 106, deviceTime: new Date(), imageUrl: `checkins/${orgA.id}/test_photo.jpg` }
+    });
+    const checkinWithoutPhoto = await prisma.checkin.create({
+      data: { userId: userA.id, organizationId: orgA.id, latitude: 10, longitude: 106, deviceTime: new Date() }
+    });
+    const legacyCheckin = await prisma.checkin.create({
+      data: { userId: userA.id, organizationId: orgA.id, latitude: 10, longitude: 106, deviceTime: new Date(), imageUrl: `/uploads/test.jpg` }
+    });
+
+    console.log("Users and checkins created. Testing APIs...");
+
+    // Login function using jwt
+    const jwt = require('jsonwebtoken');
+    const login = async (u: any, roleStr: string) => {
+      return jwt.sign({ userId: u.id, role: roleStr, organizationId: u.organizationId }, process.env.JWT_SECRET || 'fallback_secret', { expiresIn: '1h' });
+    };
+
+    const tokenAdminA = await login(adminA, 'ADMIN');
+    const tokenMgrIn = await login(managerAInScope, 'MANAGER');
+    const tokenMgrOut = await login(managerAOutScope, 'MANAGER');
+    const tokenAdminB = await login(adminB, 'ADMIN');
+
+    // --- 1. SIGNED URL AUTHORIZATION ---
+    console.log("\n--- SIGNED URL AUTHORIZATION ---");
+
+    // Case 1: ADMIN + same org -> ALLOW
+    try {
+      const r = await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(r.status === 200 && r.data.url, "ADMIN + same org -> ALLOW");
+    } catch(e) { assert(false, "ADMIN + same org -> ALLOW", e.response?.status); }
+
+    // Case 2: MANAGER + same org + in scope -> ALLOW
+    try {
+      const r = await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenMgrIn}` }});
+      assert(r.status === 200, "MANAGER + in scope -> ALLOW");
+    } catch(e) { assert(false, "MANAGER + in scope -> ALLOW", e.response?.status); }
+
+    // Case 3: MANAGER + same org + out scope -> 403
+    try {
+      await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenMgrOut}` }});
+      assert(false, "MANAGER + out scope -> 403 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 403, "MANAGER + out scope -> 403"); }
+
+    // Case 4: Cross-org -> 403
+    try {
+      await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminB}` }});
+      assert(false, "Cross org -> 403 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 403, "Cross org -> 403"); }
+
+    // Case 5: Unauth -> 401
+    try {
+      await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`);
+      assert(false, "Unauth -> 401 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 401, "Unauth -> 401"); }
+
+    // Case 6: Not exists -> 404
+    try {
+      await axios.get(`${API_URL}/files/checkins/invalid-uuid-123/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(false, "Not exists -> 404 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 404, "Not exists -> 404"); }
+
+    // Case 7: No imageUrl -> 404
+    try {
+      await axios.get(`${API_URL}/files/checkins/${checkinWithoutPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(false, "No image -> 404 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 404, "No image -> 404"); }
+
+    // Case 8: Legacy /uploads -> 404 (graceful fallback, we shouldn't attempt to sign it via Supabase or if we do it fails anyway, but let's check what API returns)
+    try {
+      await axios.get(`${API_URL}/files/checkins/${legacyCheckin.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+      assert(false, "Legacy /uploads -> 404 (allowed instead)");
+    } catch(e) { 
+      // Current implementation returns 404 or fails to create. Let's ensure it's not 200.
+      assert(e.response?.status >= 400, "Legacy image returns error gracefully"); 
+    }
+
+    // --- 2. DASHBOARD DATA ---
+    console.log("\n--- DASHBOARD DATA ---");
+    const dRes = await axios.get(`${API_URL}/admin/dashboard`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+    const acts = dRes.data.recentActivities;
+    const actWithPhoto = acts.find((a: any) => a.id === checkinWithPhoto.id);
+    const actWithoutPhoto = acts.find((a: any) => a.id === checkinWithoutPhoto.id);
+    
+    assert(actWithPhoto?.hasPhoto === true, "Dashboard CHECK_IN hasPhoto: true");
+    assert(actWithoutPhoto?.hasPhoto === false, "Dashboard CHECK_IN hasPhoto: false");
+    assert(actWithPhoto?.imageUrl === undefined, "Dashboard CHECK_IN does not leak imageUrl");
+
+    // --- 3. EMPLOYEE HISTORY ---
+    console.log("\n--- EMPLOYEE HISTORY ---");
+    // Use the actual date from the checkins created (which are based on new Date())
+    // but formatted in GMT+7 to ensure they fall within the bounds.
+    // An easy way to get the GMT+7 date string of `new Date()`:
+    const gmt7Date = new Date(new Date().getTime() + 7 * 3600 * 1000).toISOString().split('T')[0];
+    const hRes = await axios.get(`${API_URL}/admin/employees/${userA.id}/history?date=${gmt7Date}`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
+    const tl = hRes.data.checkins || [];
+    console.log("Checkins found:", tl.length, "Date passed:", gmt7Date);
+    const tWithPhoto = tl.find((c: any) => c.id === checkinWithPhoto.id);
+    const tWithoutPhoto = tl.find((c: any) => c.id === checkinWithoutPhoto.id);
+    
+    assert(tWithPhoto?.imageUrl === `checkins/${orgA.id}/test_photo.jpg`, "History returns raw DB key as indicator");
+    assert(tWithoutPhoto?.imageUrl === null, "History returns null for no photo");
+    assert(!tWithPhoto?.imageUrl?.includes('?token='), "History does not leak pre-signed URL");
+
+    try {
+      await axios.get(`${API_URL}/admin/employees/${userA.id}/history?date=${gmt7Date}`, { headers: { Authorization: `Bearer ${tokenAdminB}` }});
+      assert(false, "Cross org history -> 403 (allowed instead)");
+    } catch(e) { assert(e.response?.status === 403, "Cross org history -> 403"); }
+
+    // --- 4. REALTIME SOCKET ---
+    console.log("\n--- REALTIME SOCKET ---");
+    await new Promise<void>((resolve) => {
+      const socketA = io(SOCKET_URL, { auth: { token: tokenAdminA }});
+      const socketB = io(SOCKET_URL, { auth: { token: tokenAdminB }});
+      let receivedA = false;
+      let receivedB = false;
+
+      socketA.on('new_activity', (act: any) => {
+        if (act.type === 'CHECK_IN' && act.hasPhoto === true) {
+          receivedA = true;
+          assert(!act.imageUrl, "Socket payload does not leak imageUrl");
+        }
+      });
+      socketB.on('new_activity', () => { receivedB = true; });
+
+      socketA.on('connect', async () => {
+        socketB.on('connect', async () => {
+           await prisma.attendance.create({
+             data: { userId: userA.id, organizationId: orgA.id, startTime: new Date(), startLatitude: 10, startLongitude: 106, startAccuracy: 5 }
+           });
+           const userToken = await login(userA, 'EMPLOYEE');
+           
+           const FormData = require('form-data');
+           const form = new FormData();
+           form.append('userId', userA.id);
+           form.append('latitude', '10');
+           form.append('longitude', '106');
+           form.append('accuracy', '5');
+           form.append('deviceTime', new Date().toISOString());
+           form.append('photo', Buffer.from('dummy image data'), { filename: 'socket_photo.jpg', contentType: 'image/jpeg' });
+
+           await axios.post(`${API_URL}/checkins`, form, { 
+             headers: { ...form.getHeaders(), Authorization: `Bearer ${userToken}` }
+           });
+           
+           setTimeout(() => {
+             assert(receivedA, "Socket Admin A received checkin with photo");
+             assert(!receivedB, "Socket Admin B (cross org) did NOT receive checkin");
+             socketA.disconnect();
+             socketB.disconnect();
+             resolve();
+           }, 1000);
+        });
+      });
+    });
+
+  } catch(e) {
+    console.error("Test Exception:", e.response?.data || e.message);
+    testsFailed++;
+  } finally {
+    if (testsFailed > 0) {
+      console.error(`\n❌ GAP-002-C VERIFICATION FAILED (${testsFailed} tests failed)`);
+      process.exit(1);
+    } else {
+      console.log(`\n✅ GAP-002-C VERIFICATION PASSED ALL TESTS`);
+      process.exit(0);
+    }
+  }
+}
+
+runTest();

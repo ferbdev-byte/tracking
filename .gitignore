@@ -1,0 +1,22 @@
+node_modules
+.env
+.env.*
+!*.example
+*.db
+*.db-journal
+*.db.backup
+
+# Build output
+.next/
+.expo/
+dist/
+build/
+coverage/
+
+# Logs and OS files
+*.log
+.DS_Store
+
+# IDEs
+.vscode/
+.idea/

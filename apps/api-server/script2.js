@@ -1,0 +1,1 @@
+const { PrismaClient } = require('@prisma/client'); const prisma = new PrismaClient(); async function run() { const user = await prisma.user.findUnique({ where: { username: 'empA1' }, include: { rbacRole: { include: { permissions: { include: { permission: true } } } } } }); console.log(JSON.stringify(user, null, 2)); } run().finally(() => prisma.$disconnect());
