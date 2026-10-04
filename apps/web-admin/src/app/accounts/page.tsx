@@ -32,7 +32,7 @@ export default function AccountManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   // Create User State
   const [isCreating, setIsCreating] = useState(false);
   const [newUsername, setNewUsername] = useState('');
@@ -72,7 +72,7 @@ export default function AccountManagement() {
     open: false,
     title: '',
     message: '',
-    onConfirm: () => {}
+    onConfirm: () => { }
   });
 
   useEffect(() => {
@@ -110,8 +110,8 @@ export default function AccountManagement() {
       const res = await authFetch(`${API_URL}/api/v1/admin/accounts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          username: newUsername, 
+        body: JSON.stringify({
+          username: newUsername,
           password: newPassword,
           fullName: newFullName,
           employeeCode: newEmployeeCode,
@@ -146,8 +146,8 @@ export default function AccountManagement() {
     setConfirmConfig({
       open: true,
       title: currentStatus ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản',
-      message: currentStatus 
-        ? `Bạn có chắc chắn muốn vô hiệu hóa tài khoản @${username}?\nNgười dùng sẽ bị đăng xuất ngay lập tức.` 
+      message: currentStatus
+        ? `Bạn có chắc chắn muốn vô hiệu hóa tài khoản @${username}?\nNgười dùng sẽ bị đăng xuất ngay lập tức.`
         : `Bạn có chắc chắn muốn kích hoạt lại tài khoản @${username}?`,
       confirmText: currentStatus ? 'Vô hiệu hóa' : 'Kích hoạt',
       isDestructive: currentStatus,
@@ -223,7 +223,7 @@ export default function AccountManagement() {
     e.preventDefault();
     setRetentionError('');
     setRetentionSuccess('');
-    
+
     if (!retentionDays || isNaN(Number(retentionDays)) || Number(retentionDays) < 90) {
       setRetentionError('Số ngày phải từ 90 trở lên.');
       return;
@@ -240,8 +240,8 @@ export default function AccountManagement() {
       });
       if (!res.ok) throw new Error('Không thể dọn dẹp dữ liệu GPS. Vui lòng thử lại.');
       */
-      // const data = await res.json();
-      // setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
+      const data = await res.json();
+      setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
     } catch (err: any) {
       setRetentionError(err.message);
     } finally {
@@ -249,8 +249,8 @@ export default function AccountManagement() {
     }
   };
 
-  const filteredAccounts = accounts.filter(a => 
-    a.username.toLowerCase().includes(searchQuery.toLowerCase()) || 
+  const filteredAccounts = accounts.filter(a =>
+    a.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
     a.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (a.fullName && a.fullName.toLowerCase().includes(searchQuery.toLowerCase())) ||
     (a.employeeCode && a.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -267,8 +267,8 @@ export default function AccountManagement() {
           <h1 className="text-base font-black tracking-tight text-[var(--fp-text-primary)]">Tài khoản &amp; Phân quyền</h1>
           <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Account Management</p>
         </div>
-        
-        <button 
+
+        <button
           onClick={() => setIsCreating(true)}
           className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
         >
@@ -292,8 +292,8 @@ export default function AccountManagement() {
             </div>
             <p className="font-bold text-[var(--fp-text-primary)] mb-1">Lỗi tải dữ liệu</p>
             <p className="text-xs font-medium text-[var(--fp-text-muted)] mb-6">{error}</p>
-            <button 
-              onClick={fetchAccountsAndHierarchy} 
+            <button
+              onClick={fetchAccountsAndHierarchy}
               className="px-4 py-2 bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-white rounded-lg text-xs font-bold transition-all shadow-sm"
             >
               Thử lại
@@ -305,7 +305,7 @@ export default function AccountManagement() {
             <div className="px-5 py-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-[var(--fp-bg-panel)]/50 shrink-0">
               <div className="relative w-full sm:w-80">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--fp-text-muted)]" />
-                <input 
+                <input
                   type="text"
                   placeholder="Tìm tài khoản..."
                   value={searchQuery}
@@ -317,7 +317,7 @@ export default function AccountManagement() {
                 {filteredAccounts.length} Tài khoản
               </div>
             </div>
-            
+
             {/* Table */}
             <div className="flex-1 overflow-auto">
               <table className="w-full text-left border-collapse">
@@ -353,7 +353,7 @@ export default function AccountManagement() {
                           </div>
                         </div>
                       </td>
-                      
+
                       {/* Department & Team */}
                       <td className="px-5 py-2.5">
                         {(() => {
@@ -396,7 +396,7 @@ export default function AccountManagement() {
                           </span>
                         )}
                       </td>
-                      
+
                       {/* Status */}
                       <td className="px-5 py-2.5">
                         {acc.isActive ? (
@@ -409,43 +409,42 @@ export default function AccountManagement() {
                           </span>
                         )}
                       </td>
-                      
+
                       {/* Created At */}
                       <td className="px-5 py-2.5">
                         <span className="text-[12px] font-mono text-[var(--fp-text-secondary)]">
                           {new Date(acc.createdAt).toLocaleDateString('vi-VN')}
                         </span>
                       </td>
-                      
+
                       {/* Action */}
                       <td className="px-5 py-2.5 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <a 
+                          <a
                             href={`/employees/${acc.id}`}
                             className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] rounded transition-colors"
                             title="Hồ sơ nhân viên"
                           >
                             <UserPlus size={16} strokeWidth={2.5} />
                           </a>
-                          <button 
+                          <button
                             onClick={() => setResetId(acc.id)}
                             className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] rounded transition-colors"
                             title="Đổi mật khẩu"
                           >
                             <KeyRound size={16} strokeWidth={2.5} />
                           </button>
-                          <button 
+                          <button
                             onClick={() => toggleStatus(acc.id, acc.isActive, acc.username)}
-                            className={`p-1.5 rounded transition-colors ${
-                              acc.isActive 
-                                ? 'text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))]' 
+                            className={`p-1.5 rounded transition-colors ${acc.isActive
+                                ? 'text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))]'
                                 : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-live,#22c55e)] hover:bg-[var(--fp-live-bg,rgba(34,197,94,0.1))]'
-                            }`}
+                              }`}
                             title={acc.isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
                           >
                             <Power size={16} strokeWidth={2.5} />
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeleteAccount(acc.id, acc.username)}
                             className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] rounded transition-colors"
                             title="Xóa tài khoản"
@@ -485,7 +484,7 @@ export default function AccountManagement() {
           </div>
           <button
             onClick={() => {
-              setRetentionDays('90');
+              setRetentionDays('30');
               setRetentionError('');
               setRetentionSuccess('');
               setRetentionModalOpen(true);
@@ -512,8 +511,8 @@ export default function AccountManagement() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Username *</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={newUsername}
                       onChange={e => setNewUsername(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
@@ -522,8 +521,8 @@ export default function AccountManagement() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mật khẩu *</label>
-                    <input 
-                      type="password" 
+                    <input
+                      type="password"
                       value={newPassword}
                       onChange={e => setNewPassword(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
@@ -533,8 +532,8 @@ export default function AccountManagement() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Họ và Tên</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={newFullName}
                       onChange={e => setNewFullName(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
@@ -542,8 +541,8 @@ export default function AccountManagement() {
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mã NV</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       value={newEmployeeCode}
                       onChange={e => setNewEmployeeCode(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
@@ -552,8 +551,8 @@ export default function AccountManagement() {
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Chức vụ</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     value={newPosition}
                     onChange={e => setNewPosition(e.target.value)}
                     className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
@@ -622,7 +621,7 @@ export default function AccountManagement() {
           <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
             <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
               <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Cấp lại mật khẩu</h3>
-              <button onClick={() => {setResetId(null); setResetError('');}} className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]">
+              <button onClick={() => { setResetId(null); setResetError(''); }} className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]">
                 <X size={20} strokeWidth={2.5} />
               </button>
             </div>
@@ -631,8 +630,8 @@ export default function AccountManagement() {
                 Nhập mật khẩu mới cho tài khoản <strong className="text-[var(--fp-text-primary)]">{accounts.find(a => a.id === resetId)?.username}</strong>
               </p>
               <form onSubmit={handleResetPassword}>
-                <input 
-                  type="password" 
+                <input
+                  type="password"
                   value={resetPasswordVal}
                   onChange={e => setResetPasswordVal(e.target.value)}
                   placeholder="Mật khẩu mới"
@@ -658,16 +657,16 @@ export default function AccountManagement() {
           <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
             <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
               <h3 className="text-lg font-bold text-[var(--fp-text-primary)] flex items-center gap-2">
-                 <div className="w-8 h-8 rounded-lg bg-[var(--fp-stale-bg,rgba(245,158,11,0.1))] text-[var(--fp-stale,#f59e0b)] flex items-center justify-center">
-                    <Database size={16} strokeWidth={2.5} />
-                 </div>
-                 Dọn dẹp dữ liệu GPS
+                <div className="w-8 h-8 rounded-lg bg-[var(--fp-stale-bg,rgba(245,158,11,0.1))] text-[var(--fp-stale,#f59e0b)] flex items-center justify-center">
+                  <Database size={16} strokeWidth={2.5} />
+                </div>
+                Dọn dẹp dữ liệu GPS
               </h3>
-              <button 
+              <button
                 onClick={() => {
                   setRetentionModalOpen(false);
                   setRetentionSuccess('');
-                }} 
+                }}
                 className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)] transition-colors"
               >
                 <X size={20} strokeWidth={2.5} />
@@ -675,36 +674,35 @@ export default function AccountManagement() {
             </div>
             <div className="p-6">
               <p className="text-[var(--fp-text-muted)] text-sm mb-5 font-medium leading-relaxed">
-                Xóa các bản ghi GPS cũ hơn khoảng thời gian chỉ định để giảm dung lượng lưu trữ cơ sở dữ liệu. 
-                (Khuyến nghị: Tối thiểu 90 ngày)
+                Xóa các bản ghi GPS cũ hơn khoảng thời gian chỉ định để giảm dung lượng lưu trữ cơ sở dữ liệu.
               </p>
-              
+
               <div className="bg-[var(--fp-bg-card)] rounded-xl p-4 mb-6 border border-[var(--fp-border)]">
-                 <ul className="text-sm text-[var(--fp-text-secondary)] space-y-2">
-                    <li className="flex items-start gap-2">
-                       <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
-                       Chỉ dữ liệu vị trí (GPS) cũ sẽ bị xóa vĩnh viễn.
-                    </li>
-                    <li className="flex items-start gap-2">
-                       <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
-                       Tài khoản nhân viên, check-in, và điểm danh <strong className="text-[var(--fp-text-primary)]">không bị ảnh hưởng</strong>.
-                    </li>
-                 </ul>
+                <ul className="text-sm text-[var(--fp-text-secondary)] space-y-2">
+                  <li className="flex items-start gap-2">
+                    <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
+                    Chỉ dữ liệu vị trí (GPS) cũ sẽ bị xóa vĩnh viễn.
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="text-[var(--fp-text-muted)] mt-0.5">•</span>
+                    Tài khoản nhân viên, check-in, và điểm danh <strong className="text-[var(--fp-text-primary)]">không bị ảnh hưởng</strong>.
+                  </li>
+                </ul>
               </div>
 
               <form onSubmit={handleRetention}>
                 <div className="mb-6">
                   <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Số ngày giữ lại</label>
                   <div className="relative">
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
                       value={retentionDays}
                       onChange={e => {
                         setRetentionDays(e.target.value);
                         setRetentionError('');
                         setRetentionSuccess('');
                       }}
-                      min="90"
+                      min="1"
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 pr-16 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[var(--fp-text-muted)] font-medium pointer-events-none">
@@ -712,13 +710,13 @@ export default function AccountManagement() {
                     </span>
                   </div>
                 </div>
-                
+
                 {retentionError && (
                   <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium mb-4">
                     {retentionError}
                   </div>
                 )}
-                
+
                 {retentionSuccess && (
                   <div className="p-3 bg-green-50 text-green-700 rounded-lg text-sm font-medium mb-4 flex items-center gap-2">
                     <Check size={16} strokeWidth={3} />
@@ -727,8 +725,8 @@ export default function AccountManagement() {
                 )}
 
                 <div className="flex gap-3">
-                  <button 
-                    type="button" 
+                  <button
+                    type="button"
                     onClick={() => {
                       setRetentionModalOpen(false);
                       setRetentionSuccess('');
@@ -737,8 +735,8 @@ export default function AccountManagement() {
                   >
                     Hủy bỏ
                   </button>
-                  <button 
-                    type="submit" 
+                  <button
+                    type="submit"
                     disabled={isDeleting}
                     className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white py-3 rounded-xl font-bold transition-all shadow-sm flex items-center justify-center gap-2"
                   >
@@ -752,7 +750,7 @@ export default function AccountManagement() {
       )}
 
       {/* Confirm Modal */}
-      <ConfirmModal 
+      <ConfirmModal
         open={confirmConfig.open}
         title={confirmConfig.title}
         message={confirmConfig.message}

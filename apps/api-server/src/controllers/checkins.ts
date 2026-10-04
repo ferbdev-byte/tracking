@@ -21,9 +21,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
   const validationResult = checkinSingleSchema.safeParse(req.body);
   if (!validationResult.success) {
     console.error(`[CHECKIN VALIDATION FAILED] reason=schema_invalid, status=400, details=${JSON.stringify(validationResult.error.errors)}`);
-    return res.status(400).json({ 
-      error: 'Invalid input data', 
-      details: validationResult.error.errors 
+    return res.status(400).json({
+      error: 'Invalid input data',
+      details: validationResult.error.errors
     });
   }
 
@@ -49,12 +49,12 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
     const ext = path.extname(file.originalname).toLowerCase();
-    
+
     if (!allowedMimeTypes.includes(file.mimetype) || !allowedExtensions.includes(ext)) {
       console.error(`[CHECKIN VALIDATION FAILED] reason=invalid_file_type, status=400`);
       return res.status(400).json({ error: 'Invalid file type. Only JPEG, PNG, and WebP are allowed.' });
     }
-    
+
     if (file.size > 5 * 1024 * 1024) {
       console.error(`[CHECKIN VALIDATION FAILED] reason=file_too_large, status=400`);
       return res.status(400).json({ error: 'File size exceeds 5MB limit.' });
@@ -62,7 +62,7 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
 
     const uuid = crypto.randomUUID();
     objectKey = `${authUser.organizationId}/checkins/${userId}/${uuid}${ext}`;
-    
+
     try {
       await uploadCheckinPhotoBuffer(file.buffer, objectKey, file.mimetype);
       imageUrl = objectKey;
@@ -79,13 +79,13 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
       });
 
       if (existing) {
-         if (objectKey) {
-            // Checkin already existed from a previous request, clean up the duplicate upload
-            try {
-              await deleteStorageObject('checkins', objectKey);
-            } catch (e) {}
-         }
-         return res.status(200).json({ success: true, checkin: existing });
+        if (objectKey) {
+          // Checkin already existed from a previous request, clean up the duplicate upload
+          try {
+            await deleteStorageObject('checkins', objectKey);
+          } catch (e) { }
+        }
+        return res.status(200).json({ success: true, checkin: existing });
       }
     }
 
@@ -105,10 +105,10 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
       if (objectKey) {
         try {
           await deleteStorageObject('checkins', objectKey);
-        } catch (e) {}
+        } catch (e) { }
       }
-      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=409, deviceTime=${deviceTime}`);
-      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'Check-in must be within an active attendance shift' });
+      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
+      return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
     }
 
     const checkin = await prisma.checkin.create({
@@ -128,16 +128,16 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     console.log(`[CHECKIN SUCCESS] recordId=${checkin.id}`);
 
     socketService.emitToAuthorizedScope(
-      'new_checkin', 
-      checkin, 
-      authUser.organizationId, 
-      checkin.userId, 
-      checkin.user.departmentId, 
+      'new_checkin',
+      checkin,
+      authUser.organizationId,
+      checkin.userId,
+      checkin.user.departmentId,
       checkin.user.teamId
     );
-    
+
     socketService.emitToAuthorizedScope(
-      'new_activity', 
+      'new_activity',
       {
         id: checkin.id,
         userId: checkin.userId,
@@ -149,8 +149,8 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         timestamp: checkin.deviceTime,
         hasPhoto: !!checkin.imageUrl
       },
-      authUser.organizationId, 
-      checkin.userId, 
+      authUser.organizationId,
+      checkin.userId,
       checkin.user.teamId
     );
 
@@ -192,14 +192,14 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
 
   const validationResult = checkinBatchSchema.safeParse(req.body);
   if (!validationResult.success) {
-    return res.status(400).json({ 
-      error: 'Invalid input data', 
-      details: validationResult.error.errors 
+    return res.status(400).json({
+      error: 'Invalid input data',
+      details: validationResult.error.errors
     });
   }
 
   const { checkins } = validationResult.data;
-  
+
   // Authorization Check per record
   try {
     for (const chk of checkins) {
@@ -236,7 +236,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
 
     if (validCheckins.length === 0) {
-      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'No check-ins within an active shift' });
+      return res.status(403).json({ error: 'No check-ins within an active shift' });
     }
 
     const data = validCheckins.map(chk => ({
@@ -249,41 +249,41 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       deviceTime: new Date(chk.deviceTime),
     }));
 
-    await prisma.checkin.createMany({ 
+    await prisma.checkin.createMany({
       data,
       skipDuplicates: true
     });
 
     data.forEach(chk => {
-       const user = userMap.get(chk.userId);
-       socketService.emitToAuthorizedScope(
-         'new_checkin', 
-         chk, 
-         authUser.organizationId, 
-         chk.userId, 
-         user?.departmentId, 
-         user?.teamId
-       );
-       if (user) {
-         socketService.emitToAuthorizedScope(
-           'new_activity', 
-           {
-             id: chk.eventId || Date.now().toString() + Math.random(),
-             userId: chk.userId,
-             userName: user.fullName || user.username,
-             type: 'CHECK_IN',
-             latitude: chk.latitude,
-             longitude: chk.longitude,
-             accuracy: chk.accuracy,
-             timestamp: chk.deviceTime,
-             hasPhoto: false
-           },
-           authUser.organizationId, 
-           chk.userId, 
-           user.departmentId, 
-           user.teamId
-         );
-       }
+      const user = userMap.get(chk.userId);
+      socketService.emitToAuthorizedScope(
+        'new_checkin',
+        chk,
+        authUser.organizationId,
+        chk.userId,
+        user?.departmentId,
+        user?.teamId
+      );
+      if (user) {
+        socketService.emitToAuthorizedScope(
+          'new_activity',
+          {
+            id: chk.eventId || Date.now().toString() + Math.random(),
+            userId: chk.userId,
+            userName: user.fullName || user.username,
+            type: 'CHECK_IN',
+            latitude: chk.latitude,
+            longitude: chk.longitude,
+            accuracy: chk.accuracy,
+            timestamp: chk.deviceTime,
+            hasPhoto: false
+          },
+          authUser.organizationId,
+          chk.userId,
+          user.departmentId,
+          user.teamId
+        );
+      }
     });
 
     res.status(201).json({ success: true, count: data.length });
@@ -350,10 +350,10 @@ export const serveLocalFile = async (req: Request, res: Response) => {
   }
 
   const targetPath = path.join(__dirname, '../../uploads', bucket, objectKey);
-  
+
   const uploadsDir = path.resolve(__dirname, '../../uploads');
   const resolvedTarget = path.resolve(targetPath);
-  
+
   if (!resolvedTarget.startsWith(uploadsDir)) {
     return res.status(400).json({ error: 'Invalid file path' });
   }

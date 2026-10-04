@@ -14,9 +14,9 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
   // 1. Zod Validation & Batch Limit Check
   const validationResult = locationBatchSchema.safeParse(req.body);
   if (!validationResult.success) {
-    return res.status(400).json({ 
-      error: 'Invalid input data', 
-      details: validationResult.error.errors 
+    return res.status(400).json({
+      error: 'Invalid input data',
+      details: validationResult.error.errors
     });
   }
 
@@ -69,7 +69,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
     if (validLocations.length === 0) {
       console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${locations.length} locations outside attendance intervals)`);
-      return res.status(409).json({ code: 'OUT_OF_SHIFT', error: 'Locations not within any valid attendance session.' });
+      return res.status(403).json({ error: 'Locations not within any valid attendance session.' });
     }
 
     const data = validLocations.map(loc => ({
@@ -86,9 +86,9 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     }));
 
     // 3. Database Insertion (Duplicate events ignored)
-    await prisma.location.createMany({ 
+    await prisma.location.createMany({
       data,
-      skipDuplicates: true 
+      skipDuplicates: true
     });
     console.log(`[API Server] Inserted ${data.length} locations for user ${authUser.id}`);
 
@@ -100,24 +100,24 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     // Emit the latest location for the dashboard (current GPS)
     const serverReceivedAt = new Date().toISOString();
     socketService.emitToAuthorizedScope(
-      'user_location_update', 
+      'user_location_update',
       {
         ...latestLoc,
         serverReceivedAt
-      }, 
-      authUser.organizationId, 
-      authUser.id, 
-      authUser.departmentId, 
+      },
+      authUser.organizationId,
+      authUser.id,
+      authUser.departmentId,
       authUser.teamId
     );
 
     // Emit the entire batch for the detailed history view (historical GPS)
     socketService.emitToAuthorizedScope(
-      'user_locations_batch', 
-      { userId: authUser.id, locations: data }, 
-      authUser.organizationId, 
-      authUser.id, 
-      authUser.departmentId, 
+      'user_locations_batch',
+      { userId: authUser.id, locations: data },
+      authUser.organizationId,
+      authUser.id,
+      authUser.departmentId,
       authUser.teamId
     );
 

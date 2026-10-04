@@ -36,7 +36,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       authService.resolveScope(authUser, 'reports.view', 'Location')
     ]);
 
-    const users = await prisma.user.findMany({ 
+    const users = await prisma.user.findMany({
       where: { AND: [{ role: 'USER' }, userScope] },
       select: { id: true }
     });
@@ -62,7 +62,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         recentActivities: []
       });
     }
-    
+
     const [
       attendancesToday,
       checkinsToday,
@@ -168,7 +168,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     ].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()).slice(0, 20);
 
     const locMap = new Map(locations.map(l => [
-      l.userId, 
+      l.userId,
       { deviceTime: l._max.deviceTime, serverTime: l._max.serverTime }
     ]));
 
@@ -260,7 +260,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const today = getTodayDateStringGMT7();
     const { start, end } = getDayBoundsGMT7(today);
-    
+
     const [userScope, attendanceScope, checkinScope, locationScope] = await Promise.all([
       authService.resolveScope(authUser, 'users.view', 'User'),
       authService.resolveScope(authUser, 'users.view', 'Attendance'),
@@ -481,7 +481,7 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
     const authUser = req.authUser!;
     const { id } = req.params;
     const { date } = req.query; // YYYY-MM-DD
-    
+
     if (!date || typeof date !== 'string') {
       return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
     }
@@ -528,7 +528,7 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
   try {
     const authUser = req.authUser!;
     const { date } = req.query; // YYYY-MM-DD
-    
+
     if (!date || typeof date !== 'string') {
       return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
     }
@@ -598,7 +598,7 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
     const report = users.map(user => {
       const att = attendancesByUser.get(user.id);
       const chk = checkinsByUser.get(user.id);
-      
+
       return {
         id: user.id,
         username: user.username,
@@ -670,7 +670,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         return res.status(400).json({ error: 'Invalid department' });
       }
     }
-    
+
     if (teamId) {
       const team = await prisma.team.findUnique({
         where: { id_organizationId: { id: teamId, organizationId: authUser.organizationId } }
@@ -689,7 +689,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
     // Default to EMPLOYEE role ID
     const employeeRole = await prisma.role.findFirst({ where: { name: 'EMPLOYEE', isSystem: true } });
     if (!employeeRole) {
-       return res.status(500).json({ error: 'System roles not found' });
+      return res.status(500).json({ error: 'System roles not found' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -738,7 +738,7 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
-    
+
     const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
     if (!isSuperAdmin) {
       if (existing.createdById !== authUser.id) {
@@ -755,8 +755,8 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
   } catch (error: any) {
     console.error(error);
     if (error.code === 'P2003') {
-      return res.status(409).json({ 
-        error: 'Không thể xóa tài khoản này vì đã có dữ liệu hoạt động lịch sử (Tọa độ GPS, Chấm công...). Vui lòng Vô hiệu hóa tài khoản để bảo toàn toàn vẹn dữ liệu.' 
+      return res.status(409).json({
+        error: 'Không thể xóa tài khoản này vì đã có dữ liệu hoạt động lịch sử (Tọa độ GPS, Chấm công...). Vui lòng Vô hiệu hóa tài khoản để bảo toàn toàn vẹn dữ liệu.'
       });
     }
     res.status(500).json({ error: 'Internal server error' });
@@ -768,7 +768,7 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
     const authUser = req.authUser!;
     const { id } = req.params;
     const { isActive } = req.body;
-    
+
     if (typeof isActive !== 'boolean') {
       return res.status(400).json({ error: 'isActive must be a boolean' });
     }
@@ -819,7 +819,7 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const { id } = req.params;
     const { password } = req.body;
-    
+
     if (!password) {
       return res.status(400).json({ error: 'New password is required' });
     }
@@ -861,24 +861,17 @@ export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
     // RBAC is now enforced via requirePermission('users.manage') on the route
-    
-    if (process.env.ENABLE_DATA_CLEANUP !== 'true') {
-      return res.status(503).json({ error: 'Tính năng dọn dẹp dữ liệu đang bị khóa trên Server để bảo toàn dữ liệu. Vui lòng cấu hình ENABLE_DATA_CLEANUP=true.' });
-    }
 
 
     const validationResult = cleanOldDataSchema.safeParse(req.query);
     if (!validationResult.success) {
-      return res.status(400).json({ 
-        error: 'Invalid input data', 
-        details: validationResult.error.errors 
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
       });
     }
 
     const { days } = validationResult.data;
-    if (days < 90) {
-      return res.status(400).json({ error: 'Số ngày lưu trữ tối thiểu là 90 ngày để đảm bảo an toàn.' });
-    }
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 
@@ -891,7 +884,7 @@ export const cleanOldData = async (req: AuthorizedRequest, res: Response) => {
       }
     });
 
-    res.json({ 
+    res.json({
       message: `Deleted ${result.count} location records older than ${days} days.`,
       deletedCount: result.count
     });
@@ -906,7 +899,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const { id } = req.params;
     const { fullName, employeeCode, phone, email, position, department, departmentId, teamId } = req.body;
-    
+
     const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
     if (!canManage) {
       return res.status(403).json({ error: 'Forbidden' });
@@ -925,7 +918,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         return res.status(400).json({ error: 'Invalid department' });
       }
     }
-    
+
     if (teamId) {
       const team = await prisma.team.findUnique({
         where: { id_organizationId: { id: teamId, organizationId: authUser.organizationId } }
@@ -945,12 +938,12 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
 
     const user = await prisma.user.update({
       where: { id },
-      data: { 
-        fullName, 
-        employeeCode, 
-        phone, 
-        email, 
-        position, 
+      data: {
+        fullName,
+        employeeCode,
+        phone,
+        email,
+        position,
         department,
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
         ...(teamId !== undefined && { teamId: teamId || null })
@@ -983,14 +976,14 @@ export const uploadAvatarController = async (req: AuthorizedRequest, res: Respon
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
-    
+
     const avatarUrl = await uploadAvatarToStorage(file.path, file.filename, file.mimetype);
-    
+
     await prisma.user.update({
       where: { id },
       data: { avatarUrl }
     });
-    
+
     res.json({ avatarUrl });
   } catch (error: any) {
     console.error(error);
