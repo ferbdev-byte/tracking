@@ -20,8 +20,12 @@ export const viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "FieldPulse",
-  description: "Real-time Workforce Tracking & Check-in System",
+  title: "FieldPulse - Nền tảng quản lý nhân sự & theo dõi thời gian thực",
+  description: "Hệ thống quản lý nhân sự ngoài hiện trường, chấm công thời gian thực và theo dõi vị trí GPS cho doanh nghiệp.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RootLayout({
@@ -30,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="vi" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="h-full flex overflow-hidden">
         <AppShell>
           {children}

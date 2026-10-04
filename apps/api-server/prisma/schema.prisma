@@ -142,6 +142,10 @@ model User {
   team           Team?         @relation(fields: [teamId, organizationId, departmentId], references: [id, organizationId, departmentId])
   managerAssignments ManagerAssignment[]
 
+  createdById    String?
+  creator        User?         @relation("CreatedUsers", fields: [createdById], references: [id])
+  createdUsers   User[]        @relation("CreatedUsers")
+
   tasks          Task[]
   locations      Location[]
   checkins       Checkin[]
@@ -181,6 +185,8 @@ model TaskPoint {
   longitude   Float
   order       Int
   status      String   @default("PENDING") // PENDING, ARRIVED, COMPLETED
+
+  @@index([taskId])
 }
 
 model Location {
@@ -202,7 +208,7 @@ model Location {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([userId, deviceTime])
-  @@index([organizationId])
+  @@index([organizationId, deviceTime])
 }
 
 model Checkin {
@@ -224,7 +230,7 @@ model Checkin {
   organization    Organization @relation(fields: [organizationId], references: [id])
 
   @@index([userId, deviceTime])
-  @@index([organizationId])
+  @@index([organizationId, deviceTime])
 }
 
 model Attendance {
@@ -249,7 +255,7 @@ model Attendance {
   organization    Organization @relation(fields: [organizationId], references: [id])
 
   @@index([userId, startTime])
-  @@index([organizationId])
+  @@index([organizationId, startTime])
 }
 
 // [NEW]

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe } from '../controllers/auth';
+import { login, getMe, updateProfile } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
@@ -37,6 +37,7 @@ router.use(authenticate);
 router.use(loadAuthContext);
 
 router.get('/auth/me', getMe);
+router.put('/auth/me', updateProfile);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 

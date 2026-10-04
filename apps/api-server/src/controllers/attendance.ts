@@ -72,7 +72,8 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
         longitude: attendance.startLongitude,
         accuracy: attendance.startAccuracy,
         deviceTime: attendance.startTime,
-        eventId: attendance.startEventId
+        eventId: attendance.startEventId,
+        serverReceivedAt: new Date().toISOString(),
       },
       authUser.organizationId,
       attendance.userId,

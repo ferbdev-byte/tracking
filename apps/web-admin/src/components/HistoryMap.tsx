@@ -201,7 +201,7 @@ export default function HistoryMap(props: HistoryMapProps) {
         <Popup>
           <div className="text-center">
             <b className="text-slate-800">Công ty</b><br/>
-            <span className="text-slate-600 text-sm">Rạch Giá, Kiên Giang</span>
+            <span className="text-slate-600 text-sm">Rạch Giá, An Giang</span>
           </div>
         </Popup>
       </Marker>

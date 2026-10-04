@@ -17,19 +17,19 @@ interface EmployeeDetailModalProps {
 function getTrackingBadge(status: string, isStale: boolean) {
   switch (status) {
     case 'LIVE':
-      return { label: 'LIVE', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500 animate-pulse' };
+      return { label: 'TRỰC TUYẾN', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500 animate-pulse' };
     case 'RECENT':
-      return { label: 'RECENT', bg: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' };
+      return { label: 'GẦN ĐÂY', bg: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500' };
     case 'STALE':
-      return { label: 'STALE', bg: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' };
+      return { label: 'TRỄ TÍN HIỆU', bg: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' };
     case 'GPS_STALE_HEARTBEAT_RECENT':
-      return { label: 'WAITING GPS', bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500' };
+      return { label: 'ĐỢI GPS', bg: 'bg-indigo-50 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500' };
     case 'OFFLINE':
-      return { label: 'OFFLINE', bg: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' };
+      return { label: 'NGOẠI TUYẾN', bg: 'bg-rose-50 text-rose-700 border-rose-200', dot: 'bg-rose-500' };
     case 'NOT_TRACKING':
-      return { label: 'NO GPS', bg: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400' };
+      return { label: 'MẤT GPS', bg: 'bg-slate-100 text-slate-700 border-slate-200', dot: 'bg-slate-400' };
     default:
-      return { label: 'NO SHIFT', bg: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' };
+      return { label: 'CHƯA VÀO CA', bg: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' };
   }
 }
 
@@ -141,7 +141,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
               <span className="text-[11px] font-bold uppercase tracking-wider block">{badge.label}</span>
               <span className="text-[10px] font-medium opacity-80">
                 {employee.secondsSinceLastGps != null 
-                  ? `Last update: ${employee.secondsSinceLastGps}s ago`
+                  ? `Cập nhật: ${employee.secondsSinceLastGps}s trước`
                   : employee.trackingStatusLabel}
               </span>
             </div>
@@ -182,7 +182,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
                   ? 'bg-slate-200 text-slate-700' 
                   : 'bg-amber-100 text-amber-800'
             }`}>
-              {employee.shift.status === 'WORKING' ? 'ACTIVE' : employee.shift.status === 'ENDED' ? 'ENDED' : 'NO SHIFT'}
+              {employee.shift.status === 'WORKING' ? 'ĐANG LÀM' : employee.shift.status === 'ENDED' ? 'KẾT THÚC' : 'CHƯA VÀO CA'}
             </span>
           </div>
           <div className="p-3 grid grid-cols-2 gap-3 text-xs">
@@ -234,11 +234,11 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
               <div className="text-[11px] text-slate-600 space-y-0.5 font-mono">
                 <p>Lat/Lng: {employee.checkinLocation.latitude.toFixed(6)}, {employee.checkinLocation.longitude.toFixed(6)}</p>
                 {employee.checkinLocation.accuracy && (
-                  <p className="text-[10px] text-slate-500">Acc: ±{Math.round(employee.checkinLocation.accuracy)}m</p>
+                  <p className="text-[10px] text-slate-500">Sai số: ±{Math.round(employee.checkinLocation.accuracy)}m</p>
                 )}
               </div>
             ) : (
-              <p className="text-[11px] text-slate-400 italic">No check-in location</p>
+              <p className="text-[11px] text-slate-400 italic">Chưa có vị trí check-in</p>
             )}
           </div>
 
@@ -259,15 +259,15 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
                 <p>Lat/Lng: {employee.lastKnownLocation.latitude.toFixed(6)}, {employee.lastKnownLocation.longitude.toFixed(6)}</p>
                 <div className="flex items-center gap-3 text-[10px] text-slate-500 font-sans">
                   {employee.lastKnownLocation.accuracy != null && (
-                    <span>Acc: ±{Math.round(employee.lastKnownLocation.accuracy)}m</span>
+                    <span>Sai số: ±{Math.round(employee.lastKnownLocation.accuracy)}m</span>
                   )}
                   {employee.lastKnownLocation.speed != null && (
-                    <span>Speed: {Math.round(employee.lastKnownLocation.speed * 3.6)} km/h</span>
+                    <span>Tốc độ: {Math.round(employee.lastKnownLocation.speed * 3.6)} km/h</span>
                   )}
                 </div>
               </div>
             ) : (
-              <p className="text-[11px] text-slate-400 italic">No GPS data</p>
+              <p className="text-[11px] text-slate-400 italic">Không có dữ liệu GPS</p>
             )}
           </div>
         </div>
@@ -288,7 +288,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
             </div>
           ) : timelineEvents.length === 0 ? (
             <div className="text-center py-4 bg-slate-50 rounded border border-dashed border-slate-200">
-              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">No events today</p>
+              <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Không có hoạt động nào hôm nay</p>
             </div>
           ) : (
             <div className="bg-white rounded border border-slate-200 p-3">

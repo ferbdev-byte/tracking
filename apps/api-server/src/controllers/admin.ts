@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
+import { io } from '../index';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import * as bcrypt from 'bcryptjs';
 import { AuthorizedRequest } from '../middleware/authorization';
@@ -11,9 +12,20 @@ import { AuthorizationService } from '../services/AuthorizationService';
 const prisma = new PrismaClient();
 const authService = new AuthorizationService();
 
+import { LRUCache } from 'lru-cache';
+const dashboardCache = new LRUCache<string, any>({
+  max: 100,
+  ttl: 5000, // 5 seconds cache
+});
+
 export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
+    const cacheKey = `dashboard_${authUser.id}_${authUser.organizationId}`;
+    if (dashboardCache.has(cacheKey)) {
+      return res.json(dashboardCache.get(cacheKey));
+    }
+
     const today = getTodayDateStringGMT7();
     const { start, end } = getDayBoundsGMT7(today);
 
@@ -217,7 +229,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       else notStartedCount++;
     });
 
-    res.json({
+    const responseData = {
       totalEmployees,
       working,
       idle,
@@ -233,7 +245,10 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       notStartedCount,
       checkinsToday,
       recentActivities: activities
-    });
+    };
+
+    dashboardCache.set(cacheKey, responseData);
+    res.json(responseData);
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -692,9 +707,10 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         position,
         department,
         departmentId: departmentId || null,
-        teamId: teamId || null
+        teamId: teamId || null,
+        createdById: authUser.id
       },
-      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true }
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, createdById: true }
     });
 
     res.status(201).json(user);
@@ -722,14 +738,25 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
+    
+    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền xóa' });
+      }
+    }
 
     await prisma.user.delete({ where: { id } });
+    io.emit('force_logout', { userId: id });
     res.json({ message: 'User deleted successfully' });
   } catch (error: any) {
     console.error(error);
     if (error.code === 'P2003') {
       return res.status(409).json({ 
-        error: 'Cannot delete this account because it has historical operational data (GPS, Check-ins, or Attendances). Please disable the account instead to preserve data integrity.' 
+        error: 'Không thể xóa tài khoản này vì đã có dữ liệu hoạt động lịch sử (Tọa độ GPS, Chấm công...). Vui lòng Vô hiệu hóa tài khoản để bảo toàn toàn vẹn dữ liệu.' 
       });
     }
     res.status(500).json({ error: 'Internal server error' });
@@ -755,11 +782,30 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
       return res.status(403).json({ error: 'Forbidden' });
     }
 
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền thay đổi trạng thái' });
+      }
+    }
+
     const user = await prisma.user.update({
       where: { id },
       data: { isActive },
       select: { id: true, username: true, role: true, isActive: true, createdAt: true }
     });
+
+    if (!isActive) {
+      io.emit('force_logout', { userId: id });
+    }
 
     res.json(user);
   } catch (error) {
@@ -781,6 +827,21 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
     const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
     if (!canManage) {
       return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền đổi mật khẩu' });
+      }
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);

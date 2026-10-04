@@ -121,7 +121,11 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       authUser.teamId
     );
 
-    res.status(201).json({ success: true, count: data.length });
+    res.status(201).json({
+      success: true,
+      count: data.length,
+      acceptedEventIds: data.map((d) => d.eventId).filter(Boolean),
+    });
   } catch (error) {
     console.error('Error processing location batch:', error);
     res.status(500).json({ error: 'Failed to process locations' });

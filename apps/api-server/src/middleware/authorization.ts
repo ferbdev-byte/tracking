@@ -25,8 +25,16 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       include: { rbacRole: true }
     });
 
-    if (!user || !user.organizationId || !user.roleId || !user.rbacRole) {
+    if (!user) {
+      return res.status(401).json({ error: 'Unauthorized: User not found' });
+    }
+
+    if (!user.organizationId || !user.roleId || !user.rbacRole) {
       return res.status(403).json({ error: 'Forbidden: Incomplete user organization or role context' });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({ error: 'Unauthorized: Account has been disabled', code: 'ACCOUNT_DISABLED' });
     }
 
     req.authUser = {

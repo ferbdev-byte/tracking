@@ -159,7 +159,8 @@ export class SocketService {
             latitude: data.latitude,
             longitude: data.longitude,
             accuracy: data.accuracy || 0,
-            deviceTime: data.deviceTime || new Date().toISOString()
+            deviceTime: data.deviceTime || new Date().toISOString(),
+            serverReceivedAt: new Date().toISOString(),
           },
           authUser.organizationId,
           authUser.id,

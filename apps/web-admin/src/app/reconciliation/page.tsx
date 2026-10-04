@@ -234,7 +234,7 @@ export default function ReconciliationPage() {
                   placeholder="Tìm nhân viên..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="fp-input w-full pl-8"
+                  className="fp-input w-full !pl-8"
                   aria-label="Tìm kiếm nhân viên"
                 />
               </div>
@@ -247,7 +247,7 @@ export default function ReconciliationPage() {
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="fp-input pl-8 pr-3"
+                  className="fp-input !pl-8 !pr-3"
                   aria-label="Lọc theo trạng thái"
                 >
                   <option value="ALL">Tất cả trạng thái</option>

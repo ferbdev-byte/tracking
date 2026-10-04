@@ -1,4 +1,4 @@
-import { Bell, Search, User, Activity, AlertTriangle, CheckCircle2, Clock, X } from 'lucide-react';
+import { Bell, Search, User, Activity, AlertTriangle, CheckCircle2, Clock, X, WifiOff, CloudLightning } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 
 export default function Header() {
@@ -23,7 +23,7 @@ export default function Header() {
       {/* Left / Breadcrumb area */}
       <div className="flex items-center gap-2">
         <div className="px-2 py-1 rounded-md bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] text-[13px] font-mono font-medium flex items-center">
-          DASHBOARD <span className="mx-2">/</span> LIVE
+          BẢNG ĐIỀU KHIỂN <span className="mx-2">/</span> TRỰC TUYẾN
         </div>
       </div>
 
@@ -69,39 +69,47 @@ export default function Header() {
                   2 mới
                 </span>
               </div>
-              <div className="max-h-[300px] overflow-y-auto">
+              <div className="max-h-[350px] overflow-y-auto">
                 
                 {/* Alert Item 1 */}
-                <div className="flex items-start gap-3 p-3 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer">
-                  <div className="mt-0.5 p-1.5 rounded-full bg-[var(--fp-attention)]/10 text-[var(--fp-attention)] shrink-0">
-                    <AlertTriangle size={16} />
+                <div className="flex items-start gap-4 p-4 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-all cursor-pointer group relative">
+                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-orange-500 to-red-600 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                  <div className="relative mt-1">
+                    <div className="absolute inset-0 bg-gradient-to-br from-orange-500/40 to-red-600/40 blur-md rounded-full group-hover:blur-lg transition-all"></div>
+                    <div className="relative p-2.5 rounded-xl bg-[var(--fp-bg-panel)] border border-orange-500/30 text-orange-400 shrink-0 shadow-lg shadow-orange-500/10">
+                      <WifiOff size={16} strokeWidth={2.5} />
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-[var(--fp-text-primary)]">Mất tín hiệu kéo dài</p>
-                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-0.5">Lê Văn B (Kỹ thuật) đã mất tín hiệu GPS quá 15 phút.</p>
-                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1 flex items-center gap-1 font-mono">
-                      <Clock size={10} /> 5 phút trước
+                  <div className="flex-1 min-w-0 pt-0.5">
+                    <p className="text-[13px] font-bold text-[var(--fp-text-primary)] tracking-wide">Mất tín hiệu kéo dài</p>
+                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-1 leading-relaxed">Lê Văn B (Kỹ thuật) đã mất tín hiệu GPS quá 15 phút.</p>
+                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1.5 flex items-center gap-1.5 font-mono">
+                      <Clock size={11} className="text-[var(--fp-text-muted)]" /> 5 phút trước
                     </p>
                   </div>
                 </div>
 
                 {/* Alert Item 2 */}
-                <div className="flex items-start gap-3 p-3 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer">
-                  <div className="mt-0.5 p-1.5 rounded-full bg-[var(--fp-live)]/10 text-[var(--fp-live)] shrink-0">
-                    <CheckCircle2 size={16} />
+                <div className="flex items-start gap-4 p-4 border-b border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-all cursor-pointer group relative">
+                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-gradient-to-b from-emerald-400 to-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                  <div className="relative mt-1">
+                    <div className="absolute inset-0 bg-gradient-to-br from-emerald-400/40 to-teal-500/40 blur-md rounded-full group-hover:blur-lg transition-all"></div>
+                    <div className="relative p-2.5 rounded-xl bg-[var(--fp-bg-panel)] border border-emerald-400/30 text-emerald-400 shrink-0 shadow-lg shadow-emerald-500/10">
+                      <CloudLightning size={16} strokeWidth={2.5} />
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-[var(--fp-text-primary)]">Đồng bộ hoàn tất</p>
-                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-0.5">Tất cả dữ liệu ngoại tuyến đã được đồng bộ lên máy chủ.</p>
-                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1 flex items-center gap-1 font-mono">
-                      <Clock size={10} /> 12 phút trước
+                  <div className="flex-1 min-w-0 pt-0.5">
+                    <p className="text-[13px] font-bold text-[var(--fp-text-primary)] tracking-wide">Đồng bộ hoàn tất</p>
+                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-1 leading-relaxed">Tất cả dữ liệu ngoại tuyến đã được đồng bộ lên máy chủ an toàn.</p>
+                    <p className="text-[11px] text-[var(--fp-text-muted)] mt-1.5 flex items-center gap-1.5 font-mono">
+                      <Clock size={11} className="text-[var(--fp-text-muted)]" /> 12 phút trước
                     </p>
                   </div>
                 </div>
 
               </div>
-              <div className="p-2 bg-[var(--fp-bg-base)]/50 border-t border-[var(--fp-border)] text-center">
-                <button className="text-[12px] font-semibold text-[var(--fp-accent)] hover:text-[var(--fp-accent-hover)] transition-colors">
+              <div className="p-3 bg-[var(--fp-bg-base)]/80 backdrop-blur-md border-t border-[var(--fp-border)] text-center">
+                <button className="text-[12px] font-bold text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] transition-colors uppercase tracking-widest">
                   Đánh dấu đã đọc tất cả
                 </button>
               </div>

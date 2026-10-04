@@ -124,3 +124,61 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const { fullName, email, phone, avatarUrl, oldPassword, newPassword } = req.body;
+    
+    // Create an object to hold the fields we want to update
+    const updateData: any = {};
+    if (fullName !== undefined) updateData.fullName = fullName;
+    if (email !== undefined) updateData.email = email;
+    if (phone !== undefined) updateData.phone = phone;
+    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
+
+    // Handle password change if requested
+    if (oldPassword && newPassword) {
+      const user = await prisma.user.findUnique({ where: { id: authUser.id } });
+      if (!user) return res.status(404).json({ error: 'User not found' });
+      
+      let isOldPasswordValid = false;
+      if (user.password.startsWith('$2')) {
+        isOldPasswordValid = await bcrypt.compare(oldPassword, user.password);
+      } else {
+        isOldPasswordValid = (oldPassword === user.password);
+      }
+      
+      if (!isOldPasswordValid) {
+        return res.status(400).json({ error: 'Mật khẩu cũ không chính xác' });
+      }
+      
+      updateData.password = await bcrypt.hash(newPassword, 10);
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: authUser.id },
+      data: updateData,
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        avatarUrl: true,
+        role: true,
+        position: true,
+        employeeCode: true
+      }
+    });
+
+    res.json({ message: 'Cập nhật hồ sơ thành công', user: updatedUser });
+  } catch (error) {
+    console.error('Error updating profile:', error);
+    res.status(500).json({ error: 'Lỗi máy chủ khi cập nhật hồ sơ' });
+  }
+};

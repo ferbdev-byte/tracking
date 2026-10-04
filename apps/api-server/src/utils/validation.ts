@@ -57,5 +57,5 @@ export const attendanceSchema = gpsSchema.extend({
 });
 
 export const cleanOldDataSchema = z.object({
-  days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(1, 'Days must be at least 1').max(3650, 'Days must be less than 3650')),
+  days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(90, 'Dữ liệu phải lưu trữ ít nhất 90 ngày').max(3650, 'Days must be less than 3650')),
 });

@@ -426,7 +426,7 @@ interface MapProps {
 }
 
 // ─── Main Map Component ────────────────────────────────────────
-export default function Map({ markers, checkins = [], isInitialLoading, selectedEmployeeId }: MapProps) {
+const Map = memo(function Map({ markers, checkins = [], isInitialLoading, selectedEmployeeId }: MapProps) {
   const center = getCompanyLocation();
   const [mapMode, setMapMode] = useState<MapMode>('satellite');
   const markerArray = Object.values(markers).filter(m => m.latitude != null && m.longitude != null);
@@ -442,9 +442,9 @@ export default function Map({ markers, checkins = [], isInitialLoading, selected
       {/* Company Marker */}
       <Marker position={center} icon={companyIcon}>
         <Popup>
-          <div style={{ textAlign: 'center', padding: '12px 16px', fontFamily: 'inherit' }}>
+          <div style={{ textAlign: 'center', padding: '12px 28px', fontFamily: 'inherit' }}>
             <b style={{ color: '#f0f4ff', fontSize: 14, display: 'block', marginBottom: 3 }}>📍 Văn phòng</b>
-            <span style={{ color: 'rgba(240,244,255,0.5)', fontSize: 12 }}>Rạch Giá, Kiên Giang</span>
+            <span style={{ color: 'rgba(240,244,255,0.5)', fontSize: 12 }}>Rạch Giá, An Giang</span>
           </div>
         </Popup>
       </Marker>
@@ -453,8 +453,8 @@ export default function Map({ markers, checkins = [], isInitialLoading, selected
       {checkins.filter(chk => chk.latitude != null && chk.longitude != null).map((chk, idx) => (
         <Marker key={`checkin-${chk.id || idx}`} position={[chk.latitude, chk.longitude]} icon={checkinIcon}>
           <Popup>
-            <div style={{ fontSize: 13, padding: '10px 14px', fontFamily: 'inherit' }}>
-              <b style={{ color: '#60a5fa', display: 'block', marginBottom: 4, fontSize: 12 }}>Check-in</b>
+            <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'inherit' }}>
+              <b style={{ color: '#60a5fa', display: 'block', marginBottom: 4, fontSize: 12 }}>📍 Check-in</b>
               <span style={{ fontWeight: 700, color: '#f0f4ff', display: 'block' }}>{chk.userName || chk.userId}</span>
               <span style={{ color: 'rgba(240,244,255,0.5)', fontSize: 12 }}>
                 {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
@@ -470,4 +470,6 @@ export default function Map({ markers, checkins = [], isInitialLoading, selected
       ))}
     </MapContainer>
   );
-}
+});
+
+export default Map;

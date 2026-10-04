@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { authFetch } from '../../lib/auth';
-import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2 } from 'lucide-react';
+import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2, Trash2 } from 'lucide-react';
 import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
+import ConfirmModal from '../../components/ConfirmModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -56,6 +57,23 @@ export default function AccountManagement() {
   const [retentionError, setRetentionError] = useState('');
   const [retentionSuccess, setRetentionSuccess] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Confirm Modal State
+  const [confirmConfig, setConfirmConfig] = useState<{
+    open: boolean;
+    title: string;
+    message: React.ReactNode;
+    confirmText?: string;
+    cancelText?: string;
+    isDestructive?: boolean;
+    requireMatch?: string;
+    onConfirm: () => void;
+  }>({
+    open: false,
+    title: '',
+    message: '',
+    onConfirm: () => {}
+  });
 
   useEffect(() => {
     fetchAccountsAndHierarchy();
@@ -124,24 +142,59 @@ export default function AccountManagement() {
     }
   };
 
-  const toggleStatus = async (id: string, currentStatus: boolean) => {
-    if (currentStatus && !window.confirm('Bạn có chắc chắn muốn vô hiệu hóa tài khoản này? Người dùng sẽ bị đăng xuất ngay lập tức.')) {
-      return;
-    }
-    try {
-      const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !currentStatus })
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
+  const toggleStatus = async (id: string, currentStatus: boolean, username: string) => {
+    setConfirmConfig({
+      open: true,
+      title: currentStatus ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản',
+      message: currentStatus 
+        ? `Bạn có chắc chắn muốn vô hiệu hóa tài khoản @${username}?\nNgười dùng sẽ bị đăng xuất ngay lập tức.` 
+        : `Bạn có chắc chắn muốn kích hoạt lại tài khoản @${username}?`,
+      confirmText: currentStatus ? 'Vô hiệu hóa' : 'Kích hoạt',
+      isDestructive: currentStatus,
+      onConfirm: async () => {
+        try {
+          const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isActive: !currentStatus })
+          });
+          if (!res.ok) {
+            const data = await res.json();
+            throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
+          }
+          setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
+        } catch (err: any) {
+          alert(err.message);
+        }
       }
-      setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
-    } catch (err: any) {
-      alert(err.message);
-    }
+    });
+  };
+
+  const handleDeleteAccount = async (id: string, username: string) => {
+    setConfirmConfig({
+      open: true,
+      title: 'Xóa tài khoản',
+      message: `LƯU Ý: Bạn có chắc chắn muốn XÓA vĩnh viễn tài khoản @${username}?\n\nNếu tài khoản này đã có lịch sử làm việc, hệ thống sẽ từ chối xóa để bảo vệ dữ liệu. Trong trường hợp đó, bạn chỉ nên Vô hiệu hóa tài khoản.`,
+      confirmText: 'Xóa vĩnh viễn',
+      isDestructive: true,
+      requireMatch: username,
+      onConfirm: async () => {
+        try {
+          const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}`, {
+            method: 'DELETE',
+          });
+          if (res.ok) {
+            setAccounts(accounts.filter(acc => acc.id !== id));
+          } else {
+            const err = await res.json();
+            alert(err.error || 'Không thể xóa tài khoản');
+          }
+        } catch (error) {
+          console.error(error);
+          alert('Lỗi hệ thống khi xóa tài khoản');
+        }
+      }
+    });
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
@@ -171,19 +224,24 @@ export default function AccountManagement() {
     setRetentionError('');
     setRetentionSuccess('');
     
-    if (!retentionDays || isNaN(Number(retentionDays)) || Number(retentionDays) <= 0) {
-      setRetentionError('Số ngày phải lớn hơn 0.');
+    if (!retentionDays || isNaN(Number(retentionDays)) || Number(retentionDays) < 90) {
+      setRetentionError('Số ngày phải từ 90 trở lên.');
       return;
     }
 
     try {
       setIsDeleting(true);
+      // SAFETY: Temporary disabled until DB backup / soft-delete strategy is deployed.
+      setRetentionError('Tính năng này đang được khóa tạm thời để bảo toàn dữ liệu (Cần thiết lập sao lưu trước khi bật lại).');
+      return;
+      /*
       const res = await authFetch(`${API_URL}/api/v1/admin/data/retention?days=${retentionDays}`, {
         method: 'DELETE'
       });
       if (!res.ok) throw new Error('Không thể dọn dẹp dữ liệu GPS. Vui lòng thử lại.');
-      const data = await res.json();
-      setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
+      */
+      // const data = await res.json();
+      // setRetentionSuccess(data.message || 'Đã dọn dẹp dữ liệu GPS cũ thành công.');
     } catch (err: any) {
       setRetentionError(err.message);
     } finally {
@@ -361,7 +419,7 @@ export default function AccountManagement() {
                       
                       {/* Action */}
                       <td className="px-5 py-2.5 text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-end gap-1">
                           <a 
                             href={`/employees/${acc.id}`}
                             className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] rounded transition-colors"
@@ -377,7 +435,7 @@ export default function AccountManagement() {
                             <KeyRound size={16} strokeWidth={2.5} />
                           </button>
                           <button 
-                            onClick={() => toggleStatus(acc.id, acc.isActive)}
+                            onClick={() => toggleStatus(acc.id, acc.isActive, acc.username)}
                             className={`p-1.5 rounded transition-colors ${
                               acc.isActive 
                                 ? 'text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))]' 
@@ -386,6 +444,13 @@ export default function AccountManagement() {
                             title={acc.isActive ? 'Vô hiệu hóa' : 'Kích hoạt'}
                           >
                             <Power size={16} strokeWidth={2.5} />
+                          </button>
+                          <button 
+                            onClick={() => handleDeleteAccount(acc.id, acc.username)}
+                            className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-offline,#ef4444)] hover:bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] rounded transition-colors"
+                            title="Xóa tài khoản"
+                          >
+                            <Trash2 size={16} strokeWidth={2.5} />
                           </button>
                         </div>
                       </td>
@@ -420,7 +485,7 @@ export default function AccountManagement() {
           </div>
           <button
             onClick={() => {
-              setRetentionDays('30');
+              setRetentionDays('90');
               setRetentionError('');
               setRetentionSuccess('');
               setRetentionModalOpen(true);
@@ -610,7 +675,8 @@ export default function AccountManagement() {
             </div>
             <div className="p-6">
               <p className="text-[var(--fp-text-muted)] text-sm mb-5 font-medium leading-relaxed">
-                Xóa các bản ghi GPS cũ hơn khoảng thời gian chỉ định để giảm dung lượng lưu trữ cơ sở dữ liệu.
+                Xóa các bản ghi GPS cũ hơn khoảng thời gian chỉ định để giảm dung lượng lưu trữ cơ sở dữ liệu. 
+                (Khuyến nghị: Tối thiểu 90 ngày)
               </p>
               
               <div className="bg-[var(--fp-bg-card)] rounded-xl p-4 mb-6 border border-[var(--fp-border)]">
@@ -638,7 +704,7 @@ export default function AccountManagement() {
                         setRetentionError('');
                         setRetentionSuccess('');
                       }}
-                      min="1"
+                      min="90"
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 pr-16 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-[var(--fp-text-muted)] font-medium pointer-events-none">
@@ -684,6 +750,19 @@ export default function AccountManagement() {
           </div>
         </div>
       )}
+
+      {/* Confirm Modal */}
+      <ConfirmModal 
+        open={confirmConfig.open}
+        title={confirmConfig.title}
+        message={confirmConfig.message}
+        confirmText={confirmConfig.confirmText}
+        cancelText={confirmConfig.cancelText}
+        isDestructive={confirmConfig.isDestructive}
+        requireMatch={confirmConfig.requireMatch}
+        onConfirm={confirmConfig.onConfirm}
+        onCancel={() => setConfirmConfig(prev => ({ ...prev, open: false, requireMatch: undefined }))}
+      />
     </div>
   );
 }

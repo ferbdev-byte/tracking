@@ -297,11 +297,27 @@ export function useRealtimeTracking() {
       
       setMarkers((prev) => {
         const prevData = prev[data.userId];
-        
-        // Stale-event guard: Chỉ bỏ qua event cũ nếu CẢ HAI có timestamp hợp lệ và event mới cũ hơn
+
         if (prevData && prevData.deviceTime && parsedTime) {
-          if (new Date(parsedTime) < new Date(prevData.deviceTime)) {
-            return prev; // Ignore older historical locations
+          const incomingMs = new Date(parsedTime).getTime();
+          const prevMs = new Date(prevData.deviceTime).getTime();
+          if (incomingMs < prevMs) {
+            const distM = (() => {
+              if (prevData.latitude == null || prevData.longitude == null) return Infinity;
+              const dLat = (data.latitude - prevData.latitude) * 111320;
+              const dLng = (data.longitude - prevData.longitude) * 111320 *
+                Math.cos(data.latitude * Math.PI / 180);
+              return Math.sqrt(dLat * dLat + dLng * dLng);
+            })();
+            if (distM < 5) {
+              console.warn(
+                `[Dashboard Socket] Dropped stale user_location_update user=${data.userId} incoming=${parsedTime} prev=${prevData.deviceTime} distM=${distM.toFixed(1)}`
+              );
+              return prev;
+            }
+            console.warn(
+              `[Dashboard Socket] Applied older deviceTime because marker moved ${distM.toFixed(1)}m user=${data.userId} incoming=${parsedTime} prev=${prevData.deviceTime}`
+            );
           }
         }
         
@@ -326,6 +342,19 @@ export function useRealtimeTracking() {
       setEmployees((prev) => 
         prev.map((emp) => {
           if (emp.id !== data.userId) return emp;
+
+          const prevTs = emp.lastKnownLocation?.timestamp || emp.lastSeen;
+          if (prevTs && parsedTime && new Date(parsedTime).getTime() < new Date(prevTs).getTime()) {
+            const prevLat = emp.lastKnownLocation?.latitude ?? emp.lastLocation?.latitude;
+            const prevLng = emp.lastKnownLocation?.longitude ?? emp.lastLocation?.longitude;
+            if (prevLat != null && prevLng != null) {
+              const dLat = (data.latitude - prevLat) * 111320;
+              const dLng = (data.longitude - prevLng) * 111320 *
+                Math.cos(data.latitude * Math.PI / 180);
+              const distM = Math.sqrt(dLat * dLat + dLng * dLng);
+              if (distM < 5) return emp;
+            }
+          }
           
           const finalTime = parsedTime || emp.lastSeen || '';
           

@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar } from 'lucide-react';
 
 const navItems = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
   { name: 'Tổ chức', href: '/organization', icon: Building2 },
   { name: 'Tài khoản', href: '/accounts', icon: Users },
@@ -27,13 +27,12 @@ export default function Sidebar() {
       >
         <div className="flex items-center gap-3 w-full">
           <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center relative shrink-0"
+            className="w-9 h-9 rounded-xl flex items-center justify-center relative shrink-0 overflow-hidden"
             style={{
-              background: 'var(--fp-accent)',
               boxShadow: '0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255,255,255,0.1)',
             }}
           >
-            <Radar className="text-white" size={18} strokeWidth={2.5} aria-hidden="true" />
+            <img src="/logo.jpg" alt="FieldPulse Logo" className="w-full h-full object-cover" />
           </div>
           <span className="font-bold text-lg text-white tracking-tight">evon:pulse</span>
         </div>
