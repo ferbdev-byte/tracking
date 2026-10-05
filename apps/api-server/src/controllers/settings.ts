@@ -1,10 +1,11 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { getIo } from '../index'; 
+import { AuthorizedRequest } from '../middleware/authorization';
 
 const prisma = new PrismaClient();
 
-export const getSettings = async (req: Request, res: Response) => {
+export const getSettings = async (req: AuthorizedRequest, res: Response) => {
   try {
     const organizationId = req.authUser?.organizationId;
     if (!organizationId) {
@@ -27,7 +28,7 @@ export const getSettings = async (req: Request, res: Response) => {
   }
 };
 
-export const updateSettings = async (req: Request, res: Response) => {
+export const updateSettings = async (req: AuthorizedRequest, res: Response) => {
   try {
     const organizationId = req.authUser?.organizationId;
     if (!organizationId) {

@@ -1,10 +1,10 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
 import { prisma } from '../db';
-import { AuthContext } from '../middleware/authorization';
+import { AuthorizedRequest } from '../middleware/authorization';
 
-export const getGeofences = async (req: Request, res: Response) => {
+export const getGeofences = async (req: AuthorizedRequest, res: Response) => {
   try {
-    const auth = (req as any).authContext as AuthContext;
+    const auth = req.authUser!;
     const geofences = await prisma.geofence.findMany({
       where: { organizationId: auth.organizationId },
       orderBy: { createdAt: 'desc' }
@@ -16,9 +16,9 @@ export const getGeofences = async (req: Request, res: Response) => {
   }
 };
 
-export const createGeofence = async (req: Request, res: Response) => {
+export const createGeofence = async (req: AuthorizedRequest, res: Response) => {
   try {
-    const auth = (req as any).authContext as AuthContext;
+    const auth = req.authUser!;
     const { name, description, polygon, radius, centerLat, centerLng, isActive } = req.body;
     
     if (!name) {
@@ -45,9 +45,9 @@ export const createGeofence = async (req: Request, res: Response) => {
   }
 };
 
-export const updateGeofence = async (req: Request, res: Response) => {
+export const updateGeofence = async (req: AuthorizedRequest, res: Response) => {
   try {
-    const auth = (req as any).authContext as AuthContext;
+    const auth = req.authUser!;
     const { id } = req.params;
     const { name, description, polygon, radius, centerLat, centerLng, isActive } = req.body;
     
@@ -77,9 +77,9 @@ export const updateGeofence = async (req: Request, res: Response) => {
   }
 };
 
-export const deleteGeofence = async (req: Request, res: Response) => {
+export const deleteGeofence = async (req: AuthorizedRequest, res: Response) => {
   try {
-    const auth = (req as any).authContext as AuthContext;
+    const auth = req.authUser!;
     const { id } = req.params;
     
     // Check if exists and belongs to org

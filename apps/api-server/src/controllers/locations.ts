@@ -114,7 +114,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
             'geofence_violation',
             {
               userId: authUser.id,
-              userName: authUser.fullName || 'Nhân viên',
+              userName: 'Nhân viên',
               latitude: latestPoint.latitude,
               longitude: latestPoint.longitude,
               timestamp: new Date().toISOString()
