@@ -143,8 +143,8 @@ export default function DashboardPage() {
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL';
 
   return (
-    <div className="w-full h-[calc(100vh-64px)] p-4 overflow-hidden bg-[var(--fp-bg-base)]">
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] grid-rows-[min-content_1fr_300px] gap-4 h-full">
+    <div className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
         {/* AI Insights (Top Left) */}
         <div className="lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
@@ -167,7 +167,7 @@ export default function DashboardPage() {
         </div>
         
         {/* Employee List (Left Sidebar) */}
-        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col" style={{ animationDelay: '0.2s' }}>
+        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
           <div className="p-4 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-3">
              <h3 className="font-bold text-[var(--fp-text-primary)] text-sm flex items-center gap-2">
                 <Search size={16} className="text-blue-500" />
@@ -198,7 +198,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Map (Center) */}
-        <div className="lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up" style={{ animationDelay: '0.3s' }}>
+        <div className="lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up h-[400px] lg:h-auto" style={{ animationDelay: '0.3s' }}>
           <MapComponent
             markers={markers}
             checkins={checkins}
@@ -208,7 +208,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Activity Feed (Right Top) */}
-        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col" style={{ animationDelay: '0.4s' }}>
+        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.4s' }}>
           <div className="flex-1 min-h-0 relative feed-container-bento">
             <ActivityFeed
               isOpen={true}
