@@ -92,7 +92,7 @@ export interface ActivityData {
   id: string;
   userId: string;
   userName: string;
-  type: 'CHECK_IN' | 'START_SHIFT' | 'END_SHIFT';
+  type: 'CHECK_IN' | 'START_SHIFT' | 'END_SHIFT' | 'GEOFENCE_VIOLATION';
   timestamp: string;
   latitude?: number;
   longitude?: number;

@@ -40,8 +40,7 @@ export default function GeofenceLayer() {
     const drawControl = new L.Control.Draw({
       position: 'topleft',
       edit: {
-        featureGroup: featureGroup,
-        poly: { allowIntersection: false }
+        featureGroup: featureGroup
       },
       draw: {
         polygon: {
