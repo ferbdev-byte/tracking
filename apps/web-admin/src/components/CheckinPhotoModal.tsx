@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { authFetch } from '../lib/auth';
+import Image from 'next/image';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -109,12 +110,16 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
           {!loading && !error && photoUrl && (
             <div className="relative w-full h-full flex items-center justify-center rounded-xl overflow-hidden bg-black/5">
               {!imageError ? (
-                <img 
-                  src={photoUrl} 
-                  alt="Check-in" 
-                  className="max-w-full max-h-[60vh] object-contain rounded-lg shadow-sm"
-                  onError={() => setImageError(true)}
-                />
+                <div className="relative w-full h-[60vh]">
+                  <Image 
+                    src={photoUrl} 
+                    alt="Check-in" 
+                    fill
+                    className="object-contain rounded-lg shadow-sm"
+                    sizes="(max-width: 768px) 100vw, 800px"
+                    onError={() => setImageError(true)}
+                  />
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl shadow-sm border border-slate-200">
                   <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-4 border-4 border-white shadow-sm">

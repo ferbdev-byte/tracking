@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight, X, Loader2 } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { authFetch } from '@/lib/auth';
+import Image from 'next/image';
 
 interface Employee {
   id: string;
@@ -33,7 +34,8 @@ export default function GalleryPage() {
   useEffect(() => {
     async function loadUsers() {
       try {
-        const data = await apiFetch('/api/v1/admin/employees');
+        const res = await authFetch('/api/v1/admin/employees');
+        const data = await res.json();
         setEmployees(data.employees || []);
       } catch (error) {
         console.error('Failed to load employees:', error);
@@ -53,7 +55,9 @@ export default function GalleryPage() {
       try {
         // Today's date in YYYY-MM-DD
         const today = new Date().toLocaleDateString('en-CA');
-        const data = await apiFetch(`/api/v1/admin/employees/${selectedUser.id}/history?date=${today}`);
+        if (!selectedUser?.id) return;
+        const res = await authFetch(`/api/v1/admin/employees/${selectedUser.id}/history?date=${today}`);
+        const data = await res.json();
         
         // Filter only checkins with images
         const checkinsWithPhotos = (data.checkins || []).filter((chk: any) => chk.imageUrl);
@@ -72,8 +76,8 @@ export default function GalleryPage() {
     if (selectedImage && selectedImage.index < userPhotos.length - 1) {
       const nextIdx = selectedImage.index + 1;
       const nextPhoto = userPhotos[nextIdx];
-      apiFetch(`/api/v1/files/checkins/${nextPhoto.id}/url`).then((res) => {
-        setSelectedImage({ url: res.url, time: nextPhoto.deviceTime, index: nextIdx });
+      authFetch(`/api/v1/files/checkins/${nextPhoto.id}/url`).then((res) => res.json()).then((data) => {
+        setSelectedImage({ url: data.url, time: nextPhoto.deviceTime, index: nextIdx });
       });
     }
   };
@@ -83,16 +87,17 @@ export default function GalleryPage() {
     if (selectedImage && selectedImage.index > 0) {
       const prevIdx = selectedImage.index - 1;
       const prevPhoto = userPhotos[prevIdx];
-      apiFetch(`/api/v1/files/checkins/${prevPhoto.id}/url`).then((res) => {
-        setSelectedImage({ url: res.url, time: prevPhoto.deviceTime, index: prevIdx });
+      authFetch(`/api/v1/files/checkins/${prevPhoto.id}/url`).then((res) => res.json()).then((data) => {
+        setSelectedImage({ url: data.url, time: prevPhoto.deviceTime, index: prevIdx });
       });
     }
   };
 
   const openImage = async (checkin: Checkin, index: number) => {
     try {
-      const { url } = await apiFetch(`/api/v1/files/checkins/${checkin.id}/url`);
-      setSelectedImage({ url, time: checkin.deviceTime, index });
+      const res = await authFetch(`/api/v1/files/checkins/${checkin.id}/url`);
+      const data = await res.json();
+      setSelectedImage({ url: data.url, time: checkin.deviceTime, index });
     } catch (e) {
       alert('Lỗi khi tải ảnh');
     }
@@ -132,9 +137,9 @@ export default function GalleryPage() {
                     : 'hover:bg-[var(--fp-bg-hover)]'
                 }`}
               >
-                <div className="w-10 h-10 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center justify-center shrink-0 relative overflow-hidden">
                   {emp.avatarUrl ? (
-                    <img src={emp.avatarUrl} alt={emp.name} className="w-full h-full rounded-full object-cover" />
+                    <Image src={emp.avatarUrl.startsWith('http') ? emp.avatarUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${emp.avatarUrl}`} alt={emp.name} fill className="object-cover" sizes="40px" />
                   ) : (
                     <User size={18} className="text-[var(--fp-text-muted)]" />
                   )}
@@ -234,16 +239,18 @@ export default function GalleryPage() {
             </p>
           </div>
 
-          <div 
-            className="relative max-w-[90vw] max-h-[85vh] rounded-lg overflow-hidden flex items-center justify-center"
-            onClick={e => e.stopPropagation()}
-          >
-            <img 
-              src={selectedImage.url} 
-              alt="Check-in" 
-              className="max-w-full max-h-[85vh] object-contain rounded-lg"
-            />
-          </div>
+            <div 
+              className="relative w-[90vw] h-[85vh] rounded-lg overflow-hidden flex items-center justify-center"
+              onClick={e => e.stopPropagation()}
+            >
+              <Image 
+                src={selectedImage.url} 
+                alt="Check-in" 
+                fill
+                className="object-contain rounded-lg"
+                sizes="90vw"
+              />
+            </div>
 
           {/* Controls */}
           {userPhotos.length > 1 && (

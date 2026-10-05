@@ -4,8 +4,8 @@ import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, memo } from 'react';
 import { Search, X } from 'lucide-react';
-import CheckinPhotoModal from '../components/CheckinPhotoModal';
-import EmployeeDetailModal from '../components/EmployeeDetailModal';
+const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
+const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
 
 // Dynamic import — Map is client-only (Leaflet)
 const MapComponent = dynamic(() => import('../components/Map'), {

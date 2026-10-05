@@ -8,7 +8,7 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { uploadAvatarToStorage } from '../utils/storage';
 import { cleanOldDataSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
-
+import { sendPushNotification } from '../services/notification';
 const prisma = new PrismaClient();
 const authService = new AuthorizationService();
 
@@ -617,6 +617,28 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
   }
 };
 
+export const getRoles = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    // System roles don't have organizationId
+    const roles = await prisma.role.findMany({
+      where: {
+        OR: [
+          { organizationId: authUser.organizationId },
+          { organizationId: null }
+        ]
+      },
+      include: {
+        permissions: { include: { permission: true } }
+      }
+    });
+    res.json(roles);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
@@ -898,7 +920,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
     const { id } = req.params;
-    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId } = req.body;
+    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId } = req.body;
 
     const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
     if (!canManage) {
@@ -946,10 +968,26 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         position,
         department,
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
-        ...(teamId !== undefined && { teamId: teamId || null })
+        ...(teamId !== undefined && { teamId: teamId || null }),
+        ...(role !== undefined && { role }),
+        ...(roleId !== undefined && { roleId: roleId || null })
       },
-      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true }
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true }
     });
+
+    if (roleId !== undefined && roleId !== existing.roleId) {
+      sendPushNotification(
+        id, 
+        'Thay đổi chức vụ', 
+        `Chức vụ của bạn đã được quản trị viên cập nhật. Vui lòng đăng nhập lại để cập nhật quyền.`
+      );
+    } else if (departmentId !== undefined && departmentId !== existing.departmentId) {
+      sendPushNotification(
+        id, 
+        'Thay đổi phòng ban', 
+        `Bạn đã được chuyển sang phòng ban mới.`
+      );
+    }
 
     res.json(user);
   } catch (error) {

@@ -182,3 +182,48 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     res.status(500).json({ error: 'Lỗi máy chủ khi cập nhật hồ sơ' });
   }
 };
+
+import { uploadAvatarToStorage } from '../utils/storage';
+
+export const uploadMyAvatar = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ error: 'No image provided' });
+    }
+
+    const avatarUrl = await uploadAvatarToStorage(file.path, file.filename, file.mimetype);
+
+    await prisma.user.update({
+      where: { id: authUser.id },
+      data: { avatarUrl }
+    });
+
+    res.json({ avatarUrl });
+  } catch (error: any) {
+    console.error('Error uploading avatar:', error);
+    res.status(500).json({ error: error.message || 'Internal server error' });
+  }
+};
+
+export const savePushToken = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { pushToken } = req.body;
+    
+    if (!pushToken) {
+      return res.status(400).json({ error: 'Push token is required' });
+    }
+
+    await prisma.user.update({
+      where: { id: authUser.id },
+      data: { pushToken }
+    });
+
+    res.json({ message: 'Push token saved successfully' });
+  } catch (error: any) {
+    console.error('Error saving push token:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};

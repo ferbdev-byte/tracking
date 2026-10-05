@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { X, Save, Lock, User, Mail, Phone, Image as ImageIcon } from 'lucide-react-native';
+import { X, Save, Lock, User, Mail, Phone, Camera } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ImagePicker from 'expo-image-picker';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
@@ -25,6 +26,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   
+  const [avatarFile, setAvatarFile] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Sync state when profile changes
@@ -36,8 +38,22 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       setAvatarUrl(profile.avatarUrl || '');
       setOldPassword('');
       setNewPassword('');
+      setAvatarFile(null);
     }
   }, [visible, profile]);
+
+  const pickImage = async () => {
+    let result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      setAvatarFile(result.assets[0]);
+    }
+  };
 
   const handleSave = async () => {
     try {
@@ -45,7 +61,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       const token = await AsyncStorage.getItem('auth_token');
       if (!token) return;
 
-      const data: any = { fullName, email, phone, avatarUrl };
+      const data: any = { fullName, email, phone };
       
       if (newPassword) {
         if (!oldPassword) {
@@ -55,6 +71,34 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         }
         data.oldPassword = oldPassword;
         data.newPassword = newPassword;
+      }
+
+      // First upload avatar if a new one was selected
+      if (avatarFile) {
+        const formData = new FormData();
+        const filename = avatarFile.uri.split('/').pop() || 'avatar.jpg';
+        const match = /\.(\w+)$/.exec(filename);
+        const type = match ? `image/${match[1]}` : `image`;
+
+        formData.append('avatar', {
+          uri: avatarFile.uri,
+          name: filename,
+          type
+        } as any);
+
+        const uploadRes = await axios.post(`${API_URL}/api/v1/auth/me/avatar`, formData, {
+          headers: { 
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'multipart/form-data'
+          }
+        });
+        
+        if (uploadRes.data?.avatarUrl) {
+          data.avatarUrl = uploadRes.data.avatarUrl;
+        }
+      } else {
+        // If no new file, keep the existing text url
+        data.avatarUrl = avatarUrl;
       }
 
       await axios.put(`${API_URL}/api/v1/auth/me`, data, {
@@ -121,15 +165,20 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
             />
           </View>
 
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><ImageIcon size={20} color={theme.colors.textSecondary} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="URL Ảnh đại diện"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={avatarUrl}
-              onChangeText={setAvatarUrl}
-            />
+          <View style={styles.avatarSection}>
+            <Text style={styles.avatarLabel}>Ảnh đại diện</Text>
+            <TouchableOpacity style={styles.avatarUploadBtn} onPress={pickImage}>
+              {avatarFile ? (
+                <Image source={{ uri: avatarFile.uri }} style={styles.avatarPreview} />
+              ) : avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatarPreview} />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Camera size={32} color={theme.colors.textTertiary} />
+                  <Text style={styles.avatarPlaceholderText}>Tải ảnh lên</Text>
+                </View>
+              )}
+            </TouchableOpacity>
           </View>
 
           {/* Đổi mật khẩu */}
@@ -213,5 +262,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
     paddingVertical: 16, borderRadius: theme.radius.xl,
   },
-  saveBtnText: { ...theme.typography.h3, color: theme.colors.textPrimary, fontSize: 16 }
+  saveBtnText: { ...theme.typography.h3, color: theme.colors.textPrimary, fontSize: 16 },
+  avatarSection: { alignItems: 'center', marginBottom: 24, marginTop: 12 },
+  avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start' },
+  avatarUploadBtn: {
+    width: 120, height: 120, borderRadius: 60,
+    backgroundColor: 'rgba(24, 24, 27, 0.5)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
+    justifyContent: 'center', alignItems: 'center',
+    overflow: 'hidden', ...theme.shadows.soft
+  },
+  avatarPreview: { width: '100%', height: '100%' },
+  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 8 },
+  avatarPlaceholderText: { ...theme.typography.caption, color: theme.colors.textTertiary }
 });

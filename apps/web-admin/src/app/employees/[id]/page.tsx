@@ -4,10 +4,11 @@ import { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import Image from 'next/image';
 import { authFetch, getToken } from '../../../lib/auth';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, X, Phone, Mail, Briefcase, Building, Camera } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
-import CheckinPhotoModal from '../../../components/CheckinPhotoModal';
+const CheckinPhotoModal = dynamic(() => import('../../../components/CheckinPhotoModal'), { ssr: false });
 
 // Dynamically import map to avoid SSR issues
 const HistoryMap = dynamic(() => import('../../../components/HistoryMap'), { 
@@ -38,12 +39,13 @@ export default function EmployeeDetailPage() {
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [roles, setRoles] = useState<any[]>([]);
   const [selectedCheckinId, setSelectedCheckinId] = useState<string | null>(null);
   
   // Profile Edit State
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
-    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: ''
+    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: '', roleId: ''
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -59,6 +61,7 @@ export default function EmployeeDetailPage() {
         position: employeeInfo.position || '',
         departmentId: employeeInfo.departmentId || '',
         teamId: employeeInfo.teamId || '',
+        roleId: employeeInfo.roleId || '',
       });
     }
     setAvatarFile(null);
@@ -83,6 +86,7 @@ export default function EmployeeDetailPage() {
           position: editForm.position,
           departmentId: editForm.departmentId || null,
           teamId: editForm.teamId || null,
+          roleId: editForm.roleId || null,
         })
       });
       if (!res.ok) {
@@ -135,12 +139,12 @@ export default function EmployeeDetailPage() {
       // Auto fit bounds on initial load
       setTimeout(() => setFitRouteRequest(prev => prev + 1), 500);
       
-      // Fetch general employee info if not loaded yet
       if (!employeeInfo) {
-        const [accRes, depts, allTeams] = await Promise.all([
+        const [accRes, depts, allTeams, rolesRes] = await Promise.all([
           authFetch(`${API_URL}/api/v1/admin/accounts`),
           getDepartments().catch(() => []),
           getTeams().catch(() => []),
+          authFetch(`${API_URL}/api/v1/admin/roles`).catch(() => ({ ok: false, json: () => [] }))
         ]);
         if (accRes.ok) {
           const accounts = await accRes.json();
@@ -149,6 +153,10 @@ export default function EmployeeDetailPage() {
         }
         setDepartments(depts);
         setTeams(allTeams);
+        if (rolesRes.ok) {
+          const r = await rolesRes.json();
+          if (Array.isArray(r)) setRoles(r);
+        }
       }
     } catch (err: any) {
       setError(err.message);
@@ -305,7 +313,9 @@ export default function EmployeeDetailPage() {
                 <ChevronLeft size={24} strokeWidth={2.5} />
               </Link>
               {employeeInfo?.avatarUrl ? (
-                <img src={`${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" className="w-12 h-12 rounded-full object-cover border-2 border-slate-200" />
+                <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-slate-200">
+                  <Image src={employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" fill className="object-cover" sizes="48px" />
+                </div>
               ) : (
                 <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg uppercase">
                   {employeeInfo?.name ? employeeInfo.name.substring(0, 2) : (employeeId.substring(0, 2))}
@@ -568,9 +578,13 @@ export default function EmployeeDetailPage() {
                 {/* Avatar Section */}
                 <div className="bg-white p-5 rounded-2xl border border-slate-200/60 flex flex-col items-center justify-center">
                   {avatarFile ? (
-                    <img src={URL.createObjectURL(avatarFile)} alt="Preview" className="w-24 h-24 rounded-full object-cover mb-4 border-4 border-blue-50 shadow-sm" />
+                    <div className="relative w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-blue-50 shadow-sm">
+                      <Image src={URL.createObjectURL(avatarFile)} alt="Preview" fill className="object-cover" />
+                    </div>
                   ) : employeeInfo?.avatarUrl ? (
-                    <img src={`${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" className="w-24 h-24 rounded-full object-cover mb-4 border-4 border-slate-50 shadow-sm" />
+                    <div className="relative w-24 h-24 rounded-full overflow-hidden mb-4 border-4 border-slate-50 shadow-sm">
+                      <Image src={employeeInfo.avatarUrl.startsWith('http') ? employeeInfo.avatarUrl : `${API_URL}${employeeInfo.avatarUrl}`} alt="Avatar" fill className="object-cover" sizes="96px" />
+                    </div>
                   ) : (
                     <div className="w-24 h-24 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mb-4 border-4 border-white shadow-sm">
                       <Upload size={32} />
@@ -680,6 +694,22 @@ export default function EmployeeDetailPage() {
                           .map(t => (
                             <option key={t.id} value={t.id}>{t.name}</option>
                           ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Phân quyền</label>
+                      <select
+                        value={editForm.roleId}
+                        onChange={e => setEditForm({...editForm, roleId: e.target.value})}
+                        className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                      >
+                        <option value="">-- Mặc định --</option>
+                        {roles.map(r => (
+                          <option key={r.id} value={r.id}>{r.name} {r.isSystem ? '(Hệ thống)' : ''}</option>
+                        ))}
                       </select>
                     </div>
                   </div>

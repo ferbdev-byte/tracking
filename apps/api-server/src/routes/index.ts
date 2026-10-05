@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe, updateProfile } from '../controllers/auth';
+import { login, getMe, updateProfile, uploadMyAvatar, savePushToken } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
@@ -17,6 +17,30 @@ const router = Router();
 const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
+});
+
+const avatarStorage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    const destPath = path.join(__dirname, '../../../uploads/avatars');
+    if (!require('fs').existsSync(destPath)) {
+      require('fs').mkdirSync(destPath, { recursive: true });
+    }
+    cb(null, destPath);
+  },
+  filename: function (req: any, file, cb) {
+    const userId = (req.authUser?.id || 'temp').replace(/[^a-zA-Z0-9-]/g, '');
+    let ext = path.extname(file.originalname).toLowerCase();
+    if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) ext = '.jpg';
+    cb(null, userId + '-avatar' + ext);
+  }
+});
+const avatarUpload = multer({ 
+  storage: avatarStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Invalid file type'));
+  }
 });
 
 const loginLimiter = rateLimit({
@@ -38,6 +62,8 @@ router.use(loadAuthContext);
 
 router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
+router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
+router.post('/auth/me/push-token', savePushToken);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 

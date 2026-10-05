@@ -24,6 +24,7 @@ services:
       - db
     environment:
       - DATABASE_URL=postgresql://tracking_user:tracking_password@db:5432/tracking_db?schema=public
+      - REDIS_URL=redis://redis:6379
       - PORT=4000
     ports:
       - "4000:4000"
@@ -41,6 +42,13 @@ services:
       - PORT=3000
     ports:
       - "3000:3000"
+
+  redis:
+    image: redis:7-alpine
+    container_name: tracking_redis
+    restart: always
+    ports:
+      - "6379:6379"
 
 volumes:
   pgdata:

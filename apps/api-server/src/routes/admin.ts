@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getDailyReconciliation, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController } from '../controllers/admin';
+import { getDashboard, getEmployees, getEmployeeHistory, getDailyReconciliation, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
@@ -71,6 +71,8 @@ router.delete('/data/retention', requirePermission('users.manage'), cleanOldData
 // Organization Structure
 router.get('/organization', requirePermission('system.manage'), getOrganization);
 router.put('/organization', requirePermission('system.manage'), updateOrganization);
+
+router.get('/roles', requirePermission('system.manage'), getRoles);
 
 router.get('/departments', requirePermission('system.manage'), getDepartments);
 router.get('/departments/:id', requirePermission('system.manage'), getDepartment);
