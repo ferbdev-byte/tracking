@@ -37,7 +37,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     ]);
 
     const users = await prisma.user.findMany({
-      where: { AND: [{ role: 'USER' }, userScope] },
+      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
       select: { id: true }
     });
     const totalEmployees = users.length;
@@ -540,7 +540,7 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
     const checkinScope = await authService.resolveScope(authUser, 'reports.view', 'Checkin');
 
     const users = await prisma.user.findMany({
-      where: { AND: [{ role: 'USER' }, userScope] },
+      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
       select: { id: true, username: true }
     });
 
