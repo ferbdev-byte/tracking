@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
+import { prefetchUpdate } from './src/services/UpdateService';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus } from 'react-native';
@@ -39,10 +40,14 @@ export default function App() {
 
     // Validate on mount
     validateToken();
+    prefetchUpdate(true); // Force update check on mount
 
-    // Validate every time app comes to foreground
+    // Validate and check update every time app comes to foreground
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
-      if (next === 'active') validateToken();
+      if (next === 'active') {
+        validateToken();
+        prefetchUpdate(false); // Throttle to 1 per hour
+      }
     });
 
     const handleUnauthorized = () => {

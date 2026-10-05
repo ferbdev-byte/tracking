@@ -10,6 +10,7 @@ import { disconnectSocket } from '../services/SocketClient';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 import EditProfileModal from './EditProfileModal';
+import * as Updates from 'expo-updates';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -147,12 +148,18 @@ export default function ProfileScreen({ navigation }: any) {
             <ChevronRight size={20} color={theme.colors.textTertiary} />
           </AnimatedButton>
           <View style={styles.divider} />
-          <AnimatedButton style={styles.linkItem} onPress={() => {}}>
-            <View style={styles.linkLeft}>
-              <FileText size={20} color={theme.colors.textSecondary} />
-              <Text style={styles.linkText}>Phiên bản 1.0.0</Text>
-            </View>
-          </AnimatedButton>
+          <View style={styles.divider} />
+          <View style={styles.versionInfoContainer}>
+            <Text style={styles.versionInfoText}>
+              Kênh: {Updates.channel || 'N/A'} - Runtime: {Updates.runtimeVersion || 'N/A'}
+            </Text>
+            <Text style={styles.versionInfoText}>
+              Bản: {Updates.isEmbeddedLaunch ? 'bản gốc trong APK' : (Updates.updateId ? Updates.updateId.substring(0,8) : 'N/A')}
+            </Text>
+            <Text style={styles.versionInfoText}>
+              Ngày: {Updates.createdAt ? new Date(Updates.createdAt).toLocaleString() : 'N/A'}
+            </Text>
+          </View>
         </View>
 
         <AnimatedButton style={styles.logoutBtn} onPress={handleLogout}>
@@ -218,4 +225,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)',
   },
   logoutBtnText: { ...theme.typography.h3, color: theme.colors.danger },
+  versionInfoContainer: { paddingVertical: theme.spacing.xs, alignItems: 'center' },
+  versionInfoText: { ...theme.typography.caption, color: theme.colors.textTertiary, textAlign: 'center' },
 });
