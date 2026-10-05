@@ -15,6 +15,7 @@ import NetInfo from '@react-native-community/netinfo';
 import axios from 'axios';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 import { startHeartbeatService, stopHeartbeatService } from '../services/HeartbeatService';
 import { insertLocation } from '../services/LocationQueue';
@@ -65,6 +66,23 @@ export default function TrackingScreen({ navigation }: any) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+
+  // AI Camera Check-in State
+  const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const cameraRef = useRef<CameraView>(null);
+  const aiScannerAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (isCheckingIn) {
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(aiScannerAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
+          Animated.timing(aiScannerAnim, { toValue: 0, duration: 2000, useNativeDriver: true })
+        ])
+      ).start();
+    }
+  }, [isCheckingIn]);
 
   useEffect(() => {
     Animated.loop(
@@ -515,15 +533,39 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const handleCapturePhoto = async () => {
-    try {
-      const pickerResult = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 0.3 });
-      if (pickerResult.canceled) return;
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setCapturedImageUri(pickerResult.assets[0].uri);
-      setUploadError(null);
-    } catch (e) {
-      Alert.alert('Lỗi camera', 'Không thể mở camera.');
+    if (!cameraPermission?.granted) {
+      const permission = await requestCameraPermission();
+      if (!permission.granted) {
+        Alert.alert('Lỗi camera', 'Cần cấp quyền Camera để nhận diện khuôn mặt.');
+        return;
+      }
     }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsCheckingIn(true);
+  };
+
+  const takePicture = async () => {
+    if (cameraRef.current) {
+      setIsUploading(true);
+      try {
+        const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
+        if (photo && photo.uri) {
+           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+           setCapturedImageUri(photo.uri);
+           setIsCheckingIn(false);
+           setUploadError(null);
+        }
+      } catch (e) {
+        Alert.alert('Lỗi camera', 'Không thể chụp ảnh.');
+      } finally {
+        setIsUploading(false);
+      }
+    }
+  };
+
+  const cancelCamera = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsCheckingIn(false);
   };
 
   const cancelCheckin = () => {
@@ -602,6 +644,51 @@ export default function TrackingScreen({ navigation }: any) {
   // UX/UI RENDER - Evondev Style (Dark Mode, Bento Boxes, Glassmorphism)
   // -----------------------------------------------------
   
+  if (isCheckingIn) {
+    const scannerTranslateY = aiScannerAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: [-100, 100]
+    });
+
+    return (
+      <View style={styles.previewContainer}>
+        <CameraView style={styles.previewImage} facing="front" ref={cameraRef}>
+          <LinearGradient colors={['rgba(0,0,0,0.6)', 'transparent']} style={styles.topGradient} />
+          
+          <SafeAreaView style={styles.previewHeader}>
+            <AnimatedButton onPress={cancelCamera} style={styles.iconBtnRound}>
+              <X size={24} color={theme.colors.textPrimary} />
+            </AnimatedButton>
+          </SafeAreaView>
+
+          {/* AI Face Scanning Frame */}
+          <View style={styles.scannerFrameContainer}>
+            <View style={styles.scannerFrame}>
+              <View style={[styles.scanCorner, styles.scanTopLeft]} />
+              <View style={[styles.scanCorner, styles.scanTopRight]} />
+              <View style={[styles.scanCorner, styles.scanBottomLeft]} />
+              <View style={[styles.scanCorner, styles.scanBottomRight]} />
+              <Animated.View style={[styles.scannerLine, { transform: [{ translateY: scannerTranslateY }] }]} />
+            </View>
+            <Text style={styles.scannerHint}>Đưa khuôn mặt vào khung hình</Text>
+          </View>
+
+          <View style={styles.previewActionBoxWrapper}>
+            <BlurView intensity={30} tint="dark" style={styles.previewActionBox}>
+              <AnimatedButton onPress={takePicture} disabled={isUploading}>
+                <View style={styles.captureButtonContainer}>
+                  <View style={styles.captureButtonOuter}>
+                    <View style={styles.captureButtonInner} />
+                  </View>
+                </View>
+              </AnimatedButton>
+            </BlurView>
+          </View>
+        </CameraView>
+      </View>
+    );
+  }
+
   if (capturedImageUri) {
     if (showSuccess) {
       return (
@@ -938,6 +1025,20 @@ const styles = StyleSheet.create({
   successContainer: { flex: 1, backgroundColor: '#09090b', justifyContent: 'center', alignItems: 'center' },
   successCircle: { marginBottom: 24 },
   successText: { color: '#84cc16', fontSize: 24, fontWeight: '700' },
+  
+  scannerFrameContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  scannerFrame: { width: 250, height: 300, position: 'relative', overflow: 'hidden' },
+  scanCorner: { position: 'absolute', width: 40, height: 40, borderColor: '#84cc16' },
+  scanTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 16 },
+  scanTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 16 },
+  scanBottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 16 },
+  scanBottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 16 },
+  scannerLine: { position: 'absolute', width: '100%', height: 2, backgroundColor: '#84cc16', top: '50%', shadowColor: '#84cc16', shadowOffset: {width: 0, height: 0}, shadowOpacity: 1, shadowRadius: 10, elevation: 5 },
+  scannerHint: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 24, textShadowColor: 'rgba(0,0,0,0.8)', textShadowOffset: {width: 0, height: 1}, textShadowRadius: 4 },
+  
+  captureButtonContainer: { width: '100%', alignItems: 'center', justifyContent: 'center' },
+  captureButtonOuter: { width: 72, height: 72, borderRadius: 36, borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)', justifyContent: 'center', alignItems: 'center' },
+  captureButtonInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff' }
 });
 
 
