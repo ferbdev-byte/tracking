@@ -32,6 +32,8 @@ export class AuthorizationService {
 
   async hasPermission(user: AuthUser, permissionAction: string): Promise<boolean> {
     if (!user || !user.roleId) return false;
+    
+    if (user.role === 'SUPER_ADMIN' || user.role === 'IT') return true;
 
     const count = await this.db.rolePermission.count({
       where: {
@@ -49,8 +51,8 @@ export class AuthorizationService {
     // A scope MUST always enforce the organization boundary
     const baseScope = { organizationId: user.organizationId };
 
-    if (user.role === 'ADMIN') {
-      // ADMIN: entire organization
+    if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'IT') {
+      // ADMIN/IT: entire organization
       return baseScope;
     }
 

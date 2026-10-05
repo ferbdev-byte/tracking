@@ -23,7 +23,7 @@ export function isAuthenticated(): boolean {
     const payloadBase64 = token.split('.')[1];
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
-    if (decoded.role !== 'ADMIN') return false;
+    if (decoded.role !== 'ADMIN' && decoded.role !== 'IT') return false;
     
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;
@@ -31,6 +31,26 @@ export function isAuthenticated(): boolean {
     return true;
   } catch (e) {
     return false;
+  }
+}
+
+export function getUserInfo(): { username: string; role: string; } | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+        return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    const decoded = JSON.parse(jsonPayload);
+    return {
+      username: decoded.username || 'Admin',
+      role: decoded.role || 'ADMIN'
+    };
+  } catch (e) {
+    console.error('Error decoding JWT:', e);
+    return null;
   }
 }
 

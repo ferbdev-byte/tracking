@@ -33,8 +33,8 @@ export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction
     return res.status(401).json({ error: 'Unauthorized' });
   }
   
-  if (req.user.role !== 'ADMIN') {
-    return res.status(403).json({ error: 'Forbidden: Admin access required' });
+  if (req.user.role !== 'ADMIN' && req.user.role !== 'IT') {
+    return res.status(403).json({ error: 'Forbidden: Admin or IT access required' });
   }
   
   next();

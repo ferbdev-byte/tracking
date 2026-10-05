@@ -49,7 +49,7 @@ export const login = async (req: Request, res: Response) => {
     const effectiveRole = user.rbacRole?.name || user.role;
 
     const token = jwt.sign(
-      { userId: user.id, role: effectiveRole },
+      { userId: user.id, role: effectiveRole, username: user.username },
       secret,
       { expiresIn: '365d' }
     );

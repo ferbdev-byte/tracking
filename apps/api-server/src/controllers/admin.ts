@@ -761,7 +761,7 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
       if (existing.createdById !== authUser.id) {
         if (!existing.createdById) {
@@ -809,7 +809,7 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
       if (existing.createdById !== authUser.id) {
         if (!existing.createdById) {
@@ -856,7 +856,7 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const isSuperAdmin = authUser.role === 'SUPER_ADMIN';
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
       if (existing.createdById !== authUser.id) {
         if (!existing.createdById) {

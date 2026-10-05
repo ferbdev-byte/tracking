@@ -34,7 +34,7 @@ export default function LoginPage() {
         return;
       }
 
-      if (data.user?.role !== 'ADMIN') {
+      if (data.user?.role !== 'ADMIN' && data.user?.role !== 'IT') {
         setError('Bạn không có quyền truy cập FieldPulse Admin');
         return;
       }

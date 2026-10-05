@@ -27,7 +27,7 @@ export class SocketService {
     rooms.push(`${orgPrefix}:user:${user.id}`);
 
     // 2. Admin Room
-    if (user.role === 'ADMIN') {
+    if (['ADMIN', 'SUPER_ADMIN', 'IT'].includes(user.role)) {
       rooms.push(`${orgPrefix}:admins`);
     } 
     // 3. Manager Rooms

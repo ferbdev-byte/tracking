@@ -1,8 +1,9 @@
 'use client';
 
-import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles } from 'lucide-react';
+import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles, Crown } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { changelog, NEW_COUNT, type ChangelogEntry } from '@/data/changelog';
+import { getUserInfo } from '@/lib/auth';
 
 const TYPE_CONFIG: Record<ChangelogEntry['type'], {
   icon: React.ReactNode;
@@ -54,9 +55,11 @@ function timeAgo(dateStr: string): string {
 export default function Header() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [markedRead, setMarkedRead] = useState(false);
+  const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const notifRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    setUserInfo(getUserInfo());
     const handleClickOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setIsNotifOpen(false);
@@ -192,11 +195,25 @@ export default function Header() {
         </div>
 
         {/* User Profile */}
-        <button className="flex items-center gap-2 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors border border-transparent hover:border-[var(--fp-border)]">
-          <div className="w-8 h-8 rounded-full bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] flex items-center justify-center text-[var(--fp-accent)] overflow-hidden">
-            <User size={16} />
+        <button className="flex items-center gap-2 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors border border-transparent hover:border-[var(--fp-border)] relative">
+          {userInfo?.role === 'IT' && (
+            <div className="absolute inset-0 rounded-full animate-ping opacity-20 bg-yellow-400" />
+          )}
+          <div className={`w-8 h-8 rounded-full border flex items-center justify-center overflow-hidden transition-all duration-300 ${
+            userInfo?.role === 'IT' 
+              ? 'bg-gradient-to-tr from-amber-200 via-yellow-400 to-amber-500 border-yellow-300 text-yellow-900 shadow-[0_0_15px_rgba(250,204,21,0.5)]' 
+              : 'bg-[var(--fp-bg-panel)] border-[var(--fp-border)] text-[var(--fp-accent)]'
+          }`}>
+            {userInfo?.role === 'IT' ? <Crown size={16} className="drop-shadow-sm" /> : <User size={16} />}
           </div>
-          <span className="text-sm font-medium text-[var(--fp-text-secondary)] hidden md:block">Admin</span>
+          <div className="hidden md:flex flex-col items-start leading-tight">
+            <span className={`text-sm font-bold ${userInfo?.role === 'IT' ? 'bg-clip-text text-transparent bg-gradient-to-r from-yellow-400 to-amber-600' : 'text-[var(--fp-text-primary)]'}`}>
+              {userInfo?.username || 'Admin'}
+            </span>
+            <span className="text-[10px] font-mono text-[var(--fp-text-muted)] uppercase tracking-widest">
+              {userInfo?.role || 'ADMIN'}
+            </span>
+          </div>
         </button>
       </div>
     </header>
