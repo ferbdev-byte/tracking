@@ -505,9 +505,9 @@ export function useRealtimeTracking() {
 
     newSocket.on('geofence_violation', (data: any) => {
       setActivities((prev) => {
-        const violation = {
+        const violation: ActivityData = {
           id: 'violation_' + Date.now() + Math.random(),
-          type: 'GEOFENCE_VIOLATION',
+          type: 'GEOFENCE_VIOLATION' as const,
           userId: data.userId,
           userName: data.userName,
           latitude: data.latitude,
