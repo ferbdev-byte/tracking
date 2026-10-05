@@ -5,7 +5,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
-import { registerForPushNotificationsAsync } from './src/services/NotificationService';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus } from 'react-native';
@@ -29,7 +28,6 @@ export default function App() {
           await axios.get(`${API_URL}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${token}` }
           });
-          registerForPushNotificationsAsync().catch(console.error);
         }
       } catch (e: any) {
         if (e.response?.status === 401) {

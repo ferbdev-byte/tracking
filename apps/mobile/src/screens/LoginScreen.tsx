@@ -11,7 +11,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { connectSocket, disconnectSocket } from '../services/SocketClient';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
-import { registerForPushNotificationsAsync } from '../services/NotificationService';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -52,9 +51,6 @@ export default function LoginScreen({ navigation }: any) {
       await AsyncStorage.setItem('user', JSON.stringify(user));
       
       try { await connectSocket(); } catch (e) {}
-      
-      // Setup push notifications
-      registerForPushNotificationsAsync().catch(console.error);
 
       navigation.replace('MainTabs');
     } catch (error: any) {
