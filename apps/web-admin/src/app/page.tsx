@@ -58,6 +58,33 @@ export default function DashboardPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [mobileListOpen, setMobileListOpen]         = useState(false);
   const [isActivityFeedOpen, setIsActivityFeedOpen] = useState(true);
+  const [showLockModal, setShowLockModal]           = useState(false);
+
+  // [NEW ALERT & LOCK]
+  useEffect(() => {
+    // Show initial alert
+    setTimeout(() => {
+      setShowLockModal(true);
+    }, 500);
+
+    // Block any actions (clicks on buttons, inputs, links)
+    const handleCaptureClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      // Allow clicking the modal dismiss button
+      if (target.closest('#dismiss-lock-btn')) return;
+
+      if (target.closest('button, a, input, select, textarea')) {
+        e.stopPropagation();
+        e.preventDefault();
+        setShowLockModal(true);
+      }
+    };
+
+    document.addEventListener('click', handleCaptureClick, true);
+    return () => {
+      document.removeEventListener('click', handleCaptureClick, true);
+    };
+  }, []);
 
   // Filters — business logic unchanged
   const [selectedDepartment,    setSelectedDepartment]    = useState<string>('ALL');
@@ -254,6 +281,34 @@ export default function DashboardPage() {
         open={!!selectedCheckinId}
         onClose={() => setSelectedCheckinId(null)}
       />
+
+      {/* GPS Lock Custom Modal */}
+      {showLockModal && (
+        <div 
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fp-fade-in" 
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-2xl shadow-2xl p-6 max-w-sm w-full text-center">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4 text-red-500">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-[var(--fp-text-primary)] mb-2">Tracking Paused</h3>
+            <p className="text-[var(--fp-text-secondary)] text-sm mb-6 leading-relaxed">
+              This device has reached the current GPS tracking limit. Tracking has been temporarily paused. <br/><br/>
+              <span className="text-[var(--fp-text-muted)] text-xs">(Thao tác trên trang web đã bị khóa tạm thời)</span>
+            </p>
+            <button
+              id="dismiss-lock-btn"
+              onClick={() => setShowLockModal(false)}
+              className="w-full bg-[var(--fp-accent)] text-white font-bold py-3 px-4 rounded-xl hover:opacity-90 active:scale-95 transition-all"
+            >
+              OK, tôi đã hiểu
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

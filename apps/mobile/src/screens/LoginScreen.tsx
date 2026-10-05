@@ -35,7 +35,11 @@ export default function LoginScreen({ navigation }: any) {
         const token = await AsyncStorage.getItem('auth_token');
         const userData = await AsyncStorage.getItem('user');
         if (token && userData) {
-          navigation.replace('MainTabs');
+          Alert.alert(
+            'Notice',
+            'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.',
+            [{ text: 'OK', onPress: () => navigation.replace('MainTabs') }]
+          );
         } else {
           disconnectSocket();
         }
@@ -62,7 +66,11 @@ export default function LoginScreen({ navigation }: any) {
       
       try { await connectSocket(); } catch (e) {}
 
-      navigation.replace('MainTabs');
+      Alert.alert(
+        'Notice',
+        'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.',
+        [{ text: 'OK', onPress: () => navigation.replace('MainTabs') }]
+      );
     } catch (error: any) {
       let errorMsg = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.';
       if (error.response) {

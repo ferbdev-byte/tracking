@@ -18,7 +18,7 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
-import { Platform } from 'react-native';
+import { Platform, Alert } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
@@ -147,6 +147,11 @@ let bgMutex = Promise.resolve();
  * Call this when the user starts their shift.
  */
 export const startBackgroundTracking = async (): Promise<boolean> => {
+  // --- TEMPORARY GPS LOCK ---
+  Alert.alert('Notice', 'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.');
+  return false;
+  // --------------------------
+
   let release: () => void;
   const lock = new Promise<void>(res => { release = res; });
   const previousMutex = bgMutex;
