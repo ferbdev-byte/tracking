@@ -58,33 +58,7 @@ export default function DashboardPage() {
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [mobileListOpen, setMobileListOpen]         = useState(false);
   const [isActivityFeedOpen, setIsActivityFeedOpen] = useState(true);
-  const [showLockModal, setShowLockModal]           = useState(false);
 
-  // [NEW ALERT & LOCK]
-  useEffect(() => {
-    // Show initial alert
-    setTimeout(() => {
-      setShowLockModal(true);
-    }, 500);
-
-    // Block any actions (clicks on buttons, inputs, links)
-    const handleCaptureClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      // Allow clicking the modal dismiss button
-      if (target.closest('#dismiss-lock-btn')) return;
-
-      if (target.closest('button, a, input, select, textarea')) {
-        e.stopPropagation();
-        e.preventDefault();
-        setShowLockModal(true);
-      }
-    };
-
-    document.addEventListener('click', handleCaptureClick, true);
-    return () => {
-      document.removeEventListener('click', handleCaptureClick, true);
-    };
-  }, []);
 
   // Filters — business logic unchanged
   const [selectedDepartment,    setSelectedDepartment]    = useState<string>('ALL');
@@ -169,12 +143,19 @@ export default function DashboardPage() {
 
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL';
 
+  // Scroll to map on mobile when an employee is selected
+  useEffect(() => {
+    if (selectedEmployeeId && window.innerWidth < 1024) {
+      document.getElementById('dashboard-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [selectedEmployeeId]);
+
   return (
-    <div className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
-      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
+    <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
+      <div className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
         {/* AI Insights (Top Left) */}
-        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
+        <div className="order-3 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
            <h3 className="text-[var(--fp-accent)] font-bold text-sm mb-1.5 flex items-center gap-1.5">✨ Trợ lý AI</h3>
            <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed">
              {attentionMarkers.length > 0 ? `Có ${attentionMarkers.length} nhân sự cần lưu ý. Hệ thống đang theo dõi sát sao.` : 'Hệ thống hoạt động ổn định. Tất cả bình thường.'}
@@ -182,7 +163,7 @@ export default function DashboardPage() {
         </div>
 
         {/* KPIs (Top Center & Right) */}
-        <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
+        <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
            <KpiStrip
              countCheckedIn={countCheckedIn}
              countLive={countLive}
@@ -194,7 +175,7 @@ export default function DashboardPage() {
         </div>
         
         {/* Employee List (Left Sidebar) */}
-        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
+        <div className="order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
           <div className="p-4 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-3">
              <h3 className="font-bold text-[var(--fp-text-primary)] text-sm flex items-center gap-2">
                 <Search size={16} className="text-blue-500" />
@@ -225,7 +206,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Map (Center) */}
-        <div className="lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up h-[400px] lg:h-auto" style={{ animationDelay: '0.3s' }}>
+        <div className="order-1 lg:order-none lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up h-[50vh] sm:h-[400px] lg:h-auto shrink-0" style={{ animationDelay: '0.3s' }}>
           <MapComponent
             markers={markers}
             checkins={checkins}
@@ -235,7 +216,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Activity Feed (Right Top) */}
-        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.4s' }}>
+        <div className="order-5 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.4s' }}>
           <div className="flex-1 min-h-0 relative feed-container-bento">
             <ActivityFeed
               isOpen={true}
@@ -247,28 +228,25 @@ export default function DashboardPage() {
         </div>
 
         {/* Chart (Right Bottom) */}
-        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
+        <div className="order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
           <BentoChart data={[]} />
         </div>
 
       </div>
 
       {/* Slide Over / Modals */}
+      {/* Slide Over / Modals */}
       <div
-        style={{
-          position: 'absolute',
-          top: 0, right: 0,
-          height: '100%',
-          width: '100%',
-          maxWidth: 420,
-          zIndex: 2000,
-          background: 'var(--fp-bg-panel)',
-          borderLeft: '1px solid var(--fp-border)',
-          boxShadow: 'var(--fp-shadow-lg)',
-          transform: selectedEmployeeId ? 'translateX(0)' : 'translateX(100%)',
-          transition: 'transform 0.3s ease-in-out',
-        }}
+        className={`fixed lg:absolute z-[5000] lg:z-[2000] bg-[var(--fp-bg-panel)] shadow-[0_-10px_40px_rgba(0,0,0,0.2)] lg:shadow-[var(--fp-shadow-lg)] transition-transform duration-300 ease-in-out flex flex-col border-[var(--fp-border)]
+          lg:top-0 lg:bottom-0 lg:h-full lg:border-l lg:border-t-0 lg:max-w-[420px] lg:w-full lg:right-0 lg:left-auto
+          bottom-0 left-0 w-full h-[45vh] border-t rounded-t-3xl
+          ${selectedEmployeeId ? 'translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'}
+        `}
       >
+        {/* Mobile drag handle indicator */}
+        <div className="w-full flex justify-center py-2 lg:hidden shrink-0 bg-[var(--fp-bg-panel)] rounded-t-3xl border-b border-[var(--fp-border)]">
+          <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+        </div>
         <EmployeeDetailModal
           employee={selectedEmployee}
           open={!!selectedEmployeeId}
@@ -281,34 +259,6 @@ export default function DashboardPage() {
         open={!!selectedCheckinId}
         onClose={() => setSelectedCheckinId(null)}
       />
-
-      {/* GPS Lock Custom Modal */}
-      {showLockModal && (
-        <div 
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-fp-fade-in" 
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-2xl shadow-2xl p-6 max-w-sm w-full text-center">
-            <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mx-auto mb-4 text-red-500">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-            <h3 className="text-lg font-bold text-[var(--fp-text-primary)] mb-2">Tracking Paused</h3>
-            <p className="text-[var(--fp-text-secondary)] text-sm mb-6 leading-relaxed">
-              This device has reached the current GPS tracking limit. Tracking has been temporarily paused. <br/><br/>
-              <span className="text-[var(--fp-text-muted)] text-xs">(Thao tác trên trang web đã bị khóa tạm thời)</span>
-            </p>
-            <button
-              id="dismiss-lock-btn"
-              onClick={() => setShowLockModal(false)}
-              className="w-full bg-[var(--fp-accent)] text-white font-bold py-3 px-4 rounded-xl hover:opacity-90 active:scale-95 transition-all"
-            >
-              OK, tôi đã hiểu
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

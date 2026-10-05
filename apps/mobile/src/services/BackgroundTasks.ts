@@ -148,7 +148,7 @@ let bgMutex = Promise.resolve();
  */
 export const startBackgroundTracking = async (): Promise<boolean> => {
   // --- TEMPORARY GPS LOCK ---
-  Alert.alert('Notice', 'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.');
+  Alert.alert('System Features Temporarily Restricted', 'Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.');
   return false;
   // --------------------------
 

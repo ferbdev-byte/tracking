@@ -17,8 +17,8 @@ export default function Sidebar() {
 
   return (
     <aside
-      style={{ background: 'var(--fp-sidebar-bg)', borderRight: '1px solid var(--fp-border)' }}
-      className="w-full h-16 md:h-full md:w-[240px] flex flex-row md:flex-col z-[3000] relative shrink-0 shadow-[4px_0_24px_rgba(0,0,0,0.6)] order-first md:order-none"
+      style={{ background: 'var(--fp-sidebar-bg)' }}
+      className="w-full h-16 md:h-full md:w-[240px] flex flex-row md:flex-col z-[3000] relative shrink-0 shadow-[4px_0_24px_rgba(0,0,0,0.6)] order-first md:order-none border-t md:border-t-0 md:border-r border-[var(--fp-border)]"
       aria-label="Điều hướng chính"
     >
       {/* Logo — Desktop only */}
@@ -41,7 +41,7 @@ export default function Sidebar() {
 
       {/* Navigation */}
       <nav
-        className="flex-1 flex flex-row md:flex-col justify-around md:justify-start overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-2"
+        className="flex-1 flex flex-row md:flex-col justify-around md:justify-start items-center md:items-stretch overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-2"
         role="navigation"
       >
         {navItems.map((item) => {
@@ -52,7 +52,7 @@ export default function Sidebar() {
               href={item.href}
               aria-label={item.name}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center gap-3 px-3.5 py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
+              className={`flex items-center justify-center gap-3 p-3 md:px-3.5 md:py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
                 isActive 
                   ? 'bg-[var(--fp-accent)] text-white shadow-md' 
                   : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
@@ -77,8 +77,7 @@ export default function Sidebar() {
 
       {/* Logout */}
       <div
-        className="p-2 md:p-4 shrink-0"
-        style={{ borderTop: '1px solid var(--fp-border)' }}
+        className="p-2 md:p-4 shrink-0 flex items-center md:items-stretch md:border-t border-l md:border-l-0 border-[var(--fp-border)]"
       >
         <button
           onClick={() => {
@@ -88,7 +87,7 @@ export default function Sidebar() {
             });
           }}
           aria-label="Đăng xuất"
-          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-[var(--fp-text-muted)] hover:bg-[var(--fp-offline-bg)] hover:text-[var(--fp-offline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-offline)]"
+          className="w-full flex items-center justify-center md:justify-start gap-3 p-3 md:px-3.5 md:py-3 rounded-xl text-[var(--fp-text-muted)] hover:bg-[var(--fp-offline-bg)] hover:text-[var(--fp-offline)] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-offline)]"
         >
           <LogOut size={18} strokeWidth={2} className="shrink-0" aria-hidden="true" />
           <span className="min-w-0 font-medium text-[15px] truncate hidden md:block">

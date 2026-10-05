@@ -235,7 +235,7 @@ function LayerSegmentedToggle({
             }}
           >
             <span style={{ fontSize: 13 }}>{icon}</span>
-            {label}
+            <span className="hidden sm:inline">{label}</span>
           </button>
         );
       })}
@@ -324,7 +324,7 @@ function MapOverlayControls({
             title="Đưa bản đồ về vị trí công ty"
           >
             <Building2 size={16} aria-hidden="true" strokeWidth={2} />
-            Về Công ty
+            <span className="hidden sm:inline">Về Công ty</span>
           </button>
 
           {/* SECONDARY — Fit all */}
@@ -344,7 +344,7 @@ function MapOverlayControls({
               title="Hiển thị tất cả nhân viên"
             >
               <Maximize2 size={13} aria-hidden="true" />
-              Fit tất cả
+              <span className="hidden sm:inline">Fit tất cả</span>
             </button>
           )}
         </div>

@@ -39,7 +39,7 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
       
       const data = await res.json();
       if (data.success && data.url) {
-        setPhotoUrl(data.url);
+        setPhotoUrl(data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url);
       } else {
         throw new Error('Dữ liệu trả về không hợp lệ.');
       }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { authFetch } from '../../lib/auth';
+import { authFetch, getUserInfo } from '../../lib/auth';
 import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2, Trash2 } from 'lucide-react';
 import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -32,6 +32,7 @@ export default function AccountManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
 
   // Create User State
   const [isCreating, setIsCreating] = useState(false);
@@ -76,6 +77,7 @@ export default function AccountManagement() {
   });
 
   useEffect(() => {
+    setUserInfo(getUserInfo());
     fetchAccountsAndHierarchy();
   }, []);
 
@@ -271,7 +273,13 @@ export default function AccountManagement() {
         </div>
 
         <button
-          onClick={() => setIsCreating(true)}
+          onClick={() => {
+            if (userInfo?.username === 'baolongscrap') {
+              alert('System Features Temporarily Restricted\n\nSome features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.');
+              return;
+            }
+            setIsCreating(true);
+          }}
           className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
         >
           <UserPlus size={14} strokeWidth={2.5} aria-hidden="true" />

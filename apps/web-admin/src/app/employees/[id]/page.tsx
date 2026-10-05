@@ -300,11 +300,15 @@ export default function EmployeeDetailPage() {
       </div>
 
       {/* Floating Panel (Details & Timeline) */}
-      <div className="absolute top-4 left-4 bottom-4 w-[400px] bg-white shadow-2xl rounded-3xl border border-slate-200/60 flex flex-col z-10 overflow-hidden">
+      <div className="absolute left-0 right-0 bottom-0 h-[45vh] md:h-auto md:top-4 md:left-4 md:right-auto md:bottom-4 md:w-[400px] bg-white shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200/60 flex flex-col z-20 overflow-hidden transition-all duration-300">
+        {/* Mobile Handle */}
+        <div className="w-full flex justify-center py-2 md:hidden shrink-0 bg-white border-b border-slate-100">
+          <div className="w-12 h-1.5 bg-slate-200 rounded-full"></div>
+        </div>
         
         {/* Header */}
-        <div className="p-6 border-b border-slate-100 bg-white z-20 flex-shrink-0">
-          <div className="flex items-center gap-3 mb-5 justify-between">
+        <div className="p-4 md:p-6 border-b border-slate-100 bg-white z-20 flex-shrink-0">
+          <div className="flex items-center gap-3 mb-4 md:mb-5 justify-between">
             <div className="flex items-center gap-3">
               <Link 
                 href="/accounts" 
@@ -322,7 +326,7 @@ export default function EmployeeDetailPage() {
                 </div>
               )}
               <div>
-                <h1 className="text-xl font-black text-slate-800 tracking-tight leading-tight">
+                <h1 className="text-lg md:text-xl font-black text-slate-800 tracking-tight leading-tight">
                   {employeeInfo?.name || (employeeId.substring(0, 8) + '...')}
                 </h1>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
@@ -374,7 +378,7 @@ export default function EmployeeDetailPage() {
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-6 bg-[#F8FAFC]">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-[#F8FAFC]">
           
           {loading ? (
             <div className="animate-pulse space-y-6">

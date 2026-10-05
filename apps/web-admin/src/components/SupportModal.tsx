@@ -14,13 +14,13 @@ export default function SupportModal({ open, onClose }: { open: boolean, onClose
   if (!open || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex justify-center items-start pt-[5vh] sm:pt-[10vh] px-4 overflow-y-auto pb-4">
+    <div className="fixed inset-0 z-[9999] flex justify-center items-center p-4 sm:p-6 overflow-hidden">
       <div 
         className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-fp-fade-in"
         onClick={onClose}
       />
       
-      <div className="relative w-full max-w-2xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col overflow-hidden animate-fp-zoom-in my-auto shrink-0">
+      <div className="relative w-full max-w-2xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden animate-fp-zoom-in shrink-0">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] relative overflow-hidden">
@@ -43,7 +43,7 @@ export default function SupportModal({ open, onClose }: { open: boolean, onClose
         </div>
 
         {/* Body */}
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto">
           
           <a href="#" className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group">
             <div className="w-12 h-12 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">

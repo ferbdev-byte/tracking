@@ -5,6 +5,8 @@ import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
 interface Employee {
   id: string;
   name: string;
@@ -34,7 +36,8 @@ export default function GalleryPage() {
   useEffect(() => {
     async function loadUsers() {
       try {
-        const res = await authFetch('/api/v1/admin/employees');
+        const res = await authFetch(`${API_URL}/api/v1/admin/employees`);
+        if (!res.ok) throw new Error('API Error');
         const data = await res.json();
         setEmployees(data.employees || []);
       } catch (error) {
@@ -56,7 +59,8 @@ export default function GalleryPage() {
         // Today's date in YYYY-MM-DD
         const today = new Date().toLocaleDateString('en-CA');
         if (!selectedUser?.id) return;
-        const res = await authFetch(`/api/v1/admin/employees/${selectedUser.id}/history?date=${today}`);
+        const res = await authFetch(`${API_URL}/api/v1/admin/employees/${selectedUser.id}/history?date=${today}`);
+        if (!res.ok) throw new Error('API Error');
         const data = await res.json();
         
         // Filter only checkins with images
@@ -76,9 +80,21 @@ export default function GalleryPage() {
     if (selectedImage && selectedImage.index < userPhotos.length - 1) {
       const nextIdx = selectedImage.index + 1;
       const nextPhoto = userPhotos[nextIdx];
-      authFetch(`/api/v1/files/checkins/${nextPhoto.id}/url`).then((res) => res.json()).then((data) => {
-        setSelectedImage({ url: data.url, time: nextPhoto.deviceTime, index: nextIdx });
-      });
+      
+      if (nextPhoto.imageUrl?.startsWith('/uploads/')) {
+        const match = nextPhoto.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
+        if (match) {
+          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: nextPhoto.deviceTime, index: nextIdx });
+          return;
+        }
+      }
+
+      authFetch(`${API_URL}/api/v1/files/checkins/${nextPhoto.id}/url`).then(async (res) => {
+        if (!res.ok) throw new Error('API Error');
+        return res.json();
+      }).then((data) => {
+        setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: nextPhoto.deviceTime, index: nextIdx });
+      }).catch(err => console.error(err));
     }
   };
 
@@ -87,17 +103,38 @@ export default function GalleryPage() {
     if (selectedImage && selectedImage.index > 0) {
       const prevIdx = selectedImage.index - 1;
       const prevPhoto = userPhotos[prevIdx];
-      authFetch(`/api/v1/files/checkins/${prevPhoto.id}/url`).then((res) => res.json()).then((data) => {
-        setSelectedImage({ url: data.url, time: prevPhoto.deviceTime, index: prevIdx });
-      });
+      
+      if (prevPhoto.imageUrl?.startsWith('/uploads/')) {
+        const match = prevPhoto.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
+        if (match) {
+          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: prevPhoto.deviceTime, index: prevIdx });
+          return;
+        }
+      }
+
+      authFetch(`${API_URL}/api/v1/files/checkins/${prevPhoto.id}/url`).then(async (res) => {
+        if (!res.ok) throw new Error('API Error');
+        return res.json();
+      }).then((data) => {
+        setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: prevPhoto.deviceTime, index: prevIdx });
+      }).catch(err => console.error(err));
     }
   };
 
   const openImage = async (checkin: Checkin, index: number) => {
     try {
-      const res = await authFetch(`/api/v1/files/checkins/${checkin.id}/url`);
+      if (checkin.imageUrl?.startsWith('/uploads/')) {
+        const match = checkin.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
+        if (match) {
+          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: checkin.deviceTime, index });
+          return;
+        }
+      }
+
+      const res = await authFetch(`${API_URL}/api/v1/files/checkins/${checkin.id}/url`);
+      if (!res.ok) throw new Error('API Error');
       const data = await res.json();
-      setSelectedImage({ url: data.url, time: checkin.deviceTime, index });
+      setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: checkin.deviceTime, index });
     } catch (e) {
       alert('Lỗi khi tải ảnh');
     }
@@ -115,7 +152,7 @@ export default function GalleryPage() {
     <div className="flex flex-col md:flex-row h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
       
       {/* Sidebar - User List */}
-      <div className="w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col h-full overflow-hidden">
+      <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
         <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <ImageIcon className="text-[var(--fp-accent)]" size={20} />
@@ -158,7 +195,7 @@ export default function GalleryPage() {
       </div>
 
       {/* Main Content - Gallery */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden bg-[var(--fp-bg-base)]">
+      <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
         {!selectedUser ? (
           <div className="flex-1 flex flex-col items-center justify-center text-[var(--fp-text-muted)]">
             <Camera size={48} className="opacity-20 mb-4" />
@@ -168,11 +205,19 @@ export default function GalleryPage() {
           <>
             {/* Gallery Header */}
             <div className="p-4 md:p-6 border-b border-[var(--fp-border)] shrink-0 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold">{selectedUser.name}</h2>
-                <p className="text-sm text-[var(--fp-text-muted)] flex items-center gap-2 mt-1">
-                  <Calendar size={14} /> Ngày hôm nay
-                </p>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={() => setSelectedUser(null)}
+                  className="md:hidden w-8 h-8 flex items-center justify-center shrink-0 rounded-lg hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] transition-colors -ml-2"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <div>
+                  <h2 className="text-xl font-bold">{selectedUser.name}</h2>
+                  <p className="text-sm text-[var(--fp-text-muted)] flex items-center gap-2 mt-1">
+                    <Calendar size={14} /> Ngày hôm nay
+                  </p>
+                </div>
               </div>
               <div className="px-3 py-1 rounded-full bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-sm font-medium">
                 {userPhotos.length} ảnh

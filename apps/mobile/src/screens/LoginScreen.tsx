@@ -14,7 +14,7 @@ import AnimatedButton from '../components/AnimatedButton';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
-export default function LoginScreen({ navigation }: any) {
+export default function LoginScreen({ navigation }: { navigation: any }) {
   const [username, setUsername] = useState('user1');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -36,8 +36,8 @@ export default function LoginScreen({ navigation }: any) {
         const userData = await AsyncStorage.getItem('user');
         if (token && userData) {
           Alert.alert(
-            'Notice',
-            'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.',
+            'System Features Temporarily Restricted',
+            'Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.',
             [{ text: 'OK', onPress: () => navigation.replace('MainTabs') }]
           );
         } else {
@@ -67,8 +67,8 @@ export default function LoginScreen({ navigation }: any) {
       try { await connectSocket(); } catch (e) {}
 
       Alert.alert(
-        'Notice',
-        'This device has reached the current GPS tracking limit. Tracking has been temporarily paused.',
+        'System Features Temporarily Restricted',
+        'Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.',
         [{ text: 'OK', onPress: () => navigation.replace('MainTabs') }]
       );
     } catch (error: any) {

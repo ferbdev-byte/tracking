@@ -31,7 +31,13 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
     setMounted(true);
     if (open) {
       // Fetch settings from server
-      authFetch(`${API_URL}/api/v1/admin/settings`).then(res => res.json()).then(data => {
+      authFetch(`${API_URL}/api/v1/admin/settings`).then(async res => {
+        if (!res.ok) {
+          const text = await res.text();
+          throw new Error(`API error ${res.status}: ${text.slice(0, 100)}`);
+        }
+        return res.json();
+      }).then(data => {
         if (data && Object.keys(data).length > 0) {
           setSettings(prev => ({ ...prev, ...data }));
         }
@@ -95,7 +101,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex justify-center items-start pt-[5vh] sm:pt-[5vh] px-4 overflow-y-auto pb-4">
+    <div className="fixed inset-0 z-[9999] flex justify-center items-center p-4 sm:p-6 overflow-hidden">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-fp-fade-in"
@@ -103,7 +109,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
       />
       
       {/* Modal Content */}
-      <div className="relative w-full max-w-4xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[85vh] overflow-hidden animate-fp-zoom-in my-auto shrink-0">
+      <div className="relative w-full max-w-4xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden animate-fp-zoom-in shrink-0">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
@@ -125,20 +131,21 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
         </div>
 
         {/* Body */}
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
           {/* Sidebar */}
-          <div className="w-64 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] p-4 flex flex-col gap-2">
-            {[
-              { id: 'general', label: 'Cơ bản', icon: <Globe size={16} /> },
-              { id: 'maps', label: 'Bản đồ & Geofence', icon: <Map size={16} /> },
-              { id: 'notifications', label: 'Thông báo', icon: <Bell size={16} /> },
-              { id: 'security', label: 'Bảo mật & Quyền', icon: <Shield size={16} /> },
-              { id: 'system', label: 'Máy chủ', icon: <Server size={16} /> },
-            ].map(tab => (
+          <div className="w-full sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex sm:flex-col overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+            <div className="flex sm:flex-col gap-2 p-4 w-max sm:w-auto">
+              {[
+                { id: 'general', label: 'Cơ bản', icon: <Globe size={16} /> },
+                { id: 'maps', label: 'Bản đồ & Geofence', icon: <Map size={16} /> },
+                { id: 'notifications', label: 'Thông báo', icon: <Bell size={16} /> },
+                { id: 'security', label: 'Bảo mật & Quyền', icon: <Shield size={16} /> },
+                { id: 'system', label: 'Máy chủ', icon: <Server size={16} /> },
+              ].map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
                   activeTab === tab.id
                     ? 'bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20 shadow-sm'
                     : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] border border-transparent'
@@ -148,6 +155,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
                 {tab.label}
               </button>
             ))}
+            </div>
           </div>
 
           {/* Main Content Area */}

@@ -1,7 +1,8 @@
 'use client';
 
-import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles, Crown, Terminal, Settings, HelpCircle, LogOut } from 'lucide-react';
+import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles, Crown, Terminal, Settings, HelpCircle, LogOut, Home } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { changelog, NEW_COUNT, type ChangelogEntry } from '@/data/changelog';
 import { getUserInfo } from '@/lib/auth';
 import SettingsModal from './SettingsModal';
@@ -63,6 +64,8 @@ export default function Header() {
   const [showSupport, setShowSupport] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     setUserInfo(getUserInfo());
@@ -87,9 +90,20 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 backdrop-blur-md sm:px-6 h-16 shrink-0 flex items-center justify-between">
       {/* Left / Breadcrumb area */}
-      <div className="flex items-center gap-2">
-        <div className="px-2 py-1 rounded-md bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] text-[13px] font-mono font-medium flex items-center">
-          BẢNG ĐIỀU KHIỂN <span className="mx-2">/</span> TRỰC TUYẾN
+      <div className="flex items-center gap-2 shrink min-w-0">
+        {pathname !== '/' && (
+          <button 
+            onClick={() => router.push('/')}
+            className="md:hidden p-2 -ml-2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-all"
+            title="Về Trang chủ"
+          >
+            <Home size={18} strokeWidth={2.5} />
+          </button>
+        )}
+        <div className="px-2 py-1 rounded-md bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] text-[11px] sm:text-[13px] font-mono font-medium flex items-center whitespace-nowrap overflow-hidden text-ellipsis">
+          <span className="hidden sm:inline">BẢNG ĐIỀU KHIỂN</span>
+          <span className="hidden sm:inline mx-2">/</span>
+          <span>TRỰC TUYẾN</span>
         </div>
       </div>
 
@@ -122,15 +136,18 @@ export default function Header() {
             }`}
             title="Cập nhật hệ thống"
           >
-            <Bell size={18} />
+            <Bell size={18} className={unreadCount > 0 ? "animate-fp-bell-ring text-[var(--fp-text-primary)]" : ""} />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--fp-accent)] ring-2 ring-[var(--fp-bg-base)]" />
+              <>
+                <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--fp-accent)] ring-2 ring-[var(--fp-bg-base)] z-10" />
+                <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[var(--fp-accent)] animate-ping opacity-75" />
+              </>
             )}
           </button>
 
           {/* Dropdown Panel */}
           {isNotifOpen && (
-            <div className="absolute top-full right-0 mt-3 w-[360px] bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
+            <div className="fixed left-4 right-4 top-[72px] sm:absolute sm:top-full sm:left-auto sm:right-0 sm:mt-3 sm:w-[360px] bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--fp-border)]">
                 <div>
@@ -146,6 +163,22 @@ export default function Header() {
 
               {/* Changelog entries */}
               <div className="max-h-[380px] overflow-y-auto">
+                {/* System Alert (Budget Lock) */}
+                <div className="flex items-start gap-3 px-4 py-3.5 border-b border-[var(--fp-border)] bg-[rgba(248,113,113,0.05)] hover:bg-[rgba(248,113,113,0.1)] transition-all relative">
+                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-red-500" />
+                  <div className="mt-0.5 p-2 rounded-lg shrink-0 text-red-500" style={{ background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.3)' }}>
+                    <Shield size={15} strokeWidth={2.5} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13px] font-bold text-red-500 truncate">System Features Temporarily Restricted</p>
+                    </div>
+                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-0.5 leading-relaxed">
+                      Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.
+                    </p>
+                  </div>
+                </div>
+
                 {changelog.map((entry, idx) => {
                   const cfg = TYPE_CONFIG[entry.type];
                   const isNew = !markedRead && idx < NEW_COUNT;

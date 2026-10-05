@@ -340,8 +340,16 @@ export const getCheckinUrl = async (req: AuthorizedRequest, res: Response) => {
       return res.status(404).json({ error: 'Check-in does not have a photo' });
     }
 
-    if (checkin.imageUrl.startsWith('/uploads') || checkin.imageUrl.includes('..')) {
+    if (checkin.imageUrl.startsWith('/uploads')) {
+      const match = checkin.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
+      if (match) {
+        return res.status(200).json({ success: true, url: `/api/v1/files/local/${match[1]}/${match[2]}` });
+      }
       return res.status(404).json({ error: 'Legacy or invalid image URLs are not accessible via this endpoint' });
+    }
+
+    if (checkin.imageUrl.includes('..')) {
+      return res.status(400).json({ error: 'Invalid image URL' });
     }
 
     const url = await getSignedUrl('checkins', checkin.imageUrl, 60);

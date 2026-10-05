@@ -506,6 +506,17 @@ body {
   0%   { background-position: -600px 0; }
   100% { background-position: 600px 0; }
 }
+@keyframes fp-bell-ring {
+  0% { transform: rotate(0deg); }
+  10% { transform: rotate(15deg); }
+  20% { transform: rotate(-10deg); }
+  30% { transform: rotate(10deg); }
+  40% { transform: rotate(-10deg); }
+  50% { transform: rotate(5deg); }
+  60% { transform: rotate(-5deg); }
+  70% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
 
 /* ── Animation utilities ── */
 .animate-fp-ping       { animation: fp-ping 1.6s cubic-bezier(0,0,0.2,1) infinite; }
@@ -514,6 +525,7 @@ body {
 .animate-fp-slide-left { animation: fp-slide-left 0.25s ease-out both; will-change: transform, opacity; }
 .animate-fp-fade-in    { animation: fp-fade-in 0.2s ease-out both; will-change: opacity; }
 .animate-fp-zoom-in    { animation: fp-zoom-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; backface-visibility: hidden; }
+.animate-fp-bell-ring  { animation: fp-bell-ring 2s ease-in-out infinite; transform-origin: top center; }
 
 /* ── Shimmer skeleton ── */
 .skeleton-shimmer {
