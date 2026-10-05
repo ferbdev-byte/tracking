@@ -269,7 +269,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
     ]);
 
     const employees = await prisma.user.findMany({
-      where: { AND: [{ role: { in: ['USER', 'STAFF'] } }, userScope] },
+      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
       select: {
         id: true,
         username: true,
