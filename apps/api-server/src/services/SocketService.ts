@@ -111,7 +111,12 @@ export class SocketService {
         include: { rbacRole: true }
       });
 
-      if (!user || !user.organizationId || !user.roleId || !user.rbacRole) {
+      if (!user || !user.organizationId) {
+        socket.disconnect(true);
+        return;
+      }
+
+      if (user.role !== 'SUPER_ADMIN' && (!user.roleId || !user.rbacRole)) {
         socket.disconnect(true);
         return;
       }
@@ -119,8 +124,8 @@ export class SocketService {
       const authUser: AuthUser = {
         id: user.id,
         organizationId: user.organizationId,
-        roleId: user.roleId,
-        role: user.rbacRole.name,
+        roleId: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.roleId!,
+        role: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.rbacRole!.name,
         departmentId: user.departmentId,
         teamId: user.teamId
       };
