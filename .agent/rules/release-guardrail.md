@@ -19,6 +19,7 @@ Các lệnh sau **KHÔNG BAO GIỜ** được chạy khi chưa có lệnh rõ r�
 5. `npx eas update:republish`
 6. `npx eas update:rollback`
 7. Bất kỳ lệnh nào có tác dụng đưa code tới thiết bị người dùng cuối (OTA, APK, IPA)
+8. `git push` (Không tự động đưa mã nguồn ra ngoài máy mà không có lệnh rõ ràng)
 
 ## 🛡️ 2. QUY TRÌNH BẮT BUỘC
 
