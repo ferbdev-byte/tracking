@@ -386,11 +386,10 @@ export default function AccountManagement() {
                         })()}
                       </td>
 
-                      {/* Role */}
                       <td className="px-5 py-2.5">
-                        {['ADMIN', 'IT'].includes(acc.role) ? (
+                        {['ADMIN', 'SUPER_ADMIN', 'IT'].includes(acc.role) ? (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[rgb(192,132,252)] bg-[rgba(168,85,247,0.1)] border border-[rgba(168,85,247,0.2)]">
-                            <ShieldAlert size={12} strokeWidth={2.5} /> ADMIN
+                            <ShieldAlert size={12} strokeWidth={2.5} /> {acc.role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN'}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[var(--fp-text-secondary)] bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]">

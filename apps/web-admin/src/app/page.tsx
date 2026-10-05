@@ -39,6 +39,7 @@ import {
 import { KpiStrip } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
+import { BentoChart } from '../components/dashboard/BentoChart';
 
 /* ════════════════════════════════════════════════════════
    DASHBOARD PAGE
@@ -142,183 +143,62 @@ export default function DashboardPage() {
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL';
 
   return (
-    <div className="flex w-full h-full relative overflow-hidden bg-[var(--fp-bg-base)]">
-      
-      {/* ── MOBILE OVERLAY (Backdrop) ── */}
-      {mobileListOpen && (
-        <div 
-          className="fixed inset-0 bg-black/60 z-[1400] md:hidden backdrop-blur-sm"
-          onClick={() => setMobileListOpen(false)}
-        />
-      )}
-
-      {/* ════════════════════════════════════════════════════
-          LEFT PANEL — Operations sidebar
-          Desktop: relative 340px
-          Mobile:  fixed 300px, slides over map from left
-          ════════════════════════════════════════════════════ */}
-      <div
-        className={`
-          fixed inset-y-0 left-0 w-[300px] z-[1500]
-          md:relative md:w-[340px] md:z-10
-          flex flex-col h-full shrink-0
-          bg-[var(--fp-bg-panel)] border-r border-[var(--fp-border)] shadow-[var(--fp-shadow-lg)]
-          transition-transform duration-300 ease-out animate-fp-slide-left
-          ${mobileListOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
-        `}
-      >
-
-        {/* ── Panel Header ──────────────────────────── */}
-        <header
-          style={{
-            padding: '18px 20px 14px',
-            borderBottom: '1px solid var(--fp-border)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            flexShrink: 0,
-          }}
-        >
-          <div>
-            <h1 className="text-[28px] font-black text-[var(--fp-text-primary)] tracking-tight leading-[1.2] m-0">
-              Bản đồ hoạt động
-            </h1>
-            <p className="text-sm text-[var(--fp-text-secondary)] mt-1 leading-relaxed">
-              {new Date().toLocaleDateString('vi-VN', { weekday: 'long', month: 'long', day: 'numeric' })}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 mt-0.5">
-            <ConnectionPill status={connectionStatus} />
-            {/* Mobile close button */}
-            <button
-              aria-label="Đóng panel"
-              onClick={() => setMobileListOpen(false)}
-              className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] transition-colors"
-            >
-              <X size={16} strokeWidth={2} />
-            </button>
-          </div>
-        </header>
-
-        {/* ── KPI Strip ─────────────────────────────── */}
-        <KpiStrip
-          countCheckedIn={countCheckedIn}
-          countLive={countLive}
-          countStale={countStale}
-          countOffline={countOffline}
-          currentFilter={selectedTrackingFilter}
-          onFilterChange={setSelectedTrackingFilter}
-        />
-
-        {/* ── Search + Filter ────────────────────────── */}
-        <div className="p-4 flex flex-col gap-3 border-b border-white/10 shrink-0">
-          {/* Search input */}
-          <div className="relative">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-500 pointer-events-none shrink-0"
-              size={16}
-              aria-hidden="true"
-            />
-            <input
-              id="search-employees"
-              type="text"
-              placeholder="Tìm nhân viên..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="fp-input !pl-10 !pr-9"
-              aria-label="Tìm kiếm nhân viên"
-              autoComplete="off"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Xóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 bg-transparent border-none cursor-pointer p-1 text-slate-400 flex select-none hover:text-slate-300 transition-colors"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-
-          {/* Department + Status filters */}
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              value={selectedDepartment}
-              onChange={e => { setSelectedDepartment(e.target.value); setSelectedTeam('ALL'); }}
-              className="fp-input"
-              aria-label="Lọc theo phòng ban"
-            >
-              <option value="ALL">Tất cả phòng</option>
-              {departments.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-            <select
-              value={selectedTrackingFilter}
-              onChange={e => setSelectedTrackingFilter(e.target.value)}
-              className="fp-input"
-              aria-label="Lọc theo trạng thái"
-            >
-              <option value="ALL">Tất cả</option>
-              <option value="LIVE">🟢 Trực tuyến</option>
-              <option value="RECENT">🔵 Gần đây</option>
-              <option value="STALE">🟡 Trễ tín hiệu</option>
-              <option value="OFFLINE">🔴 Ngoại tuyến</option>
-            </select>
-          </div>
-
-          {/* Active filter chip */}
-          {hasActiveFilters && (
-            <div className="flex items-center gap-2">
-              <span className="text-[13px] text-slate-400">Kết quả:</span>
-              <span className="text-[13px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/25">
-                {filteredMarkers.length} / {markerArray.length}
-              </span>
-              <button
-                type="button"
-                onClick={() => { setSearchQuery(''); setSelectedDepartment('ALL'); setSelectedTrackingFilter('ALL'); setSelectedTeam('ALL'); }}
-                className="ml-auto text-[13px] font-semibold text-slate-400 bg-transparent border-none cursor-pointer select-none px-1.5 py-0.5 hover:text-slate-300 transition-colors"
-              >
-                Xóa lọc
-              </button>
-            </div>
-          )}
+    <div className="w-full h-[calc(100vh-64px)] p-4 overflow-hidden bg-[var(--fp-bg-base)]">
+      <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] grid-rows-[min-content_1fr_300px] gap-4 h-full">
+        
+        {/* AI Insights (Top Left) */}
+        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
+           <h3 className="text-[var(--fp-accent)] font-bold text-sm mb-1.5 flex items-center gap-1.5">✨ Trợ lý AI</h3>
+           <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed">
+             {attentionMarkers.length > 0 ? `Có ${attentionMarkers.length} nhân sự cần lưu ý. Hệ thống đang theo dõi sát sao.` : 'Hệ thống hoạt động ổn định. Tất cả bình thường.'}
+           </p>
         </div>
 
-        {/* ── Employee List ──────────────────────────── */}
-        <EmployeeList
-          attentionMarkers={attentionMarkers}
-          normalMarkers={normalMarkers}
-          filteredMarkers={filteredMarkers}
-          employees={employees}
-          now={now}
-          selectedEmployeeId={selectedEmployeeId}
-          setSelectedEmployeeId={setSelectedEmployeeId}
-          isInitialLoading={isInitialLoading}
-        />
-
-      </div>
-
-        {/* ════════════════════════════════════════════════════
-          MAIN AREA — Hero Map + Overlays
-          ════════════════════════════════════════════════════ */}
-      <div className="flex-1 relative flex flex-col min-w-0 h-full bg-[var(--fp-bg-base)]">
-
-        {/* Mobile menu button (Only visible on mobile) */}
-        {/* Placed at bottom-center so it never overlaps map controls */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[1000] md:hidden">
-          <button
-            onClick={() => setMobileListOpen(true)}
-            aria-label="Mở danh sách nhân viên"
-            className="flex items-center gap-2 px-5 py-3 rounded-full bg-[var(--fp-accent)] text-white font-bold text-sm shadow-[var(--fp-shadow-md)] border border-[var(--fp-accent-border)] active:scale-95 transition-transform"
-          >
-            <Search size={16} aria-hidden="true" />
-            Nhân viên ({markerArray.length})
-          </button>
+        {/* KPIs (Top Center & Right) */}
+        <div className="lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
+           <KpiStrip
+             countCheckedIn={countCheckedIn}
+             countLive={countLive}
+             countStale={countStale}
+             countOffline={countOffline}
+             currentFilter={selectedTrackingFilter}
+             onFilterChange={setSelectedTrackingFilter}
+           />
+        </div>
+        
+        {/* Employee List (Left Sidebar) */}
+        <div className="lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col" style={{ animationDelay: '0.2s' }}>
+          <div className="p-4 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-3">
+             <h3 className="font-bold text-[var(--fp-text-primary)] text-sm flex items-center gap-2">
+                <Search size={16} className="text-blue-500" />
+                Quản lý nhân sự
+             </h3>
+             <div className="relative w-full">
+               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={14} />
+               <input 
+                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-blue-500 transition-colors" 
+                 placeholder="Tìm tên hoặc ID..."
+                 value={searchQuery}
+                 onChange={e => setSearchQuery(e.target.value)}
+               />
+             </div>
+          </div>
+          <div className="flex-1 min-h-0 relative">
+            <EmployeeList
+              attentionMarkers={attentionMarkers}
+              normalMarkers={normalMarkers}
+              filteredMarkers={filteredMarkers}
+              employees={employees}
+              now={now}
+              selectedEmployeeId={selectedEmployeeId}
+              setSelectedEmployeeId={setSelectedEmployeeId}
+              isInitialLoading={isInitialLoading}
+            />
+          </div>
         </div>
 
-        {/* Map */}
-        <div className="flex-1 relative w-full h-full z-0">
+        {/* Main Map (Center) */}
+        <div className="lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up" style={{ animationDelay: '0.3s' }}>
           <MapComponent
             markers={markers}
             checkins={checkins}
@@ -327,18 +207,26 @@ export default function DashboardPage() {
           />
         </div>
 
-        {/* ── Activity Feed overlay (Desktop only, positioned above Zoom controls) ── */}
-        <ActivityFeed
-          isOpen={isActivityFeedOpen}
-          onClose={() => setIsActivityFeedOpen(false)}
-          activities={deduplicatedActivities}
-          onSelectCheckin={setSelectedCheckinId}
-        />
+        {/* Activity Feed (Right Top) */}
+        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col" style={{ animationDelay: '0.4s' }}>
+          <div className="flex-1 min-h-0 relative feed-container-bento">
+            <ActivityFeed
+              isOpen={true}
+              onClose={() => {}}
+              activities={deduplicatedActivities}
+              onSelectCheckin={setSelectedCheckinId}
+            />
+          </div>
+        </div>
+
+        {/* Chart (Right Bottom) */}
+        <div className="lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
+          <BentoChart data={[]} />
+        </div>
+
       </div>
 
-      {/* ════════════════════════════════════════════════════
-          Employee Detail Drawer (right slide-over)
-          ════════════════════════════════════════════════════ */}
+      {/* Slide Over / Modals */}
       <div
         style={{
           position: 'absolute',
@@ -361,7 +249,6 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* ── Modals ──────────────────────────────────── */}
       <CheckinPhotoModal
         checkinId={selectedCheckinId}
         open={!!selectedCheckinId}

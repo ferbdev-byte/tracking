@@ -494,6 +494,14 @@ body {
   from { opacity: 0; transform: translateX(-10px); }
   to   { opacity: 1; transform: translateX(0); }
 }
+@keyframes fp-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes fp-zoom-in {
+  from { opacity: 0; transform: scale(0.95) translateZ(0); }
+  to   { opacity: 1; transform: scale(1) translateZ(0); }
+}
 @keyframes fp-shimmer {
   0%   { background-position: -600px 0; }
   100% { background-position: 600px 0; }
@@ -502,8 +510,10 @@ body {
 /* ── Animation utilities ── */
 .animate-fp-ping       { animation: fp-ping 1.6s cubic-bezier(0,0,0.2,1) infinite; }
 .animate-fp-spin-slow  { animation: fp-spin-slow 2s linear infinite; }
-.animate-fp-fade-up    { animation: fp-fade-up 0.3s ease-out both; }
-.animate-fp-slide-left { animation: fp-slide-left 0.25s ease-out both; }
+.animate-fp-fade-up    { animation: fp-fade-up 0.3s ease-out both; will-change: transform, opacity; }
+.animate-fp-slide-left { animation: fp-slide-left 0.25s ease-out both; will-change: transform, opacity; }
+.animate-fp-fade-in    { animation: fp-fade-in 0.2s ease-out both; will-change: opacity; }
+.animate-fp-zoom-in    { animation: fp-zoom-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; will-change: transform, opacity; backface-visibility: hidden; }
 
 /* ── Shimmer skeleton ── */
 .skeleton-shimmer {
@@ -537,4 +547,89 @@ body {
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255,255,255,0.12);
+}
+
+/* ── Leaflet Draw Custom Styling (Liquid Glass Theme) ── */
+.leaflet-draw-toolbar {
+  background-color: rgba(22, 32, 50, 0.95) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+  overflow: hidden;
+}
+
+.leaflet-draw-toolbar a {
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  /* Make the black spritesheet white */
+  filter: brightness(0) invert(1) opacity(0.7) !important;
+  transition: filter 0.15s ease !important;
+}
+
+.leaflet-draw-toolbar a:hover {
+  /* Just increase opacity on hover instead of background color, to avoid inversion issues */
+  filter: brightness(0) invert(1) opacity(1) !important;
+}
+
+.leaflet-draw-toolbar a:last-child {
+  border-bottom: none !important;
+}
+
+/* Actions (Save, Cancel buttons) */
+.leaflet-draw-actions {
+  background: rgba(22, 32, 50, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 8px !important;
+  backdrop-filter: blur(14px) !important;
+  padding: 2px !important;
+  margin-left: 10px !important;
+}
+
+.leaflet-draw-actions li {
+  margin: 0 !important;
+}
+
+.leaflet-draw-actions a {
+  color: #93c5fd !important;
+  background-color: transparent !important;
+  border: none !important;
+  font-weight: 600 !important;
+  padding: 4px 10px !important;
+  border-radius: 6px !important;
+  filter: none !important; /* Do not invert text buttons! */
+}
+
+.leaflet-draw-actions a:hover {
+  color: #ffffff !important;
+  background-color: rgba(59, 130, 246, 0.3) !important;
+}
+
+/* Tooltip dark theme */
+.leaflet-draw-tooltip {
+  background: rgba(22, 32, 50, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #e8eef8 !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+  border-radius: 6px !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+}
+
+.leaflet-draw-tooltip::before {
+  border-right-color: rgba(22, 32, 50, 0.95) !important;
+}
+
+/* ── EKG Heartbeat Monitor ────────────────────────────────────────── */
+.ekg-monitor path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: fp-ekg 2s infinite linear;
+}
+
+@keyframes fp-ekg {
+  0% { stroke-dashoffset: 60; }
+  40% { stroke-dashoffset: 0; }
+  80% { stroke-dashoffset: -60; }
+  100% { stroke-dashoffset: -60; }
 }

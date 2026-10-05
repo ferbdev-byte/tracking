@@ -3,17 +3,24 @@ export const TOKEN_KEY = 'admin_jwt_token';
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+  return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
 }
 
-export function setToken(token: string): void {
+export function setToken(token: string, remember: boolean = true): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(TOKEN_KEY, token);
+  if (remember) {
+    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.removeItem(TOKEN_KEY);
+  } else {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(TOKEN_KEY);
+  }
 }
 
 export function removeToken(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
 }
 
 export function isAuthenticated(): boolean {
@@ -23,7 +30,7 @@ export function isAuthenticated(): boolean {
     const payloadBase64 = token.split('.')[1];
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
-    if (decoded.role !== 'ADMIN' && decoded.role !== 'IT') return false;
+    if (decoded.role !== 'ADMIN' && decoded.role !== 'IT' && decoded.role !== 'SUPER_ADMIN') return false;
     
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;

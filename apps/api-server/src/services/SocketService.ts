@@ -2,6 +2,7 @@ import { Server, Socket } from 'socket.io';
 import { PrismaClient } from '@prisma/client';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
+import { isPointInPolygon } from '../utils/geo';
 
 const prisma = new PrismaClient();
 
@@ -151,7 +152,7 @@ export class SocketService {
         );
       });
 
-      socket.on('client_location_update', (data: any) => {
+      socket.on('client_location_update', async (data: any) => {
         this.emitToAuthorizedScope(
           'user_location_update',
           {
@@ -167,6 +168,45 @@ export class SocketService {
           authUser.departmentId,
           authUser.teamId
         );
+
+        // [NEW] GEOFENCE VIOLATION CHECK (REAL-TIME)
+        try {
+          const geofences = await prisma.geofence.findMany({
+            where: { organizationId: authUser.organizationId, isActive: true }
+          });
+          
+          if (geofences.length > 0) {
+            let isInsideAny = false;
+            for (const fence of geofences) {
+              if (fence.polygon) {
+                const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
+                if (coords && isPointInPolygon(data.latitude, data.longitude, coords)) {
+                  isInsideAny = true;
+                  break;
+                }
+              }
+            }
+            
+            if (!isInsideAny) {
+              this.emitToAuthorizedScope(
+                'geofence_violation',
+                {
+                  userId: authUser.id,
+                  userName: (user as any).fullName || 'Nhân viên',
+                  latitude: data.latitude,
+                  longitude: data.longitude,
+                  timestamp: new Date().toISOString()
+                },
+                authUser.organizationId,
+                undefined, 
+                authUser.departmentId,
+                authUser.teamId
+              );
+            }
+          }
+        } catch (err) {
+          console.error('[Geofence Socket] Error checking violation:', err);
+        }
       });
 
       socket.emit('ready');

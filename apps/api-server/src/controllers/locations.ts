@@ -4,6 +4,7 @@ import { LocationPayload } from '@tracking/shared-types';
 import { socketService } from '../index';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
+import { isPointInPolygon } from '../utils/geo';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -84,6 +85,50 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       heading: loc.heading || null,
       deviceTime: new Date(loc.deviceTime),
     }));
+
+    // [NEW] GEOFENCE VIOLATION CHECK
+    try {
+      const geofences = await prisma.geofence.findMany({
+        where: { organizationId: authUser.organizationId, isActive: true }
+      });
+      
+      if (geofences.length > 0) {
+        // If they have active geofences, we check if the LATEST point is inside ANY of them
+        // In a strict implementation, we'd check every point, but checking the latest is enough for realtime alert
+        const latestPoint = validLocations[validLocations.length - 1];
+        let isInsideAny = false;
+        
+        for (const fence of geofences) {
+          if (fence.polygon) {
+            const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
+            if (coords && isPointInPolygon(latestPoint.latitude, latestPoint.longitude, coords)) {
+              isInsideAny = true;
+              break;
+            }
+          }
+        }
+        
+        if (!isInsideAny) {
+          // Trigger violation alert via Socket!
+          socketService.emitToAuthorizedScope(
+            'geofence_violation',
+            {
+              userId: authUser.id,
+              userName: authUser.fullName || 'Nhân viên',
+              latitude: latestPoint.latitude,
+              longitude: latestPoint.longitude,
+              timestamp: new Date().toISOString()
+            },
+            authUser.organizationId,
+            undefined, // Don't send just to user, send to managers!
+            authUser.departmentId,
+            authUser.teamId
+          );
+        }
+      }
+    } catch (gfErr) {
+      console.error('[Geofence] Error checking violation:', gfErr);
+    }
 
     // 3. Database Insertion (Duplicate events ignored)
     await prisma.location.createMany({

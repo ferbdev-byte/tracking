@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,12 +35,12 @@ export default function LoginPage() {
         return;
       }
 
-      if (data.user?.role !== 'ADMIN' && data.user?.role !== 'IT') {
+      if (data.user?.role !== 'ADMIN' && data.user?.role !== 'IT' && data.user?.role !== 'SUPER_ADMIN') {
         setError('Bạn không có quyền truy cập FieldPulse Admin');
         return;
       }
 
-      setToken(data.token);
+      setToken(data.token, rememberMe);
       router.push('/');
     } catch {
       setError('Không thể kết nối đến máy chủ');
@@ -185,6 +186,38 @@ export default function LoginPage() {
                 {showPassword ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
               </button>
             </div>
+          </div>
+
+          {/* Remember Me */}
+          <div className="flex items-center justify-between pt-1">
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <div className="relative flex items-center justify-center">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <div 
+                  className="w-4 h-4 border rounded transition-all flex items-center justify-center group-hover:border-blue-400"
+                  style={{
+                    borderColor: rememberMe ? 'var(--fp-accent)' : 'var(--fp-border-strong)',
+                    background: rememberMe ? 'var(--fp-accent)' : 'transparent',
+                  }}
+                >
+                  <svg 
+                    className="w-3 h-3 text-white transition-transform" 
+                    style={{ transform: rememberMe ? 'scale(1)' : 'scale(0)' }}
+                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+              </div>
+              <span className="text-[12px] font-medium select-none" style={{ color: 'var(--fp-text-primary)' }}>
+                Ghi nhớ đăng nhập
+              </span>
+            </label>
           </div>
 
           {/* Error */}

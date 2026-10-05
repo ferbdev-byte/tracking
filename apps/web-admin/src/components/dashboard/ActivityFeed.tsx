@@ -17,13 +17,13 @@ export const ActivityFeed = memo(function ActivityFeed({
 
   return (
     <div
-      className="hidden md:flex absolute bottom-[120px] right-5 w-[360px] z-[1000] flex-col overflow-hidden bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-float)] backdrop-blur-md animate-fp-fade-up"
+      className="w-full h-full flex-col overflow-hidden bg-[var(--fp-bg-panel)]/95 animate-fp-fade-up flex"
       style={{ animationDelay: '0.1s' }}
       aria-label="Hoạt động gần đây"
     >
       {/* Feed header */}
       <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/10">
-        <Activity size={15} className="text-green-500" aria-hidden="true" />
+        <Activity size={15} className="text-[var(--fp-accent)] ekg-monitor" aria-hidden="true" />
         <span className="text-[13px] font-extrabold text-[#e8eef8] uppercase tracking-wider">
           Hoạt động
         </span>
@@ -42,7 +42,7 @@ export const ActivityFeed = memo(function ActivityFeed({
       </div>
 
       {/* Feed items */}
-      <div className="max-h-[350px] overflow-y-auto">
+      <div className="flex-1 overflow-y-auto">
         {activities.length > 0 ? (
           activities.slice(0, 15).map((act) => (
             <div key={act.id} className="activity-item">
@@ -75,6 +75,16 @@ export const ActivityFeed = memo(function ActivityFeed({
                           <Camera size={12} aria-hidden="true" />
                           Ảnh
                         </button>
+                      )}
+                      {act.faceMatchStatus === 'FAILED' && (
+                        <span className="ml-1.5 inline-flex items-center gap-1 text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded text-[10px] font-bold border border-red-400/20">
+                          FACE MISMATCH ({act.faceMatchScore?.toFixed(0)}%)
+                        </span>
+                      )}
+                      {act.faceMatchStatus === 'MATCHED' && (
+                        <span className="ml-1.5 inline-flex items-center gap-1 text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded text-[10px] font-bold border border-green-400/20">
+                          VERIFIED
+                        </span>
                       )}
                     </>
                   )}

@@ -25,6 +25,8 @@ const io = new Server(httpServer, {
   cors: { origin: '*' },
 });
 
+export const getIo = () => io;
+
 // 1. Helmet (Security Headers)
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },

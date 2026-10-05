@@ -19,10 +19,19 @@ export default function LoginScreen({ navigation }: any) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [focusedInput, setFocusedInput] = useState<'username'|'password'|null>(null);
+  const [rememberMe, setRememberMe] = useState(true);
 
   React.useEffect(() => {
     const checkLoginState = async () => {
       try {
+        const remember = await AsyncStorage.getItem('remember_me');
+        if (remember === 'false') {
+          await AsyncStorage.removeItem('auth_token');
+          await AsyncStorage.removeItem('user');
+          disconnectSocket();
+          return;
+        }
+
         const token = await AsyncStorage.getItem('auth_token');
         const userData = await AsyncStorage.getItem('user');
         if (token && userData) {
@@ -49,6 +58,7 @@ export default function LoginScreen({ navigation }: any) {
 
       await AsyncStorage.setItem('auth_token', token);
       await AsyncStorage.setItem('user', JSON.stringify(user));
+      await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
       
       try { await connectSocket(); } catch (e) {}
 
@@ -120,6 +130,19 @@ export default function LoginScreen({ navigation }: any) {
               />
             </View>
 
+            {/* Remember Me Checkbox */}
+            <View style={styles.rememberRow}>
+              <AnimatedButton 
+                style={styles.rememberBtn} 
+                onPress={() => setRememberMe(!rememberMe)}
+              >
+                <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
+                  {rememberMe && <CheckCircle2 size={14} color={theme.colors.background} />}
+                </View>
+                <Text style={styles.rememberText}>Ghi nhớ đăng nhập</Text>
+              </AnimatedButton>
+            </View>
+
             <AnimatedButton onPress={handleLogin} disabled={loading} style={styles.loginBtnWrapper}>
               <LinearGradient 
                 colors={[theme.colors.primary, theme.colors.primaryDark]}
@@ -173,6 +196,16 @@ const styles = StyleSheet.create({
   },
   inputLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 4 },
   input: { ...theme.typography.bodyLg, color: theme.colors.textPrimary, height: 28, padding: 0 },
+
+  rememberRow: { flexDirection: 'row', alignItems: 'center', marginTop: -theme.spacing.sm },
+  rememberBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+  checkbox: { 
+    width: 20, height: 20, borderRadius: 6, 
+    borderWidth: 1.5, borderColor: theme.colors.textTertiary,
+    justifyContent: 'center', alignItems: 'center'
+  },
+  checkboxActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  rememberText: { ...theme.typography.body, color: theme.colors.textSecondary },
 
   loginBtnWrapper: {
     marginTop: theme.spacing.xl,

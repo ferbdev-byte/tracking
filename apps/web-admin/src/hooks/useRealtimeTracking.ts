@@ -257,6 +257,11 @@ export function useRealtimeTracking() {
     });
     setSocket(newSocket);
 
+    // Request notification permission for geofence alerts
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
     newSocket.on('connect', () => {
       setConnectionStatus('CONNECTED'); console.log('[PERF] socket_connected', performance.now());
     });
@@ -495,6 +500,27 @@ export function useRealtimeTracking() {
           delete offlineTimers.current[data.userId];
           markUserOffline(data.userId);
         }, 30000);
+      }
+    });
+
+    newSocket.on('geofence_violation', (data: any) => {
+      setActivities((prev) => {
+        const violation = {
+          id: 'violation_' + Date.now() + Math.random(),
+          type: 'GEOFENCE_VIOLATION',
+          userId: data.userId,
+          userName: data.userName,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          timestamp: data.timestamp,
+        };
+        return [violation, ...prev].slice(0, 20);
+      });
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('Cảnh báo Vượt rào!', {
+          body: `${data.userName} đã di chuyển ra ngoài khu vực cho phép.`,
+          icon: '/favicon.ico'
+        });
       }
     });
 

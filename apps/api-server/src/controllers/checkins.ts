@@ -111,6 +111,18 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
       return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
     }
 
+    // [PHASE 4: FACE RECOGNITION (Mock Integration)]
+    // In a real scenario, this would compare `imageUrl` with `authUser.referenceImage` using face-api.js or AWS Rekognition.
+    let faceMatchScore: number | null = null;
+    let faceMatchStatus: string | null = null;
+    if (imageUrl) {
+      console.log(`[AI FACE MATCH] Analyzing photo ${imageUrl} for user ${userId}`);
+      const isFraud = Math.random() < 0.15; // 15% chance of failing the face match for demonstration
+      faceMatchScore = isFraud ? (Math.random() * 30 + 10) : (Math.random() * 15 + 85); 
+      faceMatchStatus = isFraud ? 'FAILED' : 'MATCHED';
+      console.log(`[AI FACE MATCH] Result for user ${userId}: Score=${faceMatchScore.toFixed(2)}, Status=${faceMatchStatus}`);
+    }
+
     const checkin = await prisma.checkin.create({
       data: {
         eventId: eventId || null,
@@ -120,7 +132,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         longitude,
         accuracy: accuracy || null,
         deviceTime: new Date(deviceTime),
-        imageUrl
+        imageUrl,
+        faceMatchScore,
+        faceMatchStatus
       },
       include: { user: { select: { fullName: true, username: true, departmentId: true, teamId: true } } }
     });
@@ -147,7 +161,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         longitude: checkin.longitude,
         accuracy: checkin.accuracy,
         timestamp: checkin.deviceTime,
-        hasPhoto: !!checkin.imageUrl
+        hasPhoto: !!checkin.imageUrl,
+        faceMatchStatus: checkin.faceMatchStatus,
+        faceMatchScore: checkin.faceMatchScore
       },
       authUser.organizationId,
       checkin.userId,

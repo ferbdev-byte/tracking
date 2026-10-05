@@ -24,6 +24,8 @@ model Organization {
   notifications Notification[]
   auditLogs     AuditLog[]
   tasks         Task[]
+  geofences     Geofence[]
+  settings      SystemSetting[]
   
   createdAt     DateTime     @default(now())
 }
@@ -224,6 +226,8 @@ model Checkin {
   serverTime      DateTime  @default(now())
   imageUrl        String?
   syncStatus      String?   @default("SYNCED")
+  faceMatchScore  Float?
+  faceMatchStatus String?   // "MATCHED", "FAILED", "PENDING"
   createdAt       DateTime  @default(now())
 
   // [NEW]
@@ -310,4 +314,33 @@ model AuditLog {
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId, timestamp])
+}
+
+// [NEW]
+model Geofence {
+  id             String       @id @default(uuid())
+  organizationId String
+  name           String
+  description    String?
+  polygon        Json?
+  radius         Float?       
+  centerLat      Float?
+  centerLng      Float?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId])
+}
+
+// [NEW]
+model SystemSetting {
+  id             String       @id @default(uuid())
+  organizationId String
+  key            String
+  value          Json
+  updatedAt      DateTime     @default(now()) @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@unique([organizationId, key])
 }

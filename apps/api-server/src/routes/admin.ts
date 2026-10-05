@@ -5,6 +5,7 @@ import { getOrganization, updateOrganization } from '../controllers/organization
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
 import { getTeams, getTeam, createTeam, updateTeam, deleteTeam } from '../controllers/teams';
 import { getManagerAssignments, createManagerAssignment, deleteManagerAssignment } from '../controllers/managers';
+import { getGeofences, createGeofence, updateGeofence, deleteGeofence } from '../controllers/geofences';
 
 import multer from 'multer';
 import path from 'path';
@@ -89,5 +90,14 @@ router.delete('/teams/:id', requirePermission('system.manage'), deleteTeam);
 router.get('/manager-assignments', requirePermission('system.manage'), getManagerAssignments);
 router.post('/manager-assignments', requirePermission('system.manage'), createManagerAssignment);
 router.delete('/manager-assignments/:id', requirePermission('system.manage'), deleteManagerAssignment);
+
+router.get('/geofences', requirePermission('system.manage'), getGeofences);
+router.post('/geofences', requirePermission('system.manage'), createGeofence);
+router.put('/geofences/:id', requirePermission('system.manage'), updateGeofence);
+router.delete('/geofences/:id', requirePermission('system.manage'), deleteGeofence);
+
+import { getSettings, updateSettings } from '../controllers/settings';
+router.get('/settings', requirePermission('system.manage'), getSettings);
+router.put('/settings', requirePermission('system.manage'), updateSettings);
 
 export default router;

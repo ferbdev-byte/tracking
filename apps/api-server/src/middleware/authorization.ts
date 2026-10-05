@@ -29,8 +29,12 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       return res.status(401).json({ error: 'Unauthorized: User not found' });
     }
 
-    if (!user.organizationId || !user.roleId || !user.rbacRole) {
-      return res.status(403).json({ error: 'Forbidden: Incomplete user organization or role context' });
+    if (!user.organizationId) {
+      return res.status(403).json({ error: 'Forbidden: Incomplete user organization context' });
+    }
+
+    if (user.role !== 'SUPER_ADMIN' && (!user.roleId || !user.rbacRole)) {
+      return res.status(403).json({ error: 'Forbidden: Incomplete user role context' });
     }
 
     if (!user.isActive) {
@@ -40,8 +44,8 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
     req.authUser = {
       id: user.id,
       organizationId: user.organizationId,
-      roleId: user.roleId,
-      role: user.rbacRole.name, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE'
+      roleId: user.roleId || 'SYSTEM_SUPER_ADMIN',
+      role: user.rbacRole ? user.rbacRole.name : user.role, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'
       departmentId: user.departmentId,
       teamId: user.teamId
     };

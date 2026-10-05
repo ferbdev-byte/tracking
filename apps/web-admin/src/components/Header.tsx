@@ -1,9 +1,11 @@
 'use client';
 
-import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles, Crown } from 'lucide-react';
+import { Bell, Search, User, Activity, Clock, Zap, Wrench, Shield, Sparkles, Crown, Terminal, Settings, HelpCircle, LogOut } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { changelog, NEW_COUNT, type ChangelogEntry } from '@/data/changelog';
 import { getUserInfo } from '@/lib/auth';
+import SettingsModal from './SettingsModal';
+import SupportModal from './SupportModal';
 
 const TYPE_CONFIG: Record<ChangelogEntry['type'], {
   icon: React.ReactNode;
@@ -56,13 +58,20 @@ export default function Header() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [markedRead, setMarkedRead] = useState(false);
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setUserInfo(getUserInfo());
     const handleClickOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
         setIsNotifOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setIsProfileOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -96,14 +105,13 @@ export default function Header() {
           />
         </div>
 
-        {/* Activity Feed Toggle */}
-        <button
-          onClick={toggleActivityFeed}
-          className="relative w-9 h-9 rounded-full flex items-center justify-center hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-accent)] transition-colors"
-          title="Bật/tắt lịch sử hoạt động"
+        {/* System Heartbeat (Live Status) */}
+        <div
+          className="relative w-9 h-9 flex items-center justify-center"
+          title="Hệ thống Real-time đang hoạt động"
         >
-          <Activity size={18} />
-        </button>
+          <Activity size={20} className="text-[var(--fp-accent)] ekg-monitor" />
+        </div>
 
         {/* Notifications / Changelog */}
         <div className="relative" ref={notifRef}>
@@ -195,27 +203,80 @@ export default function Header() {
         </div>
 
         {/* User Profile */}
-        <button className="flex items-center gap-2 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors border border-transparent hover:border-[var(--fp-border)] relative">
-          {userInfo?.role === 'IT' && (
-            <div className="absolute inset-0 rounded-full animate-ping opacity-20 bg-yellow-400" />
+        <div className="relative" ref={profileRef}>
+          <button 
+            onClick={() => setIsProfileOpen(!isProfileOpen)}
+            className="flex items-center gap-2 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors border border-transparent hover:border-[var(--fp-border)]"
+          >
+            <div className="relative">
+              {userInfo?.role === 'SUPER_ADMIN' && (
+                <div className="absolute -inset-1 rounded-full animate-pulse opacity-30 bg-yellow-400 blur-sm" />
+              )}
+              {userInfo?.role === 'IT' && (
+                <div className="absolute -inset-1 rounded-full animate-pulse opacity-40 bg-blue-500 blur-sm" />
+              )}
+              <div className={`relative w-8 h-8 rounded-full border flex items-center justify-center overflow-hidden transition-all duration-300 ${
+                userInfo?.role === 'SUPER_ADMIN' 
+                  ? 'bg-gradient-to-tr from-amber-200 via-yellow-400 to-amber-500 border-yellow-300 text-yellow-900 shadow-[0_0_15px_rgba(250,204,21,0.5)]' 
+                  : userInfo?.role === 'IT'
+                  ? 'bg-gradient-to-tr from-blue-400 via-indigo-500 to-purple-600 border-indigo-400 text-white shadow-[0_0_15px_rgba(99,102,241,0.5)]'
+                  : 'bg-[var(--fp-bg-panel)] border-[var(--fp-border)] text-[var(--fp-accent)]'
+              }`}>
+                {userInfo?.role === 'SUPER_ADMIN' ? <img src="/icons/admin-icon.png" width={16} height={16} className="drop-shadow-sm" style={{ filter: 'brightness(0) invert(1)' }} alt="Admin" /> : userInfo?.role === 'IT' ? <img src="/icons/dev-icon.png" width={16} height={16} className="drop-shadow-sm" style={{ filter: 'brightness(0) invert(1)' }} alt="Dev" /> : <User size={16} />}
+              </div>
+            </div>
+            <div className="hidden md:flex flex-col items-start leading-tight">
+              <span className={`text-sm font-bold ${
+                userInfo?.role === 'SUPER_ADMIN' 
+                  ? 'bg-clip-text text-transparent bg-gradient-to-r from-yellow-500 via-amber-500 to-yellow-500 bg-[length:200%_auto] animate-[pulse_3s_ease-in-out_infinite]' 
+                  : userInfo?.role === 'IT'
+                  ? 'bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400 bg-[length:200%_auto] animate-[pulse_3s_ease-in-out_infinite]'
+                  : 'text-[var(--fp-text-primary)]'
+              }`}>
+                {userInfo?.username || 'Admin'}
+              </span>
+              <span className="text-[10px] font-mono text-[var(--fp-text-muted)] uppercase tracking-widest">
+                {userInfo?.role || 'ADMIN'}
+              </span>
+            </div>
+          </button>
+
+          {isProfileOpen && (
+            <div className="absolute top-full right-0 mt-3 w-56 bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
+              <div className="p-2 space-y-1">
+                <button 
+                  onClick={() => { setIsProfileOpen(false); setShowSettings(true); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
+                >
+                  <Settings size={16} className="text-[var(--fp-text-secondary)]" />
+                  Cài đặt hệ thống
+                </button>
+                <button 
+                  onClick={() => { setIsProfileOpen(false); setShowSupport(true); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
+                >
+                  <HelpCircle size={16} className="text-[var(--fp-text-secondary)]" />
+                  Hỗ trợ & Tài liệu
+                </button>
+                <div className="h-px bg-[var(--fp-border)] my-1 mx-2" />
+                <button 
+                  onClick={() => {
+                    localStorage.removeItem('token');
+                    window.location.href = '/login';
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors"
+                >
+                  <LogOut size={16} />
+                  Đăng xuất
+                </button>
+              </div>
+            </div>
           )}
-          <div className={`w-8 h-8 rounded-full border flex items-center justify-center overflow-hidden transition-all duration-300 ${
-            userInfo?.role === 'IT' 
-              ? 'bg-gradient-to-tr from-amber-200 via-yellow-400 to-amber-500 border-yellow-300 text-yellow-900 shadow-[0_0_15px_rgba(250,204,21,0.5)]' 
-              : 'bg-[var(--fp-bg-panel)] border-[var(--fp-border)] text-[var(--fp-accent)]'
-          }`}>
-            {userInfo?.role === 'IT' ? <Crown size={16} className="drop-shadow-sm" /> : <User size={16} />}
-          </div>
-          <div className="hidden md:flex flex-col items-start leading-tight">
-            <span className={`text-sm font-bold ${userInfo?.role === 'IT' ? 'bg-clip-text text-transparent bg-gradient-to-r from-yellow-400 to-amber-600' : 'text-[var(--fp-text-primary)]'}`}>
-              {userInfo?.username || 'Admin'}
-            </span>
-            <span className="text-[10px] font-mono text-[var(--fp-text-muted)] uppercase tracking-widest">
-              {userInfo?.role || 'ADMIN'}
-            </span>
-          </div>
-        </button>
+        </div>
       </div>
+      
+      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+      <SupportModal open={showSupport} onClose={() => setShowSupport(false)} />
     </header>
   );
 }
