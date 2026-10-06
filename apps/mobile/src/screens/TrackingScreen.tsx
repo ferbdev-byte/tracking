@@ -66,6 +66,7 @@ export default function TrackingScreen({ navigation }: any) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [checkinType, setCheckinType] = useState<'REGULAR' | 'OVERTIME'>('REGULAR');
 
   // AI Camera Check-in State
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -252,6 +253,15 @@ export default function TrackingScreen({ navigation }: any) {
     if (locationWatchRef.current) return;
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== 'granted') return;
+
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
+      console.log('[GPS] Past 17:30, forcing foreground GPS off for privacy.');
+      return;
+    }
+
     try {
       // Reset Kalman filter at the start of each watch session
       fgKalman.reset();
@@ -532,7 +542,7 @@ export default function TrackingScreen({ navigation }: any) {
     ]);
   };
 
-  const handleCapturePhoto = async () => {
+  const handleCapturePhoto = async (type: 'REGULAR' | 'OVERTIME' = 'REGULAR') => {
     if (!cameraPermission?.granted) {
       const permission = await requestCameraPermission();
       if (!permission.granted) {
@@ -541,6 +551,7 @@ export default function TrackingScreen({ navigation }: any) {
       }
     }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCheckinType(type);
     setIsCheckingIn(true);
   };
 
@@ -585,12 +596,16 @@ export default function TrackingScreen({ navigation }: any) {
       await FileSystem.moveAsync({ from: capturedImageUri, to: persistentUri });
 
       let loc: { latitude: number; longitude: number; accuracy: number };
-      try {
-        const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-        loc = { latitude: fresh.coords.latitude, longitude: fresh.coords.longitude, accuracy: fresh.coords.accuracy ?? 50 };
-      } catch {
-        if (!currentLocation) throw new Error('Không lấy được GPS');
-        loc = currentLocation;
+      if (checkinType === 'OVERTIME') {
+        loc = { latitude: 0, longitude: 0, accuracy: 9999 };
+      } else {
+        try {
+          const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+          loc = { latitude: fresh.coords.latitude, longitude: fresh.coords.longitude, accuracy: fresh.coords.accuracy ?? 50 };
+        } catch {
+          if (!currentLocation) throw new Error('Không lấy được GPS');
+          loc = currentLocation;
+        }
       }
 
       const eventId = uuid.v4() as string;
@@ -607,6 +622,7 @@ export default function TrackingScreen({ navigation }: any) {
           formData.append('longitude', String(loc.longitude));
           if (loc.accuracy) formData.append('accuracy', String(loc.accuracy));
           formData.append('deviceTime', deviceTime);
+          formData.append('type', checkinType);
           formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
 
           const token = await AsyncStorage.getItem('auth_token');
@@ -618,7 +634,7 @@ export default function TrackingScreen({ navigation }: any) {
         } catch (apiErr: any) {}
       }
 
-      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced);
+      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, checkinType);
 
       // --- LỖI 2 FIX: Update Marker ---
       await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
@@ -889,17 +905,29 @@ export default function TrackingScreen({ navigation }: any) {
       {/* Floating Action Buttons */}
       {shiftStatus === 'ACTIVE' && (
         <BlurView intensity={30} tint="dark" style={styles.floatingActions}>
-          <AnimatedButton onPress={handleCapturePhoto} style={{flex: 1}}>
-            <LinearGradient 
-              colors={['#84cc16', '#65a30d']}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.actionBtnPrimary}
-            >
-              <CheckCircle2 color="#000" size={20} />
-              <Text style={styles.actionBtnPrimaryText}>Check In</Text>
-            </LinearGradient>
-          </AnimatedButton>
-          <AnimatedButton onPress={handleEndShift} disabled={isShiftLoading} style={{flex: 1}}>
+          <View style={{flexDirection: 'row', gap: 8, width: '100%', marginBottom: 8}}>
+            <AnimatedButton onPress={() => handleCapturePhoto('REGULAR')} style={{flex: 1}}>
+              <LinearGradient 
+                colors={['#84cc16', '#65a30d']}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={styles.actionBtnPrimary}
+              >
+                <CheckCircle2 color="#000" size={16} />
+                <Text style={[styles.actionBtnPrimaryText, {fontSize: 14}]}>Check In</Text>
+              </LinearGradient>
+            </AnimatedButton>
+            <AnimatedButton onPress={() => handleCapturePhoto('OVERTIME')} style={{flex: 1}}>
+              <LinearGradient 
+                colors={['#f59e0b', '#d97706']}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                style={styles.actionBtnPrimary}
+              >
+                <CheckCircle2 color="#fff" size={16} />
+                <Text style={[styles.actionBtnPrimaryText, {fontSize: 14, color: '#fff'}]}>Tăng Ca</Text>
+              </LinearGradient>
+            </AnimatedButton>
+          </View>
+          <AnimatedButton onPress={handleEndShift} disabled={isShiftLoading} style={{width: '100%'}}>
             <View style={styles.actionBtnSecondary}>
               {isShiftLoading ? <ActivityIndicator color="#38bdf8" /> : (
                 <Text style={styles.actionBtnSecondaryText}>End Shift</Text>

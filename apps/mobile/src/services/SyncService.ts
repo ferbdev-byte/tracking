@@ -282,6 +282,7 @@ export const syncCheckins = async (userId: string) => {
           longitude: chk.longitude,
           accuracy: chk.accuracy,
           deviceTime: chk.deviceTime,
+          type: chk.type || 'REGULAR',
         }));
 
         const response = await axios.post(
@@ -323,6 +324,7 @@ export const syncCheckins = async (userId: string) => {
         formData.append('longitude', String(chk.longitude));
         if (chk.accuracy) formData.append('accuracy', String(chk.accuracy));
         formData.append('deviceTime', chk.deviceTime);
+        formData.append('type', chk.type || 'REGULAR');
 
         // Append photo
         formData.append('photo', {

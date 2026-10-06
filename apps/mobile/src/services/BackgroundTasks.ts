@@ -55,6 +55,14 @@ try {
   const { locations } = data as { locations: Location.LocationObject[] };
   console.log(`[BACKGROUND GPS] Task fired. Received ${locations.length} location(s).`);
 
+  const now = new Date();
+  const currentHour = now.getHours();
+  const currentMinute = now.getMinutes();
+  if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
+    console.log('[BACKGROUND GPS] Past 17:30, forcibly ignoring GPS update to protect privacy.');
+    return;
+  }
+
   // Fetch userId securely from AsyncStorage to enforce ownership
   let userId: string | null = null;
   try {
@@ -163,6 +171,15 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
     if (isExpoGo) {
       console.log('[BackgroundTask] Skipping start in Expo Go (not supported).');
       return true;
+    }
+
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
+      console.log('[BackgroundTask] Past 17:30, forcibly blocking GPS tracking to protect privacy.');
+      Alert.alert('Bảo mật riêng tư', 'Đã quá 17:30, hệ thống tự động tắt định vị GPS.');
+      return false;
     }
 
     const isAlreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)

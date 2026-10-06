@@ -10,20 +10,19 @@ export const insertCheckin = async (
   accuracy: number | null,
   deviceTime: string,
   imageUri: string,
-  synced: number = 0
+  synced: number = 0,
+  type: string = 'REGULAR'
 ) => {
   const db = await initDatabase();
 
-  // ensure schema handles imageUri if previously missing in some old migrations, though here we ignore for simplicity
-  // Assuming 'imageUri' was added somewhere, or we just rely on standard schema. Wait, the original code had imageUri?
-  // Let's add it to db schema if it was there.
   try { await db.execAsync('ALTER TABLE checkins ADD COLUMN imageUri TEXT;'); } catch (e) { }
+  try { await db.execAsync('ALTER TABLE checkins ADD COLUMN type TEXT DEFAULT "REGULAR";'); } catch (e) { }
 
   await db.runAsync(
-    'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced
+    'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type
   );
-  console.log(`[SQLite Queue] Inserted checkin loc: lat=${latitude}, lng=${longitude}, ts=${deviceTime}, synced=${synced}`);
+  console.log(`[SQLite Queue] Inserted checkin loc: lat=${latitude}, lng=${longitude}, ts=${deviceTime}, synced=${synced}, type=${type}`);
 };
 
 export const getUnsyncedCheckins = async (userId: string) => {

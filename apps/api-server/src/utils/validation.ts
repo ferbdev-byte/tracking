@@ -38,7 +38,11 @@ export const locationBatchSchema = z.object({
   locations: z.array(locationItemSchema).min(1, 'Batch cannot be empty').max(100, 'Batch size exceeds limit of 100'),
 });
 
-export const checkinItemSchema = gpsSchema.extend({
+export const checkinItemSchema = z.object({
+  latitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-90).max(90).nullable().optional()),
+  longitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-180).max(180).nullable().optional()),
+  accuracy: z.preprocess((val) => (val !== undefined && val !== null && val !== '' ? Number(val) : null), z.number().min(0).nullable().optional()),
+  type: z.string().optional(),
   eventId: z.string().max(255).optional().nullable(),
   userId: z.string().max(255),
   deviceTime: timeSchema,

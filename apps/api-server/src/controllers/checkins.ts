@@ -27,7 +27,7 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     });
   }
 
-  const { eventId, userId, latitude, longitude, accuracy, deviceTime } = validationResult.data;
+  const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
 
   // Authorization Check
   try {
@@ -89,26 +89,29 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
       }
     }
 
-    // GATING: Ensure user has active attendance at the time of checkin
-    const activeAttendance = await prisma.attendance.findFirst({
-      where: {
-        userId,
-        startTime: { lte: new Date(deviceTime) },
-        OR: [
-          { endTime: null },
-          { endTime: { gte: new Date(deviceTime) } }
-        ]
-      },
-    });
+    // GATING: Ensure user has active attendance at the time of checkin unless it's OVERTIME
+    let activeAttendance = null;
+    if (type !== 'OVERTIME') {
+      activeAttendance = await prisma.attendance.findFirst({
+        where: {
+          userId,
+          startTime: { lte: new Date(deviceTime) },
+          OR: [
+            { endTime: null },
+            { endTime: { gte: new Date(deviceTime) } }
+          ]
+        },
+      });
 
-    if (!activeAttendance) {
-      if (objectKey) {
-        try {
-          await deleteStorageObject('checkins', objectKey);
-        } catch (e) { }
+      if (!activeAttendance) {
+        if (objectKey) {
+          try {
+            await deleteStorageObject('checkins', objectKey);
+          } catch (e) { }
+        }
+        console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
+        return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
       }
-      console.error(`[CHECKIN VALIDATION FAILED] reason=no_active_shift, status=403, deviceTime=${deviceTime}`);
-      return res.status(403).json({ error: 'Cannot check-in outside of an active shift' });
     }
 
     // [PHASE 4: FACE RECOGNITION (Mock Integration)]
@@ -128,8 +131,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         eventId: eventId || null,
         userId,
         organizationId: authUser.organizationId,
-        latitude,
-        longitude,
+        type: type || 'REGULAR',
+        latitude: latitude ?? null,
+        longitude: longitude ?? null,
         accuracy: accuracy || null,
         deviceTime: new Date(deviceTime),
         imageUrl,
