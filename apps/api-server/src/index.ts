@@ -10,6 +10,7 @@ import rateLimit from 'express-rate-limit';
 import { User, LocationPayload } from '@tracking/shared-types';
 import routes from './routes';
 import path from 'path';
+import { setupCronJobs } from './jobs/cron';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
@@ -62,6 +63,9 @@ app.get('/health', (req, res) => {
 import { SocketService } from './services/SocketService';
 
 export const socketService = new SocketService(io);
+
+// Khởi chạy các Cron Job tự động hóa
+setupCronJobs();
 
 io.on('connection', (socket) => {
   socketService.handleConnection(socket);

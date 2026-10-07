@@ -524,6 +524,71 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
   }
 };
 
+export const getEmployeeLocationsPaginated = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { date, cursor, limit = '100' } = req.query; // date: YYYY-MM-DD
+
+    if (!date || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
+    }
+
+    const canView = await authService.canAccessResource(authUser, 'tracking.history', 'User', id);
+    if (!canView) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const { start, end } = getDayBoundsGMT7(date);
+    if (isNaN(start.getTime())) {
+      return res.status(400).json({ error: 'Invalid date value' });
+    }
+    const takeAmount = Math.max(1, Math.min(parseInt(limit as string) || 100, 500));
+
+    const whereClause = {
+      userId: id,
+      deviceTime: { gte: start, lte: end }
+    };
+
+    // Only count total on the first page load
+    const totalCount = cursor ? undefined : await prisma.location.count({ where: whereClause });
+
+    const locations = await prisma.location.findMany({
+      where: whereClause,
+      take: takeAmount + 1, // Take one extra to check if there is a next page
+      skip: cursor ? 1 : 0,
+      cursor: cursor ? { id: cursor as string } : undefined,
+      orderBy: [{ deviceTime: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        accuracy: true,
+        speed: true,
+        deviceTime: true,
+        serverTime: true
+      }
+    });
+
+    let nextCursor = null;
+    if (locations.length > takeAmount) {
+      locations.pop(); // Remove the extra item
+      nextCursor = locations[locations.length - 1].id;
+    }
+
+    res.json({
+      data: locations,
+      pagination: {
+        total: totalCount,
+        nextCursor
+      }
+    });
+  } catch (error) {
+    console.error('getEmployeeLocationsPaginated Error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
 export const getDailyReconciliation = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
