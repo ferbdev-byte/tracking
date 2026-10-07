@@ -8,7 +8,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
 interface EditProfileModalProps {
   visible: boolean;
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)',
+    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.04)',
     position: 'relative'
   },
   title: { ...theme.typography.h3, color: theme.colors.textPrimary },
@@ -243,18 +243,18 @@ const styles = StyleSheet.create({
   sectionTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1 },
   inputGroup: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(24, 24, 27, 0.5)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)',
     borderRadius: theme.radius.lg,
     marginBottom: 12, overflow: 'hidden'
   },
-  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: 'rgba(255,255,255,0.05)' },
+  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.04)' },
   input: {
     flex: 1, paddingHorizontal: 16, paddingVertical: 16,
     color: theme.colors.textPrimary, ...theme.typography.bodyLg
   },
   footer: {
-    padding: 24, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.05)',
+    padding: 24, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.04)',
     backgroundColor: theme.colors.background
   },
   saveBtn: {
@@ -267,8 +267,8 @@ const styles = StyleSheet.create({
   avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start' },
   avatarUploadBtn: {
     width: 120, height: 120, borderRadius: 60,
-    backgroundColor: 'rgba(24, 24, 27, 0.5)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.6)',
+    borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)',
     justifyContent: 'center', alignItems: 'center',
     overflow: 'hidden', ...theme.shadows.soft
   },

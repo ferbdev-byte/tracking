@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, Text, TextInput, StyleSheet, ActivityIndicator, Alert,
-  KeyboardAvoidingView, Platform, ScrollView, Animated
+  KeyboardAvoidingView, Platform, ScrollView, Animated, TouchableOpacity
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MapPin, ArrowRight, CheckCircle2 } from 'lucide-react-native';
+import { MapPin, ArrowRight, Check, KeySquare, User } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +18,6 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [focusedInput, setFocusedInput] = useState<'username'|'password'|null>(null);
   const [rememberMe, setRememberMe] = useState(true);
 
   // Animations
@@ -100,88 +99,94 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   return (
     <View style={styles.container}>
       <LinearGradient 
-        colors={['#E6F4FE', '#FFFFFF', '#E6F4FE']}
+        colors={['#f8fafc', '#eff6ff', '#e0e7ff']}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
       />
       <SafeAreaView style={styles.safeArea}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
           <ScrollView 
             contentContainerStyle={styles.scrollContent} 
             bounces={false} 
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
           >
             <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
               
               {/* Brand Section */}
               <View style={styles.brandSection}>
-                <LinearGradient 
-                  colors={[theme.colors.primary, theme.colors.primaryDark]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={styles.logoBox}
-                >
-                  <MapPin size={40} color="#FFFFFF" strokeWidth={2.5} />
-                </LinearGradient>
+                <View style={styles.logoWrapper}>
+                  <LinearGradient 
+                    colors={[theme.colors.primary, theme.colors.primaryDark]}
+                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                    style={styles.logoBox}
+                  >
+                    <MapPin size={42} color="#FFFFFF" strokeWidth={2.5} />
+                  </LinearGradient>
+                  <View style={styles.logoGlow} />
+                </View>
                 <Text style={styles.brandTitle}>FieldPulse</Text>
-                <Text style={styles.brandSubtitle}>Command Center</Text>
+                <Text style={styles.brandSubtitle}>Intelligent Workspace</Text>
               </View>
 
-              {/* Glassmorphism Form Section */}
-              <View style={styles.glassForm}>
-                <View style={[styles.inputBox, focusedInput === 'username' && styles.inputBoxFocused]}>
+              {/* Form Section */}
+              <View style={styles.formCard}>
+                <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Tài khoản</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Nhập tên đăng nhập"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={username}
-                    onChangeText={setUsername}
-                    autoCapitalize="none"
-                    editable={!loading}
-                    onFocus={() => setFocusedInput('username')}
-                    onBlur={() => setFocusedInput(null)}
-                  />
+                  <View style={styles.inputWrapper}>
+                    <User size={20} color={theme.colors.textTertiary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Nhập tên đăng nhập..."
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={username}
+                      onChangeText={setUsername}
+                      autoCapitalize="none"
+                      editable={!loading}
+                      autoCorrect={false}
+                    />
+                  </View>
                 </View>
 
-                <View style={[styles.inputBox, focusedInput === 'password' && styles.inputBoxFocused]}>
+                <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Mật khẩu</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Nhập mật khẩu"
-                    placeholderTextColor={theme.colors.textTertiary}
-                    value={password}
-                    onChangeText={setPassword}
-                    secureTextEntry
-                    editable={!loading}
-                    onFocus={() => setFocusedInput('password')}
-                    onBlur={() => setFocusedInput(null)}
-                  />
+                  <View style={styles.inputWrapper}>
+                    <KeySquare size={20} color={theme.colors.textTertiary} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Nhập mật khẩu..."
+                      placeholderTextColor={theme.colors.textTertiary}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry
+                      editable={!loading}
+                      autoCapitalize="none"
+                    />
+                  </View>
                 </View>
 
-                <View style={styles.rememberRow}>
-                  <AnimatedButton 
-                    style={styles.rememberBtn} 
-                    onPress={() => setRememberMe(!rememberMe)}
-                  >
-                    <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
-                      {rememberMe && <CheckCircle2 size={14} color="#FFFFFF" />}
-                    </View>
-                    <Text style={styles.rememberText}>Ghi nhớ đăng nhập</Text>
-                  </AnimatedButton>
-                </View>
+                <TouchableOpacity 
+                  style={styles.rememberRow} 
+                  activeOpacity={0.7} 
+                  onPress={() => setRememberMe(!rememberMe)}
+                >
+                  <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
+                    {rememberMe && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+                  </View>
+                  <Text style={styles.rememberText}>Duy trì đăng nhập</Text>
+                </TouchableOpacity>
 
                 <AnimatedButton onPress={handleLogin} disabled={loading} style={styles.loginBtnWrapper}>
                   <LinearGradient 
                     colors={[theme.colors.primary, theme.colors.primaryDark]}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={[styles.loginBtn, loading && { opacity: 0.7 }]}
+                    style={[styles.loginBtn, loading && { opacity: 0.8 }]}
                   >
                     {loading ? (
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Text style={styles.loginBtnText}>ĐĂNG NHẬP NGAY</Text>
+                        <Text style={styles.loginBtnText}>ĐĂNG NHẬP</Text>
                         <ArrowRight size={20} color="#FFFFFF" />
                       </>
                     )}
@@ -200,82 +205,146 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.xl, justifyContent: 'center', paddingBottom: 60 },
+  scrollContent: { 
+    flexGrow: 1, 
+    paddingHorizontal: 24, 
+    justifyContent: 'center', 
+    paddingBottom: 40 
+  },
   
-  brandSection: { marginBottom: theme.spacing.xxxl, alignItems: 'center' },
+  brandSection: { 
+    alignItems: 'center', 
+    marginBottom: 48 
+  },
+  logoWrapper: {
+    position: 'relative',
+    marginBottom: 24,
+  },
   logoBox: {
-    width: 88, height: 88, 
-    borderRadius: 24, 
-    justifyContent: 'center', alignItems: 'center',
-    marginBottom: theme.spacing.xl,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    width: 96, 
+    height: 96, 
+    borderRadius: 32, 
+    justifyContent: 'center', 
+    alignItems: 'center',
+    zIndex: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
   },
-  brandTitle: { ...theme.typography.h1, color: theme.colors.textPrimary, marginBottom: 8, fontSize: 32 },
-  brandSubtitle: { ...theme.typography.bodyLg, color: theme.colors.textSecondary, letterSpacing: 1.5 },
+  logoGlow: {
+    position: 'absolute',
+    top: 10, left: 10, right: -10, bottom: -10,
+    backgroundColor: theme.colors.primary,
+    opacity: 0.3,
+    borderRadius: 32,
+    zIndex: 1,
+    filter: 'blur(15px)',
+  },
+  brandTitle: { 
+    fontSize: 36, 
+    fontWeight: '900', 
+    color: '#0f172a', 
+    letterSpacing: -1,
+    marginBottom: 8 
+  },
+  brandSubtitle: { 
+    fontSize: 15, 
+    fontWeight: '600',
+    color: '#64748b', 
+    letterSpacing: 2,
+    textTransform: 'uppercase'
+  },
 
-  glassForm: {
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
-    borderRadius: 24,
-    padding: theme.spacing.xl,
-    gap: theme.spacing.lg,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 20,
-    elevation: 4,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 1)',
-  },
-  inputBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 16,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: 12,
-  },
-  inputBoxFocused: { 
-    borderColor: theme.colors.primary,
+  formCard: {
     backgroundColor: '#FFFFFF',
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 2,
+    borderRadius: 28,
+    padding: 24,
+    shadowColor: '#64748b',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.08,
+    shadowRadius: 40,
+    elevation: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(226, 232, 240, 0.8)',
   },
-  inputLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 6, fontWeight: '600' },
-  input: { ...theme.typography.bodyLg, color: theme.colors.textPrimary, height: 32, padding: 0 },
+  
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: { 
+    fontSize: 14, 
+    fontWeight: '700', 
+    color: '#334155', 
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 16,
+    height: 56,
+    paddingHorizontal: 16,
+  },
+  inputIcon: {
+    marginRight: 12,
+  },
+  input: { 
+    flex: 1,
+    fontSize: 16, 
+    fontWeight: '500',
+    color: '#0f172a',
+    height: '100%',
+  },
 
-  rememberRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  rememberBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-  checkbox: { 
-    width: 22, height: 22, borderRadius: 6, 
-    borderWidth: 1.5, borderColor: theme.colors.textTertiary,
-    justifyContent: 'center', alignItems: 'center',
-    backgroundColor: '#FFFFFF'
+  rememberRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center', 
+    marginBottom: 28,
+    marginTop: 4,
+    paddingVertical: 8,
   },
-  checkboxActive: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
-  rememberText: { ...theme.typography.body, color: theme.colors.textSecondary, fontWeight: '500' },
+  checkbox: { 
+    width: 24, 
+    height: 24, 
+    borderRadius: 8, 
+    borderWidth: 2, 
+    borderColor: '#cbd5e1',
+    justifyContent: 'center', 
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    marginRight: 12,
+  },
+  checkboxActive: { 
+    backgroundColor: theme.colors.primary, 
+    borderColor: theme.colors.primary 
+  },
+  rememberText: { 
+    fontSize: 15, 
+    fontWeight: '600',
+    color: '#475569', 
+  },
 
   loginBtnWrapper: {
-    marginTop: theme.spacing.xl,
     shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.25,
+    shadowRadius: 24,
     elevation: 8,
   },
   loginBtn: {
     height: 60,
-    borderRadius: 16,
+    borderRadius: 18,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.xl,
+    gap: 12,
   },
-  loginBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontWeight: 'bold', letterSpacing: 0.5 },
+  loginBtnText: { 
+    fontSize: 16, 
+    color: '#FFFFFF', 
+    fontWeight: '800', 
+    letterSpacing: 1 
+  },
 });

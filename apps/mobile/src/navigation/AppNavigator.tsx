@@ -26,7 +26,7 @@ const Tab = createBottomTabNavigator();
 function CustomTabBar({ state, descriptors, navigation }: any) {
   return (
     <View style={styles.tabBarWrapper}>
-      <BlurView intensity={40} tint="dark" style={styles.tabBarInner}>
+      <BlurView intensity={70} tint="light" style={styles.tabBarInner}>
         {state.routes.map((route: any, index: number) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -104,10 +104,10 @@ function TabNavigator() {
   );
 }
 
-export default function AppNavigator() {
+export default function AppNavigator({ initialRouteName = 'Login' }: { initialRouteName?: 'Login' | 'MainTabs' }) {
   return (
     <Stack.Navigator 
-      initialRouteName="Login"
+      initialRouteName={initialRouteName}
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: theme.colors.background },
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
-    backgroundColor: 'rgba(9, 9, 11, 0.8)', // semi-transparent zinc-950
+    backgroundColor: 'rgba(255, 255, 255, 0.85)', // light translucent
   },
   tabItem: {
     alignItems: 'center',

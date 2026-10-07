@@ -8,7 +8,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
 interface EmployeeItem {
   id: string;

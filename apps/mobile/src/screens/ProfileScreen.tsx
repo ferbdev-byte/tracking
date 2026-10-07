@@ -1,307 +1,160 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert, Platform, Image } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LogOut, Shield, ChevronRight, Settings, LifeBuoy, FileText, Calendar, User, Crown, Terminal } from 'lucide-react-native';
+import { CommonActions } from '@react-navigation/native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
 import { LinearGradient } from 'expo-linear-gradient';
-import { logout } from '../services/SyncService';
-import { disconnectSocket } from '../services/SocketClient';
-import { theme } from '../theme';
-import AnimatedButton from '../components/AnimatedButton';
-import EditProfileModal from './EditProfileModal';
-import SupportModal from './SupportModal';
-import * as Updates from 'expo-updates';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [isEditModalVisible, setEditModalVisible] = useState(false);
-  const [isSupportModalVisible, setSupportModalVisible] = useState(false);
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(20)).current;
 
   useEffect(() => {
-    loadProfile();
-  }, []);
+    Animated.parallel([
+      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
+      Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true, easing: Easing.out(Easing.ease) })
+    ]).start();
 
-  const loadProfile = async () => {
-    try {
-      setLoading(true);
-      const cached = await AsyncStorage.getItem('user');
-      if (cached) setProfile(JSON.parse(cached));
-
-      const token = await AsyncStorage.getItem('auth_token');
-      if (!token) return;
-
-      const res = await axios.get(`${API_URL}/api/v1/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
-      if (res.data?.user) {
-        setProfile(res.data.user);
-        await AsyncStorage.setItem('user', JSON.stringify(res.data.user));
+    AsyncStorage.getItem('user').then(data => {
+      if (data) {
+        try { setProfile(JSON.parse(data)); } catch (e) {}
       }
-    } catch (err: any) {
-    } finally {
-      setLoading(false);
-    }
+    });
+  }, [fadeAnim, slideAnim]);
+
+  const handleLogout = async () => {
+    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
+        await AsyncStorage.removeItem('user');
+        await AsyncStorage.removeItem('auth_token');
+        await AsyncStorage.removeItem('remember_me');
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{ name: 'Login' }],
+          })
+        );
+      }}
+    ]);
   };
 
-  const performLogout = async () => {
-    await logout();
-    disconnectSocket();
-    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+  const C = {
+    bg: '#FBFBFC',
+    surface: '#FFFFFF',
+    text: '#1C1C1E',
+    subText: '#8E8E93',
+    border: 'rgba(0,0,0,0.05)',
+    accent: '#0A7EA4',
+    accentLight: 'rgba(10, 126, 164, 0.08)',
+    danger: '#FF3B30',
+    dangerLight: 'rgba(255, 59, 48, 0.1)',
+    shadow: 'rgba(0, 0, 0, 0.04)'
   };
 
-  const handleLogout = () => {
-    if (Platform.OS === 'web') {
-      if (window.confirm('Bạn có chắc chắn muốn đăng xuất khỏi ca làm việc hiện tại?')) {
-        performLogout();
-      }
-    } else {
-      Alert.alert(
-        'Đăng xuất',
-        'Bạn có chắc chắn muốn đăng xuất khỏi ca làm việc hiện tại?',
-        [
-          { text: 'Hủy', style: 'cancel' },
-          {
-            text: 'Đăng xuất',
-            style: 'destructive',
-            onPress: performLogout
-          }
-        ]
-      );
-    }
-  };
-
-  const roleText = profile?.role === 'SUPER_ADMIN' ? 'Quản trị cấp cao' : 
-                   profile?.role === 'IT' ? 'IT / Hệ thống' :
-                   profile?.role === 'ADMIN' ? 'Quản trị viên (Admin)' : 
-                   profile?.role === 'MANAGER' ? 'Quản lý (Manager)' : 'Nhân viên (Staff)';
+  const renderSettingItem = (icon: any, title: string, subtitle?: string, value?: string, onPress?: () => void, isDestructive = false) => (
+    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[styles.settingItem, { borderBottomColor: C.border }]}>
+      <View style={styles.settingItemLeft}>
+        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : C.bg }]}>
+          {icon}
+        </View>
+        <View>
+          <Text style={[styles.settingTitle, { color: isDestructive ? C.danger : C.text }]}>{title}</Text>
+          {subtitle && <Text style={[styles.settingSubtitle, { color: C.subText }]}>{subtitle}</Text>}
+        </View>
+      </View>
+      <View style={styles.settingItemRight}>
+        {value && <Text style={[styles.settingValue, { color: C.subText }]}>{value}</Text>}
+        {!isDestructive && <ChevronRight size={18} color={C.border} />}
+      </View>
+    </TouchableOpacity>
+  );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: C.bg }]} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        
-        {/* Giant Header Section */}
-        <View style={styles.headerSection}>
-          <View style={{ position: 'relative' }}>
-            <LinearGradient 
-              colors={
-                profile?.role === 'SUPER_ADMIN' ? ['#fcd34d', '#f59e0b'] : // Vàng/Amber
-                profile?.role === 'IT' ? ['#60a5fa', '#3b82f6'] : // Xanh/Blue
-                [theme.colors.primary, theme.colors.primaryDark]
-              }
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.avatarGiant}
-            >
-              <Text style={styles.avatarTextGiant}>
-                {(profile?.fullName || profile?.username || 'U').charAt(0).toUpperCase()}
-              </Text>
-            </LinearGradient>
-            
-            {/* Role Badge */}
-            {(profile?.role === 'SUPER_ADMIN' || profile?.role === 'IT') && (
-              <View style={[
-                styles.roleBadge, 
-                { backgroundColor: profile?.role === 'SUPER_ADMIN' ? '#f59e0b' : '#3b82f6' }
-              ]}>
-                {profile?.role === 'SUPER_ADMIN' 
-                  ? <Image source={require('../../assets/icons/admin-icon.png')} style={{ width: 14, height: 14, tintColor: '#ffffff' }} />
-                  : <Image source={require('../../assets/icons/dev-icon.png')} style={{ width: 14, height: 14, tintColor: '#ffffff' }} />
-                }
-              </View>
-            )}
-          </View>
-          <Text style={styles.nameGiant}>{profile?.fullName || profile?.username || 'Đang tải...'}</Text>
-          <Text style={styles.usernameSub}>@{profile?.username}</Text>
-        </View>
-
-        <View style={styles.bentoBox}>
-          <Text style={styles.sectionTitle}>THÔNG TIN TÀI KHOẢN</Text>
+        <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
           
-          <View style={styles.infoRow}>
-            <View>
-              <Text style={styles.infoLabel}>Phân quyền</Text>
-              <Text style={styles.infoValue}>{roleText}</Text>
-            </View>
-            <Shield size={20} color={theme.colors.primary} />
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.infoRow}>
-            <View>
-              <Text style={styles.infoLabel}>Trạng thái</Text>
-              <Text style={styles.infoValue}>Đang hoạt động</Text>
-            </View>
-            <View style={styles.statusDot} />
-          </View>
-        </View>
+          <Text style={[styles.screenTitle, { color: C.text }]}>Hồ sơ của tôi</Text>
 
-        {/* Profile Action Links */}
-        <View style={styles.bentoBox}>
-          <AnimatedButton style={styles.linkItem} onPress={() => setEditModalVisible(true)}>
-            <View style={styles.linkCenter}>
-              <User size={20} color={theme.colors.textSecondary} />
-              <Text style={styles.linkText}>Chỉnh sửa hồ sơ & Mật khẩu</Text>
+          {/* Profile Header Card */}
+          <View style={[styles.profileCard, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+            <View style={styles.profileHeader}>
+              <View style={[styles.avatarBig, { backgroundColor: C.accentLight }]}>
+                <Text style={[styles.avatarTextBig, { color: C.accent }]}>
+                  {profile?.fullName?.charAt(0) || profile?.username?.charAt(0) || 'U'}
+                </Text>
+              </View>
+              <View style={styles.profileInfo}>
+                <Text style={[styles.profileName, { color: C.text }]}>{profile?.fullName || profile?.username || 'Chưa cập nhật'}</Text>
+                <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'}</Text>
+                <View style={[styles.idBadge, { backgroundColor: C.bg }]}>
+                  <Text style={[styles.idBadgeText, { color: C.subText }]}>ID: {profile?.id || 'N/A'}</Text>
+                </View>
+              </View>
             </View>
-            <View style={styles.linkRight}>
-              <ChevronRight size={20} color={theme.colors.textTertiary} />
-            </View>
-          </AnimatedButton>
-          <View style={styles.divider} />
-          <AnimatedButton style={styles.linkItem} onPress={() => navigation.navigate('CheckinHistory')}>
-            <View style={styles.linkCenter}>
-              <Calendar size={20} color={theme.colors.textSecondary} />
-              <Text style={styles.linkText}>Lịch sử Check-in</Text>
-            </View>
-            <View style={styles.linkRight}>
-              <ChevronRight size={20} color={theme.colors.textTertiary} />
-            </View>
-          </AnimatedButton>
-          <View style={styles.divider} />
-          <AnimatedButton style={styles.linkItem} onPress={() => Alert.alert('Thông báo', 'Tính năng đang được phát triển!')}>
-            <View style={styles.linkCenter}>
-              <Settings size={20} color={theme.colors.textSecondary} />
-              <Text style={styles.linkText}>Cài đặt ứng dụng</Text>
-            </View>
-            <View style={styles.linkRight}>
-              <ChevronRight size={20} color={theme.colors.textTertiary} />
-            </View>
-          </AnimatedButton>
-          <View style={styles.divider} />
-          <AnimatedButton style={styles.linkItem} onPress={() => setSupportModalVisible(true)}>
-            <View style={styles.linkCenter}>
-              <LifeBuoy size={20} color={theme.colors.textSecondary} />
-              <Text style={styles.linkText}>Hỗ trợ / Báo lỗi</Text>
-            </View>
-            <View style={styles.linkRight}>
-              <ChevronRight size={20} color={theme.colors.textTertiary} />
-            </View>
-          </AnimatedButton>
-          <View style={styles.divider} />
-        </View>
+          </View>
 
-        {/* Enhanced Version Info */}
-        <View style={styles.envBox}>
-          <Text style={styles.envTitle}>THÔNG TIN HỆ THỐNG</Text>
-          <View style={styles.envRow}>
-            <Text style={styles.envLabel}>Hệ điều hành</Text>
-            <Text style={styles.envValue}>{Platform.OS.toUpperCase()} {Platform.Version}</Text>
+          {/* Info Section */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
+              {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
+              {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
+              {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
+            </View>
           </View>
-          <View style={styles.envRow}>
-            <Text style={styles.envLabel}>Kênh phát hành</Text>
-            <Text style={styles.envValue}>{Updates.channel || 'Development'}</Text>
-          </View>
-          <View style={styles.envRow}>
-            <Text style={styles.envLabel}>Phiên bản Runtime</Text>
-            <Text style={styles.envValue}>{Updates.runtimeVersion || 'N/A'}</Text>
-          </View>
-          <View style={styles.envRow}>
-            <Text style={styles.envLabel}>Bản vá OTA</Text>
-            <Text style={styles.envValue}>{Updates.isEmbeddedLaunch ? 'Bản gốc (APK)' : (Updates.updateId ? Updates.updateId.substring(0,8) : 'N/A')}</Text>
-          </View>
-        </View>
 
-        <AnimatedButton style={styles.logoutBtn} onPress={handleLogout}>
-          <Text style={styles.logoutBtnText}>ĐĂNG XUẤT</Text>
-          <LogOut size={20} color={theme.colors.danger} />
-        </AnimatedButton>
+          {/* Settings Section */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: C.subText }]}>CÀI ĐẶT ỨNG DỤNG</Text>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
+              {renderSettingItem(<Bell size={20} color={C.text} />, 'Thông báo đẩy', undefined, 'Bật')}
+              {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
+              {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, 'v2.0.1')}
+            </View>
+          </View>
 
+          {/* Logout Section */}
+          <View style={[styles.section, { marginTop: 12 }]}>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
+              {renderSettingItem(<LogOut size={20} color={C.danger} />, 'Đăng xuất khỏi thiết bị', 'Dữ liệu chưa đồng bộ sẽ được giữ lại', undefined, handleLogout, true)}
+            </View>
+          </View>
+          
+        </Animated.View>
       </ScrollView>
-
-      <EditProfileModal 
-        visible={isEditModalVisible}
-        onClose={() => setEditModalVisible(false)}
-        profile={profile}
-        onSuccess={loadProfile}
-      />
-      <SupportModal 
-        visible={isSupportModalVisible}
-        onClose={() => setSupportModalVisible(false)}
-        profile={profile}
-      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { paddingHorizontal: theme.spacing.xl, paddingBottom: 100 },
-
-  headerSection: { width: '100%', alignItems: 'center', marginTop: theme.spacing.xl, marginBottom: theme.spacing.xxxl },
-  avatarGiant: { 
-    width: 96, height: 96, borderRadius: 48, 
-    justifyContent: 'center', alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-    ...theme.shadows.float
-  },
-  avatarTextGiant: { 
-    ...theme.typography.h1, 
-    color: theme.colors.textPrimary, 
-    fontSize: 40,
-    includeFontPadding: false,
-    textAlign: 'center',
-    textAlignVertical: 'center',
-    marginLeft: 2 // Offset negative letterSpacing for single character
-  },
-  roleBadge: {
-    position: 'absolute',
-    bottom: 20, right: -4,
-    width: 28, height: 28,
-    borderRadius: 14,
-    justifyContent: 'center', alignItems: 'center',
-    borderWidth: 2, borderColor: theme.colors.background,
-    ...theme.shadows.soft
-  },
-  nameGiant: { ...theme.typography.h1, color: theme.colors.textPrimary, textAlign: 'center', marginBottom: 4, includeFontPadding: false },
-  usernameSub: { ...theme.typography.bodyLg, color: theme.colors.textSecondary, textAlign: 'center', includeFontPadding: false },
-
-  bentoBox: { 
-    marginBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.xl,
-    borderWidth: 1, borderColor: theme.colors.border,
-    padding: theme.spacing.xl,
-    ...theme.shadows.soft
-  },
-  sectionTitle: { ...theme.typography.caption, color: theme.colors.textTertiary, marginBottom: theme.spacing.lg },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
+  screenTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -1, marginBottom: 24 },
   
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: theme.spacing.xs },
-  infoLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 4 },
-  infoValue: { ...theme.typography.h3, color: theme.colors.textPrimary },
-  divider: { height: 1, backgroundColor: theme.colors.border, marginVertical: theme.spacing.lg },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.colors.success },
-
-  linkItem: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    paddingVertical: theme.spacing.sm,
-    position: 'relative',
-    width: '100%'
-  },
-  linkCenter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  linkRight: { position: 'absolute', right: 0 },
-  linkText: { ...theme.typography.bodyLg, color: theme.colors.textPrimary },
-
-  logoutBtn: {
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    paddingVertical: theme.spacing.lg,
-    borderRadius: theme.radius.full,
-    borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)',
-  },
-  logoutBtnText: { ...theme.typography.h3, color: theme.colors.danger },
+  profileCard: { borderRadius: 24, padding: 24, marginBottom: 32, elevation: 4, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 1, shadowRadius: 20 },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 20 },
+  avatarBig: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center' },
+  avatarTextBig: { fontSize: 32, fontWeight: '800' },
+  profileInfo: { flex: 1 },
+  profileName: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
+  profileRole: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  idBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  idBadgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   
-  envBox: { 
-    marginBottom: theme.spacing.xxl,
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.xl,
-    padding: theme.spacing.xl,
-    borderWidth: 1, borderColor: theme.colors.border,
-    alignItems: 'center'
-  },
-  envTitle: { ...theme.typography.caption, color: theme.colors.textTertiary, marginBottom: theme.spacing.md },
-  envRow: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginBottom: 6 },
-  envLabel: { ...theme.typography.caption, color: theme.colors.textSecondary },
-  envValue: { ...theme.typography.caption, color: theme.colors.textPrimary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  section: { marginBottom: 24 },
+  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 12, marginLeft: 16 },
+  sectionCard: { borderRadius: 20, overflow: 'hidden' },
+  
+  settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1 },
+  settingItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  iconBox: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
+  settingSubtitle: { fontSize: 12, fontWeight: '400' },
+  settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  settingValue: { fontSize: 14, fontWeight: '500' }
 });

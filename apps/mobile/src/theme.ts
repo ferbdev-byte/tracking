@@ -2,15 +2,15 @@ import { TextStyle } from 'react-native';
 
 export const theme = {
   colors: {
-    // Evondev Premium Dark Theme
-    background: '#09090b', // zinc-950
-    surface: '#18181b', // zinc-900 (panel/card base)
-    surfaceElevated: '#27272a', // zinc-800
+    // Enterprise Light Tech Theme
+    background: '#f8fafc', // slate-50
+    surface: '#ffffff', // white
+    surfaceElevated: '#f1f5f9', // slate-100
     
     // Brand Accent
-    primary: '#fa5d19', // Vibrant orange
-    primaryLight: '#ff7a3e', 
-    primaryDark: '#d9470a',
+    primary: '#3b82f6', // blue-500
+    primaryLight: '#60a5fa', 
+    primaryDark: '#2563eb',
     
     // Semantic States
     success: '#10b981', // Emerald 500
@@ -21,15 +21,15 @@ export const theme = {
     dangerLight: 'rgba(239, 68, 68, 0.1)',
 
     // Typography
-    textPrimary: '#ffffff',
-    textSecondary: '#a1a1aa', // zinc-400
-    textTertiary: '#71717a', // zinc-500
+    textPrimary: '#0f172a', // slate-900
+    textSecondary: '#475569', // slate-600
+    textTertiary: '#94a3b8', // slate-400
 
     // Structural
-    border: 'rgba(255, 255, 255, 0.1)', 
-    borderStrong: 'rgba(255, 255, 255, 0.15)',
+    border: 'rgba(0, 0, 0, 0.08)', 
+    borderStrong: 'rgba(0, 0, 0, 0.15)',
     transparent: 'transparent',
-    overlay: 'rgba(0, 0, 0, 0.7)',
+    overlay: 'rgba(255, 255, 255, 0.7)',
   },
   spacing: {
     xs: 4,
@@ -66,11 +66,11 @@ export const theme = {
       elevation: 4,
     },
     float: {
-      shadowColor: '#fa5d19', // Accent glow for primary actions
+      shadowColor: '#3b82f6', // Accent glow for primary actions
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.3,
-      shadowRadius: 24,
-      elevation: 10,
+      shadowOpacity: 0.2,
+      shadowRadius: 20,
+      elevation: 8,
     }
   }
 };

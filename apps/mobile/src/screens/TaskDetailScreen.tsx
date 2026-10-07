@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   taskDesc: { ...theme.typography.body, color: theme.colors.textSecondary, marginBottom: 16 },
   statusActions: { flexDirection: 'row', gap: theme.spacing.md },
   actionBtn: { flex: 1, height: 48, borderRadius: theme.radius.md, justifyContent: 'center', alignItems: 'center' },
-  actionBtnText: { ...theme.typography.h3, color: '#fff' },
+  actionBtnText: { ...theme.typography.h3, color: '#0f172a' },
   sectionTitle: { ...theme.typography.h2, color: theme.colors.textPrimary, marginBottom: theme.spacing.lg },
   timelineContainer: {
     backgroundColor: theme.colors.surface,
