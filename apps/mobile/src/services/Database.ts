@@ -4,12 +4,6 @@ import { ensureMigrated } from './StorageMigration';
 let db: SQLite.SQLiteDatabase | null = null;
 let initPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export const initDatabase = () => {
-  if (!initPromise) {
-    initPromise = (async () => {
-      const d = await SQLite.openDatabaseAsync('tracking.db');
-      await d.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-
 export const applySchemaV1 = async (txn: any) => {
   // Init locations table
   await txn.execAsync(`
