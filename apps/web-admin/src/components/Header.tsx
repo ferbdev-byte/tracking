@@ -163,21 +163,7 @@ export default function Header() {
 
               {/* Changelog entries */}
               <div className="max-h-[380px] overflow-y-auto">
-                {/* System Alert (Budget Lock) */}
-                <div className="flex items-start gap-3 px-4 py-3.5 border-b border-[var(--fp-border)] bg-[rgba(248,113,113,0.05)] hover:bg-[rgba(248,113,113,0.1)] transition-all relative">
-                  <div className="absolute left-0 top-0 bottom-0 w-0.5 bg-red-500" />
-                  <div className="mt-0.5 p-2 rounded-lg shrink-0 text-red-500" style={{ background: 'rgba(248,113,113,0.12)', border: '1px solid rgba(248,113,113,0.3)' }}>
-                    <Shield size={15} strokeWidth={2.5} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[13px] font-bold text-red-500 truncate">System Features Temporarily Restricted</p>
-                    </div>
-                    <p className="text-[12px] text-[var(--fp-text-secondary)] mt-0.5 leading-relaxed">
-                      Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.
-                    </p>
-                  </div>
-                </div>
+
 
                 {changelog.map((entry, idx) => {
                   const cfg = TYPE_CONFIG[entry.type];

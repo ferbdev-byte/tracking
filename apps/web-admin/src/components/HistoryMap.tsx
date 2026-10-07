@@ -1,6 +1,6 @@
 'use client';
 
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
@@ -184,6 +184,7 @@ export default function HistoryMap(props: HistoryMapProps) {
   const center = getCompanyLocation();
 
   const validLocations = locations.filter(l => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude));
+  const pathPositions: [number, number][] = validLocations.map(l => [l.latitude, l.longitude]);
   
   const latestLocation = validLocations.length > 0 ? validLocations[validLocations.length - 1] : null;
 
@@ -229,6 +230,14 @@ export default function HistoryMap(props: HistoryMapProps) {
         <AnimatedCurrentMarker location={latestLocation} />
       )}
 
+      {/* Route Polyline */}
+      {pathPositions.length > 1 && (
+        <Polyline 
+          positions={pathPositions} 
+          pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }} 
+        />
+      )}
+
       {/* Legend inside map */}
       <div className="absolute bottom-4 right-4 bg-white/95 backdrop-blur p-3 rounded-xl shadow-lg z-[1000] border border-slate-200/60 text-[11px] font-bold text-slate-500 flex flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -238,6 +247,10 @@ export default function HistoryMap(props: HistoryMapProps) {
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-blue-500 border border-white"></div>
           <span>CHECK-IN</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-1 bg-blue-500 rounded"></div>
+          <span>LỘ TRÌNH</span>
         </div>
       </div>
     </MapContainer>
