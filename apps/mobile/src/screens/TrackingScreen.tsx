@@ -549,7 +549,7 @@ export default function TrackingScreen({ navigation }: any) {
     if (!cameraPermission?.granted) {
       const permission = await requestCameraPermission();
       if (!permission.granted) {
-        Alert.alert('Lỗi camera', 'Cần cấp quyền Camera để nhận diện khuôn mặt.');
+        Alert.alert('Lỗi camera', 'Cần cấp quyền Camera để chụp ảnh hiện trường.');
         return;
       }
     }
@@ -692,35 +692,33 @@ export default function TrackingScreen({ navigation }: any) {
     return (
       <Modal visible={isCheckingIn} transparent={false} animationType="slide" onRequestClose={cancelCamera}>
         <View style={styles.container}>
-        <CameraView ref={cameraRef} style={styles.cameraFull} facing="front" onCameraReady={() => setCameraReady(true)}>
+        <CameraView ref={cameraRef} style={styles.cameraFull} facing="back" onCameraReady={() => setCameraReady(true)}>
           <View style={styles.scannerOverlay}>
             <SafeAreaView style={styles.privateScanHeader}>
               <AnimatedButton onPress={cancelCamera} style={styles.closeBtn}>
                 <X size={24} color="#1C1C1E" />
               </AnimatedButton>
-              <Text style={styles.privateScanTitle}>Chụp ảnh check-in</Text>
+              <Text style={styles.privateScanTitle}>Chụp ảnh tại điểm check-in</Text>
               <View style={{ width: 40 }} />
             </SafeAreaView>
 
             <View style={styles.scannerWrapper}>
-              <View style={styles.scannerRing2} />
-              <View style={styles.scannerRing1} />
-              <View style={styles.scannerCircle} />
+              <View style={styles.sceneFinder} />
             </View>
 
             <Text style={styles.scannerInstructions}>
-              Giữ khuôn mặt trong vòng tròn rồi bấm chụp
+              Hướng camera vào khu vực cần ghi nhận rồi bấm chụp
             </Text>
 
             <BlurView intensity={80} tint="light" style={styles.privateInfoCard}>
               <View style={styles.privateInfoRow}>
                 <ShieldCheck color={C.success} size={20} />
-                <Text style={styles.privateInfoText}>Ảnh được gửi qua kết nối HTTPS tới quản lý của bạn</Text>
+                <Text style={styles.privateInfoText}>Ảnh được gửi qua kết nối bảo mật tới quản lý của bạn</Text>
               </View>
               <View style={styles.privateInfoRow}>
                 <MapPin color={C.subText} size={20} />
                 <Text style={styles.privateInfoText}>
-                  Vị trí GPS được gửi kèm ảnh để xác nhận bạn có mặt
+                  Ảnh và vị trí GPS được gửi về quản lý để xác nhận bạn có mặt
                 </Text>
               </View>
               
@@ -1093,6 +1091,7 @@ const styles = StyleSheet.create({
   privateScanTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5 },
   
   scannerWrapper: { alignItems: 'center', justifyContent: 'center', marginVertical: 32, position: 'relative' },
+  sceneFinder: { width: 280, height: 200, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'transparent' },
   scannerCircle: { width: 260, height: 260, borderRadius: 130, overflow: 'hidden', borderWidth: 2, borderColor: '#0A7EA4', shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 30, elevation: 10, backgroundColor: 'transparent' },
   scannerRing1: { position: 'absolute', width: 290, height: 290, borderRadius: 145, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.3, borderStyle: 'dashed' },
   scannerRing2: { position: 'absolute', width: 320, height: 320, borderRadius: 160, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.1 },
