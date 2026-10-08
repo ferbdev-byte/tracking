@@ -3,6 +3,7 @@ import { prisma } from '../db';
 import { socketService } from '../index';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { attendanceSchema } from '../utils/validation';
+import { isLateStart } from '../utils/trackingPolicy';
 
 export const startShift = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -81,7 +82,8 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       authUser.teamId
     );
 
-    res.status(201).json({ success: true, data: attendance });
+    const isLate = isLateStart(attendance.startTime);
+    res.status(201).json({ success: true, data: { ...attendance, isLate } });
   } catch (error) {
     console.error('Error starting shift:', error);
     res.status(500).json({ error: 'Failed to start shift' });

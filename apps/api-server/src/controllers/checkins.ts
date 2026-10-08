@@ -4,6 +4,7 @@ import { socketService } from '../index';
 import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject } from '../utils/storage';
 import crypto from 'crypto';
 import path from 'path';
@@ -28,6 +29,10 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
   }
 
   const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
+
+  if (type !== 'OVERTIME' && getTrackingPolicy(deviceTime) !== 'ALLOWED') {
+    return res.status(403).json({ error: 'Ngoài giờ check-in' });
+  }
 
   // Authorization Check
   try {
@@ -238,7 +243,24 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
     const userMap = new Map<string, any>(users.map(u => [u.id, u]));
 
-    const validCheckins = checkins.filter(chk => {
+    const intentionallySkippedEventIds: string[] = [];
+    const timeFilteredCheckins = checkins.filter(chk => {
+      if (chk.type !== 'OVERTIME' && getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
+        if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
+        return false;
+      }
+      return true;
+    });
+
+    if (timeFilteredCheckins.length === 0) {
+      return res.status(201).json({
+        success: true,
+        count: 0,
+        acceptedEventIds: intentionallySkippedEventIds,
+      });
+    }
+
+    const validCheckins = timeFilteredCheckins.filter(chk => {
       const chkTime = new Date(chk.deviceTime).getTime();
       const userAttendances = attendances.filter(a => a.userId === chk.userId);
       return userAttendances.some(att => {
@@ -299,7 +321,11 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       }
     });
 
-    res.status(201).json({ success: true, count: data.length });
+    res.status(201).json({ 
+      success: true, 
+      count: data.length,
+      acceptedEventIds: [...data.map(d => d.eventId).filter(Boolean), ...intentionallySkippedEventIds] 
+    });
   } catch (error) {
     console.error('Error processing checkin batch:', error);
     res.status(500).json({ error: 'Failed to process checkins' });

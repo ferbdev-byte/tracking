@@ -18,6 +18,7 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { Platform, Alert } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -74,16 +75,16 @@ try {
     return;
   }
 
-  const now = new Date();
-  const currentHour = now.getHours();
-  const currentMinute = now.getMinutes();
-  
-  const isBefore8AM = currentHour < 8;
-  const isAfter530PM = currentHour > 17 || (currentHour === 17 && currentMinute >= 30);
+  if (!locations || locations.length === 0) return;
 
-  if (isBefore8AM || isAfter530PM) {
-    console.log('[BACKGROUND GPS] Outside working hours (08:00 - 17:30), forcibly stopping GPS tracking.');
+  const latestLoc = locations[locations.length - 1];
+  if (getTrackingPolicy(latestLoc.timestamp) === 'AFTER_WORK') {
+    console.log('[BACKGROUND GPS] Outside working hours (after 17:30), forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
+  }
+
+  const validLocations = locations.filter(loc => getTrackingPolicy(loc.timestamp) === 'ALLOWED');
+  if (validLocations.length === 0) {
     return;
   }
 
@@ -115,7 +116,7 @@ try {
     }
   }
 
-  for (const loc of locations) {
+  for (const loc of validLocations) {
     try {
       const { latitude, longitude } = loc.coords;
       const accuracy = loc.coords.accuracy ?? 50;
@@ -194,15 +195,10 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       return true;
     }
 
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    
-    const isBefore8AM = currentHour < 8;
-    const isAfter530PM = currentHour > 17 || (currentHour === 17 && currentMinute >= 30);
+    const policy = getTrackingPolicy(Date.now());
 
-    if (isBefore8AM || isAfter530PM) {
-      console.log('[BackgroundTask] Outside working hours, forcibly blocking GPS tracking.');
+    if (policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') {
+      console.log(`[BackgroundTask] Outside working hours (${policy}), forcibly blocking GPS tracking.`);
       Alert.alert('Khung giờ làm việc', 'Chỉ có thể chấm công và bật định vị trong khung giờ 08:00 - 17:30.');
       return false;
     }
