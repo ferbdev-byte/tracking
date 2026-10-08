@@ -544,6 +544,13 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const handleCapturePhoto = async (type: 'REGULAR' | 'OVERTIME' = 'REGULAR') => {
+    setCheckinType(type);
+    
+    if (type === 'OVERTIME') {
+      await confirmAndUploadCheckin(true);
+      return;
+    }
+
     if (!cameraPermission?.granted) {
       const permission = await requestCameraPermission();
       if (!permission.granted) {
@@ -586,15 +593,19 @@ export default function TrackingScreen({ navigation }: any) {
     setUploadError(null);
   };
 
-  const confirmAndUploadCheckin = async () => {
-    if (!capturedImageUri || !user) return;
+  const confirmAndUploadCheckin = async (bypassImage = false) => {
+    if (!bypassImage && !capturedImageUri) return;
+    if (!user) return;
     setIsUploading(true);
     setUploadError(null);
 
     try {
-      const filename = uuid.v4() + '.jpg';
-      const persistentUri = FileSystem.documentDirectory + filename;
-      await FileSystem.moveAsync({ from: capturedImageUri, to: persistentUri });
+      let persistentUri = '';
+      if (capturedImageUri) {
+        const filename = uuid.v4() + '.jpg';
+        persistentUri = FileSystem.documentDirectory + filename;
+        await FileSystem.moveAsync({ from: capturedImageUri, to: persistentUri });
+      }
 
       let loc: { latitude: number; longitude: number; accuracy: number };
       if (checkinType === 'OVERTIME') {
@@ -624,7 +635,9 @@ export default function TrackingScreen({ navigation }: any) {
           if (loc.accuracy) formData.append('accuracy', String(loc.accuracy));
           formData.append('deviceTime', deviceTime);
           formData.append('type', checkinType);
-          formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+          if (persistentUri) {
+            formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+          }
 
           const token = await AsyncStorage.getItem('auth_token');
           await axios.post(`${API_URL}/api/v1/checkins`, formData, {
@@ -638,8 +651,10 @@ export default function TrackingScreen({ navigation }: any) {
       await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, checkinType);
 
       // --- LỖI 2 FIX: Update Marker ---
-      await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
-      emitLocationUpdate(loc.latitude, loc.longitude, loc.accuracy, deviceTime);
+      if (checkinType !== 'OVERTIME') {
+        await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
+        emitLocationUpdate(loc.latitude, loc.longitude, loc.accuracy, deviceTime);
+      }
 
       await loadCheckins();
       setShowSuccess(true);
