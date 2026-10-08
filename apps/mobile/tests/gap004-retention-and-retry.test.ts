@@ -81,7 +81,7 @@ require.cache[modulePathSQLite] = {
   filename: modulePathSQLite,
   loaded: true,
   exports: mockSQLite
-} as NodeModule;
+} as unknown as NodeModule;
 
 const modulePathFS = require.resolve('expo-file-system');
 require.cache[modulePathFS] = {
@@ -89,7 +89,7 @@ require.cache[modulePathFS] = {
   filename: modulePathFS,
   loaded: true,
   exports: mockFileSystem
-} as NodeModule;
+} as unknown as NodeModule;
 
 const modulePathNetInfo = require.resolve('@react-native-community/netinfo');
 require.cache[modulePathNetInfo] = {
@@ -99,7 +99,7 @@ require.cache[modulePathNetInfo] = {
   exports: mockNetInfo,
   __esModule: true,
   default: mockNetInfo
-} as NodeModule;
+} as unknown as NodeModule;
 
 const modulePathRN = require.resolve('react-native');
 require.cache[modulePathRN] = {
@@ -109,7 +109,7 @@ require.cache[modulePathRN] = {
   exports: mockReactNative,
   __esModule: true,
   default: mockReactNative
-} as NodeModule;
+} as unknown as NodeModule;
 
 const modulePathAsyncStorage = require.resolve('@react-native-async-storage/async-storage');
 require.cache[modulePathAsyncStorage] = {
@@ -119,7 +119,7 @@ require.cache[modulePathAsyncStorage] = {
   exports: mockAsyncStorage,
   __esModule: true,
   default: mockAsyncStorage
-} as NodeModule;
+} as unknown as NodeModule;
 
 // ==========================================
 // 2. IMPORTS AFTER MOCKS
