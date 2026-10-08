@@ -535,7 +535,7 @@ export default function TrackingScreen({ navigation }: any) {
     setCheckinType(type);
     
     if (type === 'OVERTIME') {
-      await confirmAndUploadCheckin(true);
+      await confirmAndUploadCheckin(true, 'OVERTIME');
       return;
     }
 
@@ -584,7 +584,8 @@ export default function TrackingScreen({ navigation }: any) {
     setUploadError(null);
   };
 
-  const confirmAndUploadCheckin = async (bypassImage = false) => {
+  const confirmAndUploadCheckin = async (bypassImage = false, typeOverride?: 'REGULAR' | 'OVERTIME') => {
+    const effectiveType = typeOverride ?? checkinType;
     if (!bypassImage && !capturedImageUri) return;
     if (!user) return;
     setIsUploading(true);
@@ -599,7 +600,7 @@ export default function TrackingScreen({ navigation }: any) {
       }
 
       let loc: { latitude: number; longitude: number; accuracy: number };
-      if (checkinType === 'OVERTIME') {
+      if (effectiveType === 'OVERTIME') {
         loc = { latitude: 0, longitude: 0, accuracy: 9999 };
       } else {
         try {
@@ -625,7 +626,7 @@ export default function TrackingScreen({ navigation }: any) {
           formData.append('longitude', String(loc.longitude));
           if (loc.accuracy) formData.append('accuracy', String(loc.accuracy));
           formData.append('deviceTime', deviceTime);
-          formData.append('type', checkinType);
+          formData.append('type', effectiveType);
           if (persistentUri) {
             formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
           }
@@ -639,10 +640,10 @@ export default function TrackingScreen({ navigation }: any) {
         } catch (apiErr: any) {}
       }
 
-      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, checkinType);
+      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, effectiveType);
 
       // --- LỖI 2 FIX: Update Marker ---
-      if (checkinType !== 'OVERTIME') {
+      if (effectiveType !== 'OVERTIME') {
         await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
         emitLocationUpdate(loc.latitude, loc.longitude, loc.accuracy, deviceTime);
       }
