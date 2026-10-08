@@ -1,37 +1,16 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, Lock } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
 import { LinearGradient } from 'expo-linear-gradient';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
 
-  const [resetModalVisible, setResetModalVisible] = useState(false);
-  const [resetStep, setResetStep] = useState(1);
-  const [resetEmailMasked, setResetEmailMasked] = useState('');
-  const [resetToken, setResetToken] = useState('');
-  const [resetCode, setResetCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [resetLoading, setResetLoading] = useState(false);
-  const [cooldownTimer, setCooldownTimer] = useState(0);
-
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
-
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (cooldownTimer > 0) {
-      timer = setTimeout(() => setCooldownTimer(c => c - 1), 1000);
-    }
-    return () => clearTimeout(timer);
-  }, [cooldownTimer]);
 
   useEffect(() => {
     Animated.parallel([
@@ -61,67 +40,6 @@ export default function ProfileScreen({ navigation }: any) {
         );
       }}
     ]);
-  };
-
-  const handleRequestCode = async () => {
-    try {
-      setResetLoading(true);
-      const token = await AsyncStorage.getItem('auth_token');
-      const res = await axios.post(`${API_URL}/api/v1/auth/password/request-code`, {}, {
-        headers: { Authorization: `Bearer ${token}` },
-        timeout: 15000
-      });
-      setResetToken(res.data.resetToken);
-      setResetEmailMasked(res.data.maskedEmail);
-      setResetStep(2);
-      setCooldownTimer(60);
-    } catch (err: any) {
-      let msg = 'Lỗi kết nối';
-      if (err.response?.status === 429) msg = err.response.data?.error || 'Thử lại sau 60 giây';
-      else if (err.response?.status === 503 || err.response?.status === 400) msg = err.response.data?.error || msg;
-      Alert.alert('Lỗi', msg);
-    } finally {
-      setResetLoading(false);
-    }
-  };
-
-  const handleConfirmReset = async () => {
-    if (!resetCode || !newPassword || !confirmPassword) {
-      return Alert.alert('Lỗi', 'Vui lòng điền đầy đủ thông tin');
-    }
-    if (newPassword.length < 8) {
-      return Alert.alert('Lỗi', 'Mật khẩu mới phải có ít nhất 8 ký tự');
-    }
-    if (newPassword !== confirmPassword) {
-      return Alert.alert('Lỗi', 'Mật khẩu xác nhận không khớp');
-    }
-    try {
-      setResetLoading(true);
-      const token = await AsyncStorage.getItem('auth_token');
-      await axios.post(`${API_URL}/api/v1/auth/password/confirm`, {
-        code: resetCode,
-        newPassword,
-        resetToken
-      }, {
-        headers: { Authorization: `Bearer ${token}` },
-        timeout: 15000
-      });
-      Alert.alert('Thành công', 'Đã đổi mật khẩu');
-      setResetModalVisible(false);
-      setResetStep(1);
-      setResetCode('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setResetToken('');
-    } catch (err: any) {
-      let msg = 'Lỗi kết nối';
-      if (err.response?.status === 429 || err.response?.status === 400) {
-        msg = err.response.data?.error || msg;
-      }
-      Alert.alert('Lỗi', msg);
-    } finally {
-      setResetLoading(false);
-    }
   };
 
   const C = {
@@ -200,17 +118,6 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           </View>
 
-          {/* Security Section */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>BẢO MẬT</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
-              {renderSettingItem(<Lock size={20} color={C.text} />, 'Đổi mật khẩu', 'Xác nhận qua email', undefined, () => {
-                setResetStep(1);
-                setResetModalVisible(true);
-              })}
-            </View>
-          </View>
-
           {/* Logout Section */}
           <View style={[styles.section, { marginTop: 12 }]}>
             <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
@@ -220,40 +127,6 @@ export default function ProfileScreen({ navigation }: any) {
           
         </Animated.View>
       </ScrollView>
-
-      {/* Password Reset Modal */}
-      <Modal visible={resetModalVisible} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: C.surface }]}>
-            <Text style={[styles.modalTitle, { color: C.text }]}>Đổi mật khẩu</Text>
-            {resetStep === 1 ? (
-              <View>
-                <Text style={{ marginBottom: 16, color: C.text }}>Mã xác nhận sẽ được gửi về email của bạn.</Text>
-                <TouchableOpacity 
-                  style={[styles.modalButton, (resetLoading || cooldownTimer > 0) && { opacity: 0.5 }]} 
-                  onPress={handleRequestCode}
-                  disabled={resetLoading || cooldownTimer > 0}
-                >
-                  {resetLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalButtonText}>{cooldownTimer > 0 ? `Thử lại sau ${cooldownTimer}s` : 'Gửi mã về email'}</Text>}
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View>
-                <Text style={{ marginBottom: 16, color: C.text }}>Đã gửi mã đến: {resetEmailMasked}</Text>
-                <TextInput style={[styles.input, { color: C.text }]} placeholder="Mã 6 số" placeholderTextColor={C.subText} value={resetCode} onChangeText={setResetCode} keyboardType="number-pad" />
-                <TextInput style={[styles.input, { color: C.text }]} placeholder="Mật khẩu mới" placeholderTextColor={C.subText} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
-                <TextInput style={[styles.input, { color: C.text }]} placeholder="Nhập lại mật khẩu" placeholderTextColor={C.subText} value={confirmPassword} onChangeText={setConfirmPassword} secureTextEntry />
-                <TouchableOpacity style={[styles.modalButton, resetLoading && { opacity: 0.5 }]} onPress={handleConfirmReset} disabled={resetLoading}>
-                  {resetLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.modalButtonText}>Xác nhận</Text>}
-                </TouchableOpacity>
-              </View>
-            )}
-            <TouchableOpacity style={styles.modalCloseButton} onPress={() => setResetModalVisible(false)} disabled={resetLoading}>
-              <Text style={{ color: C.subText }}>Đóng</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -283,13 +156,5 @@ const styles = StyleSheet.create({
   settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
   settingSubtitle: { fontSize: 12, fontWeight: '400' },
   settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  settingValue: { fontSize: 14, fontWeight: '500' },
-
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
-  modalContent: { width: '85%', borderRadius: 20, padding: 24, elevation: 5 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 16 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 12, fontSize: 16 },
-  modalButton: { backgroundColor: '#0A7EA4', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 8 },
-  modalButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
-  modalCloseButton: { alignItems: 'center', marginTop: 16, padding: 8 }
+  settingValue: { fontSize: 14, fontWeight: '500' }
 });
