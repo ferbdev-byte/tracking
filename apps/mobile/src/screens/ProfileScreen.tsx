@@ -1,16 +1,40 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
+import axios from 'axios';
+import EditProfileModal from './EditProfileModal';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
+  
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordLoading, setPasswordLoading] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
+
+  const reloadProfile = async () => {
+    try {
+      const data = await AsyncStorage.getItem('user');
+      if (data) setProfile(JSON.parse(data));
+      const token = await AsyncStorage.getItem('auth_token');
+      if (token) {
+        const res = await axios.get(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setProfile(res.data);
+        await AsyncStorage.setItem('user', JSON.stringify(res.data));
+      }
+    } catch (e) {}
+  };
 
   useEffect(() => {
     Animated.parallel([
@@ -18,12 +42,42 @@ export default function ProfileScreen({ navigation }: any) {
       Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true, easing: Easing.out(Easing.ease) })
     ]).start();
 
-    AsyncStorage.getItem('user').then(data => {
-      if (data) {
-        try { setProfile(JSON.parse(data)); } catch (e) {}
-      }
-    });
+    reloadProfile();
   }, [fadeAnim, slideAnim]);
+
+  const handleChangePassword = async () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert('Lỗi', 'Mật khẩu mới không khớp');
+      return;
+    }
+    if (newPassword.length < 8) {
+      Alert.alert('Lỗi', 'Mật khẩu mới phải có ít nhất 8 ký tự');
+      return;
+    }
+    try {
+      setPasswordLoading(true);
+      const token = await AsyncStorage.getItem('auth_token');
+      await axios.post(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/password/change`, {
+        currentPassword, newPassword
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 15000
+      });
+      Alert.alert('Thành công', 'Đổi mật khẩu thành công');
+      setIsPasswordModalVisible(false);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: any) {
+      Alert.alert('Lỗi', err.response?.data?.error || 'Không thể đổi mật khẩu');
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
 
   const handleLogout = async () => {
     Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
@@ -100,6 +154,14 @@ export default function ProfileScreen({ navigation }: any) {
 
           {/* Info Section */}
           <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: C.subText }]}>TÀI KHOẢN & BẢO MẬT</Text>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
+              {renderSettingItem(<UserCog size={20} color={C.text} />, 'Chỉnh sửa hồ sơ', 'Cập nhật thông tin cá nhân', undefined, () => setIsEditModalVisible(true))}
+              {renderSettingItem(<Lock size={20} color={C.text} />, 'Đổi mật khẩu', 'Tăng cường bảo mật', undefined, () => setIsPasswordModalVisible(true))}
+            </View>
+          </View>
+
+          <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface }]}>
               {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
@@ -127,6 +189,79 @@ export default function ProfileScreen({ navigation }: any) {
           
         </Animated.View>
       </ScrollView>
+
+      {/* Edit Profile Modal */}
+      {isEditModalVisible && (
+        <EditProfileModal
+          visible={isEditModalVisible}
+          onClose={() => setIsEditModalVisible(false)}
+          profile={profile}
+          onSuccess={() => {
+            reloadProfile();
+            setIsEditModalVisible(false);
+          }}
+        />
+      )}
+
+      {/* Password Change Modal */}
+      <Modal visible={isPasswordModalVisible} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: C.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Đổi mật khẩu</Text>
+              <TouchableOpacity onPress={() => setIsPasswordModalVisible(false)} style={styles.closeBtn}>
+                <X size={24} color={C.text} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Mật khẩu hiện tại</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Nhập mật khẩu hiện tại"
+                  secureTextEntry
+                  value={currentPassword}
+                  onChangeText={setCurrentPassword}
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Mật khẩu mới</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
+                  secureTextEntry
+                  value={newPassword}
+                  onChangeText={setNewPassword}
+                />
+              </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Nhập lại mật khẩu mới</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Nhập lại mật khẩu mới"
+                  secureTextEntry
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                />
+              </View>
+              <TouchableOpacity 
+                style={[styles.saveBtn, { backgroundColor: C.accent, opacity: passwordLoading ? 0.7 : 1 }]}
+                onPress={handleChangePassword}
+                disabled={passwordLoading}
+              >
+                {passwordLoading ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <>
+                    <Save size={20} color="#FFF" />
+                    <Text style={styles.saveBtnText}>CẬP NHẬT MẬT KHẨU</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -156,5 +291,16 @@ const styles = StyleSheet.create({
   settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
   settingSubtitle: { fontSize: 12, fontWeight: '400' },
   settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  settingValue: { fontSize: 14, fontWeight: '500' }
+  settingValue: { fontSize: 14, fontWeight: '500' },
+
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
+  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%' },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  modalTitle: { fontSize: 20, fontWeight: '700' },
+  closeBtn: { padding: 4 },
+  inputGroup: { marginBottom: 16 },
+  inputLabel: { fontSize: 14, fontWeight: '600', marginBottom: 8, color: '#333' },
+  input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 12, padding: 16, fontSize: 16, backgroundColor: '#F9F9F9' },
+  saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 16, borderRadius: 12, marginTop: 12, gap: 8 },
+  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '700' }
 });

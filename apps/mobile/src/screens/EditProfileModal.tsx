@@ -23,9 +23,6 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   const [phone, setPhone] = useState(profile?.phone || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl || '');
   
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  
   const [avatarFile, setAvatarFile] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -36,8 +33,6 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       setEmail(profile.email || '');
       setPhone(profile.phone || '');
       setAvatarUrl(profile.avatarUrl || '');
-      setOldPassword('');
-      setNewPassword('');
       setAvatarFile(null);
     }
   }, [visible, profile]);
@@ -62,16 +57,6 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       if (!token) return;
 
       const data: any = { fullName, email, phone };
-      
-      if (newPassword) {
-        if (!oldPassword) {
-          Alert.alert('Lỗi', 'Vui lòng nhập mật khẩu cũ để đổi mật khẩu mới');
-          setLoading(false);
-          return;
-        }
-        data.oldPassword = oldPassword;
-        data.newPassword = newPassword;
-      }
 
       // First upload avatar if a new one was selected
       if (avatarFile) {
@@ -182,30 +167,6 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           </View>
 
           {/* Đổi mật khẩu */}
-          <Text style={[styles.sectionTitle, { marginTop: 24 }]}>ĐỔI MẬT KHẨU (TÙY CHỌN)</Text>
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Lock size={20} color={theme.colors.textSecondary} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="Mật khẩu cũ"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={oldPassword}
-              onChangeText={setOldPassword}
-              secureTextEntry
-            />
-          </View>
-          
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Lock size={20} color={theme.colors.textSecondary} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="Mật khẩu mới"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              secureTextEntry
-            />
-          </View>
 
         </ScrollView>
 

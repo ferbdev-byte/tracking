@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe, updateProfile, uploadMyAvatar, savePushToken } from '../controllers/auth';
+import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassword } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
@@ -64,6 +64,7 @@ router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
 router.post('/auth/me/push-token', savePushToken);
+router.post('/auth/password/change', changePassword);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 
