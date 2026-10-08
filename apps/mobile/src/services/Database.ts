@@ -109,44 +109,81 @@ import * as FileSystem from 'expo-file-system';
 
 export const cleanOldData = async () => {
   const db = await initDatabase();
+  const BATCH_SIZE = 2000;
+  let hasError = false;
+
   try {
-    // 1. Delete synced locations older than 7 days, and quarantined (-1) locations older than 30 days
-    await db.execAsync(`
-      DELETE FROM locations WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7;
-      DELETE FROM locations WHERE synced = -1 AND julianday('now') - julianday(deviceTime) > 30;
-    `);
+    while (true) {
+      const result = await db.runAsync(`
+        DELETE FROM locations 
+        WHERE rowid IN (
+          SELECT rowid FROM locations 
+          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+          LIMIT ${BATCH_SIZE}
+        )
+      `);
+      if (result.changes === 0) break;
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  } catch (error) {
+    hasError = true;
+    console.error('[SQLite Cleanup] Error cleaning locations:', error);
+  }
 
-    // 2. Delete synced attendances older than 7 days. Never auto-delete quarantined (-1).
-    await db.execAsync(`
-      DELETE FROM attendances WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7;
-    `);
+  try {
+    while (true) {
+      const result = await db.runAsync(`
+        DELETE FROM attendances 
+        WHERE rowid IN (
+          SELECT rowid FROM attendances 
+          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+          LIMIT ${BATCH_SIZE}
+        )
+      `);
+      if (result.changes === 0) break;
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  } catch (error) {
+    hasError = true;
+    console.error('[SQLite Cleanup] Error cleaning attendances:', error);
+  }
 
-    // 3. Delete synced checkins older than 7 days and remove their image files. Never auto-delete quarantined (-1).
-    const oldCheckins = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
-      SELECT id, imageUri FROM checkins WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7
-    `);
+  try {
+    while (true) {
+      const oldCheckins = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
+        SELECT id, imageUri FROM checkins 
+        WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+        LIMIT ${BATCH_SIZE}
+      `);
 
-    for (const chk of oldCheckins) {
-      if (chk.imageUri) {
-        try {
-          const fileInfo = await FileSystem.getInfoAsync(chk.imageUri);
-          if (fileInfo.exists) {
-            await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
+      if (oldCheckins.length === 0) break;
+
+      for (const chk of oldCheckins) {
+        if (chk.imageUri) {
+          try {
+            const fileInfo = await FileSystem.getInfoAsync(chk.imageUri);
+            if (fileInfo.exists) {
+              await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
+            }
+          } catch (e) {
+            console.warn('[SQLite Cleanup] Error deleting image:', chk.imageUri, e);
           }
-        } catch (e) {
-          console.warn('[SQLite Cleanup] Error deleting image:', chk.imageUri, e);
         }
       }
-    }
 
-    if (oldCheckins.length > 0) {
-      const ids = oldCheckins.map(c => c.id).join(',');
-      await db.runAsync(`DELETE FROM checkins WHERE id IN (${ids})`);
+      const placeholders = oldCheckins.map(() => '?').join(',');
+      const ids = oldCheckins.map(c => c.id);
+      await db.runAsync(`DELETE FROM checkins WHERE id IN (${placeholders})`, ids);
+      
+      await new Promise(resolve => setTimeout(resolve, 0));
     }
-
-    console.log('[SQLite Cleanup] Cleaned up old records and images.');
   } catch (error) {
-    console.error('[SQLite Cleanup] Error cleaning old data:', error);
+    hasError = true;
+    console.error('[SQLite Cleanup] Error cleaning checkins:', error);
+  }
+
+  if (!hasError) {
+    console.log('[SQLite Cleanup] Cleaned up old records and images.');
   }
 };
 
@@ -157,8 +194,12 @@ export const resetQuarantinedRecords = async () => {
       UPDATE locations SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
       UPDATE checkins SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
       UPDATE attendances SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
+      
+      UPDATE locations SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
+      UPDATE checkins SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
+      UPDATE attendances SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
     `);
-    console.log('[SQLite Cleanup] Reset quarantined (OUT_OF_SHIFT) records back to synced = 0.');
+    console.log('[SQLite Cleanup] Reset quarantined (OUT_OF_SHIFT and MAX_RETRIES) records back to synced = 0.');
   } catch (error) {
     console.error('[SQLite Cleanup] Error resetting quarantined records:', error);
   }

@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus, View, Text, Button, ActivityIndicator, Alert } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { ensureMigrated } from './src/services/StorageMigration';
+import { cleanOldData } from './src/services/Database';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -32,6 +33,7 @@ export default function App() {
       setBootStatus('loading');
       setBootError(null);
       await ensureMigrated(); 
+      cleanOldData().catch(e => console.error('[App] Cleanup failed:', e));
     } catch (e: any) {
       console.error('[App Boot] Fatal migration error:', e);
       setBootError(e);

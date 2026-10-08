@@ -23,18 +23,10 @@ export const insertAttendanceEvent = async (
 export const getUnsyncedAttendances = async (userId: string) => {
   const db = await initDatabase();
   
-  // Quarantine logic
-  await db.execAsync(`
-    UPDATE attendances 
-    SET synced = -1, quarantineReason = 'MAX_RETRIES' 
-    WHERE synced = 0 AND (
-      retryCount >= 5 OR 
-      (firstErrorAt IS NOT NULL AND julianday('now') - julianday(firstErrorAt) > 2)
-    )
-  `);
+
 
   const allRows = await db.getAllAsync(
-    'SELECT * FROM attendances WHERE synced = 0 AND userId = ? AND (nextRetryAt IS NULL OR datetime("now") >= nextRetryAt) ORDER BY deviceTime ASC',
+    `SELECT * FROM attendances WHERE synced = 0 AND userId = ? AND (nextRetryAt IS NULL OR datetime('now') >= nextRetryAt) ORDER BY deviceTime ASC`,
     userId
   );
   return allRows;
@@ -50,7 +42,7 @@ export const incrementAttendanceRetries = async (eventIds: string[]) => {
       SET 
         retryCount = COALESCE(retryCount, 0) + 1,
         firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
-        nextRetryAt = datetime('now', '+' || (1 << COALESCE(retryCount, 0)) || ' minutes')
+        nextRetryAt = datetime('now', '+' || min(1 << min(COALESCE(retryCount, 0), 8), 5) || ' minutes')
       WHERE eventId IN (${placeholders})
     `, chunk);
   }
