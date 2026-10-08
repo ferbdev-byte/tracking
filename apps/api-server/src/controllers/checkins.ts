@@ -118,13 +118,6 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     // In a real scenario, this would compare `imageUrl` with `authUser.referenceImage` using face-api.js or AWS Rekognition.
     let faceMatchScore: number | null = null;
     let faceMatchStatus: string | null = null;
-    if (imageUrl) {
-      console.log(`[AI FACE MATCH] Analyzing photo ${imageUrl} for user ${userId}`);
-      const isFraud = Math.random() < 0.15; // 15% chance of failing the face match for demonstration
-      faceMatchScore = isFraud ? (Math.random() * 30 + 10) : (Math.random() * 15 + 85); 
-      faceMatchStatus = isFraud ? 'FAILED' : 'MATCHED';
-      console.log(`[AI FACE MATCH] Result for user ${userId}: Score=${faceMatchScore.toFixed(2)}, Status=${faceMatchStatus}`);
-    }
 
     const checkin = await prisma.checkin.create({
       data: {
@@ -132,9 +125,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         userId,
         organizationId: authUser.organizationId,
         type: type || 'REGULAR',
-        latitude: latitude ?? null,
-        longitude: longitude ?? null,
-        accuracy: accuracy || null,
+        latitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (latitude ?? null),
+        longitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (longitude ?? null),
+        accuracy: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (accuracy || null),
         deviceTime: new Date(deviceTime),
         imageUrl,
         faceMatchScore,

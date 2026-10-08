@@ -50,6 +50,9 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
     const validLocations = [];
     for (const loc of locations) {
+      if (Math.abs(loc.latitude) < 1e-6 && Math.abs(loc.longitude) < 1e-6) {
+        continue;
+      }
       const locTime = new Date(loc.deviceTime).getTime();
       let isValid = false;
 

@@ -317,16 +317,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
                         </button>
                       )}
                       
-                      {evt.type === 'checkin' && evt.data.faceMatchStatus === 'FAILED' && (
-                        <div className="mt-1.5 inline-flex items-center gap-1 bg-red-100 text-red-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider">
-                          FACE MISMATCH ({evt.data.faceMatchScore?.toFixed(0)}%)
-                        </div>
-                      )}
-                      {evt.type === 'checkin' && evt.data.faceMatchStatus === 'MATCHED' && (
-                        <div className="mt-1.5 inline-flex items-center gap-1 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ml-1">
-                          VERIFIED
-                        </div>
-                      )}
+                      {/* Face match stats hidden temporarily */}
                     </div>
                   </div>
                 ))}

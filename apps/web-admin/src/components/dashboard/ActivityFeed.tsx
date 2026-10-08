@@ -76,16 +76,7 @@ export const ActivityFeed = memo(function ActivityFeed({
                           Ảnh
                         </button>
                       )}
-                      {act.faceMatchStatus === 'FAILED' && (
-                        <span className="ml-1.5 inline-flex items-center gap-1 text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded text-[10px] font-bold border border-red-400/20">
-                          FACE MISMATCH ({act.faceMatchScore?.toFixed(0)}%)
-                        </span>
-                      )}
-                      {act.faceMatchStatus === 'MATCHED' && (
-                        <span className="ml-1.5 inline-flex items-center gap-1 text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded text-[10px] font-bold border border-green-400/20">
-                          VERIFIED
-                        </span>
-                      )}
+                      {/* Face match stats hidden temporarily */}
                     </>
                   )}
                   {act.type === 'START_SHIFT' && <span className="text-green-500">Bắt đầu ca</span>}

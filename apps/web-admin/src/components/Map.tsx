@@ -123,7 +123,7 @@ function FitBoundsController({ markers, isInitialLoading }: { markers: Record<st
     if (isInitialLoading || done) return;
     const size = map.getSize();
     if (size.x <= 0 || size.y <= 0) return;
-    const arr = Object.values(markers).filter(m => m.latitude != null && m.longitude != null);
+    const arr = Object.values(markers).filter(m => m.latitude != null && m.longitude != null && (Math.abs(m.latitude) >= 1e-6 || Math.abs(m.longitude) >= 1e-6));
     if (arr.length === 0) return;
     const pts: [number, number][] = [getCompanyLocation(), ...arr.map(m => [m.latitude, m.longitude] as [number, number])];
     map.fitBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 16 });
@@ -265,7 +265,7 @@ function MapOverlayControls({
   const fitAll = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const arr = Object.values(markers).filter(m => m.latitude && m.longitude);
+    const arr = Object.values(markers).filter(m => m.latitude != null && m.longitude != null && (Math.abs(m.latitude) >= 1e-6 || Math.abs(m.longitude) >= 1e-6));
     if (!arr.length) return;
     map.fitBounds(L.latLngBounds(arr.map(m => [m.latitude, m.longitude])), { padding: [50, 50], maxZoom: 16, animate: true });
   }, [markers, map]);
@@ -433,7 +433,7 @@ interface MapProps {
 const Map = memo(function Map({ markers, checkins = [], isInitialLoading, selectedEmployeeId }: MapProps) {
   const center = getCompanyLocation();
   const [mapMode, setMapMode] = useState<MapMode>('satellite');
-  const markerArray = Object.values(markers).filter(m => m.latitude != null && m.longitude != null);
+  const markerArray = Object.values(markers).filter(m => m.latitude != null && m.longitude != null && (Math.abs(m.latitude) >= 1e-6 || Math.abs(m.longitude) >= 1e-6));
 
   return (
     <MapContainer center={center} zoom={16} style={{ height: '100%', width: '100%' }} zoomControl={false}>
@@ -455,7 +455,7 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
       </Marker>
 
       {/* Checkin Markers */}
-      {checkins.filter(chk => chk.latitude != null && chk.longitude != null).map((chk, idx) => (
+      {checkins.filter(chk => chk.latitude != null && chk.longitude != null && (Math.abs(chk.latitude) >= 1e-6 || Math.abs(chk.longitude) >= 1e-6)).map((chk, idx) => (
         <Marker key={`checkin-${chk.id || idx}`} position={[chk.latitude, chk.longitude]} icon={checkinIcon}>
           <Popup>
             <div style={{ textAlign: 'center', padding: '10px 24px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
