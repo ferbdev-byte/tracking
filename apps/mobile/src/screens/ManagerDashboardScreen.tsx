@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users, UserCheck, AlertTriangle, Clock, RefreshCw } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'react-native';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
@@ -15,6 +16,7 @@ interface EmployeeItem {
   name: string;
   username: string;
   fullName?: string;
+  avatarUrl?: string;
   department?: string;
   team?: string;
   status: string;
@@ -136,15 +138,25 @@ export default function ManagerDashboardScreen({ navigation }: any) {
             return (
               <View key={emp.id} style={styles.empCard}>
                 <View style={styles.empHeader}>
-                  <LinearGradient 
-                    colors={[theme.colors.primary, theme.colors.primaryDark]}
-                    start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                    style={styles.avatar}
-                  >
-                    <Text style={styles.avatarText}>
-                      {emp.fullName ? emp.fullName.charAt(0).toUpperCase() : emp.username.charAt(0).toUpperCase()}
-                    </Text>
-                  </LinearGradient>
+                  <View style={[styles.avatar, { overflow: "hidden" }]}>
+                    {emp.avatarUrl ? (
+                      <Image 
+                        key={emp.avatarUrl}
+                        source={{ uri: emp.avatarUrl }} 
+                        style={{ width: "100%", height: "100%" }} 
+                      />
+                    ) : (
+                      <LinearGradient 
+                        colors={[theme.colors.primary, theme.colors.primaryDark]}
+                        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                        style={styles.avatar}
+                      >
+                        <Text style={styles.avatarText}>
+                          {emp.fullName ? emp.fullName.charAt(0).toUpperCase() : emp.username.charAt(0).toUpperCase()}
+                        </Text>
+                      </LinearGradient>
+                    )}
+                  </View>
                   <View style={styles.empMeta}>
                     <Text style={styles.empName}>{emp.fullName || emp.name || emp.username}</Text>
                     <Text style={styles.empDept}>{emp.department || 'Chưa phân ban'} {emp.team ? `• ${emp.team}` : ''}</Text>
@@ -236,3 +248,5 @@ const styles = StyleSheet.create({
   empDataVal: { ...theme.typography.bodyLg, color: theme.colors.textPrimary, fontWeight: '600' },
   empDataLabel: { ...theme.typography.caption, color: theme.colors.textSecondary },
 });
+
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, Save, Lock, User, Mail, Phone, Camera } from 'lucide-react-native';
@@ -86,10 +86,16 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         data.avatarUrl = avatarUrl;
       }
 
-      await axios.put(`${API_URL}/api/v1/auth/me`, data, {
+      const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, data, {
         headers: { Authorization: `Bearer ${token}` }
       });
       
+      const currentUserStr = await AsyncStorage.getItem('user');
+      let currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
+      const serverUser = updateRes.data?.user ?? {};
+      const newUser = { ...currentUser, ...serverUser, avatarVersion: Date.now() };
+      await AsyncStorage.setItem('user', JSON.stringify(newUser));
+
       Alert.alert('Thành công', 'Đã cập nhật hồ sơ thành công');
       onSuccess();
       onClose();
@@ -106,7 +112,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         <View style={styles.header}>
           <Text style={styles.title}>Cập nhật hồ sơ</Text>
           <AnimatedButton onPress={onClose} style={styles.closeBtn}>
-            <X size={24} color={theme.colors.textPrimary} />
+            <X size={24} color={"#000000"} />
           </AnimatedButton>
         </View>
 
@@ -115,22 +121,22 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           {/* Thông tin cơ bản */}
           <Text style={styles.sectionTitle}>THÔNG TIN CÁ NHÂN</Text>
           <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><User size={20} color={theme.colors.textSecondary} /></View>
+            <View style={styles.inputIcon}><User size={20} color={"#666666"} /></View>
             <TextInput
               style={styles.input}
               placeholder="Họ và tên"
-              placeholderTextColor={theme.colors.textTertiary}
+              placeholderTextColor={"#999999"}
               value={fullName}
               onChangeText={setFullName}
             />
           </View>
           
           <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Mail size={20} color={theme.colors.textSecondary} /></View>
+            <View style={styles.inputIcon}><Mail size={20} color={"#666666"} /></View>
             <TextInput
               style={styles.input}
               placeholder="Email"
-              placeholderTextColor={theme.colors.textTertiary}
+              placeholderTextColor={"#999999"}
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
@@ -139,11 +145,11 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           </View>
           
           <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Phone size={20} color={theme.colors.textSecondary} /></View>
+            <View style={styles.inputIcon}><Phone size={20} color={"#666666"} /></View>
             <TextInput
               style={styles.input}
               placeholder="Số điện thoại"
-              placeholderTextColor={theme.colors.textTertiary}
+              placeholderTextColor={"#999999"}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -156,10 +162,10 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
               {avatarFile ? (
                 <Image source={{ uri: avatarFile.uri }} style={styles.avatarPreview} />
               ) : avatarUrl ? (
-                <Image source={{ uri: avatarUrl }} style={styles.avatarPreview} />
+                <Image source={{ uri: avatarUrl + (avatarUrl.includes('token=') ? '' : (avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile?.avatarVersion || '1')) }} style={styles.avatarPreview} />
               ) : (
                 <View style={styles.avatarPlaceholder}>
-                  <Camera size={32} color={theme.colors.textTertiary} />
+                  <Camera size={32} color={"#999999"} />
                   <Text style={styles.avatarPlaceholderText}>Tải ảnh lên</Text>
                 </View>
               )}
@@ -177,10 +183,10 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color={theme.colors.textPrimary} />
+              <ActivityIndicator color={"#000000"} />
             ) : (
               <>
-                <Save size={20} color={theme.colors.textPrimary} />
+                <Save size={20} color={"#000000"} />
                 <Text style={styles.saveBtnText}>LƯU THAY ĐỔI</Text>
               </>
             )}
@@ -192,48 +198,50 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.04)',
+    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '"#EEEEEE"',
     position: 'relative'
   },
-  title: { ...theme.typography.h3, color: theme.colors.textPrimary },
+  title: { ...theme.typography.h3, color: "#000000" },
   closeBtn: { position: 'absolute', right: 16, padding: 8 },
   scrollContent: { padding: 24, paddingBottom: 60 },
-  sectionTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1 },
+  sectionTitle: { ...theme.typography.caption, color: "#666666", marginBottom: 12, letterSpacing: 1 },
   inputGroup: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.6)',
-    borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)',
+    backgroundColor: '"#FFFFFF"',
+    borderWidth: 1, borderColor: '"#EEEEEE"',
     borderRadius: theme.radius.lg,
     marginBottom: 12, overflow: 'hidden'
   },
-  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.04)' },
+  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: '"#EEEEEE"' },
   input: {
     flex: 1, paddingHorizontal: 16, paddingVertical: 16,
-    color: theme.colors.textPrimary, ...theme.typography.bodyLg
+    color: "#000000", ...theme.typography.bodyLg
   },
   footer: {
-    padding: 24, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.04)',
-    backgroundColor: theme.colors.background
+    padding: 24, borderTopWidth: 1, borderTopColor: '"#EEEEEE"',
+    backgroundColor: "#FFFFFF"
   },
   saveBtn: {
-    backgroundColor: theme.colors.primary,
+    backgroundColor: "#0A7EA4",
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
     paddingVertical: 16, borderRadius: theme.radius.xl,
   },
-  saveBtnText: { ...theme.typography.h3, color: theme.colors.textPrimary, fontSize: 16 },
+  saveBtnText: { ...theme.typography.h3, color: "#FFFFFF", fontSize: 16 },
   avatarSection: { alignItems: 'center', marginBottom: 24, marginTop: 12 },
-  avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start' },
+  avatarLabel: { ...theme.typography.caption, color: "#666666", marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start' },
   avatarUploadBtn: {
     width: 120, height: 120, borderRadius: 60,
-    backgroundColor: 'rgba(255,255,255,0.6)',
-    borderWidth: 1, borderColor: 'rgba(0,0,0,0.04)',
+    backgroundColor: '"#FFFFFF"',
+    borderWidth: 1, borderColor: '"#EEEEEE"',
     justifyContent: 'center', alignItems: 'center',
     overflow: 'hidden', ...theme.shadows.soft
   },
   avatarPreview: { width: '100%', height: '100%' },
   avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  avatarPlaceholderText: { ...theme.typography.caption, color: theme.colors.textTertiary }
+  avatarPlaceholderText: { ...theme.typography.caption, color: "#999999" }
 });
+
+

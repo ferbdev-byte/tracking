@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, Animated, Easing, Dimensions, TouchableOpacity } from 'react-native';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Animated, Easing, Dimensions, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Navigation, Wifi, WifiOff, CloudOff, Play, ArrowRight, User, Clock, CheckCircle2, ChevronRight, Activity, CalendarDays, Repeat, BarChart2, FileText } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -200,8 +200,15 @@ export default function HomeScreen({ navigation }: any) {
               ]} />
 
               {/* Avatar Center - Glassmorphism style */}
-              <View style={[styles.avatarCenter]}>
-                <User size={24} color={C.accent} strokeWidth={2.5} />
+              <View style={[styles.avatarCenter, { overflow: "hidden" }]}>
+                {profile?.avatarUrl ? (
+                  <Image 
+                    source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes("token=") ? "" : (profile.avatarUrl.includes("?") ? "&" : "?") + "v=" + (profile.avatarVersion || "1")) }} 
+                    style={{ width: "100%", height: "100%" }} 
+                  />
+                ) : (
+                  <User size={24} color={C.accent} strokeWidth={2.5} />
+                )}
               </View>
               
               <View style={[styles.onlineDotWrapper]}>
@@ -474,3 +481,4 @@ const styles = StyleSheet.create({
   progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: 4 }
 });
+
