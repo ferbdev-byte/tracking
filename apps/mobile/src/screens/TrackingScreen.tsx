@@ -73,18 +73,6 @@ export default function TrackingScreen({ navigation }: any) {
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
-  const aiScannerAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (isCheckingIn) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(aiScannerAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
-          Animated.timing(aiScannerAnim, { toValue: 0, duration: 2000, useNativeDriver: true })
-        ])
-      ).start();
-    }
-  }, [isCheckingIn]);
 
   useEffect(() => {
     Animated.loop(
@@ -559,32 +547,35 @@ export default function TrackingScreen({ navigation }: any) {
       }
     }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCheckinType(type);
+    setCameraReady(false);
     setIsCheckingIn(true);
   };
 
   const takePicture = async () => {
-    if (cameraRef.current) {
-      setIsUploading(true);
-      try {
-        const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
-        if (photo && photo.uri) {
-           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-           setCapturedImageUri(photo.uri);
-           setIsCheckingIn(false);
-           setUploadError(null);
-        }
-      } catch (e) {
-        Alert.alert('Lỗi camera', 'Không thể chụp ảnh.');
-      } finally {
-        setIsUploading(false);
+    if (!cameraRef.current) {
+      Alert.alert('Lỗi camera', 'Camera chưa sẵn sàng, vui lòng thử lại.');
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
+      if (photo && photo.uri) {
+         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+         setCapturedImageUri(photo.uri);
+         setIsCheckingIn(false);
+         setUploadError(null);
       }
+    } catch (e) {
+      Alert.alert('Lỗi camera', 'Không thể chụp ảnh.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const cancelCamera = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsCheckingIn(false);
+    setCameraReady(false);
   };
 
   const cancelCheckin = () => {
@@ -676,46 +667,53 @@ export default function TrackingScreen({ navigation }: any) {
   // UX/UI RENDER - Evondev Style (Dark Mode, Bento Boxes, Glassmorphism)
   // -----------------------------------------------------
   
+  // Thêm useEffect cho timeout cameraReady
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (isCheckingIn && !cameraReady) {
+      timer = setTimeout(() => {
+        setCameraReady(true);
+      }, 3000);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [isCheckingIn, cameraReady]);
+
   if (isCheckingIn) {
     return (
       <Modal visible={isCheckingIn} transparent={false} animationType="slide" onRequestClose={cancelCamera}>
         <View style={styles.container}>
-        <CameraView style={styles.cameraFull} facing="front" onCameraReady={() => setCameraReady(true)}>
+        <CameraView ref={cameraRef} style={styles.cameraFull} facing="front" onCameraReady={() => setCameraReady(true)}>
           <View style={styles.scannerOverlay}>
             <SafeAreaView style={styles.privateScanHeader}>
               <AnimatedButton onPress={cancelCamera} style={styles.closeBtn}>
                 <X size={24} color="#1C1C1E" />
               </AnimatedButton>
-              <Text style={styles.privateScanTitle}>Xác thực khuôn mặt</Text>
+              <Text style={styles.privateScanTitle}>Chụp ảnh check-in</Text>
               <View style={{ width: 40 }} />
             </SafeAreaView>
 
             <View style={styles.scannerWrapper}>
               <View style={styles.scannerRing2} />
               <View style={styles.scannerRing1} />
-              <View style={styles.scannerCircle}>
-                {cameraReady && (
-                  <Animated.View style={[styles.scannerLaser, {
-                    transform: [{
-                      translateY: aiScannerAnim.interpolate({ inputRange: [0, 1], outputRange: [-120, 120] })
-                    }]
-                  }]} />
-                )}
-              </View>
+              <View style={styles.scannerCircle} />
             </View>
 
             <Text style={styles.scannerInstructions}>
-              Vui lòng giữ khuôn mặt trong vòng tròn{"\n"}để hệ thống nhận diện
+              Giữ khuôn mặt trong vòng tròn rồi bấm chụp
             </Text>
 
             <BlurView intensity={80} tint="light" style={styles.privateInfoCard}>
               <View style={styles.privateInfoRow}>
                 <ShieldCheck color={C.success} size={20} />
-                <Text style={styles.privateInfoText}>Dữ liệu hình ảnh được mã hóa E2E</Text>
+                <Text style={styles.privateInfoText}>Ảnh được gửi qua kết nối HTTPS tới quản lý của bạn</Text>
               </View>
               <View style={styles.privateInfoRow}>
                 <MapPin color={C.subText} size={20} />
-                <Text style={styles.privateInfoText}>Tọa độ GPS ẩn trong quá trình chụp</Text>
+                <Text style={styles.privateInfoText}>
+                  Vị trí GPS được gửi kèm ảnh để xác nhận bạn có mặt
+                </Text>
               </View>
               
               <AnimatedButton onPress={takePicture} disabled={isUploading || !cameraReady}>
@@ -724,7 +722,7 @@ export default function TrackingScreen({ navigation }: any) {
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                   style={styles.scanActionBtn}
                 >
-                  <Text style={styles.scanActionText}>CHỤP XÁC THỰC</Text>
+                  <Text style={styles.scanActionText}>CHỤP ẢNH</Text>
                 </LinearGradient>
               </AnimatedButton>
             </BlurView>
@@ -1067,18 +1065,17 @@ const styles = StyleSheet.create({
   actionBtnSecondaryText: { fontSize: 15, fontWeight: '800' },
 
   cameraFull: { flex: 1 },
-  scannerOverlay: { flex: 1, backgroundColor: 'rgba(255,255,255,0.85)', justifyContent: 'space-between' },
-  privateScanHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16 },
-  closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.05)', justifyContent: 'center', alignItems: 'center' },
-  privateScanTitle: { fontSize: 20, fontWeight: '800', color: '#1C1C1E', letterSpacing: -0.5 },
+  scannerOverlay: { flex: 1, backgroundColor: 'transparent', justifyContent: 'space-between' },
+  privateScanHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, backgroundColor: 'rgba(0,0,0,0.45)' },
+  closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.9)', justifyContent: 'center', alignItems: 'center' },
+  privateScanTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5 },
   
   scannerWrapper: { alignItems: 'center', justifyContent: 'center', marginVertical: 32, position: 'relative' },
   scannerCircle: { width: 260, height: 260, borderRadius: 130, overflow: 'hidden', borderWidth: 2, borderColor: '#0A7EA4', shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 30, elevation: 10, backgroundColor: 'transparent' },
   scannerRing1: { position: 'absolute', width: 290, height: 290, borderRadius: 145, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.3, borderStyle: 'dashed' },
   scannerRing2: { position: 'absolute', width: 320, height: 320, borderRadius: 160, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.1 },
-  scannerLaser: { position: 'absolute', width: '100%', height: 3, backgroundColor: '#0A7EA4', shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 1, shadowRadius: 10, elevation: 5, top: '50%' },
   
-  scannerInstructions: { textAlign: 'center', color: '#1C1C1E', fontSize: 15, fontWeight: '600', lineHeight: 24 },
+  scannerInstructions: { textAlign: 'center', color: '#FFFFFF', fontSize: 15, fontWeight: '600', lineHeight: 24, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, alignSelf: 'center', overflow: 'hidden' },
   
   privateInfoCard: { margin: 24, padding: 24, borderRadius: 28, shadowColor: 'rgba(0,0,0,0.05)', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 1, shadowRadius: 20, elevation: 8, gap: 16, backgroundColor: '#FFFFFF' },
   privateInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
