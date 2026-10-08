@@ -45,13 +45,22 @@ const mockSQLite = {
         if (!currentDb) currentDb = new Database(DB_FILE);
         const stmt = currentDb.prepare(sql);
         return {
-          executeAsync: async (params: any[] = []) => { stmt.run(...params); },
+          executeAsync: async (...params: any[]) => { stmt.run(...params); },
           finalizeAsync: async () => {}
         };
       },
-      getAllAsync: async (sql: string, params: any[] = []) => {
+      getAllAsync: async (sql: string, ...params: any[]) => {
         if (!currentDb) currentDb = new Database(DB_FILE);
         return currentDb.prepare(sql).all(...params);
+      },
+      closeAsync: async () => {}, runAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.prepare(sql).run(...params); }, getFirstAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).get(...params); },
+      withExclusiveTransactionAsync: async (cb: any) => {
+        return cb({
+          execAsync: async (sql: string) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.exec(sql); },
+          runAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.prepare(sql).run(...params); },
+          getAllAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).all(...params); },
+          getFirstAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).get(...params); }
+        });
       }
     };
   }
@@ -76,10 +85,13 @@ Module.prototype.require = function(id: string) {
   if (id === 'expo-sqlite') return mockSQLite;
   if (id === 'expo-location') return mockLocation;
   if (id === 'expo-task-manager') return mockTaskManager;
-  if (id === 'react-native') return { Platform: { OS: 'ios' } };
-  if (id === 'expo-constants') return { executionEnvironment: 'bare', default: { executionEnvironment: 'bare' } };
+  if (id === 'expo-file-system') return { getInfoAsync: async (uri: string) => ({ exists: true }), deleteAsync: async (uri: string) => { if ((global as any).deletedFiles) (global as any).deletedFiles.push(uri); } };
+  if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: true, isInternetReachable: true }), addEventListener: () => { return () => {}; } } };
+  if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
+  if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
   if (id === 'expo-file-system/legacy') return { deleteAsync: async () => {} };
   if (id === 'axios') return {
+    interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {
       (global as any).networkRequests.push({ url, data });
       return { status: 200 };
