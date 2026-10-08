@@ -25,6 +25,7 @@ import { insertAttendanceEvent, initAttendanceDatabase } from '../services/Atten
 import { connectSocket, disconnectSocket, emitLocationUpdate } from '../services/SocketClient';
 import { startBackgroundTracking, stopBackgroundTracking } from '../services/BackgroundTasks';
 import { LocationKalmanFilter } from '../services/LocationKalmanFilter';
+import { getTrackingPolicy, TrackingPolicy } from '../utils/trackingPolicy';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 import BatteryOptimizationGuard from '../components/BatteryOptimizationGuard';
@@ -68,6 +69,7 @@ export default function TrackingScreen({ navigation }: any) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [checkinType, setCheckinType] = useState<'REGULAR' | 'OVERTIME'>('REGULAR');
+  const [policy, setPolicy] = useState<TrackingPolicy>(getTrackingPolicy(Date.now()));
 
   // AI Camera Check-in State
   const [isCheckingIn, setIsCheckingIn] = useState(false);
@@ -85,6 +87,13 @@ export default function TrackingScreen({ navigation }: any) {
 
   // Keep userRef in sync so GPS callback always has the latest user (avoids stale closure)
   useEffect(() => { userRef.current = user; }, [user]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPolicy(getTrackingPolicy(Date.now()));
+    }, 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const updateElapsedTime = async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
@@ -243,11 +252,9 @@ export default function TrackingScreen({ navigation }: any) {
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== 'granted') return;
 
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
-      console.log('[GPS] Past 17:30, forcing foreground GPS off for privacy.');
+    const currentPolicy = getTrackingPolicy(Date.now());
+    if (currentPolicy === 'BEFORE_WORK' || currentPolicy === 'AFTER_WORK') {
+      console.log(`[GPS] Outside working hours (${currentPolicy}), forcing foreground GPS off for privacy.`);
       return;
     }
 
@@ -939,10 +946,24 @@ export default function TrackingScreen({ navigation }: any) {
       {/* Floating Action Buttons */}
       {shiftStatus === 'ACTIVE' && (
         <View style={[styles.floatingActions, { backgroundColor: 'rgba(251,251,252,0.95)', borderTopColor: C.border }]}>
+          {policy === 'LUNCH_BREAK' && (
+            <Text style={{ textAlign: 'center', color: C.warning, marginBottom: 8, fontWeight: '500' }}>
+              Nghỉ trưa 11:30 - 13:00: GPS và chấm công tạm nghỉ
+            </Text>
+          )}
+          {(policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') && (
+            <Text style={{ textAlign: 'center', color: C.danger, marginBottom: 8, fontWeight: '500' }}>
+              Ngoài giờ làm việc (08:00 - 17:30)
+            </Text>
+          )}
           <View style={{flexDirection: 'row', gap: 12, width: '100%', marginBottom: 12}}>
-            <AnimatedButton onPress={() => handleCapturePhoto('REGULAR')} style={{flex: 1}}>
+            <AnimatedButton 
+              onPress={() => handleCapturePhoto('REGULAR')} 
+              style={{flex: 1}} 
+              disabled={policy !== 'ALLOWED'}
+            >
               <LinearGradient 
-                colors={[C.accent, '#075B76']}
+                colors={policy === 'ALLOWED' ? [C.accent, '#075B76'] : ['#a0a0a0', '#808080']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                 style={styles.actionBtnPrimary}
               >
