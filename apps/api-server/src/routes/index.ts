@@ -5,7 +5,7 @@ import { login, getMe, updateProfile, uploadMyAvatar, savePushToken } from '../c
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
-import { startShift, endShift } from '../controllers/attendance';
+import { startShift, endShift, getCurrentShift } from '../controllers/attendance';
 import { processHeartbeat } from '../controllers/tracking';
 import adminRouter from './admin';
 import path from 'path';
@@ -73,6 +73,7 @@ router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
 router.post('/location/batch', processLocationBatch);
 router.post('/checkins', upload.single('photo'), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
+router.get('/attendance/current', getCurrentShift);
 router.post('/attendance/start', startShift);
 router.post('/attendance/end', endShift);
 router.post('/tracking/heartbeat', processHeartbeat);

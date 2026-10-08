@@ -6,7 +6,7 @@ import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { connectSocket } from '../services/SocketClient';
-import { restoreActiveShiftRuntime } from '../services/ShiftRestore';
+import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
 import { theme } from '../theme';
 
 // Screens
@@ -72,6 +72,11 @@ function TabNavigator() {
           const user = JSON.parse(userData);
           if (user.role) setRole(user.role.toUpperCase());
           
+          // Try to sync with server in case local data was cleared
+          if (user.id) {
+            await syncShiftFromServer(user.id);
+          }
+
           const status = await AsyncStorage.getItem('attendance_shift_status');
           if (status === 'ACTIVE' && user.id) {
             await restoreActiveShiftRuntime(user.id);

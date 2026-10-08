@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, Alert, Platform, PermissionsAndroid,
   ScrollView, ActivityIndicator, Image, AppState, AppStateStatus,
-  LayoutAnimation, UIManager, Animated, Modal
+  LayoutAnimation, UIManager, Animated, Modal, DeviceEventEmitter
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, X, UploadCloud, RefreshCw, PowerOff, CheckCircle2, Wifi, WifiOff, ShieldCheck, MapPin, Clock } from 'lucide-react-native';
@@ -109,6 +109,32 @@ export default function TrackingScreen({ navigation }: any) {
     }
   };
 
+  const checkExistingShift = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) setUser(JSON.parse(userData));
+      await initAttendanceDatabase();
+      const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY) as ShiftStatus | null;
+      if (savedStatus) setShiftStatus(savedStatus);
+      await loadCheckins();
+
+      // Silent token validation ping
+      try {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (token) {
+          await axios.get(`${API_URL}/api/v1/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+        }
+      } catch (e: any) {
+        if (e.response?.status === 401) {
+          const { handleUnauthorized } = await import('../services/SyncService');
+          await handleUnauthorized(e);
+        }
+      }
+    } catch (err) {}
+  };
+
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
       if (nextAppState === 'active') {
@@ -122,33 +148,13 @@ export default function TrackingScreen({ navigation }: any) {
       }
     };
     const subscription = AppState.addEventListener('change', handleAppStateChange);
-    (async () => {
-      try {
-        const userData = await AsyncStorage.getItem('user');
-        if (userData) setUser(JSON.parse(userData));
-        await initAttendanceDatabase();
-        const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY) as ShiftStatus | null;
-        if (savedStatus) setShiftStatus(savedStatus);
-        await loadCheckins();
-
-        // Silent token validation ping
-        try {
-          const token = await AsyncStorage.getItem('auth_token');
-          if (token) {
-            await axios.get(`${API_URL}/api/v1/auth/me`, {
-              headers: { Authorization: `Bearer ${token}` }
-            });
-          }
-        } catch (e: any) {
-          if (e.response?.status === 401) {
-            const { handleUnauthorized } = await import('../services/SyncService');
-            await handleUnauthorized(e);
-          }
-        }
-      } catch (err) {}
-    })();
+    const shiftSub = DeviceEventEmitter.addListener('shift_restored', checkExistingShift);
+    
+    checkExistingShift();
+    
     return () => {
       subscription.remove();
+      shiftSub.remove();
       if (locationWatchRef.current) locationWatchRef.current.remove();
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
