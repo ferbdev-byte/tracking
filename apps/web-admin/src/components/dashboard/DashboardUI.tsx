@@ -56,9 +56,9 @@ export function StatusDot({ status }: { status?: string }) {
 
 /* ── Employee Avatar ──────────────────────────────────── */
 export function EmployeeAvatar({
-  name, userId, status, isSelected,
+  name, userId, status, isSelected, avatarUrl,
 }: {
-  name?: string; userId: string; status?: string; isSelected: boolean;
+  name?: string; userId: string; status?: string; isSelected: boolean; avatarUrl?: string | null;
 }) {
   const initials = (name || userId).slice(0, 2).toUpperCase();
   const isLive = status === 'LIVE' || status === 'RECENT';
@@ -76,6 +76,7 @@ export function EmployeeAvatar({
           fontSize: 14,
           fontWeight: 800,
           letterSpacing: '0.03em',
+          overflow: 'hidden',
           color: isSelected ? 'white' : isLive ? 'var(--fp-text-primary)' : 'var(--fp-text-secondary)',
           background: isSelected
             ? 'var(--fp-accent)'
@@ -86,7 +87,15 @@ export function EmployeeAvatar({
           userSelect: 'none',
         }}
       >
-        {initials}
+        {avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={avatarUrl}
+            alt={name || userId}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+          />
+        ) : initials}
       </div>
       {/* Status indicator */}
       <span
@@ -137,6 +146,7 @@ export const EmployeeRow = memo(({
         userId={m.userId}
         status={m.trackingStatus}
         isSelected={isSelected}
+        avatarUrl={emp?.avatarUrl}
       />
 
       <div className="flex-1 min-w-0 text-left">

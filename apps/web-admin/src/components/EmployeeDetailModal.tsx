@@ -109,8 +109,18 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
       {/* Header */}
       <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between bg-slate-50 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0">
-            {employee.fullName ? employee.fullName.substring(0, 2).toUpperCase() : employee.username.substring(0, 2).toUpperCase()}
+          <div className="w-10 h-10 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+            {employee.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={employee.avatarUrl}
+                alt={employee.fullName || employee.username}
+                className="w-full h-full object-cover"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              />
+            ) : (
+              employee.fullName ? employee.fullName.substring(0, 2).toUpperCase() : employee.username.substring(0, 2).toUpperCase()
+            )}
           </div>
           <div>
             <h2 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
