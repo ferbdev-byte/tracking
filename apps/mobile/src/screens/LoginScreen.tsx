@@ -19,6 +19,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
+  const [showSlowWarning, setShowSlowWarning] = useState(false);
+  const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -69,8 +71,11 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     }
 
     setLoading(true);
+    setShowSlowWarning(false);
+    // Show "server is starting" warning after 5 seconds
+    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
     try {
-      const response = await axios.post(`${API_URL}/api/v1/auth/login`, { username: username.trim(), password: password.trim() }, { timeout: 10000 });
+      const response = await axios.post(`${API_URL}/api/v1/auth/login`, { username: username.trim(), password: password.trim() }, { timeout: 60000 });
       const { token, user } = response.data;
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
@@ -78,7 +83,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       await AsyncStorage.setItem('user', JSON.stringify(user));
       await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
       
-      try { await connectSocket(); } catch (e) {}
+      connectSocket()?.catch?.(() => {});
 
       navigation.replace('MainTabs');
     } catch (error: any) {
@@ -92,6 +97,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       }
       Alert.alert('Đăng nhập thất bại', errorMsg);
     } finally {
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+      setShowSlowWarning(false);
       setLoading(false);
     }
   };
@@ -192,6 +199,13 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                     )}
                   </LinearGradient>
                 </AnimatedButton>
+
+                {/* Slow server warning — shown after 5s of waiting */}
+                {showSlowWarning && (
+                  <Text style={styles.slowWarningText}>
+                    Máy chủ đang khởi động, vui lòng đợi (có thể mất tới 1 phút)
+                  </Text>
+                )}
               </View>
 
             </Animated.View>
@@ -346,5 +360,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF', 
     fontWeight: '800', 
     letterSpacing: 1 
+  },
+  slowWarningText: {
+    marginTop: 16,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 });

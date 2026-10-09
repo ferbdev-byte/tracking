@@ -1,8 +1,8 @@
-﻿import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
@@ -169,6 +169,16 @@ export default function ProfileScreen({ navigation }: any) {
             </View>
           </View>
 
+
+          {/* Contact Info Section */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN LIÊN HỆ</Text>
+            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
+              {renderSettingItem(<Mail size={20} color={C.accent} />, 'Email', undefined, profile?.email || 'Chưa cập nhật')}
+              {renderSettingItem(<Phone size={20} color={C.accent} />, 'Số điện thoại', undefined, profile?.phone || 'Chưa cập nhật')}
+              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode || 'Chưa cập nhật')}
+            </View>
+          </View>
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>

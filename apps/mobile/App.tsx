@@ -100,6 +100,11 @@ export default function App() {
     initializeApp();
     prefetchUpdate(true); // Force update check on mount
 
+    // Fire-and-forget ping to wake up Render cold-start server (no await, silent on error)
+    if (API_URL) {
+      axios.get(API_URL, { timeout: 60000 }).catch(() => {});
+    }
+
     // Validate and check update every time app comes to foreground
     const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
       if (next === 'active') {
