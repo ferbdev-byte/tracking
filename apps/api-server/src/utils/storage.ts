@@ -30,6 +30,7 @@ export const uploadAvatarToStorage = async (filePath: string, filename: string, 
       });
     
     if (error) {
+      console.error('[storage] avatar upload failed:', error.message, error.cause ?? '');
       throw new Error(`Supabase upload failed: ${error.message}`);
     }
     
@@ -72,6 +73,7 @@ export const uploadCheckinPhotoBuffer = async (fileBuffer: Buffer, objectKey: st
     });
   
   if (error) {
+    console.error('[storage] checkin upload failed:', error.message, error.cause ?? '');
     throw new Error(`Supabase checkin upload failed: ${error.message}`);
   }
 };

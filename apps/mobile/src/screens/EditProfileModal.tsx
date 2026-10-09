@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X, Save, Lock, User, Mail, Phone, Camera } from 'lucide-react-native';
@@ -56,47 +56,65 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       const token = await AsyncStorage.getItem('auth_token');
       if (!token) return;
 
-      const data: any = { fullName, email, phone };
-
-      // First upload avatar if a new one was selected
-      if (avatarFile) {
-        const formData = new FormData();
-        const filename = avatarFile.uri.split('/').pop() || 'avatar.jpg';
-        const match = /\.(\w+)$/.exec(filename);
-        const type = match ? `image/${match[1]}` : `image`;
-
-        formData.append('avatar', {
-          uri: avatarFile.uri,
-          name: filename,
-          type
-        } as any);
-
-        const uploadRes = await axios.post(`${API_URL}/api/v1/auth/me/avatar`, formData, {
-          headers: { 
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'multipart/form-data'
-          }
-        });
-        
-        if (uploadRes.data?.avatarUrl) {
-          data.avatarUrl = uploadRes.data.avatarUrl;
-        }
-      } else {
-        // If no new file, keep the existing text url
-        data.avatarUrl = avatarUrl;
+      // Step 1: PUT profile (name, email, phone) first
+      const profileData: any = { fullName, email, phone };
+      // Keep existing avatarUrl if no new file chosen
+      if (!avatarFile) {
+        profileData.avatarUrl = avatarUrl;
       }
 
-      const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, data, {
+      const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, profileData, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
+      // Step 2: Persist to AsyncStorage immediately after profile save
       const currentUserStr = await AsyncStorage.getItem('user');
-      let currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
+      const currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
       const serverUser = updateRes.data?.user ?? {};
-      const newUser = { ...currentUser, ...serverUser, avatarVersion: Date.now() };
+      let newUser = { ...currentUser, ...serverUser };
       await AsyncStorage.setItem('user', JSON.stringify(newUser));
 
-      Alert.alert('Thành công', 'Đã cập nhật hồ sơ thành công');
+      // Step 3: Upload avatar if a new one was selected
+      if (avatarFile) {
+        try {
+          const formData = new FormData();
+          const filename = avatarFile.uri.split('/').pop() || 'avatar.jpg';
+          const match = /\.(\w+)$/.exec(filename);
+          const type = match ? `image/${match[1]}` : `image`;
+
+          formData.append('avatar', {
+            uri: avatarFile.uri,
+            name: filename,
+            type
+          } as any);
+
+          const uploadRes = await axios.post(`${API_URL}/api/v1/auth/me/avatar`, formData, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'multipart/form-data'
+            }
+          });
+
+          if (uploadRes.data?.avatarUrl) {
+            // Update avatarUrl and avatarVersion in AsyncStorage after successful upload
+            const updatedUser = {
+              ...newUser,
+              avatarUrl: uploadRes.data.avatarUrl,
+              avatarVersion: Date.now()
+            };
+            await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+          }
+          Alert.alert('Thành công', 'Đã cập nhật hồ sơ thành công');
+        } catch (_avatarErr) {
+          Alert.alert(
+            'Thành công',
+            'Đã lưu thông tin, nhưng không tải được ảnh đại diện. Thử lại sau.'
+          );
+        }
+      } else {
+        Alert.alert('Thành công', 'Đã cập nhật hồ sơ thành công');
+      }
+
       onSuccess();
       onClose();
     } catch (err: any) {
