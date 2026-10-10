@@ -156,7 +156,7 @@ Quản lý hàng đợi SQLite tại Mobile có quy trình dự phòng ngắt l�
 3. **Lỗi Rate Limit do Proxy (Đã xử lý)**:
    - Trên Render, server bị lỗi `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` do thiếu cấu hình `trust proxy`, làm rate limit hiểu sai IP. (Đã khắc phục bằng `app.set('trust proxy', 1)`).
 4. **Nhánh Deploy của Render có thể bị sai lệch**:
-   - Render có thể đang deploy từ nhánh `main` hoặc một nhánh cũ hơn, dẫn đến các bản vá trên nhánh `feature` không có hiệu lực trên server thật.
+   - Render theo dõi nhánh `main`; do đó các commit `94b37ce` và `61eae2c` chỉ có trên nhánh `feature/db-migration-and-web-admin`, cần merge qua PR để có hiệu lực.
 5. **JWT Không Bị Thu Hồi Khi Đổi Mật Khẩu**:
    - JWT cấp 365 ngày không lưu blacklist.
 6. **Đường dẫn `/files/local` công khai**:
