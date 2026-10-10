@@ -5,7 +5,7 @@ import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject } from '../utils/storage';
+import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
 import crypto from 'crypto';
 import path from 'path';
 
@@ -379,7 +379,7 @@ export const getCheckinUrl = async (req: AuthorizedRequest, res: Response) => {
     return res.status(200).json({ success: true, url });
 
   } catch (error) {
-    console.error('Error generating check-in url:', error);
+    console.error('[checkins] Error generating check-in url:', describeError(error));
     res.status(500).json({ error: 'Failed to generate check-in URL' });
   }
 };

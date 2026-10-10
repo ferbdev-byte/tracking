@@ -10,7 +10,7 @@ if (supabaseUrl && supabaseKey) {
   supabase = createClient(supabaseUrl, supabaseKey);
 }
 
-function describeError(err: any): string {
+export function describeError(err: any): string {
   if (!err) return '';
   const traces = [];
   let current = err;
@@ -105,7 +105,8 @@ export const getSignedUrl = async (bucket: string, objectKey: string, expiresInS
     .createSignedUrl(objectKey, expiresInSeconds);
 
   if (error || !data) {
-    throw new Error(`Failed to generate signed URL: ${error?.message}`);
+    console.error(`[storage] getSignedUrl failed: ${describeError(error)}`);
+    throw new Error(`Failed to generate signed URL.`);
   }
 
   return data.signedUrl;
