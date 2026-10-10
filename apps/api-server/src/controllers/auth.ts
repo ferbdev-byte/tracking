@@ -132,33 +132,24 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const { fullName, email, phone, avatarUrl, oldPassword, newPassword } = req.body;
+    const { fullName, email, phone, avatarUrl } = req.body;
     
     // Create an object to hold the fields we want to update
     const updateData: any = {};
-    if (fullName !== undefined) updateData.fullName = fullName;
-    if (email !== undefined) updateData.email = email;
-    if (phone !== undefined) updateData.phone = phone;
-    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
-
-    // Handle password change if requested
-    if (oldPassword && newPassword) {
-      const user = await prisma.user.findUnique({ where: { id: authUser.id } });
-      if (!user) return res.status(404).json({ error: 'User not found' });
-      
-      let isOldPasswordValid = false;
-      if (user.password.startsWith('$2')) {
-        isOldPasswordValid = await bcrypt.compare(oldPassword, user.password);
-      } else {
-        isOldPasswordValid = (oldPassword === user.password);
-      }
-      
-      if (!isOldPasswordValid) {
-        return res.status(400).json({ error: 'Mật khẩu cũ không chính xác' });
-      }
-      
-      updateData.password = await bcrypt.hash(newPassword, 10);
+    if (fullName !== undefined) {
+      if (typeof fullName !== 'string') return res.status(400).json({ error: 'fullName phải là chuỗi' });
+      const trimmed = fullName.trim();
+      if (trimmed.length > 100) return res.status(400).json({ error: 'fullName tối đa 100 ký tự' });
+      updateData.fullName = trimmed;
     }
+    if (email !== undefined) updateData.email = email;
+    if (phone !== undefined) {
+      if (typeof phone !== 'string') return res.status(400).json({ error: 'phone phải là chuỗi' });
+      const trimmed = phone.trim();
+      if (trimmed.length > 100) return res.status(400).json({ error: 'phone tối đa 100 ký tự' });
+      updateData.phone = trimmed;
+    }
+    if (avatarUrl !== undefined) updateData.avatarUrl = avatarUrl;
 
     const updatedUser = await prisma.user.update({
       where: { id: authUser.id },
@@ -224,6 +215,65 @@ export const savePushToken = async (req: AuthorizedRequest, res: Response) => {
     res.json({ message: 'Push token saved successfully' });
   } catch (error: any) {
     console.error('Error saving push token:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+const passwordChangeRateLimit = new Map<string, { count: number, resetAt: number }>();
+
+export const changePassword = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const userId = req.authUser!.id;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Thiếu thông tin mật khẩu' });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự' });
+    }
+    if (newPassword === currentPassword) {
+      return res.status(400).json({ error: 'Mật khẩu mới phải khác mật khẩu hiện tại' });
+    }
+
+    const now = Date.now();
+    const limit = passwordChangeRateLimit.get(userId);
+    if (limit && now < limit.resetAt) {
+      if (limit.count >= 5) {
+        return res.status(429).json({ error: 'Vượt quá số lần thử. Vui lòng thử lại sau 10 phút.' });
+      }
+    } else {
+      passwordChangeRateLimit.set(userId, { count: 0, resetAt: now + 10 * 60 * 1000 });
+    }
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    let isOldPasswordValid = false;
+    if (user.password.startsWith('$2')) {
+      isOldPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    } else {
+      isOldPasswordValid = (currentPassword === user.password);
+    }
+
+    if (!isOldPasswordValid) {
+      const l = passwordChangeRateLimit.get(userId)!;
+      l.count++;
+      return res.status(400).json({ error: 'Mật khẩu hiện tại không đúng' });
+    }
+
+    const upgraded = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password: upgraded }
+    });
+
+    passwordChangeRateLimit.delete(userId);
+
+    res.json({ message: 'Đổi mật khẩu thành công' });
+  } catch (error) {
+    console.error('Error changing password:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

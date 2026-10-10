@@ -5,7 +5,7 @@ import * as SQLite from 'expo-sqlite';
 
 const TASKS_CACHE_KEY = '@tasks_cache';
 let db: SQLite.SQLiteDatabase | null = null;
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
 export interface TaskPoint {
   id: string;

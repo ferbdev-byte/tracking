@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe, updateProfile, uploadMyAvatar, savePushToken } from '../controllers/auth';
+import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassword } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
-import { startShift, endShift } from '../controllers/attendance';
+import { startShift, endShift, getCurrentShift } from '../controllers/attendance';
 import { processHeartbeat } from '../controllers/tracking';
+import { createLeave, getLeaves, updateLeaveStatus, cancelLeave } from '../controllers/leave';
+import { createDailyReport, getDailyReports } from '../controllers/report';
 import adminRouter from './admin';
 import path from 'path';
 import { authenticate } from '../middleware/auth';
@@ -64,6 +66,7 @@ router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
 router.post('/auth/me/push-token', savePushToken);
+router.post('/auth/password/change', changePassword);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 
@@ -73,9 +76,20 @@ router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
 router.post('/location/batch', processLocationBatch);
 router.post('/checkins', upload.single('photo'), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
+router.get('/attendance/current', getCurrentShift);
 router.post('/attendance/start', startShift);
 router.post('/attendance/end', endShift);
 router.post('/tracking/heartbeat', processHeartbeat);
+
+// Leave Requests
+router.post('/leaves', requirePermission('leave.create'), createLeave);
+router.get('/leaves', requirePermission('leave.view'), getLeaves);
+router.put('/leaves/:id/status', requirePermission('leave.approve'), updateLeaveStatus);
+router.post('/leaves/:id/cancel', requirePermission('leave.create'), cancelLeave);
+
+// Daily Reports
+router.post('/reports', requirePermission('report.create'), createDailyReport);
+router.get('/reports', requirePermission('report.view'), getDailyReports);
 
 router.use('/admin', adminRouter);
 

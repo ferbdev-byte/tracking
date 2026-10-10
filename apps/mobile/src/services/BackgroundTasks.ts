@@ -18,12 +18,14 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { Platform, Alert } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
 import { syncAll } from './SyncService';
 import { LocationKalmanFilter } from './LocationKalmanFilter';
+import { ensureMigrated } from './StorageMigration';
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -55,11 +57,34 @@ try {
   const { locations } = data as { locations: Location.LocationObject[] };
   console.log(`[BACKGROUND GPS] Task fired. Received ${locations.length} location(s).`);
 
-  const now = new Date();
-  const currentHour = now.getHours();
-  const currentMinute = now.getMinutes();
-  if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
-    console.log('[BACKGROUND GPS] Past 17:30, forcibly ignoring GPS update to protect privacy.');
+  try {
+    await ensureMigrated();
+  } catch (err: any) {
+    console.error('[BACKGROUND GPS] Migration failed, aborting task execution.', err);
+    try {
+      const existingStr = await AsyncStorage.getItem('background_migration_error');
+      const existing = existingStr ? JSON.parse(existingStr) : { count: 0 };
+      await AsyncStorage.setItem('background_migration_error', JSON.stringify({ 
+        count: existing.count + 1,
+        time: new Date().toISOString(), 
+        message: err?.message || 'Unknown migration error' 
+      }));
+    } catch (e) {
+      console.error('Failed to save background migration error', e);
+    }
+    return;
+  }
+
+  if (!locations || locations.length === 0) return;
+
+  const latestLoc = locations[locations.length - 1];
+  if (getTrackingPolicy(latestLoc.timestamp) === 'AFTER_WORK') {
+    console.log('[BACKGROUND GPS] Outside working hours (after 17:30), forcibly stopping GPS tracking.');
+    Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
+  }
+
+  const validLocations = locations.filter(loc => getTrackingPolicy(loc.timestamp) === 'ALLOWED');
+  if (validLocations.length === 0) {
     return;
   }
 
@@ -91,7 +116,7 @@ try {
     }
   }
 
-  for (const loc of locations) {
+  for (const loc of validLocations) {
     try {
       const { latitude, longitude } = loc.coords;
       const accuracy = loc.coords.accuracy ?? 50;
@@ -155,10 +180,7 @@ let bgMutex = Promise.resolve();
  * Call this when the user starts their shift.
  */
 export const startBackgroundTracking = async (): Promise<boolean> => {
-  // --- TEMPORARY GPS LOCK ---
-  Alert.alert('System Features Temporarily Restricted', 'Some features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.');
-  return false;
-  // --------------------------
+
 
   let release: () => void;
   const lock = new Promise<void>(res => { release = res; });
@@ -173,12 +195,11 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       return true;
     }
 
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
-      console.log('[BackgroundTask] Past 17:30, forcibly blocking GPS tracking to protect privacy.');
-      Alert.alert('Bảo mật riêng tư', 'Đã quá 17:30, hệ thống tự động tắt định vị GPS.');
+    const policy = getTrackingPolicy(Date.now());
+
+    if (policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') {
+      console.log(`[BackgroundTask] Outside working hours (${policy}), forcibly blocking GPS tracking.`);
+      Alert.alert('Khung giờ làm việc', 'Chỉ có thể chấm công và bật định vị trong khung giờ 08:00 - 17:30.');
       return false;
     }
 

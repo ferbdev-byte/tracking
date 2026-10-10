@@ -47,7 +47,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <BlurView intensity={20} tint="dark" style={styles.overlay}>
+        <BlurView intensity={20} tint="light" style={styles.overlay}>
           <View style={styles.modalContent}>
             
             <View style={styles.header}>

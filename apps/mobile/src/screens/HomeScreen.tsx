@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, Animated, Easing, Dimensions, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Navigation, Wifi, WifiOff, CloudOff, Play, ArrowRight, User, Clock, CheckCircle } from 'lucide-react-native';
+import { Navigation, Wifi, WifiOff, CloudOff, Play, ArrowRight, User, Clock, CheckCircle2, ChevronRight, Activity, CalendarDays, Repeat, BarChart2, FileText } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import NetInfo from '@react-native-community/netinfo';
@@ -10,8 +10,8 @@ import { BlurView } from 'expo-blur';
 import { getUnsyncedLocations } from '../services/LocationQueue';
 import { getUnsyncedCheckins } from '../services/CheckinQueue';
 import { getUnsyncedAttendances } from '../services/AttendanceQueue';
-import { theme } from '../theme';
-import AnimatedButton from '../components/AnimatedButton';
+
+const { width } = Dimensions.get('window');
 
 const ATTENDANCE_STATUS_KEY = 'attendance_shift_status';
 const ATTENDANCE_START_TIME_KEY = 'attendance_shift_start_time';
@@ -23,7 +23,52 @@ export default function HomeScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
-  const [elapsedTime, setElapsedTime] = useState('');
+  const [elapsedTime, setElapsedTime] = useState('00h 00m');
+
+  // Premium Animations
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+  const cardScale = useRef(new Animated.Value(0.95)).current;
+  const pulseAnim = useRef(new Animated.Value(0)).current; // For ripple
+
+  const runEntranceAnimation = useCallback(() => {
+    fadeAnim.setValue(0);
+    slideAnim.setValue(30);
+    cardScale.setValue(0.95);
+
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic)
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 800,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic)
+      }),
+      Animated.spring(cardScale, {
+        toValue: 1,
+        friction: 8,
+        tension: 40,
+        useNativeDriver: true
+      })
+    ]).start();
+  }, [fadeAnim, slideAnim, cardScale]);
+
+  useEffect(() => {
+    // Continuous Ripple Animation for Avatar
+    Animated.loop(
+      Animated.timing(pulseAnim, {
+        toValue: 1,
+        duration: 3000,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.ease)
+      })
+    ).start();
+  }, [pulseAnim]);
 
   const updateElapsedTime = useCallback(async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
@@ -32,37 +77,30 @@ export default function HomeScreen({ navigation }: any) {
       const diffMs = Date.now() - startMs;
       const h = Math.floor(diffMs / 3600000);
       const m = Math.floor((diffMs % 3600000) / 60000);
-      setElapsedTime(`${h}h ${m}m`);
+      setElapsedTime(`${h.toString().padStart(2, '0')}h ${m.toString().padStart(2, '0')}m`);
     }
   }, []);
 
-  const isMounted = React.useRef(true);
+  const isMounted = useRef(true);
 
   useEffect(() => {
     isMounted.current = true;
+    runEntranceAnimation();
     return () => { isMounted.current = false; };
-  }, []);
+  }, [runEntranceAnimation]);
 
   const loadData = useCallback(async () => {
     try {
       const cachedUser = await AsyncStorage.getItem('user');
       let currentUser = null;
-      
       if (cachedUser) {
         try {
           const parsed = JSON.parse(cachedUser);
           if (parsed && typeof parsed === 'object' && parsed.id) {
             currentUser = parsed;
-            if (isMounted.current) {
-              setProfile((prev: any) => {
-                if (!prev || prev.id !== parsed.id) return parsed;
-                return prev;
-              });
-            }
+            if (isMounted.current) setProfile((prev: any) => (!prev || prev.id !== parsed.id ? parsed : prev));
           }
-        } catch (e) {
-          console.error('[HomeScreen] Failed to parse user from AsyncStorage', e);
-        }
+        } catch (e) {}
       }
 
       const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
@@ -86,9 +124,7 @@ export default function HomeScreen({ navigation }: any) {
       if (savedStatus === 'ACTIVE' && isMounted.current) {
         await updateElapsedTime();
       }
-    } catch (e) {
-      console.error('[HomeScreen] Error in loadData', e);
-    } finally {
+    } catch (e) {} finally {
       if (isMounted.current) setRefreshing(false);
     }
   }, [updateElapsedTime]);
@@ -98,240 +134,351 @@ export default function HomeScreen({ navigation }: any) {
     const unsubscribeNet = NetInfo.addEventListener(state => {
       if (isMounted.current) setIsOnline(!!state.isConnected);
     });
-    
     const unsubscribeFocus = navigation.addListener('focus', () => {
       if (isMounted.current) loadData();
     });
-    
-    return () => { 
-      unsubscribeNet(); 
-      unsubscribeFocus(); 
-    };
+    return () => { unsubscribeNet(); unsubscribeFocus(); };
   }, [loadData, navigation]);
 
   const isActive = shiftStatus === 'ACTIVE';
 
+  // --- Premium UI Colors ---
+  const C = {
+    bg: '#FBFBFC', // Ultra light off-white
+    surface: '#FFFFFF',
+    text: '#1C1C1E', // Apple-like dark
+    subText: '#8E8E93',
+    border: 'rgba(0,0,0,0.04)',
+    accent: '#0A7EA4', // Sophisticated indigo/blue
+    accentLight: 'rgba(10, 126, 164, 0.08)',
+    success: '#34C759',
+    successLight: 'rgba(52, 199, 89, 0.1)',
+    warning: '#FF9F0A',
+    shadow: 'rgba(0, 0, 0, 0.05)'
+  };
+
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Glowing Background Blobs */}
-      <View style={styles.blobTopLeft} />
-      <View style={styles.blobBottomRight} />
+    <SafeAreaView style={[styles.container, { backgroundColor: C.bg }]} edges={['top', 'left', 'right']}>
+      {/* Subtle modern background decoration instead of loud blobs */}
+      <View style={[styles.bgDeco, { top: -100, right: -50, width: 300, height: 300, backgroundColor: C.accentLight, borderRadius: 150 }]} />
+      <View style={[styles.bgDeco, { bottom: -100, left: -100, width: 350, height: 350, backgroundColor: 'rgba(52, 199, 89, 0.04)', borderRadius: 175 }]} />
 
       <ScrollView 
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={theme.colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={C.accent} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header Section */}
-        <View style={styles.header}>
-          <View style={styles.headerTextContainer}>
-            <Text style={styles.greeting}>Xin chào,</Text>
-            <Text style={styles.name}>{profile?.fullName || profile?.username || 'Nhân viên'}</Text>
-          </View>
-          <View style={styles.avatarWrapper}>
-            <LinearGradient 
-              colors={[theme.colors.primary, theme.colors.primaryDark]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.avatar}
-            >
-              <User size={24} color={theme.colors.textPrimary} />
-            </LinearGradient>
-          </View>
-        </View>
-
-        {/* Network & Sync Status - Glass Pill */}
-        <View style={styles.statusRow}>
-          <BlurView intensity={20} tint="dark" style={styles.glassPill}>
-            {isOnline ? <Wifi size={14} color={theme.colors.success} /> : <WifiOff size={14} color={theme.colors.danger} />}
-            <Text style={[styles.statusText, { color: isOnline ? theme.colors.success : theme.colors.danger }]}>
-              {isOnline ? 'ONLINE' : 'OFFLINE'}
-            </Text>
-          </BlurView>
-          {queueCount > 0 && (
-            <BlurView intensity={20} tint="dark" style={styles.glassPillWarning}>
-              <CloudOff size={14} color={theme.colors.warning} />
-              <Text style={[styles.statusText, { color: theme.colors.warning }]}>
-                {queueCount} CHỜ ĐỒNG BỘ
+        <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={styles.headerTextContainer}>
+              <Text style={[styles.greeting, { color: C.subText }]}>
+                {new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'short' })}
               </Text>
-            </BlurView>
-          )}
-        </View>
-
-        {!hasLocationPerm && (
-          <View style={styles.warningBox}>
-            <Text style={styles.warningText}>Bạn chưa cấp quyền Vị trí. Ứng dụng không thể thu thập GPS.</Text>
-          </View>
-        )}
-
-        {/* Hero Section */}
-        <View style={styles.heroSection}>
-          <Text style={styles.heroSub}>{isActive ? 'TRẠNG THÁI HIỆN TẠI' : 'BẠN CHƯA VÀO CA'}</Text>
-          <Text style={styles.heroTitle}>{isActive ? 'Đang hoạt động' : 'Sẵn sàng làm việc'}</Text>
-          {isActive && (
-            <View style={styles.timeContainer}>
-              <Text style={styles.heroTime}>{elapsedTime}</Text>
+              <Text style={[styles.name, { color: C.text }]}>{profile?.fullName || profile?.username || 'Nhân viên'}</Text>
             </View>
-          )}
-        </View>
+            
+            <TouchableOpacity activeOpacity={0.8} style={styles.avatarContainer}>
+              {/* Ripple Ring 1 */}
+              <Animated.View style={[
+                styles.rippleRing,
+                { 
+                  transform: [{ scale: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 2] }) }],
+                  opacity: pulseAnim.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0.6, 0, 0] }),
+                  backgroundColor: C.accentLight 
+                }
+              ]} />
+              
+              {/* Ripple Ring 2 (Delayed) */}
+              <Animated.View style={[
+                styles.rippleRing,
+                { 
+                  transform: [{ scale: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
+                  opacity: pulseAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.4, 0] }),
+                  backgroundColor: C.accent 
+                }
+              ]} />
 
-        {/* Primary Action Button */}
-        <AnimatedButton 
-          onPress={() => navigation.navigate('TrackingTab')}
-          style={{ marginBottom: theme.spacing.xl }}
-        >
-          {isActive ? (
-            <View style={styles.primaryActionActive}>
-              <View style={styles.actionIconWrapper}>
-                <ArrowRight size={24} color={theme.colors.textPrimary} />
+              {/* Avatar Center - Glassmorphism style */}
+              <View style={[styles.avatarCenter, { overflow: "hidden" }]}>
+                {profile?.avatarUrl ? (
+                  <Image 
+                    source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes("token=") ? "" : (profile.avatarUrl.includes("?") ? "&" : "?") + "v=" + (profile.avatarVersion || "1")) }} 
+                    style={{ width: "100%", height: "100%" }} 
+                  />
+                ) : (
+                  <User size={24} color={C.accent} strokeWidth={2.5} />
+                )}
               </View>
-              <Text style={styles.primaryActionTextActive}>Mở màn hình Hiện trường</Text>
-            </View>
-          ) : (
-            <LinearGradient 
-              colors={[theme.colors.primary, theme.colors.primaryDark]}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={styles.primaryAction}
-            >
-              <Play size={24} color={theme.colors.textPrimary} fill={theme.colors.textPrimary} />
-              <Text style={styles.primaryActionText}>Bắt đầu làm việc</Text>
-            </LinearGradient>
-          )}
-        </AnimatedButton>
-
-        {/* Premium Bento Box Grid */}
-        <View style={styles.bentoGrid}>
-          <View style={styles.bentoRow}>
-            {/* GPS Status Box */}
-            <BlurView intensity={30} tint="dark" style={[styles.bentoBox, styles.bentoFlex1]}>
-              <LinearGradient colors={isActive ? [theme.colors.primary + '20', 'transparent'] : ['transparent', 'transparent']} style={styles.bentoGradientInner}>
-                <View style={styles.bentoIconHeader}>
-                  <View style={[styles.iconCircle, { backgroundColor: isActive ? theme.colors.primary + '30' : theme.colors.border }]}>
-                    <Navigation size={20} color={isActive ? theme.colors.primary : theme.colors.textSecondary} />
-                  </View>
-                </View>
-                <Text style={styles.bentoTitle}>GPS Tracking</Text>
-                <Text style={[styles.bentoValue, { color: isActive ? theme.colors.primary : theme.colors.textSecondary }]}>
-                  {isActive ? 'Đang thu thập' : 'Tạm dừng'}
-                </Text>
-              </LinearGradient>
-            </BlurView>
-
-            {/* Sync Queue Box */}
-            <BlurView intensity={30} tint="dark" style={[styles.bentoBox, styles.bentoFlex1]}>
-              <LinearGradient colors={queueCount > 0 ? [theme.colors.warning + '20', 'transparent'] : ['transparent', 'transparent']} style={styles.bentoGradientInner}>
-                <View style={styles.bentoIconHeader}>
-                  <View style={[styles.iconCircle, { backgroundColor: queueCount > 0 ? theme.colors.warning + '30' : theme.colors.success + '30' }]}>
-                    {queueCount > 0 ? (
-                      <CloudOff size={20} color={theme.colors.warning} />
-                    ) : (
-                      <CheckCircle size={20} color={theme.colors.success} />
-                    )}
-                  </View>
-                </View>
-                <Text style={styles.bentoTitle}>Dữ liệu chờ</Text>
-                <Text style={[styles.bentoValue, { color: queueCount > 0 ? theme.colors.warning : theme.colors.success }]}>
-                  {queueCount === 0 ? 'Đã đồng bộ' : `${queueCount} bản ghi`}
-                </Text>
-              </LinearGradient>
-            </BlurView>
+              
+              <View style={[styles.onlineDotWrapper]}>
+                {isOnline && (
+                  <Animated.View style={[
+                    styles.onlineDotPulse, 
+                    { 
+                      backgroundColor: C.success,
+                      transform: [{ scale: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.8] }) }],
+                      opacity: pulseAnim.interpolate({ inputRange: [0, 0.8, 1], outputRange: [0.6, 0, 0] })
+                    }
+                  ]} />
+                )}
+                <View style={[styles.onlineDot, { backgroundColor: isOnline ? C.success : C.warning }]} />
+              </View>
+            </TouchableOpacity>
           </View>
-          
-          {/* Full Width Info Box */}
-          <BlurView intensity={30} tint="dark" style={[styles.bentoBox, { marginTop: theme.spacing.md }]}>
-             <View style={styles.bentoGradientInner}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                  <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceElevated }]}>
-                    <Clock size={20} color={theme.colors.textSecondary} />
+
+          {/* Status Pills */}
+          <View style={styles.statusRow}>
+            <View style={[styles.pill, { backgroundColor: isOnline ? C.successLight : 'rgba(255, 59, 48, 0.1)' }]}>
+              {isOnline ? <Wifi size={12} color={C.success} /> : <WifiOff size={12} color="#FF3B30" />}
+              <Text style={[styles.pillText, { color: isOnline ? C.success : "#FF3B30" }]}>
+                {isOnline ? 'ONLINE' : 'OFFLINE'}
+              </Text>
+            </View>
+            {queueCount > 0 && (
+              <View style={[styles.pill, { backgroundColor: 'rgba(255, 159, 10, 0.1)' }]}>
+                <CloudOff size={12} color={C.warning} />
+                <Text style={[styles.pillText, { color: C.warning }]}>{queueCount} ĐANG CHỜ</Text>
+              </View>
+            )}
+          </View>
+
+          {!hasLocationPerm && (
+            <View style={[styles.warningBox, { backgroundColor: 'rgba(255, 59, 48, 0.1)' }]}>
+              <Text style={[styles.warningText, { color: "#FF3B30" }]}>Bạn chưa cấp quyền Vị trí. Ứng dụng không thể thu thập GPS.</Text>
+            </View>
+          )}
+
+          {/* Main Hero Card - Glassmorphism */}
+          <Animated.View style={[styles.heroCard, { backgroundColor: C.surface, shadowColor: C.shadow, transform: [{ scale: cardScale }] }]}>
+            <View style={styles.heroContent}>
+              <View>
+                <Text style={[styles.heroSub, { color: isActive ? C.success : C.accent }]}>
+                  {isActive ? 'TRẠNG THÁI CA LÀM' : 'SN SÀNG LÀM VIỆC'}
+                </Text>
+                <Text style={[styles.heroTitle, { color: C.text }]}>
+                  {isActive ? 'Đang hoạt động' : 'Chưa vào ca'}
+                </Text>
+              </View>
+              <View style={[styles.heroIconBox, { backgroundColor: isActive ? C.successLight : C.accentLight }]}>
+                <Activity size={24} color={isActive ? C.success : C.accent} />
+              </View>
+            </View>
+
+            {isActive && (
+              <View style={styles.timeBlock}>
+                <Text style={[styles.timeLabel, { color: C.subText }]}>THỜI GIAN ĐÃ TRÔI QUA</Text>
+                <Text style={[styles.timeValue, { color: C.text }]}>{elapsedTime}</Text>
+              </View>
+            )}
+
+            <TouchableOpacity 
+              activeOpacity={0.8}
+              onPress={() => navigation.navigate('TrackingTab')}
+              style={styles.actionBtnWrapper}
+            >
+              {isActive ? (
+                <View style={[styles.actionBtn, styles.actionBtnActive, { borderColor: C.border }]}>
+                  <Text style={[styles.actionBtnTextActive, { color: C.text }]}>Theo dõi lộ trình</Text>
+                  <ArrowRight size={20} color={C.text} />
+                </View>
+              ) : (
+                <LinearGradient 
+                  colors={['#0A7EA4', '#075B76']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={[styles.actionBtn, styles.actionBtnStart]}
+                >
+                  <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                    <Play size={20} color="#fff" fill="#fff" style={{ marginRight: 8 }} />
+                  </Animated.View>
+                  <Text style={styles.actionBtnTextStart}>Bắt đầu làm việc</Text>
+                </LinearGradient>
+              )}
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Quick Actions */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickActions} contentContainerStyle={{ paddingHorizontal: 20 }}>
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={[styles.actionIconBox, { backgroundColor: 'rgba(10, 126, 164, 0.1)' }]}>
+                <CalendarDays size={22} color={C.accent} />
+              </View>
+              <Text style={[styles.actionLabel, { color: C.text }]}>Xin phép</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={[styles.actionIconBox, { backgroundColor: 'rgba(255, 159, 10, 0.1)' }]}>
+                <Repeat size={22} color={C.warning} />
+              </View>
+              <Text style={[styles.actionLabel, { color: C.text }]}>Đổi ca</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={[styles.actionIconBox, { backgroundColor: 'rgba(52, 199, 89, 0.1)' }]}>
+                <BarChart2 size={22} color={C.success} />
+              </View>
+              <Text style={[styles.actionLabel, { color: C.text }]}>Báo cáo</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={[styles.actionIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.1)' }]}>
+                <FileText size={22} color="#AF52DE" />
+              </View>
+              <Text style={[styles.actionLabel, { color: C.text }]}>Nhân sự</Text>
+            </TouchableOpacity>
+          </ScrollView>
+          {/* Bento Stats Grid */}
+          <View style={styles.bentoGrid}>
+            {/* GPS Tracking Box */}
+            <View style={[styles.bentoBox, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={styles.bentoHeader}>
+                <View style={[styles.bentoIcon, { backgroundColor: isActive ? C.successLight : C.bg }]}>
+                  <Navigation size={18} color={isActive ? C.success : C.subText} />
+                </View>
+                <TouchableOpacity>
+                  <ChevronRight size={20} color={C.border} />
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.bentoLabel, { color: C.subText }]}>GPS Tracking</Text>
+              <Text style={[styles.bentoValue, { color: isActive ? C.success : C.text }]}>
+                {isActive ? 'Hoạt động' : 'Tạm dừng'}
+              </Text>
+            </View>
+
+            {/* Sync Box */}
+            <View style={[styles.bentoBox, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={styles.bentoHeader}>
+                <View style={[styles.bentoIcon, { backgroundColor: queueCount === 0 ? C.successLight : 'rgba(255, 159, 10, 0.1)' }]}>
+                  <CheckCircle2 size={18} color={queueCount === 0 ? C.success : C.warning} />
+                </View>
+              </View>
+              <Text style={[styles.bentoLabel, { color: C.subText }]}>Trạng thái đồng bộ</Text>
+              <Text style={[styles.bentoValue, { color: queueCount === 0 ? C.text : C.warning }]}>
+                {queueCount === 0 ? 'Đã hoàn tất' : `${queueCount} chờ xử lý`}
+              </Text>
+            </View>
+          </View>
+
+          {/* Activity Timeline */}
+          <View style={[styles.timelineCard, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+            <Text style={[styles.timelineTitle, { color: C.text }]}>Hoạt động hôm nay</Text>
+            
+            {isActive ? (
+              <>
+                <View style={styles.timelineItem}>
+                  <View style={styles.timelineLeft}>
+                    <View style={[styles.timelineNode, { backgroundColor: C.success }]} />
+                    <View style={[styles.timelineLine, { backgroundColor: C.border }]} />
                   </View>
-                  <View style={{ justifyContent: 'center' }}>
-                    <Text style={[styles.bentoTitle, { marginBottom: 2, fontSize: 14 }]}>Hôm nay</Text>
-                    <Text style={[styles.bentoValueSmall, { lineHeight: 22 }]}>
-                      {new Date().toLocaleDateString('vi-VN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                    </Text>
+                  <View style={styles.timelineRight}>
+                    <Text style={[styles.timelineTime, { color: C.subText }]}>08:00 (Mẫu)</Text>
+                    <Text style={[styles.timelineDesc, { color: C.text }]}>Đã Check-in thành công</Text>
                   </View>
                 </View>
-             </View>
-          </BlurView>
-        </View>
+
+                <View style={styles.timelineItem}>
+                  <View style={styles.timelineLeft}>
+                    <View style={[styles.timelineNode, { backgroundColor: C.accent, shadowColor: C.accent, shadowOffset: {width:0, height:2}, shadowOpacity: 0.5, shadowRadius: 4, elevation: 4 }]} />
+                  </View>
+                  <View style={styles.timelineRight}>
+                    <Text style={[styles.timelineTime, { color: C.accent }]}>Bây giờ</Text>
+                    <Text style={[styles.timelineDesc, { color: C.text, fontWeight: '600' }]}>Đang theo dõi vị trí...</Text>
+                  </View>
+                </View>
+
+                {/* Shift Progress */}
+                <View style={styles.progressContainer}>
+                  <View style={styles.progressHeader}>
+                    <Text style={[styles.progressLabel, { color: C.subText }]}>Tiến độ ca làm</Text>
+                    <Text style={[styles.progressPercent, { color: C.accent }]}>45%</Text>
+                  </View>
+                  <View style={[styles.progressTrack, { backgroundColor: C.bg }]}>
+                    <View style={[styles.progressFill, { backgroundColor: C.accent, width: '45%' }]} />
+                  </View>
+                </View>
+              </>
+            ) : (
+              <View style={styles.emptyTimeline}>
+                <Text style={[styles.emptyTimelineText, { color: C.subText }]}>Chưa có dữ liệu hoạt động. Hãy bắt đầu ca làm việc của bạn.</Text>
+              </View>
+            )}
+          </View>
+        </Animated.View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background, position: 'relative' },
+  container: { flex: 1, position: 'relative' },
+  bgDeco: { position: 'absolute' },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
   
-  // Ambient Glowing Blobs
-  blobTopLeft: {
-    position: 'absolute', top: -100, left: -100, width: 300, height: 300,
-    backgroundColor: theme.colors.primary, borderRadius: 150, opacity: 0.15,
-  },
-  blobBottomRight: {
-    position: 'absolute', bottom: -50, right: -150, width: 400, height: 400,
-    backgroundColor: theme.colors.primaryDark, borderRadius: 200, opacity: 0.1,
-  },
-
-  scrollContent: { paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.xl, paddingBottom: 120 },
-  
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing.md },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   headerTextContainer: { flex: 1 },
-  avatarWrapper: { padding: 4, borderRadius: theme.radius.full, backgroundColor: theme.colors.surfaceElevated },
-  avatar: { width: 52, height: 52, borderRadius: theme.radius.full, justifyContent: 'center', alignItems: 'center' },
-  greeting: { ...theme.typography.body, color: theme.colors.textSecondary, marginBottom: 4 },
-  name: { ...theme.typography.h1, color: theme.colors.textPrimary, fontSize: 28 },
-
-  statusRow: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.xxxl },
-  glassPill: { 
-    flexDirection: 'row', alignItems: 'center', gap: 8, 
-    paddingHorizontal: 16, paddingVertical: 8, 
-    borderRadius: theme.radius.full, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)'
-  },
-  glassPillWarning: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, 
-    paddingHorizontal: 16, paddingVertical: 8, 
-    borderRadius: theme.radius.full, overflow: 'hidden',
-    borderWidth: 1, borderColor: theme.colors.warning + '40',
-    backgroundColor: theme.colors.warning + '10'
-  },
-  statusText: { ...theme.typography.caption, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
-
-  warningBox: { backgroundColor: theme.colors.dangerLight, padding: theme.spacing.md, borderRadius: theme.radius.md, marginBottom: theme.spacing.lg },
-  warningText: { ...theme.typography.caption, color: theme.colors.danger },
-
-  heroSection: { marginBottom: theme.spacing.xl },
-  heroSub: { ...theme.typography.caption, color: theme.colors.primary, marginBottom: 8, letterSpacing: 1.5, fontWeight: '800' },
-  heroTitle: { ...theme.typography.h1, color: theme.colors.textPrimary, fontSize: 32, letterSpacing: -0.5, marginBottom: 8 },
-  timeContainer: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
-  heroTime: { ...theme.typography.h1, color: theme.colors.textPrimary, fontSize: 56, letterSpacing: -2 },
-
-  primaryAction: {
-    height: 72, borderRadius: theme.radius.xl,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
-    ...theme.shadows.float
-  },
-  primaryActionActive: {
-    height: 72, borderRadius: theme.radius.xl,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-  },
-  actionIconWrapper: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.primary, justifyContent: 'center', alignItems: 'center' },
-  primaryActionText: { ...theme.typography.h2, color: theme.colors.textPrimary, fontSize: 20 },
-  primaryActionTextActive: { ...theme.typography.h2, color: theme.colors.textPrimary, fontSize: 18 },
-
-  bentoGrid: { marginTop: theme.spacing.md },
-  bentoRow: { flexDirection: 'row', gap: theme.spacing.md },
-  bentoFlex1: { flex: 1 },
-  bentoBox: {
-    borderRadius: theme.radius.xl, overflow: 'hidden',
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)',
-    backgroundColor: 'rgba(24, 24, 27, 0.5)', // semi-transparent zinc-900
-  },
-  bentoGradientInner: { padding: theme.spacing.lg },
-  bentoIconHeader: { marginBottom: theme.spacing.lg, alignItems: 'flex-start' },
-  iconCircle: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  bentoTitle: { ...theme.typography.body, color: theme.colors.textSecondary, marginBottom: 4 },
-  bentoValue: { ...theme.typography.h2, fontSize: 20, letterSpacing: -0.5 },
-  bentoValueSmall: { ...theme.typography.h3, color: theme.colors.textPrimary },
+  greeting: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 },
+  name: { fontSize: 26, fontWeight: '800', letterSpacing: -0.5 },
+  
+  avatarContainer: { width: 56, height: 56, justifyContent: 'center', alignItems: 'center', position: 'relative' },
+  rippleRing: { position: 'absolute', width: 56, height: 56, borderRadius: 28 },
+  avatarCenter: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(255, 255, 255, 0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8, elevation: 4 },
+  onlineDotWrapper: { position: 'absolute', bottom: 2, right: 2, width: 14, height: 14, justifyContent: 'center', alignItems: 'center' },
+  onlineDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#ffffff', zIndex: 2 },
+  onlineDotPulse: { position: 'absolute', width: 14, height: 14, borderRadius: 7, zIndex: 1 },
+  
+  statusRow: { flexDirection: 'row', gap: 8, marginBottom: 32 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  pillText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
+  
+  warningBox: { padding: 12, borderRadius: 12, marginBottom: 20 },
+  warningText: { fontSize: 13, fontWeight: '500' },
+  
+  heroCard: { borderRadius: 28, padding: 24, marginBottom: 16, elevation: 8, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 1, shadowRadius: 20 },
+  heroContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 },
+  heroSub: { fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 8 },
+  heroTitle: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  heroIconBox: { width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center' },
+  
+  timeBlock: { marginBottom: 24, paddingVertical: 16, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.05)' },
+  timeLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1, marginBottom: 4 },
+  timeValue: { fontSize: 32, fontWeight: '800', letterSpacing: -1 },
+  
+  actionBtnWrapper: { width: '100%' },
+  actionBtn: { height: 64, borderRadius: 20, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  actionBtnStart: { elevation: 6, shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16 },
+  actionBtnActive: { backgroundColor: '#F8F9FA', borderWidth: 1 },
+  actionBtnTextStart: { color: '#FFF', fontSize: 17, fontWeight: '700', letterSpacing: 0.5 },
+  actionBtnTextActive: { fontSize: 16, fontWeight: '600', marginRight: 8 },
+  
+  quickActions: { flexDirection: 'row', marginBottom: 24, marginHorizontal: -20 },
+  actionItem: { alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 20, width: 88, marginRight: 12, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 8 },
+  actionIconBox: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
+  actionLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  
+  bentoGrid: { flexDirection: 'row', gap: 16 },
+  bentoBox: { flex: 1, borderRadius: 24, padding: 20, elevation: 4, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12 },
+  bentoHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  bentoIcon: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+  bentoLabel: { fontSize: 13, fontWeight: '600', marginBottom: 4 },
+  bentoValue: { fontSize: 16, fontWeight: '800' },
+  
+  timelineCard: { borderRadius: 24, padding: 24, marginTop: 16, elevation: 4, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 1, shadowRadius: 12 },
+  timelineTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
+  timelineItem: { flexDirection: 'row', minHeight: 60 },
+  timelineLeft: { width: 30, alignItems: 'center' },
+  timelineNode: { width: 12, height: 12, borderRadius: 6, zIndex: 2 },
+  timelineLine: { width: 2, flex: 1, marginTop: -4, marginBottom: -4, zIndex: 1 },
+  timelineRight: { flex: 1, paddingLeft: 12, paddingBottom: 24, marginTop: -3 },
+  timelineTime: { fontSize: 12, fontWeight: '700', marginBottom: 4 },
+  timelineDesc: { fontSize: 14, fontWeight: '500' },
+  emptyTimeline: { paddingVertical: 16, alignItems: 'center' },
+  emptyTimelineText: { fontSize: 14, fontStyle: 'italic', textAlign: 'center' },
+  
+  progressContainer: { marginTop: 8, paddingTop: 20, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.05)' },
+  progressHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
+  progressLabel: { fontSize: 13, fontWeight: '600' },
+  progressPercent: { fontSize: 13, fontWeight: '800' },
+  progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 4 }
 });
+

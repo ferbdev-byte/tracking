@@ -1,0 +1,84 @@
+import { Request, Response } from 'express';
+import { PrismaClient } from '@prisma/client';
+import { AuthorizedRequest } from '../middleware/authorization';
+import { AuthorizationService } from '../services/AuthorizationService';
+import { z } from 'zod';
+import { format, toZonedTime } from 'date-fns-tz';
+
+const prisma = new PrismaClient();
+const authService = new AuthorizationService(prisma);
+
+const TIMEZONE = 'Asia/Ho_Chi_Minh';
+
+const createReportSchema = z.object({
+  content: z.string().min(1, 'Content is required'),
+});
+
+export const createDailyReport = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const { authUser } = req;
+    if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
+
+    const parsed = createReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0].message });
+    }
+    const { content } = parsed.data;
+
+    // Determine current date in Asia/Ho_Chi_Minh
+    const now = new Date();
+    const zonedTime = toZonedTime(now, TIMEZONE);
+    // Truncate to YYYY-MM-DD
+    const dateStr = format(zonedTime, 'yyyy-MM-dd', { timeZone: TIMEZONE });
+    const reportDate = new Date(`${dateStr}T00:00:00Z`);
+
+    // Use upsert to allow one report per day, updating it if it already exists
+    const report = await prisma.dailyReport.upsert({
+      where: {
+        userId_date: {
+          userId: authUser.id,
+          date: reportDate
+        }
+      },
+      update: {
+        content
+      },
+      create: {
+        userId: authUser.id,
+        organizationId: authUser.organizationId,
+        date: reportDate,
+        content
+      }
+    });
+
+    res.status(201).json({ data: report });
+  } catch (err: any) {
+    console.error('Error creating daily report:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getDailyReports = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const { authUser } = req;
+    if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
+
+    // Scope check
+    const scope = await authService.resolveScope(authUser, 'report.view', 'DailyReport');
+
+    const reports = await prisma.dailyReport.findMany({
+      where: scope,
+      orderBy: { date: 'desc' },
+      include: {
+        user: {
+          select: { id: true, fullName: true, employeeCode: true, avatarUrl: true }
+        }
+      }
+    });
+
+    res.json({ data: reports });
+  } catch (err: any) {
+    console.error('Error getting daily reports:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};

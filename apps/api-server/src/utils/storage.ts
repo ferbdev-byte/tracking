@@ -10,6 +10,18 @@ if (supabaseUrl && supabaseKey) {
   supabase = createClient(supabaseUrl, supabaseKey);
 }
 
+export function describeError(err: any): string {
+  if (!err) return '';
+  const traces = [];
+  let current = err;
+  for (let i = 0; i < 5; i++) {
+    if (!current) break;
+    traces.push(`[L${i}: ${current.name || 'Unknown'}|${current.code || 'NO_CODE'}|${current.message}]`);
+    current = current.originalError || current.cause;
+  }
+  return traces.join(' -> ');
+}
+
 /**
  * Uploads a file to Supabase Storage. Throws an error if Supabase is not configured.
  */
@@ -30,6 +42,7 @@ export const uploadAvatarToStorage = async (filePath: string, filename: string, 
       });
     
     if (error) {
+      console.error('[storage] avatar upload failed:', describeError(error));
       throw new Error(`Supabase upload failed: ${error.message}`);
     }
     
@@ -72,6 +85,7 @@ export const uploadCheckinPhotoBuffer = async (fileBuffer: Buffer, objectKey: st
     });
   
   if (error) {
+    console.error('[storage] checkin upload failed:', describeError(error));
     throw new Error(`Supabase checkin upload failed: ${error.message}`);
   }
 };
@@ -91,7 +105,8 @@ export const getSignedUrl = async (bucket: string, objectKey: string, expiresInS
     .createSignedUrl(objectKey, expiresInSeconds);
 
   if (error || !data) {
-    throw new Error(`Failed to generate signed URL: ${error?.message}`);
+    console.error(`[storage] getSignedUrl failed: ${describeError(error)}`);
+    throw new Error(`Failed to generate signed URL.`);
   }
 
   return data.signedUrl;

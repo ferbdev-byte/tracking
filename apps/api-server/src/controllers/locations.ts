@@ -5,6 +5,7 @@ import { socketService } from '../index';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -48,8 +49,31 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       }
     });
 
+    const intentionallySkippedEventIds: string[] = [];
+
+    const timeFilteredLocations = locations.filter(loc => {
+      if (Math.abs(loc.latitude) < 1e-6 && Math.abs(loc.longitude) < 1e-6) {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        return false;
+      }
+      if (getTrackingPolicy(loc.deviceTime) !== 'ALLOWED') {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        return false;
+      }
+      return true;
+    });
+
+    if (timeFilteredLocations.length === 0) {
+      console.warn(`[Tracking Privacy] Ignored GPS batch for user ${authUser.id} (All ${locations.length} locations out of policy or (0,0))`);
+      return res.status(201).json({
+        success: true,
+        count: 0,
+        acceptedEventIds: intentionallySkippedEventIds,
+      });
+    }
+
     const validLocations = [];
-    for (const loc of locations) {
+    for (const loc of timeFilteredLocations) {
       const locTime = new Date(loc.deviceTime).getTime();
       let isValid = false;
 
@@ -69,7 +93,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     }
 
     if (validLocations.length === 0) {
-      console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${locations.length} locations outside attendance intervals)`);
+      console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${timeFilteredLocations.length} locations outside attendance intervals)`);
       return res.status(403).json({ error: 'Locations not within any valid attendance session.' });
     }
 
@@ -169,7 +193,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     res.status(201).json({
       success: true,
       count: data.length,
-      acceptedEventIds: data.map((d) => d.eventId).filter(Boolean),
+      acceptedEventIds: [...data.map((d) => d.eventId).filter(Boolean), ...intentionallySkippedEventIds],
     });
   } catch (error) {
     console.error('Error processing location batch:', error);

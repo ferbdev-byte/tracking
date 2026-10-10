@@ -18,6 +18,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
+    versionCode: 2,
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/android-icon-foreground.png",

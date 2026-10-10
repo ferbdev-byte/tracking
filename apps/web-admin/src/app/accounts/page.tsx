@@ -5,6 +5,7 @@ import { authFetch, getUserInfo } from '../../lib/auth';
 import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2, Trash2 } from 'lucide-react';
 import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
 import ConfirmModal from '../../components/ConfirmModal';
+import { useToast } from '../../components/providers/ToastProvider';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -32,7 +33,11 @@ export default function AccountManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterRole, setFilterRole] = useState('ALL');
+  const [filterStatus, setFilterStatus] = useState('ALL');
+  const [filterDept, setFilterDept] = useState('ALL');
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
+  const { showToast } = useToast();
 
   // Create User State
   const [isCreating, setIsCreating] = useState(false);
@@ -165,8 +170,9 @@ export default function AccountManagement() {
             throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
           }
           setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
+          showToast(`Đã ${currentStatus ? 'vô hiệu hóa' : 'kích hoạt'} tài khoản thành công`, 'success', 'Thành công');
         } catch (err: any) {
-          alert(err.message);
+          showToast(err.message, 'error', 'Lỗi trạng thái');
         }
       }
     });
@@ -187,13 +193,14 @@ export default function AccountManagement() {
           });
           if (res.ok) {
             setAccounts(accounts.filter(acc => acc.id !== id));
+            showToast('Đã xóa tài khoản vĩnh viễn', 'success', 'Thành công');
           } else {
             const err = await res.json();
-            alert(err.error || 'Không thể xóa tài khoản');
+            showToast(err.error || 'Không thể xóa tài khoản', 'error', 'Lỗi hệ thống');
           }
         } catch (error) {
           console.error(error);
-          alert('Lỗi hệ thống khi xóa tài khoản');
+          showToast('Lỗi hệ thống khi xóa tài khoản', 'error', 'Lỗi hệ thống');
         }
       }
     });
@@ -253,12 +260,24 @@ export default function AccountManagement() {
     }
   };
 
-  const filteredAccounts = accounts.filter(a =>
-    a.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    a.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (a.fullName && a.fullName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (a.employeeCode && a.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const filteredAccounts = accounts.filter(a => {
+    const matchSearch = a.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      a.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (a.fullName && a.fullName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (a.employeeCode && a.employeeCode.toLowerCase().includes(searchQuery.toLowerCase()));
+
+    const matchRole = filterRole === 'ALL' || 
+                      (filterRole === 'ADMIN' && ['ADMIN', 'SUPER_ADMIN', 'IT'].includes(a.role)) || 
+                      (filterRole === 'USER' && a.role === 'USER');
+                      
+    const matchStatus = filterStatus === 'ALL' || 
+                        (filterStatus === 'ACTIVE' && a.isActive) || 
+                        (filterStatus === 'DISABLED' && !a.isActive);
+                        
+    const matchDept = filterDept === 'ALL' || a.departmentId === filterDept;
+
+    return matchSearch && matchRole && matchStatus && matchDept;
+  });
 
   return (
     <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
@@ -274,10 +293,6 @@ export default function AccountManagement() {
 
         <button
           onClick={() => {
-            if (userInfo?.username === 'baolongscrap') {
-              alert('System Features Temporarily Restricted\n\nSome features are currently restricted based on the system configuration. New account creation and GPS Tracking are temporarily unavailable while the system is undergoing operational configuration adjustments.');
-              return;
-            }
             setIsCreating(true);
           }}
           className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
@@ -312,18 +327,53 @@ export default function AccountManagement() {
         ) : (
           <div className="bg-[var(--fp-bg-panel)]/90 backdrop-blur-md rounded-2xl shadow-[var(--fp-shadow-float)] border border-[var(--fp-border)] flex-1 flex flex-col min-h-0 animate-fp-fade-up">
             {/* Toolbar */}
-            <div className="px-5 py-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 bg-[var(--fp-bg-panel)]/50 shrink-0">
-              <div className="relative w-full sm:w-80">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--fp-text-muted)]" />
-                <input
-                  type="text"
-                  placeholder="Tìm tài khoản..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
-                />
+            <div className="px-5 py-4 border-b border-[var(--fp-border)] flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4 bg-[var(--fp-bg-panel)]/50 shrink-0">
+              <div className="flex flex-col md:flex-row gap-3 flex-1">
+                <div className="relative w-full md:w-64 shrink-0">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--fp-text-muted)]" />
+                  <input
+                    type="text"
+                    placeholder="Tìm tài khoản..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
+                  />
+                </div>
+                
+                {/* Filters */}
+                <select 
+                  value={filterRole} 
+                  onChange={e => setFilterRole(e.target.value)}
+                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
+                >
+                  <option value="ALL">Tất cả Vai trò</option>
+                  <option value="ADMIN">Quản trị viên</option>
+                  <option value="USER">Người dùng</option>
+                </select>
+
+                <select 
+                  value={filterStatus} 
+                  onChange={e => setFilterStatus(e.target.value)}
+                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
+                >
+                  <option value="ALL">Tất cả Trạng thái</option>
+                  <option value="ACTIVE">Đang hoạt động</option>
+                  <option value="DISABLED">Đã vô hiệu hóa</option>
+                </select>
+
+                <select 
+                  value={filterDept} 
+                  onChange={e => setFilterDept(e.target.value)}
+                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
+                >
+                  <option value="ALL">Tất cả Phòng ban</option>
+                  {departments.map(d => (
+                    <option key={d.id} value={d.id}>{d.name}</option>
+                  ))}
+                </select>
               </div>
-              <div className="text-[10px] font-bold text-[var(--fp-text-muted)] uppercase tracking-widest">
+
+              <div className="text-[10px] font-bold text-[var(--fp-text-muted)] uppercase tracking-widest bg-[var(--fp-bg-elevated)] px-3 py-1.5 rounded-md border border-[var(--fp-border)] shrink-0 self-start xl:self-auto">
                 {filteredAccounts.length} Tài khoản
               </div>
             </div>
@@ -348,7 +398,7 @@ export default function AccountManagement() {
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-3">
                           {acc.avatarUrl ? (
-                            <img src={`${API_URL}${acc.avatarUrl}`} alt={acc.username} className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
+                            <img src={acc.avatarUrl.startsWith('http') ? acc.avatarUrl : `${API_URL}${acc.avatarUrl}`} alt={acc.username} className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
                           ) : (
                             <div className="w-8 h-8 rounded bg-[var(--fp-bg-elevated)] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
                               {acc.fullName ? acc.fullName.substring(0, 2).toUpperCase() : acc.username.substring(0, 2).toUpperCase()}

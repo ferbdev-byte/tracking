@@ -2,18 +2,33 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { getUserInfo } from '../lib/auth';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2 } from 'lucide-react';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
-  { name: 'Tổ chức', href: '/organization', icon: Building2 },
-  { name: 'Tài khoản', href: '/accounts', icon: Users },
+  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+  { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+  { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
+
+  useEffect(() => {
+    setUserInfo(getUserInfo());
+  }, []);
+
+  const visibleNavItems = navItems.filter(item => {
+    if (!item.roles) return true;
+    if (!userInfo) return false;
+    return item.roles.includes(userInfo.role);
+  });
 
   return (
     <aside
@@ -44,7 +59,7 @@ export default function Sidebar() {
         className="flex-1 flex flex-row md:flex-col justify-around md:justify-start items-center md:items-stretch overflow-x-auto md:overflow-y-auto px-2 md:py-6 md:px-4 md:gap-2"
         role="navigation"
       >
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const isActive = pathname === item.href;
           return (
             <Link

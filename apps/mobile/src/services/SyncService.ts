@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EventEmitter } from 'eventemitter3';
 import { cleanOldData, resetQuarantinedRecords } from './Database';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 if (!API_URL) {
   console.warn('CRITICAL ERROR: EXPO_PUBLIC_API_URL is missing!');
 }

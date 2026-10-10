@@ -2,10 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, Alert, Platform, PermissionsAndroid,
   ScrollView, ActivityIndicator, Image, AppState, AppStateStatus,
-  LayoutAnimation, UIManager, Animated
+  LayoutAnimation, UIManager, Animated, Modal, DeviceEventEmitter
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, X, UploadCloud, RefreshCw, PowerOff, CheckCircle2, Wifi, WifiOff } from 'lucide-react-native';
+import { Camera, X, UploadCloud, RefreshCw, PowerOff, CheckCircle2, Wifi, WifiOff, ShieldCheck, MapPin, Clock } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -25,6 +25,7 @@ import { insertAttendanceEvent, initAttendanceDatabase } from '../services/Atten
 import { connectSocket, disconnectSocket, emitLocationUpdate } from '../services/SocketClient';
 import { startBackgroundTracking, stopBackgroundTracking } from '../services/BackgroundTasks';
 import { LocationKalmanFilter } from '../services/LocationKalmanFilter';
+import { getTrackingPolicy, TrackingPolicy } from '../utils/trackingPolicy';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 import BatteryOptimizationGuard from '../components/BatteryOptimizationGuard';
@@ -33,7 +34,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 type ShiftStatus = 'NO_SHIFT' | 'ACTIVE' | 'ENDED';
 const ATTENDANCE_STATUS_KEY = 'attendance_shift_status';
 const ATTENDANCE_START_TIME_KEY = 'attendance_shift_start_time';
@@ -45,6 +46,7 @@ export default function TrackingScreen({ navigation }: any) {
   const [shiftStatus, setShiftStatus] = useState<ShiftStatus>('NO_SHIFT');
   const [todayCheckins, setTodayCheckins] = useState<any[]>([]);
   const [isShiftLoading, setIsShiftLoading] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
   const [locationPermission, setLocationPermission] = useState<'unknown' | 'foreground' | 'always' | 'denied'>('unknown');
   const [isOnline, setIsOnline] = useState(true);
   const [elapsedTime, setElapsedTime] = useState('00:00:00');
@@ -66,24 +68,14 @@ export default function TrackingScreen({ navigation }: any) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [successSynced, setSuccessSynced] = useState(false);
   const [checkinType, setCheckinType] = useState<'REGULAR' | 'OVERTIME'>('REGULAR');
+  const [policy, setPolicy] = useState<TrackingPolicy>(getTrackingPolicy(Date.now()));
 
   // AI Camera Check-in State
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
-  const aiScannerAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (isCheckingIn) {
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(aiScannerAnim, { toValue: 1, duration: 2000, useNativeDriver: true }),
-          Animated.timing(aiScannerAnim, { toValue: 0, duration: 2000, useNativeDriver: true })
-        ])
-      ).start();
-    }
-  }, [isCheckingIn]);
 
   useEffect(() => {
     Animated.loop(
@@ -96,6 +88,13 @@ export default function TrackingScreen({ navigation }: any) {
 
   // Keep userRef in sync so GPS callback always has the latest user (avoids stale closure)
   useEffect(() => { userRef.current = user; }, [user]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPolicy(getTrackingPolicy(Date.now()));
+    }, 60000);
+    return () => clearInterval(interval);
+  }, []);
 
   const updateElapsedTime = async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
@@ -111,6 +110,32 @@ export default function TrackingScreen({ navigation }: any) {
     }
   };
 
+  const checkExistingShift = async () => {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) setUser(JSON.parse(userData));
+      await initAttendanceDatabase();
+      const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY) as ShiftStatus | null;
+      if (savedStatus) setShiftStatus(savedStatus);
+      await loadCheckins();
+
+      // Silent token validation ping
+      try {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (token) {
+          await axios.get(`${API_URL}/api/v1/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+        }
+      } catch (e: any) {
+        if (e.response?.status === 401) {
+          const { handleUnauthorized } = await import('../services/SyncService');
+          await handleUnauthorized(e);
+        }
+      }
+    } catch (err) {}
+  };
+
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
       if (nextAppState === 'active') {
@@ -124,33 +149,13 @@ export default function TrackingScreen({ navigation }: any) {
       }
     };
     const subscription = AppState.addEventListener('change', handleAppStateChange);
-    (async () => {
-      try {
-        const userData = await AsyncStorage.getItem('user');
-        if (userData) setUser(JSON.parse(userData));
-        await initAttendanceDatabase();
-        const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY) as ShiftStatus | null;
-        if (savedStatus) setShiftStatus(savedStatus);
-        await loadCheckins();
-
-        // Silent token validation ping
-        try {
-          const token = await AsyncStorage.getItem('auth_token');
-          if (token) {
-            await axios.get(`${API_URL}/api/v1/auth/me`, {
-              headers: { Authorization: `Bearer ${token}` }
-            });
-          }
-        } catch (e: any) {
-          if (e.response?.status === 401) {
-            const { handleUnauthorized } = await import('../services/SyncService');
-            await handleUnauthorized(e);
-          }
-        }
-      } catch (err) {}
-    })();
+    const shiftSub = DeviceEventEmitter.addListener('shift_restored', checkExistingShift);
+    
+    checkExistingShift();
+    
     return () => {
       subscription.remove();
+      shiftSub.remove();
       if (locationWatchRef.current) locationWatchRef.current.remove();
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
     };
@@ -254,11 +259,9 @@ export default function TrackingScreen({ navigation }: any) {
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== 'granted') return;
 
-    const now = new Date();
-    const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    if (currentHour > 17 || (currentHour === 17 && currentMinute >= 30)) {
-      console.log('[GPS] Past 17:30, forcing foreground GPS off for privacy.');
+    const currentPolicy = getTrackingPolicy(Date.now());
+    if (currentPolicy === 'BEFORE_WORK' || currentPolicy === 'AFTER_WORK') {
+      console.log(`[GPS] Outside working hours (${currentPolicy}), forcing foreground GPS off for privacy.`);
       return;
     }
 
@@ -543,40 +546,50 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const handleCapturePhoto = async (type: 'REGULAR' | 'OVERTIME' = 'REGULAR') => {
+    setCheckinType(type);
+    
+    if (type === 'OVERTIME') {
+      await confirmAndUploadCheckin(true, 'OVERTIME');
+      return;
+    }
+
     if (!cameraPermission?.granted) {
       const permission = await requestCameraPermission();
       if (!permission.granted) {
-        Alert.alert('Lỗi camera', 'Cần cấp quyền Camera để nhận diện khuôn mặt.');
+        Alert.alert('Lỗi camera', 'Cần cấp quyền Camera để chụp ảnh hiện trường.');
         return;
       }
     }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCheckinType(type);
+    setCameraReady(false);
     setIsCheckingIn(true);
   };
 
   const takePicture = async () => {
-    if (cameraRef.current) {
-      setIsUploading(true);
-      try {
-        const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
-        if (photo && photo.uri) {
-           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-           setCapturedImageUri(photo.uri);
-           setIsCheckingIn(false);
-           setUploadError(null);
-        }
-      } catch (e) {
-        Alert.alert('Lỗi camera', 'Không thể chụp ảnh.');
-      } finally {
-        setIsUploading(false);
+    if (!cameraRef.current) {
+      Alert.alert('Lỗi camera', 'Camera chưa sẵn sàng, vui lòng thử lại.');
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
+      if (photo && photo.uri) {
+         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+         setCapturedImageUri(photo.uri);
+         setIsCheckingIn(false);
+         setUploadError(null);
       }
+    } catch (e) {
+      Alert.alert('Lỗi camera', 'Không thể chụp ảnh.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const cancelCamera = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setIsCheckingIn(false);
+    setCameraReady(false);
   };
 
   const cancelCheckin = () => {
@@ -585,18 +598,23 @@ export default function TrackingScreen({ navigation }: any) {
     setUploadError(null);
   };
 
-  const confirmAndUploadCheckin = async () => {
-    if (!capturedImageUri || !user) return;
+  const confirmAndUploadCheckin = async (bypassImage = false, typeOverride?: 'REGULAR' | 'OVERTIME') => {
+    const effectiveType = typeOverride ?? checkinType;
+    if (!bypassImage && !capturedImageUri) return;
+    if (!user) return;
     setIsUploading(true);
     setUploadError(null);
 
     try {
-      const filename = uuid.v4() + '.jpg';
-      const persistentUri = FileSystem.documentDirectory + filename;
-      await FileSystem.moveAsync({ from: capturedImageUri, to: persistentUri });
+      let persistentUri = '';
+      if (capturedImageUri) {
+        const filename = uuid.v4() + '.jpg';
+        persistentUri = FileSystem.documentDirectory + filename;
+        await FileSystem.moveAsync({ from: capturedImageUri, to: persistentUri });
+      }
 
       let loc: { latitude: number; longitude: number; accuracy: number };
-      if (checkinType === 'OVERTIME') {
+      if (effectiveType === 'OVERTIME') {
         loc = { latitude: 0, longitude: 0, accuracy: 9999 };
       } else {
         try {
@@ -622,8 +640,10 @@ export default function TrackingScreen({ navigation }: any) {
           formData.append('longitude', String(loc.longitude));
           if (loc.accuracy) formData.append('accuracy', String(loc.accuracy));
           formData.append('deviceTime', deviceTime);
-          formData.append('type', checkinType);
-          formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+          formData.append('type', effectiveType);
+          if (persistentUri) {
+            formData.append('photo', { uri: persistentUri, name: 'photo.jpg', type: 'image/jpeg' } as any);
+          }
 
           const token = await AsyncStorage.getItem('auth_token');
           await axios.post(`${API_URL}/api/v1/checkins`, formData, {
@@ -631,16 +651,22 @@ export default function TrackingScreen({ navigation }: any) {
             timeout: 60000
           });
           isSynced = 1;
-        } catch (apiErr: any) {}
+        } catch (apiErr: any) {
+          const httpStatus = apiErr.response?.status ?? 'network';
+          console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
+        }
       }
 
-      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, checkinType);
+      await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, effectiveType);
 
       // --- LỖI 2 FIX: Update Marker ---
-      await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
-      emitLocationUpdate(loc.latitude, loc.longitude, loc.accuracy, deviceTime);
+      if (effectiveType !== 'OVERTIME') {
+        await insertLocation(uuid.v4() as string, user.id, loc.latitude, loc.longitude, loc.accuracy, 0, 0, deviceTime);
+        emitLocationUpdate(loc.latitude, loc.longitude, loc.accuracy, deviceTime);
+      }
 
       await loadCheckins();
+      setSuccessSynced(isSynced === 1);
       setShowSuccess(true);
       setTimeout(() => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -660,48 +686,67 @@ export default function TrackingScreen({ navigation }: any) {
   // UX/UI RENDER - Evondev Style (Dark Mode, Bento Boxes, Glassmorphism)
   // -----------------------------------------------------
   
+  // Thêm useEffect cho timeout cameraReady
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (isCheckingIn && !cameraReady) {
+      timer = setTimeout(() => {
+        setCameraReady(true);
+      }, 3000);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [isCheckingIn, cameraReady]);
+
   if (isCheckingIn) {
-    const scannerTranslateY = aiScannerAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: [-100, 100]
-    });
-
     return (
-      <View style={styles.previewContainer}>
-        <CameraView style={styles.previewImage} facing="front" ref={cameraRef}>
-          <LinearGradient colors={['rgba(0,0,0,0.6)', 'transparent']} style={styles.topGradient} />
-          
-          <SafeAreaView style={styles.previewHeader}>
-            <AnimatedButton onPress={cancelCamera} style={styles.iconBtnRound}>
-              <X size={24} color={theme.colors.textPrimary} />
-            </AnimatedButton>
-          </SafeAreaView>
+      <Modal visible={isCheckingIn} transparent={false} animationType="slide" onRequestClose={cancelCamera}>
+        <View style={styles.container}>
+        <CameraView ref={cameraRef} style={styles.cameraFull} facing="back" onCameraReady={() => setCameraReady(true)}>
+          <View style={styles.scannerOverlay}>
+            <SafeAreaView style={styles.privateScanHeader}>
+              <AnimatedButton onPress={cancelCamera} style={styles.closeBtn}>
+                <X size={24} color="#1C1C1E" />
+              </AnimatedButton>
+              <Text style={styles.privateScanTitle}>Chụp ảnh tại điểm check-in</Text>
+              <View style={{ width: 40 }} />
+            </SafeAreaView>
 
-          {/* AI Face Scanning Frame */}
-          <View style={styles.scannerFrameContainer}>
-            <View style={styles.scannerFrame}>
-              <View style={[styles.scanCorner, styles.scanTopLeft]} />
-              <View style={[styles.scanCorner, styles.scanTopRight]} />
-              <View style={[styles.scanCorner, styles.scanBottomLeft]} />
-              <View style={[styles.scanCorner, styles.scanBottomRight]} />
-              <Animated.View style={[styles.scannerLine, { transform: [{ translateY: scannerTranslateY }] }]} />
+            <View style={styles.scannerWrapper}>
+              <View style={styles.sceneFinder} />
             </View>
-            <Text style={styles.scannerHint}>Đưa khuôn mặt vào khung hình</Text>
-          </View>
 
-          <View style={styles.previewActionBoxWrapper}>
-            <BlurView intensity={30} tint="dark" style={styles.previewActionBox}>
-              <AnimatedButton onPress={takePicture} disabled={isUploading}>
-                <View style={styles.captureButtonContainer}>
-                  <View style={styles.captureButtonOuter}>
-                    <View style={styles.captureButtonInner} />
-                  </View>
-                </View>
+            <Text style={styles.scannerInstructions}>
+              Hướng camera vào khu vực cần ghi nhận rồi bấm chụp
+            </Text>
+
+            <BlurView intensity={80} tint="light" style={styles.privateInfoCard}>
+              <View style={styles.privateInfoRow}>
+                <ShieldCheck color={C.success} size={20} />
+                <Text style={styles.privateInfoText}>Ảnh được gửi qua kết nối bảo mật tới quản lý của bạn</Text>
+              </View>
+              <View style={styles.privateInfoRow}>
+                <MapPin color={C.subText} size={20} />
+                <Text style={styles.privateInfoText}>
+                  Ảnh và vị trí GPS được gửi về quản lý để xác nhận bạn có mặt
+                </Text>
+              </View>
+              
+              <AnimatedButton onPress={takePicture} disabled={isUploading || !cameraReady}>
+                <LinearGradient 
+                  colors={['#0A7EA4', '#075B76']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={styles.scanActionBtn}
+                >
+                  <Text style={styles.scanActionText}>CHỤP ẢNH</Text>
+                </LinearGradient>
               </AnimatedButton>
             </BlurView>
           </View>
         </CameraView>
-      </View>
+        </View>
+      </Modal>
     );
   }
 
@@ -710,9 +755,11 @@ export default function TrackingScreen({ navigation }: any) {
       return (
         <SafeAreaView style={styles.successContainer}>
           <Animated.View style={styles.successCircle}>
-            <CheckCircle2 color={theme.colors.success} size={72} />
+            <CheckCircle2 color={successSynced ? C.success : '#F59E0B'} size={72} />
           </Animated.View>
-          <Text style={styles.successText}>Đã Check-in</Text>
+          <Text style={styles.successText}>
+            {successSynced ? 'Đã Check-in' : 'Đã lưu offline, chưa gửi lên server'}
+          </Text>
         </SafeAreaView>
       );
     }
@@ -724,25 +771,25 @@ export default function TrackingScreen({ navigation }: any) {
         
         <SafeAreaView style={styles.previewHeader}>
           <AnimatedButton onPress={cancelCheckin} disabled={isUploading} style={styles.iconBtnRound}>
-            <X size={24} color={theme.colors.textPrimary} />
+            <X size={24} color="#FFFFFF" />
           </AnimatedButton>
         </SafeAreaView>
         
         <View style={styles.previewActionBoxWrapper}>
-          <BlurView intensity={30} tint="dark" style={styles.previewActionBox}>
+          <BlurView intensity={80} tint="light" style={styles.previewActionBox}>
             {uploadError && <Text style={styles.errorText}>{uploadError}</Text>}
             <AnimatedButton onPress={confirmAndUploadCheckin} disabled={isUploading}>
               <LinearGradient 
-                colors={[theme.colors.primary, theme.colors.primaryDark]}
+                colors={['#0A7EA4', '#075B76']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                 style={styles.primaryAction}
               >
                 {isUploading ? (
-                  <ActivityIndicator color={theme.colors.textPrimary} />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
                     <Text style={styles.primaryActionText}>TẢI LÊN</Text>
-                    <UploadCloud color={theme.colors.textPrimary} size={20} />
+                    <UploadCloud color="#FFFFFF" size={20} />
                   </>
                 )}
               </LinearGradient>
@@ -755,116 +802,121 @@ export default function TrackingScreen({ navigation }: any) {
 
   return (
     <>
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Premium Glassmorphism Background Elements */}
-      <View style={styles.bgGlow1} />
-      <View style={styles.bgGlow2} />
+    <SafeAreaView style={[styles.container, { backgroundColor: C.bg }]} edges={['top', 'left', 'right']}>
+      
+      {/* Premium Background Decorations */}
+      <View style={[styles.bgDeco, { top: -100, left: -50, width: 300, height: 300, backgroundColor: C.accentLight, borderRadius: 150 }]} />
+      <View style={[styles.bgDeco, { bottom: 100, right: -50, width: 250, height: 250, backgroundColor: 'rgba(52, 199, 89, 0.04)', borderRadius: 125 }]} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false}>
         {shiftStatus === 'NO_SHIFT' || shiftStatus === 'ENDED' ? (
           <View style={styles.noShiftView}>
-            <View style={styles.noShiftHeader}>
-              <Text style={styles.greetingText}>Good morning,</Text>
-              <Text style={styles.userNameText}>{user?.fullName?.split(' ')[0] || user?.username || 'Bạn'}!</Text>
+            
+            {/* Friendly Shift Info Dashboard */}
+            <View style={[styles.privacyDashboard, { backgroundColor: C.surface, shadowColor: C.shadow, borderColor: C.border }]}>
+              <View style={[styles.privacyHeader, { borderBottomColor: C.border }]}>
+                <View style={[styles.privacyIconBox, { backgroundColor: C.accentLight }]}>
+                  <CheckCircle2 color={C.accent} size={24} />
+                </View>
+                <Text style={[styles.privacyTitle, { color: C.text }]}>Sẵn sàng làm việc</Text>
+              </View>
+              
+              <View style={styles.privacyInfoRow}>
+                <View style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}><Clock size={16} color={C.subText} /></View>
+                <Text style={[styles.privacyInfoText, { color: C.text }]}>Giờ hành chính: 08:00 - 17:30</Text>
+              </View>
+              <View style={styles.privacyInfoRow}>
+                <View style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}><ShieldCheck size={16} color={C.success} /></View>
+                <Text style={[styles.privacyInfoText, { color: C.text }]}>Bảo vệ quyền riêng tư</Text>
+              </View>
+              
+              <Text style={[styles.privacySubtitle, { color: C.subText }]}>
+                Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.
+              </Text>
             </View>
-            <BlurView intensity={20} tint="dark" style={styles.offlineBento}>
-              <PowerOff size={48} color={theme.colors.textSecondary} style={{marginBottom: 20}} />
-              <Text style={styles.noShiftTitle}>Chưa bắt đầu ca</Text>
-              <Text style={styles.noShiftSub}>Bấm Bắt đầu để hệ thống định vị có thể bảo vệ và ghi nhận tiến độ của bạn.</Text>
-            </BlurView>
-            <AnimatedButton onPress={handleStartShift} disabled={isShiftLoading} style={{width: '100%', paddingHorizontal: 24}}>
-              <LinearGradient 
-                colors={['#84cc16', '#4d7c0f']}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                style={styles.giantActionBtn}
+
+            <View style={{ width: '100%', marginTop: 16 }}>
+              <AnimatedButton 
+                onPress={handleStartShift} 
+                disabled={isShiftLoading}
               >
-                {isShiftLoading ? <ActivityIndicator color="#000" /> : <Text style={styles.giantActionText}>BẮT ĐẦU CA LÀM</Text>}
-              </LinearGradient>
-            </AnimatedButton>
+                <LinearGradient 
+                  colors={['#0A7EA4', '#075B76']}
+                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                  style={{
+                    height: 64, borderRadius: 32,
+                    flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
+                    shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 6
+                  }}
+                >
+                  {isShiftLoading ? <ActivityIndicator color="#ffffff" /> : (
+                    <>
+                      <PowerOff color="#ffffff" size={20} style={{ marginRight: 8 }} />
+                      <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '800', letterSpacing: 0.5 }}>
+                        BẮT ĐẦU CA LÀM
+                      </Text>
+                    </>
+                  )}
+                </LinearGradient>
+              </AnimatedButton>
+            </View>
           </View>
         ) : (
           <View style={styles.activeShiftView}>
+            
             {/* Header: Greeting & Time */}
             <View style={styles.bentoHeaderRow}>
               <View>
-                <Text style={styles.greetingText}>Good morning,</Text>
-                <Text style={styles.userNameText}>{user?.fullName?.split(' ')[0] || user?.username || 'Bạn'}!</Text>
+                <Text style={[styles.greetingText, { color: C.subText }]}>Đang trong ca làm,</Text>
+                <Text style={[styles.userNameText, { color: C.text }]}>{user?.fullName?.split(' ')[0] || user?.username || 'Bạn'}</Text>
               </View>
               <View style={{alignItems: 'flex-end'}}>
-                <Text style={styles.clockTime}>{new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</Text>
-                <Text style={styles.dateText}>{new Date().toLocaleDateString('vi-VN', {weekday: 'short', month: 'short', day: 'numeric'})}</Text>
+                <Text style={[styles.clockTime, { color: C.text }]}>{new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</Text>
+                <Text style={[styles.dateText, { color: C.subText }]}>{new Date().toLocaleDateString('vi-VN', {weekday: 'short', month: 'short', day: 'numeric'})}</Text>
               </View>
-            </View>
-
-            {/* Bento Grid Top Row */}
-            <View style={styles.bentoRow}>
-              {/* Profile & Status Box */}
-              <BlurView intensity={20} tint="dark" style={[styles.bentoBox, {flex: 1}]}>
-                <View style={styles.profileRow}>
-                  <View style={styles.avatarPlaceholder}>
-                    <Text style={styles.avatarText}>{user?.username?.charAt(0).toUpperCase() || 'U'}</Text>
-                    <View style={styles.statusDotWrapper}>
-                      <View style={[styles.statusDot, !isOnline && {backgroundColor: theme.colors.warning}]} />
-                    </View>
-                  </View>
-                  <View style={styles.statusBadge}>
-                    <View style={[styles.statusBadgeDot, !isOnline && {backgroundColor: theme.colors.warning}]} />
-                    <Text style={[styles.statusBadgeText, !isOnline && {color: theme.colors.warning}]}>{isOnline ? 'ONLINE' : 'OFFLINE'}</Text>
-                  </View>
-                </View>
-                <Text style={styles.profileName}>{user?.fullName || user?.username}</Text>
-                <Text style={styles.profileRole}>Active Tracking</Text>
-              </BlurView>
-              
-              {/* Shift Summary Box */}
-              <BlurView intensity={20} tint="dark" style={[styles.bentoBox, {flex: 1}]}>
-                <View style={styles.shiftIconHeader}>
-                  <View style={styles.iconCircle}><RefreshCw size={14} color="#84cc16" /></View>
-                  <Text style={styles.activeLabel}>ACTIVE</Text>
-                </View>
-                <Text style={styles.shiftLabelText}>Shift Summary</Text>
-                <Text style={styles.shiftTimeValue}>{elapsedTime}</Text>
-              </BlurView>
             </View>
 
             {/* Bento Map / Radar Box (Placeholder cho Map) */}
-            <BlurView intensity={20} tint="dark" style={styles.radarBentoBox}>
-              <View style={styles.radarHeader}>
-                <Text style={styles.radarTitle}>Tọa độ GPS hiện tại</Text>
-                <AnimatedButton onPress={handleManualSync} style={styles.syncBtn}>
-                  <RefreshCw size={16} color={theme.colors.textSecondary} />
+            <View style={[styles.radarBentoBox, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+              <View style={[styles.radarHeader, { borderBottomColor: C.border }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View style={[styles.pulseDot, { backgroundColor: C.success }]} />
+                  <Text style={[styles.radarTitle, { color: C.text }]}>Tọa độ GPS hiện tại</Text>
+                </View>
+                <AnimatedButton onPress={handleManualSync} style={[styles.syncBtn, { backgroundColor: C.bg }]}>
+                  <RefreshCw size={16} color={C.subText} />
                 </AnimatedButton>
               </View>
               
               <View style={styles.radarContainer}>
-                <View style={styles.radarCircle1}>
-                  <View style={styles.radarCircle2}>
-                    <Animated.View style={[styles.radarPing, { transform: [{scale: gpsPulseAnim}], opacity: gpsPulseAnim.interpolate({ inputRange: [0.8, 1], outputRange: [0.5, 0] }) }]} />
-                    <View style={styles.locationPin}>
-                      <View style={styles.locationPinInner} />
+                <View style={[styles.radarCircle1, { borderColor: C.accentLight }]}>
+                  <View style={[styles.radarCircle2, { borderColor: 'rgba(10, 126, 164, 0.15)' }]}>
+                    <Animated.View style={[styles.radarPing, { backgroundColor: 'rgba(10, 126, 164, 0.15)', transform: [{scale: gpsPulseAnim}], opacity: gpsPulseAnim.interpolate({ inputRange: [0.8, 1], outputRange: [0.5, 0] }) }]} />
+                    <View style={[styles.locationPin, { backgroundColor: 'rgba(10, 126, 164, 0.2)' }]}>
+                      <View style={[styles.locationPinInner, { backgroundColor: C.accent }]} />
                     </View>
                   </View>
                 </View>
               </View>
 
-              <View style={styles.radarFooter}>
+              <View style={[styles.radarFooter, { borderTopColor: C.border }]}>
                 <View style={styles.radarStat}>
-                  <Text style={styles.radarStatLabel}>Distance</Text>
-                  <Text style={styles.radarStatValue}>-- km</Text>
+                  <Text style={[styles.radarStatLabel, { color: C.subText }]}>Khoảng cách</Text>
+                  <Text style={[styles.radarStatValue, { color: C.text }]}>-- km</Text>
                 </View>
                 <View style={styles.radarStat}>
-                  <Text style={styles.radarStatLabel}>Duration</Text>
-                  <Text style={styles.radarStatValue}>{elapsedTime}</Text>
+                  <Text style={[styles.radarStatLabel, { color: C.subText }]}>Thời gian</Text>
+                  <Text style={[styles.radarStatValue, { color: C.text }]}>{elapsedTime}</Text>
                 </View>
               </View>
-            </BlurView>
+            </View>
 
             {/* History Section */}
             <View style={styles.historyBlock}>
-              <Text style={styles.historyHeaderTitle}>Activity Log</Text>
+              <Text style={[styles.historyHeaderTitle, { color: C.text }]}>Nhật ký hoạt động</Text>
               {todayCheckins.length === 0 ? (
-                <View style={styles.emptyStateBox}>
-                  <Text style={styles.emptyText}>Chưa có hoạt động nào.</Text>
+                <View style={[styles.emptyStateBox, { backgroundColor: C.surface, borderColor: C.border }]}>
+                  <Text style={[styles.emptyText, { color: C.subText }]}>Chưa có hoạt động nào trong ca.</Text>
                 </View>
               ) : (
                 <View style={styles.timeline}>
@@ -873,22 +925,22 @@ export default function TrackingScreen({ navigation }: any) {
                     return (
                       <View key={item.id} style={styles.timelineItem}>
                         <View style={styles.timelineGutter}>
-                          <View style={styles.timelineDot} />
-                          {index !== todayCheckins.length - 1 && <View style={styles.timelineLine} />}
+                          <View style={[styles.timelineDot, { backgroundColor: C.accent }]} />
+                          {index !== todayCheckins.length - 1 && <View style={[styles.timelineLine, { backgroundColor: C.border }]} />}
                         </View>
-                        <View style={styles.timelineContentBox}>
+                        <View style={[styles.timelineContentBox, { backgroundColor: C.surface, shadowColor: C.shadow, borderColor: C.border }]}>
                           <View style={styles.timelineHeaderRow}>
-                            <Text style={styles.timelineActivity}>CHECK-IN</Text>
-                            <Text style={styles.timelineTime}>{timeStr}</Text>
+                            <Text style={[styles.timelineActivity, { color: C.text }]}>CHECK-IN</Text>
+                            <Text style={[styles.timelineTime, { color: C.subText }]}>{timeStr}</Text>
                           </View>
-                          <Text style={styles.timelineLocation}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
+                          <Text style={[styles.timelineLocation, { color: C.subText }]}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                           {item.imageUri && (
                             <Image source={{ uri: item.imageUri }} style={styles.timelineImage} />
                           )}
                           <View style={styles.timelineStatusRow}>
-                            <View style={[styles.statusIndicator, item.synced === 1 ? styles.statusBgOk : (item.synced === -1 ? styles.statusBgError : styles.statusBgWait)]} />
-                            <Text style={[styles.timelineStatus, item.synced === 1 ? styles.statusOk : (item.synced === -1 ? styles.statusError : styles.statusWait)]}>
-                              {item.synced === 1 ? 'Đã đồng bộ lên server' : (item.synced === -1 ? 'Lỗi đồng bộ' : 'Đang chờ mạng')}
+                            <View style={[styles.statusIndicator, item.synced === 1 ? { backgroundColor: C.success } : (item.synced === -1 ? { backgroundColor: C.danger } : { backgroundColor: C.warning })]} />
+                            <Text style={[styles.timelineStatus, item.synced === 1 ? { color: C.success } : (item.synced === -1 ? { color: C.danger } : { color: C.warning })]}>
+                              {item.synced === 1 ? 'Đã đồng bộ máy chủ' : (item.synced === -1 ? 'Lỗi mạng' : 'Đang tải lên...')}
                             </Text>
                           </View>
                         </View>
@@ -904,37 +956,51 @@ export default function TrackingScreen({ navigation }: any) {
 
       {/* Floating Action Buttons */}
       {shiftStatus === 'ACTIVE' && (
-        <BlurView intensity={30} tint="dark" style={styles.floatingActions}>
-          <View style={{flexDirection: 'row', gap: 8, width: '100%', marginBottom: 8}}>
-            <AnimatedButton onPress={() => handleCapturePhoto('REGULAR')} style={{flex: 1}}>
+        <View style={[styles.floatingActions, { backgroundColor: 'rgba(251,251,252,0.95)', borderTopColor: C.border }]}>
+          {policy === 'LUNCH_BREAK' && (
+            <Text style={{ textAlign: 'center', color: C.warning, marginBottom: 8, fontWeight: '500' }}>
+              Nghỉ trưa 11:30 - 13:00: GPS và chấm công tạm nghỉ
+            </Text>
+          )}
+          {(policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') && (
+            <Text style={{ textAlign: 'center', color: C.danger, marginBottom: 8, fontWeight: '500' }}>
+              Ngoài giờ làm việc (08:00 - 17:30)
+            </Text>
+          )}
+          <View style={{flexDirection: 'row', gap: 12, width: '100%', marginBottom: 12}}>
+            <AnimatedButton 
+              onPress={() => handleCapturePhoto('REGULAR')} 
+              style={{flex: 1}} 
+              disabled={policy !== 'ALLOWED'}
+            >
               <LinearGradient 
-                colors={['#84cc16', '#65a30d']}
+                colors={policy === 'ALLOWED' ? [C.accent, '#075B76'] : ['#a0a0a0', '#808080']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                 style={styles.actionBtnPrimary}
               >
-                <CheckCircle2 color="#000" size={16} />
-                <Text style={[styles.actionBtnPrimaryText, {fontSize: 14}]}>Check In</Text>
+                <CheckCircle2 color="#ffffff" size={18} />
+                <Text style={styles.actionBtnPrimaryText}>Check In</Text>
               </LinearGradient>
             </AnimatedButton>
             <AnimatedButton onPress={() => handleCapturePhoto('OVERTIME')} style={{flex: 1}}>
               <LinearGradient 
-                colors={['#f59e0b', '#d97706']}
+                colors={['#FF9F0A', '#E58E09']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                style={styles.actionBtnPrimary}
+                style={[styles.actionBtnPrimary, { shadowColor: '#FF9F0A' }]}
               >
-                <CheckCircle2 color="#fff" size={16} />
-                <Text style={[styles.actionBtnPrimaryText, {fontSize: 14, color: '#fff'}]}>Tăng Ca</Text>
+                <Clock color="#ffffff" size={18} />
+                <Text style={styles.actionBtnPrimaryText}>Tăng Ca</Text>
               </LinearGradient>
             </AnimatedButton>
           </View>
           <AnimatedButton onPress={handleEndShift} disabled={isShiftLoading} style={{width: '100%'}}>
-            <View style={styles.actionBtnSecondary}>
-              {isShiftLoading ? <ActivityIndicator color="#38bdf8" /> : (
-                <Text style={styles.actionBtnSecondaryText}>End Shift</Text>
+            <View style={[styles.actionBtnSecondary, { backgroundColor: C.dangerLight }]}>
+              {isShiftLoading ? <ActivityIndicator color={C.danger} /> : (
+                <Text style={[styles.actionBtnSecondaryText, { color: C.danger }]}>Kết Thúc Ca</Text>
               )}
             </View>
           </AnimatedButton>
-        </BlurView>
+        </View>
       )}
     </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === 'ACTIVE'} />
@@ -942,131 +1008,127 @@ export default function TrackingScreen({ navigation }: any) {
   );
 }
 
+const C = {
+  bg: '#FBFBFC',
+  surface: '#FFFFFF',
+  text: '#1C1C1E',
+  subText: '#8E8E93',
+  border: 'rgba(0,0,0,0.05)',
+  accent: '#0A7EA4',
+  accentLight: 'rgba(10, 126, 164, 0.08)',
+  danger: '#FF3B30',
+  dangerLight: 'rgba(255, 59, 48, 0.1)',
+  success: '#34C759',
+  warning: '#FF9F0A',
+  shadow: 'rgba(0, 0, 0, 0.05)'
+};
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#09090b', position: 'relative' },
-  bgGlow1: { position: 'absolute', top: -50, left: -50, width: 250, height: 250, backgroundColor: '#84cc16', borderRadius: 150, opacity: 0.1 },
-  bgGlow2: { position: 'absolute', bottom: 100, right: -50, width: 300, height: 300, backgroundColor: '#0ea5e9', borderRadius: 150, opacity: 0.08 },
-  
+  container: { flex: 1, position: 'relative' },
+  bgDeco: { position: 'absolute' },
   scrollContent: { flexGrow: 1, paddingBottom: 150, paddingTop: 16 },
 
-  noShiftView: { flex: 1, padding: 24, paddingTop: 60 },
-  noShiftHeader: { marginBottom: 32 },
-  greetingText: { color: '#a1a1aa', fontSize: 18, fontWeight: '500' },
-  userNameText: { color: '#84cc16', fontSize: 32, fontWeight: '700', marginTop: 4 },
+  noShiftView: { flex: 1, padding: 20, paddingTop: 40, justifyContent: 'center' },
   
-  offlineBento: { padding: 32, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)', alignItems: 'center', marginBottom: 40, overflow: 'hidden' },
-  noShiftTitle: { color: '#fff', fontSize: 24, fontWeight: '700', marginBottom: 12 },
-  noShiftSub: { color: '#a1a1aa', fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  privacyDashboard: { padding: 24, borderRadius: 28, borderWidth: 1, marginBottom: 40, elevation: 8, shadowOffset: {width: 0, height: 10}, shadowOpacity: 1, shadowRadius: 20 },
+  privacyHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20, paddingBottom: 16, borderBottomWidth: 1 },
+  privacyIconBox: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  privacyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5 },
+  privacyInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 },
+  privacyInfoIcon: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
+  privacyInfoText: { fontSize: 14, fontWeight: '600' },
+  privacySubtitle: { marginTop: 12, fontSize: 13, lineHeight: 20, fontStyle: 'italic', textAlign: 'center' },
   
-  giantActionBtn: { height: 64, borderRadius: 32, justifyContent: 'center', alignItems: 'center', shadowColor: '#84cc16', shadowOffset: {width: 0, height: 8}, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 },
-  giantActionText: { color: '#000', fontSize: 18, fontWeight: '700', letterSpacing: 1 },
+  swipeTrackWrapper: { paddingHorizontal: 16, width: '100%' },
+  swipeTrack: { height: 72, borderRadius: 36, overflow: 'hidden', position: 'relative', justifyContent: 'center', borderWidth: 1 },
+  swipeFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 36 },
+  swipeTextContainer: { position: 'absolute', width: '100%', alignItems: 'center' },
+  swipeText: { fontSize: 14, fontWeight: '700', letterSpacing: 1.5 },
+  swipeThumb: { width: 64, height: 64, borderRadius: 32, position: 'absolute', left: 4, top: 4, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, elevation: 5 },
 
-  activeShiftView: { paddingHorizontal: 16 },
-  bentoHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, marginBottom: 24 },
-  clockTime: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  dateText: { color: '#a1a1aa', fontSize: 13, marginTop: 2 },
+  activeShiftView: { paddingHorizontal: 20 },
+  bentoHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, marginTop: 8 },
+  greetingText: { fontSize: 14, fontWeight: '600' },
+  userNameText: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
+  clockTime: { fontSize: 16, fontWeight: '700' },
+  dateText: { fontSize: 13, marginTop: 2 },
 
-  bentoRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  bentoBox: { padding: 16, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
+  radarBentoBox: { padding: 0, borderRadius: 28, borderWidth: 1, overflow: 'hidden', marginBottom: 28, elevation: 8, shadowOffset: { width: 0, height: 10 }, shadowOpacity: 1, shadowRadius: 20 },
+  radarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1 },
+  pulseDot: { width: 8, height: 8, borderRadius: 4 },
+  radarTitle: { fontSize: 15, fontWeight: '700' },
+  syncBtn: { padding: 8, borderRadius: 16 },
   
-  profileRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 },
-  avatarPlaceholder: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#27272a', justifyContent: 'center', alignItems: 'center', position: 'relative', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
-  avatarText: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  statusDotWrapper: { position: 'absolute', bottom: -2, right: -2, width: 14, height: 14, borderRadius: 7, backgroundColor: '#18181b', justifyContent: 'center', alignItems: 'center' },
-  statusDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#84cc16' },
+  radarContainer: { height: 240, justifyContent: 'center', alignItems: 'center', position: 'relative' },
+  radarCircle1: { width: 180, height: 180, borderRadius: 90, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  radarCircle2: { width: 100, height: 100, borderRadius: 50, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
+  radarPing: { position: 'absolute', width: 100, height: 100, borderRadius: 50 },
+  locationPin: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
+  locationPinInner: { width: 12, height: 12, borderRadius: 6 },
   
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  statusBadgeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#84cc16' },
-  statusBadgeText: { color: '#84cc16', fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  radarFooter: { flexDirection: 'row', padding: 20, borderTopWidth: 1 },
+  radarStat: { flex: 1, alignItems: 'center' },
+  radarStatLabel: { fontSize: 12, fontWeight: '600', marginBottom: 6, letterSpacing: 0.5 },
+  radarStatValue: { fontSize: 18, fontWeight: '800' },
+
+  historyBlock: { marginTop: 8 },
+  historyHeaderTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
+  emptyStateBox: { padding: 32, alignItems: 'center', borderRadius: 24, borderWidth: 1 },
+  emptyText: { fontSize: 14, fontWeight: '500' },
   
-  profileName: { color: '#fff', fontSize: 16, fontWeight: '600', marginBottom: 4 },
-  profileRole: { color: '#a1a1aa', fontSize: 13 },
+  timeline: { paddingLeft: 8 },
+  timelineItem: { flexDirection: 'row', marginBottom: 24 },
+  timelineGutter: { width: 24, alignItems: 'center', marginRight: 16 },
+  timelineDot: { width: 14, height: 14, borderRadius: 7, zIndex: 2 },
+  timelineLine: { position: 'absolute', top: 14, bottom: -24, width: 2, zIndex: 1 },
+  timelineContentBox: { flex: 1, padding: 16, borderRadius: 20, borderWidth: 1, elevation: 4, shadowOffset: {width: 0, height: 4}, shadowOpacity: 1, shadowRadius: 12 },
+  timelineHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  timelineActivity: { fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
+  timelineTime: { fontSize: 12, fontWeight: '600' },
+  timelineLocation: { fontSize: 13, marginBottom: 12, fontWeight: '500' },
+  timelineImage: { width: '100%', height: 140, borderRadius: 12, marginBottom: 16 },
+  timelineStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusIndicator: { width: 8, height: 8, borderRadius: 4 },
+  timelineStatus: { fontSize: 13, fontWeight: '600' },
 
-  shiftIconHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16, backgroundColor: 'rgba(132, 204, 22, 0.1)', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12 },
-  iconCircle: { width: 18, height: 18, borderRadius: 9, backgroundColor: 'rgba(132, 204, 22, 0.2)', justifyContent: 'center', alignItems: 'center' },
-  activeLabel: { color: '#84cc16', fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
-  shiftLabelText: { color: '#a1a1aa', fontSize: 13, marginBottom: 4 },
-  shiftTimeValue: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  floatingActions: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 20, paddingBottom: 36, borderTopWidth: 1, alignItems: 'center' },
+  actionBtnPrimary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: 28, elevation: 6, shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16 },
+  actionBtnPrimaryText: { color: '#ffffff', fontWeight: '800', fontSize: 15 },
+  actionBtnSecondary: { height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center' },
+  actionBtnSecondaryText: { fontSize: 15, fontWeight: '800' },
 
-  radarBentoBox: { padding: 0, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginBottom: 24, backgroundColor: 'rgba(24,24,27,0.3)' },
-  radarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.05)' },
-  radarTitle: { color: '#a1a1aa', fontSize: 14, fontWeight: '500' },
-  syncBtn: { padding: 6, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12 },
+  cameraFull: { flex: 1 },
+  scannerOverlay: { flex: 1, backgroundColor: 'transparent', justifyContent: 'space-between' },
+  privateScanHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, backgroundColor: 'rgba(0,0,0,0.45)' },
+  closeBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.9)', justifyContent: 'center', alignItems: 'center' },
+  privateScanTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.5 },
   
-  radarContainer: { height: 220, justifyContent: 'center', alignItems: 'center', position: 'relative' },
-  radarCircle1: { width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: 'rgba(132, 204, 22, 0.1)', justifyContent: 'center', alignItems: 'center' },
-  radarCircle2: { width: 100, height: 100, borderRadius: 50, borderWidth: 1, borderColor: 'rgba(132, 204, 22, 0.2)', justifyContent: 'center', alignItems: 'center' },
-  radarPing: { position: 'absolute', width: 100, height: 100, borderRadius: 50, backgroundColor: 'rgba(132, 204, 22, 0.2)' },
-  locationPin: { width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(132, 204, 22, 0.3)', justifyContent: 'center', alignItems: 'center' },
-  locationPinInner: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#84cc16' },
-
-  radarFooter: { flexDirection: 'row', padding: 16, backgroundColor: 'rgba(0,0,0,0.2)' },
-  radarStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 },
-  radarStatLabel: { color: '#71717a', fontSize: 12 },
-  radarStatValue: { color: '#fff', fontSize: 13, fontWeight: '600' },
-
-  historyBlock: { paddingHorizontal: 8 },
-  historyHeaderTitle: { color: '#71717a', fontSize: 13, fontWeight: '600', marginBottom: 16, letterSpacing: 1 },
-  emptyStateBox: { padding: 24, backgroundColor: 'rgba(255,255,255,0.02)', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.05)', alignItems: 'center' },
-  emptyText: { color: '#a1a1aa', fontSize: 14 },
+  scannerWrapper: { alignItems: 'center', justifyContent: 'center', marginVertical: 32, position: 'relative' },
+  sceneFinder: { width: 280, height: 200, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(255,255,255,0.6)', backgroundColor: 'transparent' },
+  scannerCircle: { width: 260, height: 260, borderRadius: 130, overflow: 'hidden', borderWidth: 2, borderColor: '#0A7EA4', shadowColor: '#0A7EA4', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 30, elevation: 10, backgroundColor: 'transparent' },
+  scannerRing1: { position: 'absolute', width: 290, height: 290, borderRadius: 145, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.3, borderStyle: 'dashed' },
+  scannerRing2: { position: 'absolute', width: 320, height: 320, borderRadius: 160, borderWidth: 1, borderColor: '#0A7EA4', opacity: 0.1 },
   
-  timeline: { marginLeft: 8 },
-  timelineItem: { flexDirection: 'row', marginBottom: 20 },
-  timelineGutter: { width: 24, alignItems: 'center' },
-  timelineDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#84cc16', marginTop: 6 },
-  timelineLine: { width: 2, flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginTop: 4, marginBottom: -16 },
-  timelineContentBox: { flex: 1, paddingLeft: 12 },
-  timelineHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  timelineActivity: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  timelineTime: { color: '#71717a', fontSize: 12 },
-  timelineLocation: { color: '#a1a1aa', fontSize: 13, marginBottom: 8 },
-  timelineImage: { width: '100%', height: 160, borderRadius: 12, backgroundColor: '#18181b', marginBottom: 8 },
-  timelineStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusIndicator: { width: 6, height: 6, borderRadius: 3 },
-  statusBgOk: { backgroundColor: '#10b981' },
-  statusBgWait: { backgroundColor: '#f59e0b' },
-  statusBgError: { backgroundColor: '#ef4444' },
-  timelineStatus: { fontSize: 12 },
-  statusOk: { color: '#10b981' },
-  statusWait: { color: '#f59e0b' },
-  statusError: { color: '#ef4444' },
+  scannerInstructions: { textAlign: 'center', color: '#FFFFFF', fontSize: 15, fontWeight: '600', lineHeight: 24, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, alignSelf: 'center', overflow: 'hidden' },
+  
+  privateInfoCard: { margin: 24, padding: 24, borderRadius: 28, shadowColor: 'rgba(0,0,0,0.05)', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 1, shadowRadius: 20, elevation: 8, gap: 16, backgroundColor: '#FFFFFF' },
+  privateInfoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  privateInfoText: { fontSize: 14, fontWeight: '600', color: '#1C1C1E', flex: 1 },
+  scanActionBtn: { height: 60, borderRadius: 30, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', marginTop: 8 },
+  scanActionText: { color: '#ffffff', fontSize: 16, fontWeight: '800', letterSpacing: 1 },
 
-  floatingActions: { position: 'absolute', bottom: 100, left: 16, right: 16, flexDirection: 'row', gap: 12, padding: 12, borderRadius: 24, backgroundColor: 'rgba(24, 24, 27, 0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
-  actionBtnPrimary: { height: 56, borderRadius: 16, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
-  actionBtnPrimaryText: { color: '#000', fontSize: 16, fontWeight: '700' },
-  actionBtnSecondary: { height: 56, borderRadius: 16, justifyContent: 'center', alignItems: 'center', backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(14, 165, 233, 0.3)' },
-  actionBtnSecondaryText: { color: '#38bdf8', fontSize: 16, fontWeight: '600' },
-
-  // Camera preview styles
-  previewContainer: { flex: 1, backgroundColor: '#000' },
+  previewContainer: { flex: 1, backgroundColor: '#FBFBFC' },
+  previewImage: { flex: 1 },
   topGradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
-  previewImage: { ...StyleSheet.absoluteFill as any },
-  previewHeader: { padding: 24, alignItems: 'flex-start', zIndex: 10 },
-  iconBtnRound: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
-  
-  previewActionBoxWrapper: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  previewActionBox: { padding: 24, paddingBottom: Platform.OS === 'ios' ? 110 : 90, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)' },
-  primaryAction: { height: 64, borderRadius: 32, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, width: '100%' },
-  primaryActionText: { color: '#000', fontSize: 16, fontWeight: '700' },
-  errorText: { color: '#ef4444', marginBottom: 16, textAlign: 'center' },
+  previewHeader: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 20, paddingVertical: 16 },
+  iconBtnRound: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.2)', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.5)' },
+  previewActionBoxWrapper: { position: 'absolute', bottom: 40, left: 24, right: 24 },
+  previewActionBox: { padding: 24, borderRadius: 28, overflow: 'hidden', backgroundColor: '#FFFFFF', shadowColor: 'rgba(0,0,0,0.1)', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 1, shadowRadius: 20, elevation: 10 },
+  primaryAction: { height: 60, borderRadius: 30, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12 },
+  primaryActionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', letterSpacing: 1 },
+  errorText: { color: '#FF3B30', fontSize: 14, textAlign: 'center', marginBottom: 16, fontWeight: '600' },
 
-  successContainer: { flex: 1, backgroundColor: '#09090b', justifyContent: 'center', alignItems: 'center' },
-  successCircle: { marginBottom: 24 },
-  successText: { color: '#84cc16', fontSize: 24, fontWeight: '700' },
-  
-  scannerFrameContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scannerFrame: { width: 250, height: 300, position: 'relative', overflow: 'hidden' },
-  scanCorner: { position: 'absolute', width: 40, height: 40, borderColor: '#84cc16' },
-  scanTopLeft: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 16 },
-  scanTopRight: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 16 },
-  scanBottomLeft: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 16 },
-  scanBottomRight: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 16 },
-  scannerLine: { position: 'absolute', width: '100%', height: 2, backgroundColor: '#84cc16', top: '50%', shadowColor: '#84cc16', shadowOffset: {width: 0, height: 0}, shadowOpacity: 1, shadowRadius: 10, elevation: 5 },
-  scannerHint: { color: '#fff', fontSize: 16, fontWeight: '600', marginTop: 24, textShadowColor: 'rgba(0,0,0,0.8)', textShadowOffset: {width: 0, height: 1}, textShadowRadius: 4 },
-  
-  captureButtonContainer: { width: '100%', alignItems: 'center', justifyContent: 'center' },
-  captureButtonOuter: { width: 72, height: 72, borderRadius: 36, borderWidth: 4, borderColor: 'rgba(255,255,255,0.3)', justifyContent: 'center', alignItems: 'center' },
-  captureButtonInner: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#fff' }
+  successContainer: { flex: 1, backgroundColor: '#FBFBFC', justifyContent: 'center', alignItems: 'center' },
+  successCircle: { width: 120, height: 120, borderRadius: 60, backgroundColor: 'rgba(52, 199, 89, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
+  successText: { fontSize: 28, fontWeight: '800', color: '#1C1C1E' }
 });
-
-

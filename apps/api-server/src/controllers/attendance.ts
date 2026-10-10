@@ -3,6 +3,33 @@ import { prisma } from '../db';
 import { socketService } from '../index';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { attendanceSchema } from '../utils/validation';
+import { isLateStart } from '../utils/trackingPolicy';
+
+export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser;
+    if (!authUser) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    const sixteenHoursAgo = new Date(Date.now() - 16 * 60 * 60 * 1000);
+    const openShift = await prisma.attendance.findFirst({
+      where: { userId: authUser.id, endTime: null, startTime: { gte: sixteenHoursAgo } },
+      orderBy: { startTime: 'desc' },
+      include: { user: { select: { fullName: true, username: true } } },
+    });
+
+    if (!openShift) {
+      return res.status(200).json({ success: true, data: null });
+    }
+
+    const isLate = isLateStart(openShift.startTime);
+    return res.status(200).json({ success: true, data: { ...openShift, isLate } });
+  } catch (error) {
+    console.error('Error getting current shift:', error);
+    res.status(500).json({ error: 'Failed to get current shift' });
+  }
+};
 
 export const startShift = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -33,6 +60,18 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       if (existing) {
         return res.status(200).json({ success: true, data: existing, message: 'Already processed' });
       }
+    }
+
+    // Check for existing open shift (within last 16 hours) — return it instead of creating a duplicate
+    const sixteenHoursAgo = new Date(Date.now() - 16 * 60 * 60 * 1000);
+    const existingOpenShift = await prisma.attendance.findFirst({
+      where: { userId, endTime: null, startTime: { gte: sixteenHoursAgo } },
+      orderBy: { startTime: 'desc' },
+      include: { user: { select: { fullName: true, username: true } } },
+    });
+    if (existingOpenShift) {
+      const isLate = isLateStart(existingOpenShift.startTime);
+      return res.status(200).json({ success: true, data: { ...existingOpenShift, isLate }, message: 'Shift already active' });
     }
 
     const attendance = await prisma.attendance.create({
@@ -81,7 +120,8 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       authUser.teamId
     );
 
-    res.status(201).json({ success: true, data: attendance });
+    const isLate = isLateStart(attendance.startTime);
+    res.status(201).json({ success: true, data: { ...attendance, isLate } });
   } catch (error) {
     console.error('Error starting shift:', error);
     res.status(500).json({ error: 'Failed to start shift' });

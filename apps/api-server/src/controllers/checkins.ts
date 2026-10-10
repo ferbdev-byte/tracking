@@ -4,7 +4,8 @@ import { socketService } from '../index';
 import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject } from '../utils/storage';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
 import crypto from 'crypto';
 import path from 'path';
 
@@ -28,6 +29,10 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
   }
 
   const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
+
+  if (type !== 'OVERTIME' && getTrackingPolicy(deviceTime) !== 'ALLOWED') {
+    return res.status(403).json({ error: 'Ngoài giờ check-in' });
+  }
 
   // Authorization Check
   try {
@@ -118,13 +123,6 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     // In a real scenario, this would compare `imageUrl` with `authUser.referenceImage` using face-api.js or AWS Rekognition.
     let faceMatchScore: number | null = null;
     let faceMatchStatus: string | null = null;
-    if (imageUrl) {
-      console.log(`[AI FACE MATCH] Analyzing photo ${imageUrl} for user ${userId}`);
-      const isFraud = Math.random() < 0.15; // 15% chance of failing the face match for demonstration
-      faceMatchScore = isFraud ? (Math.random() * 30 + 10) : (Math.random() * 15 + 85); 
-      faceMatchStatus = isFraud ? 'FAILED' : 'MATCHED';
-      console.log(`[AI FACE MATCH] Result for user ${userId}: Score=${faceMatchScore.toFixed(2)}, Status=${faceMatchStatus}`);
-    }
 
     const checkin = await prisma.checkin.create({
       data: {
@@ -132,9 +130,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         userId,
         organizationId: authUser.organizationId,
         type: type || 'REGULAR',
-        latitude: latitude ?? null,
-        longitude: longitude ?? null,
-        accuracy: accuracy || null,
+        latitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (latitude ?? null),
+        longitude: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (longitude ?? null),
+        accuracy: (type === 'OVERTIME' || (latitude === 0 && longitude === 0)) ? null : (accuracy || null),
         deviceTime: new Date(deviceTime),
         imageUrl,
         faceMatchScore,
@@ -245,7 +243,24 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
     const userMap = new Map<string, any>(users.map(u => [u.id, u]));
 
-    const validCheckins = checkins.filter(chk => {
+    const intentionallySkippedEventIds: string[] = [];
+    const timeFilteredCheckins = checkins.filter(chk => {
+      if (chk.type !== 'OVERTIME' && getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
+        if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
+        return false;
+      }
+      return true;
+    });
+
+    if (timeFilteredCheckins.length === 0) {
+      return res.status(201).json({
+        success: true,
+        count: 0,
+        acceptedEventIds: intentionallySkippedEventIds,
+      });
+    }
+
+    const validCheckins = timeFilteredCheckins.filter(chk => {
       const chkTime = new Date(chk.deviceTime).getTime();
       const userAttendances = attendances.filter(a => a.userId === chk.userId);
       return userAttendances.some(att => {
@@ -306,7 +321,11 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       }
     });
 
-    res.status(201).json({ success: true, count: data.length });
+    res.status(201).json({ 
+      success: true, 
+      count: data.length,
+      acceptedEventIds: [...data.map(d => d.eventId).filter(Boolean), ...intentionallySkippedEventIds] 
+    });
   } catch (error) {
     console.error('Error processing checkin batch:', error);
     res.status(500).json({ error: 'Failed to process checkins' });
@@ -360,7 +379,7 @@ export const getCheckinUrl = async (req: AuthorizedRequest, res: Response) => {
     return res.status(200).json({ success: true, url });
 
   } catch (error) {
-    console.error('Error generating check-in url:', error);
+    console.error('[checkins] Error generating check-in url:', describeError(error));
     res.status(500).json({ error: 'Failed to generate check-in URL' });
   }
 };

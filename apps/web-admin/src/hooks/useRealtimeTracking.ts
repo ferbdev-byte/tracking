@@ -295,7 +295,8 @@ export function useRealtimeTracking() {
         data.latitude == null || data.longitude == null ||
         isNaN(data.latitude) || isNaN(data.longitude) ||
         data.latitude < -90 || data.latitude > 90 ||
-        data.longitude < -180 || data.longitude > 180
+        data.longitude < -180 || data.longitude > 180 ||
+        (Math.abs(data.latitude) < 1e-6 && Math.abs(data.longitude) < 1e-6)
       ) {
         return; // Bỏ qua sự kiện có tọa độ không hợp lệ
       }

@@ -10,10 +10,12 @@ import rateLimit from 'express-rate-limit';
 import { User, LocationPayload } from '@tracking/shared-types';
 import routes from './routes';
 import path from 'path';
+import { setupCronJobs } from './jobs/cron';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = express();
+app.set('trust proxy', 1);
 const httpServer = createServer(app);
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -63,6 +65,9 @@ import { SocketService } from './services/SocketService';
 
 export const socketService = new SocketService(io);
 
+// Khởi chạy các Cron Job tự động hóa
+setupCronJobs();
+
 io.on('connection', (socket) => {
   socketService.handleConnection(socket);
 });
@@ -73,6 +78,9 @@ const PORT = process.env.PORT || 4000;
 
 // Prevent auto-start if imported in tests
 if (require.main === module) {
+  if (process.env.NODE_ENV === 'production' && process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    console.error('🚨 [CRITICAL WARNING] Server is starting in PRODUCTION mode but TEST_MODE_MOCK_STORAGE is TRUE! All uploaded files will be written to ephemeral local disk and WILL BE LOST on restart.');
+  }
   httpServer.listen(PORT as number, '0.0.0.0', () => {
     console.log(`API Server running on port ${PORT}`);
   });

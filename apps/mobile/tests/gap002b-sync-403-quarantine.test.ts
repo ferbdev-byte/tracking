@@ -44,13 +44,22 @@ const mockSQLite = {
         if (!currentDb) currentDb = new Database(DB_FILE);
         const stmt = currentDb.prepare(sql);
         return {
-          executeAsync: async (params: any[] = []) => { stmt.run(...params); },
+          executeAsync: async (...params: any[]) => { stmt.run(...params); },
           finalizeAsync: async () => {}
         };
       },
-      getAllAsync: async (sql: string, params: any[] = []) => {
+      getAllAsync: async (sql: string, ...params: any[]) => {
         if (!currentDb) currentDb = new Database(DB_FILE);
         return currentDb.prepare(sql).all(...params);
+      },
+      closeAsync: async () => {}, runAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.prepare(sql).run(...params); }, getFirstAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).get(...params); },
+      withExclusiveTransactionAsync: async (cb: any) => {
+        return cb({
+          execAsync: async (sql: string) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.exec(sql); },
+          runAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); currentDb.prepare(sql).run(...params); },
+          getAllAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).all(...params); },
+          getFirstAsync: async (sql: string, ...params: any[]) => { if (!currentDb) currentDb = new Database(DB_FILE); return currentDb.prepare(sql).get(...params); }
+        });
       }
     };
   }
@@ -71,9 +80,12 @@ Module.prototype.require = function(id: string) {
   if (id === 'expo-file-system/legacy') return mockFileSystem;
   if (id === 'expo-location') return {};
   if (id === 'expo-task-manager') return { defineTask: () => {} };
-  if (id === 'react-native') return { Platform: { OS: 'ios' } };
-  if (id === 'expo-constants') return { executionEnvironment: 'bare', default: { executionEnvironment: 'bare' } };
+  if (id === 'expo-file-system') return { getInfoAsync: async (uri: string) => ({ exists: true }), deleteAsync: async (uri: string) => { if ((global as any).deletedFiles) (global as any).deletedFiles.push(uri); } };
+  if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: true, isInternetReachable: true }), addEventListener: () => { return () => {}; } } };
+  if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
+  if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
   if (id === 'axios') return {
+    interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {
       // Simulate different responses based on eventId inside FormData
       // FormData is mocked if it's sent from SyncService
@@ -152,7 +164,7 @@ const runTests = async () => {
     // Verify success (synced = 1) and image deleted
     const chkSuccess = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-success'").get();
     assert(chkSuccess.synced === 1, 'Success record is marked synced (synced = 1)');
-    assert((global as any).deletedFiles.includes('file:///success.jpg'), 'Success local image IS deleted');
+    assert(!(global as any).deletedFiles.includes('file:///success.jpg'), 'Success local image is NOT deleted (kept for 7 days)');
 
     // Verify network error (synced = 0) and image kept
     const chkNetwork = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-network'").get();
@@ -163,6 +175,7 @@ const runTests = async () => {
     // TEST 2: Re-sync does not upload 403 again
     // ----------------------------------------------------
     console.log('\n--- 2. REQUIRED TEST: Re-sync behavior ---');
+    currentDb.exec("UPDATE checkins SET nextRetryAt = datetime('now', '-1 minutes') WHERE eventId = 'chk-network'");
     (global as any).networkRequests = [];
     await syncCheckins('userA');
     

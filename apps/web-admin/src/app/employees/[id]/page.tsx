@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { authFetch, getToken } from '../../../lib/auth';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, X, Phone, Mail, Briefcase, Building, Camera } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
+import { LocationDataTable } from '../../../components/LocationDataTable';
 const CheckinPhotoModal = dynamic(() => import('../../../components/CheckinPhotoModal'), { ssr: false });
 
 // Dynamically import map to avoid SSR issues
@@ -547,6 +548,11 @@ export default function EmployeeDetailPage() {
                   </div>
                 </div>
               )}
+              
+              {/* Paginated Location History Table */}
+              <div className="h-[400px] mt-8 mb-8">
+                <LocationDataTable employeeId={employeeId} dateStr={date} />
+              </div>
             </>
           )}
         </div>
