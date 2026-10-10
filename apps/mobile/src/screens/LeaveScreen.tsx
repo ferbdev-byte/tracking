@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Calendar, Plus } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
 import DatePickerModal from '../components/DatePickerModal';
+import { useFocusEffect } from '@react-navigation/native';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -17,19 +18,19 @@ const LEAVE_TYPES: Record<string, string> = {
 };
 
 const getErrorMsg = (e: any, url: string) => {
-  if (e.response) {
-    return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  if (__DEV__) {
+    console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
   if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
-    return `Server có thể đang khởi động, thử lại sau ít phút\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+    return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
-  return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+  return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
 
 const LEAVE_STATUS: Record<string, { label: string; color: string }> = {
   'PENDING': { label: 'Chờ duyệt', color: theme.colors.warning },
   'APPROVED': { label: 'Đã duyệt', color: theme.colors.success },
-  'REJECTED': { label: 'Từ chối', color: theme.colors.error },
+  'REJECTED': { label: 'Từ chối', color: theme.colors.danger },
   'CANCELLED': { label: 'Đã hủy', color: theme.colors.textSecondary }
 };
 
@@ -47,22 +48,49 @@ export default function LeaveScreen({ navigation }: any) {
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
 
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchLeaves();
+    }, [])
+  );
+
   useEffect(() => {
-    fetchLeaves();
+    const subscription = AppState.addEventListener('change', nextAppState => {
+      if (nextAppState === 'active') {
+        fetchLeaves();
+      }
+    });
+
+    const intervalId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        fetchLeaves();
+      }
+    }, 20000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(intervalId);
+    };
   }, []);
 
-  const fetchLeaves = async () => {
+  const fetchLeaves = async (isRetry = false) => {
     try {
       const token = await AsyncStorage.getItem('auth_token');
       const response = await axios.get(`${API_URL}/api/v1/leaves`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
       });
       setLeaves(response.data.data || []);
-    } catch (e: any) {
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
-    } finally {
       setLoading(false);
       setRefreshing(false);
+    } catch (e: any) {
+      if (!isRetry && (e.message === 'Network Error' || e.code === 'ECONNABORTED')) {
+        setTimeout(() => fetchLeaves(true), 2000);
+        return;
+      }
+      setLoading(false);
+      setRefreshing(false);
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
     }
   };
 
@@ -85,7 +113,8 @@ export default function LeaveScreen({ navigation }: any) {
         endDate,
         reason
       }, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
       });
       setShowForm(false);
       setStartDate('');
@@ -107,7 +136,8 @@ export default function LeaveScreen({ navigation }: any) {
           try {
             const token = await AsyncStorage.getItem('auth_token');
             await axios.post(`${API_URL}/api/v1/leaves/${id}/cancel`, {}, {
-              headers: { Authorization: `Bearer ${token}` }
+              headers: { Authorization: `Bearer ${token}` },
+              timeout: 60000
             });
             fetchLeaves();
             Alert.alert('Thành công', 'Đã hủy đơn xin phép');
@@ -143,7 +173,7 @@ export default function LeaveScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={24} color={theme.colors.text} />
+          <ArrowLeft size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.title}>Xin phép</Text>
         <TouchableOpacity style={styles.addButton} onPress={() => setShowForm(!showForm)}>
@@ -170,14 +200,14 @@ export default function LeaveScreen({ navigation }: any) {
 
           <Text style={styles.label}>Từ ngày (YYYY-MM-DD)</Text>
           <TouchableOpacity style={styles.input} onPress={() => setShowStartPicker(true)}>
-            <Text style={{ color: startDate ? theme.colors.text : theme.colors.textSecondary }}>
+            <Text style={{ color: startDate ? theme.colors.textPrimary : theme.colors.textSecondary }}>
               {startDate || "Chọn ngày bắt đầu"}
             </Text>
           </TouchableOpacity>
 
           <Text style={styles.label}>Đến ngày (YYYY-MM-DD)</Text>
           <TouchableOpacity style={styles.input} onPress={() => setShowEndPicker(true)}>
-            <Text style={{ color: endDate ? theme.colors.text : theme.colors.textSecondary }}>
+            <Text style={{ color: endDate ? theme.colors.textPrimary : theme.colors.textSecondary }}>
               {endDate || "Chọn ngày kết thúc"}
             </Text>
           </TouchableOpacity>
@@ -217,6 +247,7 @@ export default function LeaveScreen({ navigation }: any) {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={{ marginTop: 10, color: theme.colors.textSecondary }}>Đang kết nối server...</Text>
         </View>
       ) : (
         <FlatList
@@ -250,7 +281,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   backButton: { padding: 5 },
-  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
+  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   addButton: { padding: 5 },
   
   form: { padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
@@ -296,18 +327,18 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 12,
     marginBottom: 15,
-    shadowColor: theme.colors.shadow,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  cardType: { fontSize: 16, fontWeight: 'bold', color: theme.colors.text },
+  cardType: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
   cardStatus: { fontSize: 14, fontWeight: '600' },
   cardDates: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 5 },
-  cardReason: { fontSize: 14, color: theme.colors.text },
-  cardReject: { fontSize: 14, color: theme.colors.error, marginTop: 5 },
+  cardReason: { fontSize: 14, color: theme.colors.textPrimary },
+  cardReject: { fontSize: 14, color: theme.colors.danger, marginTop: 5 },
   
   cancelButton: {
     marginTop: 15,

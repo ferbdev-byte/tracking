@@ -564,25 +564,27 @@ export default function HomeScreen({ navigation }: any) {
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.actionItem,
-                { backgroundColor: C.surface, shadowColor: C.shadow },
-              ]}
-              onPress={() => navigation.navigate("StaffScreen")}
-            >
-              <View
+            {profile?.role !== 'EMPLOYEE' && (
+              <TouchableOpacity
                 style={[
-                  styles.actionIconBox,
-                  { backgroundColor: "rgba(175, 82, 222, 0.1)" },
+                  styles.actionItem,
+                  { backgroundColor: C.surface, shadowColor: C.shadow },
                 ]}
+                onPress={() => navigation.navigate("StaffScreen")}
               >
-                <FileText size={22} color="#AF52DE" />
-              </View>
-              <Text style={[styles.actionLabel, { color: C.text }]}>
-                Nhân sự
-              </Text>
-            </TouchableOpacity>
+                <View
+                  style={[
+                    styles.actionIconBox,
+                    { backgroundColor: "rgba(175, 82, 222, 0.1)" },
+                  ]}
+                >
+                  <FileText size={22} color="#AF52DE" />
+                </View>
+                <Text style={[styles.actionLabel, { color: C.text }]}>
+                  Nhân sự
+                </Text>
+              </TouchableOpacity>
+            )}
           </ScrollView>
           {/* Bento Stats Grid */}
           <View style={styles.bentoGrid}>
