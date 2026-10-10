@@ -299,28 +299,21 @@ export default function HomeScreen({ navigation }: any) {
 
           {/* Quick Actions */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.quickActions} contentContainerStyle={{ paddingHorizontal: 20 }}>
-            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]} onPress={() => navigation.navigate('LeaveScreen')}>
               <View style={[styles.actionIconBox, { backgroundColor: 'rgba(10, 126, 164, 0.1)' }]}>
                 <CalendarDays size={22} color={C.accent} />
               </View>
               <Text style={[styles.actionLabel, { color: C.text }]}>Xin phép</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
-              <View style={[styles.actionIconBox, { backgroundColor: 'rgba(255, 159, 10, 0.1)' }]}>
-                <Repeat size={22} color={C.warning} />
-              </View>
-              <Text style={[styles.actionLabel, { color: C.text }]}>Đổi ca</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]} onPress={() => navigation.navigate('ReportScreen')}>
               <View style={[styles.actionIconBox, { backgroundColor: 'rgba(52, 199, 89, 0.1)' }]}>
                 <BarChart2 size={22} color={C.success} />
               </View>
               <Text style={[styles.actionLabel, { color: C.text }]}>Báo cáo</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]}>
+            <TouchableOpacity style={[styles.actionItem, { backgroundColor: C.surface, shadowColor: C.shadow }]} onPress={() => navigation.navigate('StaffScreen')}>
               <View style={[styles.actionIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.1)' }]}>
                 <FileText size={22} color="#AF52DE" />
               </View>

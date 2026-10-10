@@ -82,7 +82,10 @@ export default function LeavesPage() {
     try {
       setLoading(true);
       const res = await authFetch(`${API_URL}/api/v1/leaves`);
-      if (!res.ok) throw new Error('Failed to fetch leaves');
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${text || res.statusText}`);
+      }
       const json = await res.json();
       setLeaves(json.data || []);
       setError('');
