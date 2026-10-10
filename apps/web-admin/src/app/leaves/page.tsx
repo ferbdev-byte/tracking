@@ -46,6 +46,7 @@ export default function LeavesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState('PENDING'); // Default to PENDING
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
+  const [processingId, setProcessingId] = useState<string | null>(null);
   const { showToast } = useToast();
 
   const [confirmModal, setConfirmModal] = useState<{
@@ -82,7 +83,10 @@ export default function LeavesPage() {
     try {
       setLoading(true);
       const res = await authFetch(`${API_URL}/api/v1/leaves`);
-      if (!res.ok) throw new Error('Failed to fetch leaves');
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${text || res.statusText}`);
+      }
       const json = await res.json();
       setLeaves(json.data || []);
       setError('');
@@ -101,19 +105,27 @@ export default function LeavesPage() {
       type: 'info',
       onConfirm: async () => {
         setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        setProcessingId(id);
         try {
           const res = await authFetch(`${API_URL}/api/v1/leaves/${id}/status`, {
             method: 'PUT',
             body: JSON.stringify({ status: 'APPROVED' })
           });
           if (!res.ok) {
+            if (res.status === 400 || res.status === 409) {
+              showToast('Đơn này đã được xử lý trước đó', 'error');
+              fetchLeaves();
+              return;
+            }
             const err = await res.json();
             throw new Error(err.error || 'Failed to approve');
           }
           showToast('Đã duyệt đơn thành công', 'success');
-          fetchLeaves();
+          setLeaves(prev => prev.map(l => l.id === id ? { ...l, status: 'APPROVED' } : l));
         } catch (err: any) {
           showToast(err.message, 'error');
+        } finally {
+          setProcessingId(null);
         }
       }
     });
@@ -125,20 +137,29 @@ export default function LeavesPage() {
       return;
     }
     
+    setProcessingId(rejectModal.leaveId);
     try {
       const res = await authFetch(`${API_URL}/api/v1/leaves/${rejectModal.leaveId}/status`, {
         method: 'PUT',
         body: JSON.stringify({ status: 'REJECTED', rejectReason: rejectModal.reason })
       });
       if (!res.ok) {
+        if (res.status === 400 || res.status === 409) {
+          showToast('Đơn này đã được xử lý trước đó', 'error');
+          setRejectModal({ isOpen: false, leaveId: '', reason: '' });
+          fetchLeaves();
+          return;
+        }
         const err = await res.json();
         throw new Error(err.error || 'Failed to reject');
       }
       setRejectModal({ isOpen: false, leaveId: '', reason: '' });
       showToast('Đã từ chối đơn', 'success');
-      fetchLeaves();
+      setLeaves(prev => prev.map(l => l.id === rejectModal.leaveId ? { ...l, status: 'REJECTED', rejectReason: rejectModal.reason } : l));
     } catch (err: any) {
       showToast(err.message, 'error');
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -262,22 +283,28 @@ export default function LeavesPage() {
                       </td>
                       <td className="p-4">
                         {leave.status === 'PENDING' && (
-                          <div className="flex gap-2">
-                            <button
-                              onClick={() => handleApprove(leave.id)}
-                              className="p-1.5 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors"
-                              title="Duyệt"
-                            >
-                              <Check size={18} />
-                            </button>
-                            <button
-                              onClick={() => setRejectModal({ isOpen: true, leaveId: leave.id, reason: '' })}
-                              className="p-1.5 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg transition-colors"
-                              title="Từ chối"
-                            >
-                              <X size={18} />
-                            </button>
-                          </div>
+                          processingId === leave.id ? (
+                            <span className="text-sm text-[var(--fp-text-secondary)] italic">Đang xử lý...</span>
+                          ) : (
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => handleApprove(leave.id)}
+                                disabled={processingId !== null}
+                                className={`p-1.5 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Duyệt"
+                              >
+                                <Check size={18} />
+                              </button>
+                              <button
+                                onClick={() => setRejectModal({ isOpen: true, leaveId: leave.id, reason: '' })}
+                                disabled={processingId !== null}
+                                className={`p-1.5 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                title="Từ chối"
+                              >
+                                <X size={18} />
+                              </button>
+                            </div>
+                          )
                         )}
                       </td>
                     </tr>
@@ -324,9 +351,10 @@ export default function LeavesPage() {
               </button>
               <button
                 onClick={submitReject}
-                className="px-4 py-2 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors"
+                disabled={processingId !== null}
+                className={`px-4 py-2 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
-                Từ chối
+                {processingId !== null ? 'Đang xử lý...' : 'Từ chối'}
               </button>
             </div>
           </div>

@@ -60,7 +60,10 @@ export default function ReconciliationPage() {
     setError(null);
     try {
       const res = await authFetch(`${API_URL}/api/v1/admin/reconciliation?date=${targetDate}`);
-      if (!res.ok) throw new Error('Không thể tải dữ liệu báo cáo');
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${text || res.statusText}`);
+      }
       setData(await res.json());
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Lỗi không xác định');

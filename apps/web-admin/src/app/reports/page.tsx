@@ -49,7 +49,10 @@ export default function ReportsPage() {
     try {
       setLoading(true);
       const res = await authFetch(`${API_URL}/api/v1/reports`);
-      if (!res.ok) throw new Error('Failed to fetch reports');
+      if (!res.ok) {
+        const text = await res.text().catch(() => '');
+        throw new Error(`[${res.status}] ${text || res.statusText}`);
+      }
       const json = await res.json();
       setReports(json.data || []);
       setError('');

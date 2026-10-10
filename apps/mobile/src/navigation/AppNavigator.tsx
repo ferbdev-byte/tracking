@@ -18,6 +18,9 @@ import ManagerDashboardScreen from '../screens/ManagerDashboardScreen';
 import CheckinHistoryScreen from '../screens/CheckinHistoryScreen';
 import TasksScreen from '../screens/TasksScreen';
 import TaskDetailScreen from '../screens/TaskDetailScreen';
+import LeaveScreen from '../screens/LeaveScreen';
+import ReportScreen from '../screens/ReportScreen';
+import StaffScreen from '../screens/StaffScreen';
 import AnimatedButton from '../components/AnimatedButton';
 
 const Stack = createNativeStackNavigator();
@@ -123,6 +126,9 @@ export default function AppNavigator({ initialRouteName = 'Login' }: { initialRo
       <Stack.Screen name="MainTabs" component={TabNavigator} />
       <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
       <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
+      <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
+      <Stack.Screen name="ReportScreen" component={ReportScreen} />
+      <Stack.Screen name="StaffScreen" component={StaffScreen} />
     </Stack.Navigator>
   );
 }

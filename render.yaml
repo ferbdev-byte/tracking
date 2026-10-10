@@ -2,7 +2,7 @@ services:
   - type: web
     name: tracking-api
     env: node
-    buildCommand: npm install && npm run build --workspace=@tracking/api-server
+    buildCommand: npm install && npm run build --workspace=@tracking/api-server && cd apps/api-server && npx prisma migrate deploy
     startCommand: npm run start --workspace=@tracking/api-server
     envVars:
       - key: PORT
