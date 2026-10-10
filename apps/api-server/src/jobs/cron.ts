@@ -46,7 +46,6 @@ export const setupCronJobs = () => {
   // Cú pháp cron: Phút Giờ Ngày Tháng Ngày_trong_tuần
   // '30 17 * * *' -> 17:30 mỗi ngày
   cron.schedule('30 17 * * *', autoCheckoutJob, {
-    scheduled: true,
     timezone: "Asia/Ho_Chi_Minh" // Đảm bảo đúng múi giờ VN
   });
 
