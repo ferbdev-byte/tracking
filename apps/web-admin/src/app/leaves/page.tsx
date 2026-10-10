@@ -317,12 +317,12 @@ export default function LeavesPage() {
       </div>
 
       <ConfirmModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+        open={confirmModal.isOpen}
+        onCancel={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
         onConfirm={confirmModal.onConfirm}
         title={confirmModal.title}
         message={confirmModal.message}
-        type={confirmModal.type}
+        isDestructive={confirmModal.type === 'danger'}
       />
 
       {rejectModal.isOpen && (
