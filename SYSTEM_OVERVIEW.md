@@ -149,10 +149,10 @@ Quản lý hàng đợi SQLite tại Mobile có quy trình dự phòng ngắt l�
 
 ## 7. Rủi ro & Điểm yếu
 
-1. **Lỗi mất ảnh do cấu hình Mock Storage (Đã xử lý)**:
-   - Nếu `TEST_MODE_MOCK_STORAGE=true` bị bật nhầm trên Production (Render), ảnh check-in sẽ lưu vào ổ cứng tạm (ephemeral disk) và biến mất sau mỗi lần redeploy. (Đã thêm log cảnh báo lúc startup).
+1. **Cấu hình Storage Lỗi & Không Nhất Quán (NGUYÊN NHÂN GỐC)**:
+   - **Lỗi mất ảnh**: `SUPABASE_URL` trên Render từng bị đặt là `dummy.supabase.co`. Lẽ ra sẽ gây lỗi 500 khi upload, nhưng biến `TEST_MODE_MOCK_STORAGE=true` lại được bật vô tình làm server lưu ảnh vào ổ cứng tạm (chết khi redeploy), che giấu hoàn toàn lỗi URL giả.
 2. **Dùng chung Database giữa Dev và Prod**:
-   - Máy dev và môi trường production đang trỏ chung vào một project Supabase. Việc test local có thể ghi đè/làm bẩn dữ liệu thật, hoặc gây ra tình trạng bất đồng bộ file (bản ghi trên DB Prod nhưng file ở ổ đĩa Dev).
+   - Dev và Prod đang dùng chung Supabase Project. Kết hợp với việc bật nhầm Mock, bản ghi lưu trên Prod DB nhưng file lại nằm ở local disk của Render hoặc Dev, gây ô nhiễm dữ liệu và gây nhầm lẫn khi chẩn đoán.
 3. **Lỗi Rate Limit do Proxy (Đã xử lý)**:
    - Trên Render, server bị lỗi `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` do thiếu cấu hình `trust proxy`, làm rate limit hiểu sai IP. (Đã khắc phục bằng `app.set('trust proxy', 1)`).
 4. **Nhánh Deploy của Render có thể bị sai lệch**:
