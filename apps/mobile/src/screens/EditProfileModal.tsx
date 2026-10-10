@@ -5,6 +5,7 @@ import { X, Save, Lock, User, Mail, Phone, Camera } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
@@ -77,38 +78,46 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       // Step 3: Upload avatar if a new one was selected
       if (avatarFile) {
         try {
-          const formData = new FormData();
-          const filename = avatarFile.uri.split('/').pop() || 'avatar.jpg';
-          const match = /\.(\w+)$/.exec(filename);
-          const type = match ? `image/${match[1]}` : `image`;
-
-          formData.append('avatar', {
-            uri: avatarFile.uri,
-            name: filename,
-            type
-          } as any);
-
-          const uploadRes = await axios.post(`${API_URL}/api/v1/auth/me/avatar`, formData, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'multipart/form-data'
+          const uploadRes = await FileSystem.uploadAsync(
+            `${API_URL}/api/v1/auth/me/avatar`,
+            avatarFile.uri,
+            {
+              fieldName: 'avatar',
+              httpMethod: 'POST',
+              uploadType: FileSystem.FileSystemUploadType.MULTIPART as any,
+              mimeType: 'image/jpeg',
+              headers: {
+                Authorization: `Bearer ${token}`
+              }
             }
-          });
+          );
 
-          if (uploadRes.data?.avatarUrl) {
-            // Update avatarUrl and avatarVersion in AsyncStorage after successful upload
-            const updatedUser = {
-              ...newUser,
-              avatarUrl: uploadRes.data.avatarUrl,
-              avatarVersion: Date.now()
-            };
-            await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+          if (uploadRes.status >= 200 && uploadRes.status < 300) {
+            const uploadData = JSON.parse(uploadRes.body);
+            if (uploadData?.avatarUrl) {
+              const updatedUser = {
+                ...newUser,
+                avatarUrl: uploadData.avatarUrl,
+                avatarVersion: Date.now()
+              };
+              await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
+            }
+            Alert.alert('Thành công', 'Đã cập nhật hồ sơ và ảnh đại diện thành công');
+          } else {
+            let errorMsg = `Mã lỗi: ${uploadRes.status}`;
+            try {
+              const errBody = JSON.parse(uploadRes.body);
+              if (errBody.error) errorMsg = errBody.error;
+            } catch (e) {
+              errorMsg += ` - ${uploadRes.body}`;
+            }
+            throw new Error(errorMsg);
           }
-          Alert.alert('Thành công', 'Đã cập nhật hồ sơ thành công');
-        } catch (_avatarErr) {
+        } catch (_avatarErr: any) {
+          const shortUri = avatarFile.uri.split('/').pop() || 'unknown';
           Alert.alert(
-            'Thành công',
-            'Đã lưu thông tin, nhưng không tải được ảnh đại diện. Thử lại sau.'
+            'Lỗi tải ảnh',
+            `Lưu thông tin thành công nhưng lỗi tải ảnh: ${_avatarErr.message}. File: ${shortUri}`
           );
         }
       } else {

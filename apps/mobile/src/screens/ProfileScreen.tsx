@@ -30,8 +30,9 @@ export default function ProfileScreen({ navigation }: any) {
         const res = await axios.get(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const newData = { ...(data ? JSON.parse(data) : {}), ...res.data };
-          setProfile(newData);
+        const serverUser = res.data?.user || res.data;
+        const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser };
+        setProfile(newData);
           await AsyncStorage.setItem('user', JSON.stringify(newData));
       }
     } catch (e) {}
