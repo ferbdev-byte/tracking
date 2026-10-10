@@ -46,6 +46,23 @@ app.use((req, res, next) => {
   next();
 });
 
+// Health Checks (No Auth, No Rate Limit)
+import { prisma } from './db';
+
+app.get('/', (req, res) => {
+  res.status(200).send('OK');
+});
+
+app.get('/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: 'ok', time: new Date().toISOString() });
+  } catch (error) {
+    console.error('Health check DB error:', error);
+    res.status(503).json({ status: 'error', message: 'Database unavailable' });
+  }
+});
+
 // 4. General API Rate Limiter
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -56,10 +73,6 @@ const apiLimiter = rateLimit({
 app.use('/api/v1', apiLimiter);
 
 app.use('/api/v1', routes);
-
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', time: new Date().toISOString() });
-});
 
 import { SocketService } from './services/SocketService';
 
