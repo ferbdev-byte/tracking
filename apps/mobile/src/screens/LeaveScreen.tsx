@@ -7,7 +7,7 @@ import axios from 'axios';
 import { theme } from '../theme';
 import DatePickerModal from '../components/DatePickerModal';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
 const LEAVE_TYPES: Record<string, string> = {
   'SICK': 'Nghỉ ốm',
@@ -19,6 +19,9 @@ const LEAVE_TYPES: Record<string, string> = {
 const getErrorMsg = (e: any, url: string) => {
   if (e.response) {
     return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  }
+  if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
+    return `Server có thể đang khởi động, thử lại sau ít phút\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
   }
   return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
 };
