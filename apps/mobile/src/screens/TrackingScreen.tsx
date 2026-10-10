@@ -68,6 +68,7 @@ export default function TrackingScreen({ navigation }: any) {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [successSynced, setSuccessSynced] = useState(false);
   const [checkinType, setCheckinType] = useState<'REGULAR' | 'OVERTIME'>('REGULAR');
   const [policy, setPolicy] = useState<TrackingPolicy>(getTrackingPolicy(Date.now()));
 
@@ -650,7 +651,10 @@ export default function TrackingScreen({ navigation }: any) {
             timeout: 60000
           });
           isSynced = 1;
-        } catch (apiErr: any) {}
+        } catch (apiErr: any) {
+          const httpStatus = apiErr.response?.status ?? 'network';
+          console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
+        }
       }
 
       await insertCheckin(eventId, user.id, loc.latitude, loc.longitude, loc.accuracy, deviceTime, persistentUri, isSynced, effectiveType);
@@ -662,6 +666,7 @@ export default function TrackingScreen({ navigation }: any) {
       }
 
       await loadCheckins();
+      setSuccessSynced(isSynced === 1);
       setShowSuccess(true);
       setTimeout(() => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -750,9 +755,11 @@ export default function TrackingScreen({ navigation }: any) {
       return (
         <SafeAreaView style={styles.successContainer}>
           <Animated.View style={styles.successCircle}>
-            <CheckCircle2 color={C.success} size={72} />
+            <CheckCircle2 color={successSynced ? C.success : '#F59E0B'} size={72} />
           </Animated.View>
-          <Text style={styles.successText}>Đã Check-in</Text>
+          <Text style={styles.successText}>
+            {successSynced ? 'Đã Check-in' : 'Đã lưu offline, chưa gửi lên server'}
+          </Text>
         </SafeAreaView>
       );
     }
