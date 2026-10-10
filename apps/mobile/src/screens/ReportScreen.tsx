@@ -8,6 +8,13 @@ import { theme } from '../theme';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+const getErrorMsg = (e: any, url: string) => {
+  if (e.response) {
+    return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  }
+  return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+};
+
 export default function ReportScreen({ navigation }: any) {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +45,7 @@ export default function ReportScreen({ navigation }: any) {
         setContent(found.content);
       }
     } catch (e: any) {
-      Alert.alert('Lỗi', e.response?.data?.error || 'Không thể tải danh sách báo cáo');
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/reports`));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -66,7 +73,7 @@ export default function ReportScreen({ navigation }: any) {
       fetchReports();
       Alert.alert('Thành công', 'Đã lưu báo cáo ngày hôm nay');
     } catch (e: any) {
-      Alert.alert('Lỗi', e.response?.data?.error || 'Không thể lưu báo cáo');
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/reports`));
     } finally {
       setSubmitting(false);
     }

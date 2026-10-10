@@ -8,6 +8,13 @@ import { theme } from '../theme';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+const getErrorMsg = (e: any, url: string) => {
+  if (e.response) {
+    return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  }
+  return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+};
+
 export default function StaffScreen({ navigation }: any) {
   const [users, setUsers] = useState<any[]>([]);
   const [filteredUsers, setFilteredUsers] = useState<any[]>([]);
@@ -31,10 +38,10 @@ export default function StaffScreen({ navigation }: any) {
       setFilteredUsers(data);
     } catch (e: any) {
       if (e.response?.status === 403) {
-        Alert.alert('Không có quyền', 'Bạn không có quyền xem danh sách nhân sự');
+        Alert.alert('Không có quyền', getErrorMsg(e, `${API_URL}/api/v1/admin/employees`));
         navigation.goBack();
       } else {
-        Alert.alert('Lỗi', 'Không thể tải danh sách nhân sự');
+        Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/admin/employees`));
       }
     } finally {
       setLoading(false);

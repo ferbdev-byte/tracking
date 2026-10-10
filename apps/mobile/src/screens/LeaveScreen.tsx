@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Plus } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
+import DatePickerModal from '../components/DatePickerModal';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -13,6 +14,13 @@ const LEAVE_TYPES: Record<string, string> = {
   'ANNUAL': 'Nghỉ phép năm',
   'UNPAID': 'Nghỉ không lương',
   'OTHER': 'Khác'
+};
+
+const getErrorMsg = (e: any, url: string) => {
+  if (e.response) {
+    return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  }
+  return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
 };
 
 const LEAVE_STATUS: Record<string, { label: string; color: string }> = {
@@ -33,6 +41,8 @@ export default function LeaveScreen({ navigation }: any) {
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
 
   useEffect(() => {
     fetchLeaves();
@@ -46,7 +56,7 @@ export default function LeaveScreen({ navigation }: any) {
       });
       setLeaves(response.data.data || []);
     } catch (e: any) {
-      Alert.alert('Lỗi', e.response?.data?.error || 'Không thể tải danh sách đơn xin phép');
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -81,7 +91,7 @@ export default function LeaveScreen({ navigation }: any) {
       fetchLeaves();
       Alert.alert('Thành công', 'Đã tạo đơn xin phép');
     } catch (e: any) {
-      Alert.alert('Lỗi', e.response?.data?.error || 'Không thể tạo đơn xin phép');
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +109,7 @@ export default function LeaveScreen({ navigation }: any) {
             fetchLeaves();
             Alert.alert('Thành công', 'Đã hủy đơn xin phép');
           } catch (e: any) {
-            Alert.alert('Lỗi', e.response?.data?.error || 'Không thể hủy đơn');
+            Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves/${id}/cancel`));
           }
       }}
     ]);
@@ -156,19 +166,30 @@ export default function LeaveScreen({ navigation }: any) {
           </View>
 
           <Text style={styles.label}>Từ ngày (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            value={startDate}
-            onChangeText={setStartDate}
-            placeholder="VD: 2026-10-15"
-          />
+          <TouchableOpacity style={styles.input} onPress={() => setShowStartPicker(true)}>
+            <Text style={{ color: startDate ? theme.colors.text : theme.colors.textSecondary }}>
+              {startDate || "Chọn ngày bắt đầu"}
+            </Text>
+          </TouchableOpacity>
 
           <Text style={styles.label}>Đến ngày (YYYY-MM-DD)</Text>
-          <TextInput
-            style={styles.input}
-            value={endDate}
-            onChangeText={setEndDate}
-            placeholder="VD: 2026-10-16"
+          <TouchableOpacity style={styles.input} onPress={() => setShowEndPicker(true)}>
+            <Text style={{ color: endDate ? theme.colors.text : theme.colors.textSecondary }}>
+              {endDate || "Chọn ngày kết thúc"}
+            </Text>
+          </TouchableOpacity>
+
+          <DatePickerModal
+            visible={showStartPicker}
+            onClose={() => setShowStartPicker(false)}
+            onSelect={(date) => { setStartDate(date); if (endDate && date > endDate) setEndDate(''); }}
+          />
+
+          <DatePickerModal
+            visible={showEndPicker}
+            onClose={() => setShowEndPicker(false)}
+            onSelect={setEndDate}
+            minDate={startDate}
           />
 
           <Text style={styles.label}>Lý do</Text>
