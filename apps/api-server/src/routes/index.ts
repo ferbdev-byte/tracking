@@ -7,6 +7,8 @@ import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
 import { startShift, endShift, getCurrentShift } from '../controllers/attendance';
 import { processHeartbeat } from '../controllers/tracking';
+import { createLeave, getLeaves, updateLeaveStatus, cancelLeave } from '../controllers/leave';
+import { createDailyReport, getDailyReports } from '../controllers/report';
 import adminRouter from './admin';
 import path from 'path';
 import { authenticate } from '../middleware/auth';
@@ -78,6 +80,16 @@ router.get('/attendance/current', getCurrentShift);
 router.post('/attendance/start', startShift);
 router.post('/attendance/end', endShift);
 router.post('/tracking/heartbeat', processHeartbeat);
+
+// Leave Requests
+router.post('/leaves', requirePermission('leave.create'), createLeave);
+router.get('/leaves', requirePermission('leave.view'), getLeaves);
+router.put('/leaves/:id/status', requirePermission('leave.approve'), updateLeaveStatus);
+router.post('/leaves/:id/cancel', requirePermission('leave.create'), cancelLeave);
+
+// Daily Reports
+router.post('/reports', requirePermission('report.create'), createDailyReport);
+router.get('/reports', requirePermission('report.view'), getDailyReports);
 
 router.use('/admin', adminRouter);
 

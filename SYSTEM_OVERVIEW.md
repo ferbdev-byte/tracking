@@ -129,6 +129,7 @@ Phân biệt 2 loại mốc tọa độ `(0,0)`:
 
 ### 5.4. RBAC (Quyền truy cập)
 Hệ thống cấp quyền theo 4 vai trò chính: `SUPER_ADMIN`, `ADMIN`, `MANAGER`, `EMPLOYEE`.
+- **`MANAGER`**: Phạm vi xem/duyệt dữ liệu được giới hạn theo phòng ban/team trong `ManagerAssignment`.
 Middleware `loadAuthContext` đọc DB để nhúng `authUser` vào request. Lệnh `requirePermission('checkin.create')` kiểm tra xem Role hiện tại có quyền đó không.
 
 ### 5.5. Cron Jobs

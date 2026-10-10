@@ -26,6 +26,8 @@ model Organization {
   tasks         Task[]
   geofences     Geofence[]
   settings      SystemSetting[]
+  leaveRequests LeaveRequest[]
+  dailyReports  DailyReport[]
   
   createdAt     DateTime     @default(now())
 }
@@ -156,6 +158,8 @@ model User {
   activities     Activity[]
   notifications  Notification[]
   auditLogs      AuditLog[]
+  leaveRequests  LeaveRequest[]
+  dailyReports   DailyReport[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -344,4 +348,61 @@ model SystemSetting {
 
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@unique([organizationId, key])
+}
+
+// [NEW]
+enum LeaveType {
+  SICK
+  ANNUAL
+  UNPAID
+  OTHER
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+model LeaveRequest {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  type           LeaveType
+  startDate      DateTime     @db.Date
+  endDate        DateTime     @db.Date
+  reason         String
+  status         LeaveStatus  @default(PENDING)
+  rejectReason   String?
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([organizationId, status])
+  @@index([userId, startDate])
+}
+
+// [NEW]
+model DailyReport {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  date           DateTime     @db.Date
+  content        String
+  imageUrls      String       @default("[]") // JSON array of URLs
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([organizationId])
 }
