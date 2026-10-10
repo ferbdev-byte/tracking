@@ -99,7 +99,7 @@ export default function LeaveScreen({ navigation }: any) {
     fetchLeaves();
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (retryCount = 0) => {
     if (!startDate || !endDate || !reason) {
       Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ từ ngày, đến ngày và lý do');
       return;
@@ -114,7 +114,7 @@ export default function LeaveScreen({ navigation }: any) {
         reason
       }, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 60000
+        timeout: 90000
       });
       setShowForm(false);
       setStartDate('');
@@ -122,10 +122,27 @@ export default function LeaveScreen({ navigation }: any) {
       setReason('');
       fetchLeaves();
       Alert.alert('Thành công', 'Đã tạo đơn xin phép');
-    } catch (e: any) {
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
-    } finally {
       setSubmitting(false);
+    } catch (e: any) {
+      if (__DEV__) console.warn('Submit leave error:', e.response?.data || e.message);
+      const status = e.response?.status;
+      const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
+      const isRetryableServerErr = status === 502 || status === 503 || status === 504;
+      
+      if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
+        const backoff = (retryCount + 1) * 2000;
+        setTimeout(() => handleSubmit(retryCount + 1), backoff);
+      } else {
+        Alert.alert(
+          'Lỗi gửi đơn',
+          isNetworkOrTimeout ? 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.' : 'Không thể gửi đơn, vui lòng thử lại sau.',
+          [
+            { text: 'Đóng', style: 'cancel' },
+            { text: 'Thử lại', onPress: () => handleSubmit(0) }
+          ]
+        );
+        setSubmitting(false);
+      }
     }
   };
 
@@ -236,10 +253,15 @@ export default function LeaveScreen({ navigation }: any) {
 
           <TouchableOpacity 
             style={[styles.submitButton, submitting && styles.submitButtonDisabled]} 
-            onPress={handleSubmit}
+            onPress={() => handleSubmit(0)}
             disabled={submitting}
           >
-            {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Gửi đơn</Text>}
+            {submitting ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <ActivityIndicator color="#fff" style={{ marginRight: 8 }} />
+                <Text style={styles.submitText}>Đang gửi, xin chờ...</Text>
+              </View>
+            ) : <Text style={styles.submitText}>Gửi đơn</Text>}
           </TouchableOpacity>
         </View>
       )}
