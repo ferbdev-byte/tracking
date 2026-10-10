@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: theme.colors.text
+    color: theme.colors.textPrimary
   },
   closeBtn: {
     padding: 5
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 16,
     fontWeight: '600',
-    color: theme.colors.text
+    color: theme.colors.textPrimary
   },
   arrowBtn: {
     padding: 10
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 15,
-    color: theme.colors.text
+    color: theme.colors.textPrimary
   },
   disabledCell: {
     opacity: 0.3

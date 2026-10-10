@@ -79,9 +79,31 @@ export default function LeavesPage() {
     }
   }, []);
 
-  const fetchLeaves = async () => {
+  useEffect(() => {
+    if (!userInfo) return;
+    
+    const handleFocus = () => fetchLeaves(true);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') fetchLeaves(true);
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchLeaves(true);
+    }, 20000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(interval);
+    };
+  }, [userInfo]);
+
+  const fetchLeaves = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await authFetch(`${API_URL}/api/v1/leaves`);
       if (!res.ok) {
         const text = await res.text().catch(() => '');

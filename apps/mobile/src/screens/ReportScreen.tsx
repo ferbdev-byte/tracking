@@ -1,21 +1,22 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, CheckCircle2, FileText, Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
+import { useFocusEffect } from '@react-navigation/native';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
 const getErrorMsg = (e: any, url: string) => {
-  if (e.response) {
-    return `URL: ${url}\nStatus: ${e.response.status}\nMessage: ${JSON.stringify(e.response.data)}`;
+  if (__DEV__) {
+    console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
   if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
-    return `Server có thể đang khởi động, thử lại sau ít phút\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+    return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
-  return `Không kết nối được tới server\nURL: ${url}\nBase: ${API_URL}\nLỗi: ${e.message}`;
+  return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
 
 export default function ReportScreen({ navigation }: any) {
@@ -27,15 +28,37 @@ export default function ReportScreen({ navigation }: any) {
   const [submitting, setSubmitting] = useState(false);
   const [todayReport, setTodayReport] = useState<any>(null);
 
+  useFocusEffect(
+    React.useCallback(() => {
+      fetchReports();
+    }, [])
+  );
+
   useEffect(() => {
-    fetchReports();
+    const subscription = AppState.addEventListener('change', nextAppState => {
+      if (nextAppState === 'active') {
+        fetchReports();
+      }
+    });
+
+    const intervalId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        fetchReports();
+      }
+    }, 20000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(intervalId);
+    };
   }, []);
 
-  const fetchReports = async () => {
+  const fetchReports = async (isRetry = false) => {
     try {
       const token = await AsyncStorage.getItem('auth_token');
       const response = await axios.get(`${API_URL}/api/v1/reports`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
       });
       const data = response.data.data || [];
       setReports(data);
@@ -47,11 +70,16 @@ export default function ReportScreen({ navigation }: any) {
         setTodayReport(found);
         setContent(found.content);
       }
-    } catch (e: any) {
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/reports`));
-    } finally {
       setLoading(false);
       setRefreshing(false);
+    } catch (e: any) {
+      if (!isRetry && (e.message === 'Network Error' || e.code === 'ECONNABORTED')) {
+        setTimeout(() => fetchReports(true), 2000);
+        return;
+      }
+      setLoading(false);
+      setRefreshing(false);
+      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/reports`));
     }
   };
 
@@ -71,7 +99,8 @@ export default function ReportScreen({ navigation }: any) {
       await axios.post(`${API_URL}/api/v1/reports`, {
         content
       }, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
       });
       fetchReports();
       Alert.alert('Thành công', 'Đã lưu báo cáo ngày hôm nay');
@@ -96,7 +125,7 @@ export default function ReportScreen({ navigation }: any) {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={24} color={theme.colors.text} />
+          <ArrowLeft size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.title}>Báo cáo ngày</Text>
         <View style={{ width: 34 }} />
@@ -135,6 +164,7 @@ export default function ReportScreen({ navigation }: any) {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={{ marginTop: 10, color: theme.colors.textSecondary }}>Đang kết nối server...</Text>
         </View>
       ) : (
         <FlatList
@@ -168,7 +198,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
   },
   backButton: { padding: 5 },
-  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.text },
+  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   
   form: { padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
@@ -204,7 +234,7 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 12,
     marginBottom: 10,
-    shadowColor: theme.colors.shadow,
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -212,7 +242,7 @@ const styles = StyleSheet.create({
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
   cardDate: { fontSize: 14, fontWeight: '600', color: theme.colors.textSecondary, marginLeft: 8 },
-  cardContent: { fontSize: 15, color: theme.colors.text },
+  cardContent: { fontSize: 15, color: theme.colors.textPrimary },
   
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 50 },
