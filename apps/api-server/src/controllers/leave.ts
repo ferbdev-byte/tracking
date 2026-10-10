@@ -48,7 +48,7 @@ export const createLeave = async (req: AuthorizedRequest, res: Response) => {
     });
 
     if (overlaps) {
-      return res.status(400).json({ error: 'Leave request overlaps with an existing pending or approved request' });
+      return res.status(409).json({ error: 'Leave request overlaps with an existing pending or approved request' });
     }
 
     const leave = await prisma.leaveRequest.create({
@@ -65,7 +65,7 @@ export const createLeave = async (req: AuthorizedRequest, res: Response) => {
 
     res.status(201).json({ data: leave });
   } catch (err: any) {
-    console.error('Error creating leave:', err);
+    console.error(`Error creating leave: ${err.message}, code: ${err.code}`, err);
     res.status(500).json({ error: 'Internal server error' });
   }
 };

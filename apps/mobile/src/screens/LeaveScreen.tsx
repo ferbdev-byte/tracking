@@ -124,7 +124,7 @@ export default function LeaveScreen({ navigation }: any) {
       Alert.alert('Thành công', 'Đã tạo đơn xin phép');
       setSubmitting(false);
     } catch (e: any) {
-      if (__DEV__) console.warn('Submit leave error:', e.response?.data || e.message);
+      console.warn(`[Leave Submit Error] status: ${e.response?.status}, data:`, e.response?.data);
       const status = e.response?.status;
       const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
       const isRetryableServerErr = status === 502 || status === 503 || status === 504;
@@ -132,10 +132,30 @@ export default function LeaveScreen({ navigation }: any) {
       if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
+      } else if (status === 409 && retryCount > 0) {
+        // Retry gặp 409 (Conflict do trùng lịch vì request trước đó đã lọt vào DB) -> coi như thành công
+        setShowForm(false);
+        setStartDate('');
+        setEndDate('');
+        setReason('');
+        fetchLeaves();
+        Alert.alert('Thành công', 'Đã tạo đơn xin phép (từ lần gửi trước)');
+        setSubmitting(false);
       } else {
+        let msg = 'Không thể gửi đơn, vui lòng thử lại sau.';
+        if (status === 409) {
+          msg = e.response?.data?.error || 'Trùng lịch nghỉ phép';
+        } else if (status === 400) {
+          msg = e.response?.data?.error || 'Dữ liệu không hợp lệ';
+        } else if (status === 401 || status === 403) {
+          msg = 'Phiên đăng nhập hết hạn hoặc không có quyền';
+        } else if (isNetworkOrTimeout) {
+          msg = 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.';
+        }
+
         Alert.alert(
           'Lỗi gửi đơn',
-          isNetworkOrTimeout ? 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.' : 'Không thể gửi đơn, vui lòng thử lại sau.',
+          msg,
           [
             { text: 'Đóng', style: 'cancel' },
             { text: 'Thử lại', onPress: () => handleSubmit(0) }
