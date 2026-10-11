@@ -69,6 +69,8 @@ function TabNavigator() {
 
   useEffect(() => {
     const checkRole = async () => {
+      const t0 = Date.now();
+      if (__DEV__) console.log(`[PERF][${t0}] AppNavigator checkRole started`);
       try {
         const userData = await AsyncStorage.getItem('user');
         if (userData) {
@@ -85,6 +87,7 @@ function TabNavigator() {
             await restoreActiveShiftRuntime(user.id);
           }
         }
+        if (__DEV__) console.log(`[PERF][${Date.now()}] AppNavigator checkRole finished in ${Date.now() - t0}ms`);
       } catch (e) {
         console.warn('[AppNavigator] restore failed:', e);
       }

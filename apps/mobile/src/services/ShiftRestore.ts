@@ -20,9 +20,14 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrend
  * Fail-open: 5 s timeout, never throws — does not block login.
  */
 export async function syncShiftFromServer(userId: string): Promise<boolean> {
+  const t0 = Date.now();
+  if (__DEV__) console.log(`[PERF][${t0}] syncShiftFromServer started`);
   try {
     const currentStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
-    if (currentStatus) return false; // Already have local state, skip server sync
+    if (currentStatus) {
+      if (__DEV__) console.log(`[PERF][${Date.now()}] syncShiftFromServer skipped (local status exists) in ${Date.now() - t0}ms`);
+      return false; // Already have local state, skip server sync
+    }
 
     const token = await AsyncStorage.getItem('auth_token');
     if (!token) return false;
@@ -35,6 +40,7 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
       signal: controller.signal,
     });
     clearTimeout(timer);
+    if (__DEV__) console.log(`[PERF][${Date.now()}] syncShiftFromServer network response in ${Date.now() - t0}ms`);
 
     if (!response.ok) return false;
 

@@ -36,6 +36,7 @@ import {
 } from "lucide-react-native";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
+import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import uuid from "react-native-uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -101,6 +102,7 @@ export default function TrackingScreen({ navigation }: any) {
   const [shiftStatus, setShiftStatus] = useState<ShiftStatus>("NO_SHIFT");
   const [todayCheckins, setTodayCheckins] = useState<any[]>([]);
   const [isShiftLoading, setIsShiftLoading] = useState(false);
+  const [shiftLoadingStep, setShiftLoadingStep] = useState<string>("");
   const [cameraReady, setCameraReady] = useState(false);
   const [locationPermission, setLocationPermission] = useState<
     "unknown" | "foreground" | "always" | "denied"
@@ -123,6 +125,7 @@ export default function TrackingScreen({ navigation }: any) {
   // Check-in UX State
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadingStep, setUploadingStep] = useState<string>("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
   const [successSynced, setSuccessSynced] = useState(false);
@@ -196,31 +199,45 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const checkExistingShift = async () => {
+    const t0 = Date.now();
+    if (__DEV__) console.log(`[PERF][${t0}] TrackingScreen checkExistingShift started`);
     try {
-      const userData = await AsyncStorage.getItem("user");
-      if (userData) setUser(JSON.parse(userData));
-      await initAttendanceDatabase();
-      const savedStatus = (await AsyncStorage.getItem(
-        ATTENDANCE_STATUS_KEY,
-      )) as ShiftStatus | null;
-      if (savedStatus) setShiftStatus(savedStatus);
-      await loadCheckins();
+      const [userData, savedStatus] = await Promise.all([
+        AsyncStorage.getItem("user"),
+        AsyncStorage.getItem(ATTENDANCE_STATUS_KEY),
+      ]);
+      let parsedUser = null;
+      if (userData) {
+        try {
+          parsedUser = JSON.parse(userData);
+          setUser(parsedUser);
+        } catch {}
+      }
+      if (savedStatus) setShiftStatus(savedStatus as ShiftStatus);
 
-      // Silent token validation ping
-      try {
-        const token = await AsyncStorage.getItem("auth_token");
-        if (token) {
+      await Promise.all([
+        initAttendanceDatabase().catch(() => {}),
+        parsedUser?.id ? loadCheckins().catch(() => {}) : Promise.resolve(),
+      ]);
+
+      if (__DEV__) console.log(`[PERF][${Date.now()}] TrackingScreen checkExistingShift local load took ${Date.now() - t0}ms`);
+
+      // Silent token validation ping — chạy nền không chặn màn hình
+      AsyncStorage.getItem("auth_token").then(async (token) => {
+        if (!token) return;
+        try {
           await axios.get(`${API_URL}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
+            timeout: 5000,
           });
+        } catch (e: any) {
+          if (e.response?.status === 401) {
+            const { handleUnauthorized } =
+              await import("../services/SyncService");
+            await handleUnauthorized(e);
+          }
         }
-      } catch (e: any) {
-        if (e.response?.status === 401) {
-          const { handleUnauthorized } =
-            await import("../services/SyncService");
-          await handleUnauthorized(e);
-        }
-      }
+      }).catch(() => {});
     } catch (err) {}
   };
 
@@ -369,14 +386,24 @@ export default function TrackingScreen({ navigation }: any) {
       fgKalman.reset();
       lastEmittedRef.current = null;
 
-      // Get an immediate first fix — try last known first (fast), then current (accurate)
+      // Get an immediate first fix — try last known first (fast), then fresh with timeout
+      const tFg = Date.now();
       let initialLoc = await Location.getLastKnownPositionAsync({});
       if (!initialLoc || (initialLoc.coords.accuracy ?? 999) > 100) {
-        // Last known is stale or inaccurate — get a fresh fix
-        initialLoc = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-        });
+        try {
+          const freshPromise = Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          const timeoutPromise = new Promise<null>((_, reject) =>
+            setTimeout(() => reject(new Error("FG_GPS_TIMEOUT")), 8000)
+          );
+          const fresh: any = await Promise.race([freshPromise, timeoutPromise]);
+          if (fresh) initialLoc = fresh;
+        } catch {
+          // If fresh fix times out or fails, fallback to initialLoc if exists
+        }
       }
+      if (__DEV__) console.log(`[PERF][${Date.now()}] startForegroundWatch initial fix took ${Date.now() - tFg}ms`);
       if (initialLoc) {
         const acc = initialLoc.coords.accuracy ?? 50;
         const smoothed = fgKalman.process(
@@ -548,43 +575,85 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleStartShift = async () => {
     if (!user) return;
-    const hasPerm = await requestPermissions();
-    if (!hasPerm) return;
+    const tStart = Date.now();
+    if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
 
+    setShiftLoadingStep("Kiểm tra quyền...");
     setIsShiftLoading(true);
+
     try {
-      const netState = await NetInfo.fetch();
-      let eventId = uuid.v4() as string;
-      const deviceTime = new Date().toISOString();
-      let isSynced = 0;
+      const tPerm = Date.now();
+      const hasPerm = await requestPermissions();
+      if (__DEV__) console.log(`[PERF][${Date.now()}] requestPermissions took ${Date.now() - tPerm}ms`);
+      if (!hasPerm) return;
+
+      setShiftLoadingStep("Đang lấy vị trí GPS...");
+      const tGps = Date.now();
 
       let loc = currentLocation;
       if (!loc) {
         try {
-          const freshLoc = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-          });
-          loc = {
-            latitude: freshLoc.coords.latitude,
-            longitude: freshLoc.coords.longitude,
-            accuracy: freshLoc.coords.accuracy || 0,
-          };
+          // Thử lấy vị trí gần nhất trước (thường mất < 50ms)
+          const lastLoc = await Location.getLastKnownPositionAsync({});
+          const isRecent = lastLoc && (Date.now() - lastLoc.timestamp < 120000); // 2 phút
+          if (isRecent && (lastLoc.coords.accuracy ?? 999) < 200) {
+            loc = {
+              latitude: lastLoc.coords.latitude,
+              longitude: lastLoc.coords.longitude,
+              accuracy: lastLoc.coords.accuracy || 0,
+            };
+            if (__DEV__) console.log(`[PERF][${Date.now()}] Used lastKnownPosition in ${Date.now() - tGps}ms, acc=${loc.accuracy}`);
+          } else {
+            // Lấy fresh location với timeout 9s (không chờ vô hạn)
+            const freshLocPromise = Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            });
+            const timeoutPromise = new Promise<null>((_, reject) =>
+              setTimeout(() => reject(new Error("GPS_TIMEOUT")), 9000)
+            );
+            const freshLoc: any = await Promise.race([freshLocPromise, timeoutPromise]);
+            if (freshLoc) {
+              loc = {
+                latitude: freshLoc.coords.latitude,
+                longitude: freshLoc.coords.longitude,
+                accuracy: freshLoc.coords.accuracy || 0,
+              };
+              if (__DEV__) console.log(`[PERF][${Date.now()}] getCurrentPositionAsync took ${Date.now() - tGps}ms, acc=${loc.accuracy}`);
+            }
+          }
         } catch (locErr) {
-          // FIX 2: Do NOT fall back to (0,0) — it creates corrupt data on the server.
-          // Use null coords and skip online sync. Data will remain in queue until GPS available.
-          console.warn(
-            "[Tracking] GPS unavailable at shift start, using null location",
-          );
-          loc = null;
+          if (__DEV__) console.warn(`[PERF][${Date.now()}] GPS fresh fix timed out/failed, attempting lastKnown fallback`);
+          try {
+            const fallbackLoc = await Location.getLastKnownPositionAsync({});
+            if (fallbackLoc && (fallbackLoc.coords.accuracy ?? 999) < 500) {
+              loc = {
+                latitude: fallbackLoc.coords.latitude,
+                longitude: fallbackLoc.coords.longitude,
+                accuracy: fallbackLoc.coords.accuracy || 0,
+              };
+            } else {
+              loc = null;
+            }
+          } catch {
+            loc = null;
+          }
         }
       }
 
-      // FIX 2: Block online sync if location is null or clearly invalid (accuracy > 500m)
-      const locIsValid = loc && loc.accuracy < 500;
+      setShiftLoadingStep("Đang kết nối máy chủ...");
+      let eventId = uuid.v4() as string;
+      const deviceTime = new Date().toISOString();
+      let isSynced = 0;
 
-      if (locIsValid && netState.isConnected && API_URL) {
+      const locIsValid = loc && loc.accuracy < 500;
+      const tNet = Date.now();
+      const [netState, token] = await Promise.all([
+        NetInfo.fetch(),
+        AsyncStorage.getItem("auth_token"),
+      ]);
+
+      if (locIsValid && netState.isConnected && API_URL && token) {
         try {
-          const token = await AsyncStorage.getItem("auth_token");
           const locLat = loc?.latitude ?? 0;
           const locLng = loc?.longitude ?? 0;
           const locAcc = loc?.accuracy ?? 9999;
@@ -604,6 +673,7 @@ export default function TrackingScreen({ navigation }: any) {
             eventId = res.data.data.startEventId;
             isSynced = 1;
           }
+          if (__DEV__) console.log(`[PERF][${Date.now()}] attendance/start API took ${Date.now() - tNet}ms`);
         } catch (apiErr) {
           console.log(
             "[Tracking] Start shift API failed, falling back to offline queue",
@@ -612,10 +682,13 @@ export default function TrackingScreen({ navigation }: any) {
           isSynced = 0;
         }
       }
-      // Always record attendance event; use 0,0 only in local DB (not synced until valid GPS available)
+
+      setShiftLoadingStep("Lưu dữ liệu ca làm...");
+      const tDb = Date.now();
       const savedLat = loc?.latitude ?? 0;
       const savedLng = loc?.longitude ?? 0;
       const savedAcc = loc?.accuracy ?? 9999;
+
       await insertAttendanceEvent(
         eventId,
         user.id,
@@ -626,33 +699,37 @@ export default function TrackingScreen({ navigation }: any) {
         deviceTime,
         isSynced,
       );
+
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setShiftStatus("ACTIVE");
-      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "ACTIVE");
-      await AsyncStorage.setItem(
-        ATTENDANCE_START_TIME_KEY,
-        Date.now().toString(),
-      );
-      setElapsedTime("00:00:00");
+      const startMsStr = Date.now().toString();
 
-      // Only insert location point if we have a valid fix
-      if (loc && loc.accuracy < 500) {
-        await insertLocation(
-          uuid.v4() as string,
-          user.id,
-          loc.latitude,
-          loc.longitude,
-          loc.accuracy,
-          0,
-          0,
-          new Date().toISOString(),
-        );
-      }
+      await Promise.all([
+        AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "ACTIVE"),
+        AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMsStr),
+        (loc && loc.accuracy < 500)
+          ? insertLocation(
+              uuid.v4() as string,
+              user.id,
+              loc.latitude,
+              loc.longitude,
+              loc.accuracy,
+              0,
+              0,
+              new Date().toISOString(),
+            )
+          : Promise.resolve(),
+      ]);
+
+      setElapsedTime("00:00:00");
+      if (__DEV__) console.log(`[PERF][${Date.now()}] Local storage & DB save took ${Date.now() - tDb}ms. Total handleStartShift took ${Date.now() - tStart}ms`);
+
       syncAll(user.id).catch(() => {});
     } catch (error: any) {
       Alert.alert("Lỗi", "Không thể bắt đầu ca làm việc.");
     } finally {
       setIsShiftLoading(false);
+      setShiftLoadingStep("");
     }
   };
 
@@ -664,6 +741,7 @@ export default function TrackingScreen({ navigation }: any) {
         text: "Kết thúc",
         style: "destructive",
         onPress: async () => {
+          setShiftLoadingStep("Đang kết thúc ca...");
           setIsShiftLoading(true);
           try {
             const netState = await NetInfo.fetch();
@@ -674,18 +752,42 @@ export default function TrackingScreen({ navigation }: any) {
             let loc = currentLocation;
             if (!loc) {
               try {
-                const freshLoc = await Location.getCurrentPositionAsync({
-                  accuracy: Location.Accuracy.Balanced,
-                });
-                loc = {
-                  latitude: freshLoc.coords.latitude,
-                  longitude: freshLoc.coords.longitude,
-                  accuracy: freshLoc.coords.accuracy || 0,
-                };
+                const lastLoc = await Location.getLastKnownPositionAsync({});
+                if (lastLoc && (lastLoc.coords.accuracy ?? 999) < 200) {
+                  loc = {
+                    latitude: lastLoc.coords.latitude,
+                    longitude: lastLoc.coords.longitude,
+                    accuracy: lastLoc.coords.accuracy || 0,
+                  };
+                } else {
+                  const freshLocPromise = Location.getCurrentPositionAsync({
+                    accuracy: Location.Accuracy.Balanced,
+                  });
+                  const timeoutPromise = new Promise<null>((_, reject) =>
+                    setTimeout(() => reject(new Error("GPS_TIMEOUT")), 8000)
+                  );
+                  const freshLoc: any = await Promise.race([freshLocPromise, timeoutPromise]);
+                  if (freshLoc) {
+                    loc = {
+                      latitude: freshLoc.coords.latitude,
+                      longitude: freshLoc.coords.longitude,
+                      accuracy: freshLoc.coords.accuracy || 0,
+                    };
+                  }
+                }
               } catch (locErr) {
-                // FIX 2: Same as start shift — don't use 0,0
-                console.warn("[Tracking] GPS unavailable at shift end");
-                loc = null;
+                // Fallback to lastKnown if available
+                const fallback = await Location.getLastKnownPositionAsync({}).catch(() => null);
+                if (fallback && (fallback.coords.accuracy ?? 999) < 500) {
+                  loc = {
+                    latitude: fallback.coords.latitude,
+                    longitude: fallback.coords.longitude,
+                    accuracy: fallback.coords.accuracy || 0,
+                  };
+                } else {
+                  console.warn("[Tracking] GPS unavailable at shift end");
+                  loc = null;
+                }
               }
             }
 
@@ -778,6 +880,7 @@ export default function TrackingScreen({ navigation }: any) {
             Alert.alert("Lỗi", "Không thể kết thúc ca làm việc.");
           } finally {
             setIsShiftLoading(false);
+            setShiftLoadingStep("");
           }
         },
       },
@@ -846,6 +949,9 @@ export default function TrackingScreen({ navigation }: any) {
     bypassImage = false,
     typeOverride?: "REGULAR" | "OVERTIME",
   ) => {
+    const tCheckinStart = Date.now();
+    if (__DEV__) console.log(`[PERF][${tCheckinStart}] confirmAndUploadCheckin started`);
+
     const effectiveType = typeOverride ?? checkinType;
     if (!bypassImage && !capturedImageUri) return;
     if (!user) return;
@@ -855,30 +961,73 @@ export default function TrackingScreen({ navigation }: any) {
     try {
       let persistentUri = "";
       if (capturedImageUri) {
-        const filename = uuid.v4() + ".jpg";
-        persistentUri = FileSystem.documentDirectory + filename;
-        await FileSystem.moveAsync({
-          from: capturedImageUri,
-          to: persistentUri,
-        });
+        setUploadingStep("Đang nén ảnh...");
+        const tImg = Date.now();
+        try {
+          // Nén và resize ảnh: cạnh dài tối đa 1280px, chất lượng 0.7
+          const manipulated = await ImageManipulator.manipulateAsync(
+            capturedImageUri,
+            [{ resize: { width: 1280 } }],
+            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
+          );
+          const filename = uuid.v4() + ".jpg";
+          persistentUri = FileSystem.documentDirectory + filename;
+          await FileSystem.moveAsync({
+            from: manipulated.uri,
+            to: persistentUri,
+          });
+          if (__DEV__) console.log(`[PERF][${Date.now()}] Image compression & save took ${Date.now() - tImg}ms`);
+        } catch (manipErr) {
+          console.warn("[Checkin] Image manipulation failed, using original:", manipErr);
+          const filename = uuid.v4() + ".jpg";
+          persistentUri = FileSystem.documentDirectory + filename;
+          await FileSystem.moveAsync({
+            from: capturedImageUri,
+            to: persistentUri,
+          });
+        }
       }
 
       let loc: { latitude: number; longitude: number; accuracy: number };
       if (effectiveType === "OVERTIME") {
         loc = { latitude: 0, longitude: 0, accuracy: 9999 };
       } else {
+        setUploadingStep("Đang xác định GPS...");
+        const tGps = Date.now();
         try {
-          const fresh = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.High,
-          });
-          loc = {
-            latitude: fresh.coords.latitude,
-            longitude: fresh.coords.longitude,
-            accuracy: fresh.coords.accuracy ?? 50,
-          };
+          if (currentLocation && currentLocation.accuracy < 100) {
+            loc = currentLocation;
+            if (__DEV__) console.log(`[PERF][${Date.now()}] Used existing currentLocation for checkin in ${Date.now() - tGps}ms`);
+          } else {
+            const freshPromise = Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+            });
+            const timeoutPromise = new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error("CHECKIN_GPS_TIMEOUT")), 8000),
+            );
+            const fresh: any = await Promise.race([freshPromise, timeoutPromise]);
+            loc = {
+              latitude: fresh.coords.latitude,
+              longitude: fresh.coords.longitude,
+              accuracy: fresh.coords.accuracy ?? 50,
+            };
+            if (__DEV__) console.log(`[PERF][${Date.now()}] Fresh checkin GPS fix took ${Date.now() - tGps}ms`);
+          }
         } catch {
-          if (!currentLocation) throw new Error("Không lấy được GPS");
-          loc = currentLocation;
+          if (!currentLocation) {
+            const last = await Location.getLastKnownPositionAsync({}).catch(() => null);
+            if (last) {
+              loc = {
+                latitude: last.coords.latitude,
+                longitude: last.coords.longitude,
+                accuracy: last.coords.accuracy ?? 100,
+              };
+            } else {
+              throw new Error("Không lấy được GPS");
+            }
+          } else {
+            loc = currentLocation;
+          }
         }
       }
 
@@ -888,6 +1037,8 @@ export default function TrackingScreen({ navigation }: any) {
 
       const netState = await NetInfo.fetch();
       if (netState.isConnected && API_URL) {
+        setUploadingStep("Đang tải dữ liệu...");
+        const tUpload = Date.now();
         try {
           const formData = new FormData();
           formData.append("eventId", eventId);
@@ -914,6 +1065,7 @@ export default function TrackingScreen({ navigation }: any) {
             timeout: 60000,
           });
           isSynced = 1;
+          if (__DEV__) console.log(`[PERF][${Date.now()}] Checkin upload took ${Date.now() - tUpload}ms`);
         } catch (apiErr: any) {
           const httpStatus = apiErr.response?.status ?? "network";
           console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
@@ -921,6 +1073,7 @@ export default function TrackingScreen({ navigation }: any) {
             const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định';
             Alert.alert('Lỗi', `Gửi dữ liệu thất bại (Status: ${httpStatus}). Chi tiết: ${errMsg}`);
             setIsUploading(false);
+            setUploadingStep("");
             return;
           }
         }
@@ -961,6 +1114,7 @@ export default function TrackingScreen({ navigation }: any) {
       await loadCheckins();
       setSuccessSynced(isSynced === 1);
       setShowSuccess(true);
+      if (__DEV__) console.log(`[PERF][${Date.now()}] Total confirmAndUploadCheckin took ${Date.now() - tCheckinStart}ms`);
       setTimeout(() => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setShowSuccess(false);
@@ -973,6 +1127,7 @@ export default function TrackingScreen({ navigation }: any) {
       setUploadError("Lỗi xử lý, vui lòng thử lại.");
     } finally {
       setIsUploading(false);
+      setUploadingStep("");
     }
   };
 
@@ -1121,7 +1276,12 @@ export default function TrackingScreen({ navigation }: any) {
                 style={styles.primaryAction}
               >
                 {isUploading ? (
-                  <ActivityIndicator color="#FFFFFF" />
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <ActivityIndicator color="#FFFFFF" size="small" style={{ marginRight: 8 }} />
+                    <Text style={styles.primaryActionText}>
+                      {uploadingStep || "ĐANG TẢI LÊN..."}
+                    </Text>
+                  </View>
                 ) : (
                   <>
                     <Text style={styles.primaryActionText}>TẢI LÊN</Text>
@@ -1257,7 +1417,18 @@ export default function TrackingScreen({ navigation }: any) {
                     }}
                   >
                     {isShiftLoading ? (
-                      <ActivityIndicator color="#ffffff" />
+                      <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <ActivityIndicator color="#ffffff" style={{ marginRight: 8 }} />
+                        <Text
+                          style={{
+                            color: "#ffffff",
+                            fontSize: 15,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {shiftLoadingStep || "Đang xử lý..."}
+                        </Text>
+                      </View>
                     ) : (
                       <>
                         <PowerOff
@@ -1625,7 +1796,17 @@ export default function TrackingScreen({ navigation }: any) {
                 ]}
               >
                 {isShiftLoading ? (
-                  <ActivityIndicator color={C.danger} />
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <ActivityIndicator color={C.danger} style={{ marginRight: 8 }} />
+                    <Text
+                      style={[
+                        styles.actionBtnSecondaryText,
+                        { color: C.danger },
+                      ]}
+                    >
+                      {shiftLoadingStep || "Đang kết thúc ca..."}
+                    </Text>
+                  </View>
                 ) : (
                   <Text
                     style={[

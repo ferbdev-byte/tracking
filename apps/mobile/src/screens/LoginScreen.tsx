@@ -74,14 +74,21 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     setShowSlowWarning(false);
     // Show "server is starting" warning after 5 seconds
     slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
+    const t0 = Date.now();
+    if (__DEV__) console.log(`[PERF][${t0}] Login API request sent`);
     try {
       const response = await axios.post(`${API_URL}/api/v1/auth/login`, { username: username.trim(), password: password.trim() }, { timeout: 60000 });
+      if (__DEV__) console.log(`[PERF][${Date.now()}] Login API responded in ${Date.now() - t0}ms`);
       const { token, user } = response.data;
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
-      await AsyncStorage.setItem('auth_token', token);
-      await AsyncStorage.setItem('user', JSON.stringify(user));
-      await AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false');
+      const tStorage = Date.now();
+      await Promise.all([
+        AsyncStorage.setItem('auth_token', token),
+        AsyncStorage.setItem('user', JSON.stringify(user)),
+        AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false')
+      ]);
+      if (__DEV__) console.log(`[PERF][${Date.now()}] AsyncStorage saved in ${Date.now() - tStorage}ms`);
       
       connectSocket()?.catch?.(() => {});
 

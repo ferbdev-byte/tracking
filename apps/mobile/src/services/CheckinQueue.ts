@@ -15,9 +15,6 @@ export const insertCheckin = async (
 ) => {
   const db = await initDatabase();
 
-  try { await db.execAsync('ALTER TABLE checkins ADD COLUMN imageUri TEXT;'); } catch (e) { }
-  try { await db.execAsync('ALTER TABLE checkins ADD COLUMN type TEXT DEFAULT "REGULAR";'); } catch (e) { }
-
   await db.runAsync(
     'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type
