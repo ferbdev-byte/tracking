@@ -427,10 +427,11 @@ interface MapProps {
   checkins?: any[];
   isInitialLoading?: boolean;
   selectedEmployeeId?: string | null;
+  geofences?: any[];
 }
 
 // ─── Main Map Component ────────────────────────────────────────
-const Map = memo(function Map({ markers, checkins = [], isInitialLoading, selectedEmployeeId }: MapProps) {
+const Map = memo(function Map({ markers, checkins = [], isInitialLoading, selectedEmployeeId, geofences }: MapProps) {
   const center = getCompanyLocation();
   const [mapMode, setMapMode] = useState<MapMode>('satellite');
   const markerArray = Object.values(markers).filter(m => m.latitude != null && m.longitude != null && (Math.abs(m.latitude) >= 1e-6 || Math.abs(m.longitude) >= 1e-6));
@@ -442,7 +443,7 @@ const Map = memo(function Map({ markers, checkins = [], isInitialLoading, select
       <FitBoundsController markers={markers} isInitialLoading={isInitialLoading} />
       <FlyToController markers={markers} selectedId={selectedEmployeeId} />
       <MapOverlayControls markers={markers} mode={mapMode} onModeChange={setMapMode} markerCount={markerArray.length} />
-      <GeofenceLayer />
+      <GeofenceLayer initialGeofences={geofences} />
 
       {/* Company Marker */}
       <Marker position={center} icon={companyIcon}>

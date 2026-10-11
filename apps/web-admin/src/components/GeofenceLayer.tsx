@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useMap, FeatureGroup, Polygon, Tooltip } from 'react-leaflet';
+import { useMap, Polygon, Tooltip } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet-draw/dist/leaflet.draw.css';
 import 'leaflet-draw';
+import { authFetch } from '@/lib/auth';
 
-interface Geofence {
+export interface Geofence {
   id: string;
   name: string;
   polygon: any;
@@ -15,24 +16,29 @@ interface Geofence {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-export default function GeofenceLayer() {
+interface GeofenceLayerProps {
+  initialGeofences?: Geofence[];
+}
+
+export default function GeofenceLayer({ initialGeofences }: GeofenceLayerProps) {
   const map = useMap();
-  const [geofences, setGeofences] = useState<Geofence[]>([]);
+  const [geofences, setGeofences] = useState<Geofence[]>(initialGeofences || []);
   const [featureGroup] = useState(() => new L.FeatureGroup());
 
   useEffect(() => {
-    // Fetch geofences
-    fetch(`${API_URL}/api/v1/admin/geofences`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem('token')}`
-      }
-    })
-      .then(res => res.json())
+    if (initialGeofences && initialGeofences.length > 0) {
+      setGeofences(initialGeofences);
+      return;
+    }
+
+    // Fallback fetch only if initialGeofences was not provided
+    authFetch(`${API_URL}/api/v1/admin/geofences`)
+      .then(res => res.ok ? res.json() : [])
       .then(data => {
         if (Array.isArray(data)) setGeofences(data);
       })
       .catch(err => console.error('Failed to load geofences:', err));
-  }, []);
+  }, [initialGeofences]);
 
   useEffect(() => {
     map.addLayer(featureGroup);
@@ -64,15 +70,13 @@ export default function GeofenceLayer() {
 
       if (type === 'polygon') {
         const geojson = layer.toGeoJSON();
-        const coords = geojson.geometry.coordinates[0]; // array of [lng, lat]
         
-        // Save to backend
+        // Save to backend using authFetch with valid JWT token
         try {
-          const res = await fetch(`${API_URL}/api/v1/admin/geofences`, {
+          const res = await authFetch(`${API_URL}/api/v1/admin/geofences`, {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${localStorage.getItem('token')}`
+              'Content-Type': 'application/json'
             },
             body: JSON.stringify({
               name: `Vùng kiểm soát ${new Date().getTime().toString().slice(-4)}`,
@@ -80,8 +84,10 @@ export default function GeofenceLayer() {
               isActive: true
             })
           });
-          const newGeofence = await res.json();
-          setGeofences(prev => [...prev, newGeofence]);
+          if (res.ok) {
+            const newGeofence = await res.json();
+            setGeofences(prev => [...prev, newGeofence]);
+          }
         } catch (err) {
           console.error('Failed to save polygon', err);
         }

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { getToken } from '@/lib/auth';
 
 interface SocketContextType {
   socket: Socket | null;
@@ -17,30 +18,34 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
-    // We only want to connect if we have a token (assuming auth is stored in localStorage)
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    // Get correct token from admin_jwt_token storage
+    const token = getToken();
     
     // Fallback to API URL or localhost
     const socketUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
     
     const socketInstance = io(socketUrl, {
-      auth: {
-        token: token
-      },
-      // Avoid auto connect if no token to prevent errors
-      autoConnect: !!token
+      auth: token ? { token } : undefined,
+      transports: ['websocket', 'polling'],
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      autoConnect: !!token,
     });
 
     setSocket(socketInstance);
 
     socketInstance.on('connect', () => {
       setIsConnected(true);
-      console.log('Socket connected');
+      console.log('[SocketProvider] Socket connected via', socketInstance.io.engine.transport.name);
+    });
+
+    socketInstance.io.engine.on('upgrade', (transport) => {
+      console.log('[SocketProvider] Transport upgraded to', transport.name);
     });
 
     socketInstance.on('disconnect', () => {
       setIsConnected(false);
-      console.log('Socket disconnected');
+      console.log('[SocketProvider] Socket disconnected');
     });
 
     return () => {

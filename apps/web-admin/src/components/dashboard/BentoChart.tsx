@@ -9,7 +9,7 @@ interface BentoChartProps {
   checkins?: any[];
 }
 
-export function BentoChart({ data, checkins }: BentoChartProps) {
+export const BentoChart = React.memo(function BentoChart({ data, checkins }: BentoChartProps) {
   // Aggregate real checkins by Vietnam hour (UTC+7)
   const chartData = useMemo(() => {
     // If pre-formatted data is passed and non-empty, use it
@@ -141,5 +141,5 @@ export function BentoChart({ data, checkins }: BentoChartProps) {
       </div>
     </div>
   );
-}
+});
 

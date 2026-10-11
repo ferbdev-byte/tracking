@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail } from '../hooks/useRealtimeTracking';
-import { useState, useEffect, useMemo, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { Search, X, Users, MapPin, Filter } from 'lucide-react';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
@@ -105,7 +105,19 @@ export default function DashboardPage() {
   }, []);
 
   const isInitialLoading = loading && Object.keys(markers).length === 0;
-  const markerArray      = Object.values(markers);
+  const markerArray      = useMemo(() => Object.values(markers), [markers]);
+
+  const handleSelectEmployee = useCallback((id: string) => {
+    setSelectedEmployeeId(id);
+  }, []);
+
+  const handleCloseActivityFeed = useCallback(() => {
+    setIsActivityFeedOpen(false);
+  }, []);
+
+  const handleSelectCheckin = useCallback((id: string) => {
+    setSelectedCheckinId(id);
+  }, []);
 
   const deduplicatedActivities = useMemo(() => {
     if (!activities) return [];
@@ -343,7 +355,7 @@ export default function DashboardPage() {
                 employees={employees}
                 now={now}
                 selectedEmployeeId={selectedEmployeeId}
-                setSelectedEmployeeId={setSelectedEmployeeId}
+                setSelectedEmployeeId={handleSelectEmployee}
                 isInitialLoading={isInitialLoading}
               />
             ) : (
@@ -352,7 +364,7 @@ export default function DashboardPage() {
                 checkins={checkins}
                 geofences={geofences}
                 selectedEmployeeId={selectedEmployeeId}
-                setSelectedEmployeeId={setSelectedEmployeeId}
+                setSelectedEmployeeId={handleSelectEmployee}
                 searchQuery={searchQuery}
                 selectedPointFilter={selectedPointFilter}
                 selectedStatusFilter={selectedStatusFilter}
@@ -366,6 +378,7 @@ export default function DashboardPage() {
           <MapComponent
             markers={markers}
             checkins={checkins}
+            geofences={geofences}
             isInitialLoading={isInitialLoading}
             selectedEmployeeId={selectedEmployee?.id}
           />
@@ -375,13 +388,13 @@ export default function DashboardPage() {
         <div className="order-5 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.4s' }}>
           <div className="flex-1 min-h-0 relative feed-container-bento">
             <ActivityFeed
-              isOpen={true}
-              onClose={() => {}}
+              isOpen={isActivityFeedOpen}
+              onClose={handleCloseActivityFeed}
               activities={deduplicatedActivities}
-              onSelectCheckin={setSelectedCheckinId}
+              onSelectCheckin={handleSelectCheckin}
               employees={employees}
               geofences={geofences}
-              onSelectEmployee={setSelectedEmployeeId}
+              onSelectEmployee={handleSelectEmployee}
             />
           </div>
         </div>
