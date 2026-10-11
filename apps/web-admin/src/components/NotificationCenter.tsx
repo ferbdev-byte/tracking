@@ -168,6 +168,7 @@ export default function NotificationCenter() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isFetchingRef = useRef(false);
+  const cachedGeofencesRef = useRef<Geofence[] | null>(null);
 
   // Storage key theo tài khoản đăng nhập
   const storageKey = useMemo(() => {
@@ -222,12 +223,13 @@ export default function NotificationCenter() {
       const curUser = userInfo || getUserInfo();
       const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
 
-      // Fetch song song 4 nguồn API có sẵn
+      // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
+      const needFetchGeofences = !cachedGeofencesRef.current;
       const [leavesRes, reportsRes, dashboardRes, geofencesRes] = await Promise.all([
         canManageLeaves ? authFetch(`${API_URL}/api/v1/leaves`).catch(() => null) : Promise.resolve(null),
         authFetch(`${API_URL}/api/v1/reports?date=${todayStr}`).catch(() => null),
         authFetch(`${API_URL}/api/v1/admin/dashboard`).catch(() => null),
-        authFetch(`${API_URL}/api/v1/admin/geofences`).catch(() => null),
+        needFetchGeofences ? authFetch(`${API_URL}/api/v1/admin/geofences`).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
@@ -288,10 +290,13 @@ export default function NotificationCenter() {
       }
 
       // C. Phân tích trạng thái từ Dashboard & Geofence
-      let geofenceList: Geofence[] = [];
+      let geofenceList: Geofence[] = cachedGeofencesRef.current || [];
       if (geofencesRes && geofencesRes.ok) {
         const gfData = await geofencesRes.json();
-        if (Array.isArray(gfData)) geofenceList = gfData;
+        if (Array.isArray(gfData)) {
+          geofenceList = gfData;
+          cachedGeofencesRef.current = gfData;
+        }
       }
 
       if (dashboardRes && dashboardRes.ok) {
@@ -412,13 +417,13 @@ export default function NotificationCenter() {
     }
   }, [userInfo]);
 
-  // Initial fetch & Periodic 30s background poll
+  // Initial fetch & Periodic 60s background poll
   useEffect(() => {
     fetchOperationalNotifications(false);
 
     const interval = setInterval(() => {
       fetchOperationalNotifications(true);
-    }, 30000);
+    }, 60000);
 
     return () => clearInterval(interval);
   }, [fetchOperationalNotifications]);

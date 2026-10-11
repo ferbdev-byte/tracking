@@ -29,7 +29,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
    CẤU HÌNH HẰNG SỐ NGHIỆP VỤ (RÕ RÀNG & DỄ BẢO TRÌ)
    ──────────────────────────────────────────────────────── */
 export const HEARTBEAT_STALE_MINUTES = 15;        // Quá N phút mất GPS/heartbeat tính là mất tín hiệu
-export const SILENT_REFRESH_INTERVAL_MS = 30_000;  // Tự động làm mới im lặng mỗi 30 giây
+export const SILENT_REFRESH_INTERVAL_MS = 60_000;  // Tự động làm mới im lặng mỗi 60 giây (giảm tải polling HTTP)
 export const SHIFT_START_LIMIT_MINUTES = 8 * 60 + 15; // 08:15 sáng (495 phút)
 export const SHIFT_END_LIMIT_MINUTES = 17 * 60 + 30;  // 17:30 chiều (1050 phút)
 

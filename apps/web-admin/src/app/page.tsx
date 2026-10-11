@@ -378,6 +378,7 @@ export default function DashboardPage() {
           <MapComponent
             markers={markers}
             checkins={checkins}
+            geofences={geofences}
             isInitialLoading={isInitialLoading}
             selectedEmployeeId={selectedEmployee?.id}
           />
