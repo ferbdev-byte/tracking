@@ -38,6 +38,12 @@ import {
 } from '../components/dashboard/DashboardUI';
 import { KpiStrip } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
+import {
+  getUnifiedEmployeeStatus,
+  isEmployeeNeedsAttention,
+  matchesUnifiedFilter,
+} from '../lib/trackingStatusUtils';
+
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
 import { BentoChart } from '../components/dashboard/BentoChart';
 import { LocationGroupList } from '../components/dashboard/LocationGroupList';
@@ -147,19 +153,16 @@ export default function DashboardPage() {
       if (selectedDepartment !== 'ALL' && m.department !== selectedDepartment) return false;
       if (selectedTeam !== 'ALL'       && m.team !== selectedTeam)             return false;
       if (selectedTrackingFilter !== 'ALL') {
-        if (selectedTrackingFilter === 'LIVE'    && m.trackingStatus !== 'LIVE')    return false;
-        if (selectedTrackingFilter === 'RECENT'  && m.trackingStatus !== 'RECENT')  return false;
-        if (selectedTrackingFilter === 'STALE'   && m.trackingStatus !== 'STALE' && !m.isLocationStale) return false;
-        if (selectedTrackingFilter === 'OFFLINE' && m.trackingStatus !== 'OFFLINE') return false;
-        if (selectedTrackingFilter === 'CHECKED_IN' && m.status !== 'WORKING') return false;
+        const emp = employees.find(e => e.id === m.userId);
+        if (!matchesUnifiedFilter(emp || m, selectedTrackingFilter, now)) return false;
       }
       if (selectedStatusFilter !== 'ALL') {
         if (selectedStatusFilter === 'WORKING' && m.status !== 'WORKING') return false;
         if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;
         if (selectedStatusFilter === 'OFFLINE' && m.trackingStatus !== 'OFFLINE') return false;
         if (selectedStatusFilter === 'ATTENTION') {
-          const isAttn = m.isLocationStale || (m.status === 'WORKING' && (now - new Date(m.deviceTime).getTime()) > ATTENTION_MS);
-          if (!isAttn) return false;
+          const emp = employees.find(e => e.id === m.userId);
+          if (!isEmployeeNeedsAttention(emp || m, now)) return false;
         }
       }
       if (selectedPointFilter !== 'ALL') {
@@ -176,19 +179,32 @@ export default function DashboardPage() {
   );
 
   const { attentionMarkers, normalMarkers } = useMemo(() => {
-    const attention = filteredMarkers.filter(m =>
-      m.isLocationStale || (m.status === 'WORKING' && (now - new Date(m.deviceTime).getTime()) > ATTENTION_MS)
-    );
+    const attention = filteredMarkers.filter(m => {
+      const emp = employees.find(e => e.id === m.userId);
+      return isEmployeeNeedsAttention(emp || m, now);
+    });
     const normal = filteredMarkers.filter(m => !attention.includes(m));
     return { attentionMarkers: attention, normalMarkers: normal };
-  }, [filteredMarkers, now]);
+  }, [filteredMarkers, employees, now]);
 
-  const countCheckedIn = dashboardStats?.checkedIn ?? dashboardStats?.working ?? 0;
-  const countLive      = dashboardStats?.liveCount  ?? 0;
-  const countStale     = dashboardStats?.staleCount ?? dashboardStats?.idle ?? 0;
-  const countOffline   = dashboardStats?.offline    ?? 0;
+  // Thống nhất 100% định nghĩa trạng thái giữa các ô số liệu và danh sách nhân viên
+  const { countCheckedIn, countLive, countStale, countOffline } = useMemo(() => {
+    let checkedIn = 0;
+    let live = 0;
+    let stale = 0;
+    let offline = 0;
+    for (const emp of employees) {
+      const s = getUnifiedEmployeeStatus(emp, now);
+      if (s.isWorking) checkedIn++;
+      if (s.category === 'LIVE') live++;
+      else if (s.category === 'STALE') stale++;
+      else offline++;
+    }
+    return { countCheckedIn: checkedIn, countLive: live, countStale: stale, countOffline: offline };
+  }, [employees, now]);
 
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL' || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL';
+
 
   // Scroll to map on mobile when an employee is selected
   useEffect(() => {
@@ -360,8 +376,9 @@ export default function DashboardPage() {
 
         {/* Chart (Right Bottom) */}
         <div className="order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
-          <BentoChart data={[]} />
+          <BentoChart checkins={checkins} />
         </div>
+
 
       </div>
 

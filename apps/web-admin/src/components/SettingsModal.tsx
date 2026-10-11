@@ -1,55 +1,125 @@
 'use client';
 
-import { X, Globe, Map, Shield, Server, Bell, Save, Trash2, LogOut, Activity } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { X, Globe, Map, Shield, Server, Bell, Save, Trash2, LogOut, Activity, Database, CheckCircle, AlertCircle, Clock, RefreshCw } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/lib/auth';
 import { useSocket } from '@/components/providers/SocketProvider';
+import { BRANDING } from '@/config/branding';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-export default function SettingsModal({ open, onClose }: { open: boolean, onClose: () => void }) {
+interface SystemHealthData {
+  status: 'healthy' | 'degraded' | string;
+  serverTime: string;
+  uptimeSeconds: number;
+  nodeVersion: string;
+  platform: string;
+  cpu: {
+    cores: number;
+    model: string;
+    loadAvg: number[];
+    usagePercent: number;
+  };
+  memory: {
+    heapUsedMB: number;
+    heapTotalMB: number;
+    rssMB: number;
+    systemTotalMB: number;
+    systemFreeMB: number;
+    systemUsagePercent: number;
+  };
+  database: {
+    status: string;
+    latencyMs: number;
+  };
+  version: {
+    commit: string;
+    serviceId: string | null;
+    instanceId: string | null;
+  };
+  cron: {
+    lastAutoCheckout: {
+      timestamp: string;
+      updatedCount: number;
+      status: string;
+      error?: string;
+    } | null;
+    scheduledTime: string;
+  };
+  rateLimit: {
+    windowMinutes: number;
+    maxRequests: number;
+  };
+  cache: {
+    provider: string;
+    redisConnected: boolean;
+  };
+}
+
+export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [activeTab, setActiveTab] = useState('general');
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<Record<string, any>>({
-    'company.name': 'FieldPulse Inc.',
-    'system.timezone': 'Asia/Ho_Chi_Minh',
+    'company.name': BRANDING.name,
+    'system.timezone': BRANDING.defaultTimezone,
     'maps.geofenceAlerts': true,
-    'maps.provider': 'CartoDB Dark Matter',
-    'notifications.push': true,
-    'notifications.email': false,
-    'security.require2FA': false,
-    'system.apiLimit': true
+    'maps.provider': 'ArcGIS Hybrid & OSM',
   });
   const [isSaving, setIsSaving] = useState(false);
-  const [cpuUsage, setCpuUsage] = useState(12);
-  const [ramUsage, setRamUsage] = useState(45);
-  
+  const [healthData, setHealthData] = useState<SystemHealthData | null>(null);
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
+
   const { socket } = useSocket();
+
+  // Load real server health
+  const fetchHealthMetrics = useCallback(async () => {
+    try {
+      setHealthLoading(true);
+      setHealthError(null);
+      const res = await authFetch(`${API_URL}/api/v1/admin/system/health`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      setHealthData(data);
+    } catch (err: any) {
+      console.error('Failed to load system health:', err);
+      setHealthError('Không thể lấy chỉ số máy chủ (yêu cầu quyền quản trị).');
+    } finally {
+      setHealthLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     setMounted(true);
     if (open) {
-      // Fetch settings from server
-      authFetch(`${API_URL}/api/v1/admin/settings`).then(async res => {
-        if (!res.ok) {
-          const text = await res.text();
-          throw new Error(`API error ${res.status}: ${text.slice(0, 100)}`);
-        }
-        return res.json();
-      }).then(data => {
-        if (data && Object.keys(data).length > 0) {
-          setSettings(prev => ({ ...prev, ...data }));
-        }
-      }).catch(err => console.error('Failed to load settings', err));
+      // Fetch persisted settings from server
+      authFetch(`${API_URL}/api/v1/admin/settings`)
+        .then(async (res) => {
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error(`API error ${res.status}: ${text.slice(0, 100)}`);
+          }
+          return res.json();
+        })
+        .then((data) => {
+          if (data && Object.keys(data).length > 0) {
+            setSettings((prev) => ({ ...prev, ...data }));
+          }
+        })
+        .catch((err) => console.error('Failed to load settings', err));
+
+      fetchHealthMetrics();
     }
-  }, [open]);
+  }, [open, fetchHealthMetrics]);
 
   useEffect(() => {
     if (!socket || !open) return;
-    
+
     const handleSettingsUpdated = (updates: any) => {
-      setSettings(prev => ({ ...prev, ...updates }));
+      setSettings((prev) => ({ ...prev, ...updates }));
     };
 
     socket.on('settings:updated', handleSettingsUpdated);
@@ -58,20 +128,18 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
     };
   }, [socket, open]);
 
-  // Simulate server health metrics
+  // Periodic poll for real server health when tab is active
   useEffect(() => {
     if (activeTab !== 'system' || !open) return;
-    const interval = setInterval(() => {
-      setCpuUsage(prev => Math.max(5, Math.min(95, prev + (Math.random() * 10 - 5))));
-      setRamUsage(prev => Math.max(20, Math.min(90, prev + (Math.random() * 4 - 2))));
-    }, 2000);
+    fetchHealthMetrics();
+    const interval = setInterval(fetchHealthMetrics, 10000);
     return () => clearInterval(interval);
-  }, [activeTab, open]);
+  }, [activeTab, open, fetchHealthMetrics]);
 
   if (!open || !mounted) return null;
 
   const handleChange = (key: string, value: any) => {
-    setSettings(prev => ({ ...prev, [key]: value }));
+    setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
   const handleSave = async () => {
@@ -79,7 +147,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
       setIsSaving(true);
       await authFetch(`${API_URL}/api/v1/admin/settings`, {
         method: 'PUT',
-        body: JSON.stringify(settings)
+        body: JSON.stringify(settings),
       });
       onClose();
     } catch (err) {
@@ -90,27 +158,25 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
     }
   };
 
-  const handleForceLogout = () => {
-    if (confirm('Bạn có chắc chắn muốn đăng xuất TẤT CẢ thiết bị (trừ bạn)?')) {
-      alert('Đã gửi lệnh Force Logout đến tất cả các session khác.');
-    }
-  };
-
-  const handleClearCache = () => {
-    alert('Đã dọn dẹp bộ nhớ đệm hệ thống (Redis Cache cleared).');
+  const formatUptime = (seconds: number) => {
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    if (days > 0) return `${days}d ${hours}h ${mins}m`;
+    if (hours > 0) return `${hours}h ${mins}m`;
+    return `${mins}m ${seconds % 60}s`;
   };
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex justify-center items-center p-4 sm:p-6 overflow-hidden">
       {/* Backdrop */}
-      <div 
+      <div
         className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-fp-fade-in"
         onClick={onClose}
       />
-      
+
       {/* Modal Content */}
       <div className="relative w-full max-w-4xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden animate-fp-zoom-in shrink-0">
-        
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
           <div className="flex items-center gap-3">
@@ -119,10 +185,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
             </div>
             <div>
               <h2 className="text-lg font-bold text-[var(--fp-text-primary)] leading-tight">Cài đặt hệ thống</h2>
-              <p className="text-sm text-[var(--fp-text-muted)] mt-0.5">Cấu hình toàn cục cho hệ thống Tracking (Real-time)</p>
+              <p className="text-sm text-[var(--fp-text-muted)] mt-0.5">Cấu hình toàn cục & thông số máy chủ thật</p>
             </div>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-colors"
           >
@@ -132,57 +198,78 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
 
         {/* Body */}
         <div className="flex flex-col sm:flex-row flex-1 overflow-hidden">
-          {/* Sidebar */}
+          {/* Sidebar Tabs */}
           <div className="w-full sm:w-64 shrink-0 border-b sm:border-b-0 sm:border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex sm:flex-col overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <div className="flex sm:flex-col gap-2 p-4 w-max sm:w-auto">
               {[
                 { id: 'general', label: 'Cơ bản', icon: <Globe size={16} /> },
                 { id: 'maps', label: 'Bản đồ & Geofence', icon: <Map size={16} /> },
                 { id: 'notifications', label: 'Thông báo', icon: <Bell size={16} /> },
-                { id: 'security', label: 'Bảo mật & Quyền', icon: <Shield size={16} /> },
+                { id: 'security', label: 'Bảo mật & Phiên', icon: <Shield size={16} /> },
                 { id: 'system', label: 'Máy chủ', icon: <Server size={16} /> },
-              ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
-                  activeTab === tab.id
-                    ? 'bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20 shadow-sm'
-                    : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] border border-transparent'
-                }`}
-              >
-                {tab.icon}
-                {tab.label}
-              </button>
-            ))}
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
+                    activeTab === tab.id
+                      ? 'bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20 shadow-sm'
+                      : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] border border-transparent'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {/* Main Content Area */}
           <div className="flex-1 p-6 overflow-y-auto bg-[var(--fp-bg-base)]">
-            
+            {/* TAB: GENERAL */}
             {activeTab === 'general' && (
               <div className="space-y-6 animate-fp-fade-up">
-                <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Cấu hình Cơ bản</h3>
+                <div>
+                  <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Cấu hình Cơ bản</h3>
+                  <p className="text-xs text-[var(--fp-text-muted)] mt-1">Thông tin nhận diện và múi giờ nghiệp vụ.</p>
+                </div>
                 <div className="space-y-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-sm font-medium text-[var(--fp-text-secondary)]">Tên Công Ty / Tổ Chức</label>
-                    <input type="text" value={settings['company.name']} onChange={e => handleChange('company.name', e.target.value)} className="bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-xl px-4 py-2.5 text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] transition-colors" />
+                    <input
+                      type="text"
+                      value={settings['company.name'] || BRANDING.name}
+                      onChange={(e) => handleChange('company.name', e.target.value)}
+                      className="bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-xl px-4 py-2.5 text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
+                    />
                   </div>
+
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-sm font-medium text-[var(--fp-text-secondary)]">Múi giờ hệ thống</label>
-                    <select value={settings['system.timezone']} onChange={e => handleChange('system.timezone', e.target.value)} className="bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-xl px-4 py-2.5 text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] transition-colors">
-                      <option value="Asia/Ho_Chi_Minh">Asia/Ho_Chi_Minh (UTC+7)</option>
-                      <option value="UTC">UTC (UTC+0)</option>
-                    </select>
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-medium text-[var(--fp-text-secondary)]">Múi giờ hệ thống</label>
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] font-semibold">Cố định nghiệp vụ</span>
+                    </div>
+                    <input
+                      type="text"
+                      readOnly
+                      value={BRANDING.timezoneLabel}
+                      className="bg-[var(--fp-bg-panel)]/50 border border-[var(--fp-border)] rounded-xl px-4 py-2.5 text-[var(--fp-text-muted)] cursor-not-allowed text-sm"
+                    />
+                    <p className="text-xs text-[var(--fp-text-muted)] mt-0.5">
+                      Toàn bộ quy tắc ca làm việc (08:00 - 11:30, 13:00 - 17:30, ngưỡng trễ 08:15) được tính cố định theo giờ Việt Nam.
+                    </p>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB: MAPS */}
             {activeTab === 'maps' && (
               <div className="space-y-6 animate-fp-fade-up">
-                <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Bản đồ & Geofence</h3>
+                <div>
+                  <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Bản đồ & Geofence</h3>
+                  <p className="text-xs text-[var(--fp-text-muted)] mt-1">Cấu hình định vị và lớp phủ bản đồ hiện trường.</p>
+                </div>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
                     <div>
@@ -190,178 +277,291 @@ export default function SettingsModal({ open, onClose }: { open: boolean, onClos
                       <p className="text-xs text-[var(--fp-text-muted)] mt-1">Hệ thống sẽ gửi push notification khi nhân viên ra khỏi vùng vẽ.</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked={settings['maps.geofenceAlerts']} onChange={e => handleChange('maps.geofenceAlerts', e.target.checked)} className="sr-only peer" />
+                      <input
+                        type="checkbox"
+                        checked={settings['maps.geofenceAlerts']}
+                        onChange={(e) => handleChange('maps.geofenceAlerts', e.target.checked)}
+                        className="sr-only peer"
+                      />
                       <div className="w-11 h-6 bg-[var(--fp-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--fp-accent)]"></div>
                     </label>
                   </div>
 
                   <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
                     <div>
-                      <h4 className="font-medium text-[var(--fp-text-primary)]">Provider Bản đồ</h4>
-                      <p className="text-xs text-[var(--fp-text-muted)] mt-1">Chọn nguồn tải bản đồ cho Dashboard.</p>
+                      <h4 className="font-medium text-[var(--fp-text-primary)]">Provider Bản đồ tích hợp</h4>
+                      <p className="text-xs text-[var(--fp-text-muted)] mt-1">Bản đồ đang sử dụng lớp ArcGIS World Imagery kết hợp OpenStreetMap.</p>
                     </div>
-                    <select value={settings['maps.provider']} onChange={e => handleChange('maps.provider', e.target.value)} className="bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--fp-text-primary)]">
-                      <option value="CartoDB Dark Matter">CartoDB Dark Matter (Mặc định)</option>
-                      <option value="OpenStreetMap Standard">OpenStreetMap Standard</option>
-                      <option value="Google Maps Hybrid">Google Maps Hybrid</option>
-                    </select>
+                    <span className="text-xs px-3 py-1.5 rounded-lg bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[var(--fp-text-secondary)] font-medium">
+                      ArcGIS / OSM (Mặc định)
+                    </span>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB: NOTIFICATIONS */}
             {activeTab === 'notifications' && (
               <div className="space-y-6 animate-fp-fade-up">
-                <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Quản lý Thông báo</h3>
+                <div>
+                  <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Quản lý Thông báo</h3>
+                  <p className="text-xs text-[var(--fp-text-muted)] mt-1">Các kênh truyền thông báo tới quản trị và nhân viên.</p>
+                </div>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/30 transition-colors">
+                  {/* Push notification */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
                     <div className="flex gap-4 items-center">
                       <div className="w-10 h-10 rounded-full bg-blue-500/10 text-blue-500 flex items-center justify-center">
                         <Bell size={20} />
                       </div>
                       <div>
-                        <h4 className="font-medium text-[var(--fp-text-primary)]">Push Notifications (Mobile)</h4>
-                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Gửi thông báo trực tiếp đến điện thoại nhân viên.</p>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-[var(--fp-text-primary)]">Push Notifications (Expo Mobile)</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 font-semibold">
+                            Tự động
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Gửi thông báo tới thiết bị đã cài đặt ứng dụng di động FieldPulse.</p>
                       </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked={settings['notifications.push']} onChange={e => handleChange('notifications.push', e.target.checked)} className="sr-only peer" />
-                      <div className="w-11 h-6 bg-[var(--fp-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--fp-accent)]"></div>
-                    </label>
+                    <span className="text-xs text-[var(--fp-text-muted)] font-medium">Theo quyền thiết bị</span>
                   </div>
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/30 transition-colors">
+
+                  {/* Email report: Disabled with Coming Soon */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]/60 opacity-80">
                     <div className="flex gap-4 items-center">
                       <div className="w-10 h-10 rounded-full bg-orange-500/10 text-orange-500 flex items-center justify-center">
                         <Globe size={20} />
                       </div>
                       <div>
-                        <h4 className="font-medium text-[var(--fp-text-primary)]">Email Báo Cáo Tuần</h4>
-                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Tự động gửi email báo cáo tổng kết mỗi sáng thứ 2.</p>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-[var(--fp-text-secondary)]">Email Báo Cáo Tuần</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-semibold">
+                            Sắp ra mắt
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Tự động tổng hợp và gửi báo cáo chấm công tuần qua SMTP/SendGrid.</p>
                       </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked={settings['notifications.email']} onChange={e => handleChange('notifications.email', e.target.checked)} className="sr-only peer" />
-                      <div className="w-11 h-6 bg-[var(--fp-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--fp-accent)]"></div>
+                    <label className="relative inline-flex items-center cursor-not-allowed">
+                      <input type="checkbox" checked={false} disabled className="sr-only peer" />
+                      <div className="w-11 h-6 bg-[var(--fp-border)] opacity-40 rounded-full"></div>
                     </label>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB: SECURITY */}
             {activeTab === 'security' && (
               <div className="space-y-6 animate-fp-fade-up">
-                <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Bảo mật & Quyền</h3>
+                <div>
+                  <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Bảo mật & Phiên làm việc</h3>
+                  <p className="text-xs text-[var(--fp-text-muted)] mt-1">Cơ chế xác thực tài khoản và quản lý phiên đăng nhập.</p>
+                </div>
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
+                  {/* 2FA: Disabled with Coming Soon */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]/60 opacity-85">
                     <div className="flex gap-4 items-center">
-                      <div className="w-10 h-10 rounded-full bg-green-500/10 text-green-500 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-slate-500/10 text-slate-400 flex items-center justify-center">
                         <Shield size={20} />
                       </div>
                       <div>
-                        <h4 className="font-medium text-[var(--fp-text-primary)]">Bắt buộc Xác thực 2 Lớp (2FA)</h4>
-                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Toàn bộ Admin và Quản lý bắt buộc phải có 2FA khi đăng nhập.</p>
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium text-[var(--fp-text-secondary)]">Bắt buộc Xác thực 2 Lớp (2FA)</h4>
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-semibold">
+                            Sắp ra mắt
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">
+                          Xác thực qua ứng dụng Authenticator (TOTP). Tính năng đang phát triển và chưa kích hoạt để tránh khóa nhầm tài khoản.
+                        </p>
                       </div>
                     </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked={settings['security.require2FA']} onChange={e => handleChange('security.require2FA', e.target.checked)} className="sr-only peer" />
-                      <div className="w-11 h-6 bg-[var(--fp-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--fp-accent)]"></div>
+                    <label className="relative inline-flex items-center cursor-not-allowed">
+                      <input type="checkbox" checked={false} disabled className="sr-only peer" />
+                      <div className="w-11 h-6 bg-[var(--fp-border)] opacity-40 rounded-full"></div>
                     </label>
                   </div>
 
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-red-500/30 bg-red-500/5">
+                  {/* Force Logout: Disabled with explanation */}
+                  <div className="flex items-center justify-between p-4 rounded-xl border border-amber-500/20 bg-amber-500/5">
                     <div>
-                      <h4 className="font-medium text-red-500">Đăng xuất hàng loạt</h4>
-                      <p className="text-xs text-red-500/70 mt-1">Buộc tất cả người dùng (trừ bạn) phải đăng xuất và đăng nhập lại ngay lập tức.</p>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium text-amber-400">Đăng xuất hàng loạt (Force Logout All)</h4>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20 font-semibold">
+                          Sắp ra mắt
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--fp-text-muted)] mt-1">
+                        Hệ thống hiện dùng JWT không trạng thái (stateless). Tính năng thu hồi phiên tức thời sẽ khả dụng khi bổ sung bảng Session / Token Blacklist.
+                      </p>
                     </div>
-                    <button onClick={handleForceLogout} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-500 border border-red-500/30 hover:bg-red-500 hover:text-white rounded-lg text-sm font-bold transition-colors">
-                      <LogOut size={16} />
-                      Force Logout All
+                    <button
+                      disabled
+                      className="flex items-center gap-2 px-3 py-1.5 bg-gray-500/10 text-[var(--fp-text-muted)] border border-[var(--fp-border)] rounded-lg text-xs font-semibold cursor-not-allowed"
+                    >
+                      <LogOut size={14} />
+                      Vô hiệu hóa
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
+            {/* TAB: SYSTEM / SERVER */}
             {activeTab === 'system' && (
               <div className="space-y-6 animate-fp-fade-up">
-                <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Giám sát Máy chủ (Real-time)</h3>
-                
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-[var(--fp-text-secondary)]">CPU Usage</span>
-                      <Activity size={16} className="text-[var(--fp-accent)] ekg-monitor" />
-                    </div>
-                    <div className="flex items-end gap-2">
-                      <span className="text-3xl font-extrabold text-[var(--fp-text-primary)]">{cpuUsage.toFixed(1)}</span>
-                      <span className="text-sm text-[var(--fp-text-muted)] mb-1">%</span>
-                    </div>
-                    <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
-                      <div className="bg-[var(--fp-accent)] h-full transition-all duration-1000 ease-in-out" style={{ width: `${cpuUsage}%` }} />
-                    </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Giám sát Máy chủ (Đo thật từ API)</h3>
+                    <p className="text-xs text-[var(--fp-text-muted)] mt-1">Thông số thực tế từ Node.js process và cơ sở dữ liệu.</p>
                   </div>
-                  
-                  <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-[var(--fp-text-secondary)]">RAM Usage</span>
-                      <Server size={16} className="text-[var(--fp-accent)]" />
-                    </div>
-                    <div className="flex items-end gap-2">
-                      <span className="text-3xl font-extrabold text-[var(--fp-text-primary)]">{ramUsage.toFixed(1)}</span>
-                      <span className="text-sm text-[var(--fp-text-muted)] mb-1">%</span>
-                    </div>
-                    <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
-                      <div className="bg-[var(--fp-accent)] h-full transition-all duration-1000 ease-in-out" style={{ width: `${ramUsage}%` }} />
-                    </div>
-                  </div>
+                  <button
+                    onClick={fetchHealthMetrics}
+                    disabled={healthLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--fp-border)] text-xs text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw size={13} className={healthLoading ? 'animate-spin' : ''} />
+                    Làm mới
+                  </button>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
-                    <div>
-                      <h4 className="font-medium text-[var(--fp-text-primary)]">Giới hạn API (Rate Limit)</h4>
-                      <p className="text-xs text-[var(--fp-text-muted)] mt-1">Chặn các IP gọi API quá nhanh để chống DDoS.</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked={settings['system.apiLimit']} onChange={e => handleChange('system.apiLimit', e.target.checked)} className="sr-only peer" />
-                      <div className="w-11 h-6 bg-[var(--fp-border)] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--fp-accent)]"></div>
-                    </label>
+                {healthError ? (
+                  <div className="p-4 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 text-sm flex items-center gap-3">
+                    <AlertCircle size={18} />
+                    <span>{healthError}</span>
                   </div>
-                  
-                  <div className="flex items-center justify-between p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-yellow-500/30 transition-colors">
-                    <div className="flex gap-4 items-center">
-                      <div className="w-10 h-10 rounded-full bg-yellow-500/10 text-yellow-500 flex items-center justify-center">
-                        <Trash2 size={20} />
+                ) : !healthData ? (
+                  <div className="p-8 text-center text-[var(--fp-text-muted)] text-sm">Đang tải thông số máy chủ...</div>
+                ) : (
+                  <>
+                    {/* Primary Grid Metrics */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {/* CPU Usage */}
+                      <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-[var(--fp-text-secondary)]">CPU Load ({healthData.cpu.cores} Cores)</span>
+                          <Activity size={16} className="text-[var(--fp-accent)]" />
+                        </div>
+                        <div className="flex items-end gap-1.5">
+                          <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
+                            {healthData.cpu.usagePercent}
+                          </span>
+                          <span className="text-xs text-[var(--fp-text-muted)] mb-1">% (Load 1m: {healthData.cpu.loadAvg[0] ?? 0})</span>
+                        </div>
+                        <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
+                          <div
+                            className="bg-[var(--fp-accent)] h-full transition-all duration-700"
+                            style={{ width: `${Math.min(100, Math.max(3, healthData.cpu.usagePercent))}%` }}
+                          />
+                        </div>
                       </div>
-                      <div>
-                        <h4 className="font-medium text-[var(--fp-text-primary)]">Dọn dẹp Bộ nhớ đệm (Cache)</h4>
-                        <p className="text-xs text-[var(--fp-text-muted)] mt-1">Xóa Redis Cache và làm mới các cấu hình đã lưu.</p>
+
+                      {/* RAM Usage */}
+                      <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-[var(--fp-text-secondary)]">RAM Heap / System</span>
+                          <Server size={16} className="text-emerald-500" />
+                        </div>
+                        <div className="flex items-end gap-1.5">
+                          <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
+                            {healthData.memory.heapUsedMB}
+                          </span>
+                          <span className="text-xs text-[var(--fp-text-muted)] mb-1">
+                            MB / {healthData.memory.heapTotalMB} MB (Hệ thống {healthData.memory.systemUsagePercent}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
+                          <div
+                            className="bg-emerald-500 h-full transition-all duration-700"
+                            style={{ width: `${Math.min(100, Math.max(5, healthData.memory.systemUsagePercent))}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Database Latency */}
+                      <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-medium text-[var(--fp-text-secondary)]">Độ trễ Database</span>
+                          <Database size={16} className={healthData.database.status === 'healthy' ? 'text-blue-500' : 'text-red-500'} />
+                        </div>
+                        <div className="flex items-end gap-1.5">
+                          <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
+                            {healthData.database.latencyMs >= 0 ? healthData.database.latencyMs : '--'}
+                          </span>
+                          <span className="text-xs text-[var(--fp-text-muted)] mb-1">ms (SELECT 1 query)</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                          <CheckCircle size={12} />
+                          <span>PostgreSQL Kết nối tốt</span>
+                        </div>
                       </div>
                     </div>
-                    <button onClick={handleClearCache} className="px-4 py-2 border border-[var(--fp-border)] hover:bg-yellow-500/10 hover:text-yellow-500 hover:border-yellow-500/30 text-sm font-medium rounded-lg transition-colors">
-                      Clear Cache
-                    </button>
-                  </div>
-                </div>
+
+                    {/* Operational Details Card */}
+                    <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] space-y-3">
+                      <h4 className="text-xs font-semibold text-[var(--fp-text-secondary)] uppercase tracking-wider">Thông tin Tiến trình & Lịch trình</h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Thời gian hoạt động (Uptime)</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{formatUptime(healthData.uptimeSeconds)}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Node.js Runtime</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData.nodeVersion} ({healthData.platform})</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Cron Tự động Checkout (17:30)</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">
+                            {healthData.cron.lastAutoCheckout
+                              ? `${new Date(healthData.cron.lastAutoCheckout.timestamp).toLocaleTimeString('vi-VN')} (${healthData.cron.lastAutoCheckout.updatedCount} ca)`
+                              : 'Chưa kích hoạt trong phiên này'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Bộ nhớ đệm (Cache)</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData.cache.provider}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Phiên bản / Commit Git</span>
+                          <span className="font-mono text-[var(--fp-text-primary)]">{healthData.version.commit.slice(0, 10)}</span>
+                        </div>
+                        <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
+                          <span className="text-[var(--fp-text-muted)]">Giới hạn Rate Limit</span>
+                          <span className="font-medium text-emerald-400">
+                            {healthData.rateLimit.maxRequests} req / {healthData.rateLimit.windowMinutes}m
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
-
           </div>
         </div>
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-end gap-3">
-          <button onClick={onClose} className="px-5 py-2.5 rounded-xl font-medium text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] transition-colors">
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-xl font-medium text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] transition-colors text-sm"
+          >
             Đóng
           </button>
-          <button onClick={handleSave} disabled={isSaving} className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium text-white bg-[var(--fp-accent)] hover:opacity-90 transition-opacity shadow-[0_0_15px_var(--fp-accent-glow)] disabled:opacity-50">
+          <button
+            onClick={handleSave}
+            disabled={isSaving}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium text-white bg-[var(--fp-accent)] hover:opacity-90 transition-opacity shadow-[0_0_15px_var(--fp-accent-glow)] disabled:opacity-50 text-sm"
+          >
             <Save size={16} />
             {isSaving ? 'Đang lưu...' : 'Lưu thay đổi'}
           </button>
         </div>
-
       </div>
     </div>,
     document.body
   );
 }
+

@@ -3,13 +3,16 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { getUserInfo } from '../lib/auth';
+import { getUserInfo, authFetch } from '../lib/auth';
 import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2 } from 'lucide-react';
+import { BRANDING } from '@/config/branding';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
-  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
@@ -19,9 +22,29 @@ const navItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
+  const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
 
   useEffect(() => {
     setUserInfo(getUserInfo());
+
+    // Fetch pending leaves count
+    const fetchPendingLeaves = async () => {
+      try {
+        const res = await authFetch(`${API_URL}/api/v1/leaves`);
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : data.data || [];
+          const count = list.filter((l: any) => l.status === 'PENDING').length;
+          setPendingLeaveCount(count);
+        }
+      } catch {
+        // Ignore background network error
+      }
+    };
+
+    fetchPendingLeaves();
+    const interval = setInterval(fetchPendingLeaves, 60000);
+    return () => clearInterval(interval);
   }, []);
 
   const visibleNavItems = navItems.filter(item => {
@@ -48,9 +71,9 @@ export default function Sidebar() {
               boxShadow: '0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255,255,255,0.1)',
             }}
           >
-            <img src="/logo.jpg" alt="FieldPulse Logo" className="w-full h-full object-cover" />
+            <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="w-full h-full object-cover" />
           </div>
-          <span className="font-bold text-lg text-white tracking-tight">evon:pulse</span>
+          <span className="font-bold text-lg text-white tracking-tight">{BRANDING.name}</span>
         </div>
       </div>
 
@@ -61,13 +84,15 @@ export default function Sidebar() {
       >
         {visibleNavItems.map((item) => {
           const isActive = pathname === item.href;
+          const badgeCount = item.badgeKey === 'leaves' ? pendingLeaveCount : 0;
+
           return (
             <Link
               key={item.name}
               href={item.href}
               aria-label={item.name}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex items-center justify-center gap-3 p-3 md:px-3.5 md:py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
+              className={`flex items-center justify-between p-3 md:px-3.5 md:py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
                 isActive 
                   ? 'bg-[var(--fp-accent)] text-white shadow-md' 
                   : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
@@ -76,19 +101,28 @@ export default function Sidebar() {
                 boxShadow: isActive ? '0 4px 14px var(--fp-accent-glow)' : 'none'
               }}
             >
-              <item.icon
-                size={18}
-                className="shrink-0"
-                strokeWidth={isActive ? 2.5 : 2}
-                aria-hidden="true"
-              />
-              <span className="min-w-0 font-medium text-[15px] truncate hidden md:block tracking-wide">
-                {item.name}
-              </span>
+              <div className="flex items-center gap-3 min-w-0">
+                <item.icon
+                  size={18}
+                  className="shrink-0"
+                  strokeWidth={isActive ? 2.5 : 2}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 font-medium text-[15px] truncate hidden md:block tracking-wide">
+                  {item.name}
+                </span>
+              </div>
+
+              {badgeCount > 0 && (
+                <span className="hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white shrink-0 shadow-sm animate-pulse">
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
+
 
       {/* Logout */}
       <div

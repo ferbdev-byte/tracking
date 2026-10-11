@@ -1,10 +1,11 @@
 'use client';
 
-import { X, BookOpen, MessageCircle, HelpCircle, Mail, ExternalLink } from 'lucide-react';
+import { X, BookOpen, HelpCircle, Mail, ExternalLink, ShieldCheck, Terminal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { BRANDING } from '@/config/branding';
 
-export default function SupportModal({ open, onClose }: { open: boolean, onClose: () => void }) {
+export default function SupportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export default function SupportModal({ open, onClose }: { open: boolean, onClose
             </div>
             <div>
               <h2 className="text-lg font-bold text-[var(--fp-text-primary)] leading-tight">Hỗ trợ & Tài liệu</h2>
-              <p className="text-sm text-[var(--fp-text-muted)] mt-0.5">Trung tâm trợ giúp FieldPulse</p>
+              <p className="text-sm text-[var(--fp-text-muted)] mt-0.5">Trung tâm trợ giúp {BRANDING.name}</p>
             </div>
           </div>
           <button 
@@ -45,35 +46,52 @@ export default function SupportModal({ open, onClose }: { open: boolean, onClose
         {/* Body */}
         <div className="p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto">
           
-          <a href="#" className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group">
+          {/* Documentation Link */}
+          <a 
+            href={BRANDING.docsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group"
+          >
             <div className="w-12 h-12 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
               <BookOpen size={24} />
             </div>
             <h3 className="font-bold text-[var(--fp-text-primary)] mb-1 flex items-center justify-between">
               Tài liệu hướng dẫn <ExternalLink size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
             </h3>
-            <p className="text-sm text-[var(--fp-text-secondary)]">Xem cách thiết lập Geofence, đối soát check-in và quản lý nhân viên.</p>
+            <p className="text-sm text-[var(--fp-text-secondary)]">Xem hướng dẫn cấu hình Geofence, đối soát check-in, quy tắc giờ làm và quản lý nhân viên.</p>
           </a>
 
-          <a href="#" className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <MessageCircle size={24} />
+          {/* System Version & Spec */}
+          <div className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
+            <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-4">
+              <ShieldCheck size={24} />
             </div>
-            <h3 className="font-bold text-[var(--fp-text-primary)] mb-1 flex items-center justify-between">
-              Chat với Hỗ trợ viên <ExternalLink size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+            <h3 className="font-bold text-[var(--fp-text-primary)] mb-1">
+              Hệ thống {BRANDING.name}
             </h3>
-            <p className="text-sm text-[var(--fp-text-secondary)]">Live chat 24/7 với đội ngũ kỹ thuật của FieldPulse.</p>
-          </a>
+            <p className="text-sm text-[var(--fp-text-secondary)]">
+              Phiên bản: <span className="font-semibold text-[var(--fp-text-primary)]">v{BRANDING.version}</span> · Múi giờ: <span className="font-semibold text-[var(--fp-text-primary)]">Asia/Ho_Chi_Minh</span>
+            </p>
+            <p className="text-xs text-[var(--fp-text-muted)] mt-2">Nền tảng giám sát hiện trường & định vị nhân viên doanh nghiệp.</p>
+          </div>
 
-          <a href="mailto:support@fieldpulse.com" className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group md:col-span-2">
+          {/* Email Support */}
+          <a 
+            href={`mailto:${BRANDING.supportEmail}`}
+            className="flex flex-col p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] hover:border-[var(--fp-accent)]/50 hover:bg-[var(--fp-bg-hover)] transition-all group md:col-span-2"
+          >
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 shrink-0 rounded-full bg-amber-500/10 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Mail size={24} />
               </div>
               <div>
-                <h3 className="font-bold text-[var(--fp-text-primary)] mb-1">Gửi Email Yêu cầu (Ticketing)</h3>
-                <p className="text-sm text-[var(--fp-text-secondary)]">Báo cáo lỗi phần mềm hoặc yêu cầu phát triển thêm tính năng riêng cho doanh nghiệp.</p>
-                <div className="mt-2 text-[var(--fp-accent)] text-sm font-medium">support@fieldpulse.com</div>
+                <h3 className="font-bold text-[var(--fp-text-primary)] mb-1 flex items-center gap-2">
+                  Kênh Hỗ trợ & Yêu cầu Kỹ thuật
+                  <ExternalLink size={14} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                </h3>
+                <p className="text-sm text-[var(--fp-text-secondary)]">Gửi phản hồi sự cố, báo lỗi phần mềm hoặc đề xuất tính năng trực tiếp tới đội ngũ kỹ thuật.</p>
+                <div className="mt-2 text-[var(--fp-accent)] text-sm font-semibold">{BRANDING.supportEmail}</div>
               </div>
             </div>
           </a>
@@ -85,3 +103,4 @@ export default function SupportModal({ open, onClose }: { open: boolean, onClose
     document.body
   );
 }
+
