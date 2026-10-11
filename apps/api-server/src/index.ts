@@ -98,7 +98,27 @@ if (require.main === module) {
   if (process.env.NODE_ENV === 'production' && process.env.TEST_MODE_MOCK_STORAGE === 'true') {
     console.error('🚨 [CRITICAL WARNING] Server is starting in PRODUCTION mode but TEST_MODE_MOCK_STORAGE is TRUE! All uploaded files will be written to ephemeral local disk and WILL BE LOST on restart.');
   }
-  httpServer.listen(PORT as number, '0.0.0.0', () => {
+  httpServer.listen(PORT as number, '0.0.0.0', async () => {
     console.log(`API Server running on port ${PORT}`);
+
+    if (process.env.PERF_LOG === '1') {
+      try {
+        const t1 = Date.now();
+        await prisma.$queryRaw`SELECT 1`;
+        const d1 = Date.now() - t1;
+
+        const t2 = Date.now();
+        await prisma.$queryRaw`SELECT 1`;
+        const d2 = Date.now() - t2;
+
+        const t3 = Date.now();
+        await prisma.$queryRaw`SELECT 1`;
+        const d3 = Date.now() - t3;
+
+        console.log(`[perf] startup: query1=${d1}ms query2=${d2}ms query3=${d3}ms`);
+      } catch (e) {
+        // Không log gì khác
+      }
+    }
   });
 }
