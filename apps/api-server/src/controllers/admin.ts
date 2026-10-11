@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
+import { calculateDayWorkMetrics } from '../utils/workMetrics';
 import { io } from '../index';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import * as bcrypt from 'bcryptjs';
@@ -1672,67 +1673,17 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
           shiftEnd = dayChks[dayChks.length - 1].deviceTime;
         }
 
-        let isLate = false;
-        let isForgotEndShift = false;
-        let dayWorkHours = 0;
-        let dayOvertimeHours = 0;
-
-        if (shiftStart) {
-          const startDate = new Date(shiftStart);
-          const vnStartH = (startDate.getUTCHours() + 7) % 24;
-          const vnStartM = startDate.getUTCMinutes();
-          const startMin = vnStartH * 60 + vnStartM;
-
-          // Late check: after 08:15 (495m). Overtime shift exempt from late!
-          const isOvertimeShift = startMin >= 1050; // >= 17:30
-          if (!isOvertimeShift && startMin > 495) {
-            isLate = true;
-          }
-
-          if (shiftEnd) {
-            const endDate = new Date(shiftEnd);
-            const vnEndH = (endDate.getUTCHours() + 7) % 24;
-            const vnEndM = endDate.getUTCMinutes();
-            const endMin = vnEndH * 60 + vnEndM;
-
-            if (isOvertimeShift) {
-              dayOvertimeHours = Math.max(0, (endMin - startMin) / 60);
-            } else {
-              // Regular shift: morning 08:00 - 11:30 [480, 690]
-              const mStart = Math.max(startMin, 480);
-              const mEnd = Math.min(Math.min(endMin, 1050), 690);
-              const morningMin = Math.max(0, mEnd - mStart);
-
-              // Afternoon 13:00 - 17:30 [780, 1050]
-              const aStart = Math.max(startMin, 780);
-              const aEnd = Math.min(Math.min(endMin, 1050), 1050);
-              const afternoonMin = Math.max(0, aEnd - aStart);
-
-              dayWorkHours = (morningMin + afternoonMin) / 60;
-
-              // Overtime past 17:30
-              if (endMin > 1050) {
-                dayOvertimeHours = (endMin - Math.max(startMin, 1050)) / 60;
-              }
-            }
-          } else {
-            // No end time
-            if (dStr < todayStr || (dStr === todayStr && (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes() > 1050)) {
-              isForgotEndShift = true;
-            }
-            const maxEstimateMin = Math.min(1050, Math.max(startMin, (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes()));
-            const mStart = Math.max(startMin, 480);
-            const mEnd = Math.min(maxEstimateMin, 690);
-            const morningMin = Math.max(0, mEnd - mStart);
-            const aStart = Math.max(startMin, 780);
-            const aEnd = Math.min(maxEstimateMin, 1050);
-            const afternoonMin = Math.max(0, aEnd - aStart);
-            dayWorkHours = (morningMin + afternoonMin) / 60;
-          }
-        }
-
-        dayWorkHours = Math.round(dayWorkHours * 100) / 100;
-        dayOvertimeHours = Math.round(dayOvertimeHours * 100) / 100;
+        const {
+          isLate,
+          isForgotEndShift,
+          workHours: dayWorkHours,
+          overtimeHours: dayOvertimeHours
+        } = calculateDayWorkMetrics({
+          shiftStart,
+          shiftEnd,
+          dateStr: dStr,
+          todayStr,
+        });
 
         if (dayWorkHours > 0 || dayOvertimeHours > 0 || shiftStart) {
           userSum.totalWorkDays += 1;
@@ -1793,3 +1744,486 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
 };
+
+interface ReportCacheEntry {
+  data: any;
+  expiresAt: number;
+}
+const reportSummaryCache = new Map<string, ReportCacheEntry>();
+const MAX_CACHE_ENTRIES = 100;
+
+function getCachedReport(key: string): any | null {
+  const entry = reportSummaryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    reportSummaryCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedReport(key: string, data: any, ttlMs: number = 45000) {
+  if (reportSummaryCache.size >= MAX_CACHE_ENTRIES) {
+    const firstKey = reportSummaryCache.keys().next().value;
+    if (firstKey) reportSummaryCache.delete(firstKey);
+  }
+  reportSummaryCache.set(key, {
+    data,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
+export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { from, to, groupBy = 'user', department, team, refresh } = req.query;
+
+    if (!from || typeof from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
+        !to || typeof to !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+      return res.status(400).json({ error: 'Tham số from và to không hợp lệ (YYYY-MM-DD)' });
+    }
+
+    const { start: rangeStart } = getDayBoundsGMT7(from);
+    const { end: rangeEnd } = getDayBoundsGMT7(to);
+
+    if (isNaN(rangeStart.getTime()) || isNaN(rangeEnd.getTime())) {
+      return res.status(400).json({ error: 'Giá trị ngày không hợp lệ' });
+    }
+
+    if (rangeStart.getTime() > rangeEnd.getTime()) {
+      return res.status(400).json({ error: 'Ngày bắt đầu (from) phải trước hoặc bằng ngày kết thúc (to)' });
+    }
+
+    const todayStr = getTodayDateStringGMT7();
+    const { end: todayEnd } = getDayBoundsGMT7(todayStr);
+
+    if (rangeEnd.getTime() > todayEnd.getTime()) {
+      return res.status(400).json({ error: 'Ngày kết thúc không được vượt quá ngày hôm nay' });
+    }
+
+    const diffDays = Math.round((rangeEnd.getTime() - rangeStart.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    if (diffDays > 62) {
+      return res.status(400).json({ error: 'Khoảng thời gian tối đa cho báo cáo là 62 ngày (khoảng 2 tháng)' });
+    }
+
+    const validGroupBy = ['user', 'team', 'department'].includes(groupBy as string)
+      ? (groupBy as string)
+      : 'user';
+
+    // In-memory cache check
+    const cacheKey = `${authUser.organizationId}_${authUser.id}_${from}_${to}_${validGroupBy}_${department || 'ALL'}_${team || 'ALL'}`;
+    const shouldBypassCache = refresh === '1' || refresh === 'true';
+
+    if (!shouldBypassCache) {
+      const cached = getCachedReport(cacheKey);
+      if (cached) {
+        return res.json({ ...cached, meta: { ...cached.meta, cached: true } });
+      }
+    }
+
+    // RBAC Scopes
+    const userScope = await authService.resolveScope(authUser, 'reports.view', 'User');
+    const attendanceScope = await authService.resolveScope(authUser, 'reports.view', 'Attendance');
+    const leaveScope = await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
+
+    const userWhere: any = {
+      AND: [
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        userScope
+      ]
+    };
+    if (department && typeof department === 'string' && department !== 'ALL') {
+      userWhere.AND.push({ department });
+    }
+    if (team && typeof team === 'string' && team !== 'ALL') {
+      userWhere.AND.push({ teamId: team });
+    }
+
+    // Exactly 3 queries in parallel via Promise.all
+    const [users, attendances, leaves] = await Promise.all([
+      prisma.user.findMany({
+        where: userWhere,
+        select: {
+          id: true,
+          username: true,
+          fullName: true,
+          employeeCode: true,
+          departmentId: true,
+          teamId: true,
+          department: true,
+          team: { select: { id: true, name: true } },
+          orgDepartment: { select: { id: true, name: true } }
+        },
+        orderBy: [{ department: 'asc' }, { fullName: 'asc' }]
+      }),
+
+      prisma.attendance.findMany({
+        where: {
+          AND: [
+            { startTime: { gte: rangeStart, lte: rangeEnd } },
+            { user: userWhere },
+            attendanceScope
+          ]
+        },
+        select: {
+          id: true,
+          userId: true,
+          startTime: true,
+          endTime: true
+        },
+        orderBy: { startTime: 'asc' }
+      }),
+
+      prisma.leaveRequest.findMany({
+        where: {
+          AND: [
+            { status: 'APPROVED' },
+            { startDate: { lte: rangeEnd } },
+            { endDate: { gte: rangeStart } },
+            { user: userWhere },
+            leaveScope
+          ]
+        },
+        select: {
+          id: true,
+          userId: true,
+          startDate: true,
+          endDate: true,
+          type: true
+        }
+      })
+    ]);
+
+    // Build list of dates
+    const dateList: string[] = [];
+    const curDate = new Date(rangeStart.getTime());
+    while (curDate.getTime() <= rangeEnd.getTime() + 1000) {
+      const dStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(curDate);
+      if (!dateList.includes(dStr)) {
+        dateList.push(dStr);
+      }
+      curDate.setDate(curDate.getDate() + 1);
+    }
+
+    // Index attendances by `userId_dateStr`
+    const attendancesByKey = new Map<string, typeof attendances>();
+    for (const att of attendances) {
+      const dStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date(att.startTime));
+      const key = `${att.userId}_${dStr}`;
+      const list = attendancesByKey.get(key) || [];
+      list.push(att);
+      attendancesByKey.set(key, list);
+    }
+
+    // Daily trend tracking map
+    const dailyTrendMap = new Map<string, { date: string; workHours: number; overtimeHours: number; lateCount: number }>();
+    for (const dStr of dateList) {
+      dailyTrendMap.set(dStr, { date: dStr, workHours: 0, overtimeHours: 0, lateCount: 0 });
+    }
+
+    // Per user stats map
+    const userStatsMap = new Map<string, {
+      userId: string;
+      fullName: string;
+      employeeCode: string;
+      departmentId: string | null;
+      departmentName: string;
+      teamId: string | null;
+      teamName: string;
+      totalWorkDays: number;
+      lateCount: number;
+      totalWorkHours: number;
+      totalOvertimeHours: number;
+      approvedLeaveDays: number;
+      unauthorizedLeaveDays: number;
+      forgotEndShiftDays: number;
+    }>();
+
+    for (const u of users) {
+      userStatsMap.set(u.id, {
+        userId: u.id,
+        fullName: u.fullName || u.username,
+        employeeCode: u.employeeCode || u.username,
+        departmentId: u.departmentId || null,
+        departmentName: u.department || u.orgDepartment?.name || 'Chưa phân bổ',
+        teamId: u.teamId || null,
+        teamName: u.team?.name || 'Chưa phân đội',
+        totalWorkDays: 0,
+        lateCount: 0,
+        totalWorkHours: 0,
+        totalOvertimeHours: 0,
+        approvedLeaveDays: 0,
+        unauthorizedLeaveDays: 0,
+        forgotEndShiftDays: 0,
+      });
+    }
+
+    const now = new Date();
+
+    for (const u of users) {
+      const stats = userStatsMap.get(u.id)!;
+
+      for (const dStr of dateList) {
+        const key = `${u.id}_${dStr}`;
+        const dayAtts = attendancesByKey.get(key) || [];
+
+        // Leave check for this day
+        const [dy, dm, dd] = dStr.split('-').map(Number);
+        const curDayTime = new Date(Date.UTC(dy, dm - 1, dd)).getTime();
+
+        const hasLeave = leaves.some(l => {
+          if (l.userId !== u.id) return false;
+          const lStart = new Date(l.startDate).getTime();
+          const lEnd = new Date(l.endDate).getTime();
+          return curDayTime >= lStart && curDayTime <= lEnd;
+        });
+
+        const dayOfWeek = new Date(`${dStr}T12:00:00+07:00`).getDay();
+        const isSunday = dayOfWeek === 0;
+        const isPastDay = dStr < todayStr;
+
+        if (dayAtts.length === 0) {
+          if (hasLeave) {
+            stats.approvedLeaveDays += 1;
+          } else if (!isSunday && isPastDay) {
+            // Không tính vắng cho ngày hôm nay chưa kết thúc
+            stats.unauthorizedLeaveDays += 1;
+          }
+          continue;
+        }
+
+        // Has attendance records
+        const firstAtt = dayAtts[0];
+        const lastAtt = dayAtts[dayAtts.length - 1];
+        const shiftStart = firstAtt.startTime;
+        const shiftEnd = lastAtt.endTime;
+
+        const dayMetrics = calculateDayWorkMetrics({
+          shiftStart,
+          shiftEnd,
+          dateStr: dStr,
+          todayStr,
+          now
+        });
+
+        if (dayMetrics.isWorkingShift) {
+          stats.totalWorkDays += 1;
+        }
+        if (dayMetrics.isLate) {
+          stats.lateCount += 1;
+        }
+        if (dayMetrics.isForgotEndShift) {
+          stats.forgotEndShiftDays += 1;
+        }
+
+        stats.totalWorkHours = Math.round((stats.totalWorkHours + dayMetrics.workHours) * 100) / 100;
+        stats.totalOvertimeHours = Math.round((stats.totalOvertimeHours + dayMetrics.overtimeHours) * 100) / 100;
+
+        // Add to daily trend
+        const trend = dailyTrendMap.get(dStr);
+        if (trend) {
+          trend.workHours = Math.round((trend.workHours + dayMetrics.workHours) * 100) / 100;
+          trend.overtimeHours = Math.round((trend.overtimeHours + dayMetrics.overtimeHours) * 100) / 100;
+          if (dayMetrics.isLate) trend.lateCount += 1;
+        }
+      }
+    }
+
+    // Global overview calculation
+    let totalWorkHours = 0;
+    let totalOvertimeHours = 0;
+    let lateCount = 0;
+    let approvedLeaveDays = 0;
+    let unauthorizedLeaveDays = 0;
+    let totalWorkDays = 0;
+    let forgotEndShiftDays = 0;
+
+    for (const stats of userStatsMap.values()) {
+      totalWorkHours += stats.totalWorkHours;
+      totalOvertimeHours += stats.totalOvertimeHours;
+      lateCount += stats.lateCount;
+      approvedLeaveDays += stats.approvedLeaveDays;
+      unauthorizedLeaveDays += stats.unauthorizedLeaveDays;
+      totalWorkDays += stats.totalWorkDays;
+      forgotEndShiftDays += stats.forgotEndShiftDays;
+    }
+
+    totalWorkHours = Math.round(totalWorkHours * 100) / 100;
+    totalOvertimeHours = Math.round(totalOvertimeHours * 100) / 100;
+    const onTimeRate = totalWorkDays > 0
+      ? Math.round(((totalWorkDays - lateCount) / totalWorkDays) * 1000) / 10
+      : 100;
+
+    const overview = {
+      totalWorkHours,
+      totalOvertimeHours,
+      lateCount,
+      onTimeRate,
+      approvedLeaveDays,
+      unauthorizedLeaveDays,
+      forgotEndShiftDays,
+      totalWorkDays,
+      totalEmployees: users.length,
+    };
+
+    // Build breakdown based on groupBy
+    let breakdown: any[] = [];
+
+    if (validGroupBy === 'user') {
+      breakdown = Array.from(userStatsMap.values()).map(s => {
+        const userOnTime = s.totalWorkDays > 0
+          ? Math.round(((s.totalWorkDays - s.lateCount) / s.totalWorkDays) * 1000) / 10
+          : 100;
+        return {
+          id: s.userId,
+          name: s.fullName,
+          employeeCode: s.employeeCode,
+          department: s.departmentName,
+          team: s.teamName,
+          totalWorkDays: s.totalWorkDays,
+          lateCount: s.lateCount,
+          totalWorkHours: s.totalWorkHours,
+          totalOvertimeHours: s.totalOvertimeHours,
+          approvedLeaveDays: s.approvedLeaveDays,
+          unauthorizedLeaveDays: s.unauthorizedLeaveDays,
+          forgotEndShiftDays: s.forgotEndShiftDays,
+          onTimeRate: userOnTime
+        };
+      });
+    } else if (validGroupBy === 'team') {
+      const teamMap = new Map<string, {
+        id: string;
+        name: string;
+        department: string;
+        memberCount: number;
+        totalWorkDays: number;
+        lateCount: number;
+        totalWorkHours: number;
+        totalOvertimeHours: number;
+        approvedLeaveDays: number;
+        unauthorizedLeaveDays: number;
+        forgotEndShiftDays: number;
+      }>();
+
+      for (const s of userStatsMap.values()) {
+        const tKey = s.teamId || `dept_${s.departmentId || 'none'}`;
+        const existing = teamMap.get(tKey);
+        if (!existing) {
+          teamMap.set(tKey, {
+            id: s.teamId || 'NO_TEAM',
+            name: s.teamName,
+            department: s.departmentName,
+            memberCount: 1,
+            totalWorkDays: s.totalWorkDays,
+            lateCount: s.lateCount,
+            totalWorkHours: s.totalWorkHours,
+            totalOvertimeHours: s.totalOvertimeHours,
+            approvedLeaveDays: s.approvedLeaveDays,
+            unauthorizedLeaveDays: s.unauthorizedLeaveDays,
+            forgotEndShiftDays: s.forgotEndShiftDays
+          });
+        } else {
+          existing.memberCount += 1;
+          existing.totalWorkDays += s.totalWorkDays;
+          existing.lateCount += s.lateCount;
+          existing.totalWorkHours = Math.round((existing.totalWorkHours + s.totalWorkHours) * 100) / 100;
+          existing.totalOvertimeHours = Math.round((existing.totalOvertimeHours + s.totalOvertimeHours) * 100) / 100;
+          existing.approvedLeaveDays += s.approvedLeaveDays;
+          existing.unauthorizedLeaveDays += s.unauthorizedLeaveDays;
+          existing.forgotEndShiftDays += s.forgotEndShiftDays;
+        }
+      }
+
+      breakdown = Array.from(teamMap.values()).map(t => ({
+        ...t,
+        onTimeRate: t.totalWorkDays > 0 ? Math.round(((t.totalWorkDays - t.lateCount) / t.totalWorkDays) * 1000) / 10 : 100
+      }));
+    } else if (validGroupBy === 'department') {
+      const deptMap = new Map<string, {
+        id: string;
+        name: string;
+        memberCount: number;
+        totalWorkDays: number;
+        lateCount: number;
+        totalWorkHours: number;
+        totalOvertimeHours: number;
+        approvedLeaveDays: number;
+        unauthorizedLeaveDays: number;
+        forgotEndShiftDays: number;
+      }>();
+
+      for (const s of userStatsMap.values()) {
+        const dKey = s.departmentName;
+        const existing = deptMap.get(dKey);
+        if (!existing) {
+          deptMap.set(dKey, {
+            id: s.departmentId || dKey,
+            name: dKey,
+            memberCount: 1,
+            totalWorkDays: s.totalWorkDays,
+            lateCount: s.lateCount,
+            totalWorkHours: s.totalWorkHours,
+            totalOvertimeHours: s.totalOvertimeHours,
+            approvedLeaveDays: s.approvedLeaveDays,
+            unauthorizedLeaveDays: s.unauthorizedLeaveDays,
+            forgotEndShiftDays: s.forgotEndShiftDays
+          });
+        } else {
+          existing.memberCount += 1;
+          existing.totalWorkDays += s.totalWorkDays;
+          existing.lateCount += s.lateCount;
+          existing.totalWorkHours = Math.round((existing.totalWorkHours + s.totalWorkHours) * 100) / 100;
+          existing.totalOvertimeHours = Math.round((existing.totalOvertimeHours + s.totalOvertimeHours) * 100) / 100;
+          existing.approvedLeaveDays += s.approvedLeaveDays;
+          existing.unauthorizedLeaveDays += s.unauthorizedLeaveDays;
+          existing.forgotEndShiftDays += s.forgotEndShiftDays;
+        }
+      }
+
+      breakdown = Array.from(deptMap.values()).map(d => ({
+        ...d,
+        onTimeRate: d.totalWorkDays > 0 ? Math.round(((d.totalWorkDays - d.lateCount) / d.totalWorkDays) * 1000) / 10 : 100
+      }));
+    }
+
+    const dailyTrends = Array.from(dailyTrendMap.values());
+
+    const responsePayload = {
+      overview,
+      breakdown,
+      dailyTrends,
+      notes: [
+        'Chưa trừ ngày lễ toàn quốc (chỉ tính Chủ nhật là ngày nghỉ).',
+        'Ca làm qua đêm được tính theo ngày bắt đầu ca.',
+        'Ngày hôm nay chưa kết thúc không tính vắng; ca đang mở tạm tính đến thời điểm hiện tại.'
+      ],
+      meta: {
+        from,
+        to,
+        groupBy: validGroupBy,
+        days: diffDays,
+        totalRecords: breakdown.length,
+        cached: false,
+        generatedAt: new Date().toISOString()
+      }
+    };
+
+    setCachedReport(cacheKey, responsePayload, 45000);
+
+    res.json(responsePayload);
+  } catch (error: any) {
+    console.error('[Period Report Summary] Error:', error);
+    res.status(500).json({ error: error.message || 'Internal server error' });
+  }
+};
+
