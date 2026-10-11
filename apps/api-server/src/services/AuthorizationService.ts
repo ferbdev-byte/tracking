@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../db';
+import { permissionCache } from '../utils/authCache';
 
 export interface AuthUser {
   id: string;
@@ -37,6 +37,12 @@ export class AuthorizationService {
     
     if (user.role === 'SUPER_ADMIN' || user.role === 'IT') return true;
 
+    const cacheKey = `${user.roleId}:${permissionAction}`;
+    const cached = permissionCache.get(cacheKey);
+    if (cached !== undefined) {
+      return cached;
+    }
+
     const count = await this.db.rolePermission.count({
       where: {
         roleId: user.roleId,
@@ -46,7 +52,10 @@ export class AuthorizationService {
       }
     });
 
-    return count > 0;
+    const hasPerm = count > 0;
+    permissionCache.set(cacheKey, hasPerm);
+
+    return hasPerm;
   }
 
   async resolveScope(user: AuthUser, permissionAction: string, resource: string): Promise<any> {

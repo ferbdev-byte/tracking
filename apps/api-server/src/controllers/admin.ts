@@ -1,16 +1,16 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
 import { io } from '../index';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import * as bcrypt from 'bcryptjs';
-import { AuthorizedRequest } from '../middleware/authorization';
+import { AuthorizedRequest, invalidateAuthUserCache } from '../middleware/authorization';
 import { uploadAvatarToStorage } from '../utils/storage';
 import { cleanOldDataSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { sendPushNotification } from '../services/notification';
 import { isPointInPolygon } from '../utils/geo';
-const prisma = new PrismaClient();
+
 const authService = new AuthorizationService();
 
 import { LRUCache } from 'lru-cache';
@@ -838,6 +838,7 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     }
 
     await prisma.user.delete({ where: { id } });
+    invalidateAuthUserCache(id);
     io.emit('force_logout', { userId: id });
     res.json({ message: 'User deleted successfully' });
   } catch (error: any) {
@@ -890,6 +891,7 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
       data: { isActive },
       select: { id: true, username: true, role: true, isActive: true, createdAt: true }
     });
+    invalidateAuthUserCache(id);
 
     if (!isActive) {
       io.emit('force_logout', { userId: id });
@@ -1040,6 +1042,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       },
       select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true }
     });
+    invalidateAuthUserCache(id);
 
     if (roleId !== undefined && roleId !== existing.roleId) {
       sendPushNotification(

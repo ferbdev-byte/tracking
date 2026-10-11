@@ -1,11 +1,9 @@
 import { Response } from 'express';
 import os from 'os';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { getIo } from '../index'; 
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
-
-const prisma = new PrismaClient();
 
 export const getSystemHealth = async (req: AuthorizedRequest, res: Response) => {
   try {

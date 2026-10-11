@@ -1,9 +1,11 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from './auth';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { AuthorizationService, AuthUser } from '../services/AuthorizationService';
+import { authUserCache, invalidateAuthUserCache, invalidatePermissionCache } from '../utils/authCache';
 
-const prisma = new PrismaClient();
+export { invalidateAuthUserCache, invalidatePermissionCache };
+
 const authService = new AuthorizationService();
 
 export interface AuthorizedRequest extends AuthRequest {
@@ -12,11 +14,19 @@ export interface AuthorizedRequest extends AuthRequest {
 
 /**
  * Middleware to load the full authentication context for RBAC from DB.
+ * Uses an in-memory cache (TTL 30s) per active user to prevent redundant DB hits.
  * Depends on req.user being populated by the initial authenticate middleware.
  */
 export const loadAuthContext = async (req: AuthorizedRequest, res: Response, next: NextFunction) => {
   if (!req.user || !req.user.userId) {
     return res.status(401).json({ error: 'Unauthorized: Initial auth context missing' });
+  }
+
+  // 1. Fast path: check in-memory cache
+  const cachedUser = authUserCache.get(req.user.userId);
+  if (cachedUser) {
+    req.authUser = cachedUser;
+    return next();
   }
 
   try {
@@ -41,7 +51,7 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       return res.status(403).json({ error: 'Unauthorized: Account has been disabled', code: 'ACCOUNT_DISABLED' });
     }
 
-    req.authUser = {
+    const authUser: AuthUser = {
       id: user.id,
       organizationId: user.organizationId,
       roleId: user.roleId || 'SYSTEM_SUPER_ADMIN',
@@ -49,6 +59,11 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       departmentId: user.departmentId,
       teamId: user.teamId
     };
+
+    // Cache only valid, active user context
+    authUserCache.set(user.id, authUser);
+
+    req.authUser = authUser;
 
     next();
   } catch (error) {
