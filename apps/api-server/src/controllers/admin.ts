@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
+import { calculateDayWorkMetrics } from '../utils/workMetrics';
 import { io } from '../index';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import * as bcrypt from 'bcryptjs';
@@ -1672,67 +1673,17 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
           shiftEnd = dayChks[dayChks.length - 1].deviceTime;
         }
 
-        let isLate = false;
-        let isForgotEndShift = false;
-        let dayWorkHours = 0;
-        let dayOvertimeHours = 0;
-
-        if (shiftStart) {
-          const startDate = new Date(shiftStart);
-          const vnStartH = (startDate.getUTCHours() + 7) % 24;
-          const vnStartM = startDate.getUTCMinutes();
-          const startMin = vnStartH * 60 + vnStartM;
-
-          // Late check: after 08:15 (495m). Overtime shift exempt from late!
-          const isOvertimeShift = startMin >= 1050; // >= 17:30
-          if (!isOvertimeShift && startMin > 495) {
-            isLate = true;
-          }
-
-          if (shiftEnd) {
-            const endDate = new Date(shiftEnd);
-            const vnEndH = (endDate.getUTCHours() + 7) % 24;
-            const vnEndM = endDate.getUTCMinutes();
-            const endMin = vnEndH * 60 + vnEndM;
-
-            if (isOvertimeShift) {
-              dayOvertimeHours = Math.max(0, (endMin - startMin) / 60);
-            } else {
-              // Regular shift: morning 08:00 - 11:30 [480, 690]
-              const mStart = Math.max(startMin, 480);
-              const mEnd = Math.min(Math.min(endMin, 1050), 690);
-              const morningMin = Math.max(0, mEnd - mStart);
-
-              // Afternoon 13:00 - 17:30 [780, 1050]
-              const aStart = Math.max(startMin, 780);
-              const aEnd = Math.min(Math.min(endMin, 1050), 1050);
-              const afternoonMin = Math.max(0, aEnd - aStart);
-
-              dayWorkHours = (morningMin + afternoonMin) / 60;
-
-              // Overtime past 17:30
-              if (endMin > 1050) {
-                dayOvertimeHours = (endMin - Math.max(startMin, 1050)) / 60;
-              }
-            }
-          } else {
-            // No end time
-            if (dStr < todayStr || (dStr === todayStr && (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes() > 1050)) {
-              isForgotEndShift = true;
-            }
-            const maxEstimateMin = Math.min(1050, Math.max(startMin, (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes()));
-            const mStart = Math.max(startMin, 480);
-            const mEnd = Math.min(maxEstimateMin, 690);
-            const morningMin = Math.max(0, mEnd - mStart);
-            const aStart = Math.max(startMin, 780);
-            const aEnd = Math.min(maxEstimateMin, 1050);
-            const afternoonMin = Math.max(0, aEnd - aStart);
-            dayWorkHours = (morningMin + afternoonMin) / 60;
-          }
-        }
-
-        dayWorkHours = Math.round(dayWorkHours * 100) / 100;
-        dayOvertimeHours = Math.round(dayOvertimeHours * 100) / 100;
+        const {
+          isLate,
+          isForgotEndShift,
+          workHours: dayWorkHours,
+          overtimeHours: dayOvertimeHours
+        } = calculateDayWorkMetrics({
+          shiftStart,
+          shiftEnd,
+          dateStr: dStr,
+          todayStr,
+        });
 
         if (dayWorkHours > 0 || dayOvertimeHours > 0 || shiftStart) {
           userSum.totalWorkDays += 1;
