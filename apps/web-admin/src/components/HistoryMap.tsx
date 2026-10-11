@@ -1,10 +1,11 @@
 'use client';
 
-import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, Circle, Polygon, Tooltip } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
+import RouteReplayControl from './RouteReplayControl';
 
 // Modern Check-in Icon
 const checkinIcon = L.divIcon({
@@ -21,7 +22,7 @@ const checkinIcon = L.divIcon({
   popupAnchor: [0, -12],
 });
 
-// Modern Latest GPS Icon
+// Modern Latest GPS Icon (for real-time fallback)
 const currentGpsIcon = L.divIcon({
   className: 'custom-current-gps-marker bg-transparent border-none',
   html: `
@@ -37,12 +38,55 @@ const currentGpsIcon = L.divIcon({
   popupAnchor: [0, -16],
 });
 
+// Replay Start Marker (A in Green)
+const startIcon = L.divIcon({
+  className: 'custom-start-marker bg-transparent border-none',
+  html: `
+    <div class="relative w-8 h-8 flex items-center justify-center">
+      <div class="w-7 h-7 bg-emerald-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center text-white font-black text-xs">
+        A
+      </div>
+    </div>
+  `,
+  iconSize: [32, 32],
+  iconAnchor: [16, 16],
+  popupAnchor: [0, -16],
+});
+
+// Replay End Marker (B in Rose)
+const endIcon = L.divIcon({
+  className: 'custom-end-marker bg-transparent border-none',
+  html: `
+    <div class="relative w-8 h-8 flex items-center justify-center">
+      <div class="w-7 h-7 bg-rose-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center text-white font-black text-xs">
+        B
+      </div>
+    </div>
+  `,
+  iconSize: [32, 32],
+  iconAnchor: [16, 16],
+  popupAnchor: [0, -16],
+});
+
+// Replay Moving Marker Icon (with low accuracy support)
+const createMovingIcon = (isLowAccuracy: boolean) => L.divIcon({
+  className: 'custom-replay-moving-marker bg-transparent border-none',
+  html: `
+    <div class="relative w-9 h-9 flex items-center justify-center ${isLowAccuracy ? 'opacity-60' : 'opacity-100'}">
+      <div class="absolute inset-0 rounded-full ${isLowAccuracy ? 'bg-amber-400' : 'bg-blue-500'} animate-ping opacity-50"></div>
+      <div class="absolute inset-0 z-10 ${isLowAccuracy ? 'bg-amber-500 border-amber-200' : 'bg-blue-600 border-white'} rounded-full border-[3px] shadow-xl flex items-center justify-center text-white">
+        <div class="w-2.5 h-2.5 bg-white rounded-full"></div>
+      </div>
+    </div>
+  `,
+  iconSize: [36, 36],
+  iconAnchor: [18, 18],
+  popupAnchor: [0, -18],
+});
+
 function AnimatedCurrentMarker({ location }: { location: Location }) {
   const markerRef = useRef<L.Marker>(null);
-  
-  // Store initial position so React Leaflet doesn't force DOM updates on prop changes
   const [initialPos] = useState<[number, number]>([location.latitude, location.longitude]);
-  
   const targetPosRef = useRef<[number, number]>([location.latitude, location.longitude]);
   const isAnimatingRef = useRef<boolean>(false);
   const animationFrameRef = useRef<number | undefined>(undefined);
@@ -50,8 +94,6 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
   useEffect(() => {
     if (!markerRef.current) return;
     const leafletMarker = markerRef.current;
-    
-    // Update target ref. No setState!
     targetPosRef.current = [location.latitude, location.longitude];
     
     if (!isAnimatingRef.current) {
@@ -64,15 +106,12 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
 
         const currentPos = leafletMarker.getLatLng();
         const target = targetPosRef.current;
-        
         const dist = currentPos.distanceTo(L.latLng(target));
 
         if (dist > 0.5) {
           if (dist > 1000) {
-            // Teleport if too far
             leafletMarker.setLatLng(target);
           } else {
-            // Smooth lerp approach
             const lerpFactor = Math.min(delta * 0.003, 1);
             const lat = currentPos.lat + (target[0] - currentPos.lat) * lerpFactor;
             const lng = currentPos.lng + (target[1] - currentPos.lng) * lerpFactor;
@@ -126,14 +165,14 @@ const companyIcon = L.divIcon({
   popupAnchor: [0, -16],
 });
 
-interface Location {
+export interface Location {
   latitude: number;
   longitude: number;
   deviceTime: string;
   accuracy?: number;
 }
 
-interface Checkin {
+export interface Checkin {
   id: string;
   latitude: number;
   longitude: number;
@@ -141,14 +180,27 @@ interface Checkin {
   accuracy?: number;
 }
 
-interface HistoryMapProps {
+export interface HistoryMapProps {
   locations: Location[];
   checkins: Checkin[];
   focusedPoint: { lat: number; lng: number } | null;
   onFitRouteRequest: number; // Increment to trigger fitBounds
+  routePoints?: [number, number, number, number | null, number | null][]; // [lat, lng, timeMs, speed, accuracy]
+  routeLoading?: boolean;
+  routeError?: string | null;
+  routeMeta?: { total: number; returned: number; truncated: boolean } | null;
+  selectedDate?: string;
+  geofences?: any[];
 }
 
-function MapController({ locations, checkins, focusedPoint, onFitRouteRequest }: HistoryMapProps) {
+function MapController({ 
+  locations, 
+  checkins, 
+  routePoints,
+  focusedPoint, 
+  onFitRouteRequest,
+  fitRouteTrigger
+}: HistoryMapProps & { fitRouteTrigger: number }) {
   const map = useMap();
 
   useEffect(() => {
@@ -158,6 +210,12 @@ function MapController({ locations, checkins, focusedPoint, onFitRouteRequest }:
   }, [focusedPoint, map]);
 
   useEffect(() => {
+    if (routePoints && routePoints.length > 0) {
+      const bounds = L.latLngBounds(routePoints.map(p => [p[0], p[1]]));
+      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 17 });
+      return;
+    }
+
     if (onFitRouteRequest > 0) {
       const allPoints: [number, number][] = [];
       locations.forEach(l => {
@@ -172,87 +230,314 @@ function MapController({ locations, checkins, focusedPoint, onFitRouteRequest }:
         map.fitBounds(bounds, { padding: [50, 50] });
       }
     }
-  }, [onFitRouteRequest, locations, checkins, map]);
+  }, [onFitRouteRequest, fitRouteTrigger, routePoints, locations, checkins, map]);
 
   return null;
 }
 
 export default function HistoryMap(props: HistoryMapProps) {
-  const { locations, checkins } = props;
+  const { locations, checkins, routePoints = [], routeLoading = false, routeError = null, routeMeta = null, selectedDate, geofences = [] } = props;
   
-  // Center at company by default
   const center = getCompanyLocation();
 
+  // Internal Replay Playback State (completely isolated, won't re-render parent page)
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
+  const [fitRouteTrigger, setFitRouteTrigger] = useState(0);
+
+  // Reset index when routePoints change (new date or user selected)
+  useEffect(() => {
+    setCurrentIndex(0);
+    setIsPlaying(false);
+  }, [routePoints]);
+
+  // Animation frame replay loop with proper cleanup
+  const animFrameRef = useRef<number | null>(null);
+  const lastTimeRef = useRef<number>(0);
+  const accumulatedProgressRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isPlaying || !routePoints || routePoints.length <= 1) {
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+      return;
+    }
+
+    lastTimeRef.current = performance.now();
+
+    const tick = (now: number) => {
+      const deltaMs = now - lastTimeRef.current;
+      lastTimeRef.current = now;
+
+      // Base playback speed: 12 points per second at 1x
+      const pointsPerSecond = 12 * speed;
+      accumulatedProgressRef.current += (deltaMs / 1000) * pointsPerSecond;
+
+      if (accumulatedProgressRef.current >= 1) {
+        const steps = Math.floor(accumulatedProgressRef.current);
+        accumulatedProgressRef.current -= steps;
+
+        setCurrentIndex((prev) => {
+          const next = prev + steps;
+          if (next >= routePoints.length - 1) {
+            setIsPlaying(false);
+            return routePoints.length - 1;
+          }
+          return next;
+        });
+      }
+
+      animFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    animFrameRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+    };
+  }, [isPlaying, speed, routePoints]);
+
+  const hasRoutePoints = routePoints && routePoints.length > 0;
+  const safeIndex = hasRoutePoints ? Math.min(Math.max(0, currentIndex), routePoints.length - 1) : 0;
+  const currentPoint = hasRoutePoints ? routePoints[safeIndex] : null;
+
+  // Polyline positions
+  const allRoutePositions: [number, number][] = hasRoutePoints 
+    ? routePoints.map(p => [p[0], p[1]])
+    : [];
+  const passedRoutePositions: [number, number][] = hasRoutePoints
+    ? routePoints.slice(0, safeIndex + 1).map(p => [p[0], p[1]])
+    : [];
+
+  // Low accuracy check for current point
+  const isLowAccuracy = currentPoint && currentPoint[4] != null && currentPoint[4] > 100;
+
+  // Fallback locations when no routePoints
   const validLocations = locations.filter(l => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude));
-  const pathPositions: [number, number][] = validLocations.map(l => [l.latitude, l.longitude]);
-  
+  const fallbackPositions: [number, number][] = validLocations.map(l => [l.latitude, l.longitude]);
   const latestLocation = validLocations.length > 0 ? validLocations[validLocations.length - 1] : null;
 
   return (
-    <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%', zIndex: 0 }}>
-      <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; OpenStreetMap'
-      />
-      
-      <MapController {...props} />
-
-      {/* Company Marker */}
-      <Marker position={center} icon={companyIcon}>
-        <Popup>
-          <div className="text-center">
-            <b className="text-slate-800">Công ty</b><br/>
-            <span className="text-slate-600 text-sm">Rạch Giá, An Giang</span>
-          </div>
-        </Popup>
-      </Marker>
-
-      {/* Checkin Markers */}
-      {checkins.map((chk, idx) => (
-        chk.latitude && chk.longitude ? (
-          <Marker 
-            key={`checkin-${chk.id || idx}`} 
-            position={[chk.latitude, chk.longitude]} 
-            icon={checkinIcon}
-          >
-            <Popup>
-              <div className="text-sm">
-                <b className="text-blue-600">Check-in</b><br/>
-                <span className="text-slate-500 font-medium">{new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}</span>
-              </div>
-            </Popup>
-          </Marker>
-        ) : null
-      ))}
-
-      {/* Latest Location Marker */}
-      {latestLocation && (
-        <AnimatedCurrentMarker location={latestLocation} />
-      )}
-
-      {/* Route Polyline */}
-      {pathPositions.length > 1 && (
-        <Polyline 
-          positions={pathPositions} 
-          pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }} 
+    <div className="relative h-full w-full overflow-hidden">
+      <MapContainer center={center} zoom={13} style={{ height: '100%', width: '100%', zIndex: 0 }}>
+        <TileLayer
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; OpenStreetMap'
         />
-      )}
+        
+        <MapController {...props} fitRouteTrigger={fitRouteTrigger} />
 
-      {/* Legend inside map */}
-      <div className="absolute bottom-4 right-4 bg-white/95 backdrop-blur p-3 rounded-xl shadow-lg z-[1000] border border-slate-200/60 text-[11px] font-bold text-slate-500 flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full border-2 border-green-500 bg-white"></div>
-          <span>CURRENT GPS</span>
+        {/* Company Marker */}
+        <Marker position={center} icon={companyIcon}>
+          <Popup>
+            <div className="text-center font-sans">
+              <b className="text-slate-800">Công ty</b><br/>
+              <span className="text-slate-600 text-xs">Rạch Giá, An Giang</span>
+            </div>
+          </Popup>
+        </Marker>
+
+        {/* Geofences Layer if available */}
+        {geofences && geofences.map((gf: any) => {
+          if (!gf.polygon || !Array.isArray(gf.polygon)) return null;
+          return (
+            <Polygon
+              key={`gf-${gf.id}`}
+              positions={gf.polygon}
+              pathOptions={{ color: '#3b82f6', weight: 2, fillOpacity: 0.1, dashArray: '4, 4' }}
+            >
+              <Tooltip sticky>{gf.name || 'Geofence'}</Tooltip>
+            </Polygon>
+          );
+        })}
+
+        {/* Checkin Markers */}
+        {checkins.map((chk, idx) => (
+          chk.latitude && chk.longitude ? (
+            <Marker 
+              key={`checkin-${chk.id || idx}`} 
+              position={[chk.latitude, chk.longitude]} 
+              icon={checkinIcon}
+            >
+              <Popup>
+                <div className="text-xs font-sans">
+                  <b className="text-blue-600 font-bold block mb-0.5">Check-in</b>
+                  <span className="text-slate-600 font-medium">{new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}</span>
+                </div>
+              </Popup>
+            </Marker>
+          ) : null
+        ))}
+
+        {/* --- REPLAY LAYERS (When routePoints available) --- */}
+        {hasRoutePoints ? (
+          <>
+            {/* 1. Base Polyline (Whole route - muted/dashed) */}
+            {allRoutePositions.length > 1 && (
+              <Polyline 
+                positions={allRoutePositions} 
+                pathOptions={{ 
+                  color: '#64748b', 
+                  weight: 4, 
+                  opacity: 0.35, 
+                  lineJoin: 'round', 
+                  lineCap: 'round', 
+                  dashArray: '6, 6' 
+                }} 
+              />
+            )}
+
+            {/* 2. Passed Polyline (Travelled so far - bright blue) */}
+            {passedRoutePositions.length > 1 && (
+              <Polyline 
+                positions={passedRoutePositions} 
+                pathOptions={{ 
+                  color: '#2563eb', 
+                  weight: 5, 
+                  opacity: 0.95, 
+                  lineJoin: 'round', 
+                  lineCap: 'round' 
+                }} 
+              />
+            )}
+
+            {/* 3. Start Marker (A) */}
+            <Marker 
+              position={[routePoints[0][0], routePoints[0][1]]} 
+              icon={startIcon}
+            >
+              <Popup>
+                <div className="text-xs font-sans">
+                  <b className="text-emerald-700 font-bold block mb-0.5">Điểm xuất phát (A)</b>
+                  <span className="text-slate-600">
+                    {new Date(routePoints[0][2]).toLocaleTimeString('vi-VN')}
+                  </span>
+                </div>
+              </Popup>
+            </Marker>
+
+            {/* 4. End Marker (B) */}
+            <Marker 
+              position={[routePoints[routePoints.length - 1][0], routePoints[routePoints.length - 1][1]]} 
+              icon={endIcon}
+            >
+              <Popup>
+                <div className="text-xs font-sans">
+                  <b className="text-rose-700 font-bold block mb-0.5">Điểm kết thúc (B)</b>
+                  <span className="text-slate-600">
+                    {new Date(routePoints[routePoints.length - 1][2]).toLocaleTimeString('vi-VN')}
+                  </span>
+                </div>
+              </Popup>
+            </Marker>
+
+            {/* 5. Moving Marker (Exactly 1 single moving marker) */}
+            {currentPoint && (
+              <>
+                <Marker 
+                  position={[currentPoint[0], currentPoint[1]]} 
+                  icon={createMovingIcon(!!isLowAccuracy)} 
+                  zIndexOffset={2000}
+                >
+                  <Popup>
+                    <div className="text-xs font-sans text-center">
+                      <b className="text-blue-700 block font-bold mb-1">Thời gian thực tế</b>
+                      <span className="font-mono text-slate-800 font-bold block mb-1">
+                        {new Date(currentPoint[2]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      </span>
+                      <div className="text-[11px] text-slate-500 space-y-0.5">
+                        <p>Vận tốc: {currentPoint[3] != null ? `${Math.round(currentPoint[3] * 3.6)} km/h` : '0 km/h'}</p>
+                        <p className={isLowAccuracy ? 'text-amber-600 font-bold' : ''}>
+                          Sai số: ±{currentPoint[4] != null ? Math.round(currentPoint[4]) : '—'}m {isLowAccuracy && '(Kém)'}
+                        </p>
+                      </div>
+                    </div>
+                  </Popup>
+                </Marker>
+
+                {/* Show accuracy radius if accuracy is low (>100m) */}
+                {isLowAccuracy && currentPoint[4] != null && (
+                  <Circle
+                    center={[currentPoint[0], currentPoint[1]]}
+                    radius={currentPoint[4]}
+                    pathOptions={{
+                      color: '#f59e0b',
+                      fillColor: '#f59e0b',
+                      fillOpacity: 0.15,
+                      weight: 1.5,
+                      dashArray: '4, 4'
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          /* Fallback static display if no routePoints available */
+          <>
+            {latestLocation && (
+              <AnimatedCurrentMarker location={latestLocation} />
+            )}
+            {fallbackPositions.length > 1 && (
+              <Polyline 
+                positions={fallbackPositions} 
+                pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }} 
+              />
+            )}
+          </>
+        )}
+
+        {/* Legend inside map (Top Right corner) */}
+        <div className="absolute top-4 right-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-[1000] border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white"></div>
+            <span>XUẤT PHÁT (A)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white"></div>
+            <span>KẾT THÚC (B)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white"></div>
+            <span>CHECK-IN</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-1 bg-blue-600 rounded"></div>
+            <span>ĐÃ ĐI QUA</span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-blue-500 border border-white"></div>
-          <span>CHECK-IN</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-1 bg-blue-500 rounded"></div>
-          <span>LỘ TRÌNH</span>
-        </div>
-      </div>
-    </MapContainer>
+      </MapContainer>
+
+      {/* Floating Route Replay Control Dock (outside MapContainer to prevent event capturing) */}
+      <RouteReplayControl
+        routePoints={routePoints}
+        currentIndex={currentIndex}
+        isPlaying={isPlaying}
+        speed={speed}
+        onIndexChange={(idx) => setCurrentIndex(idx)}
+        onTogglePlay={() => {
+          if (currentIndex >= routePoints.length - 1) {
+            setCurrentIndex(0);
+          }
+          setIsPlaying(prev => !prev);
+        }}
+        onSpeedChange={(s) => setSpeed(s)}
+        onReset={() => {
+          setIsPlaying(false);
+          setCurrentIndex(0);
+        }}
+        onFitRoute={() => setFitRouteTrigger(t => t + 1)}
+        loading={routeLoading}
+        error={routeError}
+        truncated={routeMeta?.truncated}
+        selectedDate={selectedDate}
+      />
+    </div>
   );
 }
