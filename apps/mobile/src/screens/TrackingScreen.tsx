@@ -36,7 +36,6 @@ import {
 } from "lucide-react-native";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
-import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import uuid from "react-native-uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -919,7 +918,7 @@ export default function TrackingScreen({ navigation }: any) {
     }
     setIsUploading(true);
     try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
       if (photo && photo.uri) {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setCapturedImageUri(photo.uri);
@@ -961,30 +960,26 @@ export default function TrackingScreen({ navigation }: any) {
     try {
       let persistentUri = "";
       if (capturedImageUri) {
-        setUploadingStep("Đang nén ảnh...");
+        setUploadingStep("Lưu trữ ảnh...");
         const tImg = Date.now();
-        try {
-          // Nén và resize ảnh: cạnh dài tối đa 1280px, chất lượng 0.7
-          const manipulated = await ImageManipulator.manipulateAsync(
-            capturedImageUri,
-            [{ resize: { width: 1280 } }],
-            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
-          );
+        // Nếu đã là file persistent trong documentDirectory (từ lần bấm trước), tái sử dụng ngay
+        if (capturedImageUri.startsWith(FileSystem.documentDirectory || "")) {
+          persistentUri = capturedImageUri;
+        } else {
           const filename = uuid.v4() + ".jpg";
-          persistentUri = FileSystem.documentDirectory + filename;
-          await FileSystem.moveAsync({
-            from: manipulated.uri,
-            to: persistentUri,
-          });
-          if (__DEV__) console.log(`[PERF][${Date.now()}] Image compression & save took ${Date.now() - tImg}ms`);
-        } catch (manipErr) {
-          console.warn("[Checkin] Image manipulation failed, using original:", manipErr);
-          const filename = uuid.v4() + ".jpg";
-          persistentUri = FileSystem.documentDirectory + filename;
-          await FileSystem.moveAsync({
-            from: capturedImageUri,
-            to: persistentUri,
-          });
+          persistentUri = (FileSystem.documentDirectory || "") + filename;
+          try {
+            await FileSystem.copyAsync({
+              from: capturedImageUri,
+              to: persistentUri,
+            });
+            // Cập nhật capturedImageUri thành persistentUri để các lần bấm thử lại không bị mất file
+            setCapturedImageUri(persistentUri);
+            if (__DEV__) console.log(`[PERF][${Date.now()}] Image copy took ${Date.now() - tImg}ms`);
+          } catch (fileErr) {
+            console.warn("[Checkin] File copy failed, using original uri:", fileErr);
+            persistentUri = capturedImageUri;
+          }
         }
       }
 
@@ -1014,19 +1009,26 @@ export default function TrackingScreen({ navigation }: any) {
             if (__DEV__) console.log(`[PERF][${Date.now()}] Fresh checkin GPS fix took ${Date.now() - tGps}ms`);
           }
         } catch {
-          if (!currentLocation) {
-            const last = await Location.getLastKnownPositionAsync({}).catch(() => null);
-            if (last) {
-              loc = {
-                latitude: last.coords.latitude,
-                longitude: last.coords.longitude,
-                accuracy: last.coords.accuracy ?? 100,
-              };
-            } else {
-              throw new Error("Không lấy được GPS");
-            }
-          } else {
+          // Fallback an toàn: Thử currentLocation hoặc lastKnownPosition, không bao giờ ném Exception
+          if (currentLocation) {
             loc = currentLocation;
+          } else {
+            try {
+              const last = await Location.getLastKnownPositionAsync({});
+              if (last) {
+                loc = {
+                  latitude: last.coords.latitude,
+                  longitude: last.coords.longitude,
+                  accuracy: last.coords.accuracy ?? 100,
+                };
+              } else {
+                console.warn("[Checkin] Không lấy được GPS, fallback tọa độ (0,0) cho hàng đợi offline");
+                loc = { latitude: 0, longitude: 0, accuracy: 9999 };
+              }
+            } catch {
+              console.warn("[Checkin] Lỗi đọc lastKnownPosition, fallback (0,0) offline");
+              loc = { latitude: 0, longitude: 0, accuracy: 9999 };
+            }
           }
         }
       }
@@ -1035,8 +1037,10 @@ export default function TrackingScreen({ navigation }: any) {
       const deviceTime = new Date().toISOString();
       let isSynced = 0;
 
+      const locIsValid = loc && loc.accuracy < 500;
       const netState = await NetInfo.fetch();
-      if (netState.isConnected && API_URL) {
+
+      if (locIsValid && netState.isConnected && API_URL) {
         setUploadingStep("Đang tải dữ liệu...");
         const tUpload = Date.now();
         try {
@@ -1070,15 +1074,22 @@ export default function TrackingScreen({ navigation }: any) {
           const httpStatus = apiErr.response?.status ?? "network";
           console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
           if (apiErr.response) {
-            const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định';
-            Alert.alert('Lỗi', `Gửi dữ liệu thất bại (Status: ${httpStatus}). Chi tiết: ${errMsg}`);
+            const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định từ máy chủ';
+            Alert.alert(
+              'Lỗi máy chủ',
+              `Gửi dữ liệu thất bại (Mã lỗi: ${httpStatus}).\nChi tiết: ${errMsg}\n\nẢnh chụp vẫn được giữ lại để bạn có thể bấm "TẢI LÊN" thử lại.`
+            );
             setIsUploading(false);
             setUploadingStep("");
             return;
           }
+          // Network error or timeout: fall back to offline queue with isSynced = 0
+          console.log("[Checkin] Lỗi mạng, chuyển sang lưu hàng đợi ngoại tuyến");
+          isSynced = 0;
         }
       }
 
+      setUploadingStep("Lưu cơ sở dữ liệu...");
       await insertCheckin(
         eventId,
         user.id,
@@ -1124,7 +1135,15 @@ export default function TrackingScreen({ navigation }: any) {
           .catch(() => {});
       }, 1500);
     } catch (e: any) {
-      setUploadError("Lỗi xử lý, vui lòng thử lại.");
+      const stepName = uploadingStep || "Xử lý dữ liệu";
+      const errorMsg = e?.message || (typeof e === 'string' ? e : 'Lỗi không xác định');
+      console.error(`[Checkin Error] Tại bước: ${stepName}`, e);
+      setUploadError(`Lỗi tại [${stepName}]: ${errorMsg}`);
+      Alert.alert(
+        "Lỗi tải lên check-in",
+        `Không thể hoàn tất check-in.\n\n[Chi tiết kỹ thuật]\nBước: ${stepName}\nLỗi: ${errorMsg}\n\nẢnh vẫn được giữ lại để bạn bấm "TẢI LÊN" thử lại.`,
+        [{ text: "Đóng" }]
+      );
     } finally {
       setIsUploading(false);
       setUploadingStep("");
