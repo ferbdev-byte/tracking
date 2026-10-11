@@ -114,11 +114,44 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
 
       const res = await authFetch(`${API_URL}/api/v1/admin/timesheet-range?${params.toString()}`);
       if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(errText || 'Lỗi khi tải dữ liệu chấm công từ máy chủ');
+        const contentType = res.headers.get('content-type') || '';
+        let errorMsg = '';
+
+        if (contentType.includes('application/json')) {
+          try {
+            const errJson = await res.json();
+            errorMsg = errJson.error || errJson.message || '';
+          } catch {
+            // Ignore parse error and fallback to status mapping
+          }
+        } else {
+          // Read to drain stream, prevent leaking raw HTML to user
+          await res.text().catch(() => '');
+        }
+
+        if (!errorMsg) {
+          if (res.status === 404) {
+            errorMsg = 'Server chưa hỗ trợ chức năng này, vui lòng thử lại sau.';
+          } else if (res.status === 401) {
+            errorMsg = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+          } else if (res.status === 403) {
+            errorMsg = 'Bạn không có quyền thực hiện thao tác này (yêu cầu quyền reports.view).';
+          } else if (res.status >= 500) {
+            errorMsg = 'Máy chủ gặp sự cố nội bộ khi tổng hợp bảng công. Vui lòng thử lại sau.';
+          } else {
+            errorMsg = `Yêu cầu xuất dữ liệu thất bại (Mã lỗi ${res.status}). Vui lòng thử lại sau.`;
+          }
+        }
+
+        throw new Error(errorMsg);
       }
 
-      const data: TimesheetExportData = await res.json();
+      let data: TimesheetExportData;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('Dữ liệu máy chủ trả về không đúng định dạng JSON. Vui lòng thử lại sau.');
+      }
 
       if (!data.summary || data.summary.length === 0) {
         throw new Error('Không có dữ liệu nhân viên nào trong khoảng thời gian đã chọn');
@@ -137,6 +170,7 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
       setLoading(false);
     }
   };
+
 
   return (
     <div className="fixed inset-0 z-[6000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fp-fade-in">

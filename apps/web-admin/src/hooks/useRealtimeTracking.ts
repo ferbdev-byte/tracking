@@ -448,12 +448,27 @@ export function useRealtimeTracking() {
     });
 
     newSocket.on('new_checkin', (data: any) => {
+      const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime || Date.now()).toISOString();
       setCheckins((prev) => [data, ...prev]);
+      setActivities((prev) => [
+        {
+          id: data.id || `checkin_${Date.now()}`,
+          userId: data.userId,
+          userName: data.userName || data.user?.fullName || data.user?.username || 'Nhân viên',
+          type: 'CHECK_IN',
+          timestamp: checkinTimeStr,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          hasPhoto: !!data.imageUrl,
+        },
+        ...prev,
+      ]);
       setDashboardStats((prev: any) => prev ? { ...prev, totalCheckins: prev.totalCheckins + 1 } : prev);
       
-      const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime).toISOString();
       // Update checkin count for marker and employee
       setMarkers((prev) => {
+
+
         const prevData = prev[data.userId];
         if (!prevData) return prev;
         return {

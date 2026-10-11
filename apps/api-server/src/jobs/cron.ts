@@ -3,8 +3,20 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+export interface AutoCheckoutRunInfo {
+  timestamp: string;
+  updatedCount: number;
+  status: 'success' | 'error';
+  error?: string;
+}
+
+let lastAutoCheckoutRun: AutoCheckoutRunInfo | null = null;
+
+export const getLastAutoCheckoutRun = (): AutoCheckoutRunInfo | null => lastAutoCheckoutRun;
+
 // Hàm xử lý tự động checkout
 export const autoCheckoutJob = async () => {
+  const startTime = new Date().toISOString();
   try {
     console.log('[CRON] Running auto-checkout job at 17:30...');
     
@@ -17,6 +29,11 @@ export const autoCheckoutJob = async () => {
 
     if (openAttendances.length === 0) {
       console.log('[CRON] No open shifts found. Everything is clean.');
+      lastAutoCheckoutRun = {
+        timestamp: startTime,
+        updatedCount: 0,
+        status: 'success'
+      };
       return;
     }
 
@@ -36,8 +53,19 @@ export const autoCheckoutJob = async () => {
     });
 
     console.log(`[CRON] Successfully auto-checked out ${result.count} users.`);
-  } catch (error) {
+    lastAutoCheckoutRun = {
+      timestamp: startTime,
+      updatedCount: result.count,
+      status: 'success'
+    };
+  } catch (error: any) {
     console.error('[CRON] Failed to run auto-checkout job:', error);
+    lastAutoCheckoutRun = {
+      timestamp: startTime,
+      updatedCount: 0,
+      status: 'error',
+      error: error?.message || 'Unknown error'
+    };
   }
 };
 
@@ -51,3 +79,4 @@ export const setupCronJobs = () => {
 
   console.log('[CRON] Auto-checkout job scheduled for 17:30 daily (Asia/Ho_Chi_Minh).');
 };
+

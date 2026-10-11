@@ -20,8 +20,10 @@ import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { authFetch } from '../../lib/auth';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
+import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
 
 /* ────────────────────────────────────────────────────────
    CẤU HÌNH HẰNG SỐ NGHIỆP VỤ (RÕ RÀNG & DỄ BẢO TRÌ)
@@ -155,13 +157,19 @@ export const AlertAssistant = memo(function AlertAssistant({
     let lateCount = 0;
 
     for (const emp of employees) {
+      // LOẠI TRỪ TÀI KHOẢN QUẢN TRỊ VIÊN (ADMIN / SUPER_ADMIN) KHỎI NHÓM CẦN CHẤM CÔNG
+      if (isAdminRole(emp.role, emp.roleName)) {
+        continue;
+      }
+
       const empName = emp.fullName || emp.name || emp.username;
       const empCode = emp.employeeCode || emp.username;
       const marker = markers[emp.id];
       const shift = emp.shift || {};
       const chk = latestCheckinMap.get(emp.id);
 
-      const isWorking = shift.status === 'WORKING';
+      const unifiedStatus = getUnifiedEmployeeStatus(emp, nowMs);
+      const isWorking = shift.status === 'WORKING' || unifiedStatus.isWorking;
       if (isWorking) {
         workingCount++;
       }
@@ -194,39 +202,29 @@ export const AlertAssistant = memo(function AlertAssistant({
         });
       }
 
-      // QUY TẮC 2: Đang trong ca nhưng mất tín hiệu/heartbeat quá N phút
+      // QUY TẮC 2: Đang trong ca nhưng mất tín hiệu/heartbeat quá N phút (Dùng chung hàm trạng thái thống nhất)
       if (isWorking) {
-        let isStaleGps = false;
-        if (marker?.isLocationStale || emp.isLocationStale) {
-          isStaleGps = true;
-        } else if (emp.secondsSinceLastGps != null && emp.secondsSinceLastGps > HEARTBEAT_STALE_MINUTES * 60) {
-          isStaleGps = true;
-        } else if (shift.lastHeartbeatAt) {
-          const diffMs = nowMs - new Date(shift.lastHeartbeatAt).getTime();
-          if (diffMs > HEARTBEAT_STALE_MINUTES * 60 * 1000) {
-            isStaleGps = true;
-          }
-        } else if (marker?.deviceTime) {
-          const diffMs = nowMs - new Date(marker.deviceTime).getTime();
-          if (diffMs > HEARTBEAT_STALE_MINUTES * 60 * 1000) {
-            isStaleGps = true;
-          }
-        }
+        const isStaleSignal =
+          unifiedStatus.category === 'STALE' ||
+          unifiedStatus.category === 'OFFLINE' ||
+          emp.isLocationStale === true ||
+          marker?.isLocationStale === true;
 
-        if (isStaleGps) {
+        if (isStaleSignal) {
           resultAlerts.push({
             id: `heartbeat_${emp.id}`,
             userId: emp.id,
             userName: empName,
             userCode: empCode,
             department: emp.department,
-            reason: `Đang làm nhưng mất tín hiệu > ${HEARTBEAT_STALE_MINUTES} phút`,
+            reason: `Đang làm nhưng mất tín hiệu > ${HEARTBEAT_STALE_MINUTES} phút (${unifiedStatus.statusLabel})`,
             severity: 'HIGH',
             type: 'LOST_HEARTBEAT',
             actionType: 'EMPLOYEE',
           });
         }
       }
+
 
       // QUY TẮC 3: Check-in ngoài vùng geofence của điểm đã chọn
       if (chk) {

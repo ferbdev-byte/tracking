@@ -2,7 +2,8 @@ import { memo } from 'react';
 import { Activity, X, Camera, MapPin } from 'lucide-react';
 import { StatusDot } from './DashboardUI';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
-import { Geofence, getPointNameForCoordinates } from '../../lib/geoUtils';
+import { Geofence, getPointNameForCoordinates, findGeofenceForPoint } from '../../lib/geoUtils';
+
 
 export const ActivityFeed = memo(function ActivityFeed({
   isOpen,
@@ -63,10 +64,16 @@ export const ActivityFeed = memo(function ActivityFeed({
             const code = emp?.employeeCode ? ` (${emp.employeeCode})` : '';
             const displayName = `${realName}${code}`;
 
-            const locationName =
-              act.type === 'CHECK_IN' && act.latitude != null && act.longitude != null
-                ? getPointNameForCoordinates(act.latitude, act.longitude, geofences)
-                : null;
+            const lat = act.latitude ?? act.lat;
+            const lng = act.longitude ?? act.lng;
+            const hasCoords = lat != null && lng != null && !(lat === 0 && lng === 0);
+            const matchedGeofence = hasCoords ? findGeofenceForPoint(lat, lng, geofences) : null;
+            const locationLabel = matchedGeofence 
+              ? matchedGeofence.name 
+              : hasCoords 
+              ? 'Ngoài vùng' 
+              : 'Không có GPS';
+            const isOutside = hasCoords && !matchedGeofence;
 
             return (
               <div key={act.id} className="activity-item hover:bg-white/[0.03] transition-colors">
@@ -94,12 +101,12 @@ export const ActivityFeed = memo(function ActivityFeed({
                     {act.type === 'CHECK_IN' && (
                       <>
                         <span className="text-blue-400 font-semibold">Check-in</span>
-                        {locationName && (
-                          <span className="inline-flex items-center gap-0.5 text-slate-300">
-                            · <MapPin size={11} className="text-emerald-400 inline shrink-0" />
-                            <span className="text-emerald-300 font-medium">{locationName}</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          · <MapPin size={11} className={isOutside ? 'text-amber-400 inline shrink-0' : 'text-emerald-400 inline shrink-0'} />
+                          <span className={isOutside ? 'text-amber-300 font-medium' : 'text-emerald-300 font-medium'}>
+                            {locationLabel}
                           </span>
-                        )}
+                        </span>
                         {act.hasPhoto && (
                           <button
                             onClick={(e) => {
@@ -115,6 +122,7 @@ export const ActivityFeed = memo(function ActivityFeed({
                         )}
                       </>
                     )}
+
                     {act.type === 'START_SHIFT' && (
                       <span className="text-green-500 font-medium">Bắt đầu ca</span>
                     )}
