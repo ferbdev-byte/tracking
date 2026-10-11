@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getToken, authFetch } from '../lib/auth';
+import { Geofence } from '../lib/geoUtils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -105,11 +106,13 @@ export function useRealtimeTracking() {
   const [employees, setEmployees] = useState<EmployeeDetail[]>([]);
   const [checkins, setCheckins] = useState<any[]>([]);
   const [activities, setActivities] = useState<ActivityData[]>([]);
+  const [geofences, setGeofences] = useState<Geofence[]>([]);
   const [dashboardStats, setDashboardStats] = useState<any>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'>('DISCONNECTED');
+
 
   // Grace period timers: key = userId, value = setTimeout handle
   // After socket disconnect, we wait 30s for GPS data before marking OFFLINE
@@ -224,6 +227,13 @@ export function useRealtimeTracking() {
       });
       setCheckins(dashboard.recentCheckins || []);
       setActivities(dashboard.recentActivities || []);
+
+      // Fetch geofences for location matching
+      authFetch(`${API_URL}/api/v1/admin/geofences`)
+        .then(res => res.ok ? res.json() : [])
+        .then(data => { if (Array.isArray(data)) setGeofences(data); })
+        .catch(() => {});
+
       setDashboardStats({
         working: dashboard.working,
         idle: dashboard.idle,
@@ -589,5 +599,5 @@ export function useRealtimeTracking() {
     };
   }, []);
 
-  return { markers, employees, checkins, activities, dashboardStats, socket, loading, error, connectionStatus, refetch: fetchInitialState };
+  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, error, connectionStatus, refetch: fetchInitialState };
 }
