@@ -73,6 +73,7 @@ export const applySchemaV1 = async (txn: SQLite.SQLiteDatabase) => {
   await addColumnIfMissing(txn, 'checkins', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'nextRetryAt', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'quarantineReason', 'TEXT');
+  await addColumnIfMissing(txn, 'checkins', 'locationUnavailable', 'INTEGER DEFAULT 0');
 
   // Migrate existing legacy quarantined records that have no quarantineReason to OUT_OF_SHIFT
   await txn.execAsync(`
