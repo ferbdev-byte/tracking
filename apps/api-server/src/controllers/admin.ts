@@ -68,7 +68,6 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       attendancesToday,
       checkinsToday,
       recentCheckins,
-      recentAttendances,
       locations
     ] = await Promise.all([
       prisma.attendance.findMany({
@@ -79,7 +78,14 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
             attendanceScope
           ]
         },
-        select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true },
+        select: {
+          id: true,
+          userId: true,
+          startTime: true,
+          endTime: true,
+          lastHeartbeatAt: true,
+          user: { select: { username: true, fullName: true } }
+        },
         orderBy: { startTime: 'desc' }
       }),
       prisma.checkin.count({
@@ -111,24 +117,6 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
           user: { select: { username: true, fullName: true } }
         }
       }),
-      prisma.attendance.findMany({
-        where: {
-          AND: [
-            { startTime: { gte: start, lte: end } },
-            { userId: { in: userIds } },
-            attendanceScope
-          ]
-        },
-        orderBy: { startTime: 'desc' },
-        take: 20,
-        select: {
-          id: true,
-          userId: true,
-          startTime: true,
-          endTime: true,
-          user: { select: { username: true, fullName: true } }
-        }
-      }),
       prisma.location.groupBy({
         by: ['userId'],
         _max: { deviceTime: true, serverTime: true },
@@ -140,6 +128,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         }
       })
     ]);
+
+    const recentAttendances = attendancesToday.slice(0, 20);
 
     const activities = [
       ...recentCheckins.map(c => ({
