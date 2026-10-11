@@ -35,6 +35,12 @@ export default function EmployeeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
+
+  // GPS Route Replay State
+  const [routePoints, setRoutePoints] = useState<[number, number, number, number | null, number | null][]>([]);
+  const [routeLoading, setRouteLoading] = useState(true);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [routeMeta, setRouteMeta] = useState<{ total: number; returned: number; truncated: boolean } | null>(null);
   
   // Need employee details for the header (name, status)
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
@@ -127,15 +133,36 @@ export default function EmployeeDetailPage() {
 
   const fetchHistory = async (targetDate: string) => {
     setLoading(true);
+    setRouteLoading(true);
     setError(null);
+    setRouteError(null);
     try {
-      const res = await authFetch(`${API_URL}/api/v1/admin/employees/${employeeId}/history?date=${targetDate}`);
-      if (!res.ok) {
-        if (res.status === 404) throw new Error("Không tìm thấy nhân viên");
+      const [historyRes, routeRes] = await Promise.all([
+        authFetch(`${API_URL}/api/v1/admin/employees/${employeeId}/history?date=${targetDate}`),
+        authFetch(`${API_URL}/api/v1/admin/employees/${employeeId}/route?date=${targetDate}`)
+      ]);
+
+      if (!historyRes.ok) {
+        if (historyRes.status === 404) throw new Error("Không tìm thấy nhân viên");
         throw new Error("Không thể tải lịch sử di chuyển");
       }
-      const historyData = await res.json();
+      const historyData = await historyRes.json();
       setData(historyData);
+
+      // Handle Route Replay Data
+      if (routeRes.ok) {
+        const routeData = await routeRes.json();
+        setRoutePoints(routeData.points || []);
+        setRouteMeta({
+          total: routeData.total || 0,
+          returned: routeData.returned || 0,
+          truncated: !!routeData.truncated
+        });
+      } else {
+        const errJson = await routeRes.json().catch(() => ({}));
+        setRouteError(errJson.error || 'Không thể tải lộ trình replay');
+        setRoutePoints([]);
+      }
       
       // Auto fit bounds on initial load
       setTimeout(() => setFitRouteRequest(prev => prev + 1), 500);
@@ -163,6 +190,7 @@ export default function EmployeeDetailPage() {
       setError(err.message);
     } finally {
       setLoading(false);
+      setRouteLoading(false);
     }
   };
 
@@ -192,6 +220,22 @@ export default function EmployeeDetailPage() {
           const newLocations = batch.locations.filter((l: any) => !existingIds.has(new Date(l.deviceTime).getTime()));
           
           if (newLocations.length === 0) return prev;
+
+          // Also update routePoints if viewing today
+          if (date === getTodayDateStringGMT7()) {
+            const newPoints: [number, number, number, number | null, number | null][] = newLocations
+              .filter((l: any) => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude))
+              .map((l: any) => [
+                Number(l.latitude),
+                Number(l.longitude),
+                new Date(l.deviceTime).getTime(),
+                l.speed != null ? Number(l.speed) : null,
+                l.accuracy != null ? Number(l.accuracy) : null
+              ]);
+            if (newPoints.length > 0) {
+              setRoutePoints(curr => [...curr, ...newPoints]);
+            }
+          }
 
           return {
             ...prev,
@@ -284,24 +328,29 @@ export default function EmployeeDetailPage() {
           checkins={checkins || []} 
           focusedPoint={focusedPoint}
           onFitRouteRequest={fitRouteRequest}
+          routePoints={routePoints}
+          routeLoading={routeLoading}
+          routeError={routeError}
+          routeMeta={routeMeta}
+          selectedDate={date}
         />
         
         {/* Empty Map State Overlay */}
-        {validLocations.length === 0 && checkins.length === 0 && !loading && !error && (
-          <div className="absolute inset-0 z-10 bg-white/40 backdrop-blur-sm flex items-center justify-center">
-            <div className="bg-white p-8 rounded-3xl shadow-xl border border-slate-200/60 text-center max-w-sm">
-              <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <MapIcon className="w-10 h-10 text-slate-300" />
+        {validLocations.length === 0 && checkins.length === 0 && routePoints.length === 0 && !loading && !routeLoading && !error && !routeError && (
+          <div className="absolute inset-0 z-10 bg-white/40 dark:bg-black/40 backdrop-blur-sm flex items-center justify-center pointer-events-none">
+            <div className="bg-white dark:bg-slate-900 p-8 rounded-3xl shadow-xl border border-slate-200/60 dark:border-slate-800 text-center max-w-sm pointer-events-auto">
+              <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-6">
+                <MapIcon className="w-10 h-10 text-slate-300 dark:text-slate-600" />
               </div>
-              <h3 className="text-xl font-black text-slate-800 mb-2 tracking-tight">Không có dữ liệu GPS</h3>
-              <p className="text-sm text-slate-500 font-medium">Chưa có bản ghi lộ trình hoặc check-in nào trong ngày này.</p>
+              <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 mb-2 tracking-tight">Không có dữ liệu GPS</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">Chưa có bản ghi lộ trình hoặc check-in nào trong ngày này.</p>
             </div>
           </div>
         )}
       </div>
 
       {/* Floating Panel (Details & Timeline) */}
-      <div className="absolute left-0 right-0 bottom-0 h-[45vh] md:h-auto md:top-4 md:left-4 md:right-auto md:bottom-4 md:w-[400px] bg-white shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200/60 flex flex-col z-20 overflow-hidden transition-all duration-300">
+      <div className="absolute left-0 right-0 bottom-0 h-[45vh] md:h-auto md:top-4 md:left-4 md:right-auto md:bottom-4 md:w-[400px] bg-white dark:bg-slate-900 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200/60 dark:border-slate-800 flex flex-col z-20 overflow-hidden transition-all duration-300">
         {/* Mobile Handle */}
         <div className="w-full flex justify-center py-2 md:hidden shrink-0 bg-white border-b border-slate-100">
           <div className="w-12 h-1.5 bg-slate-200 rounded-full"></div>

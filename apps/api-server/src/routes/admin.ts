@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
@@ -55,6 +55,7 @@ const upload = multer({
 router.get('/dashboard', requirePermission('reports.view'), getDashboard);
 router.get('/employees', requirePermission('users.view'), getEmployees);
 router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
+router.get('/employees/:id/route', requirePermission('tracking.history'), getEmployeeRoute);
 router.get('/employees/:id/locations', requirePermission('tracking.history'), getEmployeeLocationsPaginated);
 router.get('/reconciliation', requirePermission('reports.view'), getDailyReconciliation);
 router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);

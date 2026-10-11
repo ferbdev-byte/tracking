@@ -607,6 +607,167 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
   }
 };
 
+function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371e3; // metres
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
+  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
+
+  const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+            Math.cos(phi1) * Math.cos(phi2) *
+            Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  return R * c;
+}
+
+type RoutePointTuple = [number, number, number, number | null, number | null]; // [lat, lng, timeMs, speed, accuracy]
+
+export const getEmployeeRoute = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { date } = req.query; // YYYY-MM-DD
+
+    // 1. Phân quyền dùng chung canAccessResource với /history
+    const canView = await authService.canAccessResource(authUser, 'tracking.history', 'User', id);
+    if (!canView) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    // 2. Validate date định dạng và khoảng thời gian (không quá 90 ngày trước, không ở tương lai)
+    if (!date || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
+    }
+
+    const { start, end } = getDayBoundsGMT7(date);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return res.status(400).json({ error: 'Invalid date value' });
+    }
+
+    const now = new Date();
+    const diffMs = now.getTime() - start.getTime();
+    const maxAgeMs = 90 * 24 * 60 * 60 * 1000;
+    if (start.getTime() > now.getTime() + 24 * 60 * 60 * 1000 || diffMs > maxAgeMs) {
+      return res.status(400).json({ error: 'Date must be within the last 90 days and not in the future' });
+    }
+
+    // 3. Đúng 1 lượt query Location, dùng index [userId, deviceTime], take tối đa 20000
+    const rawLocations = await prisma.location.findMany({
+      where: {
+        userId: id,
+        deviceTime: { gte: start, lte: end }
+      },
+      select: {
+        latitude: true,
+        longitude: true,
+        deviceTime: true,
+        speed: true,
+        accuracy: true
+      },
+      orderBy: { deviceTime: 'asc' },
+      take: 20000
+    });
+
+    const total = rawLocations.length;
+    const truncated = total >= 20000;
+
+    // 4. Lọc điểm trùng tọa độ + thời gian và loại bỏ tốc độ nhảy phi thực tế (>150 km/h)
+    const filtered: RoutePointTuple[] = [];
+
+    for (const loc of rawLocations) {
+      if (loc.latitude == null || loc.longitude == null || isNaN(loc.latitude) || isNaN(loc.longitude)) {
+        continue;
+      }
+
+      const lat = Number(loc.latitude);
+      const lng = Number(loc.longitude);
+      const timeMs = loc.deviceTime.getTime();
+      const speed = loc.speed != null ? Number(loc.speed) : null;
+      const accuracy = loc.accuracy != null ? Number(loc.accuracy) : null;
+
+      if (filtered.length === 0) {
+        filtered.push([lat, lng, timeMs, speed, accuracy]);
+        continue;
+      }
+
+      const prev = filtered[filtered.length - 1];
+      const prevLat = prev[0];
+      const prevLng = prev[1];
+      const prevTimeMs = prev[2];
+
+      // Loại điểm trùng tọa độ + thời gian
+      if (lat === prevLat && lng === prevLng && timeMs === prevTimeMs) {
+        continue;
+      }
+
+      const timeDeltaSec = (timeMs - prevTimeMs) / 1000;
+      const distMeters = calculateHaversineDistance(prevLat, prevLng, lat, lng);
+
+      if (timeDeltaSec <= 0) {
+        continue;
+      }
+
+      const speedKmh = (distMeters / 1000) / (timeDeltaSec / 3600);
+      if (speedKmh > 150) {
+        // Tốc độ nhảy phi thực tế (>150 km/h) giữa 2 điểm liên tiếp
+        continue;
+      }
+
+      filtered.push([lat, lng, timeMs, speed, accuracy]);
+    }
+
+    // 5. Nếu >3000 điểm thì lấy mẫu
+    let resultPoints = filtered;
+    if (resultPoints.length > 3000) {
+      const stepSampled: RoutePointTuple[] = [];
+      stepSampled.push(resultPoints[0]); // Luôn giữ điểm đầu
+
+      let lastKept = resultPoints[0];
+      for (let i = 1; i < resultPoints.length - 1; i++) {
+        const curr = resultPoints[i];
+        const distMeters = calculateHaversineDistance(lastKept[0], lastKept[1], curr[0], curr[1]);
+        const timeDiffSec = (curr[2] - lastKept[2]) / 1000;
+
+        if (distMeters >= 10 || timeDiffSec >= 60) {
+          stepSampled.push(curr);
+          lastKept = curr;
+        }
+      }
+
+      stepSampled.push(resultPoints[resultPoints.length - 1]); // Luôn giữ điểm cuối
+
+      // Nếu sau bước 1 vẫn >3000 điểm thì lấy mẫu đều
+      if (stepSampled.length > 3000) {
+        const uniformSampled: RoutePointTuple[] = [];
+        const targetCount = 3000;
+        const maxIdx = stepSampled.length - 1;
+
+        for (let i = 0; i < targetCount; i++) {
+          const idx = Math.round((i * maxIdx) / (targetCount - 1));
+          uniformSampled.push(stepSampled[idx]);
+        }
+        resultPoints = uniformSampled;
+      } else {
+        resultPoints = stepSampled;
+      }
+    }
+
+    // 6. Trả về gọn nhẹ
+    return res.json({
+      points: resultPoints,
+      total,
+      returned: resultPoints.length,
+      truncated
+    });
+  } catch (error) {
+    console.error('getEmployeeRoute error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+
 export const getEmployeeLocationsPaginated = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;

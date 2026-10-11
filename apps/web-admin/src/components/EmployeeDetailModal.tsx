@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera } from 'lucide-react';
+import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera, Play } from 'lucide-react';
 import Link from 'next/link';
 import { EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';
@@ -339,12 +339,18 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
       </div>
 
       {/* Footer Actions */}
-      <div className="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+      <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between shrink-0">
         <Link
           href={`/employees/${employee.id}?date=${todayStr}`}
-          className="text-[11px] font-bold text-slate-600 hover:text-blue-700 flex items-center gap-1 transition-colors uppercase tracking-wider"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-all uppercase tracking-wider"
         >
-          <ExternalLink size={12} /> Chi tiết lộ trình
+          <Play size={13} fill="currentColor" /> Xem lộ trình
+        </Link>
+        <Link
+          href={`/employees/${employee.id}?date=${todayStr}`}
+          className="text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition-colors uppercase tracking-wider"
+        >
+          <ExternalLink size={12} /> Chi tiết
         </Link>
       </div>
 
