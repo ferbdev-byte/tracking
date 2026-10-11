@@ -92,6 +92,18 @@ export default function DashboardPage() {
     return () => window.removeEventListener('toggle-activity-feed', handleToggle);
   }, []);
 
+  // Listen for employee selection from notification center
+  useEffect(() => {
+    const handleSelectEmployee = (e: Event) => {
+      const customEvent = e as CustomEvent<{ id: string }>;
+      if (customEvent.detail?.id) {
+        setSelectedEmployeeId(customEvent.detail.id);
+      }
+    };
+    window.addEventListener('select-dashboard-employee', handleSelectEmployee);
+    return () => window.removeEventListener('select-dashboard-employee', handleSelectEmployee);
+  }, []);
+
   const isInitialLoading = loading && Object.keys(markers).length === 0;
   const markerArray      = Object.values(markers);
 
