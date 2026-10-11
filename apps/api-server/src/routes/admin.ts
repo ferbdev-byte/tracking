@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
@@ -59,6 +59,7 @@ router.get('/employees/:id/route', requirePermission('tracking.history'), getEmp
 router.get('/employees/:id/locations', requirePermission('tracking.history'), getEmployeeLocationsPaginated);
 router.get('/reconciliation', requirePermission('reports.view'), getDailyReconciliation);
 router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
+router.get('/reports/summary', requirePermission('reports.view'), getPeriodReportSummary);
 
 // Account Management
 router.get('/accounts', requirePermission('users.manage'), getAccounts);
