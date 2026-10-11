@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -68,6 +68,14 @@ export default function LeavesPage() {
     leaveId: string;
     reason: string;
   }>({ isOpen: false, leaveId: '', reason: '' });
+
+  // Bulk action states
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkRejectModal, setBulkRejectModal] = useState<{
+    isOpen: boolean;
+    reason: string;
+  }>({ isOpen: false, reason: '' });
 
   useEffect(() => {
     const info = getUserInfo();
@@ -186,18 +194,131 @@ export default function LeavesPage() {
   };
 
   // Filter
-  const filteredLeaves = leaves.filter(l => {
-    if (filterStatus !== 'ALL' && l.status !== filterStatus) return false;
-    
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const matchName = l.user?.fullName?.toLowerCase().includes(q);
-      const matchCode = l.user?.employeeCode?.toLowerCase().includes(q);
-      if (!matchName && !matchCode) return false;
+  const filteredLeaves = useMemo(() => {
+    return leaves.filter(l => {
+      if (filterStatus !== 'ALL' && l.status !== filterStatus) return false;
+      
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matchName = l.user?.fullName?.toLowerCase().includes(q);
+        const matchCode = l.user?.employeeCode?.toLowerCase().includes(q);
+        if (!matchName && !matchCode) return false;
+      }
+      
+      return true;
+    });
+  }, [leaves, filterStatus, searchQuery]);
+
+  // Pending leaves available for bulk selection within current filter view
+  const pendingFilteredLeaves = useMemo(() => {
+    return filteredLeaves.filter(l => l.status === 'PENDING');
+  }, [filteredLeaves]);
+
+  const allPendingSelected = pendingFilteredLeaves.length > 0 && pendingFilteredLeaves.every(l => selectedIds.has(l.id));
+  const somePendingSelected = pendingFilteredLeaves.some(l => selectedIds.has(l.id)) && !allPendingSelected;
+
+  const handleToggleSelectRow = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    if (allPendingSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pendingFilteredLeaves.forEach(l => next.delete(l.id));
+        return next;
+      });
+    } else {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        pendingFilteredLeaves.forEach(l => next.add(l.id));
+        return next;
+      });
     }
-    
-    return true;
-  });
+  };
+
+  const handleBulkApprove = () => {
+    if (selectedIds.size === 0) return;
+    setConfirmModal({
+      isOpen: true,
+      title: 'Xác nhận duyệt hàng loạt',
+      message: `Bạn có chắc chắn muốn duyệt ${selectedIds.size} đơn xin phép đã chọn?`,
+      type: 'info',
+      onConfirm: async () => {
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+        await executeBulkDecision('APPROVED');
+      }
+    });
+  };
+
+  const executeBulkDecision = async (status: 'APPROVED' | 'REJECTED', reason?: string) => {
+    const idsToProcess = Array.from(selectedIds);
+    if (idsToProcess.length === 0) return;
+
+    setBulkProcessing(true);
+    try {
+      const res = await authFetch(`${API_URL}/api/v1/leaves/bulk-decision`, {
+        method: 'POST',
+        body: JSON.stringify({
+          ids: idsToProcess,
+          status,
+          rejectReason: reason
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Lỗi khi xử lý hàng loạt');
+      }
+
+      const json = await res.json();
+      const result = json.data || {};
+      const successIds: string[] = result.successIds || [];
+      const errors: Array<{ id: string; reason: string }> = result.errors || [];
+
+      // Update local state based on actual successIds
+      if (successIds.length > 0) {
+        const successSet = new Set(successIds);
+        setLeaves(prev =>
+          prev.map(l =>
+            successSet.has(l.id)
+              ? { ...l, status, rejectReason: status === 'REJECTED' ? (reason || undefined) : undefined }
+              : l
+          )
+        );
+      }
+
+      // Deselect successfully processed ids
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        successIds.forEach(id => next.delete(id));
+        return next;
+      });
+
+      // Notification feedback
+      if (errors.length === 0) {
+        showToast(`Đã ${status === 'APPROVED' ? 'duyệt' : 'từ chối'} thành công ${successIds.length} đơn`, 'success');
+      } else if (successIds.length === 0) {
+        const firstReason = errors[0]?.reason || 'Không thể xử lý đơn';
+        showToast(`Thất bại: ${firstReason} (${errors.length} đơn lỗi)`, 'error');
+        fetchLeaves(true);
+      } else {
+        showToast(`Đã xử lý ${successIds.length}/${idsToProcess.length} đơn. ${errors.length} đơn lỗi (vui lòng kiểm tra lại)`, 'info');
+        fetchLeaves(true);
+      }
+
+      setBulkRejectModal({ isOpen: false, reason: '' });
+    } catch (err: any) {
+      showToast(err.message || 'Lỗi xử lý hàng loạt', 'error');
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
 
   return (
     <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
@@ -256,6 +377,9 @@ export default function LeavesPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg)]">
+                    <th className="p-4 w-12 text-center">
+                      <div className="h-4 w-4 bg-slate-200 dark:bg-slate-700/60 rounded mx-auto" />
+                    </th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Nhân viên</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Loại nghỉ</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thời gian</th>
@@ -267,6 +391,9 @@ export default function LeavesPage() {
                 <tbody className="divide-y divide-[var(--fp-border)]">
                   {[1, 2, 3, 4, 5].map((i) => (
                     <tr key={i} className="h-16">
+                      <td className="p-4 w-12 text-center">
+                        <div className="h-4 w-4 bg-slate-200 dark:bg-slate-700/60 rounded mx-auto" />
+                      </td>
                       <td className="p-4">
                         <div className="space-y-1.5">
                           <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700/60 rounded" />
@@ -335,6 +462,19 @@ export default function LeavesPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg)]">
+                    <th className="p-4 w-12 text-center">
+                      <input
+                        type="checkbox"
+                        checked={allPendingSelected}
+                        ref={el => {
+                          if (el) el.indeterminate = somePendingSelected;
+                        }}
+                        onChange={handleToggleSelectAll}
+                        disabled={pendingFilteredLeaves.length === 0 || bulkProcessing}
+                        className="w-4 h-4 rounded border-[var(--fp-border)] bg-[var(--fp-bg)] text-[var(--fp-accent)] focus:ring-[var(--fp-accent)] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        title="Chọn tất cả đơn chờ duyệt đang hiển thị"
+                      />
+                    </th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Nhân viên</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Loại nghỉ</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thời gian</th>
@@ -346,6 +486,20 @@ export default function LeavesPage() {
                 <tbody className="divide-y divide-[var(--fp-border)]">
                   {filteredLeaves.map((leave) => (
                     <tr key={leave.id} className="hover:bg-[var(--fp-bg-hover)] transition-colors">
+                      <td className="p-4 w-12 text-center">
+                        {leave.status === 'PENDING' ? (
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(leave.id)}
+                            onChange={() => handleToggleSelectRow(leave.id)}
+                            disabled={bulkProcessing || processingId === leave.id}
+                            className="w-4 h-4 rounded border-[var(--fp-border)] bg-[var(--fp-bg)] text-[var(--fp-accent)] focus:ring-[var(--fp-accent)] cursor-pointer"
+                            title={`Chọn đơn của ${leave.user?.fullName || 'nhân viên'}`}
+                          />
+                        ) : (
+                          <span className="text-xs text-[var(--fp-text-muted)] opacity-30 select-none">—</span>
+                        )}
+                      </td>
                       <td className="p-4">
                         <div className="font-medium text-white">{leave.user?.fullName || 'Không xác định'}</div>
                         <div className="text-xs text-[var(--fp-text-secondary)]">{leave.user?.employeeCode}</div>
@@ -380,16 +534,16 @@ export default function LeavesPage() {
                             <div className="flex gap-2">
                               <button
                                 onClick={() => handleApprove(leave.id)}
-                                disabled={processingId !== null}
-                                className={`p-1.5 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                disabled={processingId !== null || bulkProcessing}
+                                className={`p-1.5 bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500 hover:text-white rounded-lg transition-colors ${processingId !== null || bulkProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 title="Duyệt"
                               >
                                 <Check size={18} />
                               </button>
                               <button
                                 onClick={() => setRejectModal({ isOpen: true, leaveId: leave.id, reason: '' })}
-                                disabled={processingId !== null}
-                                className={`p-1.5 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                disabled={processingId !== null || bulkProcessing}
+                                className={`p-1.5 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white rounded-lg transition-colors ${processingId !== null || bulkProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
                                 title="Từ chối"
                               >
                                 <X size={18} />
@@ -407,6 +561,49 @@ export default function LeavesPage() {
         )}
       </div>
 
+      {/* Floating Bulk Action Bar */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[3000] w-[95%] max-w-2xl bg-[var(--fp-surface)]/95 backdrop-blur-md border border-[var(--fp-accent)]/50 shadow-2xl rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 animate-fp-fade-up">
+          <div className="flex items-center gap-3">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--fp-accent)] text-xs font-bold text-white shadow-sm">
+              {selectedIds.size}
+            </span>
+            <span className="text-sm font-semibold text-white">
+              Đã chọn <span className="text-[var(--fp-accent)] font-bold">{selectedIds.size}</span> đơn chờ duyệt
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              disabled={bulkProcessing}
+              className="text-xs text-[var(--fp-text-muted)] hover:text-white underline transition-colors ml-1 disabled:opacity-50"
+            >
+              Bỏ chọn
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleBulkApprove}
+              disabled={bulkProcessing}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Check size={15} />
+              {bulkProcessing ? 'Đang xử lý...' : `Duyệt (${selectedIds.size})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setBulkRejectModal({ isOpen: true, reason: '' })}
+              disabled={bulkProcessing}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-rose-600/20 flex items-center gap-1.5 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <X size={15} />
+              {bulkProcessing ? 'Đang xử lý...' : `Từ chối (${selectedIds.size})`}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Single Approve Modal */}
       <ConfirmModal
         open={confirmModal.isOpen}
         onCancel={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
@@ -416,6 +613,7 @@ export default function LeavesPage() {
         isDestructive={confirmModal.type === 'danger'}
       />
 
+      {/* Single Reject Modal */}
       {rejectModal.isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="bg-[var(--fp-surface)] border border-[var(--fp-border)] rounded-2xl p-6 w-full max-w-md shadow-2xl">
@@ -446,6 +644,53 @@ export default function LeavesPage() {
                 className={`px-4 py-2 rounded-xl bg-red-500 text-white font-medium hover:bg-red-600 transition-colors ${processingId !== null ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 {processingId !== null ? 'Đang xử lý...' : 'Từ chối'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Reject Modal */}
+      {bulkRejectModal.isOpen && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-[var(--fp-surface)] border border-[var(--fp-border)] rounded-2xl p-6 w-full max-w-md shadow-2xl">
+            <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+              <X size={20} className="text-rose-500" />
+              Từ chối hàng loạt ({selectedIds.size} đơn)
+            </h3>
+            
+            <div className="p-3 mb-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 font-medium leading-relaxed">
+              ⚠️ Lưu ý: Lý do này sẽ áp dụng cho tất cả <strong className="text-white underline">{selectedIds.size} đơn</strong> xin phép đã chọn.
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-[var(--fp-text-secondary)] mb-1">
+                  Lý do từ chối chung <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  className="w-full bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-red-500 transition-colors h-24 resize-none"
+                  placeholder="Nhập lý do bắt buộc áp dụng chung..."
+                  value={bulkRejectModal.reason}
+                  onChange={(e) => setBulkRejectModal(prev => ({ ...prev, reason: e.target.value }))}
+                />
+              </div>
+            </div>
+            
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setBulkRejectModal({ isOpen: false, reason: '' })}
+                disabled={bulkProcessing}
+                className="px-4 py-2 rounded-xl text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] transition-colors disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={() => executeBulkDecision('REJECTED', bulkRejectModal.reason)}
+                disabled={bulkProcessing || !bulkRejectModal.reason.trim()}
+                className={`px-4 py-2 rounded-xl bg-rose-600 text-white font-medium hover:bg-rose-500 transition-colors ${bulkProcessing || !bulkRejectModal.reason.trim() ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                {bulkProcessing ? 'Đang xử lý...' : `Xác nhận từ chối (${selectedIds.size})`}
               </button>
             </div>
           </div>
