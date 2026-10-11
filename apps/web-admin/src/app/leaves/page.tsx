@@ -251,14 +251,83 @@ export default function LeavesPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center p-12">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--fp-border)] border-t-[var(--fp-accent)] animate-spin" />
+          <div className="overflow-hidden rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)] animate-pulse">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg)]">
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Nhân viên</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Loại nghỉ</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thời gian</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Lý do</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Trạng thái</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--fp-border)]">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <tr key={i} className="h-16">
+                      <td className="p-4">
+                        <div className="space-y-1.5">
+                          <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                          <div className="h-3 w-16 bg-slate-200 dark:bg-slate-700/40 rounded" />
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                      </td>
+                      <td className="p-4">
+                        <div className="space-y-1.5">
+                          <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                          <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700/40 rounded" />
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <div className="h-4 w-40 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                      </td>
+                      <td className="p-4">
+                        <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700/50 rounded-full" />
+                      </td>
+                      <td className="p-4">
+                        <div className="flex gap-2">
+                          <div className="h-8 w-8 bg-slate-200 dark:bg-slate-700/50 rounded-lg" />
+                          <div className="h-8 w-8 bg-slate-200 dark:bg-slate-700/50 rounded-lg" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : filteredLeaves.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center" style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '12px' }}>
             <CalendarDays size={48} className="text-[var(--fp-text-muted)] mb-4 opacity-50" />
-            <h3 className="text-lg font-medium text-white mb-2">Không có đơn xin phép nào</h3>
-            <p className="text-[var(--fp-text-secondary)]">Thử thay đổi bộ lọc hoặc tìm kiếm khác</p>
+            {searchQuery || filterStatus !== 'ALL' ? (
+              <>
+                <h3 className="text-lg font-medium text-white mb-2">Không tìm thấy đơn xin phép phù hợp</h3>
+                <p className="text-[var(--fp-text-secondary)] mb-4 max-w-md">
+                  Không có kết quả nào khớp với bộ lọc hoặc từ khóa tìm kiếm đã chọn.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setFilterStatus('ALL');
+                  }}
+                  className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
+                >
+                  Xóa bộ lọc
+                </button>
+              </>
+            ) : (
+              <>
+                <h3 className="text-lg font-medium text-white mb-2">Chưa có đơn xin phép nào</h3>
+                <p className="text-[var(--fp-text-secondary)] max-w-md">
+                  Hiện chưa có nhân viên nào gửi yêu cầu xin nghỉ phép trong hệ thống.
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-hidden rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)]">

@@ -153,14 +153,56 @@ export default function ReportsPage() {
         </div>
 
         {loading ? (
-          <div className="flex items-center justify-center p-12">
-            <div className="w-8 h-8 rounded-full border-2 border-[var(--fp-border)] border-t-[var(--fp-accent)] animate-spin" />
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div
+                key={i}
+                className="p-5 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)] animate-pulse flex flex-col h-48 space-y-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700/60 rounded" />
+                    <div className="h-3 w-16 bg-slate-200 dark:bg-slate-700/40 rounded" />
+                  </div>
+                  <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700/40 rounded" />
+                </div>
+                <div className="flex-1 bg-[var(--fp-bg)] rounded-lg p-3 border border-[var(--fp-border)]/50 space-y-2">
+                  <div className="h-3.5 w-full bg-slate-200 dark:bg-slate-700/50 rounded" />
+                  <div className="h-3.5 w-4/5 bg-slate-200 dark:bg-slate-700/40 rounded" />
+                </div>
+                <div className="h-3 w-24 bg-slate-200 dark:bg-slate-700/30 rounded ml-auto" />
+              </div>
+            ))}
           </div>
         ) : filteredReports.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center" style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '12px' }}>
             <BarChart2 size={48} className="text-[var(--fp-text-muted)] mb-4 opacity-50" />
-            <h3 className="text-lg font-medium text-white mb-2">Không có báo cáo nào</h3>
-            <p className="text-[var(--fp-text-secondary)]">Thay đổi ngày hoặc từ khóa tìm kiếm</p>
+            {searchQuery || filterDate ? (
+              <>
+                <h3 className="text-lg font-medium text-white mb-2">Không tìm thấy báo cáo phù hợp</h3>
+                <p className="text-[var(--fp-text-secondary)] mb-4 max-w-md">
+                  Không có báo cáo nào khớp với ngày {filterDate ? `"${filterDate}"` : ''} hoặc từ khóa tìm kiếm đã chọn.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterDate('');
+                    setSearchQuery('');
+                  }}
+                  className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
+                >
+                  Xem tất cả báo cáo
+                </button>
+              </>
+            ) : (
+              <>
+                <h3 className="text-lg font-medium text-white mb-2">Chưa có báo cáo nào</h3>
+                <p className="text-[var(--fp-text-secondary)] max-w-md">
+                  Hiện chưa có nhân sự nào gửi báo cáo công việc trên hệ thống.
+                </p>
+              </>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

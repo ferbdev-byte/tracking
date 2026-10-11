@@ -111,6 +111,7 @@ export function useRealtimeTracking() {
   const [dashboardStats, setDashboardStats] = useState<any>(null);
   const { socket, isConnected } = useSocket();
   const [loading, setLoading] = useState(true);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const connectionStatus: 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED' = isConnected ? 'CONNECTED' : 'DISCONNECTED';
 
@@ -254,6 +255,7 @@ export function useRealtimeTracking() {
       setError(err.message);
     } finally {
       setLoading(false);
+      setIsLoaded(true);
     }
   };
 
@@ -607,5 +609,7 @@ export function useRealtimeTracking() {
     };
   }, [socket]);
 
-  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, error, connectionStatus, refetch: fetchInitialState };
+  const isInitialLoading = !isLoaded && loading;
+
+  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, refetch: fetchInitialState };
 }

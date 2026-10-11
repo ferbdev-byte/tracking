@@ -59,7 +59,7 @@ import { findGeofenceForPoint } from '../lib/geoUtils';
 export default function DashboardPage() {
   const {
     markers, employees, checkins, activities, geofences = [],
-    dashboardStats, loading, error, connectionStatus,
+    dashboardStats, loading, isLoaded, error, connectionStatus,
   } = useRealtimeTracking();
 
   const [now, setNow] = useState(Date.now());
@@ -104,7 +104,7 @@ export default function DashboardPage() {
     return () => window.removeEventListener('select-dashboard-employee', handleSelectEmployee);
   }, []);
 
-  const isInitialLoading = loading && Object.keys(markers).length === 0;
+  const isInitialLoading = !isLoaded || (loading && Object.keys(markers).length === 0);
   const markerArray      = useMemo(() => Object.values(markers), [markers]);
 
   const handleSelectEmployee = useCallback((id: string) => {
@@ -248,6 +248,7 @@ export default function DashboardPage() {
           checkins={checkins}
           geofences={geofences}
           onSelectEmployee={setSelectedEmployeeId}
+          loading={isInitialLoading}
         />
 
         {/* KPIs (Top Center & Right) */}
@@ -259,6 +260,7 @@ export default function DashboardPage() {
              countOffline={countOffline}
              currentFilter={selectedTrackingFilter}
              onFilterChange={setSelectedTrackingFilter}
+             loading={isInitialLoading}
            />
         </div>
         
@@ -357,6 +359,7 @@ export default function DashboardPage() {
                 selectedEmployeeId={selectedEmployeeId}
                 setSelectedEmployeeId={handleSelectEmployee}
                 isInitialLoading={isInitialLoading}
+                hasActiveFilters={!!hasActiveFilters}
               />
             ) : (
               <LocationGroupList
@@ -368,6 +371,7 @@ export default function DashboardPage() {
                 searchQuery={searchQuery}
                 selectedPointFilter={selectedPointFilter}
                 selectedStatusFilter={selectedStatusFilter}
+                isInitialLoading={isInitialLoading}
               />
             )}
           </div>
@@ -395,13 +399,14 @@ export default function DashboardPage() {
               employees={employees}
               geofences={geofences}
               onSelectEmployee={handleSelectEmployee}
+              isLoading={isInitialLoading}
             />
           </div>
         </div>
 
         {/* Chart (Right Bottom) */}
         <div className="order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
-          <BentoChart checkins={checkins} />
+          <BentoChart checkins={checkins} isLoading={isInitialLoading} />
         </div>
 
 
