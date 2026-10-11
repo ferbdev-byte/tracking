@@ -133,8 +133,18 @@ export default function HomeScreen({ navigation }: any) {
   }, [runEntranceAnimation]);
 
   const loadData = useCallback(async () => {
+    const t0 = Date.now();
+    if (__DEV__) console.log(`[PERF][${t0}] HomeScreen loadData started`);
     try {
-      const cachedUser = await AsyncStorage.getItem("user");
+      const [cachedUser, savedStatus, permResult, net] = await Promise.all([
+        AsyncStorage.getItem("user"),
+        AsyncStorage.getItem(ATTENDANCE_STATUS_KEY),
+        Location.getForegroundPermissionsAsync().catch(() => ({ status: "undetermined" as const })),
+        NetInfo.fetch().catch(() => ({ isConnected: true })),
+      ]);
+
+      if (__DEV__) console.log(`[PERF][${Date.now()}] HomeScreen initial reads fetched in ${Date.now() - t0}ms`);
+
       let currentUser = null;
       if (cachedUser) {
         try {
@@ -149,13 +159,8 @@ export default function HomeScreen({ navigation }: any) {
         } catch (e) {}
       }
 
-      const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
       if (isMounted.current && savedStatus) setShiftStatus(savedStatus);
-
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (isMounted.current) setHasLocationPerm(status === "granted");
-
-      const net = await NetInfo.fetch();
+      if (isMounted.current) setHasLocationPerm(permResult.status === "granted");
       if (isMounted.current) setIsOnline(!!net.isConnected);
 
       if (currentUser?.id) {
@@ -171,6 +176,7 @@ export default function HomeScreen({ navigation }: any) {
       if (savedStatus === "ACTIVE" && isMounted.current) {
         await updateElapsedTime();
       }
+      if (__DEV__) console.log(`[PERF][${Date.now()}] HomeScreen loadData total completed in ${Date.now() - t0}ms`);
     } catch (e) {
     } finally {
       if (isMounted.current) setRefreshing(false);
