@@ -1,4 +1,9 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
+
+async function getExcelJS() {
+  const ExcelJSModule = await import('exceljs');
+  return ((ExcelJSModule as any).default || ExcelJSModule) as typeof import('exceljs');
+}
 
 export interface TimesheetSummaryItem {
   userId: string;
@@ -61,6 +66,7 @@ export async function downloadTimesheetExcel(
   data: TimesheetExportData,
   fileName?: string
 ): Promise<void> {
+  const ExcelJS = await getExcelJS();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = 'Tracking System';
   workbook.lastModifiedBy = 'Admin';
@@ -273,6 +279,253 @@ export async function downloadTimesheetExcel(
   });
 
   const finalName = fileName || `Bang_Cham_Cong_${data.meta.startDate}_den_${data.meta.endDate}.xlsx`;
+  const url = window.URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = finalName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.URL.revokeObjectURL(url);
+}
+
+export interface PeriodReportSummaryData {
+  meta: {
+    from: string;
+    to: string;
+    groupBy: 'user' | 'team' | 'department';
+    totalCount: number;
+    generatedAt: string;
+  };
+  overview: {
+    totalWorkHours: number;
+    lateCount: number;
+    onTimeRate: number;
+    totalOvertimeHours: number;
+    approvedLeaveDays: number;
+    unauthorizedLeaveDays: number;
+    forgotEndShiftDays: number;
+  };
+  dailyTrends: Array<{
+    date: string;
+    workHours: number;
+    overtimeHours: number;
+    lateCount: number;
+  }>;
+  breakdown: Array<{
+    key: string;
+    label: string;
+    code?: string;
+    department?: string;
+    memberCount?: number;
+    totalWorkDays: number;
+    totalWorkHours: number;
+    totalOvertimeHours: number;
+    lateCount: number;
+    onTimeRate: number;
+    approvedLeaveDays: number;
+    unauthorizedLeaveDays: number;
+    forgotEndShiftDays: number;
+  }>;
+  notes?: string[];
+}
+
+/**
+ * Tạo và tải file Excel báo cáo tổng hợp tuần / tháng (.xlsx)
+ */
+export async function downloadPeriodSummaryExcel(
+  data: PeriodReportSummaryData,
+  fileName?: string
+): Promise<void> {
+  const ExcelJS = await getExcelJS();
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Tracking System';
+  workbook.lastModifiedBy = 'Admin';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+
+  const headerFill: ExcelJS.Fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: '1E3A8A' },
+  };
+
+  const headerFont: Partial<ExcelJS.Font> = {
+    name: 'Segoe UI',
+    size: 11,
+    bold: true,
+    color: { argb: 'FFFFFF' },
+  };
+
+  const thinBorder: Partial<ExcelJS.Borders> = {
+    top: { style: 'thin', color: { argb: 'CBD5E1' } },
+    left: { style: 'thin', color: { argb: 'CBD5E1' } },
+    bottom: { style: 'thin', color: { argb: 'CBD5E1' } },
+    right: { style: 'thin', color: { argb: 'CBD5E1' } },
+  };
+
+  // Sheet 1: Tổng hợp phân nhóm
+  const groupLabel = data.meta.groupBy === 'user' ? 'Nhân viên' : data.meta.groupBy === 'team' ? 'Đội nhóm' : 'Phòng ban';
+  const summarySheet = workbook.addWorksheet(`Tổng hợp ${groupLabel}`, {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  const columns: Partial<ExcelJS.Column>[] = [
+    { header: 'STT', key: 'stt', width: 8 },
+    { header: groupLabel, key: 'label', width: 28 },
+  ];
+
+  if (data.meta.groupBy === 'user') {
+    columns.push(
+      { header: 'Mã NV', key: 'code', width: 14 },
+      { header: 'Phòng ban', key: 'department', width: 20 }
+    );
+  } else {
+    columns.push({ header: 'Số thành viên', key: 'memberCount', width: 14 });
+  }
+
+  columns.push(
+    { header: 'Số ngày công', key: 'totalWorkDays', width: 15 },
+    { header: 'Số lần trễ', key: 'lateCount', width: 14 },
+    { header: 'Tỷ lệ đúng giờ (%)', key: 'onTimeRate', width: 18 },
+    { header: 'Tổng giờ làm (h)', key: 'totalWorkHours', width: 18 },
+    { header: 'Giờ tăng ca (h)', key: 'totalOvertimeHours', width: 18 },
+    { header: 'Nghỉ phép', key: 'approvedLeaveDays', width: 14 },
+    { header: 'Vắng không phép', key: 'unauthorizedLeaveDays', width: 16 },
+    { header: 'Quên kết ca', key: 'forgotEndShiftDays', width: 14 }
+  );
+
+  summarySheet.columns = columns;
+
+  const headerRow = summarySheet.getRow(1);
+  headerRow.height = 28;
+  headerRow.eachCell((cell) => {
+    cell.fill = headerFill;
+    cell.font = headerFont;
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = thinBorder;
+  });
+
+  data.breakdown.forEach((item, index) => {
+    const rowData: Record<string, any> = {
+      stt: index + 1,
+      label: item.label,
+      totalWorkDays: item.totalWorkDays,
+      lateCount: item.lateCount,
+      onTimeRate: item.onTimeRate,
+      totalWorkHours: Number(item.totalWorkHours.toFixed(2)),
+      totalOvertimeHours: Number(item.totalOvertimeHours.toFixed(2)),
+      approvedLeaveDays: item.approvedLeaveDays,
+      unauthorizedLeaveDays: item.unauthorizedLeaveDays,
+      forgotEndShiftDays: item.forgotEndShiftDays,
+    };
+
+    if (data.meta.groupBy === 'user') {
+      rowData.code = item.code || '-';
+      rowData.department = item.department || '-';
+    } else {
+      rowData.memberCount = item.memberCount || 0;
+    }
+
+    const row = summarySheet.addRow(rowData);
+    row.height = 22;
+    row.eachCell((cell, colNumber) => {
+      cell.font = { name: 'Segoe UI', size: 10 };
+      cell.border = thinBorder;
+
+      if (colNumber === 1 || (data.meta.groupBy === 'user' && colNumber === 3)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      } else if (colNumber === 2 || (data.meta.groupBy === 'user' && colNumber === 4)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      } else {
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      }
+
+      if (colNumber >= 5) {
+        cell.numFmt = '#,##0.00';
+      }
+    });
+
+    if (index % 2 === 1) {
+      row.eachCell((cell) => {
+        if (!cell.fill || (cell.fill as any).type !== 'pattern') {
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'F8FAFC' },
+          };
+        }
+      });
+    }
+  });
+
+  // Sheet 2: Biểu đồ theo ngày
+  if (data.dailyTrends && data.dailyTrends.length > 0) {
+    const trendSheet = workbook.addWorksheet('Biểu đồ theo ngày', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    });
+
+    trendSheet.columns = [
+      { header: 'STT', key: 'stt', width: 8 },
+      { header: 'Ngày', key: 'date', width: 14 },
+      { header: 'Tổng giờ làm (h)', key: 'workHours', width: 18 },
+      { header: 'Giờ tăng ca (h)', key: 'overtimeHours', width: 18 },
+      { header: 'Số lượt trễ', key: 'lateCount', width: 14 },
+    ];
+
+    const tHeader = trendSheet.getRow(1);
+    tHeader.height = 28;
+    tHeader.eachCell((cell) => {
+      cell.fill = headerFill;
+      cell.font = headerFont;
+      cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      cell.border = thinBorder;
+    });
+
+    data.dailyTrends.forEach((day, index) => {
+      const row = trendSheet.addRow({
+        stt: index + 1,
+        date: formatDateVN(day.date),
+        workHours: Number(day.workHours.toFixed(2)),
+        overtimeHours: Number(day.overtimeHours.toFixed(2)),
+        lateCount: day.lateCount,
+      });
+      row.height = 22;
+      row.eachCell((cell, colNumber) => {
+        cell.font = { name: 'Segoe UI', size: 10 };
+        cell.border = thinBorder;
+        if (colNumber === 1 || colNumber === 2) {
+          cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        } else {
+          cell.alignment = { vertical: 'middle', horizontal: 'right' };
+        }
+        if (colNumber === 3 || colNumber === 4) {
+          cell.numFmt = '#,##0.00';
+        } else if (colNumber === 5) {
+          cell.numFmt = '#,##0';
+        }
+      });
+
+      if (index % 2 === 1) {
+        row.eachCell((cell) => {
+          if (!cell.fill || (cell.fill as any).type !== 'pattern') {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'F8FAFC' },
+            };
+          }
+        });
+      }
+    });
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+
+  const finalName = fileName || `Bao_Cao_${groupLabel}_${data.meta.from}_den_${data.meta.to}.xlsx`;
   const url = window.URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
