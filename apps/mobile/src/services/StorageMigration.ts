@@ -50,7 +50,7 @@ const runSQLiteMigration = async () => {
     // Enable WAL for performance
     await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
 
-    const TARGET_SQLITE_VERSION = 1; // Target version matches the available schema migrations
+    const TARGET_SQLITE_VERSION = 2; // Target version matches the available schema migrations
 
     // Chạy trong Transaction
     await db.withExclusiveTransactionAsync(async (txn: SQLite.SQLiteDatabase) => {
@@ -62,6 +62,11 @@ const runSQLiteMigration = async () => {
         
         if (currentVersion < 1) {
           // Version 1: Initial schema
+          await applySchemaV1(txn);
+        }
+
+        if (currentVersion < 2) {
+          // Version 2: Ensure checkins table has type and locationUnavailable
           await applySchemaV1(txn);
         }
             

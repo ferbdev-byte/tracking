@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeLocationsPaginated, getDailyReconciliation, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
@@ -57,6 +57,7 @@ router.get('/employees', requirePermission('users.view'), getEmployees);
 router.get('/employees/:id/history', requirePermission('tracking.history'), getEmployeeHistory);
 router.get('/employees/:id/locations', requirePermission('tracking.history'), getEmployeeLocationsPaginated);
 router.get('/reconciliation', requirePermission('reports.view'), getDailyReconciliation);
+router.get('/timesheet-range', requirePermission('reports.view'), getTimesheetRange);
 
 // Account Management
 router.get('/accounts', requirePermission('users.manage'), getAccounts);

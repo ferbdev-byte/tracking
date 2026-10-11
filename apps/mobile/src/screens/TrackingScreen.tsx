@@ -36,7 +36,6 @@ import {
 } from "lucide-react-native";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
-import * as ImageManipulator from "expo-image-manipulator";
 import * as FileSystem from "expo-file-system/legacy";
 import uuid from "react-native-uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -73,7 +72,7 @@ import {
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
-import { theme } from "../theme";
+import { theme, TAB_BAR_HEIGHT } from "../theme";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 
@@ -90,8 +89,20 @@ type ShiftStatus = "NO_SHIFT" | "ACTIVE" | "ENDED";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
 const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
 
-export default function TrackingScreen({ navigation }: any) {
+export const useBottomBarLayout = () => {
   const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 16);
+  const bottomOffsetWithTabBar = bottomInset + TAB_BAR_HEIGHT;
+  return {
+    insets,
+    bottomInset,
+    tabBarHeight: TAB_BAR_HEIGHT,
+    bottomOffsetWithTabBar,
+  };
+};
+
+export default function TrackingScreen({ navigation }: any) {
+  const { insets, bottomInset, bottomOffsetWithTabBar } = useBottomBarLayout();
   const [currentLocation, setCurrentLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -919,7 +930,7 @@ export default function TrackingScreen({ navigation }: any) {
     }
     setIsUploading(true);
     try {
-      const photo = await cameraRef.current.takePictureAsync({ quality: 0.3 });
+      const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
       if (photo && photo.uri) {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setCapturedImageUri(photo.uri);
@@ -945,9 +956,18 @@ export default function TrackingScreen({ navigation }: any) {
     setUploadError(null);
   };
 
+  const retakeCheckin = () => {
+    if (isUploading) return;
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCapturedImageUri(null);
+    setUploadError(null);
+    setIsCheckingIn(true);
+  };
+
   const confirmAndUploadCheckin = async (
     bypassImage = false,
     typeOverride?: "REGULAR" | "OVERTIME",
+    allowNoGps = false,
   ) => {
     const tCheckinStart = Date.now();
     if (__DEV__) console.log(`[PERF][${tCheckinStart}] confirmAndUploadCheckin started`);
@@ -961,36 +981,35 @@ export default function TrackingScreen({ navigation }: any) {
     try {
       let persistentUri = "";
       if (capturedImageUri) {
-        setUploadingStep("Đang nén ảnh...");
+        setUploadingStep("Lưu trữ ảnh...");
         const tImg = Date.now();
-        try {
-          // Nén và resize ảnh: cạnh dài tối đa 1280px, chất lượng 0.7
-          const manipulated = await ImageManipulator.manipulateAsync(
-            capturedImageUri,
-            [{ resize: { width: 1280 } }],
-            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG },
-          );
+        // Nếu đã là file persistent trong documentDirectory (từ lần bấm trước), tái sử dụng ngay
+        if (capturedImageUri.startsWith(FileSystem.documentDirectory || "")) {
+          persistentUri = capturedImageUri;
+        } else {
           const filename = uuid.v4() + ".jpg";
-          persistentUri = FileSystem.documentDirectory + filename;
-          await FileSystem.moveAsync({
-            from: manipulated.uri,
-            to: persistentUri,
-          });
-          if (__DEV__) console.log(`[PERF][${Date.now()}] Image compression & save took ${Date.now() - tImg}ms`);
-        } catch (manipErr) {
-          console.warn("[Checkin] Image manipulation failed, using original:", manipErr);
-          const filename = uuid.v4() + ".jpg";
-          persistentUri = FileSystem.documentDirectory + filename;
-          await FileSystem.moveAsync({
-            from: capturedImageUri,
-            to: persistentUri,
-          });
+          persistentUri = (FileSystem.documentDirectory || "") + filename;
+          try {
+            await FileSystem.copyAsync({
+              from: capturedImageUri,
+              to: persistentUri,
+            });
+            // Cập nhật capturedImageUri thành persistentUri để các lần bấm thử lại không bị mất file
+            setCapturedImageUri(persistentUri);
+            if (__DEV__) console.log(`[PERF][${Date.now()}] Image copy took ${Date.now() - tImg}ms`);
+          } catch (fileErr) {
+            console.warn("[Checkin] File copy failed, using original uri:", fileErr);
+            persistentUri = capturedImageUri;
+          }
         }
       }
 
-      let loc: { latitude: number; longitude: number; accuracy: number };
+      let loc: { latitude: number; longitude: number; accuracy: number } | null = null;
+      let locationUnavailable = false;
+
       if (effectiveType === "OVERTIME") {
-        loc = { latitude: 0, longitude: 0, accuracy: 9999 };
+        loc = null;
+        locationUnavailable = true;
       } else {
         setUploadingStep("Đang xác định GPS...");
         const tGps = Date.now();
@@ -1014,20 +1033,58 @@ export default function TrackingScreen({ navigation }: any) {
             if (__DEV__) console.log(`[PERF][${Date.now()}] Fresh checkin GPS fix took ${Date.now() - tGps}ms`);
           }
         } catch {
-          if (!currentLocation) {
-            const last = await Location.getLastKnownPositionAsync({}).catch(() => null);
-            if (last) {
-              loc = {
-                latitude: last.coords.latitude,
-                longitude: last.coords.longitude,
-                accuracy: last.coords.accuracy ?? 100,
-              };
-            } else {
-              throw new Error("Không lấy được GPS");
-            }
-          } else {
+          // Fallback an toàn: Thử currentLocation hoặc lastKnownPosition
+          if (currentLocation && currentLocation.accuracy < 500) {
             loc = currentLocation;
+          } else {
+            try {
+              const last = await Location.getLastKnownPositionAsync({});
+              if (last && (last.coords.accuracy ?? 999) < 500) {
+                loc = {
+                  latitude: last.coords.latitude,
+                  longitude: last.coords.longitude,
+                  accuracy: last.coords.accuracy ?? 100,
+                };
+              } else {
+                console.warn("[Checkin] Không lấy được GPS hợp lệ");
+                loc = null;
+              }
+            } catch {
+              console.warn("[Checkin] Lỗi đọc lastKnownPosition");
+              loc = null;
+            }
           }
+        }
+
+        // Nếu không lấy được GPS và người dùng chưa xác nhận tiếp tục không GPS
+        if (!loc && !allowNoGps) {
+          Alert.alert(
+            "Chưa có vị trí GPS",
+            "Thiết bị chưa xác định được tọa độ GPS. Hãy ra chỗ thoáng rồi thử lại, hoặc tiếp tục gửi ảnh không kèm vị trí.",
+            [
+              {
+                text: "Thử lại",
+                style: "cancel",
+                onPress: () => {
+                  setIsUploading(false);
+                  setUploadingStep("");
+                },
+              },
+              {
+                text: "Vẫn gửi (Không GPS)",
+                onPress: () => {
+                  confirmAndUploadCheckin(bypassImage, typeOverride, true);
+                },
+              },
+            ]
+          );
+          setIsUploading(false);
+          setUploadingStep("");
+          return;
+        }
+
+        if (!loc) {
+          locationUnavailable = true;
         }
       }
 
@@ -1036,6 +1093,7 @@ export default function TrackingScreen({ navigation }: any) {
       let isSynced = 0;
 
       const netState = await NetInfo.fetch();
+
       if (netState.isConnected && API_URL) {
         setUploadingStep("Đang tải dữ liệu...");
         const tUpload = Date.now();
@@ -1043,9 +1101,11 @@ export default function TrackingScreen({ navigation }: any) {
           const formData = new FormData();
           formData.append("eventId", eventId);
           formData.append("userId", user.id);
-          formData.append("latitude", String(loc.latitude));
-          formData.append("longitude", String(loc.longitude));
-          if (loc.accuracy) formData.append("accuracy", String(loc.accuracy));
+          if (loc && !locationUnavailable) {
+            formData.append("latitude", String(loc.latitude));
+            formData.append("longitude", String(loc.longitude));
+            if (loc.accuracy) formData.append("accuracy", String(loc.accuracy));
+          }
           formData.append("deviceTime", deviceTime);
           formData.append("type", effectiveType);
           if (persistentUri) {
@@ -1070,29 +1130,37 @@ export default function TrackingScreen({ navigation }: any) {
           const httpStatus = apiErr.response?.status ?? "network";
           console.warn(`[Checkin] POST /checkins failed: status=${httpStatus}`);
           if (apiErr.response) {
-            const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định';
-            Alert.alert('Lỗi', `Gửi dữ liệu thất bại (Status: ${httpStatus}). Chi tiết: ${errMsg}`);
+            const errMsg = apiErr.response?.data?.error ?? 'Lỗi không xác định từ máy chủ';
+            Alert.alert(
+              'Lỗi máy chủ',
+              `Gửi dữ liệu thất bại (Mã lỗi: ${httpStatus}).\nChi tiết: ${errMsg}\n\nẢnh chụp vẫn được giữ lại để bạn có thể bấm "TẢI LÊN" thử lại.`
+            );
             setIsUploading(false);
             setUploadingStep("");
             return;
           }
+          // Network error or timeout: fall back to offline queue with isSynced = 0
+          console.log("[Checkin] Lỗi mạng, chuyển sang lưu hàng đợi ngoại tuyến");
+          isSynced = 0;
         }
       }
 
+      setUploadingStep("Lưu cơ sở dữ liệu...");
       await insertCheckin(
         eventId,
         user.id,
-        loc.latitude,
-        loc.longitude,
-        loc.accuracy,
+        loc ? loc.latitude : null,
+        loc ? loc.longitude : null,
+        loc ? loc.accuracy : null,
         deviceTime,
         persistentUri,
         isSynced,
         effectiveType,
+        locationUnavailable ? 1 : 0,
       );
 
-      // --- LỖI 2 FIX: Update Marker ---
-      if (effectiveType !== "OVERTIME") {
+      // --- Update Marker (chỉ cập nhật khi có tọa độ thực sự) ---
+      if (effectiveType !== "OVERTIME" && loc && !locationUnavailable) {
         await insertLocation(
           uuid.v4() as string,
           user.id,
@@ -1124,7 +1192,15 @@ export default function TrackingScreen({ navigation }: any) {
           .catch(() => {});
       }, 1500);
     } catch (e: any) {
-      setUploadError("Lỗi xử lý, vui lòng thử lại.");
+      const stepName = uploadingStep || "Xử lý dữ liệu";
+      const errorMsg = e?.message || (typeof e === 'string' ? e : 'Lỗi không xác định');
+      console.error(`[Checkin Error] Tại bước: ${stepName}`, e);
+      setUploadError(`Lỗi tại [${stepName}]: ${errorMsg}`);
+      Alert.alert(
+        "Lỗi tải lên check-in",
+        `Không thể hoàn tất check-in.\n\n[Chi tiết kỹ thuật]\nBước: ${stepName}\nLỗi: ${errorMsg}\n\nẢnh vẫn được giữ lại để bạn bấm "TẢI LÊN" thử lại.`,
+        [{ text: "Đóng" }]
+      );
     } finally {
       setIsUploading(false);
       setUploadingStep("");
@@ -1185,7 +1261,10 @@ export default function TrackingScreen({ navigation }: any) {
               <BlurView
                 intensity={80}
                 tint="light"
-                style={styles.privateInfoCard}
+                style={[
+                  styles.privateInfoCard,
+                  { marginBottom: bottomOffsetWithTabBar + 16 },
+                ]}
               >
                 <View style={styles.privateInfoRow}>
                   <ShieldCheck color={C.success} size={20} />
@@ -1222,77 +1301,115 @@ export default function TrackingScreen({ navigation }: any) {
   }
 
   if (capturedImageUri) {
-    if (showSuccess) {
-      return (
-        <SafeAreaView style={styles.successContainer}>
-          <Animated.View style={styles.successCircle}>
-            <CheckCircle2
-              color={successSynced ? C.success : "#F59E0B"}
-              size={72}
-            />
-          </Animated.View>
-          <Text style={styles.successText}>
-            {successSynced
-              ? "Đã Check-in"
-              : "Đã lưu offline, chưa gửi lên server"}
-          </Text>
-        </SafeAreaView>
-      );
-    }
-
     return (
-      <View style={styles.previewContainer}>
-        <Image
-          source={{ uri: capturedImageUri }}
-          style={styles.previewImage}
-          resizeMode="cover"
-        />
-        <LinearGradient
-          colors={["rgba(0,0,0,0.6)", "transparent"]}
-          style={styles.topGradient}
-        />
+      <Modal
+        visible={!!capturedImageUri}
+        transparent={false}
+        animationType="fade"
+        statusBarTranslucent={true}
+        onRequestClose={cancelCheckin}
+      >
+        {showSuccess ? (
+          <SafeAreaView style={styles.successContainer}>
+            <Animated.View style={styles.successCircle}>
+              <CheckCircle2
+                color={successSynced ? C.success : "#F59E0B"}
+                size={72}
+              />
+            </Animated.View>
+            <Text style={styles.successText}>
+              {successSynced
+                ? "Đã Check-in"
+                : "Đã lưu offline, chưa gửi lên server"}
+            </Text>
+          </SafeAreaView>
+        ) : (
+          <View style={styles.previewContainer}>
+            <Image
+              source={{ uri: capturedImageUri }}
+              style={styles.previewImage}
+              resizeMode="cover"
+            />
+            <LinearGradient
+              colors={["rgba(0,0,0,0.6)", "transparent"]}
+              style={styles.topGradient}
+            />
 
-        <SafeAreaView style={styles.previewHeader}>
-          <AnimatedButton
-            onPress={cancelCheckin}
-            disabled={isUploading}
-            style={styles.iconBtnRound}
-          >
-            <X size={24} color="#FFFFFF" />
-          </AnimatedButton>
-        </SafeAreaView>
-
-        <View style={styles.previewActionBoxWrapper}>
-          <BlurView intensity={80} tint="light" style={styles.previewActionBox}>
-            {uploadError && <Text style={styles.errorText}>{uploadError}</Text>}
-            <AnimatedButton
-              onPress={confirmAndUploadCheckin}
-              disabled={isUploading}
-            >
-              <LinearGradient
-                colors={["#0A7EA4", "#075B76"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.primaryAction}
+            <SafeAreaView style={styles.previewHeader}>
+              <AnimatedButton
+                onPress={cancelCheckin}
+                disabled={isUploading}
+                style={styles.iconBtnRound}
               >
-                {isUploading ? (
-                  <View style={{ flexDirection: "row", alignItems: "center" }}>
-                    <ActivityIndicator color="#FFFFFF" size="small" style={{ marginRight: 8 }} />
-                    <Text style={styles.primaryActionText}>
-                      {uploadingStep || "ĐANG TẢI LÊN..."}
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    <Text style={styles.primaryActionText}>TẢI LÊN</Text>
-                    <UploadCloud color="#FFFFFF" size={20} />
-                  </>
-                )}
-              </LinearGradient>
-            </AnimatedButton>
-          </BlurView>
-        </View>
-      </View>
+                <X size={24} color="#FFFFFF" />
+              </AnimatedButton>
+              <View style={styles.previewBadge}>
+                <Text style={styles.previewBadgeText}>
+                  {checkinType === "OVERTIME" ? "XÁC NHẬN TĂNG CA" : "XÁC NHẬN CHECK-IN"}
+                </Text>
+              </View>
+              <View style={{ width: 44 }} />
+            </SafeAreaView>
+
+            <View
+              style={[
+                styles.previewActionBoxWrapper,
+                { bottom: bottomOffsetWithTabBar + 16 },
+              ]}
+            >
+              <BlurView intensity={85} tint="light" style={styles.previewActionBox}>
+                {uploadError && <Text style={styles.errorText}>{uploadError}</Text>}
+                <AnimatedButton
+                  onPress={() => confirmAndUploadCheckin(false)}
+                  disabled={isUploading}
+                >
+                  <LinearGradient
+                    colors={["#0A7EA4", "#075B76"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.primaryAction}
+                  >
+                    {isUploading ? (
+                      <View style={{ flexDirection: "row", alignItems: "center" }}>
+                        <ActivityIndicator color="#FFFFFF" size="small" style={{ marginRight: 8 }} />
+                        <Text style={styles.primaryActionText}>
+                          {uploadingStep || "ĐANG TẢI LÊN..."}
+                        </Text>
+                      </View>
+                    ) : (
+                      <>
+                        <Text style={styles.primaryActionText}>TẢI LÊN</Text>
+                        <UploadCloud color="#FFFFFF" size={20} />
+                      </>
+                    )}
+                  </LinearGradient>
+                </AnimatedButton>
+
+                {/* Hàng nút phụ: Chụp lại & Hủy */}
+                <View style={styles.previewSecondaryActionsRow}>
+                  <AnimatedButton
+                    onPress={retakeCheckin}
+                    disabled={isUploading}
+                    style={styles.secondaryActionBtn}
+                  >
+                    <RefreshCw size={15} color={C.text} style={{ marginRight: 6 }} />
+                    <Text style={styles.secondaryActionBtnText}>Chụp lại</Text>
+                  </AnimatedButton>
+
+                  <AnimatedButton
+                    onPress={cancelCheckin}
+                    disabled={isUploading}
+                    style={styles.secondaryActionBtn}
+                  >
+                    <X size={15} color={C.danger} style={{ marginRight: 6 }} />
+                    <Text style={[styles.secondaryActionBtnText, { color: C.danger }]}>Hủy</Text>
+                  </AnimatedButton>
+                </View>
+              </BlurView>
+            </View>
+          </View>
+        )}
+      </Modal>
     );
   }
 
@@ -1331,12 +1448,15 @@ export default function TrackingScreen({ navigation }: any) {
         />
 
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomOffsetWithTabBar + 180 },
+          ]}
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
           {shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED" ? (
-            <View style={styles.noShiftView}>
+            <View style={[styles.noShiftView, { paddingBottom: bottomOffsetWithTabBar + 24 }]}>
               {/* Friendly Shift Info Dashboard */}
               <View
                 style={[
@@ -1655,8 +1775,9 @@ export default function TrackingScreen({ navigation }: any) {
                                 { color: C.subText },
                               ]}
                             >
-                              {item.latitude.toFixed(5)},{" "}
-                              {item.longitude.toFixed(5)}
+                              {item.locationUnavailable === 1 || item.latitude == null || (item.latitude === 0 && item.longitude === 0)
+                                ? (item.type === "OVERTIME" ? "Tăng ca (Không vị trí)" : "Vị trí không xác định")
+                                : `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`}
                             </Text>
                             {item.imageUri && (
                               <Image
@@ -1711,7 +1832,7 @@ export default function TrackingScreen({ navigation }: any) {
               {
                 backgroundColor: "rgba(251,251,252,0.95)",
                 borderTopColor: C.border,
-                paddingBottom: Math.max(insets.bottom, 20) + 65,
+                paddingBottom: bottomOffsetWithTabBar + 12,
               },
             ]}
           >
@@ -1845,12 +1966,13 @@ const C = {
 const styles = StyleSheet.create({
   container: { flex: 1, position: "relative" },
   bgDeco: { position: "absolute" },
-  scrollContent: { flexGrow: 1, paddingBottom: 150, paddingTop: 16 },
+  scrollContent: { flexGrow: 1, paddingBottom: 280, paddingTop: 16 },
 
   noShiftView: {
     flex: 1,
     padding: 20,
-    paddingTop: 40,
+    paddingTop: 24,
+    paddingBottom: 40,
     justifyContent: "center",
   },
 
@@ -2245,6 +2367,21 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingVertical: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  previewBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  previewBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.5,
   },
   iconBtnRound: {
     width: 44,
@@ -2258,40 +2395,60 @@ const styles = StyleSheet.create({
   },
   previewActionBoxWrapper: {
     position: "absolute",
-    bottom: 40,
-    left: 24,
-    right: 24,
+    bottom: 24,
+    left: 20,
+    right: 20,
   },
   previewActionBox: {
-    padding: 24,
+    padding: 20,
     borderRadius: 28,
     overflow: "hidden",
-    backgroundColor: "#FFFFFF",
-    shadowColor: "rgba(0,0,0,0.1)",
+    backgroundColor: "rgba(255, 255, 255, 0.95)",
+    shadowColor: "rgba(0,0,0,0.15)",
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 1,
     shadowRadius: 20,
     elevation: 10,
   },
   primaryAction: {
-    height: 60,
-    borderRadius: 30,
+    height: 56,
+    borderRadius: 28,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
   primaryActionText: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "800",
-    letterSpacing: 1,
+    letterSpacing: 0.5,
+  },
+  previewSecondaryActionsRow: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 12,
+    width: "100%",
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: "rgba(0,0,0,0.05)",
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  secondaryActionBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#1C1C1E",
   },
   errorText: {
     color: "#FF3B30",
     fontSize: 14,
     textAlign: "center",
-    marginBottom: 16,
+    marginBottom: 14,
     fontWeight: "600",
   },
 

@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, FileText, Filter, ChevronRight as ArrowRight, Users, CheckSquare, AlertCircle } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, FileText, Filter, ChevronRight as ArrowRight, Users, CheckSquare, AlertCircle, FileSpreadsheet } from 'lucide-react';
 import { authFetch } from '../../lib/auth';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
+import TimesheetExportModal from '../../components/TimesheetExportModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -54,6 +55,7 @@ export default function ReconciliationPage() {
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   const fetchReconciliation = async (targetDate: string) => {
     setLoading(true);
@@ -108,8 +110,17 @@ export default function ReconciliationPage() {
           </p>
         </div>
 
-        {/* Date Navigator */}
+        {/* Date Navigator & Actions */}
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setIsExportModalOpen(true)}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all"
+          >
+            <FileSpreadsheet size={15} />
+            <span>Xuất bảng công</span>
+          </button>
+
           <div className="flex items-center rounded-lg overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-card)]">
             <button
               onClick={() => handleDateChange(-1)}
@@ -382,6 +393,11 @@ export default function ReconciliationPage() {
           </div>
         </div>
       </div>
+
+      <TimesheetExportModal
+        open={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+      />
     </div>
   );
 }

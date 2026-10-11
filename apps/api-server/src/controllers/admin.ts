@@ -9,6 +9,7 @@ import { uploadAvatarToStorage } from '../utils/storage';
 import { cleanOldDataSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { sendPushNotification } from '../services/notification';
+import { isPointInPolygon } from '../utils/geo';
 const prisma = new PrismaClient();
 const authService = new AuthorizationService();
 
@@ -1090,6 +1091,459 @@ export const uploadAvatarController = async (req: AuthorizedRequest, res: Respon
     res.json({ avatarUrl });
   } catch (error: any) {
     console.error(error);
+    res.status(500).json({ error: error.message || 'Internal server error' });
+  }
+};
+
+export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { startDate, endDate, department, userId } = req.query;
+
+    if (!startDate || typeof startDate !== 'string' || !endDate || typeof endDate !== 'string') {
+      return res.status(400).json({ error: 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)' });
+    }
+
+    const { start: rangeStart } = getDayBoundsGMT7(startDate);
+    const { end: rangeEnd } = getDayBoundsGMT7(endDate);
+
+    if (isNaN(rangeStart.getTime()) || isNaN(rangeEnd.getTime())) {
+      return res.status(400).json({ error: 'Định dạng ngày không hợp lệ (YYYY-MM-DD)' });
+    }
+
+    if (rangeStart.getTime() > rangeEnd.getTime()) {
+      return res.status(400).json({ error: 'startDate phải trước hoặc bằng endDate' });
+    }
+
+    const diffDays = Math.round((rangeEnd.getTime() - rangeStart.getTime()) / (24 * 60 * 60 * 1000));
+    if (diffDays > 31) {
+      return res.status(400).json({ error: 'Khoảng thời gian tối đa được chọn là 31 ngày' });
+    }
+
+    // RBAC Scopes
+    const userScope = await authService.resolveScope(authUser, 'reports.view', 'User');
+    const attendanceScope = await authService.resolveScope(authUser, 'reports.view', 'Attendance');
+    const checkinScope = await authService.resolveScope(authUser, 'reports.view', 'Checkin');
+    const leaveScope = await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
+
+    const userWhere: any = {
+      AND: [
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        userScope
+      ]
+    };
+    if (department && typeof department === 'string' && department !== 'ALL') {
+      userWhere.AND.push({ department });
+    }
+    if (userId && typeof userId === 'string' && userId !== 'ALL') {
+      userWhere.AND.push({ id: userId });
+    }
+
+    const users = await prisma.user.findMany({
+      where: userWhere,
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        employeeCode: true,
+        department: true,
+        position: true,
+        isActive: true,
+      },
+      orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
+    });
+
+    const userIds = users.map(u => u.id);
+    if (userIds.length === 0) {
+      return res.json({ summary: [], details: [], meta: { startDate, endDate, totalUsers: 0 } });
+    }
+
+    // Query Attendances
+    const attendances = await prisma.attendance.findMany({
+      where: {
+        AND: [
+          { startTime: { gte: rangeStart, lte: rangeEnd } },
+          { userId: { in: userIds } },
+          attendanceScope
+        ]
+      },
+      select: {
+        id: true,
+        userId: true,
+        startTime: true,
+        endTime: true,
+        startLatitude: true,
+        startLongitude: true,
+      },
+      orderBy: { startTime: 'asc' }
+    });
+
+    // Query Checkins
+    const checkins = await prisma.checkin.findMany({
+      where: {
+        AND: [
+          { deviceTime: { gte: rangeStart, lte: rangeEnd } },
+          { userId: { in: userIds } },
+          checkinScope
+        ]
+      },
+      select: {
+        id: true,
+        userId: true,
+        deviceTime: true,
+        latitude: true,
+        longitude: true,
+      },
+      orderBy: { deviceTime: 'asc' }
+    });
+
+    // Query Approved Leaves
+    const leaves = await prisma.leaveRequest.findMany({
+      where: {
+        AND: [
+          { userId: { in: userIds } },
+          { status: 'APPROVED' },
+          { startDate: { lte: rangeEnd } },
+          { endDate: { gte: rangeStart } },
+          leaveScope
+        ]
+      },
+      select: {
+        id: true,
+        userId: true,
+        startDate: true,
+        endDate: true,
+        type: true,
+        reason: true,
+      }
+    });
+
+    // Query Geofences for matching check-in locations
+    const geofences = await prisma.geofence.findMany({
+      where: {
+        organizationId: authUser.organizationId,
+        isActive: true
+      },
+      select: {
+        id: true,
+        name: true,
+        polygon: true,
+        centerLat: true,
+        centerLng: true,
+        radius: true
+      }
+    });
+
+    // Generate list of YYYY-MM-DD between startDate and endDate in GMT+7
+    const dateList: string[] = [];
+    const curDate = new Date(rangeStart.getTime());
+    while (curDate.getTime() <= rangeEnd.getTime() + 1000) {
+      const dateStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(curDate);
+      if (!dateList.includes(dateStr)) {
+        dateList.push(dateStr);
+      }
+      curDate.setDate(curDate.getDate() + 1);
+    }
+
+    // Helper: Map lat/lng to Geofence Name
+    const getGeofenceName = (lat?: number | null, lng?: number | null): string => {
+      if (lat == null || lng == null) return '-';
+      for (const fence of geofences) {
+        if (fence.polygon) {
+          const coords = (fence.polygon as any)?.coordinates?.[0];
+          if (coords && isPointInPolygon(lat, lng, coords)) {
+            return fence.name;
+          }
+        }
+        if (fence.centerLat != null && fence.centerLng != null && fence.radius) {
+          const R = 6371000;
+          const dLat = (lat - fence.centerLat) * Math.PI / 180;
+          const dLon = (lng - fence.centerLng) * Math.PI / 180;
+          const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(fence.centerLat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) *
+                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+          const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (R * c <= fence.radius) {
+            return fence.name;
+          }
+        }
+      }
+      return 'Ngoài điểm';
+    };
+
+    // Helper format VN time HH:mm
+    const formatTimeVN = (dateObj?: Date | null): string | null => {
+      if (!dateObj) return null;
+      return new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).format(new Date(dateObj));
+    };
+
+    // Index attendances by `userId_dateStr`
+    const attendancesByKey = new Map<string, typeof attendances>();
+    for (const att of attendances) {
+      const dateStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date(att.startTime));
+      const key = `${att.userId}_${dateStr}`;
+      const list = attendancesByKey.get(key) || [];
+      list.push(att);
+      attendancesByKey.set(key, list);
+    }
+
+    // Index checkins by `userId_dateStr`
+    const checkinsByKey = new Map<string, typeof checkins>();
+    for (const chk of checkins) {
+      const dateStr = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date(chk.deviceTime));
+      const key = `${chk.userId}_${dateStr}`;
+      const list = checkinsByKey.get(key) || [];
+      list.push(chk);
+      checkinsByKey.set(key, list);
+    }
+
+    const todayStr = getTodayDateStringGMT7();
+
+    const details: any[] = [];
+    const summaryMap = new Map<string, {
+      userId: string;
+      employeeCode: string;
+      fullName: string;
+      department: string;
+      totalWorkDays: number;
+      lateCount: number;
+      totalWorkHours: number;
+      totalOvertimeHours: number;
+      approvedLeaveDays: number;
+      unauthorizedLeaveDays: number;
+      forgotEndShiftDays: number;
+    }>();
+
+    for (const u of users) {
+      summaryMap.set(u.id, {
+        userId: u.id,
+        employeeCode: u.employeeCode || u.username,
+        fullName: u.fullName || u.username,
+        department: u.department || 'Chưa phân bổ',
+        totalWorkDays: 0,
+        lateCount: 0,
+        totalWorkHours: 0,
+        totalOvertimeHours: 0,
+        approvedLeaveDays: 0,
+        unauthorizedLeaveDays: 0,
+        forgotEndShiftDays: 0,
+      });
+    }
+
+    // Process each employee and each date
+    for (const u of users) {
+      const userSum = summaryMap.get(u.id)!;
+
+      for (const dStr of dateList) {
+        const key = `${u.id}_${dStr}`;
+        const dayAtts = attendancesByKey.get(key) || [];
+        const dayChks = checkinsByKey.get(key) || [];
+
+        // Check if employee has approved leave covering this day
+        const [dy, dm, dd] = dStr.split('-').map(Number);
+        const curDayTime = new Date(Date.UTC(dy, dm - 1, dd)).getTime();
+
+        const hasLeave = leaves.some(l => {
+          if (l.userId !== u.id) return false;
+          const lStart = new Date(l.startDate).getTime();
+          const lEnd = new Date(l.endDate).getTime();
+          return curDayTime >= lStart && curDayTime <= lEnd;
+        });
+
+        // Day of week in VN (0 = Sunday)
+        const dayOfWeek = new Date(`${dStr}T12:00:00+07:00`).getDay();
+        const isWeekend = dayOfWeek === 0;
+
+        if (dayAtts.length === 0 && dayChks.length === 0) {
+          if (hasLeave) {
+            userSum.approvedLeaveDays += 1;
+            details.push({
+              date: dStr,
+              userId: u.id,
+              employeeCode: u.employeeCode || u.username,
+              fullName: u.fullName || u.username,
+              department: u.department || 'Chưa phân bổ',
+              checkinTime: null,
+              checkoutTime: null,
+              isLate: false,
+              workHours: 0,
+              overtimeHours: 0,
+              locationName: '-',
+              leaveType: 'P',
+              isForgotEndShift: false,
+              statusNote: 'Nghỉ phép (P)'
+            });
+          } else if (!isWeekend && dStr <= todayStr) {
+            userSum.unauthorizedLeaveDays += 1;
+            details.push({
+              date: dStr,
+              userId: u.id,
+              employeeCode: u.employeeCode || u.username,
+              fullName: u.fullName || u.username,
+              department: u.department || 'Chưa phân bổ',
+              checkinTime: null,
+              checkoutTime: null,
+              isLate: false,
+              workHours: 0,
+              overtimeHours: 0,
+              locationName: '-',
+              leaveType: null,
+              isForgotEndShift: false,
+              statusNote: 'Vắng không phép'
+            });
+          }
+          continue;
+        }
+
+        // Has activity on this day
+        const firstAtt = dayAtts[0];
+        const lastAtt = dayAtts[dayAtts.length - 1];
+        const shiftStart = firstAtt?.startTime || dayChks[0]?.deviceTime || null;
+        let shiftEnd: Date | null = null;
+        if (lastAtt && lastAtt.endTime) {
+          shiftEnd = lastAtt.endTime;
+        } else if (dayChks.length > 1) {
+          shiftEnd = dayChks[dayChks.length - 1].deviceTime;
+        }
+
+        let isLate = false;
+        let isForgotEndShift = false;
+        let dayWorkHours = 0;
+        let dayOvertimeHours = 0;
+
+        if (shiftStart) {
+          const startDate = new Date(shiftStart);
+          const vnStartH = (startDate.getUTCHours() + 7) % 24;
+          const vnStartM = startDate.getUTCMinutes();
+          const startMin = vnStartH * 60 + vnStartM;
+
+          // Late check: after 08:15 (495m). Overtime shift exempt from late!
+          const isOvertimeShift = startMin >= 1050; // >= 17:30
+          if (!isOvertimeShift && startMin > 495) {
+            isLate = true;
+          }
+
+          if (shiftEnd) {
+            const endDate = new Date(shiftEnd);
+            const vnEndH = (endDate.getUTCHours() + 7) % 24;
+            const vnEndM = endDate.getUTCMinutes();
+            const endMin = vnEndH * 60 + vnEndM;
+
+            if (isOvertimeShift) {
+              dayOvertimeHours = Math.max(0, (endMin - startMin) / 60);
+            } else {
+              // Regular shift: morning 08:00 - 11:30 [480, 690]
+              const mStart = Math.max(startMin, 480);
+              const mEnd = Math.min(Math.min(endMin, 1050), 690);
+              const morningMin = Math.max(0, mEnd - mStart);
+
+              // Afternoon 13:00 - 17:30 [780, 1050]
+              const aStart = Math.max(startMin, 780);
+              const aEnd = Math.min(Math.min(endMin, 1050), 1050);
+              const afternoonMin = Math.max(0, aEnd - aStart);
+
+              dayWorkHours = (morningMin + afternoonMin) / 60;
+
+              // Overtime past 17:30
+              if (endMin > 1050) {
+                dayOvertimeHours = (endMin - Math.max(startMin, 1050)) / 60;
+              }
+            }
+          } else {
+            // No end time
+            if (dStr < todayStr || (dStr === todayStr && (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes() > 1050)) {
+              isForgotEndShift = true;
+            }
+            const maxEstimateMin = Math.min(1050, Math.max(startMin, (new Date().getUTCHours() + 7) * 60 + new Date().getUTCMinutes()));
+            const mStart = Math.max(startMin, 480);
+            const mEnd = Math.min(maxEstimateMin, 690);
+            const morningMin = Math.max(0, mEnd - mStart);
+            const aStart = Math.max(startMin, 780);
+            const aEnd = Math.min(maxEstimateMin, 1050);
+            const afternoonMin = Math.max(0, aEnd - aStart);
+            dayWorkHours = (morningMin + afternoonMin) / 60;
+          }
+        }
+
+        dayWorkHours = Math.round(dayWorkHours * 100) / 100;
+        dayOvertimeHours = Math.round(dayOvertimeHours * 100) / 100;
+
+        if (dayWorkHours > 0 || dayOvertimeHours > 0 || shiftStart) {
+          userSum.totalWorkDays += 1;
+        }
+        if (isLate) {
+          userSum.lateCount += 1;
+        }
+        if (isForgotEndShift) {
+          userSum.forgotEndShiftDays += 1;
+        }
+        userSum.totalWorkHours = Math.round((userSum.totalWorkHours + dayWorkHours) * 100) / 100;
+        userSum.totalOvertimeHours = Math.round((userSum.totalOvertimeHours + dayOvertimeHours) * 100) / 100;
+
+        // Checkin location
+        const chkLoc = dayChks[0] || (firstAtt ? { latitude: firstAtt.startLatitude, longitude: firstAtt.startLongitude } : null);
+        const locationName = getGeofenceName(chkLoc?.latitude, chkLoc?.longitude);
+
+        let note = 'Bình thường';
+        if (isLate && dayOvertimeHours > 0) note = 'Đi trễ & Tăng ca';
+        else if (isLate) note = 'Đi trễ';
+        else if (dayOvertimeHours > 0) note = 'Tăng ca';
+        if (isForgotEndShift) note += (note ? ', Quên kết thúc ca' : 'Quên kết thúc ca');
+
+        details.push({
+          date: dStr,
+          userId: u.id,
+          employeeCode: u.employeeCode || u.username,
+          fullName: u.fullName || u.username,
+          department: u.department || 'Chưa phân bổ',
+          checkinTime: formatTimeVN(shiftStart),
+          checkoutTime: formatTimeVN(shiftEnd),
+          isLate,
+          workHours: dayWorkHours,
+          overtimeHours: dayOvertimeHours,
+          locationName,
+          leaveType: hasLeave ? 'P' : null,
+          isForgotEndShift,
+          statusNote: hasLeave ? 'Nghỉ phép (P)' : note
+        });
+      }
+    }
+
+    const summary = Array.from(summaryMap.values());
+
+    res.json({
+      summary,
+      details,
+      meta: {
+        startDate,
+        endDate,
+        totalUsers: users.length,
+        generatedAt: new Date().toISOString()
+      }
+    });
+
+  } catch (error: any) {
+    console.error('[Timesheet Range] Error:', error);
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
 };

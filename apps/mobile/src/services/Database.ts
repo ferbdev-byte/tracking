@@ -42,18 +42,20 @@ export const applySchemaV1 = async (txn: any) => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       eventId TEXT UNIQUE,
       userId TEXT,
-      latitude REAL NOT NULL,
-      longitude REAL NOT NULL,
+      latitude REAL,
+      longitude REAL,
       accuracy REAL,
       deviceTime TEXT NOT NULL,
       imageUri TEXT,
-      synced INTEGER DEFAULT 0
+      synced INTEGER DEFAULT 0,
+      type TEXT DEFAULT 'REGULAR',
+      locationUnavailable INTEGER DEFAULT 0
     );
   `);
 
   const addColumnIfMissing = async (t: any, table: string, col: string, type: string) => {
     const cols = await t.getAllAsync(`PRAGMA table_info(${table})`);
-    if (!cols.some((c: any) => c.name === col)) {
+    if (!cols.some((c: any) => c.name.toLowerCase() === col.toLowerCase())) {
       await t.execAsync(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
     }
   };
@@ -62,6 +64,7 @@ export const applySchemaV1 = async (txn: any) => {
   await addColumnIfMissing(txn, 'attendances', 'userId', "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing(txn, 'checkins', 'userId', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'imageUri', 'TEXT');
+  await addColumnIfMissing(txn, 'checkins', 'type', "TEXT DEFAULT 'REGULAR'");
 
   await addColumnIfMissing(txn, 'locations', 'retryCount', 'INTEGER DEFAULT 0');
   await addColumnIfMissing(txn, 'locations', 'firstErrorAt', 'TEXT');
@@ -77,6 +80,7 @@ export const applySchemaV1 = async (txn: any) => {
   await addColumnIfMissing(txn, 'checkins', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'nextRetryAt', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'quarantineReason', 'TEXT');
+  await addColumnIfMissing(txn, 'checkins', 'locationUnavailable', 'INTEGER DEFAULT 0');
 
   // Migrate existing legacy quarantined records that have no quarantineReason to OUT_OF_SHIFT
   await txn.execAsync(`
@@ -86,15 +90,115 @@ export const applySchemaV1 = async (txn: any) => {
   `);
 };
 
+// Cờ trong bộ nhớ để bảo đảm ensureTableSchemas chỉ chạy 1 lần duy nhất trong cùng phiên
+let isSchemaMigrated = false;
+
+export const ensureTableSchemas = async (d: SQLite.SQLiteDatabase) => {
+  if (isSchemaMigrated) return;
+
+  const addCol = async (table: string, col: string, def: string) => {
+    try {
+      const cols = await d.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
+      if (!cols.some(c => c.name.toLowerCase() === col.toLowerCase())) {
+        console.log(`[SQLite Migration] Adding missing column: ${table}.${col} (${def})`);
+        await d.execAsync(`ALTER TABLE ${table} ADD COLUMN ${col} ${def};`);
+      }
+    } catch (err) {
+      console.warn(`[SQLite Migration] Error checking/adding ${table}.${col}:`, err);
+    }
+  };
+
+  try {
+    // 1. Khởi tạo bảng nếu chưa có
+    await d.execAsync(`
+      CREATE TABLE IF NOT EXISTS locations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        eventId TEXT UNIQUE,
+        userId TEXT,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        accuracy REAL,
+        speed REAL,
+        heading REAL,
+        deviceTime TEXT NOT NULL,
+        synced INTEGER DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS attendances (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        eventId TEXT UNIQUE,
+        userId TEXT NOT NULL DEFAULT '',
+        type TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        accuracy REAL,
+        deviceTime TEXT NOT NULL,
+        synced INTEGER DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS checkins (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        eventId TEXT UNIQUE,
+        userId TEXT,
+        latitude REAL,
+        longitude REAL,
+        accuracy REAL,
+        deviceTime TEXT NOT NULL,
+        imageUri TEXT,
+        synced INTEGER DEFAULT 0,
+        type TEXT DEFAULT 'REGULAR',
+        locationUnavailable INTEGER DEFAULT 0
+      );
+    `);
+
+    // 2. Tự động kiểm tra và thêm các cột bị thiếu vào bảng cũ của thiết bị
+    // Bảng checkins
+    await addCol('checkins', 'type', "TEXT DEFAULT 'REGULAR'");
+    await addCol('checkins', 'imageUri', 'TEXT');
+    await addCol('checkins', 'locationUnavailable', 'INTEGER DEFAULT 0');
+    await addCol('checkins', 'userId', 'TEXT');
+    await addCol('checkins', 'retryCount', 'INTEGER DEFAULT 0');
+    await addCol('checkins', 'firstErrorAt', 'TEXT');
+    await addCol('checkins', 'nextRetryAt', 'TEXT');
+    await addCol('checkins', 'quarantineReason', 'TEXT');
+
+    // Bảng attendances
+    await addCol('attendances', 'userId', "TEXT NOT NULL DEFAULT ''");
+    await addCol('attendances', 'retryCount', 'INTEGER DEFAULT 0');
+    await addCol('attendances', 'firstErrorAt', 'TEXT');
+    await addCol('attendances', 'nextRetryAt', 'TEXT');
+    await addCol('attendances', 'quarantineReason', 'TEXT');
+
+    // Bảng locations
+    await addCol('locations', 'userId', 'TEXT');
+    await addCol('locations', 'retryCount', 'INTEGER DEFAULT 0');
+    await addCol('locations', 'firstErrorAt', 'TEXT');
+    await addCol('locations', 'nextRetryAt', 'TEXT');
+    await addCol('locations', 'quarantineReason', 'TEXT');
+
+    isSchemaMigrated = true;
+    console.log('[SQLite Migration] ensureTableSchemas completed successfully.');
+  } catch (err) {
+    console.error('[SQLite Migration] ensureTableSchemas failed:', err);
+  }
+};
+
 export const initDatabase = () => {
   if (!initPromise) {
     initPromise = (async () => {
       // 1. Ensure migrations are structurally complete before any DB operations
-      await ensureMigrated();
+      try {
+        await ensureMigrated();
+      } catch (err) {
+        console.warn('[Database] ensureMigrated error, falling back to direct schema check:', err);
+      }
 
       const d = await SQLite.openDatabaseAsync('tracking.db');
       await d.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
       
+      // 2. Chạy bổ sung cột an toàn (đặt cờ chỉ chạy 1 lần trong phiên)
+      await ensureTableSchemas(d);
+
       db = d;
       return d;
     })().catch(e => {

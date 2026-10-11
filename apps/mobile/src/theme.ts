@@ -1,4 +1,7 @@
-import { TextStyle } from 'react-native';
+import { TextStyle, Platform } from 'react-native';
+
+export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 76;
+
 
 export const theme = {
   colors: {

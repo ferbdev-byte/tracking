@@ -1,17 +1,25 @@
 import { memo } from 'react';
-import { Activity, X, Camera } from 'lucide-react';
+import { Activity, X, Camera, MapPin } from 'lucide-react';
 import { StatusDot } from './DashboardUI';
+import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
+import { Geofence, getPointNameForCoordinates } from '../../lib/geoUtils';
 
 export const ActivityFeed = memo(function ActivityFeed({
   isOpen,
   onClose,
   activities,
+  employees = [],
+  geofences = [],
   onSelectCheckin,
+  onSelectEmployee,
 }: {
   isOpen: boolean;
   onClose: () => void;
   activities: any[];
+  employees?: EmployeeDetail[];
+  geofences?: Geofence[];
   onSelectCheckin: (id: string) => void;
+  onSelectEmployee?: (id: string) => void;
 }) {
   if (!isOpen) return null;
 
@@ -22,7 +30,7 @@ export const ActivityFeed = memo(function ActivityFeed({
       aria-label="Hoạt động gần đây"
     >
       {/* Feed header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/10">
+      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/10 shrink-0">
         <Activity size={15} className="text-[var(--fp-accent)] ekg-monitor" aria-hidden="true" />
         <span className="text-[13px] font-extrabold text-[#e8eef8] uppercase tracking-wider">
           Hoạt động
@@ -44,51 +52,93 @@ export const ActivityFeed = memo(function ActivityFeed({
       {/* Feed items */}
       <div className="flex-1 overflow-y-auto">
         {activities.length > 0 ? (
-          activities.slice(0, 15).map((act) => (
-            <div key={act.id} className="activity-item">
-              <StatusDot
-                status={
-                  act.type === 'START_SHIFT' ? 'LIVE'
-                  : act.type === 'END_SHIFT' ? 'OFFLINE'
-                  : 'RECENT'
-                }
-              />
-              <div className="flex-1 min-w-0">
-                {/* Employee name */}
-                <p className="text-sm font-bold text-[#e8eef8] truncate leading-snug">
-                  {act.userName}
-                </p>
-                {/* Event */}
-                <p className="text-[13px] text-slate-400 leading-snug mt-0.5">
-                  {act.type === 'CHECK_IN' && (
-                    <>
-                      <span className="text-blue-400">Check-in</span>
-                      {act.hasPhoto && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectCheckin(act.id);
-                          }}
-                          aria-label="Xem ảnh check-in"
-                          className="ml-1.5 inline-flex items-center gap-1 text-blue-400 bg-transparent border-none cursor-pointer text-xs p-0 select-none hover:text-blue-300 transition-colors"
-                        >
-                          <Camera size={12} aria-hidden="true" />
-                          Ảnh
-                        </button>
-                      )}
-                      {/* Face match stats hidden temporarily */}
-                    </>
-                  )}
-                  {act.type === 'START_SHIFT' && <span className="text-green-500">Bắt đầu ca</span>}
-                  {act.type === 'END_SHIFT' && <span className="text-slate-400">Kết thúc ca</span>}
+          activities.slice(0, 25).map((act) => {
+            const emp = employees.find((e) => e.id === act.userId);
+            const realName =
+              emp?.fullName ||
+              emp?.name ||
+              (act.userName && act.userName !== 'User' && act.userName !== 'Nhân viên'
+                ? act.userName
+                : 'Nhân viên');
+            const code = emp?.employeeCode ? ` (${emp.employeeCode})` : '';
+            const displayName = `${realName}${code}`;
+
+            const locationName =
+              act.type === 'CHECK_IN' && act.latitude != null && act.longitude != null
+                ? getPointNameForCoordinates(act.latitude, act.longitude, geofences)
+                : null;
+
+            return (
+              <div key={act.id} className="activity-item hover:bg-white/[0.03] transition-colors">
+                <StatusDot
+                  status={
+                    act.type === 'START_SHIFT'
+                      ? 'LIVE'
+                      : act.type === 'END_SHIFT'
+                      ? 'OFFLINE'
+                      : 'RECENT'
+                  }
+                />
+                <div className="flex-1 min-w-0">
+                  {/* Employee name (Clickable) */}
+                  <button
+                    type="button"
+                    onClick={() => onSelectEmployee?.(act.userId)}
+                    className="text-sm font-bold text-[#e8eef8] truncate leading-snug hover:text-blue-400 text-left transition-colors block w-full"
+                  >
+                    {displayName}
+                  </button>
+
+                  {/* Event & Location */}
+                  <div className="text-[13px] text-slate-400 leading-snug mt-0.5 flex flex-wrap items-center gap-1">
+                    {act.type === 'CHECK_IN' && (
+                      <>
+                        <span className="text-blue-400 font-semibold">Check-in</span>
+                        {locationName && (
+                          <span className="inline-flex items-center gap-0.5 text-slate-300">
+                            · <MapPin size={11} className="text-emerald-400 inline shrink-0" />
+                            <span className="text-emerald-300 font-medium">{locationName}</span>
+                          </span>
+                        )}
+                        {act.hasPhoto && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectCheckin(act.id);
+                            }}
+                            aria-label="Xem ảnh check-in"
+                            className="ml-1 inline-flex items-center gap-1 text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded text-xs cursor-pointer select-none hover:bg-blue-500/20 hover:text-blue-300 transition-colors"
+                          >
+                            <Camera size={11} aria-hidden="true" />
+                            Ảnh
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {act.type === 'START_SHIFT' && (
+                      <span className="text-green-500 font-medium">Bắt đầu ca</span>
+                    )}
+                    {act.type === 'END_SHIFT' && (
+                      <span className="text-slate-400 font-medium">Kết thúc ca</span>
+                    )}
+                    {act.type === 'GEOFENCE_VIOLATION' && (
+                      <span className="text-rose-400 font-medium">Vượt rào Geofence</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Timestamp */}
+                <p className="text-xs text-slate-400 shrink-0 tabular-nums leading-snug">
+                  {act.timestamp
+                    ? new Date(act.timestamp).toLocaleTimeString('vi-VN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : ''}
                 </p>
               </div>
-              {/* Timestamp */}
-              <p className="text-xs text-slate-400 shrink-0 tabular-nums leading-snug">
-                {new Date(act.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-              </p>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="p-6 text-center text-[13px] text-slate-400">
             Chưa có hoạt động.

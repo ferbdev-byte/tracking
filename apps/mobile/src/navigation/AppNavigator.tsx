@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BlurView } from 'expo-blur';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
-import { theme } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 
 // Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -25,6 +25,10 @@ import AnimatedButton from '../components/AnimatedButton';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+
+export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
+
+
 
 function CustomTabBar({ state, descriptors, navigation }: any) {
   return (

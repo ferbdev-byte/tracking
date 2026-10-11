@@ -5,21 +5,58 @@ export const initCheckinDatabase = initDatabase;
 export const insertCheckin = async (
   eventId: string,
   userId: string,
-  latitude: number,
-  longitude: number,
+  latitude: number | null,
+  longitude: number | null,
   accuracy: number | null,
   deviceTime: string,
   imageUri: string,
   synced: number = 0,
-  type: string = 'REGULAR'
+  type: string = 'REGULAR',
+  locationUnavailable: number = 0
 ) => {
   const db = await initDatabase();
 
-  await db.runAsync(
-    'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type
-  );
-  console.log(`[SQLite Queue] Inserted checkin loc: lat=${latitude}, lng=${longitude}, ts=${deviceTime}, synced=${synced}, type=${type}`);
+  const isLocUnavailable = locationUnavailable === 1 || latitude === null || longitude === null;
+  const safeLat = isLocUnavailable ? null : latitude;
+  const safeLng = isLocUnavailable ? null : longitude;
+  const safeUnavailable = isLocUnavailable ? 1 : 0;
+
+  try {
+    await db.runAsync(
+      'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type, locationUnavailable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      eventId, userId, safeLat, safeLng, accuracy, deviceTime, imageUri, synced, type, safeUnavailable
+    );
+    console.log(`[SQLite Queue] Inserted checkin: lat=${safeLat}, lng=${safeLng}, ts=${deviceTime}, synced=${synced}, type=${type}, locationUnavailable=${safeUnavailable}`);
+  } catch (err: any) {
+    const errMsg = String(err?.message || '');
+    if (errMsg.includes('no column named')) {
+      console.warn('[SQLite Queue] Missing column detected on insert, running emergency patch:', errMsg);
+      try {
+        await db.execAsync(`
+          ALTER TABLE checkins ADD COLUMN type TEXT DEFAULT 'REGULAR';
+          ALTER TABLE checkins ADD COLUMN locationUnavailable INTEGER DEFAULT 0;
+          ALTER TABLE checkins ADD COLUMN imageUri TEXT;
+        `);
+      } catch {}
+      // Thử lại lần 2
+      await db.runAsync(
+        'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type, locationUnavailable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        eventId, userId, safeLat, safeLng, accuracy, deviceTime, imageUri, synced, type, safeUnavailable
+      );
+      return;
+    }
+
+    // Nếu bảng SQLite cũ có NOT NULL constraint trên cột latitude/longitude
+    if (errMsg.includes('NOT NULL')) {
+      console.warn('[SQLite Queue] NOT NULL constraint on latitude/longitude, fallback inserting with 0,0 and locationUnavailable=1');
+      await db.runAsync(
+        'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type, locationUnavailable) VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?, 1)',
+        eventId, userId, accuracy, deviceTime, imageUri, synced, type
+      );
+    } else {
+      throw err;
+    }
+  }
 };
 
 export const getUnsyncedCheckins = async (userId: string) => {

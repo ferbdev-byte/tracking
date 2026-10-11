@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, memo } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X, Users, MapPin, Filter } from 'lucide-react';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
 
@@ -40,6 +40,9 @@ import { KpiStrip } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
 import { BentoChart } from '../components/dashboard/BentoChart';
+import { LocationGroupList } from '../components/dashboard/LocationGroupList';
+import { AlertAssistant } from '../components/dashboard/AlertAssistant';
+import { findGeofenceForPoint } from '../lib/geoUtils';
 
 /* ════════════════════════════════════════════════════════
    DASHBOARD PAGE
@@ -49,7 +52,7 @@ import { BentoChart } from '../components/dashboard/BentoChart';
    ════════════════════════════════════════════════════════ */
 export default function DashboardPage() {
   const {
-    markers, employees, checkins, activities,
+    markers, employees, checkins, activities, geofences = [],
     dashboardStats, loading, error, connectionStatus,
   } = useRealtimeTracking();
 
@@ -59,11 +62,15 @@ export default function DashboardPage() {
   const [mobileListOpen, setMobileListOpen]         = useState(false);
   const [isActivityFeedOpen, setIsActivityFeedOpen] = useState(true);
 
+  // View tab: Danh sách hoặc Theo điểm
+  const [sidebarTab, setSidebarTab]                 = useState<'LIST' | 'LOCATION'>('LIST');
 
-  // Filters — business logic unchanged
+  // Filters — business logic
   const [selectedDepartment,    setSelectedDepartment]    = useState<string>('ALL');
   const [selectedTeam,          setSelectedTeam]          = useState<string>('ALL');
   const [selectedTrackingFilter, setSelectedTrackingFilter] = useState<string>('ALL');
+  const [selectedPointFilter,   setSelectedPointFilter]   = useState<string>('ALL');
+  const [selectedStatusFilter,  setSelectedStatusFilter]  = useState<string>('ALL');
   const [searchQuery,           setSearchQuery]           = useState('');
 
   // Update "last seen" text every minute
@@ -101,13 +108,41 @@ export default function DashboardPage() {
     return Array.from(s).sort();
   }, [employees]);
 
+  // Index latest checkin for point filtering
+  const employeeLocationMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const latestCheckinMap = new Map<string, any>();
+    for (const chk of checkins) {
+      const existing = latestCheckinMap.get(chk.userId);
+      if (!existing || new Date(chk.deviceTime).getTime() > new Date(existing.deviceTime).getTime()) {
+        latestCheckinMap.set(chk.userId, chk);
+      }
+    }
+    employees.forEach(emp => {
+      const chk = latestCheckinMap.get(emp.id);
+      const lat = chk?.latitude ?? emp.checkinLocation?.latitude ?? emp.lastKnownLocation?.latitude;
+      const lng = chk?.longitude ?? emp.checkinLocation?.longitude ?? emp.lastKnownLocation?.longitude;
+      if (lat != null && lng != null) {
+        const gf = findGeofenceForPoint(lat, lng, geofences);
+        map.set(emp.id, gf ? gf.id : 'OTHER');
+      } else {
+        map.set(emp.id, 'OTHER');
+      }
+    });
+    return map;
+  }, [checkins, employees, geofences]);
+
+  const ATTENTION_MS = 15 * 60 * 1_000;
+
   const filteredMarkers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     return markerArray.filter(m => {
       if (q) {
-        const name = (m.userName || '').toLowerCase();
+        const emp = employees.find(e => e.id === m.userId);
+        const name = (emp?.fullName || emp?.name || m.userName || '').toLowerCase();
+        const code = (emp?.employeeCode || '').toLowerCase();
         const id   = (m.userId || '').toLowerCase();
-        if (!name.includes(q) && !id.includes(q)) return false;
+        if (!name.includes(q) && !code.includes(q) && !id.includes(q)) return false;
       }
       if (selectedDepartment !== 'ALL' && m.department !== selectedDepartment) return false;
       if (selectedTeam !== 'ALL'       && m.team !== selectedTeam)             return false;
@@ -118,16 +153,28 @@ export default function DashboardPage() {
         if (selectedTrackingFilter === 'OFFLINE' && m.trackingStatus !== 'OFFLINE') return false;
         if (selectedTrackingFilter === 'CHECKED_IN' && m.status !== 'WORKING') return false;
       }
+      if (selectedStatusFilter !== 'ALL') {
+        if (selectedStatusFilter === 'WORKING' && m.status !== 'WORKING') return false;
+        if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;
+        if (selectedStatusFilter === 'OFFLINE' && m.trackingStatus !== 'OFFLINE') return false;
+        if (selectedStatusFilter === 'ATTENTION') {
+          const isAttn = m.isLocationStale || (m.status === 'WORKING' && (now - new Date(m.deviceTime).getTime()) > ATTENTION_MS);
+          if (!isAttn) return false;
+        }
+      }
+      if (selectedPointFilter !== 'ALL') {
+        const pt = employeeLocationMap.get(m.userId) || 'OTHER';
+        if (pt !== selectedPointFilter) return false;
+      }
       return true;
     });
-  }, [markerArray, selectedDepartment, selectedTeam, selectedTrackingFilter, searchQuery]);
+  }, [markerArray, selectedDepartment, selectedTeam, selectedTrackingFilter, selectedStatusFilter, selectedPointFilter, searchQuery, employees, employeeLocationMap, now]);
 
   const selectedEmployee = useMemo(
     () => employees.find(e => e.id === selectedEmployeeId) ?? null,
     [employees, selectedEmployeeId]
   );
 
-  const ATTENTION_MS = 15 * 60 * 1_000;
   const { attentionMarkers, normalMarkers } = useMemo(() => {
     const attention = filteredMarkers.filter(m =>
       m.isLocationStale || (m.status === 'WORKING' && (now - new Date(m.deviceTime).getTime()) > ATTENTION_MS)
@@ -141,7 +188,7 @@ export default function DashboardPage() {
   const countStale     = dashboardStats?.staleCount ?? dashboardStats?.idle ?? 0;
   const countOffline   = dashboardStats?.offline    ?? 0;
 
-  const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL';
+  const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL' || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL';
 
   // Scroll to map on mobile when an employee is selected
   useEffect(() => {
@@ -154,13 +201,14 @@ export default function DashboardPage() {
     <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
       <div className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
-        {/* AI Insights (Top Left) */}
-        <div className="order-3 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
-           <h3 className="text-[var(--fp-accent)] font-bold text-sm mb-1.5 flex items-center gap-1.5">✨ Trợ lý AI</h3>
-           <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed">
-             {attentionMarkers.length > 0 ? `Có ${attentionMarkers.length} nhân sự cần lưu ý. Hệ thống đang theo dõi sát sao.` : 'Hệ thống hoạt động ổn định. Tất cả bình thường.'}
-           </p>
-        </div>
+        {/* AI Assistant Smart Alerts (Top Left) */}
+        <AlertAssistant
+          employees={employees}
+          markers={markers}
+          checkins={checkins}
+          geofences={geofences}
+          onSelectEmployee={setSelectedEmployeeId}
+        />
 
         {/* KPIs (Top Center & Right) */}
         <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
@@ -174,34 +222,114 @@ export default function DashboardPage() {
            />
         </div>
         
-        {/* Employee List (Left Sidebar) */}
-        <div className="order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
-          <div className="p-4 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-3">
-             <h3 className="font-bold text-[var(--fp-text-primary)] text-sm flex items-center gap-2">
-                <Search size={16} className="text-blue-500" />
-                Quản lý nhân sự
-             </h3>
+        {/* Employee List / Location Groups (Left Sidebar) */}
+        <div className="order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[480px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
+          <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
+             {/* Tab Switcher: Danh sách vs Theo điểm */}
+             <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
+               <button
+                 type="button"
+                 onClick={() => setSidebarTab('LIST')}
+                 className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                   sidebarTab === 'LIST'
+                     ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                     : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                 }`}
+               >
+                 <Users size={13} />
+                 Danh sách ({filteredMarkers.length})
+               </button>
+               <button
+                 type="button"
+                 onClick={() => setSidebarTab('LOCATION')}
+                 className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                   sidebarTab === 'LOCATION'
+                     ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                     : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                 }`}
+               >
+                 <MapPin size={13} />
+                 Theo điểm
+               </button>
+             </div>
+
+             {/* Search input */}
              <div className="relative w-full">
-               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={14} />
+               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={13} />
                <input 
-                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-blue-500 transition-colors" 
-                 placeholder="Tìm tên hoặc ID..."
+                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-8 pr-7 py-1.5 text-xs focus:outline-none focus:border-[var(--fp-accent)] transition-colors placeholder:text-[var(--fp-text-muted)]" 
+                 placeholder="Tìm theo tên, mã NV hoặc ID..."
                  value={searchQuery}
                  onChange={e => setSearchQuery(e.target.value)}
                />
+               {searchQuery && (
+                 <button
+                   type="button"
+                   onClick={() => setSearchQuery('')}
+                   className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] p-0.5"
+                 >
+                   <X size={12} />
+                 </button>
+               )}
+             </div>
+
+             {/* Filter Dropdowns: Theo điểm & Theo trạng thái */}
+             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+               <select
+                 value={selectedPointFilter}
+                 onChange={e => setSelectedPointFilter(e.target.value)}
+                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
+                 title="Lọc theo điểm"
+               >
+                 <option value="ALL">📍 Tất cả điểm</option>
+                 {geofences.map(gf => (
+                   <option key={gf.id} value={gf.id}>
+                     📍 {gf.name}
+                   </option>
+                 ))}
+                 <option value="OTHER">📍 Khác (ngoài điểm)</option>
+               </select>
+
+               <select
+                 value={selectedStatusFilter}
+                 onChange={e => setSelectedStatusFilter(e.target.value)}
+                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
+                 title="Lọc theo trạng thái"
+               >
+                 <option value="ALL">⚡ Tất cả trạng thái</option>
+                 <option value="WORKING">🟢 Đang làm việc</option>
+                 <option value="ENDED">⚪ Đã kết thúc ca</option>
+                 <option value="OFFLINE">⚫ Mất tín hiệu</option>
+                 <option value="ATTENTION">⚠️ Cần chú ý</option>
+               </select>
              </div>
           </div>
+
+          {/* List Content */}
           <div className="flex-1 min-h-0 relative">
-            <EmployeeList
-              attentionMarkers={attentionMarkers}
-              normalMarkers={normalMarkers}
-              filteredMarkers={filteredMarkers}
-              employees={employees}
-              now={now}
-              selectedEmployeeId={selectedEmployeeId}
-              setSelectedEmployeeId={setSelectedEmployeeId}
-              isInitialLoading={isInitialLoading}
-            />
+            {sidebarTab === 'LIST' ? (
+              <EmployeeList
+                attentionMarkers={attentionMarkers}
+                normalMarkers={normalMarkers}
+                filteredMarkers={filteredMarkers}
+                employees={employees}
+                now={now}
+                selectedEmployeeId={selectedEmployeeId}
+                setSelectedEmployeeId={setSelectedEmployeeId}
+                isInitialLoading={isInitialLoading}
+              />
+            ) : (
+              <LocationGroupList
+                employees={employees}
+                checkins={checkins}
+                geofences={geofences}
+                selectedEmployeeId={selectedEmployeeId}
+                setSelectedEmployeeId={setSelectedEmployeeId}
+                searchQuery={searchQuery}
+                selectedPointFilter={selectedPointFilter}
+                selectedStatusFilter={selectedStatusFilter}
+              />
+            )}
           </div>
         </div>
 
@@ -223,6 +351,9 @@ export default function DashboardPage() {
               onClose={() => {}}
               activities={deduplicatedActivities}
               onSelectCheckin={setSelectedCheckinId}
+              employees={employees}
+              geofences={geofences}
+              onSelectEmployee={setSelectedEmployeeId}
             />
           </div>
         </div>

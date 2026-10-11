@@ -275,15 +275,18 @@ export const syncCheckins = async (userId: string) => {
     // 1. Process batch without photo
     if (checkinsWithoutPhoto.length > 0) {
       try {
-        const payload = checkinsWithoutPhoto.map(chk => ({
-          eventId: chk.eventId,
-          userId,
-          latitude: chk.latitude,
-          longitude: chk.longitude,
-          accuracy: chk.accuracy,
-          deviceTime: chk.deviceTime,
-          type: chk.type || 'REGULAR',
-        }));
+        const payload = checkinsWithoutPhoto.map(chk => {
+          const isLocUnavailable = chk.locationUnavailable === 1 || chk.latitude == null || (chk.latitude === 0 && chk.longitude === 0);
+          return {
+            eventId: chk.eventId,
+            userId,
+            latitude: isLocUnavailable ? null : chk.latitude,
+            longitude: isLocUnavailable ? null : chk.longitude,
+            accuracy: isLocUnavailable ? null : chk.accuracy,
+            deviceTime: chk.deviceTime,
+            type: chk.type || 'REGULAR',
+          };
+        });
 
         const response = await axios.post(
           `${API_URL}/api/v1/checkins/batch`,
@@ -320,9 +323,12 @@ export const syncCheckins = async (userId: string) => {
         const formData = new FormData();
         formData.append('eventId', chk.eventId);
         formData.append('userId', userId);
-        formData.append('latitude', String(chk.latitude));
-        formData.append('longitude', String(chk.longitude));
-        if (chk.accuracy) formData.append('accuracy', String(chk.accuracy));
+        const isLocUnavailable = chk.locationUnavailable === 1 || chk.latitude == null || (chk.latitude === 0 && chk.longitude === 0);
+        if (!isLocUnavailable) {
+          formData.append('latitude', String(chk.latitude));
+          formData.append('longitude', String(chk.longitude));
+          if (chk.accuracy) formData.append('accuracy', String(chk.accuracy));
+        }
         formData.append('deviceTime', chk.deviceTime);
         formData.append('type', chk.type || 'REGULAR');
 
