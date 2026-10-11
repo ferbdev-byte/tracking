@@ -1,8 +1,6 @@
 import { Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
-
-const prisma = new PrismaClient();
 
 export const getOrganization = async (req: AuthorizedRequest, res: Response) => {
   try {

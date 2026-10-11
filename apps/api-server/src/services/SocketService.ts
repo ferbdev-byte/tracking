@@ -1,10 +1,8 @@
 import { Server, Socket } from 'socket.io';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
-
-const prisma = new PrismaClient();
 
 export class SocketService {
   private io: Server;

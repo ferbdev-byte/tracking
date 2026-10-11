@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
 import { io } from '../index';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
@@ -10,7 +10,7 @@ import { cleanOldDataSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { sendPushNotification } from '../services/notification';
 import { isPointInPolygon } from '../utils/geo';
-const prisma = new PrismaClient();
+
 const authService = new AuthorizationService();
 
 import { LRUCache } from 'lru-cache';

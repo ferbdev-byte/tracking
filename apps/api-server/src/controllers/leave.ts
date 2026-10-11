@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
-import { PrismaClient, LeaveStatus } from '@prisma/client';
+import { LeaveStatus } from '@prisma/client';
+import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { z } from 'zod';
 import { format, toZonedTime } from 'date-fns-tz';
 
-const prisma = new PrismaClient();
 const authService = new AuthorizationService(prisma);
 
 const TIMEZONE = 'Asia/Ho_Chi_Minh';

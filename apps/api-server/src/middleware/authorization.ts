@@ -1,9 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from './auth';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../db';
 import { AuthorizationService, AuthUser } from '../services/AuthorizationService';
 
-const prisma = new PrismaClient();
 const authService = new AuthorizationService();
 
 export interface AuthorizedRequest extends AuthRequest {
