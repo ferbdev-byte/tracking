@@ -60,6 +60,7 @@ interface AlertAssistantProps {
   checkins: any[];
   geofences: Geofence[];
   onSelectEmployee: (id: string) => void;
+  loading?: boolean;
 }
 
 export const AlertAssistant = memo(function AlertAssistant({
@@ -68,6 +69,7 @@ export const AlertAssistant = memo(function AlertAssistant({
   checkins,
   geofences,
   onSelectEmployee,
+  loading = false,
 }: AlertAssistantProps) {
   const router = useRouter();
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -406,14 +408,18 @@ export const AlertAssistant = memo(function AlertAssistant({
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h3 className="text-[var(--fp-accent)] font-bold text-xs flex items-center gap-1.5 shrink-0">
               ✨ Trợ lý AI
-              {alerts.length > 0 && (
+              {!loading && alerts.length > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] border border-[var(--fp-accent)]/30">
                   {alerts.length}
                 </span>
               )}
             </h3>
 
-            {alerts.length > 0 && (
+            {loading ? (
+              <span className="text-[10px] text-[var(--fp-text-muted)] animate-pulse">
+                Đang quét...
+              </span>
+            ) : alerts.length > 0 ? (
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
@@ -423,23 +429,36 @@ export const AlertAssistant = memo(function AlertAssistant({
                 <span>Xem hết</span>
                 <ChevronRight size={12} />
               </button>
-            )}
+            ) : null}
           </div>
 
           {/* Dòng tóm tắt đầu khối */}
-          <p className={`text-xs font-semibold leading-relaxed tracking-tight ${
-            stats.attention > 0 ? 'text-amber-400' : 'text-emerald-400'
-          }`}>
-            {summaryText}
-          </p>
+          {loading ? (
+            <div className="h-4 w-44 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse my-0.5" />
+          ) : (
+            <p className={`text-xs font-semibold leading-relaxed tracking-tight ${
+              stats.attention > 0 ? 'text-amber-400' : 'text-emerald-400'
+            }`}>
+              {summaryText}
+            </p>
+          )}
         </div>
 
         {/* Danh sách 2 cảnh báo ưu tiên hàng đầu hiển thị gọn gàng */}
         <div className="mt-2 flex flex-col gap-1.5">
-          {alerts.length === 0 ? (
+          {loading ? (
+            <>
+              <div className="h-8 rounded-lg bg-slate-200/70 dark:bg-slate-700/50 animate-pulse border border-[var(--fp-border)]/50" />
+              <div className="h-8 rounded-lg bg-slate-200/70 dark:bg-slate-700/50 animate-pulse border border-[var(--fp-border)]/50" />
+            </>
+          ) : alerts.length === 0 ? (
             <div className="flex items-center gap-2 py-1 text-[11px] text-[var(--fp-text-muted)]">
               <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-              <span>Hệ thống bình thường, chưa có cảnh báo phát sinh.</span>
+              <span>
+                {employees.length === 0
+                  ? 'Chưa có dữ liệu nhân viên hôm nay.'
+                  : 'Hệ thống bình thường, chưa có cảnh báo phát sinh.'}
+              </span>
             </div>
           ) : (
             alerts.slice(0, 2).map((alt) => (

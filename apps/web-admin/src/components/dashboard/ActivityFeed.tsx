@@ -13,6 +13,7 @@ export const ActivityFeed = memo(function ActivityFeed({
   geofences = [],
   onSelectCheckin,
   onSelectEmployee,
+  isLoading = false,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -21,6 +22,7 @@ export const ActivityFeed = memo(function ActivityFeed({
   geofences?: Geofence[];
   onSelectCheckin: (id: string) => void;
   onSelectEmployee?: (id: string) => void;
+  isLoading?: boolean;
 }) {
   if (!isOpen) return null;
 
@@ -36,11 +38,15 @@ export const ActivityFeed = memo(function ActivityFeed({
         <span className="text-[13px] font-extrabold text-[#e8eef8] uppercase tracking-wider">
           Hoạt động
         </span>
-        {activities.length > 0 && (
+        {isLoading ? (
+          <span className="ml-auto text-[10px] font-semibold text-[var(--fp-text-muted)] animate-pulse">
+            Đang tải...
+          </span>
+        ) : activities.length > 0 ? (
           <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-500/10 text-green-500 border border-green-500/25">
             {activities.length}
           </span>
-        )}
+        ) : null}
         <button
           onClick={onClose}
           aria-label="Đóng hoạt động"
@@ -52,7 +58,20 @@ export const ActivityFeed = memo(function ActivityFeed({
 
       {/* Feed items */}
       <div className="flex-1 overflow-y-auto">
-        {activities.length > 0 ? (
+        {isLoading ? (
+          <div className="divide-y divide-white/5">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="flex items-start gap-2.5 px-4 py-3 animate-pulse">
+                <div className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 shrink-0 mt-1" />
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-700/60" />
+                  <div className="h-3 w-36 rounded bg-slate-200 dark:bg-slate-700/40" />
+                </div>
+                <div className="h-3 w-10 rounded bg-slate-200 dark:bg-slate-700/40 shrink-0" />
+              </div>
+            ))}
+          </div>
+        ) : activities.length > 0 ? (
           activities.slice(0, 25).map((act) => {
             const emp = employees.find((e) => e.id === act.userId);
             const realName =
@@ -148,8 +167,9 @@ export const ActivityFeed = memo(function ActivityFeed({
             );
           })
         ) : (
-          <div className="p-6 text-center text-[13px] text-slate-400">
-            Chưa có hoạt động.
+          <div className="p-8 text-center text-xs text-[var(--fp-text-muted)] flex flex-col items-center justify-center h-full gap-2">
+            <Activity size={24} className="opacity-30 text-[var(--fp-text-muted)]" />
+            <span>Hôm nay chưa có hoạt động check-in hoặc vào ca nào.</span>
           </div>
         )}
       </div>

@@ -12,6 +12,7 @@ export const EmployeeList = memo(function EmployeeList({
   selectedEmployeeId,
   setSelectedEmployeeId,
   isInitialLoading,
+  hasActiveFilters = false,
 }: {
   attentionMarkers: any[];
   normalMarkers: any[];
@@ -21,7 +22,25 @@ export const EmployeeList = memo(function EmployeeList({
   selectedEmployeeId: string | null;
   setSelectedEmployeeId: (id: string) => void;
   isInitialLoading: boolean;
+  hasActiveFilters?: boolean;
 }) {
+  if (isInitialLoading) {
+    return (
+      <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-[var(--fp-border)]/40 p-1">
+        {[1, 2, 3, 4, 5, 6].map(i => (
+          <div key={i} className="flex items-center gap-2.5 px-3 py-2.5 animate-pulse">
+            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+            <div className="flex-1 min-w-0 space-y-1.5">
+              <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-700/60" />
+              <div className="h-2.5 w-20 rounded bg-slate-200 dark:bg-slate-700/40" />
+            </div>
+            <div className="h-4 w-14 rounded-full bg-slate-200 dark:bg-slate-700/50 shrink-0" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="flex-1 overflow-y-auto min-h-0">
       {/* Attention section */}
@@ -73,7 +92,15 @@ export const EmployeeList = memo(function EmployeeList({
           />
         ))}
         {filteredMarkers.length === 0 && (
-          <EmptyState message={isInitialLoading ? 'Đang tải dữ liệu...' : 'Không tìm thấy nhân viên'} />
+          <EmptyState
+            message={
+              hasActiveFilters
+                ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
+                : employees.length === 0
+                ? 'Chưa có nhân viên nào vào ca hôm nay'
+                : 'Không có nhân viên trong danh sách'
+            }
+          />
         )}
       </div>
     </div>

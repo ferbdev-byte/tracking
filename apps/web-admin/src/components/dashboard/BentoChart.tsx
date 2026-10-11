@@ -7,9 +7,10 @@ import { Activity, Clock } from 'lucide-react';
 interface BentoChartProps {
   data?: any[];
   checkins?: any[];
+  isLoading?: boolean;
 }
 
-export const BentoChart = React.memo(function BentoChart({ data, checkins }: BentoChartProps) {
+export const BentoChart = React.memo(function BentoChart({ data, checkins, isLoading = false }: BentoChartProps) {
   // Aggregate real checkins by Vietnam hour (UTC+7)
   const chartData = useMemo(() => {
     // If pre-formatted data is passed and non-empty, use it
@@ -71,7 +72,11 @@ export const BentoChart = React.memo(function BentoChart({ data, checkins }: Ben
           <Activity size={16} className="text-[var(--fp-accent)]" />
           <h3 className="font-bold text-[var(--fp-text-primary)] text-sm">Lưu lượng Check-in</h3>
         </div>
-        {totalCheckins > 0 ? (
+        {isLoading ? (
+          <span className="text-[10px] font-semibold text-[var(--fp-text-muted)] animate-pulse">
+            Đang tải...
+          </span>
+        ) : totalCheckins > 0 ? (
           <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
             {totalCheckins} lượt hôm nay
           </span>
@@ -81,7 +86,16 @@ export const BentoChart = React.memo(function BentoChart({ data, checkins }: Ben
       </div>
 
       <div className="flex-1 p-3 flex flex-col justify-center min-h-[160px]">
-        {chartData.length === 0 ? (
+        {isLoading ? (
+          <div className="w-full h-full flex flex-col justify-end p-2 gap-2 animate-pulse">
+            <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-700/50 mb-auto" />
+            <div className="w-full h-24 rounded-lg bg-slate-200/40 dark:bg-slate-700/20 flex items-end p-2 gap-2">
+              {[35, 60, 25, 80, 45, 65, 85, 40, 55, 70, 30].map((h, i) => (
+                <div key={i} className="flex-1 rounded-t bg-slate-300/80 dark:bg-slate-600/40" style={{ height: `${h}%` }} />
+              ))}
+            </div>
+          </div>
+        ) : chartData.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-4">
             <div className="w-10 h-10 rounded-full bg-slate-500/10 text-[var(--fp-text-muted)] flex items-center justify-center mb-2">
               <Clock size={18} />

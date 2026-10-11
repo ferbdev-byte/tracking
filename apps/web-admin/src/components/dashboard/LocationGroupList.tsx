@@ -22,6 +22,7 @@ export const LocationGroupList = memo(function LocationGroupList({
   searchQuery,
   selectedPointFilter,
   selectedStatusFilter,
+  isInitialLoading = false,
 }: {
   employees: EmployeeDetail[];
   checkins: any[];
@@ -31,6 +32,7 @@ export const LocationGroupList = memo(function LocationGroupList({
   searchQuery: string;
   selectedPointFilter: string;
   selectedStatusFilter: string;
+  isInitialLoading?: boolean;
 }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
@@ -149,11 +151,41 @@ export const LocationGroupList = memo(function LocationGroupList({
     return groupedData.reduce((acc, g) => acc + g.items.length, 0);
   }, [groupedData]);
 
+  if (isInitialLoading) {
+    return (
+      <div className="flex-1 overflow-y-auto min-h-0 space-y-3 p-2">
+        {[1, 2, 3].map(g => (
+          <div key={g} className="rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-card)]/50 overflow-hidden shadow-sm animate-pulse">
+            <div className="px-3.5 py-2.5 bg-[var(--fp-bg-elevated)]/80 flex items-center justify-between">
+              <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-700/60" />
+              <div className="h-4 w-12 rounded-full bg-slate-200 dark:bg-slate-700/50" />
+            </div>
+            <div className="p-2 space-y-2">
+              <div className="flex items-center gap-2.5 p-2">
+                <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700/60 shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3.5 w-24 rounded bg-slate-200 dark:bg-slate-700/60" />
+                  <div className="h-2.5 w-16 rounded bg-slate-200 dark:bg-slate-700/40" />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   if (totalFilteredCount === 0) {
     return (
       <div className="p-8 text-center text-xs text-[var(--fp-text-muted)] flex flex-col items-center gap-2">
-        <MapPin size={24} className="opacity-40" />
-        <span>Không có nhân viên nào phù hợp bộ lọc</span>
+        <MapPin size={24} className="opacity-40 text-[var(--fp-text-muted)]" />
+        <span>
+          {searchQuery || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL'
+            ? 'Không có nhân viên nào phù hợp bộ lọc'
+            : employees.length === 0
+            ? 'Chưa có nhân viên nào tại các điểm hôm nay'
+            : 'Chưa có dữ liệu vị trí'}
+        </span>
       </div>
     );
   }
