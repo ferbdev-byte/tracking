@@ -1,7 +1,8 @@
-import { useEffect, useState, useRef } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { useEffect, useState, useRef, useCallback } from 'react';
+import { Socket } from 'socket.io-client';
 import { getToken, authFetch } from '../lib/auth';
 import { Geofence } from '../lib/geoUtils';
+import { useSocket } from '../components/providers/SocketProvider';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -108,10 +109,10 @@ export function useRealtimeTracking() {
   const [activities, setActivities] = useState<ActivityData[]>([]);
   const [geofences, setGeofences] = useState<Geofence[]>([]);
   const [dashboardStats, setDashboardStats] = useState<any>(null);
-  const [socket, setSocket] = useState<Socket | null>(null);
+  const { socket, isConnected } = useSocket();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [connectionStatus, setConnectionStatus] = useState<'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'>('DISCONNECTED');
+  const connectionStatus: 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED' = isConnected ? 'CONNECTED' : 'DISCONNECTED';
 
 
   // Grace period timers: key = userId, value = setTimeout handle
@@ -259,38 +260,21 @@ export function useRealtimeTracking() {
   useEffect(() => {
     fetchInitialState();
 
-    const token = getToken();
-    const newSocket = io(API_URL, {
-      auth: token ? { token } : undefined,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-    });
-    setSocket(newSocket);
-
     // Request notification permission for geofence alerts
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
     }
+  }, []);
 
-    newSocket.on('connect', () => {
-      setConnectionStatus('CONNECTED'); console.log('[PERF] socket_connected', performance.now());
-    });
+  useEffect(() => {
+    if (!socket) return;
 
-    // Listen to actual reconnection event from socket.io manager
-    newSocket.io.on('reconnect', () => {
-      setConnectionStatus('CONNECTED'); console.log('[PERF] socket_connected', performance.now());
+    const handleReconnect = () => {
+      console.log('[PERF] socket_reconnected, refreshing initial state', performance.now());
       fetchInitialState(); // Refresh REST state on reconnect
-    });
+    };
 
-    newSocket.io.on('reconnect_attempt', () => {
-      setConnectionStatus('RECONNECTING');
-    });
-
-    newSocket.on('disconnect', (reason) => {
-      setConnectionStatus(reason === 'io server disconnect' ? 'DISCONNECTED' : 'RECONNECTING');
-    });
-
-    newSocket.on('user_location_update', (data: any) => {
+    const handleLocationUpdate = (data: any) => {
       console.log(`[Dashboard Socket] Received user_location_update for ${data.userId}: lat=${data.latitude}, lng=${data.longitude}, deviceTime=${data.deviceTime}`);
       let parsedTime: string | null = null;
       if (data.deviceTime) {
@@ -399,9 +383,9 @@ export function useRealtimeTracking() {
           };
         })
       );
-    });
+    };
 
-    newSocket.on('user_heartbeat_update', (data: { userId: string; lastHeartbeatAt: string }) => {
+    const handleHeartbeatUpdate = (data: { userId: string; lastHeartbeatAt: string }) => {
       console.log(`[Dashboard Socket] Received user_heartbeat_update for ${data.userId}: ${data.lastHeartbeatAt}`);
       setEmployees((prev) => 
         prev.map((emp) => {
@@ -445,9 +429,9 @@ export function useRealtimeTracking() {
            }
         };
       });
-    });
+    };
 
-    newSocket.on('new_checkin', (data: any) => {
+    const handleNewCheckin = (data: any) => {
       const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime || Date.now()).toISOString();
       setCheckins((prev) => [data, ...prev]);
       setActivities((prev) => [
@@ -467,8 +451,6 @@ export function useRealtimeTracking() {
       
       // Update checkin count for marker and employee
       setMarkers((prev) => {
-
-
         const prevData = prev[data.userId];
         if (!prevData) return prev;
         return {
@@ -491,9 +473,9 @@ export function useRealtimeTracking() {
           };
         })
       );
-    });
+    };
 
-    newSocket.on("user_presence", (data) => {
+    const handleUserPresence = (data: any) => {
       if (data.isOnline) {
         // User came to foreground - cancel any pending offline timer
         if (offlineTimers.current[data.userId]) {
@@ -509,9 +491,6 @@ export function useRealtimeTracking() {
           return { ...prev, [data.userId]: { ...prevMarker, status: "ONLINE", socketDisconnectedAt: null, isBackgroundActive: false } };
         });
       } else {
-        // User went offline. Could be: background (A) or app killed (B).
-        // Start 30s grace period. If GPS arrives => background alive (A).
-        // If nothing arrives in 30s => killed (B) => mark OFFLINE.
         const disconnectedAt = Date.now();
         setMarkers((prev) => {
           const prevMarker = prev[data.userId];
@@ -527,9 +506,9 @@ export function useRealtimeTracking() {
           markUserOffline(data.userId);
         }, 30000);
       }
-    });
+    };
 
-    newSocket.on('geofence_violation', (data: any) => {
+    const handleGeofenceViolation = (data: any) => {
       setActivities((prev) => {
         const violation: ActivityData = {
           id: 'violation_' + Date.now() + Math.random(),
@@ -548,9 +527,9 @@ export function useRealtimeTracking() {
           icon: '/favicon.ico'
         });
       }
-    });
+    };
 
-    newSocket.on('new_activity', (data: ActivityData) => {
+    const handleNewActivity = (data: ActivityData) => {
       setActivities((prev) => {
         const exists = prev.find(a => a.id === data.id);
         if (exists) return prev;
@@ -590,7 +569,7 @@ export function useRealtimeTracking() {
           if (emp.id === data.userId) {
             return {
               ...emp,
-              status: 'ONLINE', // Fall back to ONLINE, user_presence will handle OFFLINE
+              status: 'ONLINE',
               shift: {
                 ...emp.shift,
                 status: 'ENDED',
@@ -607,12 +586,26 @@ export function useRealtimeTracking() {
           return newMarkers;
         });
       }
-    });
+    };
+
+    socket.on('user_location_update', handleLocationUpdate);
+    socket.on('user_heartbeat_update', handleHeartbeatUpdate);
+    socket.on('new_checkin', handleNewCheckin);
+    socket.on('user_presence', handleUserPresence);
+    socket.on('geofence_violation', handleGeofenceViolation);
+    socket.on('new_activity', handleNewActivity);
+    socket.io?.on('reconnect', handleReconnect);
 
     return () => {
-      newSocket.close();
+      socket.off('user_location_update', handleLocationUpdate);
+      socket.off('user_heartbeat_update', handleHeartbeatUpdate);
+      socket.off('new_checkin', handleNewCheckin);
+      socket.off('user_presence', handleUserPresence);
+      socket.off('geofence_violation', handleGeofenceViolation);
+      socket.off('new_activity', handleNewActivity);
+      socket.io?.off('reconnect', handleReconnect);
     };
-  }, []);
+  }, [socket]);
 
   return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, error, connectionStatus, refetch: fetchInitialState };
 }
