@@ -72,7 +72,7 @@ import {
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
-import { theme } from "../theme";
+import { theme, TAB_BAR_HEIGHT } from "../theme";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 
@@ -89,11 +89,20 @@ type ShiftStatus = "NO_SHIFT" | "ACTIVE" | "ENDED";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
 const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
 
-// Chiều cao CustomTabBar nổi từ AppNavigator
-export const TAB_BAR_HEIGHT = Platform.OS === "ios" ? 88 : 76;
+export const useBottomBarLayout = () => {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 16);
+  const bottomOffsetWithTabBar = bottomInset + TAB_BAR_HEIGHT;
+  return {
+    insets,
+    bottomInset,
+    tabBarHeight: TAB_BAR_HEIGHT,
+    bottomOffsetWithTabBar,
+  };
+};
 
 export default function TrackingScreen({ navigation }: any) {
-  const insets = useSafeAreaInsets();
+  const { insets, bottomInset, bottomOffsetWithTabBar } = useBottomBarLayout();
   const [currentLocation, setCurrentLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -1254,7 +1263,7 @@ export default function TrackingScreen({ navigation }: any) {
                 tint="light"
                 style={[
                   styles.privateInfoCard,
-                  { marginBottom: Math.max(insets.bottom, 16) + 16 },
+                  { marginBottom: bottomOffsetWithTabBar + 16 },
                 ]}
               >
                 <View style={styles.privateInfoRow}>
@@ -1345,7 +1354,7 @@ export default function TrackingScreen({ navigation }: any) {
             <View
               style={[
                 styles.previewActionBoxWrapper,
-                { bottom: Math.max(insets.bottom, 16) + 16 },
+                { bottom: bottomOffsetWithTabBar + 16 },
               ]}
             >
               <BlurView intensity={85} tint="light" style={styles.previewActionBox}>
@@ -1439,12 +1448,15 @@ export default function TrackingScreen({ navigation }: any) {
         />
 
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomOffsetWithTabBar + 180 },
+          ]}
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
           {shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED" ? (
-            <View style={styles.noShiftView}>
+            <View style={[styles.noShiftView, { paddingBottom: bottomOffsetWithTabBar + 24 }]}>
               {/* Friendly Shift Info Dashboard */}
               <View
                 style={[
@@ -1820,7 +1832,7 @@ export default function TrackingScreen({ navigation }: any) {
               {
                 backgroundColor: "rgba(251,251,252,0.95)",
                 borderTopColor: C.border,
-                paddingBottom: Math.max(insets.bottom, 16) + TAB_BAR_HEIGHT + 12,
+                paddingBottom: bottomOffsetWithTabBar + 12,
               },
             ]}
           >

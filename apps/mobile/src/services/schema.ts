@@ -38,18 +38,20 @@ export const applySchemaV1 = async (txn: SQLite.SQLiteDatabase) => {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       eventId TEXT UNIQUE,
       userId TEXT,
-      latitude REAL NOT NULL,
-      longitude REAL NOT NULL,
+      latitude REAL,
+      longitude REAL,
       accuracy REAL,
       deviceTime TEXT NOT NULL,
       imageUri TEXT,
-      synced INTEGER DEFAULT 0
+      synced INTEGER DEFAULT 0,
+      type TEXT DEFAULT 'REGULAR',
+      locationUnavailable INTEGER DEFAULT 0
     );
   `);
 
   const addColumnIfMissing = async (t: SQLite.SQLiteDatabase, table: string, col: string, type: string) => {
     const cols = await t.getAllAsync<{ name: string }>(`PRAGMA table_info(${table})`);
-    if (!cols.some(c => c.name === col)) {
+    if (!cols.some(c => c.name.toLowerCase() === col.toLowerCase())) {
       await t.execAsync(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
     }
   };
@@ -58,6 +60,7 @@ export const applySchemaV1 = async (txn: SQLite.SQLiteDatabase) => {
   await addColumnIfMissing(txn, 'attendances', 'userId', "TEXT NOT NULL DEFAULT ''");
   await addColumnIfMissing(txn, 'checkins', 'userId', 'TEXT');
   await addColumnIfMissing(txn, 'checkins', 'imageUri', 'TEXT');
+  await addColumnIfMissing(txn, 'checkins', 'type', "TEXT DEFAULT 'REGULAR'");
 
   await addColumnIfMissing(txn, 'locations', 'retryCount', 'INTEGER DEFAULT 0');
   await addColumnIfMissing(txn, 'locations', 'firstErrorAt', 'TEXT');
