@@ -177,3 +177,146 @@ export const cancelLeave = async (req: AuthorizedRequest, res: Response) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 };
+
+export const bulkUpdateLeaveStatus = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const { authUser } = req;
+    if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
+
+    const hasPerm = await authService.hasPermission(authUser, 'leave.approve');
+    if (!hasPerm) return res.status(403).json({ error: 'Forbidden' });
+
+    const { ids, status, rejectReason } = req.body;
+
+    // Validate inputs
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ error: 'ids must be a non-empty array' });
+    }
+
+    const cleanIds = ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0);
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ error: 'ids must contain at least one valid string id' });
+    }
+
+    const uniqueIds = Array.from(new Set(cleanIds));
+    if (uniqueIds.length > 50) {
+      return res.status(400).json({ error: 'Maximum 50 leave requests can be processed at once' });
+    }
+
+    if (!['APPROVED', 'REJECTED'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid status. Must be APPROVED or REJECTED' });
+    }
+
+    if (status === 'REJECTED' && (!rejectReason || typeof rejectReason !== 'string' || !rejectReason.trim())) {
+      return res.status(400).json({ error: 'rejectReason is required when rejecting' });
+    }
+
+    // Reuse permission scope resolution (same scope logic as single leave approval)
+    const scope = await authService.resolveScope(authUser, 'leave.approve', 'LeaveRequest');
+
+    // 1 DB READ: Fetch matching leave requests within user's organization and manager scope
+    const leavesInScope = await prisma.leaveRequest.findMany({
+      where: {
+        AND: [
+          { id: { in: uniqueIds } },
+          scope
+        ]
+      },
+      select: {
+        id: true,
+        userId: true,
+        status: true
+      }
+    });
+
+    const leavesMap = new Map(leavesInScope.map(l => [l.id, l]));
+    const errors: Array<{ id: string; reason: string }> = [];
+    const candidateIds: string[] = [];
+
+    // Evaluate each requested id against authorization & business constraints
+    for (const id of uniqueIds) {
+      const leave = leavesMap.get(id);
+      if (!leave) {
+        errors.push({ id, reason: 'Không tìm thấy hoặc không có quyền truy cập đơn này' });
+        continue;
+      }
+
+      if (leave.userId === authUser.id) {
+        errors.push({ id, reason: 'Không thể duyệt hoặc từ chối đơn xin phép của chính mình' });
+        continue;
+      }
+
+      if (leave.status !== 'PENDING') {
+        errors.push({ id, reason: 'Đơn không ở trạng thái chờ duyệt hoặc đã được xử lý trước đó' });
+        continue;
+      }
+
+      candidateIds.push(id);
+    }
+
+    let successIds: string[] = [];
+
+    if (candidateIds.length > 0) {
+      // 1 DB WRITE: Atomic batch update enforcing PENDING status
+      await prisma.leaveRequest.updateMany({
+        where: {
+          id: { in: candidateIds },
+          status: 'PENDING'
+        },
+        data: {
+          status: status as LeaveStatus,
+          rejectReason: status === 'REJECTED' ? rejectReason.trim() : null
+        }
+      });
+
+      // 1 DB RE-READ: Verify which records were actually updated to this status
+      const actuallyUpdated = await prisma.leaveRequest.findMany({
+        where: {
+          id: { in: candidateIds },
+          status: status as LeaveStatus
+        },
+        select: { id: true }
+      });
+
+      successIds = actuallyUpdated.map(l => l.id);
+      const successSet = new Set(successIds);
+
+      // Any candidate id not actually updated was handled concurrently by another admin
+      for (const id of candidateIds) {
+        if (!successSet.has(id)) {
+          errors.push({ id, reason: 'Đơn đã được xử lý trước đó bởi quản trị viên khác' });
+        }
+      }
+
+      // Record aggregated AuditLog if available
+      try {
+        await prisma.auditLog.create({
+          data: {
+            organizationId: authUser.organizationId,
+            actorUserId: authUser.id,
+            action: `LEAVE_BULK_${status}`,
+            resourceType: 'LeaveRequest',
+            metadata: JSON.stringify({ count: successIds.length, ids: successIds })
+          }
+        });
+      } catch (auditErr) {
+        console.warn('[audit] Failed to write AuditLog record:', auditErr);
+      }
+    }
+
+    // Structured single-line log without sensitive personal details
+    console.log(`[audit] bulk-leave-decision: actor=${authUser.id} org=${authUser.organizationId} action=${status} totalRequested=${uniqueIds.length} success=${successIds.length} failed=${errors.length}`);
+
+    res.json({
+      data: {
+        successCount: successIds.length,
+        failedCount: errors.length,
+        successIds,
+        errors
+      }
+    });
+  } catch (err: any) {
+    console.error('Error updating bulk leave status:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
