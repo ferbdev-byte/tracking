@@ -41,6 +41,7 @@ import { EmployeeList } from '../components/dashboard/EmployeeList';
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
 import { BentoChart } from '../components/dashboard/BentoChart';
 import { LocationGroupList } from '../components/dashboard/LocationGroupList';
+import { AlertAssistant } from '../components/dashboard/AlertAssistant';
 import { findGeofenceForPoint } from '../lib/geoUtils';
 
 /* ════════════════════════════════════════════════════════
@@ -200,13 +201,14 @@ export default function DashboardPage() {
     <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
       <div className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
-        {/* AI Insights (Top Left) */}
-        <div className="order-3 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] px-5 py-4 flex flex-col justify-center animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
-           <h3 className="text-[var(--fp-accent)] font-bold text-sm mb-1.5 flex items-center gap-1.5">✨ Trợ lý AI</h3>
-           <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed">
-             {attentionMarkers.length > 0 ? `Có ${attentionMarkers.length} nhân sự cần lưu ý. Hệ thống đang theo dõi sát sao.` : 'Hệ thống hoạt động ổn định. Tất cả bình thường.'}
-           </p>
-        </div>
+        {/* AI Assistant Smart Alerts (Top Left) */}
+        <AlertAssistant
+          employees={employees}
+          markers={markers}
+          checkins={checkins}
+          geofences={geofences}
+          onSelectEmployee={setSelectedEmployeeId}
+        />
 
         {/* KPIs (Top Center & Right) */}
         <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
