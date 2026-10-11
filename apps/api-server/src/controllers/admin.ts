@@ -27,6 +27,12 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       return res.json(dashboardCache.get(cacheKey));
     }
 
+    const reqStart = Date.now();
+    let usersMs = 0;
+    let attendanceMs = 0;
+    let locationMs = 0;
+    let checkinMs = 0;
+
     const today = getTodayDateStringGMT7();
     const { start, end } = getDayBoundsGMT7(today);
 
@@ -37,65 +43,65 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       authService.resolveScope(authUser, 'reports.view', 'Location')
     ]);
 
-    const users = await prisma.user.findMany({
-      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
-      select: { id: true }
-    });
-    const totalEmployees = users.length;
-    const userIds = users.map(u => u.id);
-
-    if (totalEmployees === 0) {
-      return res.json({
-        totalEmployees: 0,
-        working: 0,
-        idle: 0,
-        offline: 0,
-        checkedIn: 0,
-        notCheckedIn: 0,
-        activeShifts: 0,
-        liveCount: 0,
-        recentCount: 0,
-        staleCount: 0,
-        offlineTrackingCount: 0,
-        notTrackingCount: 0,
-        notStartedCount: 0,
-        checkinsToday: 0,
-        recentActivities: []
-      });
-    }
+    const userWhere = {
+      AND: [
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        userScope
+      ]
+    };
 
     const [
+      users,
       attendancesToday,
       checkinsToday,
       recentCheckins,
       recentAttendances,
       locations
     ] = await Promise.all([
-      prisma.attendance.findMany({
-        where: {
-          AND: [
-            { startTime: { gte: start, lte: end } },
-            { userId: { in: userIds } },
-            attendanceScope
-          ]
-        },
-        select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true },
-        orderBy: { startTime: 'desc' }
-      }),
-      prisma.checkin.count({
-        where: {
-          AND: [
-            { deviceTime: { gte: start, lte: end } },
-            { userId: { in: userIds } },
-            checkinScope
-          ]
-        }
-      }),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.user.findMany({
+          where: userWhere,
+          select: { id: true }
+        });
+        usersMs = Date.now() - s;
+        return r;
+      })(),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.attendance.findMany({
+          where: {
+            AND: [
+              { startTime: { gte: start, lte: end } },
+              { user: userWhere },
+              attendanceScope
+            ]
+          },
+          select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true },
+          orderBy: { startTime: 'desc' }
+        });
+        attendanceMs = Date.now() - s;
+        return r;
+      })(),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.checkin.count({
+          where: {
+            AND: [
+              { deviceTime: { gte: start, lte: end } },
+              { user: userWhere },
+              checkinScope
+            ]
+          }
+        });
+        checkinMs = Date.now() - s;
+        return r;
+      })(),
       prisma.checkin.findMany({
         where: {
           AND: [
             { deviceTime: { gte: start, lte: end } },
-            { userId: { in: userIds } },
+            { user: userWhere },
             checkinScope
           ]
         },
@@ -115,7 +121,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         where: {
           AND: [
             { startTime: { gte: start, lte: end } },
-            { userId: { in: userIds } },
+            { user: userWhere },
             attendanceScope
           ]
         },
@@ -129,17 +135,48 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
           user: { select: { username: true, fullName: true } }
         }
       }),
-      prisma.location.groupBy({
-        by: ['userId'],
-        _max: { deviceTime: true, serverTime: true },
-        where: {
-          AND: [
-            locationScope,
-            { userId: { in: userIds } }
-          ]
-        }
-      })
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.location.groupBy({
+          by: ['userId'],
+          _max: { deviceTime: true, serverTime: true },
+          where: {
+            AND: [
+              locationScope,
+              { user: userWhere }
+            ]
+          }
+        });
+        locationMs = Date.now() - s;
+        return r;
+      })()
     ]);
+
+    const totalEmployees = users.length;
+
+    if (totalEmployees === 0) {
+      if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
+        const totalMs = Date.now() - reqStart;
+        console.log(`[perf] dashboard: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
+      }
+      return res.json({
+        totalEmployees: 0,
+        working: 0,
+        idle: 0,
+        offline: 0,
+        checkedIn: 0,
+        notCheckedIn: 0,
+        activeShifts: 0,
+        liveCount: 0,
+        recentCount: 0,
+        staleCount: 0,
+        offlineTrackingCount: 0,
+        notTrackingCount: 0,
+        notStartedCount: 0,
+        checkinsToday: 0,
+        recentActivities: []
+      });
+    }
 
     const activities = [
       ...recentCheckins.map(c => ({
@@ -248,6 +285,11 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       recentActivities: activities
     };
 
+    if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
+      const totalMs = Date.now() - reqStart;
+      console.log(`[perf] dashboard: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
+    }
+
     dashboardCache.set(cacheKey, responseData);
     res.json(responseData);
   } catch (error) {
@@ -257,6 +299,12 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 };
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
+  const reqStart = Date.now();
+  let usersMs = 0;
+  let attendanceMs = 0;
+  let locationMs = 0;
+  let checkinMs = 0;
+
   try {
     const authUser = req.authUser!;
     const today = getTodayDateStringGMT7();
@@ -269,88 +317,117 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       authService.resolveScope(authUser, 'users.view', 'Location')
     ]);
 
-    const employees = await prisma.user.findMany({
-      where: { AND: [{ role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } }, userScope] },
-      select: {
-        id: true,
-        username: true,
-        fullName: true,
-        employeeCode: true,
-        phone: true,
-        email: true,
-        position: true,
-        department: true,
-        departmentId: true,
-        teamId: true,
-        avatarUrl: true,
-        role: true,
-        rbacRole: { select: { id: true, name: true } },
-        orgDepartment: { select: { id: true, name: true } },
-        team: { select: { id: true, name: true } }
-      }
-    });
+    const userWhere = {
+      AND: [
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        userScope
+      ]
+    };
 
-    const empIds = employees.map(emp => emp.id);
-    if (empIds.length === 0) {
+    const [employees, attendances, latestLocations, checkinsToday] = await Promise.all([
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.user.findMany({
+          where: userWhere,
+          select: {
+            id: true,
+            username: true,
+            fullName: true,
+            employeeCode: true,
+            phone: true,
+            email: true,
+            position: true,
+            department: true,
+            departmentId: true,
+            teamId: true,
+            avatarUrl: true,
+            role: true,
+            rbacRole: { select: { id: true, name: true } },
+            orgDepartment: { select: { id: true, name: true } },
+            team: { select: { id: true, name: true } }
+          }
+        });
+        usersMs = Date.now() - s;
+        return r;
+      })(),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.attendance.findMany({
+          where: {
+            AND: [
+              { OR: [{ startTime: { gte: start, lte: end } }, { endTime: null }] },
+              { user: userWhere },
+              attendanceScope
+            ]
+          },
+          select: {
+            id: true,
+            userId: true,
+            startTime: true,
+            endTime: true,
+            startLatitude: true,
+            startLongitude: true,
+            startAccuracy: true,
+            endLatitude: true,
+            endLongitude: true,
+            endAccuracy: true,
+            lastHeartbeatAt: true
+          },
+          orderBy: { startTime: 'desc' }
+        });
+        attendanceMs = Date.now() - s;
+        return r;
+      })(),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.location.findMany({
+          where: {
+            AND: [
+              locationScope,
+              { user: userWhere }
+            ]
+          },
+          select: {
+            userId: true,
+            latitude: true,
+            longitude: true,
+            accuracy: true,
+            speed: true,
+            heading: true,
+            deviceTime: true,
+            serverTime: true
+          },
+          distinct: ['userId'],
+          orderBy: { deviceTime: 'desc' }
+        });
+        locationMs = Date.now() - s;
+        return r;
+      })(),
+      (async () => {
+        const s = Date.now();
+        const r = await prisma.checkin.findMany({
+          where: {
+            AND: [
+              { deviceTime: { gte: start, lte: end } },
+              { user: userWhere },
+              checkinScope
+            ]
+          },
+          select: { id: true, userId: true, deviceTime: true },
+          orderBy: { deviceTime: 'desc' }
+        });
+        checkinMs = Date.now() - s;
+        return r;
+      })()
+    ]);
+
+    if (employees.length === 0) {
+      if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
+        const totalMs = Date.now() - reqStart;
+        console.log(`[perf] employees: users=${usersMs}ms attendance=0ms location=0ms checkin=0ms total=${totalMs}ms`);
+      }
       return res.json([]);
     }
-
-    const [attendances, latestLocations, checkinsToday] = await Promise.all([
-      prisma.attendance.findMany({
-        where: {
-          AND: [
-            { OR: [{ startTime: { gte: start, lte: end } }, { endTime: null }] },
-            { userId: { in: empIds } },
-            attendanceScope
-          ]
-        },
-        select: {
-          id: true,
-          userId: true,
-          startTime: true,
-          endTime: true,
-          startLatitude: true,
-          startLongitude: true,
-          startAccuracy: true,
-          endLatitude: true,
-          endLongitude: true,
-          endAccuracy: true,
-          lastHeartbeatAt: true
-        },
-        orderBy: { startTime: 'desc' }
-      }),
-      prisma.location.findMany({
-        where: {
-          AND: [
-            locationScope,
-            { userId: { in: empIds } }
-          ]
-        },
-        select: {
-          userId: true,
-          latitude: true,
-          longitude: true,
-          accuracy: true,
-          speed: true,
-          heading: true,
-          deviceTime: true,
-          serverTime: true
-        },
-        distinct: ['userId'],
-        orderBy: { deviceTime: 'desc' }
-      }),
-      prisma.checkin.findMany({
-        where: {
-          AND: [
-            { deviceTime: { gte: start, lte: end } },
-            { userId: { in: empIds } },
-            checkinScope
-          ]
-        },
-        select: { id: true, userId: true, deviceTime: true },
-        orderBy: { deviceTime: 'desc' }
-      })
-    ]);
 
     // Build O(1) lookup maps
     const activeAttendanceMap = new Map<string, typeof attendances[0]>();
@@ -469,6 +546,11 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         lastCheckinTime: lastCheckinTime
       };
     });
+
+    if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
+      const totalMs = Date.now() - reqStart;
+      console.log(`[perf] employees: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
+    }
 
     res.json(result);
   } catch (error) {
