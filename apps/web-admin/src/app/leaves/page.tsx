@@ -1,7 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
+import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
+import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
@@ -39,8 +41,13 @@ const LEAVE_STATUS: Record<string, { label: string; colorClass: string }> = {
 };
 
 export default function LeavesPage() {
-  const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const leavesUrl = `${API_URL}/api/v1/leaves`;
+  // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
+  const cachedLeaves = peekOperationalCache<LeaveRequest[] | { data?: LeaveRequest[] }>(leavesUrl);
+  const initialLeaves = cachedLeaves ? (Array.isArray(cachedLeaves) ? cachedLeaves : cachedLeaves.data || []) : [];
+
+  const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves);
+  const [loading, setLoading] = useState(!cachedLeaves);
   const [error, setError] = useState('');
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -77,42 +84,27 @@ export default function LeavesPage() {
     reason: string;
   }>({ isOpen: false, reason: '' });
 
+  const hasInitialCacheRef = useRef(!!cachedLeaves);
   useEffect(() => {
     const info = getUserInfo();
     setUserInfo(info);
     if (!info) {
       window.location.href = '/login';
     } else {
-      fetchLeaves();
+      // SWR: revalidate ngầm nếu đã có cache để tránh chớp spinner
+      fetchLeaves(hasInitialCacheRef.current);
     }
   }, []);
 
-  useEffect(() => {
-    if (!userInfo) return;
-    
-    const handleFocus = () => fetchLeaves(true);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') fetchLeaves(true);
-    };
+  // Polling tự động với Page Visibility (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
+  useVisibilityInterval((isPeriodic) => fetchLeaves(true, isPeriodic ? 10000 : undefined), 20000, {
+    enabled: !!userInfo,
+  });
 
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchLeaves(true);
-    }, 20000);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(interval);
-    };
-  }, [userInfo]);
-
-  const fetchLeaves = async (silent = false) => {
+  const fetchLeaves = async (silent = false, maxAgeMs?: number) => {
     try {
       if (!silent) setLoading(true);
-      const res = await authFetch(`${API_URL}/api/v1/leaves`);
+      const res = await operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs);
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         throw new Error(`[${res.status}] ${text || res.statusText}`);

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Socket } from 'socket.io-client';
-import { getToken, authFetch } from '../lib/auth';
-import { operationalFetch } from '../lib/operationalCache';
+import { getToken } from '../lib/auth';
+import { operationalFetch, peekOperationalCache } from '../lib/operationalCache';
 import { Geofence } from '../lib/geoUtils';
 import { useSocket } from '../components/providers/SocketProvider';
 
@@ -104,15 +104,84 @@ export interface ActivityData {
 }
 
 export function useRealtimeTracking() {
-  const [markers, setMarkers] = useState<Record<string, LocationData>>({});
-  const [employees, setEmployees] = useState<EmployeeDetail[]>([]);
-  const [checkins, setCheckins] = useState<any[]>([]);
-  const [activities, setActivities] = useState<ActivityData[]>([]);
-  const [geofences, setGeofences] = useState<Geofence[]>([]);
-  const [dashboardStats, setDashboardStats] = useState<any>(null);
+  const employeesUrl = `${API_URL}/api/v1/admin/employees`;
+  const dashboardUrl = `${API_URL}/api/v1/admin/dashboard`;
+  const geofencesUrl = `${API_URL}/api/v1/admin/geofences`;
+
+  // SWR: Đọc dữ liệu cache đồng bộ (maxStaleMs = 120_000 = 2 phút, cũ hơn thì hiện skeleton như cũ)
+  interface CachedDashboardPayload {
+    recentCheckins?: unknown[];
+    recentActivities?: ActivityData[];
+    working?: number;
+    idle?: number;
+    offline?: number;
+    checkedIn?: number;
+    notCheckedIn?: number;
+    activeShifts?: number;
+    liveCount?: number;
+    recentCount?: number;
+    staleCount?: number;
+    offlineTrackingCount?: number;
+    notTrackingCount?: number;
+    notStartedCount?: number;
+    checkinsToday?: number;
+  }
+  const cachedEmployees = peekOperationalCache<EmployeeDetail[]>(employeesUrl, 120_000);
+  const cachedDashboard = peekOperationalCache<CachedDashboardPayload>(dashboardUrl, 120_000);
+  const cachedGeofences = peekOperationalCache<Geofence[]>(geofencesUrl, 120_000);
+  const hasCachedData = !!(cachedEmployees && cachedDashboard);
+
+  const [markers, setMarkers] = useState<Record<string, LocationData>>(() => {
+    if (!cachedEmployees) return {};
+    const initialMarkers: Record<string, LocationData> = {};
+    cachedEmployees.forEach(emp => {
+      const loc = emp.lastKnownLocation || emp.checkinLocation || emp.lastLocation;
+      if (loc && loc.latitude && loc.longitude && emp.shift?.status === 'WORKING') {
+        initialMarkers[emp.id] = {
+          userId: emp.id,
+          userName: emp.fullName || emp.name || emp.username || emp.id,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          deviceTime: emp.lastKnownLocation?.timestamp || emp.lastSeen || new Date().toISOString(),
+          status: emp.status,
+          checkinCountToday: emp.checkinCountToday,
+          lastCheckinTime: emp.lastCheckinTime,
+          accuracy: loc.accuracy,
+          trackingStatus: emp.trackingStatus,
+          trackingStatusLabel: emp.trackingStatusLabel,
+          isLocationStale: emp.isLocationStale,
+          department: emp.department,
+          team: emp.team
+        };
+      }
+    });
+    return initialMarkers;
+  });
+  const [employees, setEmployees] = useState<EmployeeDetail[]>(() => cachedEmployees || []);
+  const [checkins, setCheckins] = useState<any[]>(() => cachedDashboard?.recentCheckins || []);
+  const [activities, setActivities] = useState<ActivityData[]>(() => cachedDashboard?.recentActivities || []);
+  const [geofences, setGeofences] = useState<Geofence[]>(() => cachedGeofences || []);
+  const [dashboardStats, setDashboardStats] = useState<any>(() => {
+    if (!cachedDashboard) return null;
+    return {
+      working: cachedDashboard.working,
+      idle: cachedDashboard.idle,
+      offline: cachedDashboard.offline,
+      checkedIn: cachedDashboard.checkedIn,
+      notCheckedIn: cachedDashboard.notCheckedIn,
+      activeShifts: cachedDashboard.activeShifts,
+      liveCount: cachedDashboard.liveCount,
+      recentCount: cachedDashboard.recentCount,
+      staleCount: cachedDashboard.staleCount,
+      offlineTrackingCount: cachedDashboard.offlineTrackingCount,
+      notTrackingCount: cachedDashboard.notTrackingCount,
+      notStartedCount: cachedDashboard.notStartedCount,
+      totalCheckins: cachedDashboard.checkinsToday
+    };
+  });
   const { socket, isConnected } = useSocket();
-  const [loading, setLoading] = useState(true);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [loading, setLoading] = useState(!hasCachedData);
+  const [isLoaded, setIsLoaded] = useState(hasCachedData);
   const [error, setError] = useState<string | null>(null);
   const connectionStatus: 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED' = isConnected ? 'CONNECTED' : 'DISCONNECTED';
 
@@ -155,10 +224,13 @@ export function useRealtimeTracking() {
 
   const fetchInitialState = async () => {
     try {
-      setLoading(true);
+      // Nếu đã có cache thì không bật loading để revalidate êm dịu trong nền
+      if (!hasCachedData && employees.length === 0) {
+        setLoading(true);
+      }
       console.log('[PERF] api_requests_start', performance.now()); const [empRes, dashRes] = await Promise.all([
-        authFetch(`${API_URL}/api/v1/admin/employees`),
-        authFetch(`${API_URL}/api/v1/admin/dashboard`)
+        operationalFetch(employeesUrl),
+        operationalFetch(dashboardUrl)
       ]);
 
       if (!empRes.ok) {

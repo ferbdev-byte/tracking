@@ -1,4 +1,6 @@
-export function KpiStrip({
+import { memo } from 'react';
+
+export const KpiStrip = memo(function KpiStrip({
   countCheckedIn,
   countLive,
   countStale,
@@ -114,4 +116,4 @@ export function KpiStrip({
       </button>
     </div>
   );
-}
+});

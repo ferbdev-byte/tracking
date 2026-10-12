@@ -157,3 +157,4 @@ export const BentoChart = React.memo(function BentoChart({ data, checkins, isLoa
   );
 });
 
+export default BentoChart;

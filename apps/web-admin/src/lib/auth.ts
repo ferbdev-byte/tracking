@@ -15,6 +15,7 @@ export function setToken(token: string, remember: boolean = true): void {
     sessionStorage.setItem(TOKEN_KEY, token);
     localStorage.removeItem(TOKEN_KEY);
   }
+  window.dispatchEvent(new Event('auth-account-changed'));
 }
 
 export function removeToken(): void {

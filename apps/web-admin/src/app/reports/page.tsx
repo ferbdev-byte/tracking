@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { authFetch, getUserInfo } from '../../lib/auth';
+import { getUserInfo } from '../../lib/auth';
+import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
+import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
   BarChart2,
   Calendar,
@@ -25,17 +27,19 @@ import {
   UserCheck,
   FileText,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from 'recharts';
+const PeriodTrendsBarChart = dynamic(
+  () => import('../../components/reports/PeriodTrendsBarChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-72 rounded-xl bg-[var(--fp-bg-panel)] animate-pulse flex items-center justify-center text-xs text-[var(--fp-text-muted)]">
+        Đang tải biểu đồ xu hướng…
+      </div>
+    ),
+  }
+);
 import {
   downloadPeriodSummaryExcel,
   PeriodReportSummaryData,
@@ -160,8 +164,21 @@ export default function ReportsPage() {
   const [toDate, setToDate] = useState<string>(initialDates.to);
   const [groupBy, setGroupBy] = useState<GroupByType>('user');
 
-  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState<boolean>(true);
+  const initialSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${initialDates.from}&to=${initialDates.to}&groupBy=user`;
+  type CachedReportSummary = { data?: PeriodReportSummaryData } | PeriodReportSummaryData;
+  const cachedInitialSummary = peekOperationalCache<CachedReportSummary>(initialSummaryUrl);
+
+  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => {
+    if (!cachedInitialSummary) return null;
+    if ('data' in cachedInitialSummary && cachedInitialSummary.data) {
+      return cachedInitialSummary.data;
+    }
+    if ('overview' in cachedInitialSummary) {
+      return cachedInitialSummary;
+    }
+    return null;
+  });
+  const [summaryLoading, setSummaryLoading] = useState<boolean>(!cachedInitialSummary);
   const [summaryError, setSummaryError] = useState<string>('');
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -172,7 +189,13 @@ export default function ReportsPage() {
   /* ════════════════════════════════════════════════════════
      STATE CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
-  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
+  const dailyReportsUrl = `${API_URL}/api/v1/reports`;
+  const cachedDaily = peekOperationalCache<DailyReport[] | { data?: DailyReport[] }>(dailyReportsUrl);
+
+  const [dailyReports, setDailyReports] = useState<DailyReport[]>(() => {
+    if (!cachedDaily) return [];
+    return Array.isArray(cachedDaily) ? cachedDaily : (cachedDaily.data || []);
+  });
   const [dailyLoading, setDailyLoading] = useState<boolean>(false);
   const [dailyError, setDailyError] = useState<string>('');
   const [dailySearchQuery, setDailySearchQuery] = useState<string>('');
@@ -217,12 +240,19 @@ export default function ReportsPage() {
         return;
       }
 
+      const currentSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${fromDate}&to=${toDate}&groupBy=${groupBy}`;
+      const hasCache = !!peekOperationalCache(currentSummaryUrl);
+
       try {
-        setSummaryLoading(true);
+        if (!hasCache || isRefresh) {
+          setSummaryLoading(true);
+        }
         setSummaryError('');
         const refreshParam = isRefresh ? '&refresh=1' : '';
-        const res = await authFetch(
-          `${API_URL}/api/v1/admin/reports/summary?from=${fromDate}&to=${toDate}&groupBy=${groupBy}${refreshParam}`
+        const res = await operationalFetch(
+          `${currentSummaryUrl}${refreshParam}`,
+          undefined,
+          isRefresh ? 0 : undefined
         );
 
         if (!res.ok) {
@@ -310,10 +340,10 @@ export default function ReportsPage() {
   /* ════════════════════════════════════════════════════════
      FETCH CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
-  const fetchDailyReports = useCallback(async (silent = false) => {
+  const fetchDailyReports = useCallback(async (silent = false, maxAgeMs?: number) => {
     try {
       if (!silent) setDailyLoading(true);
-      const res = await authFetch(`${API_URL}/api/v1/reports`);
+      const res = await operationalFetch(`${API_URL}/api/v1/reports`, undefined, maxAgeMs);
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         throw new Error(`[${res.status}] ${text || res.statusText}`);
@@ -330,32 +360,17 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (userInfo && activeTab === 'daily') {
-      fetchDailyReports();
+      const hasDailyCache = !!peekOperationalCache(`${API_URL}/api/v1/reports`);
+      fetchDailyReports(hasDailyCache);
     }
   }, [userInfo, activeTab, fetchDailyReports]);
 
-  // Polling cũ chỉ duy trì khi người dùng đang ở tab Nhật ký báo cáo ngày
-  useEffect(() => {
-    if (!userInfo || activeTab !== 'daily') return;
-
-    const handleFocus = () => fetchDailyReports(true);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') fetchDailyReports(true);
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchDailyReports(true);
-    }, 20000);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(interval);
-    };
-  }, [userInfo, activeTab, fetchDailyReports]);
+  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
+  useVisibilityInterval(
+    (isPeriodic) => fetchDailyReports(true, isPeriodic ? 10000 : undefined),
+    20000,
+    { enabled: !!userInfo && activeTab === 'daily' }
+  );
 
   const filteredDailyReports = useMemo(() => {
     return dailyReports.filter((r) => {
@@ -791,91 +806,7 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  {summaryData.dailyTrends.length === 0 ? (
-                    <div className="h-64 flex items-center justify-center text-xs text-[var(--fp-text-muted)]">
-                      Chưa có dữ liệu theo ngày
-                    </div>
-                  ) : (
-                    <div className="w-full h-72">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={summaryData.dailyTrends}
-                          margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="var(--fp-border)"
-                            opacity={0.3}
-                            vertical={false}
-                          />
-                          <XAxis
-                            dataKey="date"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 11, fill: 'var(--fp-text-muted)' }}
-                            tickFormatter={(v: string) => {
-                              const p = v.split('-');
-                              return p.length === 3 ? `${p[2]}/${p[1]}` : v;
-                            }}
-                          />
-                          <YAxis
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 11, fill: 'var(--fp-text-muted)' }}
-                            unit="h"
-                          />
-                          <Tooltip
-                            content={({ active, payload, label }) => {
-                              if (active && payload && payload.length) {
-                                const dayData = payload[0].payload;
-                                return (
-                                  <div
-                                    className="p-3 rounded-lg border text-xs space-y-1.5 shadow-xl"
-                                    style={{
-                                      background: 'var(--fp-bg-elevated, #0f172a)',
-                                      borderColor: 'var(--fp-border)',
-                                      color: 'white',
-                                    }}
-                                  >
-                                    <p className="font-semibold text-sm border-b border-[var(--fp-border)] pb-1 mb-1">
-                                      {formatDateVN(dayData.date)}
-                                    </p>
-                                    <div className="flex justify-between items-center gap-4 text-blue-400">
-                                      <span>Giờ làm việc:</span>
-                                      <span className="font-bold">{dayData.workHours}h</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-4 text-amber-400">
-                                      <span>Tăng ca (OT):</span>
-                                      <span className="font-bold">{dayData.overtimeHours}h</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-4 text-rose-400">
-                                      <span>Số lượt trễ:</span>
-                                      <span className="font-bold">{dayData.lateCount}</span>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                              return null;
-                            }}
-                          />
-                          <Bar
-                            dataKey="workHours"
-                            name="Giờ làm việc"
-                            fill="#3b82f6"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={40}
-                          />
-                          <Bar
-                            dataKey="overtimeHours"
-                            name="Tăng ca"
-                            fill="#f59e0b"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={40}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
+                  <PeriodTrendsBarChart dailyTrends={summaryData.dailyTrends} />
                 </div>
 
                 {/* BẢNG PHÂN TÍCH CHI TIẾT (BREAKDOWN TABLE CÓ SORT) */}

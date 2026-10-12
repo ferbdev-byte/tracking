@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { Search, X, Users, MapPin, Filter, RefreshCw } from 'lucide-react';
+import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
 
@@ -59,6 +60,15 @@ const MapComponent = dynamic(() => import('../components/Map'), {
   ),
 });
 
+const BentoChart = dynamic(() => import('../components/dashboard/BentoChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full min-h-[160px] rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse flex items-center justify-center text-[var(--fp-text-muted)] text-xs">
+      Đang tải biểu đồ…
+    </div>
+  ),
+});
+
 /* ────────────────────────────────────────────────────────
    Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
@@ -81,12 +91,11 @@ import {
 } from '../lib/trackingStatusUtils';
 
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
-import { BentoChart } from '../components/dashboard/BentoChart';
 import { LocationGroupList } from '../components/dashboard/LocationGroupList';
 import { AlertAssistant } from '../components/dashboard/AlertAssistant';
 import { findGeofenceForPoint } from '../lib/geoUtils';
 
-function createFallbackMarker(emp: EmployeeDetail, nowMs: number): LocationData {
+function createFallbackMarker(emp: EmployeeDetail, nowMs: number = Date.now()): LocationData {
   const unified = getUnifiedEmployeeStatus(emp, nowMs);
   const deviceTime = emp.lastKnownLocation?.timestamp || (emp as any).deviceTime || (emp as any).lastSeen || '';
   return {
@@ -120,7 +129,7 @@ export default function DashboardPage() {
     lastUpdatedAt, refetch,
   } = useRealtimeTracking();
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [selectedCheckinId, setSelectedCheckinId]   = useState<string | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [mobileListOpen, setMobileListOpen]         = useState(false);
@@ -137,11 +146,10 @@ export default function DashboardPage() {
   const [selectedStatusFilter,  setSelectedStatusFilter]  = useState<string>('ALL');
   const [searchQuery,           setSearchQuery]           = useState('');
 
-  // Update "last seen" text every minute
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  // Cập nhật mốc thời gian mỗi phút khi tab đang hiển thị (tạm dừng khi tab ẩn)
+  useVisibilityInterval(() => {
+    setNow(Date.now());
+  }, 60_000);
 
   // Listen for navbar toggle
   useEffect(() => {

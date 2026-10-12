@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "lint": "eslint",
-    "test": "npx tsx tests/organization-ui-logic.test.ts"
+    "test": "npx tsx tests/organization-ui-logic.test.ts && npx tsx tests/operational-cache-real.test.ts && npx tsx tests/tracking-status-time.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

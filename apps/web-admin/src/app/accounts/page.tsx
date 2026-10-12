@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
+import { operationalFetch, peekOperationalCache, invalidateOperationalCache } from '../../lib/operationalCache';
 import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2, Trash2 } from 'lucide-react';
 import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
 
 interface Account {
   id: string;
@@ -27,10 +29,13 @@ interface Account {
 }
 
 export default function AccountManagement() {
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
+  const cachedAccounts = peekOperationalCache<Account[]>(ACCOUNTS_URL);
+
+  const [accounts, setAccounts] = useState<Account[]>(() => cachedAccounts || []);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedAccounts);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [filterRole, setFilterRole] = useState('ALL');
@@ -81,16 +86,17 @@ export default function AccountManagement() {
     onConfirm: () => { }
   });
 
+  const hasInitialCacheRef = useRef(!!cachedAccounts);
   useEffect(() => {
     setUserInfo(getUserInfo());
-    fetchAccountsAndHierarchy();
+    fetchAccountsAndHierarchy(hasInitialCacheRef.current);
   }, []);
 
-  const fetchAccountsAndHierarchy = async () => {
+  const fetchAccountsAndHierarchy = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [res, depts, allTeams] = await Promise.all([
-        authFetch(`${API_URL}/api/v1/admin/accounts`),
+        operationalFetch(ACCOUNTS_URL),
         getDepartments().catch(() => []),
         getTeams().catch(() => []),
       ]);
@@ -143,6 +149,7 @@ export default function AccountManagement() {
       setNewPosition('');
       setNewDepartmentId('');
       setNewTeamId('');
+      invalidateOperationalCache(ACCOUNTS_URL);
       fetchAccountsAndHierarchy();
     } catch (err: any) {
       setCreateError(err.message);
@@ -169,6 +176,7 @@ export default function AccountManagement() {
             const data = await res.json();
             throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
           }
+          invalidateOperationalCache(ACCOUNTS_URL);
           setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
           showToast(`Đã ${currentStatus ? 'vô hiệu hóa' : 'kích hoạt'} tài khoản thành công`, 'success', 'Thành công');
         } catch (err: any) {
@@ -192,6 +200,7 @@ export default function AccountManagement() {
             method: 'DELETE',
           });
           if (res.ok) {
+            invalidateOperationalCache(ACCOUNTS_URL);
             setAccounts(accounts.filter(acc => acc.id !== id));
             showToast('Đã xóa tài khoản vĩnh viễn', 'success', 'Thành công');
           } else {
@@ -318,7 +327,7 @@ export default function AccountManagement() {
             <p className="font-bold text-[var(--fp-text-primary)] mb-1">Lỗi tải dữ liệu</p>
             <p className="text-xs font-medium text-[var(--fp-text-muted)] mb-6">{error}</p>
             <button
-              onClick={fetchAccountsAndHierarchy}
+              onClick={() => fetchAccountsAndHierarchy()}
               className="px-4 py-2 bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-white rounded-lg text-xs font-bold transition-all shadow-sm"
             >
               Thử lại
@@ -398,7 +407,7 @@ export default function AccountManagement() {
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-3">
                           {acc.avatarUrl ? (
-                            <img src={acc.avatarUrl.startsWith('http') ? acc.avatarUrl : `${API_URL}${acc.avatarUrl}`} alt={acc.username} className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
+                            <img src={acc.avatarUrl.startsWith('http') ? acc.avatarUrl : `${API_URL}${acc.avatarUrl}`} alt={acc.username} loading="lazy" decoding="async" className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
                           ) : (
                             <div className="w-8 h-8 rounded bg-[var(--fp-bg-elevated)] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
                               {acc.fullName ? acc.fullName.substring(0, 2).toUpperCase() : acc.username.substring(0, 2).toUpperCase()}

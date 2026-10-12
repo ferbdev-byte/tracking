@@ -22,6 +22,7 @@ import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { authFetch } from '../../lib/auth';
 import { operationalFetch } from '../../lib/operationalCache';
+import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
 
@@ -81,12 +82,12 @@ export const AlertAssistant = memo(function AlertAssistant({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // 1. Silent fetch leaves and daily reports
-  const fetchAuxData = async () => {
+  const fetchAuxData = async (maxAgeMs?: number) => {
     const today = getTodayDateStringGMT7();
     try {
       const [leavesRes, reportsRes] = await Promise.all([
-        operationalFetch(`${API_URL}/api/v1/leaves`).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`, undefined, maxAgeMs).catch(() => null),
       ]);
 
       if (leavesRes && leavesRes.ok) {
@@ -104,14 +105,13 @@ export const AlertAssistant = memo(function AlertAssistant({
 
   useEffect(() => {
     fetchAuxData();
-    // Silent periodic refresh every 30 seconds
-    const interval = setInterval(() => {
-      setNowMs(Date.now());
-      fetchAuxData();
-    }, SILENT_REFRESH_INTERVAL_MS);
-
-    return () => clearInterval(interval);
   }, []);
+
+  // Silent periodic refresh every 30 seconds (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
+  useVisibilityInterval((isPeriodic) => {
+    setNowMs(Date.now());
+    fetchAuxData(isPeriodic ? 10000 : undefined);
+  }, SILENT_REFRESH_INTERVAL_MS);
 
   // 2. Phân tích các quy tắc cảnh báo từ dữ liệu thời gian thực hôm nay
   const { alerts, summaryText, stats } = useMemo(() => {
