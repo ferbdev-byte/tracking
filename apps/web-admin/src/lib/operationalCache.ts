@@ -145,6 +145,7 @@ export async function operationalFetch(
 
   // 3. Thực hiện request mới
   const requestGen = currentGeneration;
+  const fetchHolder: { current?: Promise<Response> } = {};
   const fetchPromise = (async () => {
     try {
       const response = await authFetch(url, init);
@@ -185,12 +186,13 @@ export async function operationalFetch(
 
       return response;
     } finally {
-      if (inFlightPromises.get(cacheKey) === fetchPromise) {
+      if (inFlightPromises.get(cacheKey) === fetchHolder.current) {
         inFlightPromises.delete(cacheKey);
       }
     }
   })();
 
+  fetchHolder.current = fetchPromise;
   inFlightPromises.set(cacheKey, fetchPromise);
   const result = await fetchPromise;
   return result.clone();

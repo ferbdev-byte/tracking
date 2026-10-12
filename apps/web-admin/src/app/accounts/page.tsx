@@ -326,7 +326,7 @@ export default function AccountManagement() {
             <p className="font-bold text-[var(--fp-text-primary)] mb-1">Lỗi tải dữ liệu</p>
             <p className="text-xs font-medium text-[var(--fp-text-muted)] mb-6">{error}</p>
             <button
-              onClick={fetchAccountsAndHierarchy}
+              onClick={() => fetchAccountsAndHierarchy()}
               className="px-4 py-2 bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-white rounded-lg text-xs font-bold transition-all shadow-sm"
             >
               Thử lại

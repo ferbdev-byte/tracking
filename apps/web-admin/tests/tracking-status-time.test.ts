@@ -1,4 +1,6 @@
 import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   getUnifiedEmployeeStatus,
   isEmployeeNeedsAttention,
@@ -66,3 +68,22 @@ assert.notStrictEqual(status1.category, status3.category, 'Ket qua status1 va st
 assert.notStrictEqual(status1.category, status4.category, 'Ket qua status1 va status4 phai khac nhau');
 assert.notStrictEqual(isEmployeeNeedsAttention(testEmployee, now1), isEmployeeNeedsAttention(testEmployee, now3), 'isAttention phai doi tu false sang true khi thoi gian troi');
 console.log('✅ PASS: Khang dinh 100%: Dữ liệu giữ nguyên, now thay đổi -> kết quả trạng thái & Attention thay đổi chính xác!\n');
+
+// 6. Kiểm tra tĩnh: Đảm bảo cả 4 useMemo trong src/app/page.tsx đều chứa 'now' trong deps
+console.log('--- 6. Static Check: Bat loi bo now khoi useMemo deps trong app/page.tsx ---');
+const pageSource = fs.readFileSync(path.resolve(process.cwd(), 'src/app/page.tsx'), 'utf-8');
+
+const baseMarkerDeps = pageSource.match(/const baseMarkerList = useMemo\([\s\S]*?\},\s*\[([\s\S]*?)\]\);/);
+assert.ok(baseMarkerDeps && baseMarkerDeps[1].includes('now'), 'LỖI: baseMarkerList thiếu now trong dependency array!');
+
+const filteredMarkersDeps = pageSource.match(/const filteredMarkers = useMemo\([\s\S]*?\},\s*\[([\s\S]*?)\]\);/);
+assert.ok(filteredMarkersDeps && filteredMarkersDeps[1].includes('now'), 'LỖI: filteredMarkers thiếu now trong dependency array!');
+
+const attentionDeps = pageSource.match(/const \{\s*attentionMarkers,\s*normalMarkers\s*\} = useMemo\([\s\S]*?\},\s*\[([\s\S]*?)\]\);/);
+assert.ok(attentionDeps && attentionDeps[1].includes('now'), 'LỖI: attentionMarkers thiếu now trong dependency array!');
+
+const countDeps = pageSource.match(/const \{\s*countCheckedIn[\s\S]*?\} = useMemo\([\s\S]*?\},\s*\[([\s\S]*?)\]\);/);
+assert.ok(countDeps && countDeps[1].includes('now'), 'LỖI: countCheckedIn/KPI counts thiếu now trong dependency array!');
+
+console.log('✅ PASS: Ca 4 useMemo trong app/page.tsx deu chua now trong dependency array, bat regression thanh cong!\n');
+
