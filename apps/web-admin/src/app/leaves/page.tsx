@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
@@ -84,6 +84,7 @@ export default function LeavesPage() {
     reason: string;
   }>({ isOpen: false, reason: '' });
 
+  const hasInitialCacheRef = useRef(!!cachedLeaves);
   useEffect(() => {
     const info = getUserInfo();
     setUserInfo(info);
@@ -91,7 +92,7 @@ export default function LeavesPage() {
       window.location.href = '/login';
     } else {
       // SWR: revalidate ngầm nếu đã có cache để tránh chớp spinner
-      fetchLeaves(!!cachedLeaves);
+      fetchLeaves(hasInitialCacheRef.current);
     }
   }, []);
 

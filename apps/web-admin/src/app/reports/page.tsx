@@ -165,7 +165,7 @@ export default function ReportsPage() {
   const [groupBy, setGroupBy] = useState<GroupByType>('user');
 
   const initialSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${initialDates.from}&to=${initialDates.to}&groupBy=user`;
-  const cachedInitialSummary = peekOperationalCache<any>(initialSummaryUrl);
+  const cachedInitialSummary = peekOperationalCache<PeriodReportSummaryData | { data?: PeriodReportSummaryData }>(initialSummaryUrl);
 
   const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => {
     return cachedInitialSummary ? (cachedInitialSummary.data || cachedInitialSummary) : null;

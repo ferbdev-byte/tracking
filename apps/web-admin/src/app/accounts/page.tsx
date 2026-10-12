@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache, invalidateOperationalCache } from '../../lib/operationalCache';
 import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileText, Database, Building2, Trash2 } from 'lucide-react';
@@ -9,6 +9,7 @@ import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
 
 interface Account {
   id: string;
@@ -28,9 +29,8 @@ interface Account {
 }
 
 export default function AccountManagement() {
-  const accountsUrl = `${API_URL}/api/v1/admin/accounts`;
   // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
-  const cachedAccounts = peekOperationalCache<Account[]>(accountsUrl);
+  const cachedAccounts = peekOperationalCache<Account[]>(ACCOUNTS_URL);
 
   const [accounts, setAccounts] = useState<Account[]>(() => cachedAccounts || []);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -86,16 +86,17 @@ export default function AccountManagement() {
     onConfirm: () => { }
   });
 
+  const hasInitialCacheRef = useRef(!!cachedAccounts);
   useEffect(() => {
     setUserInfo(getUserInfo());
-    fetchAccountsAndHierarchy(!!cachedAccounts);
+    fetchAccountsAndHierarchy(hasInitialCacheRef.current);
   }, []);
 
   const fetchAccountsAndHierarchy = async (silent = false) => {
     try {
       if (!silent) setLoading(true);
       const [res, depts, allTeams] = await Promise.all([
-        operationalFetch(accountsUrl),
+        operationalFetch(ACCOUNTS_URL),
         getDepartments().catch(() => []),
         getTeams().catch(() => []),
       ]);
@@ -148,7 +149,7 @@ export default function AccountManagement() {
       setNewPosition('');
       setNewDepartmentId('');
       setNewTeamId('');
-      invalidateOperationalCache(accountsUrl);
+      invalidateOperationalCache(ACCOUNTS_URL);
       fetchAccountsAndHierarchy();
     } catch (err: any) {
       setCreateError(err.message);
@@ -175,7 +176,7 @@ export default function AccountManagement() {
             const data = await res.json();
             throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
           }
-          invalidateOperationalCache(accountsUrl);
+          invalidateOperationalCache(ACCOUNTS_URL);
           setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
           showToast(`Đã ${currentStatus ? 'vô hiệu hóa' : 'kích hoạt'} tài khoản thành công`, 'success', 'Thành công');
         } catch (err: any) {
@@ -199,7 +200,7 @@ export default function AccountManagement() {
             method: 'DELETE',
           });
           if (res.ok) {
-            invalidateOperationalCache(accountsUrl);
+            invalidateOperationalCache(ACCOUNTS_URL);
             setAccounts(accounts.filter(acc => acc.id !== id));
             showToast('Đã xóa tài khoản vĩnh viễn', 'success', 'Thành công');
           } else {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { calculateEmployeeStatus, StatusResult } from '@tracking/shared-types';
 import { useVisibilityInterval } from './useVisibilityInterval';
 
@@ -44,11 +44,6 @@ export function useEmployeeStatuses(
 
     setStatuses(newStatuses);
   }, [employees, liveMarkers]);
-
-  // Initial calculation when inputs change
-  useEffect(() => {
-    recalculate();
-  }, [recalculate]);
 
   // Recalculate statuses every 5 seconds (Decay mechanism, pauses when tab is hidden)
   useVisibilityInterval(recalculate, 5000);
