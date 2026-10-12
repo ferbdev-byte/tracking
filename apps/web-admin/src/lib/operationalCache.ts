@@ -14,7 +14,7 @@
 import { authFetch } from './auth';
 
 interface CachedEntry {
-  data: any;
+  data: unknown;
   status: number;
   statusText: string;
   headers: [string, string][];
@@ -86,7 +86,7 @@ export function invalidateOperationalCache(urlPattern?: string): void {
  *   Nếu cache cũ hơn maxStaleMs, coi như không có cache và trả về undefined (hiện skeleton).
  * Trả về undefined nếu chưa từng có cache hoặc cache đã quá maxStaleMs.
  */
-export function peekOperationalCache<T = any>(url: string, maxStaleMs?: number): T | undefined {
+export function peekOperationalCache<T = unknown>(url: string, maxStaleMs?: number): T | undefined {
   const cached = memoryCache.get(url);
   if (!cached) return undefined;
   if (maxStaleMs !== undefined) {

@@ -53,15 +53,16 @@ assert.strictEqual(matchesUnifiedFilter(testEmployee, 'LIVE', now3), false, 'T0 
 assert.strictEqual(matchesUnifiedFilter(testEmployee, 'STALE', now3), true, 'T0 + 10m match bo loc STALE');
 console.log('✅ PASS: Cung du lieu, tai now = T0 + 10m -> category=STALE, isAttention=true (chuyen sang Can chu y)');
 
-// 4. Kiểm tra trạng thái OFFLINE khi thiết bị mất tín hiệu quá 15 phút (1000s)
+// 4. Kiểm tra trạng thái OFFLINE khi thiết bị vượt ngưỡng 15 phút (> 900s)
+// Ngưỡng chuyển sang OFFLINE trong code là effectiveSec > 900s; ở đây dùng mốc kiểm thử 1000s (> 900s).
 const now4 = T0_MS + 1000 * 1000;
 const status4 = getUnifiedEmployeeStatus(testEmployee, now4);
-assert.strictEqual(status4.category, 'OFFLINE', 'T0 + 16.6m phai chuyen sang category OFFLINE');
-assert.strictEqual(status4.trackingStatus, 'OFFLINE', 'T0 + 16.6m phai co trackingStatus la OFFLINE');
-assert.strictEqual(isEmployeeNeedsAttention(testEmployee, now4), true, 'T0 + 16.6m van thuoc nhom can chu y');
-assert.strictEqual(matchesUnifiedFilter(testEmployee, 'OFFLINE', now4), true, 'T0 + 16.6m match bo loc OFFLINE');
-assert.strictEqual(matchesUnifiedFilter(testEmployee, 'STALE', now4), false, 'T0 + 16.6m khong con la STALE');
-console.log('✅ PASS: Cung du lieu, tai now = T0 + 16.6m -> category=OFFLINE, isAttention=true');
+assert.strictEqual(status4.category, 'OFFLINE', 'T0 + 1000s (> 900s) phai chuyen sang category OFFLINE');
+assert.strictEqual(status4.trackingStatus, 'OFFLINE', 'T0 + 1000s (> 900s) phai co trackingStatus la OFFLINE');
+assert.strictEqual(isEmployeeNeedsAttention(testEmployee, now4), true, 'T0 + 1000s (> 900s) van thuoc nhom can chu y');
+assert.strictEqual(matchesUnifiedFilter(testEmployee, 'OFFLINE', now4), true, 'T0 + 1000s (> 900s) match bo loc OFFLINE');
+assert.strictEqual(matchesUnifiedFilter(testEmployee, 'STALE', now4), false, 'T0 + 1000s (> 900s) khong con la STALE');
+console.log('✅ PASS: Cung du lieu, tai now = T0 + 1000s (vuot nguong 900s) -> category=OFFLINE, isAttention=true');
 
 // 5. Xác nhận tính bất biến của dữ liệu gốc khi now thay đổi
 assert.notStrictEqual(status1.category, status3.category, 'Ket qua status1 va status3 phai khac nhau');

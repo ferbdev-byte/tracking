@@ -23,7 +23,7 @@ async function runTest() {
 
   // Mock global fetch de authFetch goi qua day, tra ve Response that cua Web API
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = async (_input: RequestInfo | URL, _init?: RequestInit) => {
     networkCallCount++;
     // Mo phong do tre mang 50ms de dam bao cac request goi dong thoi deu cham in-flight promise
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -98,7 +98,7 @@ async function runTest() {
     clearOperationalCache();
 
     if (resolveSlowFetch) {
-      (resolveSlowFetch as any)(
+      resolveSlowFetch(
         new Response(JSON.stringify({ secret: 'old-account-data' }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -133,7 +133,7 @@ async function runTest() {
 
     // Sau đó network mới resolve
     if (resolveLeavesFetch) {
-      (resolveLeavesFetch as any)(
+      resolveLeavesFetch(
         new Response(JSON.stringify({ data: [{ id: 'stale-leave' }] }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -191,9 +191,16 @@ async function runTest() {
       removeItem: () => {},
       clear: () => {},
     };
-    (globalThis as any).window = mockWindow;
-    (globalThis as any).localStorage = mockStorage;
-    (globalThis as any).sessionStorage = mockStorage;
+
+    type GlobalScopeWithWindow = typeof globalThis & {
+      window?: EventTarget;
+      localStorage?: typeof mockStorage;
+      sessionStorage?: typeof mockStorage;
+    };
+    const globalScope = globalThis as GlobalScopeWithWindow;
+    globalScope.window = mockWindow;
+    globalScope.localStorage = mockStorage;
+    globalScope.sessionStorage = mockStorage;
     registerOperationalCacheWindowListeners();
 
     // Nạp dữ liệu vào cache
@@ -232,9 +239,14 @@ async function runTest() {
   } finally {
     globalThis.fetch = originalFetch;
     clearOperationalCache();
-    delete (globalThis as any).window;
-    delete (globalThis as any).localStorage;
-    delete (globalThis as any).sessionStorage;
+    const globalScope = globalThis as {
+      window?: unknown;
+      localStorage?: unknown;
+      sessionStorage?: unknown;
+    };
+    delete globalScope.window;
+    delete globalScope.localStorage;
+    delete globalScope.sessionStorage;
   }
 }
 
