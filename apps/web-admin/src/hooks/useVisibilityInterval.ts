@@ -14,7 +14,7 @@ interface UseVisibilityIntervalOptions {
  * - Dọn dẹp sạch sẽ listener và timer khi unmount hoặc khi enabled = false
  */
 export function useVisibilityInterval(
-  callback: () => void | Promise<void>,
+  callback: (isPeriodic?: boolean) => void | Promise<void>,
   delayMs: number | null,
   options?: UseVisibilityIntervalOptions
 ): void {
@@ -35,7 +35,7 @@ export function useVisibilityInterval(
     const startTimer = () => {
       if (!intervalId) {
         intervalId = setInterval(() => {
-          savedCallback.current();
+          savedCallback.current(true);
         }, delayMs);
       }
     };
@@ -59,7 +59,7 @@ export function useVisibilityInterval(
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         if (now - lastTriggerTime > 1000) {
           lastTriggerTime = now;
-          savedCallback.current();
+          savedCallback.current(false);
         }
         stopTimer();
         startTimer();

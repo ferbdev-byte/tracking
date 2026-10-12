@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
+import { operationalFetch } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
   BarChart2,
@@ -313,10 +314,10 @@ export default function ReportsPage() {
   /* ════════════════════════════════════════════════════════
      FETCH CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
-  const fetchDailyReports = useCallback(async (silent = false) => {
+  const fetchDailyReports = useCallback(async (silent = false, force = false) => {
     try {
       if (!silent) setDailyLoading(true);
-      const res = await authFetch(`${API_URL}/api/v1/reports`);
+      const res = await operationalFetch(`${API_URL}/api/v1/reports`, undefined, force);
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         throw new Error(`[${res.status}] ${text || res.statusText}`);
@@ -333,13 +334,13 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (userInfo && activeTab === 'daily') {
-      fetchDailyReports();
+      fetchDailyReports(false, false);
     }
   }, [userInfo, activeTab, fetchDailyReports]);
 
-  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày
+  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày (force = true khi poll định kỳ, false khi quay lại tab)
   useVisibilityInterval(
-    () => fetchDailyReports(true),
+    (isPeriodic) => fetchDailyReports(true, !!isPeriodic),
     20000,
     { enabled: !!userInfo && activeTab === 'daily' }
   );

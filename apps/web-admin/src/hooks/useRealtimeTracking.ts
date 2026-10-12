@@ -157,8 +157,8 @@ export function useRealtimeTracking() {
     try {
       setLoading(true);
       console.log('[PERF] api_requests_start', performance.now()); const [empRes, dashRes] = await Promise.all([
-        authFetch(`${API_URL}/api/v1/admin/employees`),
-        authFetch(`${API_URL}/api/v1/admin/dashboard`)
+        operationalFetch(`${API_URL}/api/v1/admin/employees`),
+        operationalFetch(`${API_URL}/api/v1/admin/dashboard`)
       ]);
 
       if (!empRes.ok) {

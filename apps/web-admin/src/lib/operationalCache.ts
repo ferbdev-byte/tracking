@@ -60,11 +60,35 @@ export function invalidateOperationalCache(urlPattern?: string): void {
   }
 }
 
+let networkRequestsCount = 0;
+let inFlightHitsCount = 0;
+let cacheHitsCount = 0;
+
+export function getOperationalMetrics() {
+  return {
+    networkRequests: networkRequestsCount,
+    inFlightHits: inFlightHitsCount,
+    cacheHits: cacheHitsCount,
+  };
+}
+
+export function resetOperationalMetrics() {
+  networkRequestsCount = 0;
+  inFlightHitsCount = 0;
+  cacheHitsCount = 0;
+}
+
 /**
  * Fetch với in-flight dedup và memory caching (TTL 30s).
+ * - force = false (mặc định / khi quay lại tab): Ưu tiên lấy từ cache RAM còn hạn.
+ * - force = true (dành cho poll định kỳ): Bỏ qua cache RAM nhưng VẪN tham gia in-flight dedup nếu có request đang bay.
  * Trả về Response clone an toàn, có thể gọi .json() nhiều lần độc lập.
  */
-export async function operationalFetch(url: string, init?: RequestInit): Promise<Response> {
+export async function operationalFetch(
+  url: string,
+  init?: RequestInit,
+  force: boolean = false
+): Promise<Response> {
   const method = (init?.method || 'GET').toUpperCase();
 
   // Chỉ cache các request GET không có body
@@ -75,24 +99,29 @@ export async function operationalFetch(url: string, init?: RequestInit): Promise
   const cacheKey = url;
   const now = Date.now();
 
-  // 1. Kiểm tra cache còn hạn
-  const cached = memoryCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return new Response(JSON.stringify(cached.data), {
-      status: cached.status,
-      statusText: cached.statusText,
-      headers: new Headers(cached.headers),
-    });
+  // 1. Kiểm tra cache còn hạn (bỏ qua nếu force = true)
+  if (!force) {
+    const cached = memoryCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      cacheHitsCount++;
+      return new Response(JSON.stringify(cached.data), {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers: new Headers(cached.headers),
+      });
+    }
   }
 
   // 2. Kiểm tra promise đang bay (in-flight deduplication)
   const existingPromise = inFlightPromises.get(cacheKey);
   if (existingPromise) {
+    inFlightHitsCount++;
     const res = await existingPromise;
     return res.clone();
   }
 
   // 3. Thực hiện request mới
+  networkRequestsCount++;
   const fetchPromise = (async () => {
     try {
       const response = await authFetch(url, init);
@@ -136,3 +165,4 @@ export async function operationalFetch(url: string, init?: RequestInit): Promise
   const result = await fetchPromise;
   return result.clone();
 }
+
