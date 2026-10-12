@@ -80,11 +80,12 @@ function generateSummary(action: string, metadata: any): string {
       case 'GEOFENCE_CREATE': return 'Tạo vùng chấm công';
       case 'GEOFENCE_UPDATE': return 'Cập nhật vùng chấm công';
       case 'GEOFENCE_DELETE': return 'Xóa vùng chấm công';
+      case 'USER_FORCE_LOGOUT': return 'Buộc đăng xuất tài khoản';
       default: return action;
     }
   }
 
-  const target = metadata.username ? `@${metadata.username}` : (metadata.fullName || '');
+  const target = metadata.username || metadata.targetUsername ? `@${metadata.username || metadata.targetUsername}` : (metadata.fullName || '');
 
   switch (action) {
     case 'USER_CREATE':
@@ -99,6 +100,10 @@ function generateSummary(action: string, metadata: any): string {
       return target ? `Đặt lại mật khẩu tài khoản ${target}` : 'Đặt lại mật khẩu tài khoản';
     case 'USER_DELETE':
       return target ? `Xóa tài khoản ${target}` : 'Xóa tài khoản';
+    case 'USER_FORCE_LOGOUT':
+      return target 
+        ? `Buộc đăng xuất tài khoản ${target}${metadata.reason ? ` (${metadata.reason})` : ''}` 
+        : `Buộc đăng xuất tài khoản${metadata.reason ? ` (${metadata.reason})` : ''}`;
     case 'LEAVE_APPROVE':
       return metadata.leaveType ? `Duyệt đơn nghỉ phép (${metadata.leaveType})` : 'Duyệt đơn nghỉ phép';
     case 'LEAVE_REJECT':

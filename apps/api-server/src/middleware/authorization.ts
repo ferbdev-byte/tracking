@@ -22,9 +22,18 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
     return res.status(401).json({ error: 'Unauthorized: Initial auth context missing' });
   }
 
+  const tokenIat = req.user.iat;
+
   // 1. Fast path: check in-memory cache
   const cachedUser = authUserCache.get(req.user.userId);
   if (cachedUser) {
+    if (cachedUser.sessionsRevokedAt && tokenIat !== undefined) {
+      const revokedSec = Math.floor(new Date(cachedUser.sessionsRevokedAt).getTime() / 1000);
+      if (revokedSec > tokenIat) {
+        authUserCache.delete(req.user.userId);
+        return res.status(401).json({ error: 'Phiên đăng nhập đã bị thu hồi', code: 'SESSION_REVOKED' });
+      }
+    }
     req.authUser = cachedUser;
     return next();
   }
@@ -51,13 +60,22 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       return res.status(403).json({ error: 'Unauthorized: Account has been disabled', code: 'ACCOUNT_DISABLED' });
     }
 
+    // Check if token was issued before session revocation (compared in SECONDS)
+    if (user.sessionsRevokedAt && tokenIat !== undefined) {
+      const revokedSec = Math.floor(new Date(user.sessionsRevokedAt).getTime() / 1000);
+      if (revokedSec > tokenIat) {
+        return res.status(401).json({ error: 'Phiên đăng nhập đã bị thu hồi', code: 'SESSION_REVOKED' });
+      }
+    }
+
     const authUser: AuthUser = {
       id: user.id,
       organizationId: user.organizationId,
       roleId: user.roleId || 'SYSTEM_SUPER_ADMIN',
       role: user.rbacRole ? user.rbacRole.name : user.role, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'
       departmentId: user.departmentId,
-      teamId: user.teamId
+      teamId: user.teamId,
+      sessionsRevokedAt: user.sessionsRevokedAt || null
     };
 
     // Cache only valid, active user context

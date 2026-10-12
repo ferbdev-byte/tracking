@@ -114,5 +114,10 @@ router.get('/system/overview', getSystemOverview);
 // Audit Logs (Role check handled in controller for 3-tier access: IT > SUPER_ADMIN > ADMIN)
 router.get('/audit-logs', getAuditLogs);
 
+// Session Management (Exclusive to IT role, role check handled in controller)
+import { getActiveSessions, revokeSession } from '../controllers/sessions';
+router.get('/sessions/active', getActiveSessions);
+router.post('/sessions/:userId/revoke', revokeSession);
+
 export default router;
 

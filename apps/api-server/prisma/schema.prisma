@@ -122,6 +122,7 @@ model User {
   password       String
   role           String    @default("USER")
   isActive       Boolean   @default(true)
+  sessionsRevokedAt DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @default(now()) @updatedAt
   
