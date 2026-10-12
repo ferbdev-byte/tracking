@@ -95,6 +95,8 @@ export function EmployeeAvatar({
           <img
             src={avatarUrl}
             alt={name || userId}
+            loading="lazy"
+            decoding="async"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />

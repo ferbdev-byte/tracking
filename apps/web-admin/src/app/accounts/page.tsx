@@ -406,7 +406,7 @@ export default function AccountManagement() {
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-3">
                           {acc.avatarUrl ? (
-                            <img src={acc.avatarUrl.startsWith('http') ? acc.avatarUrl : `${API_URL}${acc.avatarUrl}`} alt={acc.username} className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
+                            <img src={acc.avatarUrl.startsWith('http') ? acc.avatarUrl : `${API_URL}${acc.avatarUrl}`} alt={acc.username} loading="lazy" decoding="async" className="w-8 h-8 rounded object-cover border border-[var(--fp-border)] shrink-0" />
                           ) : (
                             <div className="w-8 h-8 rounded bg-[var(--fp-bg-elevated)] text-white flex items-center justify-center font-bold text-[11px] shrink-0">
                               {acc.fullName ? acc.fullName.substring(0, 2).toUpperCase() : acc.username.substring(0, 2).toUpperCase()}
