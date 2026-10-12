@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { authFetch, getUserInfo } from '../../lib/auth';
+import { getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
@@ -182,7 +182,7 @@ export default function ReportsPage() {
      STATE CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
   const dailyReportsUrl = `${API_URL}/api/v1/reports`;
-  const cachedDaily = peekOperationalCache<any>(dailyReportsUrl);
+  const cachedDaily = peekOperationalCache<DailyReport[] | { data?: DailyReport[] }>(dailyReportsUrl);
 
   const [dailyReports, setDailyReports] = useState<DailyReport[]>(() => {
     if (!cachedDaily) return [];

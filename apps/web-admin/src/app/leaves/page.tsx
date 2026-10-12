@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
@@ -43,7 +43,7 @@ const LEAVE_STATUS: Record<string, { label: string; colorClass: string }> = {
 export default function LeavesPage() {
   const leavesUrl = `${API_URL}/api/v1/leaves`;
   // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
-  const cachedLeaves = peekOperationalCache<any>(leavesUrl);
+  const cachedLeaves = peekOperationalCache<LeaveRequest[] | { data?: LeaveRequest[] }>(leavesUrl);
   const initialLeaves = cachedLeaves ? (Array.isArray(cachedLeaves) ? cachedLeaves : cachedLeaves.data || []) : [];
 
   const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves);

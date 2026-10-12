@@ -109,8 +109,25 @@ export function useRealtimeTracking() {
   const geofencesUrl = `${API_URL}/api/v1/admin/geofences`;
 
   // SWR: Đọc dữ liệu cache đồng bộ (maxStaleMs = 120_000 = 2 phút, cũ hơn thì hiện skeleton như cũ)
+  interface CachedDashboardPayload {
+    recentCheckins?: unknown[];
+    recentActivities?: ActivityData[];
+    working?: number;
+    idle?: number;
+    offline?: number;
+    checkedIn?: number;
+    notCheckedIn?: number;
+    activeShifts?: number;
+    liveCount?: number;
+    recentCount?: number;
+    staleCount?: number;
+    offlineTrackingCount?: number;
+    notTrackingCount?: number;
+    notStartedCount?: number;
+    checkinsToday?: number;
+  }
   const cachedEmployees = peekOperationalCache<EmployeeDetail[]>(employeesUrl, 120_000);
-  const cachedDashboard = peekOperationalCache<any>(dashboardUrl, 120_000);
+  const cachedDashboard = peekOperationalCache<CachedDashboardPayload>(dashboardUrl, 120_000);
   const cachedGeofences = peekOperationalCache<Geofence[]>(geofencesUrl, 120_000);
   const hasCachedData = !!(cachedEmployees && cachedDashboard);
 
