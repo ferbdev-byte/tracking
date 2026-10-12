@@ -9,6 +9,7 @@ export interface AuthUser {
   role: string;
   departmentId?: string | null;
   teamId?: string | null;
+  sessionsRevokedAt?: Date | null;
 }
 
 export class AuthorizationService {

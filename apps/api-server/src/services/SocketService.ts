@@ -133,16 +133,25 @@ export class SocketService {
         return;
       }
 
-      const payload = jwt.verify(token, secret) as { userId: string };
+      const payload = jwt.verify(token, secret) as { userId: string; iat?: number };
       
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
         include: { rbacRole: true }
       });
 
-      if (!user || !user.organizationId) {
+      if (!user || !user.organizationId || !user.isActive) {
         socket.disconnect(true);
         return;
+      }
+
+      // Check if session has been revoked (compared in SECONDS)
+      if (user.sessionsRevokedAt && payload.iat !== undefined) {
+        const revokedSec = Math.floor(new Date(user.sessionsRevokedAt).getTime() / 1000);
+        if (revokedSec > payload.iat) {
+          socket.disconnect(true);
+          return;
+        }
       }
 
       if (user.role !== 'SUPER_ADMIN' && (!user.roleId || !user.rbacRole)) {
@@ -249,5 +258,14 @@ export class SocketService {
       console.error('Socket authentication failed:', error);
       socket.disconnect(true);
     }
+  }
+
+  /**
+   * Disconnect all active sockets for a specific user and emit force_logout
+   */
+  disconnectUserSockets(organizationId: string, userId: string): void {
+    const userRoom = `org:${organizationId}:user:${userId}`;
+    this.io.to(userRoom).emit('force_logout');
+    this.io.in(userRoom).disconnectSockets(true);
   }
 }

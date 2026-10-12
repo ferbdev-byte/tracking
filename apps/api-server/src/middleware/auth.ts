@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
 export interface AuthRequest extends Request {
-  user?: { userId: string; role: string; };
+  user?: { userId: string; role: string; iat?: number; exp?: number };
 }
 
 export const authenticate = (req: AuthRequest, res: Response, next: NextFunction) => {
@@ -20,7 +20,7 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
   }
 
   try {
-    const payload = jwt.verify(token, secret) as { userId: string; role: string };
+    const payload = jwt.verify(token, secret) as { userId: string; role: string; iat?: number; exp?: number };
     req.user = payload;
     next();
   } catch (error) {
