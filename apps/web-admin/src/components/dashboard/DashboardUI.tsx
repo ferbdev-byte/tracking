@@ -6,8 +6,11 @@ import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
    Utility helpers
    ──────────────────────────────────────────────────────── */
 
-export function getLastSeenText(deviceTime: string): string {
-  const diff = Date.now() - new Date(deviceTime).getTime();
+export function getLastSeenText(deviceTime?: string | null): string {
+  if (!deviceTime) return 'Chưa có tín hiệu';
+  const t = new Date(deviceTime).getTime();
+  if (isNaN(t)) return 'Chưa có tín hiệu';
+  const diff = Date.now() - t;
   const mins = Math.floor(diff / 60000);
   if (mins < 1)  return 'Vừa xong';
   if (mins < 60) return `${mins} phút trước`;

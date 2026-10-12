@@ -1,11 +1,47 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useRealtimeTracking, EmployeeDetail } from '../hooks/useRealtimeTracking';
+import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
-import { Search, X, Users, MapPin, Filter } from 'lucide-react';
+import { Search, X, Users, MapPin, Filter, RefreshCw } from 'lucide-react';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
+
+// Component hiển thị mốc cập nhật gần nhất và nút làm mới (đã memo để tránh re-render thừa)
+const LastUpdateBar = memo(function LastUpdateBar({
+  lastUpdatedAt,
+  onRefresh,
+  loading = false,
+}: {
+  lastUpdatedAt: number;
+  onRefresh: () => void;
+  loading?: boolean;
+}) {
+  const timeText = useMemo(() => {
+    return new Date(lastUpdatedAt).toLocaleTimeString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  }, [lastUpdatedAt]);
+
+  return (
+    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[11px] text-[var(--fp-text-muted)] shrink-0 shadow-sm">
+      <span className="tabular-nums font-medium whitespace-nowrap">Cập nhật lúc {timeText}</span>
+      <button
+        type="button"
+        onClick={onRefresh}
+        disabled={loading}
+        title="Làm mới dữ liệu"
+        aria-label="Làm mới dữ liệu"
+        className="p-1 rounded-md hover:bg-[var(--fp-bg-panel)] hover:text-[var(--fp-text-primary)] text-[var(--fp-text-muted)] transition-all active:scale-90 disabled:opacity-50"
+      >
+        <RefreshCw size={11} className={loading ? 'animate-spin text-[var(--fp-accent)]' : ''} />
+      </button>
+    </div>
+  );
+});
 
 // Dynamic import — Map is client-only (Leaflet)
 const MapComponent = dynamic(() => import('../components/Map'), {
@@ -50,6 +86,27 @@ import { LocationGroupList } from '../components/dashboard/LocationGroupList';
 import { AlertAssistant } from '../components/dashboard/AlertAssistant';
 import { findGeofenceForPoint } from '../lib/geoUtils';
 
+function createFallbackMarker(emp: EmployeeDetail, nowMs: number): LocationData {
+  const unified = getUnifiedEmployeeStatus(emp, nowMs);
+  const deviceTime = emp.lastKnownLocation?.timestamp || (emp as any).deviceTime || (emp as any).lastSeen || '';
+  return {
+    userId: emp.id,
+    userName: emp.fullName || emp.name || emp.username || emp.id,
+    latitude: emp.lastKnownLocation?.latitude ?? 0,
+    longitude: emp.lastKnownLocation?.longitude ?? 0,
+    deviceTime: deviceTime,
+    status: emp.shift?.status || emp.status || 'NOT_STARTED',
+    trackingStatus: unified.trackingStatus,
+    trackingStatusLabel: unified.statusLabel,
+    isLocationStale: unified.isAttention,
+    department: emp.department || null,
+    team: emp.team || null,
+    accuracy: null,
+    speed: null,
+    heading: null,
+  };
+}
+
 /* ════════════════════════════════════════════════════════
    DASHBOARD PAGE
    Layout:
@@ -60,6 +117,7 @@ export default function DashboardPage() {
   const {
     markers, employees, checkins, activities, geofences = [],
     dashboardStats, loading, isLoaded, error, connectionStatus,
+    lastUpdatedAt, refetch,
   } = useRealtimeTracking();
 
   const [now, setNow] = useState(Date.now());
@@ -164,28 +222,38 @@ export default function DashboardPage() {
 
   const ATTENTION_MS = 15 * 60 * 1_000;
 
+  const baseMarkerList = useMemo(() => {
+    if (selectedTrackingFilter !== 'ALL' || selectedStatusFilter === 'OFFLINE') {
+      return employees.map(emp => markers[emp.id] || createFallbackMarker(emp, now));
+    }
+    return markerArray;
+  }, [selectedTrackingFilter, selectedStatusFilter, employees, markers, markerArray, now]);
+
   const filteredMarkers = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return markerArray.filter(m => {
+    return baseMarkerList.filter(m => {
+      const emp = employees.find(e => e.id === m.userId);
       if (q) {
-        const emp = employees.find(e => e.id === m.userId);
         const name = (emp?.fullName || emp?.name || m.userName || '').toLowerCase();
         const code = (emp?.employeeCode || '').toLowerCase();
         const id   = (m.userId || '').toLowerCase();
         if (!name.includes(q) && !code.includes(q) && !id.includes(q)) return false;
       }
-      if (selectedDepartment !== 'ALL' && m.department !== selectedDepartment) return false;
-      if (selectedTeam !== 'ALL'       && m.team !== selectedTeam)             return false;
+      const dept = m.department || emp?.department;
+      if (selectedDepartment !== 'ALL' && dept !== selectedDepartment) return false;
+      const team = m.team || emp?.team;
+      if (selectedTeam !== 'ALL'       && team !== selectedTeam)             return false;
       if (selectedTrackingFilter !== 'ALL') {
-        const emp = employees.find(e => e.id === m.userId);
         if (!matchesUnifiedFilter(emp || m, selectedTrackingFilter, now)) return false;
       }
       if (selectedStatusFilter !== 'ALL') {
         if (selectedStatusFilter === 'WORKING' && m.status !== 'WORKING') return false;
         if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;
-        if (selectedStatusFilter === 'OFFLINE' && m.trackingStatus !== 'OFFLINE') return false;
+        if (selectedStatusFilter === 'OFFLINE') {
+          const unified = getUnifiedEmployeeStatus(emp || m, now);
+          if (unified.category !== 'OFFLINE') return false;
+        }
         if (selectedStatusFilter === 'ATTENTION') {
-          const emp = employees.find(e => e.id === m.userId);
           if (!isEmployeeNeedsAttention(emp || m, now)) return false;
         }
       }
@@ -195,7 +263,7 @@ export default function DashboardPage() {
       }
       return true;
     });
-  }, [markerArray, selectedDepartment, selectedTeam, selectedTrackingFilter, selectedStatusFilter, selectedPointFilter, searchQuery, employees, employeeLocationMap, now]);
+  }, [baseMarkerList, selectedDepartment, selectedTeam, selectedTrackingFilter, selectedStatusFilter, selectedPointFilter, searchQuery, employees, employeeLocationMap, now]);
 
   const selectedEmployee = useMemo(
     () => employees.find(e => e.id === selectedEmployeeId) ?? null,
@@ -252,16 +320,25 @@ export default function DashboardPage() {
         />
 
         {/* KPIs (Top Center & Right) */}
-        <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex items-center p-2 animate-fp-fade-up">
-           <KpiStrip
-             countCheckedIn={countCheckedIn}
-             countLive={countLive}
-             countStale={countStale}
-             countOffline={countOffline}
-             currentFilter={selectedTrackingFilter}
-             onFilterChange={setSelectedTrackingFilter}
-             loading={isInitialLoading}
-           />
+        <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 animate-fp-fade-up">
+           <div className="flex-1 min-w-0">
+             <KpiStrip
+               countCheckedIn={countCheckedIn}
+               countLive={countLive}
+               countStale={countStale}
+               countOffline={countOffline}
+               currentFilter={selectedTrackingFilter}
+               onFilterChange={setSelectedTrackingFilter}
+               loading={isInitialLoading}
+             />
+           </div>
+           <div className="flex items-center justify-end px-1 shrink-0">
+             <LastUpdateBar
+               lastUpdatedAt={lastUpdatedAt}
+               onRefresh={refetch}
+               loading={loading}
+             />
+           </div>
         </div>
         
         {/* Employee List / Location Groups (Left Sidebar) */}

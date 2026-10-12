@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, memo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, memo } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   AlertTriangle, 
@@ -14,11 +14,14 @@ import {
   CheckCircle2, 
   Maximize2, 
   X,
-  Radio
+  Radio,
+  Navigation,
+  ExternalLink
 } from 'lucide-react';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { authFetch } from '../../lib/auth';
+import { operationalFetch } from '../../lib/operationalCache';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
 
@@ -82,8 +85,8 @@ export const AlertAssistant = memo(function AlertAssistant({
     const today = getTodayDateStringGMT7();
     try {
       const [leavesRes, reportsRes] = await Promise.all([
-        authFetch(`${API_URL}/api/v1/leaves`).catch(() => null),
-        authFetch(`${API_URL}/api/v1/reports?date=${today}`).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/leaves`).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`).catch(() => null),
       ]);
 
       if (leavesRes && leavesRes.ok) {
@@ -344,13 +347,29 @@ export const AlertAssistant = memo(function AlertAssistant({
     };
   }, [employees, markers, checkins, geofences, leaves, dailyReports, nowMs]);
 
-  const handleAlertClick = (alert: AssistantAlert) => {
+  const handleViewRoute = useCallback((userId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const today = getTodayDateStringGMT7();
+    router.push(`/employees/${userId}?date=${today}`);
+  }, [router]);
+
+  const handleViewDetail = useCallback((userId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    onSelectEmployee(userId);
+  }, [onSelectEmployee]);
+
+  const handleOpenLeaves = useCallback((e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    router.push('/leaves');
+  }, [router]);
+
+  const handleAlertClick = useCallback((alert: AssistantAlert) => {
     if (alert.actionType === 'LEAVE_PAGE') {
-      router.push('/leaves');
+      handleOpenLeaves();
     } else if (alert.userId) {
-      onSelectEmployee(alert.userId);
+      handleViewDetail(alert.userId);
     }
-  };
+  }, [handleOpenLeaves, handleViewDetail]);
 
   // Badge màu sắc theo mức độ
   const renderSeverityBadge = (sev: AlertSeverity) => {
@@ -478,7 +497,38 @@ export const AlertAssistant = memo(function AlertAssistant({
                     </p>
                   </div>
                 </div>
-                {renderSeverityBadge(alt.severity)}
+                <div className="flex items-center gap-1 shrink-0">
+                  {renderSeverityBadge(alt.severity)}
+                  {alt.type === 'PENDING_LEAVE' ? (
+                    <button
+                      type="button"
+                      onClick={(e) => handleOpenLeaves(e)}
+                      className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors"
+                      title="Mở trang đơn xin phép"
+                    >
+                      Mở đơn
+                    </button>
+                  ) : alt.userId ? (
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={(e) => handleViewRoute(alt.userId!, e)}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 border border-blue-500/30 transition-colors"
+                        title="Xem lộ trình hôm nay"
+                      >
+                        Lộ trình
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => handleViewDetail(alt.userId!, e)}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] transition-colors"
+                        title="Xem chi tiết nhân viên"
+                      >
+                        Chi tiết
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ))
           )}
@@ -564,6 +614,47 @@ export const AlertAssistant = memo(function AlertAssistant({
 
                     <div className="flex items-center gap-2 shrink-0">
                       {renderSeverityBadge(alt.severity)}
+                      {alt.type === 'PENDING_LEAVE' ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            handleOpenLeaves(e);
+                            setIsModalOpen(false);
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors flex items-center gap-1"
+                          title="Mở trang đơn xin phép"
+                        >
+                          <Calendar size={12} />
+                          <span>Mở đơn</span>
+                        </button>
+                      ) : alt.userId ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              handleViewRoute(alt.userId!, e);
+                              setIsModalOpen(false);
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 border border-blue-500/30 transition-colors flex items-center gap-1"
+                            title="Xem lộ trình hôm nay"
+                          >
+                            <Navigation size={12} />
+                            <span>Lộ trình</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              handleViewDetail(alt.userId!, e);
+                              setIsModalOpen(false);
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] transition-colors flex items-center gap-1"
+                            title="Xem chi tiết nhân viên"
+                          >
+                            <ExternalLink size={12} />
+                            <span>Chi tiết</span>
+                          </button>
+                        </div>
+                      ) : null}
                       <ChevronRight size={14} className="text-[var(--fp-text-muted)] group-hover:text-[var(--fp-text-primary)] group-hover:translate-x-0.5 transition-all" />
                     </div>
                   </div>

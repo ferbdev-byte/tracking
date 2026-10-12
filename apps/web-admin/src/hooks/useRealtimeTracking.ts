@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Socket } from 'socket.io-client';
 import { getToken, authFetch } from '../lib/auth';
+import { operationalFetch } from '../lib/operationalCache';
 import { Geofence } from '../lib/geoUtils';
 import { useSocket } from '../components/providers/SocketProvider';
 
@@ -115,6 +116,17 @@ export function useRealtimeTracking() {
   const [error, setError] = useState<string | null>(null);
   const connectionStatus: 'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED' = isConnected ? 'CONNECTED' : 'DISCONNECTED';
 
+  // Throttled lastUpdatedAt: at most 1 update per second unless forced
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number>(() => Date.now());
+  const lastUpdateTimeRef = useRef<number>(Date.now());
+
+  const recordUpdate = useCallback((force = false) => {
+    const now = Date.now();
+    if (force || now - lastUpdateTimeRef.current >= 1000) {
+      lastUpdateTimeRef.current = now;
+      setLastUpdatedAt(now);
+    }
+  }, []);
 
   // Grace period timers: key = userId, value = setTimeout handle
   // After socket disconnect, we wait 30s for GPS data before marking OFFLINE
@@ -231,7 +243,7 @@ export function useRealtimeTracking() {
       setActivities(dashboard.recentActivities || []);
 
       // Fetch geofences for location matching
-      authFetch(`${API_URL}/api/v1/admin/geofences`)
+      operationalFetch(`${API_URL}/api/v1/admin/geofences`)
         .then(res => res.ok ? res.json() : [])
         .then(data => { if (Array.isArray(data)) setGeofences(data); })
         .catch(() => {});
@@ -256,6 +268,7 @@ export function useRealtimeTracking() {
     } finally {
       setLoading(false);
       setIsLoaded(true);
+      recordUpdate(true);
     }
   };
 
@@ -273,10 +286,12 @@ export function useRealtimeTracking() {
 
     const handleReconnect = () => {
       console.log('[PERF] socket_reconnected, refreshing initial state', performance.now());
+      recordUpdate(true);
       fetchInitialState(); // Refresh REST state on reconnect
     };
 
     const handleLocationUpdate = (data: any) => {
+      recordUpdate();
       console.log(`[Dashboard Socket] Received user_location_update for ${data.userId}: lat=${data.latitude}, lng=${data.longitude}, deviceTime=${data.deviceTime}`);
       let parsedTime: string | null = null;
       if (data.deviceTime) {
@@ -388,6 +403,7 @@ export function useRealtimeTracking() {
     };
 
     const handleHeartbeatUpdate = (data: { userId: string; lastHeartbeatAt: string }) => {
+      recordUpdate();
       console.log(`[Dashboard Socket] Received user_heartbeat_update for ${data.userId}: ${data.lastHeartbeatAt}`);
       setEmployees((prev) => 
         prev.map((emp) => {
@@ -434,6 +450,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewCheckin = (data: any) => {
+      recordUpdate();
       const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime || Date.now()).toISOString();
       setCheckins((prev) => [data, ...prev]);
       setActivities((prev) => [
@@ -478,6 +495,7 @@ export function useRealtimeTracking() {
     };
 
     const handleUserPresence = (data: any) => {
+      recordUpdate();
       if (data.isOnline) {
         // User came to foreground - cancel any pending offline timer
         if (offlineTimers.current[data.userId]) {
@@ -511,6 +529,7 @@ export function useRealtimeTracking() {
     };
 
     const handleGeofenceViolation = (data: any) => {
+      recordUpdate();
       setActivities((prev) => {
         const violation: ActivityData = {
           id: 'violation_' + Date.now() + Math.random(),
@@ -532,6 +551,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewActivity = (data: ActivityData) => {
+      recordUpdate();
       setActivities((prev) => {
         const exists = prev.find(a => a.id === data.id);
         if (exists) return prev;
@@ -611,5 +631,5 @@ export function useRealtimeTracking() {
 
   const isInitialLoading = !isLoaded && loading;
 
-  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, refetch: fetchInitialState };
+  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, lastUpdatedAt, refetch: fetchInitialState };
 }

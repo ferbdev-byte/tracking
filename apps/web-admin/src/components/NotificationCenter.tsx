@@ -21,6 +21,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { authFetch, getUserInfo } from '@/lib/auth';
+import { operationalFetch } from '@/lib/operationalCache';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import { findGeofenceForPoint, Geofence } from '@/lib/geoUtils';
@@ -226,10 +227,10 @@ export default function NotificationCenter() {
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
       const needFetchGeofences = !cachedGeofencesRef.current;
       const [leavesRes, reportsRes, dashboardRes, geofencesRes] = await Promise.all([
-        canManageLeaves ? authFetch(`${API_URL}/api/v1/leaves`).catch(() => null) : Promise.resolve(null),
-        authFetch(`${API_URL}/api/v1/reports?date=${todayStr}`).catch(() => null),
+        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`).catch(() => null) : Promise.resolve(null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`).catch(() => null),
         authFetch(`${API_URL}/api/v1/admin/dashboard`).catch(() => null),
-        needFetchGeofences ? authFetch(`${API_URL}/api/v1/admin/geofences`).catch(() => null) : Promise.resolve(null),
+        needFetchGeofences ? operationalFetch(`${API_URL}/api/v1/admin/geofences`).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
