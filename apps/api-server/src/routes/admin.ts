@@ -106,8 +106,8 @@ router.get('/settings', requirePermission('system.manage'), getSettings);
 router.put('/settings', requirePermission('system.manage'), updateSettings);
 router.get('/system/health', requirePermission('system.manage'), getSystemHealth);
 
-// Audit Logs
-router.get('/audit-logs', requirePermission('system.manage'), getAuditLogs);
+// Audit Logs (Role check handled in controller for 3-tier access: IT > SUPER_ADMIN > ADMIN)
+router.get('/audit-logs', getAuditLogs);
 
 export default router;
 
