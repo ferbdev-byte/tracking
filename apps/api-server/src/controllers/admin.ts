@@ -1792,14 +1792,21 @@ interface ReportCacheEntry {
 }
 const reportSummaryCache = new Map<string, ReportCacheEntry>();
 const MAX_CACHE_ENTRIES = 100;
+let reportCacheHits = 0;
+let reportCacheMisses = 0;
 
 function getCachedReport(key: string): any | null {
   const entry = reportSummaryCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
-    reportSummaryCache.delete(key);
+  if (!entry) {
+    reportCacheMisses++;
     return null;
   }
+  if (Date.now() > entry.expiresAt) {
+    reportSummaryCache.delete(key);
+    reportCacheMisses++;
+    return null;
+  }
+  reportCacheHits++;
   return entry.data;
 }
 
@@ -1812,6 +1819,17 @@ function setCachedReport(key: string, data: any, ttlMs: number = 45000) {
     data,
     expiresAt: Date.now() + ttlMs,
   });
+}
+
+export function getReportSummaryCacheStats() {
+  const total = reportCacheHits + reportCacheMisses;
+  return {
+    size: reportSummaryCache.size,
+    maxItems: MAX_CACHE_ENTRIES,
+    hits: reportCacheHits,
+    misses: reportCacheMisses,
+    hitRatio: total > 0 ? Number((reportCacheHits / total).toFixed(3)) : 0
+  };
 }
 
 export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Response) => {

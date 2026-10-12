@@ -6,9 +6,40 @@ import { isPointInPolygon } from '../utils/geo';
 
 export class SocketService {
   private io: Server;
+  private activeLocationUsers = new Map<string, number>();
+  private readonly MAX_TRACKED_USERS = 500;
 
   constructor(io: Server) {
     this.io = io;
+  }
+
+  private cleanActiveLocationUsers(): void {
+    const cutoff = Date.now() - 2 * 60 * 1000; // 2 minutes window
+    for (const [userId, timestamp] of this.activeLocationUsers.entries()) {
+      if (timestamp < cutoff) {
+        this.activeLocationUsers.delete(userId);
+      }
+    }
+  }
+
+  private recordLocationActivity(userId: string): void {
+    this.cleanActiveLocationUsers();
+    if (this.activeLocationUsers.size >= this.MAX_TRACKED_USERS) {
+      // Evict oldest entry
+      const oldestKey = this.activeLocationUsers.keys().next().value;
+      if (oldestKey) {
+        this.activeLocationUsers.delete(oldestKey);
+      }
+    }
+    this.activeLocationUsers.set(userId, Date.now());
+  }
+
+  getStats() {
+    this.cleanActiveLocationUsers();
+    return {
+      connectedSockets: this.io?.engine?.clientsCount || this.io?.sockets?.sockets?.size || 0,
+      activeLocationStreamingUsers: this.activeLocationUsers.size
+    };
   }
 
   /**
@@ -156,6 +187,7 @@ export class SocketService {
       });
 
       socket.on('client_location_update', async (data: any) => {
+        this.recordLocationActivity(authUser.id);
         this.emitToAuthorizedScope(
           'user_location_update',
           {

@@ -40,7 +40,9 @@ app.use(cors(corsOptions));
 // 3. JSON parser
 app.use(express.json());
 
-// 3.5. Simple Request Logger
+// 3.5. Simple Request Logger & In-Memory Metrics
+import { metricsMiddleware } from './middleware/metrics';
+
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
@@ -49,6 +51,7 @@ app.use((req, res, next) => {
   });
   next();
 });
+app.use(metricsMiddleware);
 
 // Health Checks (No Auth, No Rate Limit)
 import { prisma } from './db';

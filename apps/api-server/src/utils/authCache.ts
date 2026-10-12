@@ -7,6 +7,8 @@ export class BoundedMapCache<T> {
   private cache = new Map<string, CacheEntry<T>>();
   private readonly maxItems: number;
   private readonly ttlMs: number;
+  private hits = 0;
+  private misses = 0;
 
   constructor(maxItems = 1000, ttlMs = 30000) {
     this.maxItems = maxItems;
@@ -15,11 +17,16 @@ export class BoundedMapCache<T> {
 
   get(key: string): T | undefined {
     const entry = this.cache.get(key);
-    if (!entry) return undefined;
-    if (Date.now() > entry.expiresAt) {
-      this.cache.delete(key);
+    if (!entry) {
+      this.misses++;
       return undefined;
     }
+    if (Date.now() > entry.expiresAt) {
+      this.cache.delete(key);
+      this.misses++;
+      return undefined;
+    }
+    this.hits++;
     return entry.value;
   }
 
@@ -61,6 +68,17 @@ export class BoundedMapCache<T> {
 
   size(): number {
     return this.cache.size;
+  }
+
+  getStats() {
+    const total = this.hits + this.misses;
+    return {
+      size: this.cache.size,
+      maxItems: this.maxItems,
+      hits: this.hits,
+      misses: this.misses,
+      hitRatio: total > 0 ? Number((this.hits / total).toFixed(3)) : 0
+    };
   }
 }
 

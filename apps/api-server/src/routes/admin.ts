@@ -102,9 +102,14 @@ router.delete('/geofences/:id', requirePermission('system.manage'), deleteGeofen
 
 import { getSettings, updateSettings, getSystemHealth } from '../controllers/settings';
 import { getAuditLogs } from '../controllers/audit';
+import { getSystemOverview } from '../controllers/systemOverview';
+
 router.get('/settings', requirePermission('system.manage'), getSettings);
 router.put('/settings', requirePermission('system.manage'), updateSettings);
 router.get('/system/health', requirePermission('system.manage'), getSystemHealth);
+
+// System Overview (Exclusive to IT role, role check handled in controller)
+router.get('/system/overview', getSystemOverview);
 
 // Audit Logs (Role check handled in controller for 3-tier access: IT > SUPER_ADMIN > ADMIN)
 router.get('/audit-logs', getAuditLogs);
