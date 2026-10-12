@@ -21,6 +21,7 @@ import {
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { authFetch } from '../../lib/auth';
+import { operationalFetch } from '../../lib/operationalCache';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
 
@@ -84,8 +85,8 @@ export const AlertAssistant = memo(function AlertAssistant({
     const today = getTodayDateStringGMT7();
     try {
       const [leavesRes, reportsRes] = await Promise.all([
-        authFetch(`${API_URL}/api/v1/leaves`).catch(() => null),
-        authFetch(`${API_URL}/api/v1/reports?date=${today}`).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/leaves`).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`).catch(() => null),
       ]);
 
       if (leavesRes && leavesRes.ok) {

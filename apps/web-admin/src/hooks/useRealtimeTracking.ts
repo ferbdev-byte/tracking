@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Socket } from 'socket.io-client';
 import { getToken, authFetch } from '../lib/auth';
+import { operationalFetch } from '../lib/operationalCache';
 import { Geofence } from '../lib/geoUtils';
 import { useSocket } from '../components/providers/SocketProvider';
 
@@ -242,7 +243,7 @@ export function useRealtimeTracking() {
       setActivities(dashboard.recentActivities || []);
 
       // Fetch geofences for location matching
-      authFetch(`${API_URL}/api/v1/admin/geofences`)
+      operationalFetch(`${API_URL}/api/v1/admin/geofences`)
         .then(res => res.ok ? res.json() : [])
         .then(data => { if (Array.isArray(data)) setGeofences(data); })
         .catch(() => {});

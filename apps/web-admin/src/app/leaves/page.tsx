@@ -152,6 +152,7 @@ export default function LeavesPage() {
           }
           showToast('Đã duyệt đơn thành công', 'success');
           setLeaves(prev => prev.map(l => l.id === id ? { ...l, status: 'APPROVED' } : l));
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('leaves-updated'));
         } catch (err: any) {
           showToast(err.message, 'error');
         } finally {
@@ -186,6 +187,7 @@ export default function LeavesPage() {
       setRejectModal({ isOpen: false, leaveId: '', reason: '' });
       showToast('Đã từ chối đơn', 'success');
       setLeaves(prev => prev.map(l => l.id === rejectModal.leaveId ? { ...l, status: 'REJECTED', rejectReason: rejectModal.reason } : l));
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('leaves-updated'));
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
@@ -291,6 +293,7 @@ export default function LeavesPage() {
               : l
           )
         );
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('leaves-updated'));
       }
 
       // Deselect successfully processed ids

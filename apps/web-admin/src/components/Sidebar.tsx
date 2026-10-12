@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { getUserInfo, authFetch } from '../lib/auth';
+import { operationalFetch } from '../lib/operationalCache';
 import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Activity, ShieldAlert } from 'lucide-react';
 import { BRANDING } from '@/config/branding';
 
@@ -35,7 +36,7 @@ export default function Sidebar() {
     // Fetch pending leaves count
     const fetchPendingLeaves = async () => {
       try {
-        const res = await authFetch(`${API_URL}/api/v1/leaves`);
+        const res = await operationalFetch(`${API_URL}/api/v1/leaves`);
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data) ? data : data.data || [];

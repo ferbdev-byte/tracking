@@ -21,6 +21,7 @@ export function removeToken(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event('auth-logout'));
 }
 
 export function isAuthenticated(): boolean {
