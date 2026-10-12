@@ -11,6 +11,7 @@ export interface AuditLogItem {
   timestamp: string;
   ipAddress?: string | null;
   metadata?: any;
+  summary?: string;
   actor?: {
     id: string;
     username: string;
@@ -191,6 +192,18 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
               </div>
             </div>
 
+            {/* Summary Banner (Hiển thị tóm tắt thân thiện) */}
+            {log.summary && (
+              <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
+                <span className="text-xs text-[var(--fp-text-muted)] block mb-1 font-semibold uppercase tracking-wider">
+                  Tóm tắt thao tác
+                </span>
+                <div className="text-sm font-medium text-[var(--fp-text-primary)]">
+                  {log.summary}
+                </div>
+              </div>
+            )}
+
             {/* General Information Grid */}
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3.5 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
@@ -203,15 +216,18 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
-                <div className="flex items-center gap-2 text-[var(--fp-text-muted)] text-xs mb-1">
-                  <Globe size={14} />
-                  <span>Địa chỉ IP</span>
+              {/* IP Address - Chỉ hiển thị khi có dữ liệu (IT) */}
+              {log.ipAddress && (
+                <div className="p-3.5 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
+                  <div className="flex items-center gap-2 text-[var(--fp-text-muted)] text-xs mb-1">
+                    <Globe size={14} />
+                    <span>Địa chỉ IP</span>
+                  </div>
+                  <div className="text-sm font-medium text-[var(--fp-text-primary)] font-mono">
+                    {log.ipAddress}
+                  </div>
                 </div>
-                <div className="text-sm font-medium text-[var(--fp-text-primary)] font-mono">
-                  {log.ipAddress || 'Không khả dụng'}
-                </div>
-              </div>
+              )}
 
               <div className="p-3.5 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
                 <div className="flex items-center gap-2 text-[var(--fp-text-muted)] text-xs mb-1">
@@ -267,42 +283,38 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
               )}
             </div>
 
-            {/* Metadata Section */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-                  Dữ liệu chi tiết (Metadata)
-                </span>
-                <button
-                  onClick={handleCopy}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] transition-colors"
-                >
-                  {copied ? (
-                    <>
-                      <Check size={12} className="text-emerald-500" />
-                      <span className="text-emerald-500">Đã chép</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={12} />
-                      <span>Sao chép JSON</span>
-                    </>
-                  )}
-                </button>
-              </div>
+            {/* Metadata Section - Chỉ hiển thị khi có dữ liệu thô (IT) */}
+            {log.metadata && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
+                    Dữ liệu chi tiết (Metadata JSON)
+                  </span>
+                  <button
+                    onClick={handleCopy}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] transition-colors"
+                  >
+                    {copied ? (
+                      <>
+                        <Check size={12} className="text-emerald-500" />
+                        <span className="text-emerald-500">Đã chép</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} />
+                        <span>Sao chép JSON</span>
+                      </>
+                    )}
+                  </button>
+                </div>
 
-              {log.metadata ? (
                 <div className="relative">
                   <pre className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs font-mono text-[var(--fp-text-primary)] overflow-x-auto max-h-72 leading-relaxed">
                     {metadataString}
                   </pre>
                 </div>
-              ) : (
-                <div className="p-6 rounded-xl border border-dashed border-[var(--fp-border)] text-center text-xs text-[var(--fp-text-muted)]">
-                  Không có siêu dữ liệu bổ sung cho thao tác này
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}

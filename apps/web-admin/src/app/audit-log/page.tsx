@@ -28,6 +28,46 @@ interface AccountOption {
   id: string;
   username: string;
   fullName?: string | null;
+  role?: string;
+}
+
+function getActionOptionsByRole(role?: string): Array<{ value: string; label: string }> {
+  const isIt = role === 'IT';
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+
+  const options: Array<{ value: string; label: string }> = [
+    { value: 'ALL', label: 'Tất cả hành động' }
+  ];
+
+  // Quản lý tài khoản: SUPER_ADMIN và IT
+  if (isIt || isSuperAdmin) {
+    options.push(
+      { value: 'USER_CREATE', label: 'Tạo tài khoản' },
+      { value: 'USER_LOCK', label: 'Khóa tài khoản' },
+      { value: 'USER_UNLOCK', label: 'Mở khóa tài khoản' },
+      { value: 'USER_ROLE_CHANGE', label: 'Đổi vai trò' }
+    );
+
+    // Đặt lại mật khẩu: CHỈ IT được thấy
+    if (isIt) {
+      options.push({ value: 'USER_PASSWORD_RESET', label: 'Đặt lại mật khẩu' });
+    }
+
+    options.push({ value: 'USER_DELETE', label: 'Xóa tài khoản' });
+  }
+
+  // Nghiệp vụ: IT, SUPER_ADMIN, ADMIN đều được thấy
+  options.push(
+    { value: 'LEAVE_APPROVE', label: 'Duyệt đơn nghỉ phép' },
+    { value: 'LEAVE_REJECT', label: 'Từ chối đơn nghỉ phép' },
+    { value: 'LEAVE_BULK_APPROVED', label: 'Duyệt hàng loạt đơn' },
+    { value: 'LEAVE_BULK_REJECTED', label: 'Từ chối hàng loạt đơn' },
+    { value: 'GEOFENCE_CREATE', label: 'Tạo vùng chấm công' },
+    { value: 'GEOFENCE_UPDATE', label: 'Cập nhật vùng chấm công' },
+    { value: 'GEOFENCE_DELETE', label: 'Xóa vùng chấm công' }
+  );
+
+  return options;
 }
 
 export default function AuditLogPage() {
@@ -105,7 +145,14 @@ export default function AuditLogPage() {
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) {
-            setAccounts(data.map((u: any) => ({ id: u.id, username: u.username, fullName: u.fullName })));
+            setAccounts(
+              data.map((u: any) => ({
+                id: u.id,
+                username: u.username,
+                fullName: u.fullName,
+                role: u.role
+              }))
+            );
           }
         }
       } catch {
@@ -240,13 +287,15 @@ export default function AuditLogPage() {
         </button>
       </div>
 
-      {/* Audit Policy Banner */}
-      <div className="p-4 rounded-2xl border border-blue-500/20 bg-blue-500/5 flex items-start gap-3">
-        <Info size={18} className="text-blue-500 shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-[var(--fp-text-primary)] leading-relaxed">
-          <span className="font-semibold text-blue-500">Lưu ý hệ thống:</span> Nhật ký chi tiết áp dụng từ phiên bản này, thao tác trước đó có thể không hiển thị đầy đủ.
+      {/* Role Notice Banner (IT không ghi chú; SUPER_ADMIN/ADMIN có ghi chú bản rút gọn) */}
+      {userInfo && userInfo.role !== 'IT' && (
+        <div className="p-4 rounded-2xl border border-blue-500/20 bg-blue-500/5 flex items-start gap-3">
+          <Info size={18} className="text-blue-500 shrink-0 mt-0.5" />
+          <div className="text-xs sm:text-sm text-[var(--fp-text-primary)] leading-relaxed">
+            <span className="font-semibold text-blue-500">Lưu ý:</span> Bạn đang xem bản rút gọn.
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Server Error Alert */}
       {serverError && (
@@ -373,20 +422,11 @@ export default function AuditLogPage() {
               onChange={(e) => setSelectedAction(e.target.value)}
               className="w-full h-9 px-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all"
             >
-              <option value="ALL">Tất cả hành động</option>
-              <option value="USER_CREATE">Tạo tài khoản</option>
-              <option value="USER_LOCK">Khóa tài khoản</option>
-              <option value="USER_UNLOCK">Mở khóa tài khoản</option>
-              <option value="USER_ROLE_CHANGE">Đổi vai trò</option>
-              <option value="USER_PASSWORD_RESET">Đặt lại mật khẩu</option>
-              <option value="USER_DELETE">Xóa tài khoản</option>
-              <option value="LEAVE_APPROVE">Duyệt đơn nghỉ phép</option>
-              <option value="LEAVE_REJECT">Từ chối đơn nghỉ phép</option>
-              <option value="LEAVE_BULK_APPROVED">Duyệt hàng loạt đơn</option>
-              <option value="LEAVE_BULK_REJECTED">Từ chối hàng loạt đơn</option>
-              <option value="GEOFENCE_CREATE">Tạo vùng chấm công</option>
-              <option value="GEOFENCE_UPDATE">Cập nhật vùng chấm công</option>
-              <option value="GEOFENCE_DELETE">Xóa vùng chấm công</option>
+              {getActionOptionsByRole(userInfo?.role).map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -402,11 +442,17 @@ export default function AuditLogPage() {
                 className="w-full h-9 px-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all"
               >
                 <option value="ALL">Tất cả người thực hiện</option>
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.fullName ? `${acc.fullName} (@${acc.username})` : `@${acc.username}`}
-                  </option>
-                ))}
+                {accounts
+                  .filter((acc) => {
+                    // SUPER_ADMIN và ADMIN: ẩn tài khoản IT khỏi dropdown
+                    if (userInfo?.role === 'IT') return true;
+                    return acc.role !== 'IT';
+                  })
+                  .map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.fullName ? `${acc.fullName} (@${acc.username})` : `@${acc.username}`}
+                    </option>
+                  ))}
               </select>
             </div>
           </div>

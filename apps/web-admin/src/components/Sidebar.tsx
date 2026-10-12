@@ -16,7 +16,7 @@ const navItems = [
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
-  { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen },
 ];
