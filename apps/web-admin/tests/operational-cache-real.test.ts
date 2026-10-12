@@ -1,7 +1,13 @@
 import assert from 'assert';
-import { operationalFetch, clearOperationalCache, peekOperationalCache } from '../src/lib/operationalCache';
+import {
+  operationalFetch,
+  clearOperationalCache,
+  peekOperationalCache,
+  invalidateOperationalCache,
+  registerOperationalCacheWindowListeners,
+} from '../src/lib/operationalCache';
 
-console.log('=== RUNNING REAL OPERATIONAL FETCH DEDUPLICATION TEST ===\n');
+console.log('=== RUNNING REAL OPERATIONAL FETCH & SWR COMPREHENSIVE TEST SUITE ===\n');
 
 async function runTest() {
   clearOperationalCache();
@@ -33,7 +39,7 @@ async function runTest() {
   try {
     const testUrl = 'https://api.tracking.internal/api/v1/leaves';
 
-    console.log('1. Goi 4 request song song den cung mot URL...');
+    console.log('--- 1. In-flight Deduplication & Clone Independence ---');
     const [res1, res2, res3, res4] = await Promise.all([
       operationalFetch(testUrl),
       operationalFetch(testUrl),
@@ -41,15 +47,11 @@ async function runTest() {
       operationalFetch(testUrl),
     ]);
 
-    // Kiem tra moi waiter deu nhan response instance rieng (response.clone())
-    console.log('2. Kiem tra tinh rieng biet cua response instances (res.clone())...');
     assert.notStrictEqual(res1, res2, 'res1 va res2 phai la 2 Response instance rieng biet');
     assert.notStrictEqual(res2, res3, 'res2 va res3 phai la 2 Response instance rieng biet');
     assert.notStrictEqual(res3, res4, 'res3 va res4 phai la 2 Response instance rieng biet');
     console.log('✅ PASS: Ca 4 response deu la cac instance doc lap qua response.clone()');
 
-    // Kiem tra ca 4 response deu goi .json() thanh cong ma khong bi loi body stream already consumed
-    console.log('3. Goi .json() song song tren ca 4 response...');
     const [json1, json2, json3, json4] = await Promise.all([
       res1.json(),
       res2.json(),
@@ -57,27 +59,23 @@ async function runTest() {
       res4.json(),
     ]);
 
-    assert.deepStrictEqual(json1, mockPayload, 'json1 phai khop mockPayload');
-    assert.deepStrictEqual(json2, mockPayload, 'json2 phai khop mockPayload');
-    assert.deepStrictEqual(json3, mockPayload, 'json3 phai khop mockPayload');
-    assert.deepStrictEqual(json4, mockPayload, 'json4 phai khop mockPayload');
+    assert.deepStrictEqual(json1, mockPayload);
+    assert.deepStrictEqual(json2, mockPayload);
+    assert.deepStrictEqual(json3, mockPayload);
+    assert.deepStrictEqual(json4, mockPayload);
     console.log('✅ PASS: Ca 4 loi goi .json() deu thanh cong va parse dung du lieu');
 
-    // Kiem tra authFetch/network chi duoc goi dung 1 lan duy nhat
-    console.log('4. Kiem tra so lan goi mang thuc te...');
-    assert.strictEqual(networkCallCount, 1, `Mang phai duoc goi dung 1 lan, thuc te goi: ${networkCallCount}`);
+    assert.strictEqual(networkCallCount, 1, `Mang phai duoc goi dung 1 lan, thuc te: ${networkCallCount}`);
     console.log('✅ PASS: authFetch chi duoc goi dung 1 lan duy nhat cho 4 request song song');
 
-    // 5. Test maxAgeMs: request ke tiep trong vong 10s phai dung memory cache ma khong goi mang
-    console.log('\n5. Kiem tra maxAgeMs = 10000 (poll dinh ky dung cache neu con duoi 10s)...');
+    console.log('\n--- 2. Cache maxAgeMs for Periodic Polling ---');
     const resCached = await operationalFetch(testUrl, undefined, 10000);
     const jsonCached = await resCached.json();
     assert.deepStrictEqual(jsonCached, mockPayload);
     assert.strictEqual(networkCallCount, 1, 'maxAgeMs phai hit cache, khong duoc goi them network');
     console.log('✅ PASS: maxAgeMs tai su dung cache thanh cong, khong ban them request mang');
 
-    // 6. Test clearOperationalCache: sau khi xoa cache (logout/doi tai khoan), request phai goi mang moi
-    console.log('\n6. Kiem tra clearOperationalCache (logout / doi tai khoan)...');
+    console.log('\n--- 3. Cache Clearing (Logout / Switch Account) ---');
     clearOperationalCache();
     const resAfterClear = await operationalFetch(testUrl);
     const jsonAfterClear = await resAfterClear.json();
@@ -85,27 +83,22 @@ async function runTest() {
     assert.strictEqual(networkCallCount, 2, 'Sau khi clearCache phai goi network moi');
     console.log('✅ PASS: clearOperationalCache xoa sach du lieu, request moi phai fetch lai');
 
-    // 7. Test Generation counter: bat dau fetch, clear cache giua chung, roi resolve fetch -> memoryCache phai con rong!
-    console.log('\n7. Kiem tra Generation counter: bat dau fetch, clear cache giua chung, roi resolve fetch...');
+    console.log('\n--- 4. Generation Counter (Late Write Prevention on Clear) ---');
     clearOperationalCache();
-    let resolvePendingFetch: ((res: Response) => void) | null = null;
+    let resolveSlowFetch: ((res: Response) => void) | null = null;
     const slowUrl = 'https://api.tracking.internal/api/v1/slow-request';
 
     globalThis.fetch = async () => {
       return new Promise<Response>((resolve) => {
-        resolvePendingFetch = resolve;
+        resolveSlowFetch = resolve;
       });
     };
 
-    // Bắt đầu fetch ở generation cũ
     const pendingPromise = operationalFetch(slowUrl);
-
-    // Ngay lúc này (khi fetch đang bay), gọi clearOperationalCache (mô phỏng logout / đổi tài khoản)
     clearOperationalCache();
 
-    // Giờ mới cho network response resolve
-    if (resolvePendingFetch) {
-      (resolvePendingFetch as any)(
+    if (resolveSlowFetch) {
+      (resolveSlowFetch as any)(
         new Response(JSON.stringify({ secret: 'old-account-data' }), {
           status: 200,
           headers: { 'content-type': 'application/json' },
@@ -113,37 +106,135 @@ async function runTest() {
       );
     }
 
-    // Chờ request cũ kết thúc
     const slowRes = await pendingPromise;
     const slowJson = await slowRes.json();
     assert.strictEqual(slowJson.secret, 'old-account-data');
 
-    // QUAN TRỌNG: peekOperationalCache của slowUrl PHẢI là undefined (cache còn rỗng, không được ghi đè)!
     const leakedCache = peekOperationalCache(slowUrl);
-    assert.strictEqual(leakedCache, undefined, 'Request bat dau o generation cu sau khi resolve KHONG duoc ghi vao memoryCache!');
-    console.log('✅ PASS: Generation counter hoat dong chuan xac, cache con rong sau khi clear giua chung!');
+    assert.strictEqual(leakedCache, undefined, 'Request o generation cu khi resolve KHONG duoc ghi vao memoryCache!');
+    console.log('✅ PASS: clearOperationalCache chan ghi muon thanh cong, cache van rong');
 
-    // 8. Test peekOperationalCache voi maxStaleMs
-    console.log('\n8. Kiem tra peekOperationalCache voi maxStaleMs...');
+    console.log('\n--- 5. Invalidation Late Write Prevention (invalidateOperationalCache) ---');
     clearOperationalCache();
+    let resolveLeavesFetch: ((res: Response) => void) | null = null;
+    const leavesUrl = 'https://api.tracking.internal/api/v1/leaves-late';
+
     globalThis.fetch = async () => {
-      return new Response(JSON.stringify({ value: 123 }), {
+      return new Promise<Response>((resolve) => {
+        resolveLeavesFetch = resolve;
+      });
+    };
+
+    // Bắt đầu fetch /leaves trước khi invalidate
+    const leavesPromise = operationalFetch(leavesUrl);
+
+    // Invalidate /leaves trong lúc fetch đang bay
+    invalidateOperationalCache('/leaves-late');
+
+    // Sau đó network mới resolve
+    if (resolveLeavesFetch) {
+      (resolveLeavesFetch as any)(
+        new Response(JSON.stringify({ data: [{ id: 'stale-leave' }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      );
+    }
+
+    await leavesPromise;
+    const leavesPeek = peekOperationalCache(leavesUrl);
+    assert.strictEqual(leavesPeek, undefined, 'Request bat dau truoc khi invalidate khi resolve KHONG duoc ghi vao memoryCache!');
+    console.log('✅ PASS: invalidateOperationalCache chan ghi muon thanh cong, peek phai rong!');
+
+    console.log('\n--- 6. peekOperationalCache TTL & maxStaleMs Boundary ---');
+    clearOperationalCache();
+    const ttlTestUrl = 'https://api.tracking.internal/api/v1/test-ttl';
+    const realDateNow = Date.now;
+    let mockTime = 1_000_000;
+    Date.now = () => mockTime;
+
+    try {
+      globalThis.fetch = async () => {
+        return new Response(JSON.stringify({ message: 'cached-data' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      };
+
+      await operationalFetch(ttlTestUrl);
+
+      // Nhảy thời gian lên 40 giây sau (DEFAULT_TTL_MS la 30s -> da het TTL!)
+      mockTime += 40_000;
+
+      // Khi khong truyen maxStaleMs: SWR tra ve cached data cu ke ca da het TTL!
+      const staleData = peekOperationalCache(ttlTestUrl);
+      assert.deepStrictEqual(staleData, { message: 'cached-data' }, 'Khong co maxStaleMs phai tra du lieu cu het TTL');
+
+      // Khi truyen maxStaleMs = 30_000 (tuoi tho 40s > 30s cho phep): phai tra undefined!
+      const expiredData = peekOperationalCache(ttlTestUrl, 30_000);
+      assert.strictEqual(expiredData, undefined, 'Vuot qua maxStaleMs phai tra undefined');
+
+      // Khi truyen maxStaleMs = 60_000 (tuoi tho 40s <= 60s cho phep): van tra ve stale data!
+      const allowedStaleData = peekOperationalCache(ttlTestUrl, 60_000);
+      assert.deepStrictEqual(allowedStaleData, { message: 'cached-data' }, 'Chua vuot maxStaleMs phai tra ve stale data');
+      console.log('✅ PASS: peekOperationalCache tra du lieu het TTL khi khong co maxStaleMs va tra undefined khi vuot');
+    } finally {
+      Date.now = realDateNow;
+    }
+
+    console.log('\n--- 7. Window Auth Events (auth-account-changed & auth-logout) ---');
+    // Gán mock window EventTarget và mockStorage
+    const mockWindow = new EventTarget();
+    const mockStorage = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+      clear: () => {},
+    };
+    (globalThis as any).window = mockWindow;
+    (globalThis as any).localStorage = mockStorage;
+    (globalThis as any).sessionStorage = mockStorage;
+    registerOperationalCacheWindowListeners();
+
+    // Nạp dữ liệu vào cache
+    globalThis.fetch = async () => {
+      return new Response(JSON.stringify({ user: 'active' }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     };
-    await operationalFetch('https://api.tracking.internal/api/v1/test-stale');
-    const freshPeek = peekOperationalCache('https://api.tracking.internal/api/v1/test-stale', 5000);
-    assert.deepStrictEqual(freshPeek, { value: 123 });
+    await operationalFetch('https://api.tracking.internal/api/v1/user-session');
+    assert.deepStrictEqual(peekOperationalCache('https://api.tracking.internal/api/v1/user-session'), { user: 'active' });
 
-    const expiredPeek = peekOperationalCache('https://api.tracking.internal/api/v1/test-stale', -1);
-    assert.strictEqual(expiredPeek, undefined, 'maxStaleMs vuot qua han muc phai tra ve undefined');
-    console.log('✅ PASS: peekOperationalCache ton trong maxStaleMs');
+    // Kích hoạt event auth-account-changed
+    mockWindow.dispatchEvent(new Event('auth-account-changed'));
+    assert.strictEqual(
+      peekOperationalCache('https://api.tracking.internal/api/v1/user-session'),
+      undefined,
+      'auth-account-changed phai xoa sach cache'
+    );
+    console.log('✅ PASS: Su kien auth-account-changed lam sach cache thanh cong');
 
-    console.log('\n🎉 ALL REAL OPERATIONAL FETCH TESTS PASSED SUCCESSFULLY!');
+    // Nạp lại dữ liệu vào cache
+    await operationalFetch('https://api.tracking.internal/api/v1/user-session-2');
+    assert.deepStrictEqual(peekOperationalCache('https://api.tracking.internal/api/v1/user-session-2'), { user: 'active' });
+
+    // Kích hoạt event auth-logout
+    mockWindow.dispatchEvent(new Event('auth-logout'));
+    assert.strictEqual(
+      peekOperationalCache('https://api.tracking.internal/api/v1/user-session-2'),
+      undefined,
+      'auth-logout phai xoa sach cache'
+    );
+    console.log('✅ PASS: Su kien auth-logout lam sach cache thanh cong');
+
+    console.log('\n🎉 ALL REAL OPERATIONAL FETCH & SWR TESTS PASSED SUCCESSFULLY!');
   } finally {
     globalThis.fetch = originalFetch;
     clearOperationalCache();
+    delete (globalThis as any).window;
+    delete (globalThis as any).localStorage;
+    delete (globalThis as any).sessionStorage;
   }
 }
 

@@ -27,7 +27,9 @@ const inFlightPromises = new Map<string, Promise<Response>>();
 
 const DEFAULT_TTL_MS = 30_000; // Tối đa 30 giây
 
-if (typeof window !== 'undefined') {
+export function registerOperationalCacheWindowListeners(): void {
+  if (typeof window === 'undefined') return;
+
   window.addEventListener('leaves-updated', () => {
     invalidateOperationalCache('/leaves');
   });
@@ -45,6 +47,10 @@ if (typeof window !== 'undefined') {
   });
 }
 
+if (typeof window !== 'undefined') {
+  registerOperationalCacheWindowListeners();
+}
+
 let currentGeneration = 0;
 
 export function clearOperationalCache(): void {
@@ -54,6 +60,7 @@ export function clearOperationalCache(): void {
 }
 
 export function invalidateOperationalCache(urlPattern?: string): void {
+  currentGeneration++;
   if (!urlPattern) {
     clearOperationalCache();
     return;
@@ -178,7 +185,7 @@ export async function operationalFetch(
 
       return response;
     } finally {
-      if (requestGen === currentGeneration) {
+      if (inFlightPromises.get(cacheKey) === fetchPromise) {
         inFlightPromises.delete(cacheKey);
       }
     }

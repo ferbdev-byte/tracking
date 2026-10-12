@@ -50,7 +50,7 @@ export default function Sidebar() {
     fetchPendingLeaves();
 
     const handleLeavesUpdated = () => {
-      fetchPendingLeaves();
+      fetchPendingLeaves(0);
     };
     window.addEventListener('leaves-updated', handleLeavesUpdated);
     return () => window.removeEventListener('leaves-updated', handleLeavesUpdated);
