@@ -59,6 +59,15 @@ const MapComponent = dynamic(() => import('../components/Map'), {
   ),
 });
 
+const BentoChart = dynamic(() => import('../components/dashboard/BentoChart'), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-full min-h-[160px] rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse flex items-center justify-center text-[var(--fp-text-muted)] text-xs">
+      Đang tải biểu đồ…
+    </div>
+  ),
+});
+
 /* ────────────────────────────────────────────────────────
    Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
@@ -81,7 +90,6 @@ import {
 } from '../lib/trackingStatusUtils';
 
 import { ActivityFeed } from '../components/dashboard/ActivityFeed';
-import { BentoChart } from '../components/dashboard/BentoChart';
 import { LocationGroupList } from '../components/dashboard/LocationGroupList';
 import { AlertAssistant } from '../components/dashboard/AlertAssistant';
 import { findGeofenceForPoint } from '../lib/geoUtils';

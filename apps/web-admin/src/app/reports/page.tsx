@@ -25,17 +25,19 @@ import {
   UserCheck,
   FileText,
 } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-} from 'recharts';
+const PeriodTrendsBarChart = dynamic(
+  () => import('../../components/reports/PeriodTrendsBarChart'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-72 rounded-xl bg-[var(--fp-bg-panel)] animate-pulse flex items-center justify-center text-xs text-[var(--fp-text-muted)]">
+        Đang tải biểu đồ xu hướng…
+      </div>
+    ),
+  }
+);
 import {
   downloadPeriodSummaryExcel,
   PeriodReportSummaryData,
@@ -791,91 +793,7 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  {summaryData.dailyTrends.length === 0 ? (
-                    <div className="h-64 flex items-center justify-center text-xs text-[var(--fp-text-muted)]">
-                      Chưa có dữ liệu theo ngày
-                    </div>
-                  ) : (
-                    <div className="w-full h-72">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
-                          data={summaryData.dailyTrends}
-                          margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            stroke="var(--fp-border)"
-                            opacity={0.3}
-                            vertical={false}
-                          />
-                          <XAxis
-                            dataKey="date"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 11, fill: 'var(--fp-text-muted)' }}
-                            tickFormatter={(v: string) => {
-                              const p = v.split('-');
-                              return p.length === 3 ? `${p[2]}/${p[1]}` : v;
-                            }}
-                          />
-                          <YAxis
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 11, fill: 'var(--fp-text-muted)' }}
-                            unit="h"
-                          />
-                          <Tooltip
-                            content={({ active, payload, label }) => {
-                              if (active && payload && payload.length) {
-                                const dayData = payload[0].payload;
-                                return (
-                                  <div
-                                    className="p-3 rounded-lg border text-xs space-y-1.5 shadow-xl"
-                                    style={{
-                                      background: 'var(--fp-bg-elevated, #0f172a)',
-                                      borderColor: 'var(--fp-border)',
-                                      color: 'white',
-                                    }}
-                                  >
-                                    <p className="font-semibold text-sm border-b border-[var(--fp-border)] pb-1 mb-1">
-                                      {formatDateVN(dayData.date)}
-                                    </p>
-                                    <div className="flex justify-between items-center gap-4 text-blue-400">
-                                      <span>Giờ làm việc:</span>
-                                      <span className="font-bold">{dayData.workHours}h</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-4 text-amber-400">
-                                      <span>Tăng ca (OT):</span>
-                                      <span className="font-bold">{dayData.overtimeHours}h</span>
-                                    </div>
-                                    <div className="flex justify-between items-center gap-4 text-rose-400">
-                                      <span>Số lượt trễ:</span>
-                                      <span className="font-bold">{dayData.lateCount}</span>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                              return null;
-                            }}
-                          />
-                          <Bar
-                            dataKey="workHours"
-                            name="Giờ làm việc"
-                            fill="#3b82f6"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={40}
-                          />
-                          <Bar
-                            dataKey="overtimeHours"
-                            name="Tăng ca"
-                            fill="#f59e0b"
-                            radius={[4, 4, 0, 0]}
-                            maxBarSize={40}
-                          />
-                        </BarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  )}
+                  <PeriodTrendsBarChart dailyTrends={summaryData.dailyTrends} />
                 </div>
 
                 {/* BẢNG PHÂN TÍCH CHI TIẾT (BREAKDOWN TABLE CÓ SORT) */}
