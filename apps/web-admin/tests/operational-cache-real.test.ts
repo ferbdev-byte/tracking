@@ -85,7 +85,7 @@ async function runTest() {
 
     console.log('\n--- 4. Generation Counter (Late Write Prevention on Clear) ---');
     clearOperationalCache();
-    let resolveSlowFetch: ((res: Response) => void) | null = null;
+    let resolveSlowFetch: (res: Response) => void = () => {};
     const slowUrl = 'https://api.tracking.internal/api/v1/slow-request';
 
     globalThis.fetch = async () => {
@@ -97,14 +97,12 @@ async function runTest() {
     const pendingPromise = operationalFetch(slowUrl);
     clearOperationalCache();
 
-    if (resolveSlowFetch) {
-      resolveSlowFetch(
-        new Response(JSON.stringify({ secret: 'old-account-data' }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      );
-    }
+    resolveSlowFetch(
+      new Response(JSON.stringify({ secret: 'old-account-data' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
 
     const slowRes = await pendingPromise;
     const slowJson = await slowRes.json();
@@ -116,7 +114,7 @@ async function runTest() {
 
     console.log('\n--- 5. Invalidation Late Write Prevention (invalidateOperationalCache) ---');
     clearOperationalCache();
-    let resolveLeavesFetch: ((res: Response) => void) | null = null;
+    let resolveLeavesFetch: (res: Response) => void = () => {};
     const leavesUrl = 'https://api.tracking.internal/api/v1/leaves-late';
 
     globalThis.fetch = async () => {
@@ -132,14 +130,12 @@ async function runTest() {
     invalidateOperationalCache('/leaves-late');
 
     // Sau đó network mới resolve
-    if (resolveLeavesFetch) {
-      resolveLeavesFetch(
-        new Response(JSON.stringify({ data: [{ id: 'stale-leave' }] }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        })
-      );
-    }
+    resolveLeavesFetch(
+      new Response(JSON.stringify({ data: [{ id: 'stale-leave' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    );
 
     await leavesPromise;
     const leavesPeek = peekOperationalCache(leavesUrl);
@@ -184,20 +180,21 @@ async function runTest() {
 
     console.log('\n--- 7. Window Auth Events (auth-account-changed & auth-logout) ---');
     // Gán mock window EventTarget và mockStorage
-    const mockWindow = new EventTarget();
-    const mockStorage = {
+    const mockWindow = new EventTarget() as unknown as Window;
+    const mockStorage: Storage = {
+      length: 0,
       getItem: () => null,
       setItem: () => {},
       removeItem: () => {},
       clear: () => {},
+      key: () => null,
     };
 
-    type GlobalScopeWithWindow = typeof globalThis & {
-      window?: EventTarget;
-      localStorage?: typeof mockStorage;
-      sessionStorage?: typeof mockStorage;
+    const globalScope = globalThis as {
+      window?: Window;
+      localStorage?: Storage;
+      sessionStorage?: Storage;
     };
-    const globalScope = globalThis as GlobalScopeWithWindow;
     globalScope.window = mockWindow;
     globalScope.localStorage = mockStorage;
     globalScope.sessionStorage = mockStorage;
