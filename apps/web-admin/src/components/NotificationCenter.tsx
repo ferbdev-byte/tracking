@@ -20,7 +20,7 @@ import {
   Info,
   CheckCircle2,
 } from 'lucide-react';
-import { authFetch, getUserInfo } from '@/lib/auth';
+import { getUserInfo } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';

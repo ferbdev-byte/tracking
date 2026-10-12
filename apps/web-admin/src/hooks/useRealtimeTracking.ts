@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { Socket } from 'socket.io-client';
-import { getToken, authFetch } from '../lib/auth';
+import { getToken } from '../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../lib/operationalCache';
 import { Geofence } from '../lib/geoUtils';
 import { useSocket } from '../components/providers/SocketProvider';
