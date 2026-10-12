@@ -23,7 +23,7 @@ async function runTest() {
 
   // Mock global fetch de authFetch goi qua day, tra ve Response that cua Web API
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (_input: RequestInfo | URL, _init?: RequestInit) => {
+  globalThis.fetch = async () => {
     networkCallCount++;
     // Mo phong do tre mang 50ms de dam bao cac request goi dong thoi deu cham in-flight promise
     await new Promise((resolve) => setTimeout(resolve, 50));
