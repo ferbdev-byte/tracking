@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/lib/auth';
 import { useSocket } from '@/components/providers/SocketProvider';
+import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -128,13 +129,17 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     };
   }, [socket, open]);
 
-  // Periodic poll for real server health when tab is active
+  // Initial fetch when opening system tab
   useEffect(() => {
-    if (activeTab !== 'system' || !open) return;
-    fetchHealthMetrics();
-    const interval = setInterval(fetchHealthMetrics, 10000);
-    return () => clearInterval(interval);
+    if (activeTab === 'system' && open) {
+      fetchHealthMetrics();
+    }
   }, [activeTab, open, fetchHealthMetrics]);
+
+  // Periodic poll with Page Visibility (chỉ poll khi modal mở và đang xem tab system)
+  useVisibilityInterval(fetchHealthMetrics, 10000, {
+    enabled: open && activeTab === 'system',
+  });
 
   if (!open || !mounted) return null;
 

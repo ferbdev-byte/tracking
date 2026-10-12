@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
+import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
@@ -87,27 +88,10 @@ export default function LeavesPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!userInfo) return;
-    
-    const handleFocus = () => fetchLeaves(true);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') fetchLeaves(true);
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchLeaves(true);
-    }, 20000);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(interval);
-    };
-  }, [userInfo]);
+  // Polling tự động với Page Visibility (dừng khi tab ẩn, chạy ngay khi quay lại)
+  useVisibilityInterval(() => fetchLeaves(true), 20000, {
+    enabled: !!userInfo,
+  });
 
   const fetchLeaves = async (silent = false) => {
     try {

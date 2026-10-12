@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
+import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import {
   Activity,
   Database,
@@ -197,17 +198,12 @@ export default function SystemHealthPage() {
     fetchOverview(true);
   }, [fetchOverview]);
 
-  // 30s Auto Refresh timer (only when enabled and page visible)
-  useEffect(() => {
-    if (!autoRefresh) return;
-
-    const interval = setInterval(() => {
-      if (document.hidden) return; // Pause when tab is hidden
-      fetchOverview(false); // Quick update without heavy db ping
-    }, 30000);
-
-    return () => clearInterval(interval);
-  }, [autoRefresh, fetchOverview]);
+  // 30s Auto Refresh timer với Page Visibility (tạm dừng khi tab ẩn, chạy ngay khi quay lại)
+  useVisibilityInterval(
+    () => fetchOverview(false),
+    30000,
+    { enabled: autoRefresh }
+  );
 
   // Compute Alert thresholds
   const isHighRam = (data?.memory.systemUsagePercent || 0) > 80;

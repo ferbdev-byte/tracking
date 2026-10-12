@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getUserInfo, authFetch } from '../lib/auth';
 import { operationalFetch } from '../lib/operationalCache';
+import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
 import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Activity, ShieldAlert } from 'lucide-react';
 import { BRANDING } from '@/config/branding';
 
@@ -30,28 +31,26 @@ export default function Sidebar() {
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
 
+  const fetchPendingLeaves = useCallback(async () => {
+    try {
+      const res = await operationalFetch(`${API_URL}/api/v1/leaves`);
+      if (res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data.data || [];
+        const count = list.filter((l: any) => l.status === 'PENDING').length;
+        setPendingLeaveCount(count);
+      }
+    } catch {
+      // Ignore background network error
+    }
+  }, []);
+
   useEffect(() => {
     setUserInfo(getUserInfo());
-
-    // Fetch pending leaves count
-    const fetchPendingLeaves = async () => {
-      try {
-        const res = await operationalFetch(`${API_URL}/api/v1/leaves`);
-        if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : data.data || [];
-          const count = list.filter((l: any) => l.status === 'PENDING').length;
-          setPendingLeaveCount(count);
-        }
-      } catch {
-        // Ignore background network error
-      }
-    };
-
     fetchPendingLeaves();
-    const interval = setInterval(fetchPendingLeaves, 60000);
-    return () => clearInterval(interval);
-  }, []);
+  }, [fetchPendingLeaves]);
+
+  useVisibilityInterval(fetchPendingLeaves, 60000);
 
   const visibleNavItems = navItems.filter(item => {
     if (!item.roles) return true;

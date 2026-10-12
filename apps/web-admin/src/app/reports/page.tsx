@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
+import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
   BarChart2,
   Calendar,
@@ -336,28 +337,12 @@ export default function ReportsPage() {
     }
   }, [userInfo, activeTab, fetchDailyReports]);
 
-  // Polling cũ chỉ duy trì khi người dùng đang ở tab Nhật ký báo cáo ngày
-  useEffect(() => {
-    if (!userInfo || activeTab !== 'daily') return;
-
-    const handleFocus = () => fetchDailyReports(true);
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') fetchDailyReports(true);
-    };
-
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    const interval = setInterval(() => {
-      if (document.visibilityState === 'visible') fetchDailyReports(true);
-    }, 20000);
-
-    return () => {
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(interval);
-    };
-  }, [userInfo, activeTab, fetchDailyReports]);
+  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày
+  useVisibilityInterval(
+    () => fetchDailyReports(true),
+    20000,
+    { enabled: !!userInfo && activeTab === 'daily' }
+  );
 
   const filteredDailyReports = useMemo(() => {
     return dailyReports.filter((r) => {

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { authFetch, getUserInfo } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
+import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import { findGeofenceForPoint, Geofence } from '@/lib/geoUtils';
@@ -418,16 +419,15 @@ export default function NotificationCenter() {
     }
   }, [userInfo]);
 
-  // Initial fetch & Periodic 60s background poll
+  // Initial fetch
   useEffect(() => {
     fetchOperationalNotifications(false);
-
-    const interval = setInterval(() => {
-      fetchOperationalNotifications(true);
-    }, 60000);
-
-    return () => clearInterval(interval);
   }, [fetchOperationalNotifications]);
+
+  // Periodic 60s background poll (tạm dừng khi tab ẩn, chạy ngay khi quay lại)
+  useVisibilityInterval(() => {
+    fetchOperationalNotifications(true);
+  }, 60000);
 
   // 3. Lắng nghe Socket sự kiện thời gian thực
   useEffect(() => {
