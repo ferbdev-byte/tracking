@@ -48,6 +48,12 @@ export default function Sidebar() {
   useEffect(() => {
     setUserInfo(getUserInfo());
     fetchPendingLeaves();
+
+    const handleLeavesUpdated = () => {
+      fetchPendingLeaves();
+    };
+    window.addEventListener('leaves-updated', handleLeavesUpdated);
+    return () => window.removeEventListener('leaves-updated', handleLeavesUpdated);
   }, [fetchPendingLeaves]);
 
   useVisibilityInterval((isPeriodic) => fetchPendingLeaves(isPeriodic ? 10000 : undefined), 60000);

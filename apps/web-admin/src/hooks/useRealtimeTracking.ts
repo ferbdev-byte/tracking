@@ -108,10 +108,10 @@ export function useRealtimeTracking() {
   const dashboardUrl = `${API_URL}/api/v1/admin/dashboard`;
   const geofencesUrl = `${API_URL}/api/v1/admin/geofences`;
 
-  // SWR: Đọc dữ liệu cache đồng bộ kể cả đã quá TTL để hiển thị tức thì không chớp skeleton
-  const cachedEmployees = peekOperationalCache<EmployeeDetail[]>(employeesUrl);
-  const cachedDashboard = peekOperationalCache<any>(dashboardUrl);
-  const cachedGeofences = peekOperationalCache<Geofence[]>(geofencesUrl);
+  // SWR: Đọc dữ liệu cache đồng bộ (maxStaleMs = 120_000 = 2 phút, cũ hơn thì hiện skeleton như cũ)
+  const cachedEmployees = peekOperationalCache<EmployeeDetail[]>(employeesUrl, 120_000);
+  const cachedDashboard = peekOperationalCache<any>(dashboardUrl, 120_000);
+  const cachedGeofences = peekOperationalCache<Geofence[]>(geofencesUrl, 120_000);
   const hasCachedData = !!(cachedEmployees && cachedDashboard);
 
   const [markers, setMarkers] = useState<Record<string, LocationData>>(() => {

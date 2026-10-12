@@ -45,7 +45,10 @@ if (typeof window !== 'undefined') {
   });
 }
 
+let currentGeneration = 0;
+
 export function clearOperationalCache(): void {
+  currentGeneration++;
   memoryCache.clear();
   inFlightPromises.clear();
 }
@@ -71,11 +74,21 @@ export function invalidateOperationalCache(urlPattern?: string): void {
  * Đọc dữ liệu từ memory cache đồng bộ (dùng cho SWR):
  * Trả về data cached kể cả khi đã quá TTL, giúp trang render ngay dữ liệu cũ
  * trong khi background revalidation đang chạy.
- * Trả về undefined nếu chưa từng có cache cho URL này.
+ * @param url URL đầy đủ kèm query string
+ * @param maxStaleMs Tuổi thọ cache tối đa cho phép chấp nhận stale (ms).
+ *   Nếu cache cũ hơn maxStaleMs, coi như không có cache và trả về undefined (hiện skeleton).
+ * Trả về undefined nếu chưa từng có cache hoặc cache đã quá maxStaleMs.
  */
-export function peekOperationalCache<T = any>(url: string): T | undefined {
+export function peekOperationalCache<T = any>(url: string, maxStaleMs?: number): T | undefined {
   const cached = memoryCache.get(url);
-  return cached ? (cached.data as T) : undefined;
+  if (!cached) return undefined;
+  if (maxStaleMs !== undefined) {
+    const age = Date.now() - cached.cachedAt;
+    if (age > maxStaleMs) {
+      return undefined;
+    }
+  }
+  return cached.data as T;
 }
 
 
@@ -124,6 +137,7 @@ export async function operationalFetch(
   }
 
   // 3. Thực hiện request mới
+  const requestGen = currentGeneration;
   const fetchPromise = (async () => {
     try {
       const response = await authFetch(url, init);
@@ -142,15 +156,18 @@ export async function operationalFetch(
           headerEntries.push([key, val]);
         });
 
-        const cachedAt = Date.now();
-        memoryCache.set(cacheKey, {
-          data: jsonData,
-          status: response.status,
-          statusText: response.statusText,
-          headers: headerEntries,
-          cachedAt: cachedAt,
-          expiresAt: cachedAt + DEFAULT_TTL_MS,
-        });
+        // Chỉ lưu vào memoryCache nếu generation không thay đổi (chưa bị clearCache trong lúc đang bay)
+        if (requestGen === currentGeneration) {
+          const cachedAt = Date.now();
+          memoryCache.set(cacheKey, {
+            data: jsonData,
+            status: response.status,
+            statusText: response.statusText,
+            headers: headerEntries,
+            cachedAt: cachedAt,
+            expiresAt: cachedAt + DEFAULT_TTL_MS,
+          });
+        }
 
         return new Response(JSON.stringify(jsonData), {
           status: response.status,
@@ -161,7 +178,9 @@ export async function operationalFetch(
 
       return response;
     } finally {
-      inFlightPromises.delete(cacheKey);
+      if (requestGen === currentGeneration) {
+        inFlightPromises.delete(cacheKey);
+      }
     }
   })();
 

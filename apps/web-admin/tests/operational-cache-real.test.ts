@@ -1,5 +1,5 @@
 import assert from 'assert';
-import { operationalFetch, clearOperationalCache } from '../src/lib/operationalCache';
+import { operationalFetch, clearOperationalCache, peekOperationalCache } from '../src/lib/operationalCache';
 
 console.log('=== RUNNING REAL OPERATIONAL FETCH DEDUPLICATION TEST ===\n');
 
@@ -84,6 +84,61 @@ async function runTest() {
     assert.deepStrictEqual(jsonAfterClear, mockPayload);
     assert.strictEqual(networkCallCount, 2, 'Sau khi clearCache phai goi network moi');
     console.log('✅ PASS: clearOperationalCache xoa sach du lieu, request moi phai fetch lai');
+
+    // 7. Test Generation counter: bat dau fetch, clear cache giua chung, roi resolve fetch -> memoryCache phai con rong!
+    console.log('\n7. Kiem tra Generation counter: bat dau fetch, clear cache giua chung, roi resolve fetch...');
+    clearOperationalCache();
+    let resolvePendingFetch: ((res: Response) => void) | null = null;
+    const slowUrl = 'https://api.tracking.internal/api/v1/slow-request';
+
+    globalThis.fetch = async () => {
+      return new Promise<Response>((resolve) => {
+        resolvePendingFetch = resolve;
+      });
+    };
+
+    // Bắt đầu fetch ở generation cũ
+    const pendingPromise = operationalFetch(slowUrl);
+
+    // Ngay lúc này (khi fetch đang bay), gọi clearOperationalCache (mô phỏng logout / đổi tài khoản)
+    clearOperationalCache();
+
+    // Giờ mới cho network response resolve
+    if (resolvePendingFetch) {
+      (resolvePendingFetch as any)(
+        new Response(JSON.stringify({ secret: 'old-account-data' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      );
+    }
+
+    // Chờ request cũ kết thúc
+    const slowRes = await pendingPromise;
+    const slowJson = await slowRes.json();
+    assert.strictEqual(slowJson.secret, 'old-account-data');
+
+    // QUAN TRỌNG: peekOperationalCache của slowUrl PHẢI là undefined (cache còn rỗng, không được ghi đè)!
+    const leakedCache = peekOperationalCache(slowUrl);
+    assert.strictEqual(leakedCache, undefined, 'Request bat dau o generation cu sau khi resolve KHONG duoc ghi vao memoryCache!');
+    console.log('✅ PASS: Generation counter hoat dong chuan xac, cache con rong sau khi clear giua chung!');
+
+    // 8. Test peekOperationalCache voi maxStaleMs
+    console.log('\n8. Kiem tra peekOperationalCache voi maxStaleMs...');
+    clearOperationalCache();
+    globalThis.fetch = async () => {
+      return new Response(JSON.stringify({ value: 123 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    await operationalFetch('https://api.tracking.internal/api/v1/test-stale');
+    const freshPeek = peekOperationalCache('https://api.tracking.internal/api/v1/test-stale', 5000);
+    assert.deepStrictEqual(freshPeek, { value: 123 });
+
+    const expiredPeek = peekOperationalCache('https://api.tracking.internal/api/v1/test-stale', -1);
+    assert.strictEqual(expiredPeek, undefined, 'maxStaleMs vuot qua han muc phai tra ve undefined');
+    console.log('✅ PASS: peekOperationalCache ton trong maxStaleMs');
 
     console.log('\n🎉 ALL REAL OPERATIONAL FETCH TESTS PASSED SUCCESSFULLY!');
   } finally {
