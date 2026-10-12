@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
-import { operationalFetch } from '../../lib/operationalCache';
+import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
   BarChart2,
@@ -164,8 +164,13 @@ export default function ReportsPage() {
   const [toDate, setToDate] = useState<string>(initialDates.to);
   const [groupBy, setGroupBy] = useState<GroupByType>('user');
 
-  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(null);
-  const [summaryLoading, setSummaryLoading] = useState<boolean>(true);
+  const initialSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${initialDates.from}&to=${initialDates.to}&groupBy=user`;
+  const cachedInitialSummary = peekOperationalCache<any>(initialSummaryUrl);
+
+  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => {
+    return cachedInitialSummary ? (cachedInitialSummary.data || cachedInitialSummary) : null;
+  });
+  const [summaryLoading, setSummaryLoading] = useState<boolean>(!cachedInitialSummary);
   const [summaryError, setSummaryError] = useState<string>('');
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -176,7 +181,13 @@ export default function ReportsPage() {
   /* ════════════════════════════════════════════════════════
      STATE CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
-  const [dailyReports, setDailyReports] = useState<DailyReport[]>([]);
+  const dailyReportsUrl = `${API_URL}/api/v1/reports`;
+  const cachedDaily = peekOperationalCache<any>(dailyReportsUrl);
+
+  const [dailyReports, setDailyReports] = useState<DailyReport[]>(() => {
+    if (!cachedDaily) return [];
+    return Array.isArray(cachedDaily) ? cachedDaily : (cachedDaily.data || []);
+  });
   const [dailyLoading, setDailyLoading] = useState<boolean>(false);
   const [dailyError, setDailyError] = useState<string>('');
   const [dailySearchQuery, setDailySearchQuery] = useState<string>('');
@@ -221,12 +232,19 @@ export default function ReportsPage() {
         return;
       }
 
+      const currentSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${fromDate}&to=${toDate}&groupBy=${groupBy}`;
+      const hasCache = !!peekOperationalCache(currentSummaryUrl);
+
       try {
-        setSummaryLoading(true);
+        if (!hasCache || isRefresh) {
+          setSummaryLoading(true);
+        }
         setSummaryError('');
         const refreshParam = isRefresh ? '&refresh=1' : '';
-        const res = await authFetch(
-          `${API_URL}/api/v1/admin/reports/summary?from=${fromDate}&to=${toDate}&groupBy=${groupBy}${refreshParam}`
+        const res = await operationalFetch(
+          `${currentSummaryUrl}${refreshParam}`,
+          undefined,
+          isRefresh ? 0 : undefined
         );
 
         if (!res.ok) {
@@ -334,7 +352,8 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (userInfo && activeTab === 'daily') {
-      fetchDailyReports(false);
+      const hasDailyCache = !!peekOperationalCache(`${API_URL}/api/v1/reports`);
+      fetchDailyReports(hasDailyCache);
     }
   }, [userInfo, activeTab, fetchDailyReports]);
 

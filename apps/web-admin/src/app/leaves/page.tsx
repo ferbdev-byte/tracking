@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
-import { operationalFetch } from '../../lib/operationalCache';
+import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -41,8 +41,13 @@ const LEAVE_STATUS: Record<string, { label: string; colorClass: string }> = {
 };
 
 export default function LeavesPage() {
-  const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
-  const [loading, setLoading] = useState(true);
+  const leavesUrl = `${API_URL}/api/v1/leaves`;
+  // SWR: Đọc dữ liệu cache đồng bộ để hiển thị ngay, revalidate nền
+  const cachedLeaves = peekOperationalCache<any>(leavesUrl);
+  const initialLeaves = cachedLeaves ? (Array.isArray(cachedLeaves) ? cachedLeaves : cachedLeaves.data || []) : [];
+
+  const [leaves, setLeaves] = useState<LeaveRequest[]>(initialLeaves);
+  const [loading, setLoading] = useState(!cachedLeaves);
   const [error, setError] = useState('');
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -85,7 +90,8 @@ export default function LeavesPage() {
     if (!info) {
       window.location.href = '/login';
     } else {
-      fetchLeaves();
+      // SWR: revalidate ngầm nếu đã có cache để tránh chớp spinner
+      fetchLeaves(!!cachedLeaves);
     }
   }, []);
 
