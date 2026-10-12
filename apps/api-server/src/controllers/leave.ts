@@ -3,6 +3,7 @@ import { LeaveStatus } from '@prisma/client';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { AuthorizationService } from '../services/AuthorizationService';
+import { logAuditEvent } from '../utils/auditLogger';
 import { z } from 'zod';
 import { format, toZonedTime } from 'date-fns-tz';
 
@@ -136,6 +137,19 @@ export const updateLeaveStatus = async (req: AuthorizedRequest, res: Response) =
       data: {
         status,
         rejectReason: status === 'REJECTED' ? rejectReason : null
+      }
+    });
+
+    logAuditEvent({
+      req,
+      action: status === 'APPROVED' ? 'LEAVE_APPROVE' : 'LEAVE_REJECT',
+      resourceType: 'LeaveRequest',
+      resourceId: id,
+      metadata: {
+        status,
+        targetUserId: leave.userId,
+        leaveType: leave.type,
+        rejectReason: status === 'REJECTED' ? rejectReason : undefined
       }
     });
 
