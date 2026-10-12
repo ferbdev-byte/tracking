@@ -101,9 +101,13 @@ router.put('/geofences/:id', requirePermission('system.manage'), updateGeofence)
 router.delete('/geofences/:id', requirePermission('system.manage'), deleteGeofence);
 
 import { getSettings, updateSettings, getSystemHealth } from '../controllers/settings';
+import { getAuditLogs } from '../controllers/audit';
 router.get('/settings', requirePermission('system.manage'), getSettings);
 router.put('/settings', requirePermission('system.manage'), updateSettings);
 router.get('/system/health', requirePermission('system.manage'), getSystemHealth);
+
+// Audit Logs
+router.get('/audit-logs', requirePermission('system.manage'), getAuditLogs);
 
 export default router;
 
