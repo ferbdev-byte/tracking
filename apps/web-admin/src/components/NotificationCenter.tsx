@@ -209,7 +209,7 @@ export default function NotificationCenter() {
   }, []);
 
   // 2. Fetch và đồng bộ dữ liệu thông báo thật
-  const fetchOperationalNotifications = useCallback(async (isSilent = false, force = false) => {
+  const fetchOperationalNotifications = useCallback(async (isSilent = false, maxAgeMs?: number) => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
     if (!isSilent) setIsLoading(true);
@@ -228,10 +228,10 @@ export default function NotificationCenter() {
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
       const needFetchGeofences = !cachedGeofencesRef.current;
       const [leavesRes, reportsRes, dashboardRes, geofencesRes] = await Promise.all([
-        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, undefined, force).catch(() => null) : Promise.resolve(null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, undefined, force).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, undefined, force).catch(() => null),
-        needFetchGeofences ? operationalFetch(`${API_URL}/api/v1/admin/geofences`, undefined, force).catch(() => null) : Promise.resolve(null),
+        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, undefined, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, undefined, maxAgeMs).catch(() => null),
+        needFetchGeofences ? operationalFetch(`${API_URL}/api/v1/admin/geofences`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
@@ -424,9 +424,9 @@ export default function NotificationCenter() {
     fetchOperationalNotifications(false);
   }, [fetchOperationalNotifications]);
 
-  // Periodic 60s background poll (force = true cho poll định kỳ, force = false khi quay lại tab)
+  // Periodic 60s background poll (maxAgeMs = 10s cho poll định kỳ, undefined khi quay lại tab)
   useVisibilityInterval((isPeriodic) => {
-    fetchOperationalNotifications(true, !!isPeriodic);
+    fetchOperationalNotifications(true, isPeriodic ? 10000 : undefined);
   }, 60000);
 
   // 3. Lắng nghe Socket sự kiện thời gian thực

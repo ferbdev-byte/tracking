@@ -314,10 +314,10 @@ export default function ReportsPage() {
   /* ════════════════════════════════════════════════════════
      FETCH CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
      ════════════════════════════════════════════════════════ */
-  const fetchDailyReports = useCallback(async (silent = false, force = false) => {
+  const fetchDailyReports = useCallback(async (silent = false, maxAgeMs?: number) => {
     try {
       if (!silent) setDailyLoading(true);
-      const res = await operationalFetch(`${API_URL}/api/v1/reports`, undefined, force);
+      const res = await operationalFetch(`${API_URL}/api/v1/reports`, undefined, maxAgeMs);
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         throw new Error(`[${res.status}] ${text || res.statusText}`);
@@ -334,13 +334,13 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (userInfo && activeTab === 'daily') {
-      fetchDailyReports(false, false);
+      fetchDailyReports(false);
     }
   }, [userInfo, activeTab, fetchDailyReports]);
 
-  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày (force = true khi poll định kỳ, false khi quay lại tab)
+  // Polling tự động với Page Visibility khi đang ở tab Nhật ký báo cáo ngày (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
   useVisibilityInterval(
-    (isPeriodic) => fetchDailyReports(true, !!isPeriodic),
+    (isPeriodic) => fetchDailyReports(true, isPeriodic ? 10000 : undefined),
     20000,
     { enabled: !!userInfo && activeTab === 'daily' }
   );

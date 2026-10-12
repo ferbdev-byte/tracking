@@ -89,15 +89,15 @@ export default function LeavesPage() {
     }
   }, []);
 
-  // Polling tự động với Page Visibility (force = true khi poll định kỳ, false khi quay lại tab)
-  useVisibilityInterval((isPeriodic) => fetchLeaves(true, !!isPeriodic), 20000, {
+  // Polling tự động với Page Visibility (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
+  useVisibilityInterval((isPeriodic) => fetchLeaves(true, isPeriodic ? 10000 : undefined), 20000, {
     enabled: !!userInfo,
   });
 
-  const fetchLeaves = async (silent = false, force = false) => {
+  const fetchLeaves = async (silent = false, maxAgeMs?: number) => {
     try {
       if (!silent) setLoading(true);
-      const res = await operationalFetch(`${API_URL}/api/v1/leaves`, undefined, force);
+      const res = await operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs);
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         throw new Error(`[${res.status}] ${text || res.statusText}`);

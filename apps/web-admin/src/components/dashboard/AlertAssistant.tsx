@@ -82,12 +82,12 @@ export const AlertAssistant = memo(function AlertAssistant({
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // 1. Silent fetch leaves and daily reports
-  const fetchAuxData = async (force = false) => {
+  const fetchAuxData = async (maxAgeMs?: number) => {
     const today = getTodayDateStringGMT7();
     try {
       const [leavesRes, reportsRes] = await Promise.all([
-        operationalFetch(`${API_URL}/api/v1/leaves`, undefined, force).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`, undefined, force).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${today}`, undefined, maxAgeMs).catch(() => null),
       ]);
 
       if (leavesRes && leavesRes.ok) {
@@ -104,13 +104,13 @@ export const AlertAssistant = memo(function AlertAssistant({
   };
 
   useEffect(() => {
-    fetchAuxData(false);
+    fetchAuxData();
   }, []);
 
-  // Silent periodic refresh every 30 seconds (force = true khi poll định kỳ, false khi quay lại tab)
+  // Silent periodic refresh every 30 seconds (maxAgeMs = 10s khi poll định kỳ, undefined khi quay lại tab)
   useVisibilityInterval((isPeriodic) => {
     setNowMs(Date.now());
-    fetchAuxData(!!isPeriodic);
+    fetchAuxData(isPeriodic ? 10000 : undefined);
   }, SILENT_REFRESH_INTERVAL_MS);
 
   // 2. Phân tích các quy tắc cảnh báo từ dữ liệu thời gian thực hôm nay

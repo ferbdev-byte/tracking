@@ -31,9 +31,9 @@ export default function Sidebar() {
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
 
-  const fetchPendingLeaves = useCallback(async (force = false) => {
+  const fetchPendingLeaves = useCallback(async (maxAgeMs?: number) => {
     try {
-      const res = await operationalFetch(`${API_URL}/api/v1/leaves`, undefined, force);
+      const res = await operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs);
       if (res.ok) {
         const data = await res.json();
         const list = Array.isArray(data) ? data : data.data || [];
@@ -47,10 +47,10 @@ export default function Sidebar() {
 
   useEffect(() => {
     setUserInfo(getUserInfo());
-    fetchPendingLeaves(false);
+    fetchPendingLeaves();
   }, [fetchPendingLeaves]);
 
-  useVisibilityInterval((isPeriodic) => fetchPendingLeaves(!!isPeriodic), 60000);
+  useVisibilityInterval((isPeriodic) => fetchPendingLeaves(isPeriodic ? 10000 : undefined), 60000);
 
   const visibleNavItems = navItems.filter(item => {
     if (!item.roles) return true;
