@@ -11,6 +11,7 @@ import { cleanOldDataSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { sendPushNotification } from '../services/notification';
 import { isPointInPolygon } from '../utils/geo';
+import { logAuditEvent } from '../utils/auditLogger';
 
 const authService = new AuthorizationService();
 
@@ -1045,6 +1046,14 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
       select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, createdById: true }
     });
 
+    logAuditEvent({
+      req,
+      action: 'USER_CREATE',
+      resourceType: 'User',
+      resourceId: user.id,
+      metadata: { username: user.username, role: user.role, employeeCode: user.employeeCode, departmentId: user.departmentId }
+    });
+
     res.status(201).json(user);
   } catch (error) {
     console.error(error);
@@ -1084,6 +1093,15 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     await prisma.user.delete({ where: { id } });
     invalidateAuthUserCache(id);
     io.emit('force_logout', { userId: id });
+
+    logAuditEvent({
+      req,
+      action: 'USER_DELETE',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { username: existing.username, fullName: existing.fullName }
+    });
+
     res.json({ message: 'User deleted successfully' });
   } catch (error: any) {
     console.error(error);
@@ -1141,6 +1159,14 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
       io.emit('force_logout', { userId: id });
     }
 
+    logAuditEvent({
+      req,
+      action: isActive ? 'USER_UNLOCK' : 'USER_LOCK',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { isActive, username: existing.username }
+    });
+
     res.json(user);
   } catch (error) {
     console.error(error);
@@ -1182,6 +1208,14 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
     await prisma.user.update({
       where: { id },
       data: { password: hashedPassword },
+    });
+
+    logAuditEvent({
+      req,
+      action: 'USER_PASSWORD_RESET',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { username: existing.username }
     });
 
     res.json({ message: 'Password reset successful' });
@@ -1289,6 +1323,13 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     invalidateAuthUserCache(id);
 
     if (roleId !== undefined && roleId !== existing.roleId) {
+      logAuditEvent({
+        req,
+        action: 'USER_ROLE_CHANGE',
+        resourceType: 'User',
+        resourceId: id,
+        metadata: { oldRoleId: existing.roleId, newRoleId: roleId, username: existing.username }
+      });
       sendPushNotification(
         id, 
         'Thay đổi chức vụ', 

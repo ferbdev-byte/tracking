@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { logAuditEvent } from '../utils/auditLogger';
 
 export const getGeofences = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -38,6 +39,14 @@ export const createGeofence = async (req: AuthorizedRequest, res: Response) => {
       }
     });
     
+    logAuditEvent({
+      req,
+      action: 'GEOFENCE_CREATE',
+      resourceType: 'Geofence',
+      resourceId: geofence.id,
+      metadata: { name: geofence.name, radius: geofence.radius }
+    });
+
     res.status(201).json(geofence);
   } catch (error) {
     console.error('[Geofences] Error creating geofence:', error);
@@ -70,6 +79,14 @@ export const updateGeofence = async (req: AuthorizedRequest, res: Response) => {
       }
     });
     
+    logAuditEvent({
+      req,
+      action: 'GEOFENCE_UPDATE',
+      resourceType: 'Geofence',
+      resourceId: id,
+      metadata: { name: geofence.name, radius: geofence.radius, isActive: geofence.isActive }
+    });
+
     res.json(geofence);
   } catch (error) {
     console.error('[Geofences] Error updating geofence:', error);
@@ -89,6 +106,15 @@ export const deleteGeofence = async (req: AuthorizedRequest, res: Response) => {
     }
 
     await prisma.geofence.delete({ where: { id } });
+
+    logAuditEvent({
+      req,
+      action: 'GEOFENCE_DELETE',
+      resourceType: 'Geofence',
+      resourceId: id,
+      metadata: { name: existing.name }
+    });
+
     res.json({ success: true });
   } catch (error) {
     console.error('[Geofences] Error deleting geofence:', error);
