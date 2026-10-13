@@ -1,0 +1,392 @@
+import {
+  getWeeklyAvailability,
+  updateWeeklyAvailability,
+  getWorkShifts,
+  rescheduleWorkShift,
+} from '../src/controllers/schedule';
+import { requirePermission } from '../src/middleware/authorization';
+import { PrismaClient } from '@prisma/client';
+
+// Mock audit logger to avoid external DB writes during unit tests
+jest.mock('../src/utils/auditLogger', () => ({
+  logAuditEvent: jest.fn().mockResolvedValue(undefined),
+}));
+
+// Mock AuthorizationService for permission tests
+const mockHasPermission = jest.fn();
+jest.mock('../src/services/AuthorizationService', () => {
+  return {
+    AuthorizationService: jest.fn().mockImplementation(() => ({
+      hasPermission: (...args: any[]) => mockHasPermission(...args),
+    })),
+  };
+});
+
+// Mock PrismaClient
+jest.mock('@prisma/client', () => {
+  const mPrisma = {
+    user: {
+      findFirst: jest.fn(),
+    },
+    weeklyAvailability: {
+      findMany: jest.fn(),
+      deleteMany: jest.fn(),
+      createMany: jest.fn(),
+    },
+    workShift: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+    },
+    $transaction: jest.fn(),
+  };
+  return {
+    PrismaClient: jest.fn(() => mPrisma),
+  };
+});
+
+describe('Schedule Management Controller & Permission Tests', () => {
+  let mockReq: any;
+  let mockRes: any;
+  let mockNext: any;
+  let prismaMock: any;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prismaMock = new PrismaClient();
+    mockRes = {
+      status: jest.fn().mockReturnThis(),
+      json: jest.fn().mockReturnThis(),
+    };
+    mockNext = jest.fn();
+    mockReq = {
+      authUser: {
+        id: 'admin-user-1',
+        organizationId: 'org-vietnam-1',
+        role: 'ADMIN',
+        roleId: 'role-admin-id',
+      },
+      params: {},
+      query: {},
+      body: {},
+    };
+  });
+
+  describe('1. Permission Guard (requirePermission)', () => {
+    it('should return 403 when auth context is missing', async () => {
+      mockReq.authUser = undefined;
+      const middleware = requirePermission('schedule.manage');
+      await middleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(403);
+      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Forbidden: Missing full auth context' });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it('should return 403 when user lacks schedule.manage permission', async () => {
+      mockHasPermission.mockResolvedValueOnce(false);
+      const middleware = requirePermission('schedule.manage');
+      await middleware(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(403);
+      expect(mockRes.json).toHaveBeenCalledWith({ error: 'Forbidden: Missing required permission' });
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it('should call next() when user has schedule.manage permission', async () => {
+      mockHasPermission.mockResolvedValueOnce(true);
+      const middleware = requirePermission('schedule.manage');
+      await middleware(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('2. Cross-Organization Protection', () => {
+    it('rescheduleWorkShift should return 404 when shift belongs to another organization', async () => {
+      mockReq.params = { id: 'shift-from-other-org' };
+      mockReq.body = {
+        newStartTime: '2026-10-15T08:00:00.000Z',
+        newEndTime: '2026-10-15T12:00:00.000Z',
+      };
+
+      // Shift is not found under authUser's organizationId
+      prismaMock.workShift.findFirst.mockResolvedValueOnce(null);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(prismaMock.workShift.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'shift-from-other-org',
+          organizationId: 'org-vietnam-1',
+        },
+        include: {
+          user: { select: { id: true, username: true, fullName: true } },
+        },
+      });
+      expect(mockRes.status).toHaveBeenCalledWith(404);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'Không tìm thấy ca làm việc trong tổ chức của bạn',
+      });
+    });
+
+    it('getWeeklyAvailability should return 404 when target user belongs to another organization', async () => {
+      mockReq.query = { userId: 'user-foreign-org' };
+      prismaMock.user.findFirst.mockResolvedValueOnce(null);
+
+      await getWeeklyAvailability(mockReq, mockRes);
+
+      expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'user-foreign-org',
+          organizationId: 'org-vietnam-1',
+        },
+        select: { id: true, username: true, fullName: true },
+      });
+      expect(mockRes.status).toHaveBeenCalledWith(404);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'Không tìm thấy nhân viên trong tổ chức của bạn',
+      });
+    });
+  });
+
+  describe('3. Shift Conflict Detection (409 Conflict)', () => {
+    it('rescheduleWorkShift should return 409 when the new time overlaps with an existing shift', async () => {
+      mockReq.params = { id: 'shift-1' };
+      mockReq.body = {
+        newStartTime: '2026-10-15T09:00:00.000Z',
+        newEndTime: '2026-10-15T11:00:00.000Z',
+      };
+
+      // Current shift exists
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-1',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca sáng',
+        startTime: new Date('2026-10-15T07:00:00.000Z'),
+        endTime: new Date('2026-10-15T09:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      // An overlapping shift is detected for the same employee via findMany
+      prismaMock.workShift.findMany.mockResolvedValueOnce([
+        {
+          id: 'shift-2',
+          userId: 'emp-1',
+          organizationId: 'org-vietnam-1',
+          title: 'Ca kiểm tra trạm BTS',
+          startTime: new Date('2026-10-15T10:00:00.000Z'),
+          endTime: new Date('2026-10-15T12:00:00.000Z'),
+          status: 'SCHEDULED',
+        },
+      ]);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(409);
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: 'Khung giờ mới bị xung đột với ca làm việc khác của nhân sự này',
+          conflicts: expect.any(Array),
+        })
+      );
+      expect(prismaMock.workShift.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('4. Availability Verification (422 Unprocessable Entity)', () => {
+    it('rescheduleWorkShift should return 422 when the new time falls outside employee weekly availability', async () => {
+      mockReq.params = { id: 'shift-1' };
+      // 2026-10-14 is Wednesday (Thứ 4 -> dayOfWeek = 3)
+      // 03:00 UTC = 10:00 GMT+7 (minute 600) to 12:00 GMT+7 (minute 720)
+      mockReq.body = {
+        newStartTime: '2026-10-14T03:00:00.000Z',
+        newEndTime: '2026-10-14T05:00:00.000Z',
+      };
+
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-1',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca khảo sát mạng',
+        startTime: new Date('2026-10-14T01:00:00.000Z'),
+        endTime: new Date('2026-10-14T03:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      // No overlapping shifts
+      prismaMock.workShift.findMany.mockResolvedValueOnce([]);
+
+      // Employee registered availability on Wednesday from 07:00 to 09:00 (minute 420-540), but shift is 600-720
+      prismaMock.weeklyAvailability.findMany.mockResolvedValueOnce([
+        {
+          id: 'avail-1',
+          userId: 'emp-1',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 3,
+          startMinute: 420,
+          endMinute: 540,
+        },
+      ]);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(422);
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: 'Ca mới nằm ngoài khung giờ sẵn sàng làm việc (Availability) của nhân sự',
+        })
+      );
+      expect(prismaMock.workShift.update).not.toHaveBeenCalled();
+    });
+
+    it('rescheduleWorkShift should succeed when new shift fits inside employee registered availability', async () => {
+      mockReq.params = { id: 'shift-1' };
+      // 2026-10-14 02:00 UTC = 09:00 GMT+7 (minute 540) to 11:00 GMT+7 (minute 660), dayOfWeek = 3
+      mockReq.body = {
+        newStartTime: '2026-10-14T02:00:00.000Z',
+        newEndTime: '2026-10-14T04:00:00.000Z',
+        reason: 'Khách hàng yêu cầu dời lịch',
+      };
+
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-1',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca khảo sát mạng',
+        startTime: new Date('2026-10-14T00:00:00.000Z'),
+        endTime: new Date('2026-10-14T02:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      // No overlapping shift
+      prismaMock.workShift.findMany.mockResolvedValueOnce([]);
+
+      // Employee is available on Wednesday (dayOfWeek = 3) from 08:00 to 12:00 (minute 480-720)
+      // Slot 480 to 720 contains 540 to 660
+      prismaMock.weeklyAvailability.findMany.mockResolvedValueOnce([
+        {
+          id: 'avail-1',
+          userId: 'emp-1',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 3,
+          startMinute: 480,
+          endMinute: 720,
+        },
+      ]);
+
+      const updatedShift = {
+        id: 'shift-1',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        startTime: new Date('2026-10-14T02:00:00.000Z'),
+        endTime: new Date('2026-10-14T04:00:00.000Z'),
+        status: 'SCHEDULED',
+      };
+      prismaMock.workShift.update.mockResolvedValueOnce(updatedShift);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Dời ca làm việc thành công',
+          shift: updatedShift,
+        })
+      );
+    });
+  });
+
+  describe('5. Input Validation', () => {
+    it('rescheduleWorkShift should reject invalid time when start >= end', async () => {
+      mockReq.params = { id: 'shift-1' };
+      mockReq.body = {
+        newStartTime: '2026-10-14T10:00:00.000Z',
+        newEndTime: '2026-10-14T09:00:00.000Z',
+      };
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'Giờ bắt đầu mới phải trước giờ kết thúc mới',
+      });
+    });
+
+    it('rescheduleWorkShift should reject shift longer than 24 hours', async () => {
+      mockReq.params = { id: 'shift-1' };
+      mockReq.body = {
+        newStartTime: '2026-10-14T00:00:00.000Z',
+        newEndTime: '2026-10-15T02:00:00.000Z', // 26 hours
+      };
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'Thời lượng ca làm việc không được vượt quá 24 giờ',
+      });
+    });
+
+    it('updateWeeklyAvailability should validate slot data format', async () => {
+      mockReq.body = {
+        userId: 'emp-1',
+        slots: [
+          { dayOfWeek: 8, startMinute: 100, endMinute: 200 }, // Invalid dayOfWeek
+        ],
+      };
+
+      prismaMock.user.findFirst.mockResolvedValueOnce({
+        id: 'emp-1',
+        organizationId: 'org-vietnam-1',
+      });
+
+      await updateWeeklyAvailability(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'dayOfWeek phải là số nguyên từ 1 (Thứ 2) đến 7 (Chủ nhật)',
+      });
+    });
+  });
+
+  describe('6. Shift Conflict Detection in getWorkShifts', () => {
+    it('getWorkShifts should flag conflicting shifts with hasConflict = true', async () => {
+      mockReq.query = {
+        from: '2026-10-14T00:00:00.000Z',
+        to: '2026-10-14T23:59:59.000Z',
+      };
+
+      const s1 = {
+        id: 'shift-1',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        startTime: new Date('2026-10-14T08:00:00.000Z'),
+        endTime: new Date('2026-10-14T12:00:00.000Z'),
+        status: 'SCHEDULED',
+        user: { id: 'emp-1', username: 'van_a', fullName: 'Nguyen Van A' },
+      };
+      const s2 = {
+        id: 'shift-2',
+        userId: 'emp-1',
+        organizationId: 'org-vietnam-1',
+        startTime: new Date('2026-10-14T10:00:00.000Z'),
+        endTime: new Date('2026-10-14T14:00:00.000Z'),
+        status: 'SCHEDULED',
+        user: { id: 'emp-1', username: 'van_a', fullName: 'Nguyen Van A' },
+      };
+
+      prismaMock.workShift.findMany.mockResolvedValueOnce([s1, s2]);
+
+      await getWorkShifts(mockReq, mockRes);
+
+      expect(mockRes.status).not.toHaveBeenCalled();
+      const resData = mockRes.json.mock.calls[0][0];
+      expect(resData.data).toHaveLength(2);
+      expect(resData.data[0].hasConflict).toBe(true);
+      expect(resData.data[1].hasConflict).toBe(true);
+      expect(resData.conflictCount).toBe(2);
+    });
+  });
+});
