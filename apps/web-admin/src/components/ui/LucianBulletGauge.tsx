@@ -69,7 +69,7 @@ export const LucianBulletGauge = React.memo(function LucianBulletGauge({
       {/* Status info */}
       <div className="status" aria-live="polite">
         <span className={`status-tag ${isTargetAchieved ? 'up' : 'down'}`}>
-          {isTargetAchieved ? 'Đạt mục tiêu' : 'Chưa đạt'} ({diff >= 0 ? '+' : ''}${diff.toFixed(1)}%)
+          {isTargetAchieved ? 'Đạt mục tiêu' : 'Chưa đạt'} ({diff >= 0 ? '+' : ''}{diff.toFixed(1)}%)
         </span>
         <span className="font-semibold text-xs text-[var(--fp-text-muted)]">
           {formatKpiTargetLabel(safeTarget)}
