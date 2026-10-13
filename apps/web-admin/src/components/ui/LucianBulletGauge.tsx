@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import {
   DEFAULT_ON_TIME_TARGET_PERCENT,
   formatKpiTargetLabel,
@@ -31,12 +31,6 @@ export const LucianBulletGauge = React.memo(function LucianBulletGauge({
 
   const diff = safeActual - safeTarget;
   const isTargetAchieved = diff >= 0;
-  const attainmentPercent = safeTarget > 0 ? ((safeActual / safeTarget) * 100).toFixed(1) : '100.0';
-
-  const diffText = useMemo(() => {
-    const sign = diff >= 0 ? '+' : '';
-    return `${sign}${diff.toFixed(1)}% vs mục tiêu`;
-  }, [diff]);
 
   return (
     <div
@@ -75,9 +69,9 @@ export const LucianBulletGauge = React.memo(function LucianBulletGauge({
       {/* Status info */}
       <div className="status" aria-live="polite">
         <span className={`status-tag ${isTargetAchieved ? 'up' : 'down'}`}>
-          {diffText} · Đạt {attainmentPercent}%
+          {isTargetAchieved ? 'Đạt mục tiêu' : 'Chưa đạt'} ({diff >= 0 ? '+' : ''}${diff.toFixed(1)}%)
         </span>
-        <span className="font-semibold text-xs">
+        <span className="font-semibold text-xs text-[var(--fp-text-muted)]">
           {formatKpiTargetLabel(safeTarget)}
         </span>
       </div>

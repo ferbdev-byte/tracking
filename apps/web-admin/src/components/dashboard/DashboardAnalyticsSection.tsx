@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Activity, Disc, Gauge } from 'lucide-react';
 import { operationalFetch } from '@/lib/operationalCache';
-import { isAdminRole } from '@/lib/trackingStatusUtils';
+import { isAdminRole, getUnifiedEmployeeStatus } from '@/lib/trackingStatusUtils';
 import { EmployeeDetail } from '@/hooks/useRealtimeTracking';
 import { LucianBarChart } from '../ui/LucianBarChart';
 import { LucianActivityRings } from '../ui/LucianActivityRings';
@@ -53,7 +53,6 @@ function getTodayVN(): string {
 export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsSection({
   checkins = [],
   employees = [],
-  countCheckedIn,
   countLive,
   isLoading = false,
 }: DashboardAnalyticsSectionProps) {
@@ -134,6 +133,19 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
     };
   }, [employees, approvedLeaveUserIds]);
 
+  // Tính số lượng nhân viên ĐỦ ĐIỀU KIỆN đang vào ca hôm nay (nhất quán với mẫu số: loại trừ nghỉ phép & inactive)
+  const countCheckedInEligible = useMemo(() => {
+    let count = 0;
+    for (const emp of employees) {
+      if (isAdminRole(emp.role, emp.roleName)) continue;
+      if (emp.status && emp.status !== 'ACTIVE') continue;
+      if (approvedLeaveUserIds.has(emp.id)) continue;
+      const s = getUnifiedEmployeeStatus(emp);
+      if (s.isWorking) count++;
+    }
+    return Math.min(count, eligibleCount);
+  }, [employees, approvedLeaveUserIds, eligibleCount]);
+
   // Tính số lượng check-in đúng giờ hôm nay từ dữ liệu thực tế
   const onTimeCheckinCount = useMemo(() => {
     let onTime = 0;
@@ -154,9 +166,9 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
 
   // Tỷ lệ đúng giờ hôm nay (để fallback cho 163 nếu chưa có report kỳ)
   const todayOnTimeRate = useMemo(() => {
-    if (countCheckedIn <= 0) return 0;
-    return Math.min(100, Math.round((onTimeCheckinCount / countCheckedIn) * 100));
-  }, [onTimeCheckinCount, countCheckedIn]);
+    if (countCheckedInEligible <= 0) return 0;
+    return Math.min(100, Math.round((onTimeCheckinCount / countCheckedInEligible) * 100));
+  }, [onTimeCheckinCount, countCheckedInEligible]);
 
   const effectiveReportOnTimeRate = reportOnTimeRate ?? todayOnTimeRate;
 
@@ -217,7 +229,7 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
 
         {activeTab === 'rings' && (
           <LucianActivityRings
-            countCheckedIn={countCheckedIn}
+            countCheckedIn={countCheckedInEligible}
             countLive={countLive}
             eligibleEmployeesCount={eligibleCount}
             onTimeCheckinCount={onTimeCheckinCount}
@@ -229,7 +241,7 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
         {activeTab === 'bullet' && (
           <LucianBulletGauge
             actualRate={effectiveReportOnTimeRate}
-            periodLabel="trong kỳ"
+            periodLabel="7 ngày gần nhất"
           />
         )}
       </div>

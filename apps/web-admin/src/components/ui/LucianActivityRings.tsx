@@ -45,11 +45,12 @@ export const LucianActivityRings = React.memo(function LucianActivityRings({
 }: LucianActivityRingsProps) {
   const [hoveredRing, setHoveredRing] = useState<number | null>(null);
 
-  // 1. Tỷ lệ chuyên cần
+  // 1. Tỷ lệ chuyên cần (nhất quán: cả tử số và mẫu số đều đã loại trừ nhân viên nghỉ phép được duyệt & ngừng hoạt động)
+  const safeCheckedIn = Math.min(countCheckedIn, eligibleEmployeesCount);
   const attendanceRate = useMemo(() => {
     if (eligibleEmployeesCount <= 0) return 0;
-    return Math.min(100, Math.round((countCheckedIn / eligibleEmployeesCount) * 100));
-  }, [countCheckedIn, eligibleEmployeesCount]);
+    return Math.min(100, Math.round((safeCheckedIn / eligibleEmployeesCount) * 100));
+  }, [safeCheckedIn, eligibleEmployeesCount]);
 
   // 2. Tỷ lệ đúng giờ (từ check-in thực tế hôm nay)
   const onTimeRate = useMemo(() => {
@@ -70,7 +71,7 @@ export const LucianActivityRings = React.memo(function LucianActivityRings({
       actualRate: attendanceRate,
       targetRate: DEFAULT_ATTENDANCE_TARGET_PERCENT,
       radius: 56,
-      actualText: `${countCheckedIn}/${eligibleEmployeesCount} (${attendanceRate}%)`,
+      actualText: `${safeCheckedIn}/${eligibleEmployeesCount} (${attendanceRate}%)`,
       sourceDescription: 'Tỷ lệ nhân viên vào ca hôm nay trên tổng số đủ điều kiện làm việc',
     },
     {
@@ -93,6 +94,7 @@ export const LucianActivityRings = React.memo(function LucianActivityRings({
     },
   ], [
     attendanceRate,
+    safeCheckedIn,
     countCheckedIn,
     eligibleEmployeesCount,
     onTimeRate,
