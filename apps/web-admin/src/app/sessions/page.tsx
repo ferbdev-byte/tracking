@@ -15,12 +15,9 @@ import {
   MapPin,
   AlertTriangle,
   AlertCircle,
-  CheckCircle2,
   X,
-  Filter,
   Shield,
-  Briefcase,
-  Smartphone
+  Briefcase
 } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -152,9 +149,10 @@ export default function SessionsPage() {
       setSessions(json.data || []);
       setOnlineCount(json.onlineCount || 0);
       setTotalCount(json.total || 0);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[SessionsPage] Lỗi tải dữ liệu phiên:', err);
-      setError(err.message || 'Không thể tải danh sách phiên hoạt động.');
+      const errMsg = err instanceof Error ? err.message : 'Không thể tải danh sách phiên hoạt động.';
+      setError(errMsg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -162,7 +160,10 @@ export default function SessionsPage() {
   }, []);
 
   useEffect(() => {
-    fetchSessions();
+    const timer = setTimeout(() => {
+      fetchSessions();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchSessions]);
 
   // Filtered sessions
@@ -215,9 +216,10 @@ export default function SessionsPage() {
 
       // Refresh list
       await fetchSessions(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[SessionsPage] Lỗi buộc đăng xuất:', err);
-      showToast(err.message || 'Có lỗi xảy ra khi buộc đăng xuất.', 'error');
+      const errMsg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi buộc đăng xuất.';
+      showToast(errMsg, 'error');
     } finally {
       setRevoking(false);
     }

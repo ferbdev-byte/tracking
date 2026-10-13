@@ -34,7 +34,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp } from '@/lib/auth';
-import { ADMIN_GUIDE_DATA, GuideChapter, GuideSectionItem } from '../../content/adminGuide';
+import { ADMIN_GUIDE_DATA } from '../../content/adminGuide';
 
 // Map icon string to Lucide component
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -64,9 +64,11 @@ export default function AdminHelpPage() {
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   useEffect(() => {
-    const info = getUserInfo();
-    setUserInfo(info);
-    setIsAuthChecking(false);
+    const timer = setTimeout(() => {
+      setUserInfo(getUserInfo());
+      setIsAuthChecking(false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
