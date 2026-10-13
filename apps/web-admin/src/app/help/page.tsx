@@ -86,78 +86,6 @@ export default function AdminHelpPage() {
   const [showMobileToc, setShowMobileToc] = useState(false);
   const [showScrollTop, setShowScrollTop] = useState(false);
 
-  // Monitor scroll for ScrollToTop button & Active TOC highlight
-  useEffect(() => {
-    const scrollContainer =
-      (document.querySelector('.admin-help-wrapper')?.closest('.overflow-y-auto') as HTMLElement) ||
-      window;
-
-    const handleScroll = () => {
-      const currentScrollY =
-        scrollContainer instanceof HTMLElement ? scrollContainer.scrollTop : window.scrollY;
-      setShowScrollTop(currentScrollY > 400);
-
-      // Find which section is currently in view
-      const headings = document.querySelectorAll('section[id], div[id^="sec-"]');
-      let currentChapter = activeChapterId;
-      let currentSection = activeSectionId;
-
-      headings.forEach((el) => {
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= 140 && rect.bottom >= 140) {
-          if (el.tagName.toLowerCase() === 'section') {
-            currentChapter = el.id;
-          } else if (el.id.startsWith('sec-')) {
-            currentSection = el.id.replace('sec-', '');
-          }
-        }
-      });
-
-      if (currentChapter && currentChapter !== activeChapterId) {
-        setActiveChapterId(currentChapter);
-      }
-      if (currentSection && currentSection !== activeSectionId) {
-        setActiveSectionId(currentSection);
-      }
-    };
-
-    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
-    return () => scrollContainer.removeEventListener('scroll', handleScroll);
-  }, [activeChapterId, activeSectionId]);
-
-  // Handle URL hash navigation on mount after auth guard finishes
-  useEffect(() => {
-    if (isAuthChecking || !userInfo || !canViewHelp(userInfo.role)) return;
-
-    const rawHash = window.location.hash.replace(/^#/, '');
-    if (!rawHash) return;
-
-    const targetId = document.getElementById(rawHash)
-      ? rawHash
-      : document.getElementById(`sec-${rawHash}`)
-      ? `sec-${rawHash}`
-      : null;
-
-    if (targetId) {
-      const baseId = targetId.startsWith('sec-') ? targetId.replace('sec-', '') : targetId;
-      const parentChapter = ADMIN_GUIDE_DATA.find(
-        (ch) => ch.id === baseId || ch.sections.some((s) => s.id === baseId)
-      );
-
-      // Né rule react-hooks/set-state-in-effect & đợi DOM render layout trước khi cuộn
-      const timer = setTimeout(() => {
-        if (parentChapter) {
-          setExpandedChapters((prev) => ({ ...prev, [parentChapter.id]: true }));
-        }
-        const el = document.getElementById(targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [isAuthChecking, userInfo]);
-
   // Handle Search Filtering
   const filteredChapters = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -210,22 +138,20 @@ export default function AdminHelpPage() {
     }));
   };
 
-  // Scroll to target element
+  // Scroll to target element (tự tìm vùng cuộn thật)
   const scrollToId = (id: string, isSection = false) => {
-    if (isSection) {
-      const parentChapter = ADMIN_GUIDE_DATA.find((ch) =>
-        ch.sections.some((sec) => sec.id === id)
-      );
-      if (parentChapter) {
-        setExpandedChapters((prev) => ({ ...prev, [parentChapter.id]: true }));
-      }
-    } else {
-      setExpandedChapters((prev) => ({ ...prev, [id]: true }));
+    const el = document.getElementById(isSection ? `sec-${id}` : id);
+    if (!el) return;
+    let parent = el.parentElement;
+    while (parent) {
+      const oy = getComputedStyle(parent).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && parent.scrollHeight > parent.clientHeight) break;
+      parent = parent.parentElement;
     }
-
-    const targetId = isSection ? `sec-${id}` : id;
-    const el = document.getElementById(targetId);
-    if (el) {
+    if (parent) {
+      const top = el.getBoundingClientRect().top - parent.getBoundingClientRect().top + parent.scrollTop - 96;
+      parent.scrollTo({ top, behavior: 'smooth' });
+    } else {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     setShowMobileToc(false);
@@ -236,15 +162,115 @@ export default function AdminHelpPage() {
   };
 
   const scrollToTop = () => {
-    const scrollContainer =
-      (document.querySelector('.admin-help-wrapper')?.closest('.overflow-y-auto') as HTMLElement) ||
-      null;
-    if (scrollContainer) {
-      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const firstTarget = document.querySelector('section[id], div[id^="sec-"]') as HTMLElement | null;
+    let parent = firstTarget?.parentElement || null;
+    while (parent) {
+      const oy = getComputedStyle(parent).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+        parent.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      parent = parent.parentElement;
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Monitor scroll for ScrollToTop button & Active TOC highlight with IntersectionObserver
+  useEffect(() => {
+    if (isAuthChecking) return;
+
+    // Tìm vùng cuộn thật (cùng logic với scrollToId)
+    const firstTarget = document.querySelector('section[id], div[id^="sec-"]') as HTMLElement | null;
+    let scrollContainer: HTMLElement | null = null;
+    let parent = firstTarget?.parentElement || null;
+    while (parent) {
+      const oy = getComputedStyle(parent).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && parent.scrollHeight > parent.clientHeight) {
+        scrollContainer = parent;
+        break;
+      }
+      parent = parent.parentElement;
+    }
+
+    const handleScroll = () => {
+      const currentScrollY = scrollContainer ? scrollContainer.scrollTop : window.scrollY;
+      setShowScrollTop(currentScrollY > 400);
+    };
+
+    if (scrollContainer) {
+      scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+    } else {
+      window.addEventListener('scroll', handleScroll, { passive: true });
+    }
+
+    const headings = document.querySelectorAll('section[id], div[id^="sec-"]');
+    if (headings.length === 0) {
+      return () => {
+        if (scrollContainer) {
+          scrollContainer.removeEventListener('scroll', handleScroll);
+        } else {
+          window.removeEventListener('scroll', handleScroll);
+        }
+      };
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const el = entry.target as HTMLElement;
+            if (el.tagName.toLowerCase() === 'section') {
+              setActiveChapterId(el.id);
+            } else if (el.id.startsWith('sec-')) {
+              setActiveSectionId(el.id.replace('sec-', ''));
+            }
+          }
+        });
+      },
+      {
+        root: scrollContainer, // Vùng cuộn thật, không dùng viewport mặc định
+        rootMargin: '-96px 0px -70% 0px',
+        threshold: 0,
+      }
+    );
+
+    headings.forEach((heading) => observer.observe(heading));
+
+    return () => {
+      observer.disconnect();
+      if (scrollContainer) {
+        scrollContainer.removeEventListener('scroll', handleScroll);
+      } else {
+        window.removeEventListener('scroll', handleScroll);
+      }
+    };
+  }, [isAuthChecking, filteredChapters]);
+
+  // Handle URL hash navigation on mount after auth guard finishes
+  useEffect(() => {
+    if (isAuthChecking || !userInfo || !canViewHelp(userInfo.role)) return;
+
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (!rawHash) return;
+
+    const baseId = rawHash.startsWith('sec-') ? rawHash.replace('sec-', '') : rawHash;
+    const isSection = rawHash.startsWith('sec-') || Boolean(
+      ADMIN_GUIDE_DATA.some((ch) => ch.sections.some((s) => s.id === baseId))
+    );
+
+    const parentChapter = ADMIN_GUIDE_DATA.find(
+      (ch) => ch.id === baseId || ch.sections.some((s) => s.id === baseId)
+    );
+
+    // Né rule react-hooks/set-state-in-effect & đợi DOM render layout trước khi cuộn
+    const timer = setTimeout(() => {
+      if (parentChapter) {
+        setExpandedChapters((prev) => ({ ...prev, [parentChapter.id]: true }));
+      }
+      scrollToId(baseId, isSection);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [isAuthChecking, userInfo]);
 
   if (isAuthChecking) {
     return (
@@ -520,8 +546,8 @@ export default function AdminHelpPage() {
                           : 'text-[var(--fp-text-secondary)] hover:text-white hover:bg-zinc-800/40'
                       }`}
                       onClick={() => {
-                        toggleChapter(chapter.id);
                         scrollToId(chapter.id);
+                        setExpandedChapters((prev) => ({ ...prev, [chapter.id]: true }));
                       }}
                     >
                       <div className="flex items-center gap-2 truncate">
@@ -608,7 +634,10 @@ export default function AdminHelpPage() {
                     <div key={chapter.id} className="space-y-1">
                       <button
                         type="button"
-                        onClick={() => scrollToId(chapter.id)}
+                        onClick={() => {
+                          scrollToId(chapter.id);
+                          setExpandedChapters((prev) => ({ ...prev, [chapter.id]: true }));
+                        }}
                         className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-xs font-semibold text-white bg-zinc-800/60 text-left"
                       >
                         <IconComp size={15} className="text-[var(--fp-accent)] shrink-0" />
@@ -619,7 +648,10 @@ export default function AdminHelpPage() {
                           <button
                             key={sec.id}
                             type="button"
-                            onClick={() => scrollToId(sec.id, true)}
+                            onClick={() => {
+                              scrollToId(sec.id, true);
+                              setExpandedChapters((prev) => ({ ...prev, [chapter.id]: true }));
+                            }}
                             className="w-full text-left px-2 py-1.5 rounded text-xs text-[var(--fp-text-secondary)] hover:text-white truncate block"
                           >
                             {sec.title}
