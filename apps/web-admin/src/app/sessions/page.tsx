@@ -187,7 +187,7 @@ export default function SessionsPage() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-[var(--fp-bg-main)] text-[var(--fp-text-primary)]">
       {/* Header */}
-      <header className="px-6 py-5 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-wrap items-center justify-between gap-4 shrink-0 shadow-sm">
+      <header className="px-4 sm:px-6 py-4 sm:py-5 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-wrap items-center justify-between gap-4 shrink-0 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shadow-inner">
             <ShieldAlert size={22} />
@@ -221,7 +221,7 @@ export default function SessionsPage() {
       </header>
 
       {/* Stats Counter Bar */}
-      <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-3 gap-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-main)]/60">
+      <div className="px-4 sm:px-6 py-3.5 sm:py-4 grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-main)]/60">
         <div className="p-3.5 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center gap-3 shadow-sm">
           <div className="w-9 h-9 rounded-lg bg-[var(--fp-border)]/40 flex items-center justify-center text-[var(--fp-text-primary)]">
             <Users size={18} />
@@ -256,7 +256,7 @@ export default function SessionsPage() {
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="px-6 py-3 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 sm:px-6 py-3 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-wrap items-center justify-between gap-3">
         {/* Search */}
         <div className="relative flex-1 min-w-[240px] max-w-md">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)]" />
@@ -278,10 +278,10 @@ export default function SessionsPage() {
         </div>
 
         {/* Filter Pills */}
-        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--fp-bg-main)] border border-[var(--fp-border)]">
+        <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--fp-bg-main)] border border-[var(--fp-border)] overflow-x-auto max-w-full">
           <button
             onClick={() => setStatusFilter('ALL')}
-            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
               statusFilter === 'ALL'
                 ? 'bg-[var(--fp-bg-panel)] text-[var(--fp-text-primary)] shadow-sm'
                 : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
@@ -291,7 +291,7 @@ export default function SessionsPage() {
           </button>
           <button
             onClick={() => setStatusFilter('ONLINE')}
-            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
               statusFilter === 'ONLINE'
                 ? 'bg-emerald-500/15 text-emerald-400 shadow-sm border border-emerald-500/30'
                 : 'text-[var(--fp-text-muted)] hover:text-emerald-400'
@@ -301,7 +301,7 @@ export default function SessionsPage() {
           </button>
           <button
             onClick={() => setStatusFilter('ACTIVE_SHIFT')}
-            className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-all ${
               statusFilter === 'ACTIVE_SHIFT'
                 ? 'bg-sky-500/15 text-sky-400 shadow-sm border border-sky-500/30'
                 : 'text-[var(--fp-text-muted)] hover:text-sky-400'
@@ -313,7 +313,7 @@ export default function SessionsPage() {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 overflow-auto p-4 sm:p-6">
         {/* Error Alert */}
         {error && (
           <div className="mb-6 p-4 rounded-xl border border-red-500/30 bg-red-500/10 flex items-start justify-between gap-3 animate-fp-fade-up">
@@ -383,190 +383,366 @@ export default function SessionsPage() {
             )}
           </div>
         ) : (
-          /* Sessions Table */
-          <div className="rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-main)] text-[var(--fp-text-muted)] text-[11px] uppercase tracking-wider font-semibold">
-                    <th className="py-3 px-4">Người dùng</th>
-                    <th className="py-3 px-4">Vai trò / Phòng ban</th>
-                    <th className="py-3 px-4">Kết nối Socket</th>
-                    <th className="py-3 px-4">Ca làm việc</th>
-                    <th className="py-3 px-4">Vị trí gần nhất</th>
-                    <th className="py-3 px-4 text-right">Thao tác IT</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--fp-border)] text-xs">
-                  {filteredSessions.map((item) => {
-                    const isSelf = item.isSelf;
-                    const isTargetIt = item.isTargetIt;
-                    const canRevoke = !isSelf && !isTargetIt;
+          /* Sessions Table / Cards */
+          <div>
+            {/* Desktop / Tablet Table View (>= md) */}
+            <div className="hidden md:block rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-main)] text-[var(--fp-text-muted)] text-[11px] uppercase tracking-wider font-semibold">
+                      <th className="py-3 px-4 whitespace-nowrap">Người dùng</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Vai trò / Phòng ban</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Kết nối Socket</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Ca làm việc</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Vị trí gần nhất</th>
+                      <th className="py-3 px-4 text-right whitespace-nowrap w-[170px] min-w-[170px]">Thao tác IT</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--fp-border)] text-xs">
+                    {filteredSessions.map((item) => {
+                      const isSelf = item.isSelf;
+                      const isTargetIt = item.isTargetIt;
+                      const canRevoke = !isSelf && !isTargetIt;
 
-                    return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-[var(--fp-border)]/20 transition-colors group"
-                      >
-                        {/* User Identity */}
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="relative shrink-0">
-                              {item.avatarUrl ? (
-                                <img
-                                  src={item.avatarUrl}
-                                  alt={item.username}
-                                  className="w-9 h-9 rounded-full object-cover border border-[var(--fp-border)]"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-[var(--fp-border)]/60 flex items-center justify-center font-bold text-xs text-[var(--fp-text-primary)]">
-                                  {(item.fullName || item.username).slice(0, 2).toUpperCase()}
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-[var(--fp-border)]/20 transition-colors group"
+                        >
+                          {/* User Identity */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-3">
+                              <div className="relative shrink-0">
+                                {item.avatarUrl ? (
+                                  <img
+                                    src={item.avatarUrl}
+                                    alt={item.username}
+                                    className="w-9 h-9 rounded-full object-cover border border-[var(--fp-border)]"
+                                  />
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-[var(--fp-border)]/60 flex items-center justify-center font-bold text-xs text-[var(--fp-text-primary)]">
+                                    {(item.fullName || item.username).slice(0, 2).toUpperCase()}
+                                  </div>
+                                )}
+                                {item.isSocketConnected && (
+                                  <span
+                                    className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--fp-bg-panel)]"
+                                    title="Đang kết nối Socket"
+                                  />
+                                )}
+                              </div>
+                              <div>
+                                <div className="font-semibold text-[var(--fp-text-primary)] flex items-center gap-1.5">
+                                  <span>{item.fullName || item.username}</span>
+                                  {isSelf && (
+                                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-sky-500/20 text-sky-400 font-normal">
+                                      Bạn
+                                    </span>
+                                  )}
                                 </div>
-                              )}
-                              {item.isSocketConnected && (
-                                <span
-                                  className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--fp-bg-panel)]"
-                                  title="Đang kết nối Socket"
-                                />
-                              )}
-                            </div>
-                            <div>
-                              <div className="font-semibold text-[var(--fp-text-primary)] flex items-center gap-1.5">
-                                <span>{item.fullName || item.username}</span>
-                                {isSelf && (
-                                  <span className="px-1.5 py-0.2 rounded text-[10px] bg-sky-500/20 text-sky-400 font-normal">
-                                    Bạn
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 mt-0.5">
-                                <span>@{item.username}</span>
-                                {item.employeeCode && (
-                                  <>
-                                    <span>•</span>
-                                    <span>Mã: {item.employeeCode}</span>
-                                  </>
-                                )}
+                                <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 mt-0.5">
+                                  <span>@{item.username}</span>
+                                  {item.employeeCode && (
+                                    <>
+                                      <span>•</span>
+                                      <span>Mã: {item.employeeCode}</span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Role & Department */}
-                        <td className="py-3.5 px-4">
-                          <div className="space-y-1">
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                                item.role === 'IT'
-                                  ? 'bg-red-500/15 text-red-400 border-red-500/30'
-                                  : item.role === 'SUPER_ADMIN'
-                                  ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
-                                  : item.role === 'ADMIN'
-                                  ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                                  : item.role === 'MANAGER'
-                                  ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-                                  : 'bg-[var(--fp-border)]/40 text-[var(--fp-text-muted)] border-transparent'
-                              }`}
-                            >
-                              {item.role}
-                            </span>
-                            <div className="text-[11px] text-[var(--fp-text-muted)]">
-                              {item.department || 'Chưa phân ban'}
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Socket Status */}
-                        <td className="py-3.5 px-4">
-                          {item.isSocketConnected ? (
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                              <span>Trực tuyến {item.socketCount > 1 ? `(${item.socketCount})` : ''}</span>
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/30">
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--fp-text-muted)]/50" />
-                              <span>Ngoại tuyến</span>
-                            </div>
-                          )}
-                        </td>
-
-                        {/* Shift / Attendance */}
-                        <td className="py-3.5 px-4">
-                          {item.activeShift ? (
+                          {/* Role & Department */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
                             <div className="space-y-1">
-                              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-sky-500/15 text-sky-400 border border-sky-500/30">
-                                <Clock size={11} />
-                                <span>Trong ca từ {formatDateTime(item.activeShift.startTime).split(' ')[0]}</span>
-                              </div>
-                              <div className="text-[10px] text-[var(--fp-text-muted)] flex items-center gap-1">
-                                <Radio size={10} className="text-sky-400" />
-                                <span>
-                                  Heartbeat: {formatDateTime(item.activeShift.lastHeartbeatAt)}
-                                </span>
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${
+                                  item.role === 'IT'
+                                    ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                                    : item.role === 'SUPER_ADMIN'
+                                    ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                                    : item.role === 'ADMIN'
+                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                    : item.role === 'MANAGER'
+                                    ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                                    : 'bg-[var(--fp-border)]/40 text-[var(--fp-text-muted)] border-transparent'
+                                }`}
+                              >
+                                {item.role}
+                              </span>
+                              <div className="text-[11px] text-[var(--fp-text-muted)] whitespace-nowrap">
+                                {item.department || 'Chưa phân ban'}
                               </div>
                             </div>
-                          ) : (
-                            <span className="text-[var(--fp-text-muted)] text-xs">-</span>
-                          )}
-                        </td>
+                          </td>
 
-                        {/* Last Location */}
-                        <td className="py-3.5 px-4">
-                          {item.lastLocation ? (
-                            <div className="space-y-0.5">
-                              <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--fp-text-primary)]">
-                                <MapPin size={12} className="text-red-400 shrink-0" />
-                                <span>{item.lastLocation.latitude.toFixed(5)}, {item.lastLocation.longitude.toFixed(5)}</span>
+                          {/* Socket Status */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {item.isSocketConnected ? (
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                                <span>Trực tuyến {item.socketCount > 1 ? `(${item.socketCount})` : ''}</span>
                               </div>
-                              <div className="text-[10px] text-[var(--fp-text-muted)]">
-                                {formatDateTime(item.lastLocation.deviceTime)}
+                            ) : (
+                              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/30 whitespace-nowrap">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--fp-text-muted)]/50" />
+                                <span>Ngoại tuyến</span>
                               </div>
-                            </div>
-                          ) : (
-                            <span className="text-[var(--fp-text-muted)] text-xs">-</span>
-                          )}
-                        </td>
+                            )}
+                          </td>
 
-                        {/* Actions */}
-                        <td className="py-3.5 px-4 text-right">
-                          {canRevoke ? (
-                            <button
-                              onClick={() => {
-                                setRevokeTarget(item);
-                                setRevokeReason('');
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm"
-                              title="Buộc tài khoản này đăng xuất ngay lập tức"
-                            >
-                              <LogOut size={13} />
-                              <span>Buộc đăng xuất</span>
-                            </button>
-                          ) : (
-                            <div
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent"
-                              title={
-                                isSelf
-                                  ? 'Không thể tự buộc đăng xuất chính mình'
-                                  : 'Không được phép tác động tài khoản IT'
-                              }
-                            >
-                              <Shield size={11} />
-                              <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          {/* Shift / Attendance */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {item.activeShift ? (
+                              <div className="space-y-1">
+                                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-sky-500/15 text-sky-400 border border-sky-500/30 whitespace-nowrap">
+                                  <Clock size={11} />
+                                  <span>Trong ca từ {formatDateTime(item.activeShift.startTime).split(' ')[0]}</span>
+                                </div>
+                                <div className="text-[10px] text-[var(--fp-text-muted)] flex items-center gap-1 whitespace-nowrap">
+                                  <Radio size={10} className="text-sky-400" />
+                                  <span>
+                                    Heartbeat: {formatDateTime(item.activeShift.lastHeartbeatAt)}
+                                  </span>
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-[var(--fp-text-muted)] text-xs">-</span>
+                            )}
+                          </td>
+
+                          {/* Last Location */}
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {item.lastLocation ? (
+                              <div className="space-y-0.5">
+                                <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--fp-text-primary)] whitespace-nowrap">
+                                  <MapPin size={12} className="text-red-400 shrink-0" />
+                                  <span>{item.lastLocation.latitude.toFixed(5)}, {item.lastLocation.longitude.toFixed(5)}</span>
+                                </div>
+                                <div className="text-[10px] text-[var(--fp-text-muted)] whitespace-nowrap">
+                                  {formatDateTime(item.lastLocation.deviceTime)}
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-[var(--fp-text-muted)] text-xs">-</span>
+                            )}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap w-[170px] min-w-[170px]">
+                            {canRevoke ? (
+                              <button
+                                onClick={() => {
+                                  setRevokeTarget(item);
+                                  setRevokeReason('');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm whitespace-nowrap"
+                                title="Buộc tài khoản này đăng xuất ngay lập tức"
+                              >
+                                <LogOut size={13} />
+                                <span>Buộc đăng xuất</span>
+                              </button>
+                            ) : (
+                              <div
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent whitespace-nowrap"
+                                title={
+                                  isSelf
+                                    ? 'Không thể tự buộc đăng xuất chính mình'
+                                    : 'Không được phép tác động tài khoản IT'
+                                }
+                              >
+                                <Shield size={11} />
+                                <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Table Footer Summary */}
+              <div className="px-4 py-3 border-t border-[var(--fp-border)] bg-[var(--fp-bg-main)] text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between">
+                <span>Hiển thị {filteredSessions.length} / {sessions.length} tài khoản</span>
+                <span>Cập nhật tự động khi ấn Làm mới</span>
+              </div>
             </div>
 
-            {/* Table Footer Summary */}
-            <div className="px-4 py-3 border-t border-[var(--fp-border)] bg-[var(--fp-bg-main)] text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between">
-              <span>Hiển thị {filteredSessions.length} / {sessions.length} tài khoản</span>
-              <span>Cập nhật tự động khi ấn Làm mới</span>
+            {/* Mobile Cards View (< md) */}
+            <div className="block md:hidden space-y-3">
+              {filteredSessions.map((item) => {
+                const isSelf = item.isSelf;
+                const isTargetIt = item.isTargetIt;
+                const canRevoke = !isSelf && !isTargetIt;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] space-y-3 shadow-sm"
+                  >
+                    {/* Header: User & Socket Badge */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative shrink-0">
+                          {item.avatarUrl ? (
+                            <img
+                              src={item.avatarUrl}
+                              alt={item.username}
+                              className="w-10 h-10 rounded-full object-cover border border-[var(--fp-border)]"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-[var(--fp-border)]/60 flex items-center justify-center font-bold text-xs text-[var(--fp-text-primary)]">
+                              {(item.fullName || item.username).slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          {item.isSocketConnected && (
+                            <span
+                              className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--fp-bg-panel)]"
+                              title="Đang kết nối Socket"
+                            />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-[var(--fp-text-primary)] flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate">{item.fullName || item.username}</span>
+                            {isSelf && (
+                              <span className="px-1.5 py-0.2 rounded text-[10px] bg-sky-500/20 text-sky-400 font-normal shrink-0">
+                                Bạn
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 mt-0.5 truncate">
+                            <span>@{item.username}</span>
+                            {item.employeeCode && (
+                              <>
+                                <span>•</span>
+                                <span>Mã: {item.employeeCode}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Socket Status Badge */}
+                      <div className="shrink-0">
+                        {item.isSocketConnected ? (
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                            <span>Trực tuyến {item.socketCount > 1 ? `(${item.socketCount})` : ''}</span>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/30 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--fp-text-muted)]/50" />
+                            <span>Ngoại tuyến</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Meta Details */}
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-[var(--fp-border)]/50">
+                      <div>
+                        <span className="text-[10px] text-[var(--fp-text-muted)] uppercase tracking-wider block">
+                          Vai trò / Phòng ban
+                        </span>
+                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span
+                            className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold border whitespace-nowrap ${
+                              item.role === 'IT'
+                                ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                                : item.role === 'SUPER_ADMIN'
+                                ? 'bg-purple-500/15 text-purple-400 border-purple-500/30'
+                                : item.role === 'ADMIN'
+                                ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                : item.role === 'MANAGER'
+                                ? 'bg-blue-500/15 text-blue-400 border-blue-500/30'
+                                : 'bg-[var(--fp-border)]/40 text-[var(--fp-text-muted)] border-transparent'
+                            }`}
+                          >
+                            {item.role}
+                          </span>
+                          <span className="text-[11px] text-[var(--fp-text-muted)] truncate">
+                            {item.department || 'Chưa phân ban'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="text-[10px] text-[var(--fp-text-muted)] uppercase tracking-wider block">
+                          Ca làm việc
+                        </span>
+                        {item.activeShift ? (
+                          <div className="mt-0.5">
+                            <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-sky-500/15 text-sky-400 border border-sky-500/30 whitespace-nowrap">
+                              <Clock size={10} />
+                              <span>Trong ca</span>
+                            </div>
+                            <div className="text-[10px] text-[var(--fp-text-muted)] mt-0.5 truncate">
+                              {formatDateTime(item.activeShift.startTime).split(' ')[0]}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[var(--fp-text-muted)] text-[11px] mt-0.5 block">-</span>
+                        )}
+                      </div>
+
+                      <div className="col-span-2">
+                        <span className="text-[10px] text-[var(--fp-text-muted)] uppercase tracking-wider block">
+                          Vị trí gần nhất
+                        </span>
+                        {item.lastLocation ? (
+                          <div className="flex items-center justify-between text-[11px] mt-0.5 text-[var(--fp-text-muted)]">
+                            <span className="flex items-center gap-1 font-medium text-[var(--fp-text-primary)]">
+                              <MapPin size={11} className="text-red-400 shrink-0" />
+                              <span>
+                                {item.lastLocation.latitude.toFixed(4)}, {item.lastLocation.longitude.toFixed(4)}
+                              </span>
+                            </span>
+                            <span className="text-[10px]">
+                              {formatDateTime(item.lastLocation.deviceTime)}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-[var(--fp-text-muted)] text-[11px] mt-0.5 block">-</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="pt-2 border-t border-[var(--fp-border)]/50 flex items-center justify-end">
+                      {canRevoke ? (
+                        <button
+                          onClick={() => {
+                            setRevokeTarget(item);
+                            setRevokeReason('');
+                          }}
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm whitespace-nowrap"
+                          title="Buộc tài khoản này đăng xuất ngay lập tức"
+                        >
+                          <LogOut size={13} />
+                          <span>Buộc đăng xuất</span>
+                        </button>
+                      ) : (
+                        <div
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent whitespace-nowrap"
+                        >
+                          <Shield size={11} />
+                          <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Mobile Summary */}
+              <div className="px-3 py-2 text-center text-[11px] text-[var(--fp-text-muted)]">
+                Hiển thị {filteredSessions.length} / {sessions.length} tài khoản
+              </div>
             </div>
           </div>
         )}
