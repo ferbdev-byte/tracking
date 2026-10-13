@@ -107,8 +107,8 @@ Tác giả: Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-u
   - `041`: Thanh tab di động 5 mục + Bottom Sheet "Thêm" (`LucianBottomTabBar.tsx`)
   - `046`: Command Palette tìm kiếm nhanh & phím tắt Ctrl+K (`LucianCommandPalette.tsx`)
 - **Nhóm 5 - Lịch ca & Thời gian**:
-  - `109`: Lưới chọn giờ rảnh trong tuần (`LucianWeeklyAvailability.tsx`)
-  - `110`: Bộ giải quyết xung đột ca trùng có hộp thoại xác nhận (`LucianScheduleConflictResolver.tsx`)
+  - `109`: Lưới chọn giờ rảnh trong tuần (`LucianWeeklyAvailability.tsx`) — Đã tích hợp Database & API `GET/PUT /api/v1/admin/schedule/availability` (lưu giờ rảnh).
+  - `110`: Bộ giải quyết xung đột ca trùng có hộp thoại xác nhận (`LucianScheduleConflictResolver.tsx`) — Đã tích hợp Database & API `PUT /api/v1/admin/schedule/shifts/:id/reschedule` (dời ca có server-side conflict check, availability check & audit log).
 
 ### 2. Component Mã Tự Viết (Custom-built Components)
 Các component sau đây là **mã tự viết hoàn toàn bởi đội ngũ kỹ sư FieldPulse** để đáp ứng các quy tắc an ninh, kiểm toán và dữ liệu hiện trường đặc thù của hệ thống. Chúng giữ tiền tố cấu trúc để đồng bộ quy ước đặt tên CSS/Design Tokens `--fp-*`:

@@ -243,7 +243,7 @@ export default function AccountManagement() {
       actionName: 'DELETE_ACCOUNT',
       targetIdentifier: `@${username} (ID: ${id})`,
       confirmLabel: 'Xác nhận xóa tài khoản',
-      onConfirm: async (reason: string) => {
+      onConfirm: async () => {
         try {
           const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}`, {
             method: 'DELETE',
@@ -410,10 +410,13 @@ export default function AccountManagement() {
         ) : activeTab === 'SCHEDULE' ? (
           <div className="animate-fp-fade-up flex flex-col lg:flex-row gap-6 items-start">
             <div className="w-full lg:w-1/2">
-              <LucianWeeklyAvailability employeeName="Đội cơ động 1" />
+              <LucianWeeklyAvailability
+                userId={accounts[0]?.id}
+                employeeName={accounts[0]?.fullName || accounts[0]?.username || 'Nhân sự hiện trường'}
+              />
             </div>
             <div className="w-full lg:w-1/2">
-              <LucianScheduleConflictResolver />
+              <LucianScheduleConflictResolver userId={accounts[0]?.id} />
             </div>
           </div>
         ) : (
