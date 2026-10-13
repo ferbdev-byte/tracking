@@ -452,6 +452,66 @@ describe('Schedule Management Controller & Permission Tests', () => {
       );
     });
 
+    it('rescheduleWorkShift across midnight from Sunday to Monday should succeed when both days have matching coverage', async () => {
+      mockReq.params = { id: 'shift-sun-mon' };
+      // 2026-10-18T15:00:00.000Z = 22:00 Chủ nhật GMT+7 (dayOfWeek 7, minute 1320..1440)
+      // 2026-10-18T19:00:00.000Z = 02:00 Thứ hai GMT+7 (dayOfWeek 1, minute 0..120)
+      mockReq.body = {
+        newStartTime: '2026-10-18T15:00:00.000Z',
+        newEndTime: '2026-10-18T19:00:00.000Z',
+      };
+
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-sun-mon',
+        userId: 'emp-weekend',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca đêm cuối tuần',
+        startTime: new Date('2026-10-18T10:00:00.000Z'),
+        endTime: new Date('2026-10-18T14:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      prismaMock.workShift.findMany.mockResolvedValueOnce([]); // no conflict
+      prismaMock.weeklyAvailability.findMany.mockResolvedValueOnce([
+        {
+          id: 'avail-sun-night',
+          userId: 'emp-weekend',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 7, // Chủ nhật
+          startMinute: 1200, // 20:00
+          endMinute: 1440, // 24:00
+        },
+        {
+          id: 'avail-mon-morning',
+          userId: 'emp-weekend',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 1, // Thứ 2
+          startMinute: 0, // 00:00
+          endMinute: 180, // 03:00
+        },
+      ]);
+
+      const updatedShift = {
+        id: 'shift-sun-mon',
+        userId: 'emp-weekend',
+        organizationId: 'org-vietnam-1',
+        startTime: new Date('2026-10-18T15:00:00.000Z'),
+        endTime: new Date('2026-10-18T19:00:00.000Z'),
+        status: 'SCHEDULED',
+      };
+      prismaMock.workShift.update.mockResolvedValueOnce(updatedShift);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Dời ca làm việc thành công',
+          shift: updatedShift,
+          availabilityChecked: true,
+        })
+      );
+    });
+
     it('rescheduleWorkShift across midnight should return 422 if next day morning availability is missing', async () => {
       mockReq.params = { id: 'shift-midnight' };
       // 2026-10-13T16:00:00.000Z = 23:00 Thứ 3 GMT+7
