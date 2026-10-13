@@ -335,33 +335,60 @@ export const rescheduleWorkShift = async (req: AuthorizedRequest, res: Response)
     }
 
     // 2. SERVER KIỂM TRA GIỜ RẢNH (Availability Check)
-    const { dayOfWeek, minuteOfDay: startMinute } = getVietnamDayOfWeekAndMinute(newStart);
-    const { minuteOfDay: endMinute } = getVietnamDayOfWeekAndMinute(newEnd);
+    const { dayOfWeek: startDayOfWeek, minuteOfDay: startMinute } = getVietnamDayOfWeekAndMinute(newStart);
+    const { dayOfWeek: endDayOfWeek, minuteOfDay: endMinute } = getVietnamDayOfWeekAndMinute(newEnd);
+    const isAcrossMidnight = startDayOfWeek !== endDayOfWeek;
 
-    const availabilities = await prisma.weeklyAvailability.findMany({
+    const allUserAvailabilities = await prisma.weeklyAvailability.findMany({
       where: {
         organizationId: authUser.organizationId,
         userId: shift.userId,
-        dayOfWeek,
       },
     });
 
-    // Nếu nhân sự đã đăng ký giờ rảnh cho ngày này thì bắt buộc ca mới phải nằm trong khung giờ rảnh
-    if (availabilities.length > 0) {
-      const isWithinAvailability = availabilities.some(
-        (slot) => startMinute >= slot.startMinute && endMinute <= slot.endMinute
-      );
+    let availabilityChecked = false;
+    let availabilityWarning: string | null = null;
 
-      if (!isWithinAvailability) {
-        return res.status(422).json({
-          error: 'Ca mới nằm ngoài khung giờ sẵn sàng làm việc (Availability) của nhân sự',
-          registeredSlots: availabilities.map((a) => ({
-            startMinute: a.startMinute,
-            endMinute: a.endMinute,
-            startFormatted: `${Math.floor(a.startMinute / 60)}:${String(a.startMinute % 60).padStart(2, '0')}`,
-            endFormatted: `${Math.floor(a.endMinute / 60)}:${String(a.endMinute % 60).padStart(2, '0')}`,
-          })),
-        });
+    if (allUserAvailabilities.length === 0) {
+      // Nhân viên chưa đăng ký giờ rảnh: giữ cho phép dời ca, đánh dấu cờ availabilityChecked = false
+      availabilityChecked = false;
+      availabilityWarning = 'Nhân viên chưa đăng ký giờ rảnh, hệ thống không kiểm tra được';
+    } else {
+      availabilityChecked = true;
+      const startDayAvails = allUserAvailabilities.filter((a) => a.dayOfWeek === startDayOfWeek);
+
+      if (!isAcrossMidnight) {
+        // Ca nằm trọn vẹn trong một ngày
+        const isWithin = startDayAvails.some(
+          (slot) => startMinute >= slot.startMinute && endMinute <= slot.endMinute
+        );
+
+        if (!isWithin) {
+          return res.status(422).json({
+            error: 'Ca mới nằm ngoài khung giờ sẵn sàng làm việc (Availability) của nhân sự',
+            registeredSlots: startDayAvails.map((a) => ({
+              startMinute: a.startMinute,
+              endMinute: a.endMinute,
+              startFormatted: `${Math.floor(a.startMinute / 60)}:${String(a.startMinute % 60).padStart(2, '0')}`,
+              endFormatted: `${Math.floor(a.endMinute / 60)}:${String(a.endMinute % 60).padStart(2, '0')}`,
+            })),
+          });
+        }
+      } else {
+        // Ca qua nửa đêm: ngày 1 phải cover từ startMinute -> 1440, ngày 2 phải cover từ 0 -> endMinute
+        const endDayAvails = allUserAvailabilities.filter((a) => a.dayOfWeek === endDayOfWeek);
+        const day1Covered = startDayAvails.some(
+          (slot) => startMinute >= slot.startMinute && slot.endMinute >= 1440
+        );
+        const day2Covered = endDayAvails.some(
+          (slot) => slot.startMinute <= 0 && endMinute <= slot.endMinute
+        );
+
+        if (!day1Covered || !day2Covered) {
+          return res.status(422).json({
+            error: 'Ca mới qua nửa đêm nằm ngoài khung giờ sẵn sàng làm việc của nhân sự',
+          });
+        }
       }
     }
 
@@ -389,12 +416,16 @@ export const rescheduleWorkShift = async (req: AuthorizedRequest, res: Response)
         newStartTime: newStart,
         newEndTime: newEnd,
         reason: reason || 'Điều phối viên dời ca trên hệ thống',
+        availabilityChecked,
+        warning: availabilityWarning || undefined,
       },
     });
 
     return res.json({
       message: 'Dời ca làm việc thành công',
       shift: updatedShift,
+      availabilityChecked,
+      warning: availabilityWarning || undefined,
     });
   } catch (error) {
     console.error('[schedule] Error rescheduling shift:', error);

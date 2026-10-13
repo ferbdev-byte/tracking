@@ -103,6 +103,20 @@ const MATRIX_DATA: PermissionRow[] = [
       EMPLOYEE: 'NONE',
     },
   },
+  {
+    category: 'Chấm công & Nghỉ phép',
+    name: 'Lịch ca & Giờ rảnh',
+    description: 'Thiết lập giờ sẵn sàng theo tuần và giải quyết xung đột lịch ca',
+    backendGuard: "requirePermission('schedule.manage')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:124-127',
+    roles: {
+      SUPER_ADMIN: 'FULL',
+      ADMIN: 'FULL',
+      MANAGER: 'SCOPED',
+      IT: 'VIEW',
+      EMPLOYEE: 'NONE',
+    },
+  },
 
   // Nhóm Quản trị Tổ chức & Người dùng
   {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { AlertCircle, CheckCircle2, ArrowRight, Undo2, CalendarClock, ShieldAlert, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ArrowRight, Undo2, CalendarClock, ShieldAlert, Loader2, Clock } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import './lucian-110-conflict.css';
@@ -14,7 +14,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
  * Ported to React for FieldPulse.
  * Đã kết nối với Database và Backend API (GET shifts, PUT reschedule).
  * Ràng buộc: Thao tác tự động dời ca phải có hộp xác nhận (Confirm Dialog).
- * Thao tác Hoàn tác cũng gửi request qua API reschedule để ghi nhận nhật ký kiểm toán.
+ * Không sử dụng ca mẫu giả khi DB trống.
+ * Hiển thị cảnh báo nếu nhân viên chưa đăng ký giờ rảnh.
  */
 
 interface WorkShiftItem {
@@ -39,18 +40,21 @@ export function LucianScheduleConflictResolver({
 }) {
   const [fixedShift, setFixedShift] = useState<WorkShiftItem | null>(null);
   const [movingShift, setMovingShift] = useState<WorkShiftItem | null>(null);
+  const [totalShiftsCount, setTotalShiftsCount] = useState<number>(0);
   const [isResolved, setIsResolved] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [availabilityWarning, setAvailabilityWarning] = useState<string | null>(null);
   const [originalTimeBackup, setOriginalTimeBackup] = useState<{ start: string; end: string } | null>(null);
   const { showToast } = useToast();
 
   // Nạp danh sách ca thực tế từ Backend
   const fetchShifts = useCallback(async () => {
     try {
-      // Mặc định lấy ca trong khoảng tuần hiện tại
+      setLoading(true);
+      setError(null);
       const now = new Date();
       const startOfWeek = new Date(now);
       startOfWeek.setDate(now.getDate() - now.getDay() + 1);
@@ -73,8 +77,9 @@ export function LucianScheduleConflictResolver({
 
       const data = await res.json();
       const shifts: WorkShiftItem[] = data.data || [];
+      setTotalShiftsCount(shifts.length);
 
-      // Tìm 2 ca bị xung đột nếu có
+      // Tìm các ca bị xung đột thật trong database
       const conflictShifts = shifts.filter((s) => s.hasConflict);
       if (conflictShifts.length >= 2) {
         setFixedShift(conflictShifts[0]);
@@ -84,38 +89,11 @@ export function LucianScheduleConflictResolver({
           end: conflictShifts[1].endTime,
         });
         setIsResolved(false);
-      } else if (shifts.length >= 2) {
-        // Nếu không có ca xung đột thật, chọn 2 ca mẫu gần nhất
-        setFixedShift(shifts[0]);
-        setMovingShift(shifts[1]);
-        setOriginalTimeBackup({
-          start: shifts[1].startTime,
-          end: shifts[1].endTime,
-        });
-        setIsResolved(!shifts[1].hasConflict);
       } else {
-        // Fallback demo data nếu database chưa có ca
-        const base = new Date();
-        const s1 = new Date(base.setHours(14, 0, 0, 0)).toISOString();
-        const e1 = new Date(base.setHours(15, 0, 0, 0)).toISOString();
-        const s2 = new Date(base.setHours(14, 30, 0, 0)).toISOString();
-        const e2 = new Date(base.setHours(15, 30, 0, 0)).toISOString();
-
-        setFixedShift({
-          id: 'shift-fixed',
-          userId: userId || 'user-1',
-          title: 'Ca kiểm tra trạm BTS',
-          startTime: s1,
-          endTime: e1,
-        });
-        setMovingShift({
-          id: 'shift-moving',
-          userId: userId || 'user-1',
-          title: 'Ca bảo trì cáp quang',
-          startTime: s2,
-          endTime: e2,
-        });
-        setOriginalTimeBackup({ start: s2, end: e2 });
+        // KHÔNG dùng fallback ca giả: khi DB không có ca hoặc không có xung đột
+        setFixedShift(null);
+        setMovingShift(null);
+        setOriginalTimeBackup(null);
         setIsResolved(false);
       }
     } catch (err: unknown) {
@@ -139,13 +117,13 @@ export function LucianScheduleConflictResolver({
     };
   }, [fetchShifts]);
 
-  // Tính thời gian đề xuất dời (15:00 - 16:00)
+  // Tính thời gian đề xuất dời
   const computeSuggestedTimes = () => {
     if (!fixedShift || !movingShift) {
       return {
         newStartIso: new Date().toISOString(),
         newEndIso: new Date().toISOString(),
-        displayStr: '15:00 – 16:00',
+        displayStr: '--:-- – --:--',
       };
     }
 
@@ -168,41 +146,45 @@ export function LucianScheduleConflictResolver({
 
   const handleResolveClick = () => {
     if (isResolved) {
-      // Hoàn tác về ban đầu (gọi API)
       handleUndoReschedule();
     } else {
-      // Yêu cầu xác nhận trước khi dời ca
       setShowConfirmModal(true);
     }
   };
 
   // Xác nhận dời ca qua API
   const handleConfirmMove = async () => {
-    if (!movingShift) return;
+    if (!movingShift || !movingShift.id) return;
     setSubmitting(true);
     setError(null);
+    setAvailabilityWarning(null);
     try {
-      // Nếu là ca thật trong database thì gọi API PUT
-      if (movingShift.id && !movingShift.id.startsWith('shift-')) {
-        const res = await authFetch(`${API_URL}/api/v1/admin/schedule/shifts/${movingShift.id}/reschedule`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            newStartTime: newStartIso,
-            newEndTime: newEndIso,
-            reason: 'Tự động giải quyết xung đột ca làm trùng lấn',
-          }),
-        });
+      const res = await authFetch(`${API_URL}/api/v1/admin/schedule/shifts/${movingShift.id}/reschedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newStartTime: newStartIso,
+          newEndTime: newEndIso,
+          reason: 'Tự động giải quyết xung đột ca làm trùng lấn',
+        }),
+      });
 
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || 'Lỗi khi dời ca');
-        }
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Lỗi khi dời ca');
       }
 
+      const resData = await res.json();
       setIsResolved(true);
       setShowConfirmModal(false);
-      showToast('Đã dời ca làm việc thành công', 'success', 'Thành công');
+
+      if (resData.availabilityChecked === false) {
+        const warn = resData.warning || 'Nhân viên chưa đăng ký giờ rảnh, hệ thống không kiểm tra được';
+        setAvailabilityWarning(warn);
+        showToast(`Đã dời ca làm việc (${warn})`, 'info', 'Cảnh báo giờ rảnh');
+      } else {
+        showToast('Đã dời ca làm việc thành công', 'success', 'Thành công');
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi dời ca';
       setError(msg);
@@ -214,28 +196,27 @@ export function LucianScheduleConflictResolver({
 
   // Hoàn tác ca cũ qua API
   const handleUndoReschedule = async () => {
-    if (!movingShift || !originalTimeBackup) return;
+    if (!movingShift || !originalTimeBackup || !movingShift.id) return;
     setSubmitting(true);
     setError(null);
     try {
-      if (movingShift.id && !movingShift.id.startsWith('shift-')) {
-        const res = await authFetch(`${API_URL}/api/v1/admin/schedule/shifts/${movingShift.id}/reschedule`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            newStartTime: originalTimeBackup.start,
-            newEndTime: originalTimeBackup.end,
-            reason: 'Điều phối viên hoàn tác về lịch ban đầu',
-          }),
-        });
+      const res = await authFetch(`${API_URL}/api/v1/admin/schedule/shifts/${movingShift.id}/reschedule`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          newStartTime: originalTimeBackup.start,
+          newEndTime: originalTimeBackup.end,
+          reason: 'Điều phối viên hoàn tác về lịch ban đầu',
+        }),
+      });
 
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.error || 'Lỗi khi hoàn tác lịch');
-        }
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.error || 'Lỗi khi hoàn tác lịch');
       }
 
       setIsResolved(false);
+      setAvailabilityWarning(null);
       showToast('Đã hoàn tác ca về lịch cũ', 'info', 'Hoàn tác');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Lỗi hoàn tác';
@@ -262,14 +243,18 @@ export function LucianScheduleConflictResolver({
             Xử lý xung đột ca làm việc (Shift Conflict Resolver)
           </h4>
         </div>
-        <span className={`u110c-status-badge ${isResolved ? 'resolved' : 'conflict'}`}>
+        <span className={`u110c-status-badge ${isResolved ? 'resolved' : fixedShift ? 'conflict' : 'resolved'}`}>
           {isResolved ? (
             <>
               <CheckCircle2 size={12} /> Đã giải quyết
             </>
-          ) : (
+          ) : fixedShift ? (
             <>
               <AlertCircle size={12} /> Trùng ca
+            </>
+          ) : (
+            <>
+              <CheckCircle2 size={12} /> Không xung đột
             </>
           )}
         </span>
@@ -286,75 +271,106 @@ export function LucianScheduleConflictResolver({
         </div>
       )}
 
-      {/* Timeline Graphic (110) */}
-      <div className="u110c-timeline-box relative">
-        {loading && (
-          <div className="absolute inset-0 bg-[var(--fp-bg-panel)]/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-xl">
-            <Loader2 size={24} className="animate-spin text-[var(--fp-accent)]" />
+      {availabilityWarning && (
+        <div className="mb-3 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs flex items-center gap-2">
+          <Clock size={14} className="shrink-0" />
+          <span>{availabilityWarning}</span>
+        </div>
+      )}
+
+      {/* Loading State */}
+      {loading ? (
+        <div className="h-40 bg-[var(--fp-bg-card)] rounded-xl flex items-center justify-center">
+          <Loader2 size={24} className="animate-spin text-[var(--fp-accent)]" />
+        </div>
+      ) : totalShiftsCount === 0 ? (
+        /* Empty State: Chưa có ca nào trong khoảng thời gian này */
+        <div className="p-8 text-center flex flex-col items-center justify-center rounded-xl bg-[var(--fp-bg-card)]/50 border border-[var(--fp-border)]">
+          <CalendarClock size={28} className="mb-2 text-[var(--fp-text-muted)] opacity-60" />
+          <p className="text-xs font-bold text-[var(--fp-text-primary)]">
+            Chưa có ca nào trong khoảng thời gian này
+          </p>
+          <p className="text-[11px] mt-1 text-[var(--fp-text-muted)]">
+            Không tìm thấy ca làm việc nào trong tuần của nhân sự được chọn.
+          </p>
+        </div>
+      ) : !fixedShift ? (
+        /* State: Có ca nhưng không có xung đột */
+        <div className="p-6 text-center flex flex-col items-center justify-center rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+          <CheckCircle2 size={26} className="mb-2 text-emerald-400" />
+          <p className="text-xs font-bold text-emerald-400">
+            Lịch làm việc đồng bộ, không có xung đột
+          </p>
+          <p className="text-[11px] mt-1 text-[var(--fp-text-muted)]">
+            Tất cả {totalShiftsCount} ca làm việc trong tuần đều có khung giờ tách biệt rõ ràng.
+          </p>
+        </div>
+      ) : (
+        /* State: Có 2 ca xung đột cần giải quyết */
+        <>
+          <div className="u110c-timeline-box relative">
+            <div className="u110c-ticks">
+              <span>{formatTimeOnly(fixedShift.startTime)}</span>
+              <span>{formatTimeOnly(movingShift?.startTime)}</span>
+              <span>{formatTimeOnly(fixedShift.endTime)}</span>
+              <span>{displayStr.split('–')[1]?.trim() || ''}</span>
+            </div>
+
+            {/* Khối chồng lấn cảnh báo */}
+            {!isResolved && <div className="u110c-overlap" title="Xung đột trùng lấn thời gian" />}
+
+            {/* Ca 1: Cố định */}
+            <div className="u110c-event u110c-fixed">
+              <span className="font-bold truncate">{fixedShift.title}</span>
+              <span className="text-[10px] opacity-80">
+                {formatTimeOnly(fixedShift.startTime)} – {formatTimeOnly(fixedShift.endTime)}
+              </span>
+            </div>
+
+            {/* Ca 2: Di chuyển */}
+            <div className={`u110c-event u110c-move ${isResolved ? 'shifted' : ''}`}>
+              <span className="font-bold truncate">{movingShift?.title}</span>
+              <span className="text-[10px] opacity-80">
+                {isResolved
+                  ? displayStr
+                  : `${formatTimeOnly(movingShift?.startTime)} – ${formatTimeOnly(movingShift?.endTime)}`}
+              </span>
+            </div>
           </div>
-        )}
 
-        <div className="u110c-ticks">
-          <span>14:00</span>
-          <span>14:30</span>
-          <span>15:00</span>
-          <span>15:30</span>
-          <span>16:00</span>
-        </div>
+          {/* Action Button */}
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-xs text-[var(--fp-text-muted)]">
+              {isResolved ? `✓ Đã dời sang ${displayStr} (Đồng bộ DB)` : '⚠ Trùng lấn thời gian'}
+            </span>
 
-        {/* Khối chồng lấn cảnh báo */}
-        {!isResolved && <div className="u110c-overlap" title="Xung đột trùng lấn thời gian" />}
-
-        {/* Ca 1: Cố định */}
-        <div className="u110c-event u110c-fixed">
-          <span className="font-bold truncate">{fixedShift?.title || 'Ca kiểm tra trạm BTS'}</span>
-          <span className="text-[10px] opacity-80">
-            {formatTimeOnly(fixedShift?.startTime)} – {formatTimeOnly(fixedShift?.endTime)}
-          </span>
-        </div>
-
-        {/* Ca 2: Di chuyển */}
-        <div className={`u110c-event u110c-move ${isResolved ? 'shifted' : ''}`}>
-          <span className="font-bold truncate">{movingShift?.title || 'Ca bảo trì cáp quang'}</span>
-          <span className="text-[10px] opacity-80">
-            {isResolved
-              ? displayStr
-              : `${formatTimeOnly(movingShift?.startTime)} – ${formatTimeOnly(movingShift?.endTime)}`}
-          </span>
-        </div>
-      </div>
-
-      {/* Action Button */}
-      <div className="mt-4 flex items-center justify-between">
-        <span className="text-xs text-[var(--fp-text-muted)]">
-          {isResolved ? `✓ Đã dời sang ${displayStr} (Đồng bộ DB)` : '⚠ Trùng lấn thời gian'}
-        </span>
-
-        <button
-          type="button"
-          onClick={handleResolveClick}
-          disabled={loading || submitting}
-          className={`u110c-resolve-btn ${isResolved ? 'undo' : 'resolve'} disabled:opacity-50`}
-          aria-pressed={isResolved}
-        >
-          {submitting ? (
-            <>
-              <Loader2 size={13} className="animate-spin" /> Đang xử lý...
-            </>
-          ) : isResolved ? (
-            <>
-              <Undo2 size={13} /> Hoàn tác lịch cũ
-            </>
-          ) : (
-            <>
-              Dời ca sang {displayStr.split('–')[0]?.trim() || '15:00'} <ArrowRight size={13} />
-            </>
-          )}
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={handleResolveClick}
+              disabled={loading || submitting}
+              className={`u110c-resolve-btn ${isResolved ? 'undo' : 'resolve'} disabled:opacity-50`}
+              aria-pressed={isResolved}
+            >
+              {submitting ? (
+                <>
+                  <Loader2 size={13} className="animate-spin" /> Đang xử lý...
+                </>
+              ) : isResolved ? (
+                <>
+                  <Undo2 size={13} /> Hoàn tác lịch cũ
+                </>
+              ) : (
+                <>
+                  Dời ca sang {displayStr.split('–')[0]?.trim() || 'giờ mới'} <ArrowRight size={13} />
+                </>
+              )}
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Hộp xác nhận dời ca (Bắt buộc theo ràng buộc người dùng) */}
-      {showConfirmModal && (
+      {showConfirmModal && movingShift && (
         <div className="u110c-modal-backdrop" onClick={() => setShowConfirmModal(false)}>
           <div className="u110c-modal-card" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2.5 text-amber-400 mb-2">
@@ -364,7 +380,7 @@ export function LucianScheduleConflictResolver({
               </h5>
             </div>
             <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed mb-4">
-              Bạn có chắc chắn muốn dời ca <strong>&ldquo;{movingShift?.title}&rdquo;</strong> sang khung giờ <strong>{displayStr}</strong>?
+              Bạn có chắc chắn muốn dời ca <strong>&ldquo;{movingShift.title}&rdquo;</strong> sang khung giờ <strong>{displayStr}</strong>?
               <br />
               <span className="text-[11px] text-[var(--fp-text-muted)] block mt-1.5">
                 Máy chủ sẽ tự động kiểm tra xung đột với các ca khác và xác thực khung giờ rảnh đã đăng ký trước khi lưu thay đổi vào cơ sở dữ liệu.
