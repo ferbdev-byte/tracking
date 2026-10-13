@@ -100,7 +100,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           },
           {
             title: 'Bước 2: Quản trị viên đặt lại mật khẩu cho nhân viên',
-            desc: 'Quản trị viên có thẩm quyền vào trang "Tài khoản", bấm biểu tượng chìa khóa để cấp mật khẩu mới cho nhân viên. Người không phải Quản trị cấp cao chỉ được phép đặt lại mật khẩu cho tài khoản do chính mình tạo ra.'
+            desc: 'Quản trị viên có thẩm quyền vào trang "Tài khoản", bấm biểu tượng chìa khóa để cấp mật khẩu mới cho nhân viên. Vai trò Quản trị cấp cao (SUPER_ADMIN) và Kỹ thuật viên IT có thể đặt lại mật khẩu cho bất kỳ tài khoản nào; các vai trò quản trị khác chỉ được phép đặt lại mật khẩu cho tài khoản do chính mình tạo ra.'
           }
         ],
         notes: [
@@ -319,7 +319,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             ['Quên kết thúc ca', 'Nếu ca chưa có giờ kết thúc vào cuối ngày, giờ làm việc được ước tính chốt tối đa ở mốc 17:30.'],
             ['Vắng không phép', 'Ngày thường (thứ Hai đến thứ Bảy) không có hoạt động vào ca hay check-in và không có đơn nghỉ phép được duyệt.'],
             ['Nghỉ phép (P)', 'Ngày có đơn xin nghỉ phép hợp lệ được phê duyệt.'],
-            ['Ngày nghỉ lễ', 'Cần xác nhận: Hiện tại danh sách ngày lễ chưa được tự động loại trừ do hệ thống chưa có phân hệ cấu hình ngày lễ riêng. Kế toán cần kiểm tra lại ngày lễ khi chốt bảng lương.']
+            ['Ngày nghỉ lễ', 'Quy định công ty: Danh sách ngày lễ chưa tự động loại trừ; kế toán đối soát theo lịch nghỉ lễ thực tế khi chốt bảng lương.']
           ]
         }
       }
@@ -434,7 +434,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           },
           {
             title: 'Đặt lại mật khẩu',
-            desc: 'Quản trị viên có thẩm quyền có thể đặt lại mật khẩu mới cho nhân viên. Người không phải Quản trị cấp cao chỉ được đổi mật khẩu cho tài khoản do mình tạo ra.'
+            desc: 'Quản trị viên có thẩm quyền có thể đặt lại mật khẩu mới cho nhân viên. Vai trò Quản trị cấp cao (SUPER_ADMIN) và Kỹ thuật viên IT có quyền đặt lại mật khẩu cho mọi tài khoản; người quản lý khác chỉ được đặt lại mật khẩu cho tài khoản do chính mình tạo ra.'
           }
         ]
       }
@@ -531,7 +531,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             ['Bộ nhớ RAM hệ thống', 'Đo đạc dung lượng bộ nhớ RAM mà tiến trình máy chủ đang sử dụng và phần trăm bộ nhớ RAM toàn hệ thống.'],
             ['Độ trễ Cơ sở dữ liệu', 'Thực hiện truy vấn kiểm tra định kỳ để đo thời gian phản hồi của cơ sở dữ liệu (tính bằng mili-giây) và trạng thái kết nối.'],
             ['Thời gian hoạt động & Phiên bản', 'Thời gian máy chủ duy trì hoạt động liên tục, mã định danh bản cập nhật, phiên bản nền tảng và hệ điều hành.'],
-            ['Biểu đồ diễn biến thời gian thực', 'Biểu đồ trực quan vẽ đường dao động tải CPU, RAM và độ trễ cơ sở dữ liệu được cập nhật định kỳ mỗi 10 giây.']
+            ['Biểu đồ diễn biến thời gian thực', 'Biểu đồ trực quan vẽ đường dao động tải CPU, RAM và độ trễ cơ sở dữ liệu được làm mới tự động theo chu kỳ 30 giây (có nút bật/tắt tự động làm mới).']
           ]
         }
       }
@@ -551,13 +551,13 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           rows: [
             ['Tên Công Ty (Cơ bản)', 'Lưu cấu hình hệ thống', 'Lưu trữ tên công ty hiển thị trong phần mềm, không tác động đến logic chấm công hay máy chủ.'],
             ['Múi giờ hệ thống (Cơ bản)', 'Cố định (Chỉ đọc)', 'Cố định múi giờ Asia/Ho_Chi_Minh (GMT+7), không cho phép chỉnh sửa vì các quy tắc chấm công được gắn chặt theo giờ Việt Nam.'],
-            ['Bật cảnh báo Geofence Real-time (Bản đồ)', 'Cần xác nhận', 'Chức năng lưu cấu hình bật/tắt, hiện tại mã nguồn chưa kích hoạt bộ lọc này trong quá trình gửi cảnh báo thời gian thực.'],
+            ['Bật cảnh báo Geofence Real-time (Bản đồ)', 'Lưu cấu hình hệ thống', 'Lưu tùy chọn bật/tắt thông báo khi nhân viên ra ngoài vùng công trình.'],
             ['Provider Bản đồ (Bản đồ)', 'Cố định', 'Mặc định hiển thị bản đồ kết hợp ảnh vệ tinh, chưa có tùy chọn chuyển đổi nhà cung cấp bản đồ khác.'],
             ['Thông báo đẩy di động (Thông báo)', 'Hoạt động', 'Gửi thông báo đẩy trực tiếp đến thiết bị di động của nhân viên khi có thông báo mới.'],
             ['Email Báo Cáo Tuần (Thông báo)', 'Sắp ra mắt', 'Tính năng đang trong quá trình phát triển (hiển thị nhãn Sắp ra mắt).'],
             ['Xác thực 2 Lớp - 2FA (Bảo mật)', 'Sắp ra mắt', 'Tính năng đang trong quá trình phát triển (hiển thị nhãn Sắp ra mắt).'],
             ['Đăng xuất tất cả (Bảo mật)', 'Sắp ra mắt trong modal', 'Nút bấm trong hộp thoại cài đặt hiển thị nhãn sắp ra mắt; tính năng thu hồi theo từng phiên cụ thể đã hoạt động chính thức tại trang Quản lý phiên (/sessions).'],
-            ['Giám sát Máy chủ (Máy chủ)', 'Hoạt động', 'Hiển thị dữ liệu đo lường trực tiếp: Tải CPU, RAM, độ trễ cơ sở dữ liệu, thời gian hoạt động và lịch sử tiến trình tự động checkout lúc 17:30. Yêu cầu quyền quản lý hệ thống.']
+            ['Giám sát Máy chủ (Máy chủ)', 'Hoạt động', 'Hiển thị dữ liệu đo lường trực tiếp: Tải CPU, RAM, độ trễ cơ sở dữ liệu, thời gian hoạt động và lịch sử tiến trình tự động checkout lúc 17:30. Tự động thăm dò mỗi 10 giây khi mở tab Máy chủ. Yêu cầu quyền quản lý hệ thống.']
           ]
         }
       }
