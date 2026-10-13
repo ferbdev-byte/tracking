@@ -451,6 +451,99 @@ describe('Schedule Management Controller & Permission Tests', () => {
         })
       );
     });
+
+    it('rescheduleWorkShift across midnight should return 422 if next day morning availability is missing', async () => {
+      mockReq.params = { id: 'shift-midnight' };
+      // 2026-10-13T16:00:00.000Z = 23:00 Thứ 3 GMT+7
+      // 2026-10-13T18:00:00.000Z = 01:00 Thứ 4 GMT+7
+      mockReq.body = {
+        newStartTime: '2026-10-13T16:00:00.000Z',
+        newEndTime: '2026-10-13T18:00:00.000Z',
+      };
+
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-midnight',
+        userId: 'emp-night',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca trực đêm',
+        startTime: new Date('2026-10-13T14:00:00.000Z'),
+        endTime: new Date('2026-10-13T16:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      prismaMock.workShift.findMany.mockResolvedValueOnce([]);
+      // Chỉ có giờ rảnh tối thứ 3, KHÔNG có giờ rảnh sáng thứ 4
+      prismaMock.weeklyAvailability.findMany.mockResolvedValueOnce([
+        {
+          id: 'avail-tue-night',
+          userId: 'emp-night',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 2, // Thứ 3
+          startMinute: 1320,
+          endMinute: 1440,
+        },
+      ]);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.status).toHaveBeenCalledWith(422);
+      expect(mockRes.json).toHaveBeenCalledWith({
+        error: 'Ca mới qua nửa đêm nằm ngoài khung giờ sẵn sàng làm việc của nhân sự',
+      });
+    });
+
+    it('rescheduleWorkShift ending exactly at 00:00 (midnight) should succeed even if next day has no availability', async () => {
+      mockReq.params = { id: 'shift-exact-midnight' };
+      // 2026-10-13T13:00:00.000Z = 20:00 Thứ 3 GMT+7 (minute 1200)
+      // 2026-10-13T17:00:00.000Z = 00:00 Thứ 4 GMT+7 (minute 0)
+      mockReq.body = {
+        newStartTime: '2026-10-13T13:00:00.000Z',
+        newEndTime: '2026-10-13T17:00:00.000Z',
+      };
+
+      prismaMock.workShift.findFirst.mockResolvedValueOnce({
+        id: 'shift-exact-midnight',
+        userId: 'emp-exact-midnight',
+        organizationId: 'org-vietnam-1',
+        title: 'Ca tối kết thúc đúng 00:00',
+        startTime: new Date('2026-10-13T10:00:00.000Z'),
+        endTime: new Date('2026-10-13T12:00:00.000Z'),
+        status: 'SCHEDULED',
+      });
+
+      prismaMock.workShift.findMany.mockResolvedValueOnce([]);
+      // Thứ 3 có khung giờ 1200..1440 (20:00..24:00). Thứ 4 KHÔNG có khung giờ rảnh nào
+      prismaMock.weeklyAvailability.findMany.mockResolvedValueOnce([
+        {
+          id: 'avail-tue-evening',
+          userId: 'emp-exact-midnight',
+          organizationId: 'org-vietnam-1',
+          dayOfWeek: 2, // Thứ 3
+          startMinute: 1200,
+          endMinute: 1440,
+        },
+      ]);
+
+      const updatedShift = {
+        id: 'shift-exact-midnight',
+        userId: 'emp-exact-midnight',
+        organizationId: 'org-vietnam-1',
+        startTime: new Date('2026-10-13T13:00:00.000Z'),
+        endTime: new Date('2026-10-13T17:00:00.000Z'),
+        status: 'SCHEDULED',
+      };
+      prismaMock.workShift.update.mockResolvedValueOnce(updatedShift);
+
+      await rescheduleWorkShift(mockReq, mockRes);
+
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Dời ca làm việc thành công',
+          shift: updatedShift,
+          availabilityChecked: true,
+        })
+      );
+    });
   });
 
   describe('5. Input Validation', () => {

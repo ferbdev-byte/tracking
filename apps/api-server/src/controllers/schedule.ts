@@ -380,9 +380,9 @@ export const rescheduleWorkShift = async (req: AuthorizedRequest, res: Response)
         const day1Covered = startDayAvails.some(
           (slot) => startMinute >= slot.startMinute && slot.endMinute >= 1440
         );
-        const day2Covered = endDayAvails.some(
-          (slot) => slot.startMinute <= 0 && endMinute <= slot.endMinute
-        );
+        const day2Covered =
+          endMinute === 0 ||
+          endDayAvails.some((slot) => slot.startMinute <= 0 && endMinute <= slot.endMinute);
 
         if (!day1Covered || !day2Covered) {
           return res.status(422).json({
