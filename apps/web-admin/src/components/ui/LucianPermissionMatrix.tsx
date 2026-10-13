@@ -18,6 +18,8 @@ export interface PermissionRow {
   category: string;
   name: string;
   description: string;
+  backendGuard: string;
+  backendRef: string;
   roles: {
     SUPER_ADMIN: PermissionLevel;
     ADMIN: PermissionLevel;
@@ -33,6 +35,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'Vị trí & GPS Hiện trường',
     name: 'Bản đồ trực tiếp (Live Map)',
     description: 'Theo dõi vị trí GPS thời gian thực của nhân sự',
+    backendGuard: "requirePermission('tracking.live') & ('tracking.view')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:56-59',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -45,6 +49,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'Vị trí & GPS Hiện trường',
     name: 'Lịch sử lộ trình di chuyển',
     description: 'Truy vấn nhật ký tọa độ và đường đi trong ca',
+    backendGuard: "requirePermission('tracking.history')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:57-59',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -57,8 +63,10 @@ const MATRIX_DATA: PermissionRow[] = [
   // Nhóm Chấm công & Phép
   {
     category: 'Chấm công & Nghỉ phép',
-    name: 'Đối soát chấm công & Geofence',
+    name: 'Đối soát chấm công & Báo cáo',
     description: 'Kiểm tra tính hợp lệ của lượt vào/ra ca làm việc',
+    backendGuard: "requirePermission('reports.view')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:60-62',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -71,6 +79,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'Chấm công & Nghỉ phép',
     name: 'Phê duyệt đơn nghỉ phép',
     description: 'Duyệt hoặc từ chối các yêu cầu nghỉ phép của nhân viên',
+    backendGuard: "requirePermission('leave.approve')",
+    backendRef: 'apps/api-server/src/routes/index.ts:87-88',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -83,6 +93,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'Chấm công & Nghỉ phép',
     name: 'Báo cáo & Xuất file thống kê',
     description: 'Xem KPI tỷ lệ đúng giờ và xuất file Excel/CSV',
+    backendGuard: "requirePermission('reports.view')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:55,62',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -97,6 +109,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'Quản trị Tổ chức & Tài khoản',
     name: 'Cơ cấu Phòng ban & Đội nhóm',
     description: 'Tạo, sửa hoặc xóa phòng ban và đội ngũ quản lý',
+    backendGuard: "requirePermission('system.manage')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:77-96',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -107,8 +121,10 @@ const MATRIX_DATA: PermissionRow[] = [
   },
   {
     category: 'Quản trị Tổ chức & Tài khoản',
-    name: 'Quản lý Tài khoản & Phân quyền',
+    name: 'Quản lý Tài khoản & Nhân sự',
     description: 'Khởi tạo tài khoản, đổi mật khẩu, gán vai trò',
+    backendGuard: "requirePermission('users.manage')",
+    backendRef: 'apps/api-server/src/routes/admin.ts:65-71',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'FULL',
@@ -123,6 +139,8 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'An ninh & Vận hành Kỹ thuật',
     name: 'Nhật ký kiểm toán (Audit Log)',
     description: 'Ghi lại mọi tác vụ nhạy cảm và truy vết an ninh',
+    backendGuard: 'Controller 3-tier check (IT > SUPER_ADMIN > ADMIN)',
+    backendRef: 'apps/api-server/src/controllers/audit.ts:212-247',
     roles: {
       SUPER_ADMIN: 'FULL',
       ADMIN: 'VIEW',
@@ -135,8 +153,10 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'An ninh & Vận hành Kỹ thuật',
     name: 'Giám sát Tài nguyên & Sức khỏe Máy chủ',
     description: 'Xem CPU, RAM, Latency và trạng thái Socket/DB',
+    backendGuard: "Role check: authUser.role === 'IT'",
+    backendRef: 'apps/api-server/src/controllers/systemOverview.ts:82-83',
     roles: {
-      SUPER_ADMIN: 'FULL',
+      SUPER_ADMIN: 'NONE',
       ADMIN: 'NONE',
       MANAGER: 'NONE',
       IT: 'FULL',
@@ -147,8 +167,10 @@ const MATRIX_DATA: PermissionRow[] = [
     category: 'An ninh & Vận hành Kỹ thuật',
     name: 'Quản lý Phiên đăng nhập (Session Revoke)',
     description: 'Thu hồi phiên truy cập nghi vấn hoặc bất thường',
+    backendGuard: "Role check: authUser.role === 'IT'",
+    backendRef: 'apps/api-server/src/controllers/sessions.ts:30-32,177-179',
     roles: {
-      SUPER_ADMIN: 'FULL',
+      SUPER_ADMIN: 'NONE',
       ADMIN: 'NONE',
       MANAGER: 'NONE',
       IT: 'FULL',
@@ -279,6 +301,14 @@ export function LucianPermissionMatrix() {
                     <td>
                       <div className="font-semibold text-[var(--fp-text-primary)]">{row.name}</div>
                       <div className="text-[11.5px] text-[var(--fp-text-muted)] mt-0.5">{row.description}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--fp-bg-card)] border border-[var(--fp-border)] text-sky-400">
+                          {row.backendGuard}
+                        </span>
+                        <span className="text-[9.5px] font-mono text-[var(--fp-text-muted)]">
+                          {row.backendRef}
+                        </span>
+                      </div>
                     </td>
                     {ROLES_LIST.map((r) => (
                       <td key={r.key} className="u184-perm-cell">
