@@ -29,12 +29,13 @@ interface LucianFieldProofModalProps {
 }
 
 /**
- * Lucian UX/UI 187 - Field Attendance 3-Factor Proof Modal
+ * [CUSTOM-BUILT COMPONENT / MÃ TỰ VIẾT]
  * Chứng thực điểm danh hiện trường dựa trên 3 yếu tố dữ liệu có thật:
  * 1. Tọa độ Geofence GPS
  * 2. Thời gian thực tế (Timestamp & Đúng giờ/Trễ)
  * 3. Hình ảnh chụp hiện trường
  * Tuyệt đối không giả lập tính năng quét khuôn mặt AI.
+ * Lưu ý: Đây là mã tự phát triển cho FieldPulse, không phải mã gốc từ thư viện Lucian UX/UI.
  */
 export function LucianFieldProofModal({
   isOpen,

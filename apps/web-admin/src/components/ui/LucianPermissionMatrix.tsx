@@ -218,9 +218,10 @@ function renderPill(level: PermissionLevel) {
 }
 
 /**
- * Lucian UX/UI 184 - Role Permission Matrix
- * Bảng ma trận phân quyền minh bạch cho FieldPulse
+ * [CUSTOM-BUILT COMPONENT / MÃ TỰ VIẾT]
+ * Bảng ma trận phân quyền minh bạch cho FieldPulse, đối chiếu trực tiếp với Backend Route Guards và Middleware.
  * Ràng buộc: Chế độ hiển thị tĩnh (Backend-enforced), không có cơ chế sửa UI khi backend chưa hỗ trợ dynamic permissions.
+ * Lưu ý: Đây là mã tự phát triển cho FieldPulse, không phải mã gốc từ thư viện Lucian UX/UI.
  */
 export function LucianPermissionMatrix() {
   const [search, setSearch] = useState('');

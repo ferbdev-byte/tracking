@@ -83,7 +83,35 @@ docker-compose up -d --build
 ```
 *Note: The Mobile App requires `eas build` to generate standalone APK or IPA files.*
 
-## 📜 UI/UX Component Licensing
-The administrative web interface integrates selected UI components and design patterns from [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt/) by Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-uxui-prompt)), released under the **MIT License**.
-All integrated components (040, 041, 046, 070, 071, 074, 079, 085, 092, 095, 098, 099, 109, 110, 163, 184, 187) comply with the MIT License terms.
+## 📜 UI/UX Component Provenance & Licensing
+
+Hệ thống giao diện Web Admin (`apps/web-admin`) kết hợp giữa các component chuyển giao (port) từ thư viện và các component do đội ngũ tự phát triển theo nhu cầu nghiệp vụ của FieldPulse:
+
+### 1. Component Port từ thư viện [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt/) (MIT License)
+Tác giả: Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-uxui-prompt)).
+- **Nhóm 1 - Thông báo**:
+  - `070`: Toast xếp chồng (`LucianStackingToast.tsx`)
+  - `071`: Snackbar hoàn tác có đếm ngược (`LucianUndoSnackbar.tsx`)
+  - `074`: Chuông & Trung tâm thông báo (`LucianNotificationBell.tsx`)
+- **Nhóm 2 - Trạng thái tải & Rỗng**:
+  - `079`: Skeleton quét sáng chống nhảy layout CLS (`LucianBloomSkeleton.tsx`)
+  - `085`: Kéo để làm mới cho thiết bị cảm ứng (`LucianPullToRefresh.tsx`)
+  - `092`: Trạng thái rỗng kèm nút xóa bộ lọc (`LucianEmptySearchState.tsx`)
+- **Nhóm 3 - Biểu đồ & Chỉ số Dashboard**:
+  - `095`: Biểu đồ thanh tương tác (`LucianBarChart.tsx`)
+  - `098`: Số cuộn thời gian thực kèm throttle socket (`LucianRollingNumber.tsx`)
+  - `099`: Vòng tròn hoạt động 3 chỉ số chuyên cần/đúng giờ/ca làm (`LucianActivityRings.tsx`)
+  - `163`: Thước đo Bullet Gauge tỷ lệ đúng giờ trong kỳ (`LucianBulletGauge.tsx`)
+- **Nhóm 4 - Điều hướng hệ thống**:
+  - `040`: Side Rail máy tính thu gọn/mở rộng (`LucianSideRail.tsx`)
+  - `041`: Thanh tab di động 5 mục + Bottom Sheet "Thêm" (`LucianBottomTabBar.tsx`)
+  - `046`: Command Palette tìm kiếm nhanh & phím tắt Ctrl+K (`LucianCommandPalette.tsx`)
+
+### 2. Component Mã Tự Viết (Custom-built Components)
+Các component sau đây là **mã tự viết hoàn toàn bởi đội ngũ kỹ sư FieldPulse** để đáp ứng các quy tắc an ninh, kiểm toán và dữ liệu hiện trường đặc thù của hệ thống. Chúng giữ tiền tố cấu trúc để đồng bộ quy ước đặt tên CSS/Design Tokens `--fp-*`:
+- **109 (Widget sao chép nhanh)**: `LucianCodeCopyWidget.tsx` / `LucianInlineCopyPill` — Widget sao chép mã tài khoản, mã nhân viên với phản hồi trực quan.
+- **110 (Xác nhận an ninh & Thao tác nguy hiểm)**: `LucianAuditConfirmModal.tsx` — Hộp thoại xác nhận có đếm ngược 3 giây cho các hành động xóa/khóa tài khoản, phụ thuộc vào kiểm toán máy chủ backend (`logAuditEvent`).
+- **184 (Ma trận phân quyền RBAC)**: `LucianPermissionMatrix.tsx` — Bảng tra cứu đối chiếu ma trận phân quyền hệ thống khớp trực tiếp với Route Guards và Middleware ở backend (`apps/api-server`).
+- **187 (Xác thực bằng chứng chấm công 3 yếu tố)**: `LucianFieldProofModal.tsx` — Modal kiểm tra ảnh chụp hiện trường kết hợp tọa độ GPS thực địa và thời gian thiết bị chấm công.
+
 

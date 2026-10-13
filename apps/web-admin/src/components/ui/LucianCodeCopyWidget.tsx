@@ -13,8 +13,9 @@ interface LucianCodeCopyWidgetProps {
 }
 
 /**
- * Lucian UX/UI 109 - Code Block & Copy Widget
- * Cho phép sao chép nhanh khối code hoặc đoạn text với phản hồi micro-interaction mượt mà.
+ * [CUSTOM-BUILT COMPONENT / MÃ TỰ VIẾT]
+ * Component sao chép nhanh khối code hoặc đoạn text với phản hồi micro-interaction mượt mà.
+ * Lưu ý: Đây là mã tự phát triển cho FieldPulse, không phải mã gốc từ thư viện Lucian UX/UI.
  */
 export function LucianCodeCopyWidget({
   code,
