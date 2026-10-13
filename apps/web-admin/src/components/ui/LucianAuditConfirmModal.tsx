@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, ShieldAlert, History, Loader2 } from 'lucide-react';
-import { authFetch } from '@/lib/auth';
 import './lucian-110.css';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 interface LucianAuditConfirmModalProps {
   isOpen: boolean;
@@ -30,8 +27,6 @@ export function LucianAuditConfirmModal({
   title,
   description,
   actionType = 'danger',
-  actionName,
-  targetIdentifier,
   confirmLabel = 'Xác nhận thực hiện',
 }: LucianAuditConfirmModalProps) {
   const [reason, setReason] = useState('');
@@ -66,23 +61,7 @@ export function LucianAuditConfirmModal({
     setIsSubmitting(true);
 
     try {
-      // 1. Tự động ghi nhật ký kiểm toán vào hệ thống
-      try {
-        await authFetch(`${API_URL}/api/v1/audit-logs`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: actionName,
-            target: targetIdentifier,
-            reason: reason.trim() || 'Người dùng xác nhận trực tiếp qua giao diện',
-            timestamp: new Date().toISOString(),
-          }),
-        });
-      } catch {
-        // Tiếp tục ngay cả khi log backend không khả dụng để không block người dùng
-      }
-
-      // 2. Thực hiện hành động chính
+      // Thực hiện hành động chính
       await onConfirm(reason.trim());
       onClose();
     } finally {
@@ -119,17 +98,17 @@ export function LucianAuditConfirmModal({
         <div className="u110-body">
           <div className="u110-audit-notice">
             <History size={16} className="shrink-0" />
-            <span>Thao tác này sẽ được lưu vĩnh viễn vào Nhật ký kiểm toán (Audit Log) để đảm bảo an ninh.</span>
+            <span>Thao tác nhạy cảm: Máy chủ hệ thống sẽ tự động ghi nhật ký kiểm toán (Audit Log) phía server cho hành động này.</span>
           </div>
 
           <div className="u110-input-group">
             <label htmlFor="u110-reason" className="u110-label">
-              Lý do thực hiện thao tác <span className="text-[var(--fp-text-muted)] font-normal">(ghi vào nhật ký)</span>
+              Lý do xác nhận <span className="text-[var(--fp-text-muted)] font-normal">(ghi chú xác nhận, không lưu vào DB)</span>
             </label>
             <textarea
               id="u110-reason"
               className="u110-textarea"
-              placeholder="Nhập lý do hoặc mã phiếu xử lý (VD: Điều chuyển công tác, Khóa theo quy định...)"
+              placeholder="Nhập ghi chú xác nhận (VD: Điều chuyển công tác, Xóa tài khoản thử nghiệm...)"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               disabled={isSubmitting}

@@ -245,8 +245,6 @@ export default function AccountManagement() {
         try {
           const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}`, {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ reason }),
           });
           if (res.ok) {
             invalidateOperationalCache(ACCOUNTS_URL);
