@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useCallback } from 'react';
-import { getUserInfo, authFetch } from '../lib/auth';
+import { getUserInfo, authFetch, canViewHelp } from '../lib/auth';
 import { operationalFetch } from '../lib/operationalCache';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
 import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Activity, ShieldAlert } from 'lucide-react';
@@ -22,7 +22,7 @@ const navItems = [
   { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'] },
   { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'] },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
-  { name: 'Hướng dẫn', href: '/help', icon: BookOpen },
+  { name: 'Hướng dẫn', href: '/help', icon: BookOpen, roles: ['SUPER_ADMIN', 'IT'] },
 ];
 
 
@@ -59,6 +59,9 @@ export default function Sidebar() {
   useVisibilityInterval((isPeriodic) => fetchPendingLeaves(isPeriodic ? 10000 : undefined), 60000);
 
   const visibleNavItems = navItems.filter(item => {
+    if (item.href === '/help') {
+      return canViewHelp(userInfo?.role);
+    }
     if (!item.roles) return true;
     if (!userInfo) return false;
     return item.roles.includes(userInfo.role);

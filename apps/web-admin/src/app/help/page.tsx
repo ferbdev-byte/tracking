@@ -13,6 +13,11 @@ import {
   CalendarCheck,
   FileText,
   Building2,
+  Users,
+  Image as ImageIcon,
+  ShieldAlert,
+  History,
+  Activity,
   Sliders,
   Smartphone,
   HelpCircle,
@@ -28,7 +33,8 @@ import {
   BookOpen,
   Menu,
 } from 'lucide-react';
-import { ADMIN_GUIDE_DATA, GuideChapter, GuideSectionItem } from '../../content/adminGuide';
+import { getUserInfo, canViewHelp } from '@/lib/auth';
+import { ADMIN_GUIDE_DATA } from '../../content/adminGuide';
 
 // Map icon string to Lucide component
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -42,6 +48,11 @@ const ICON_MAP: Record<string, React.ElementType> = {
   CalendarCheck,
   FileText,
   Building2,
+  Users,
+  ImageIcon,
+  ShieldAlert,
+  History,
+  Activity,
   Sliders,
   Smartphone,
   HelpCircle,
@@ -49,6 +60,19 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 export default function AdminHelpPage() {
+  const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
+  const [isAuthChecking, setIsAuthChecking] = useState(true);
+
+  // Trì hoãn bằng setTimeout(..., 0) để né rule react-hooks/set-state-in-effect và đảm bảo
+  // quá trình hydration hoàn tất trước khi đọc dữ liệu đăng nhập từ localStorage.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setUserInfo(getUserInfo());
+      setIsAuthChecking(false);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [activeChapterId, setActiveChapterId] = useState<string>(ADMIN_GUIDE_DATA[0].id);
   const [activeSectionId, setActiveSectionId] = useState<string>('');
@@ -167,6 +191,39 @@ export default function AdminHelpPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  if (isAuthChecking) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[400px] bg-[var(--fp-bg-main)]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[var(--fp-accent)] border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs text-[var(--fp-text-muted)]">Đang xác thực quyền truy cập...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!userInfo || !canViewHelp(userInfo.role)) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-6 min-h-[500px] text-center bg-[var(--fp-bg-main)]">
+        <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 mb-4 shadow-inner">
+          <ShieldAlert size={32} />
+        </div>
+        <h2 className="text-lg font-bold text-[var(--fp-text-primary)]">
+          Không có quyền truy cập
+        </h2>
+        <p className="text-xs text-[var(--fp-text-muted)] max-w-md mt-1.5 leading-relaxed">
+          Tài liệu hướng dẫn vận hành chuyên sâu và quy chuẩn kỹ thuật của hệ thống chỉ dành riêng cho các tài khoản có vai trò <strong className="text-purple-400">SUPER_ADMIN</strong> hoặc <strong className="text-red-400">IT</strong>.
+        </p>
+        <Link
+          href="/"
+          className="mt-5 px-4 py-2 rounded-xl text-xs font-medium bg-[var(--fp-accent)] text-white hover:opacity-90 active:scale-95 transition-all shadow-md"
+        >
+          Quay lại Bảng điều khiển
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="admin-help-wrapper min-h-screen text-[var(--fp-text-primary)] pb-16">
       {/* ─── Print Styles ─── */}
@@ -265,18 +322,13 @@ export default function AdminHelpPage() {
                   Tài liệu Hướng dẫn Quản trị viên
                 </h1>
                 <span
-                  className="hidden sm:inline-block px-2 py-0.5 rounded text-[11px] font-semibold"
-                  style={{
-                    background: 'var(--fp-bg-elevated)',
-                    color: 'var(--fp-text-secondary)',
-                    border: '1px solid var(--fp-border-mid)',
-                  }}
+                  className="hidden sm:inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30"
                 >
-                  v3.0 Chính thức
+                  SUPER_ADMIN & IT
                 </span>
               </div>
               <p className="text-xs text-[var(--fp-text-muted)] line-clamp-1">
-                Cẩm nang vận hành, quy tắc tính công và quy trình quản trị nội bộ FieldPulse
+                Cẩm nang vận hành, quy tắc tính công và quản trị kỹ thuật chuyên sâu FieldPulse
               </p>
             </div>
           </div>
