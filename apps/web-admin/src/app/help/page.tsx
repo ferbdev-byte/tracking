@@ -88,8 +88,14 @@ export default function AdminHelpPage() {
 
   // Monitor scroll for ScrollToTop button & Active TOC highlight
   useEffect(() => {
+    const scrollContainer =
+      (document.querySelector('.admin-help-wrapper')?.closest('.overflow-y-auto') as HTMLElement) ||
+      window;
+
     const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 400);
+      const currentScrollY =
+        scrollContainer instanceof HTMLElement ? scrollContainer.scrollTop : window.scrollY;
+      setShowScrollTop(currentScrollY > 400);
 
       // Find which section is currently in view
       const headings = document.querySelectorAll('section[id], div[id^="sec-"]');
@@ -115,9 +121,42 @@ export default function AdminHelpPage() {
       }
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollContainer.removeEventListener('scroll', handleScroll);
   }, [activeChapterId, activeSectionId]);
+
+  // Handle URL hash navigation on mount after auth guard finishes
+  useEffect(() => {
+    if (isAuthChecking || !userInfo || !canViewHelp(userInfo.role)) return;
+
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (!rawHash) return;
+
+    const targetId = document.getElementById(rawHash)
+      ? rawHash
+      : document.getElementById(`sec-${rawHash}`)
+      ? `sec-${rawHash}`
+      : null;
+
+    if (targetId) {
+      const baseId = targetId.startsWith('sec-') ? targetId.replace('sec-', '') : targetId;
+      const parentChapter = ADMIN_GUIDE_DATA.find(
+        (ch) => ch.id === baseId || ch.sections.some((s) => s.id === baseId)
+      );
+
+      // Né rule react-hooks/set-state-in-effect & đợi DOM render layout trước khi cuộn
+      const timer = setTimeout(() => {
+        if (parentChapter) {
+          setExpandedChapters((prev) => ({ ...prev, [parentChapter.id]: true }));
+        }
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isAuthChecking, userInfo]);
 
   // Handle Search Filtering
   const filteredChapters = useMemo(() => {
@@ -173,12 +212,21 @@ export default function AdminHelpPage() {
 
   // Scroll to target element
   const scrollToId = (id: string, isSection = false) => {
+    if (isSection) {
+      const parentChapter = ADMIN_GUIDE_DATA.find((ch) =>
+        ch.sections.some((sec) => sec.id === id)
+      );
+      if (parentChapter) {
+        setExpandedChapters((prev) => ({ ...prev, [parentChapter.id]: true }));
+      }
+    } else {
+      setExpandedChapters((prev) => ({ ...prev, [id]: true }));
+    }
+
     const targetId = isSection ? `sec-${id}` : id;
     const el = document.getElementById(targetId);
     if (el) {
-      const yOffset = -80; // Offset for fixed header
-      const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
-      window.scrollTo({ top: y, behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     setShowMobileToc(false);
   };
@@ -188,7 +236,14 @@ export default function AdminHelpPage() {
   };
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const scrollContainer =
+      (document.querySelector('.admin-help-wrapper')?.closest('.overflow-y-auto') as HTMLElement) ||
+      null;
+    if (scrollContainer) {
+      scrollContainer.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   if (isAuthChecking) {
