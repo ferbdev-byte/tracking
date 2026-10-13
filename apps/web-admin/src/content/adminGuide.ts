@@ -118,12 +118,12 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         title: '3.1. Ý nghĩa 4 ô số liệu & Ngưỡng thời gian kỹ thuật chính xác',
         summary: 'Bốn ô KPI đầu trang hiển thị tình hình làm việc của nhân sự theo thời gian thực (trackingStatusUtils.ts:117-175):',
         tables: {
-          headers: ['Ô số liệu', 'Ý nghĩa nghiệp vụ', 'Ngưỡng thời gian kỹ thuật chính xác trong mã nguồn'],
+          headers: ['Ô số liệu', 'Ý nghĩa nghiệp vụ', 'Ngưỡng thời gian kỹ thuật chính xác trong mã nguồn (trackingStatusUtils.ts:60-175)'],
           rows: [
-            ['Vào ca (CHECKED_IN)', 'Tổng số nhân viên hiện đang có ca làm việc mở hôm nay.', 'Trạng thái ca shift.status === "WORKING" (trackingStatusUtils.ts:64, 190).'],
-            ['Trực tuyến (LIVE)', 'Nhân viên đang trong ca và thiết bị vừa gửi định vị GPS mới nhất.', 'Tọa độ GPS nhận được cách hiện tại <= 300 giây (5 phút), gồm <= 60s [LIVE] và 61s-300s [RECENT] (trackingStatusUtils.ts:117-138).'],
-            ['Trễ tín hiệu (STALE)', 'Nhân viên đang trong ca nhưng tín hiệu GPS bị chậm hoặc tạm thời gián đoạn.', 'GPS nhận cách đây từ 301s đến 900s (5 đến 15 phút), hoặc có nhịp tim (heartbeat) trong 180s gần nhất nhưng chưa có GPS mới (trackingStatusUtils.ts:141-163).'],
-            ['Ngoại tuyến (OFFLINE)', 'Nhân viên chưa vào ca, đã kết thúc ca, hoặc mất tín hiệu hoàn toàn.', 'Chưa bắt đầu ca, đã kết thúc ca, hoặc đang trong ca nhưng mất toàn bộ GPS/heartbeat quá 900 giây (15 phút) (trackingStatusUtils.ts:90-100, 166-174).']
+            ['Vào ca (CHECKED_IN)', 'Tổng số nhân viên hiện đang có ca làm việc mở hôm nay.', 'Trạng thái ca shift.status === "WORKING" (dòng 63-64, 190).'],
+            ['Trực tuyến (LIVE)', 'Nhân viên đang trong ca và thiết bị vừa gửi định vị GPS mới nhất.', 'GPS nhận được cách hiện tại <= 300 giây (5 phút), gồm <= 60s [LIVE - "Trực tuyến"] và 61s-300s [RECENT - "Vừa cập nhật"] (dòng 117-139).'],
+            ['Trễ tín hiệu (STALE)', 'Nhân viên đang trong ca nhưng tín hiệu GPS bị chậm hoặc tạm thời gián đoạn.', 'Đang trong ca (isWorking) và rơi vào 1 trong 3 nhánh STALE (dòng 103-163):\n1. [NOT_TRACKING] Chưa có mốc GPS: secondsSinceGps == null && !gpsTimeMs -> Nhãn "Chưa có tín hiệu GPS" (dòng 103-113).\n2. [GPS_STALE_HEARTBEAT_RECENT] Nhịp tim mạng gần đây: GPS > 300s nhưng heartbeat <= 180s (3 phút) -> Nhãn "Đợi GPS (có tín hiệu)", kích hoạt ngay lập tức mà hoàn toàn không phụ thuộc mốc 900s (dòng 141-151).\n3. [STALE] Trễ tín hiệu thường: Không có heartbeat gần đây và GPS cách hiện tại từ 301s đến 900s (dòng 153-163).'],
+            ['Ngoại tuyến (OFFLINE)', 'Nhân viên chưa vào ca, đã kết thúc ca, hoặc mất tín hiệu hoàn toàn trong ca.', 'Gồm 2 trường hợp cụ thể (dòng 90-100, 166-174):\n1. Ngoài ca (!isWorking): Chưa bắt đầu ca (shiftStatus !== "WORKING" && shiftStatus !== "ENDED" -> Nhãn "Chưa vào ca") hoặc đã kết thúc ca (shiftStatus === "ENDED" -> Nhãn "Đã kết thúc ca") (dòng 90-100).\n2. Trong ca (isWorking): Quá 900 giây (15 phút) không có GPS VÀ không có heartbeat trong 180s -> Nhãn "Mất tín hiệu", category OFFLINE (dòng 166-174).']
           ]
         },
         notes: [
@@ -132,15 +132,15 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
       },
       {
         id: 'ban-do-va-marker',
-        title: '3.2. Bản đồ vệ tinh & 4 màu trạng thái định vị chuẩn (60s/300s/900s)',
-        summary: 'Bản đồ sử dụng lớp ảnh vệ tinh ArcGIS World Imagery kết hợp OpenStreetMap giúp giám sát trực quan nhân sự:',
+        title: '3.2. Bản đồ vệ tinh & 4 màu trạng thái định vị chuẩn (60s/300s/900s & Nhịp tim)',
+        summary: 'Bản đồ sử dụng lớp ảnh vệ tinh ArcGIS World Imagery kết hợp OpenStreetMap giúp giám sát trực quan nhân sự (trackingStatusUtils.ts:60-175):',
         tables: {
           headers: ['Màu sắc điểm', 'Mã màu', 'Trạng thái & Ngưỡng kích hoạt trong trackingStatusUtils.ts'],
           rows: [
             ['Xanh lá (LIVE)', '#22c55e', 'Trực tuyến: Thiết bị gửi tọa độ GPS cách hiện tại <= 60 giây (dòng 117-127).'],
             ['Xanh dương (RECENT)', '#3b82f6', 'Vừa cập nhật: Tọa độ GPS nhận được cách hiện tại từ 61 đến 300 giây (1–5 phút) (dòng 129-139).'],
-            ['Vàng cam (STALE)', '#eab308', 'Trễ tín hiệu: GPS nhận cách từ 301 đến 900 giây (5–15 phút), hoặc có heartbeat trong 180 giây nhưng chưa có GPS (dòng 141-163).'],
-            ['Đỏ (OFFLINE)', '#ef4444', 'Mất tín hiệu / Ngoại tuyến: Quá 900 giây (> 15 phút) không có tín hiệu khi đang trong ca, hoặc nhân viên chưa vào ca / đã kết thúc ca (dòng 96, 166-174).']
+            ['Vàng cam (STALE)', '#eab308', 'Trễ tín hiệu / Đợi GPS (gồm 3 phân nhánh):\n- NOT_TRACKING: Đang trong ca nhưng chưa có mốc GPS nào (dòng 103-113).\n- GPS_STALE_HEARTBEAT_RECENT: GPS > 300s nhưng có nhịp tim heartbeat <= 180s -> "Đợi GPS (có tín hiệu)", không phụ thuộc 900s (dòng 141-151).\n- STALE: Không có heartbeat gần đây và GPS cách từ 301 đến 900 giây (dòng 153-163).'],
+            ['Đỏ (OFFLINE)', '#ef4444', 'Ngoại tuyến / Mất tín hiệu (gồm 2 trường hợp):\n- Ngoài ca: Chưa vào ca ("Chưa vào ca") hoặc ca đã đóng ("Đã kết thúc ca") (dòng 90-100).\n- Trong ca: Mất GPS quá 900s (> 15 phút) VÀ không có heartbeat trong 180s gần nhất -> "Mất tín hiệu" (dòng 166-174).']
           ]
         },
         paragraphs: [
@@ -617,9 +617,9 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           headers: ['Tình huống / Hiện tượng', 'Nguyên nhân thực tế', 'Cách xử lý khuyến nghị'],
           rows: [
             [
-              'Hệ thống phản hồi chậm 30 - 50 giây ở lần truy cập đầu tiên',
-              'Máy chủ đám mây tự động đưa tiến trình vào trạng thái ngủ đông khi không có yêu cầu để tối ưu chi phí (Render spin-up).',
-              'Chờ khoảng 30-50 giây để máy chủ khởi động lại tiến trình. Các thao tác tiếp theo sẽ diễn ra bình thường.'
+              'Hệ thống phản hồi chậm ở lần truy cập đầu tiên sau thời gian dài không sử dụng',
+              'Máy chủ tự động đưa dịch vụ vào trạng thái tạm nghỉ khi không phát sinh lưu lượng nhằm tiết kiệm tài nguyên.',
+              'Chờ máy chủ kích hoạt lại tiến trình xử lý. Các thao tác ngay sau đó sẽ phản hồi nhanh chóng bình thường.'
             ],
             [
               'Nhân viên bị cảnh báo "Mất tín hiệu"',
