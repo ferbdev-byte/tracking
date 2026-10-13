@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
-import Sidebar from './Sidebar';
 
 // Routes that don't need auth or sidebar
 const PUBLIC_ROUTES = ['/login'];
 
 import Header from './Header';
+import { LucianSideRail } from './navigation/LucianSideRail';
+import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
+import { LucianCommandPalette } from './navigation/LucianCommandPalette';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -56,19 +58,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Authenticated: show full admin shell
+  // Authenticated: show full admin shell with Lucian Side Rail & Mobile Tab Bar
   return (
     <div
-      className="flex flex-col-reverse md:flex-row w-full h-full overflow-hidden"
+      className="flex flex-col md:flex-row w-full h-full overflow-hidden"
       style={{ background: 'var(--fp-bg-base)' }}
     >
-      <Sidebar />
+      <LucianSideRail />
       <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)]">
         <Header />
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto pb-16 md:pb-0">
           {children}
         </div>
       </main>
+      <LucianBottomTabBar />
+      <LucianCommandPalette />
     </div>
   );
 }

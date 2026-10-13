@@ -1,0 +1,262 @@
+'use client';
+
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  LayoutDashboard,
+  ClipboardList,
+  Users,
+  Building2,
+  CalendarDays,
+  BarChart2,
+  BookOpen,
+  History,
+  Activity,
+  ShieldAlert,
+  Image as ImageIcon,
+  ChevronLeft,
+  User as UserIcon,
+  LogOut,
+} from 'lucide-react';
+import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
+import { operationalFetch } from '@/lib/operationalCache';
+import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
+import { BRANDING } from '@/config/branding';
+import '../ui/lucian-040.css';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+export interface NavItemConfig {
+  name: string;
+  href: string;
+  icon: React.ElementType;
+  roles?: string[];
+  badgeKey?: string;
+}
+
+export const NAV_ITEMS: NavItemConfig[] = [
+  { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
+  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
+  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
+  { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+  { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'] },
+  { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'] },
+  { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
+  { name: 'Hướng dẫn', href: '/help', icon: BookOpen, roles: ['SUPER_ADMIN', 'IT'] },
+];
+
+const emptySubscribe = () => () => {};
+
+/**
+ * Lucian UX/UI 040 - Desktop Side Rail Navigation
+ * Thanh điều hướng trượt linh hoạt (thu gọn 74px / mở rộng 240px)
+ * Tuân thủ 100% quyền truy cập theo vai trò (Role-based access)
+ */
+export function LucianSideRail() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
+  const [hoveredItem, setHoveredItem] = useState<{ name: string; top: number } | null>(null);
+
+  // Lưu và đọc trạng thái thu gọn an toàn qua useSyncExternalStore (không gây cascading render)
+  const isWide = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener('storage', cb);
+      window.addEventListener('fp-siderail-toggle', cb);
+      return () => {
+        window.removeEventListener('storage', cb);
+        window.removeEventListener('fp-siderail-toggle', cb);
+      };
+    },
+    () => {
+      try {
+        const v = localStorage.getItem('fp_siderail_expanded');
+        return v !== null ? v === 'true' : true;
+      } catch {
+        return true;
+      }
+    },
+    () => true
+  );
+
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const toggleWide = () => {
+    try {
+      localStorage.setItem('fp_siderail_expanded', String(!isWide));
+      window.dispatchEvent(new Event('fp-siderail-toggle'));
+    } catch {
+      // Ignore localStorage errors
+    }
+  };
+
+  const userInfo = isHydrated ? getUserInfo() : null;
+
+  // Lắng nghe cập nhật số đơn xin phép chờ duyệt bất đồng bộ
+  useEffect(() => {
+    let active = true;
+
+    const loadLeaves = (maxAge?: number) => {
+      void operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAge)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data) return;
+          const list: Array<{ status?: string }> = Array.isArray(data) ? data : data.data || [];
+          const count = list.filter((l) => l.status === 'PENDING').length;
+          setPendingLeaveCount(count);
+        })
+        .catch(() => {});
+    };
+
+    loadLeaves(10000);
+
+    const handleLeavesUpdated = () => loadLeaves(0);
+    window.addEventListener('leaves-updated', handleLeavesUpdated);
+
+    return () => {
+      active = false;
+      window.removeEventListener('leaves-updated', handleLeavesUpdated);
+    };
+  }, []);
+
+  useVisibilityInterval((isPeriodic) => {
+    void operationalFetch(`${API_URL}/api/v1/leaves`, undefined, isPeriodic ? 10000 : undefined)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const list: Array<{ status?: string }> = Array.isArray(data) ? data : data.data || [];
+        setPendingLeaveCount(list.filter((l) => l.status === 'PENDING').length);
+      })
+      .catch(() => {});
+  }, 60000);
+
+  // Lọc mục menu theo vai trò tài khoản (Role-based access)
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.href === '/help') {
+      return canViewHelp(userInfo?.role);
+    }
+    if (!item.roles) return true;
+    if (!userInfo) return false;
+    return item.roles.includes(userInfo.role);
+  });
+
+  const handleMouseEnter = (e: React.MouseEvent<HTMLAnchorElement>, name: string) => {
+    if (!isWide) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      setHoveredItem({ name, top: rect.top + rect.height / 2 });
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setHoveredItem(null);
+  };
+
+  const handleLogout = () => {
+    removeToken();
+    router.push('/login');
+  };
+
+  return (
+    <aside
+      className={`hidden md:flex u040-rail-container ${isWide ? 'expanded' : 'collapsed'}`}
+      aria-label="Điều hướng chính Side Rail"
+    >
+      {/* Header & Logo */}
+      <div className="u040-head">
+        <Link href="/" className="u040-brand" title={BRANDING.name}>
+          <div className="u040-logo-box">
+            <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="u040-logo-img" />
+          </div>
+          <span className="u040-brand-title">{BRANDING.name}</span>
+        </Link>
+
+        {/* Nút Toggle Thu gọn / Mở rộng */}
+        <button
+          type="button"
+          onClick={toggleWide}
+          className="u040-toggle-btn"
+          aria-expanded={isWide}
+          aria-label={isWide ? 'Thu gọn menu' : 'Mở rộng menu'}
+          title={isWide ? 'Thu gọn menu' : 'Mở rộng menu'}
+        >
+          <ChevronLeft size={16} />
+        </button>
+      </div>
+
+      {/* Navigation List */}
+      <nav className="u040-nav-list" role="navigation">
+        {visibleNavItems.map((item) => {
+          const IconComponent = item.icon;
+          const isActive = pathname === item.href;
+          const showBadge = item.badgeKey === 'leaves' && pendingLeaveCount > 0;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`u040-nav-item ${isActive ? 'active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
+              onMouseEnter={(e) => handleMouseEnter(e, item.name)}
+              onMouseLeave={handleMouseLeave}
+            >
+              <span className="u040-nav-icon">
+                <IconComponent size={20} strokeWidth={isActive ? 2.2 : 1.8} />
+              </span>
+              <span className="u040-nav-label">{item.name}</span>
+
+              {showBadge && (
+                <span
+                  className="u040-badge"
+                  aria-label={`${pendingLeaveCount} đơn nghỉ phép chờ duyệt`}
+                >
+                  {pendingLeaveCount > 99 ? '99+' : pendingLeaveCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Floating Tooltip khi thu gọn */}
+      {!isWide && hoveredItem && (
+        <div
+          className="u040-tooltip"
+          style={{ top: `${hoveredItem.top}px`, transform: 'translateY(-50%)' }}
+          role="tooltip"
+        >
+          {hoveredItem.name}
+        </div>
+      )}
+
+      {/* Footer Profile & Logout */}
+      <div className="u040-footer">
+        <div className="u040-avatar" title={userInfo?.username || 'Admin'}>
+          <UserIcon size={18} />
+        </div>
+        <div className="u040-user-info">
+          <div className="u040-user-name">{userInfo?.username || 'Admin'}</div>
+          <div className="u040-user-role">{userInfo?.role || 'ADMIN'}</div>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-auto shrink-0"
+          title="Đăng xuất"
+          aria-label="Đăng xuất"
+        >
+          <LogOut size={16} />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+export default LucianSideRail;

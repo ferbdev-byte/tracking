@@ -1,0 +1,267 @@
+/* Lucian UX/UI Prompt #040 · MIT License (c) 2026 Seokwoooo · FieldPulse Side Rail */
+
+.u040-rail-container {
+  --rw-collapsed: 74px;
+  --rw-expanded: 240px;
+  position: relative;
+  height: 100%;
+  flex-shrink: 0;
+  z-index: 3000;
+  background: var(--fp-sidebar-bg);
+  border-right: 1px solid var(--fp-border);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
+  transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.u040-rail-container.collapsed {
+  width: var(--rw-collapsed);
+}
+
+.u040-rail-container.expanded {
+  width: var(--rw-expanded);
+}
+
+/* Header & Logo */
+.u040-head {
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--fp-border);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.u040-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.u040-logo-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.u040-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.u040-brand-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+.u040-rail-container.collapsed .u040-brand-title {
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+}
+
+/* Toggle button */
+.u040-toggle-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--fp-bg-elevated);
+  border: 1px solid var(--fp-border);
+  color: var(--fp-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+}
+
+.u040-toggle-btn:hover {
+  color: var(--fp-text-primary);
+  background: var(--fp-bg-hover);
+  border-color: var(--fp-border-strong);
+}
+
+.u040-toggle-btn svg {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.u040-rail-container.collapsed .u040-toggle-btn svg {
+  transform: rotate(180deg);
+}
+
+/* Navigation List */
+.u040-nav-list {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+}
+
+/* Nav Item link */
+.u040-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--fp-text-muted);
+  text-decoration: none;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.u040-nav-item:hover {
+  color: var(--fp-text-primary);
+  background: var(--fp-bg-hover);
+}
+
+.u040-nav-item.active {
+  color: #ffffff;
+  background: var(--fp-accent);
+  box-shadow: 0 2px 8px var(--fp-accent-glow);
+  font-weight: 700;
+}
+
+.u040-nav-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u040-nav-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+.u040-rail-container.collapsed .u040-nav-label {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Badge số đếm (đơn nghỉ phép) */
+.u040-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 2px var(--fp-sidebar-bg);
+}
+
+.u040-rail-container.collapsed .u040-badge {
+  position: absolute;
+  top: 6px;
+  left: 28px;
+  margin-left: 0;
+}
+
+/* User profile footer */
+.u040-footer {
+  padding: 12px 10px;
+  border-top: 1px solid var(--fp-border);
+  background: var(--fp-bg-base);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.u040-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fp-bg-elevated);
+  border: 1px solid var(--fp-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--fp-accent);
+}
+
+.u040-user-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.u040-user-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fp-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.u040-user-role {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--fp-text-muted);
+}
+
+.u040-rail-container.collapsed .u040-user-info {
+  display: none;
+}
+
+/* Tooltip floating when collapsed */
+.u040-tooltip {
+  position: fixed;
+  left: 82px;
+  background: var(--fp-bg-elevated);
+  color: var(--fp-text-primary);
+  border: 1px solid var(--fp-border);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--fp-shadow-lg);
+  pointer-events: none;
+  z-index: 5000;
+  white-space: nowrap;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .u040-rail-container,
+  .u040-toggle-btn svg,
+  .u040-nav-item {
+    transition: none !important;
+  }
+}

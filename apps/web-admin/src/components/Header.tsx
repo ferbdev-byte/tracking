@@ -50,15 +50,30 @@ export default function Header() {
 
       {/* Right / Actions */}
       <div className="flex items-center gap-4">
-        {/* Search */}
-        <div className="hidden md:flex relative group">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] group-focus-within:text-[var(--fp-accent)] transition-colors" />
-          <input
-            type="text"
-            placeholder="Tìm kiếm..."
-            className="h-9 w-64 bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-full pl-9 pr-4 text-sm text-[var(--fp-text-primary)] placeholder-[var(--fp-text-muted)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all"
-          />
-        </div>
+        {/* Search / Command Palette Trigger (Desktop) */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
+          className="hidden md:flex items-center gap-2 h-9 w-60 bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] hover:border-[var(--fp-border-strong)] rounded-full px-3 text-sm text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-all cursor-pointer group"
+          title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"
+        >
+          <Search size={15} className="text-[var(--fp-text-muted)] group-hover:text-[var(--fp-accent)] transition-colors shrink-0" />
+          <span className="flex-1 text-left text-xs truncate">Tìm kiếm nhanh...</span>
+          <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--fp-text-muted)] bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded shadow-sm">
+            Ctrl K
+          </kbd>
+        </button>
+
+        {/* Search Trigger (Mobile) */}
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
+          className="md:hidden p-2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-all"
+          title="Tìm kiếm & Điều hướng (Ctrl+K)"
+          aria-label="Mở tìm kiếm nhanh"
+        >
+          <Search size={18} />
+        </button>
 
         {/* System Heartbeat (Live Status) */}
         <div
