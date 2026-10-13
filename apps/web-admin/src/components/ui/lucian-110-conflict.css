@@ -1,0 +1,173 @@
+/* Lucian UX/UI Prompt #110 · Schedule conflict fixer CSS */
+.u110c-container {
+  width: 100%;
+  max-width: 520px;
+  background: var(--fp-bg-panel);
+  border: 1px solid var(--fp-border);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--fp-shadow-sm);
+  position: relative;
+}
+
+.u110c-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.u110c-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 9999px;
+}
+
+.u110c-status-badge.conflict {
+  background: rgba(244, 63, 94, 0.12);
+  color: #fb7185;
+  border: 1px solid rgba(251, 113, 133, 0.3);
+}
+
+.u110c-status-badge.resolved {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+}
+
+.u110c-timeline-box {
+  position: relative;
+  height: 150px;
+  background: var(--fp-bg-card);
+  border: 1px solid var(--fp-border);
+  border-radius: 12px;
+  padding: 12px;
+  overflow: hidden;
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(25% - 1px),
+    rgba(255, 255, 255, 0.05) calc(25% - 1px) 25%
+  );
+}
+
+.u110c-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--fp-text-muted);
+  font-family: monospace;
+}
+
+.u110c-overlap {
+  position: absolute;
+  left: 25%;
+  width: 25%;
+  top: 36px;
+  height: 95px;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(244, 63, 94, 0.15) 0 6px,
+    rgba(244, 63, 94, 0.3) 6px 8px
+  );
+  border: 1px dashed rgba(244, 63, 94, 0.5);
+  border-radius: 6px;
+  pointer-events: none;
+  animation: pulse 2s infinite;
+}
+
+.u110c-event {
+  position: absolute;
+  height: 42px;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--fp-shadow-sm);
+}
+
+.u110c-fixed {
+  top: 42px;
+  left: 10px;
+  width: 48%;
+  background: rgba(14, 165, 233, 0.15);
+  border-left: 3px solid var(--fp-accent);
+  color: var(--fp-text-primary);
+}
+
+.u110c-move {
+  top: 92px;
+  left: 25%;
+  width: 48%;
+  background: #ad7654;
+  color: #ffffff;
+  border-left: 3px solid #f97316;
+}
+
+.u110c-move.shifted {
+  left: 50%;
+  background: #10b981;
+  border-left-color: #059669;
+}
+
+.u110c-resolve-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.u110c-resolve-btn.resolve {
+  background: var(--fp-accent);
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 2px 6px rgba(14, 165, 233, 0.3);
+}
+
+.u110c-resolve-btn.resolve:hover {
+  background: var(--fp-accent-hover);
+}
+
+.u110c-resolve-btn.undo {
+  background: var(--fp-bg-card);
+  border: 1px solid var(--fp-border);
+  color: var(--fp-text-muted);
+}
+
+.u110c-resolve-btn.undo:hover {
+  color: var(--fp-text-primary);
+  border-color: var(--fp-accent);
+}
+
+.u110c-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99999;
+}
+
+.u110c-modal-card {
+  width: 90%;
+  max-width: 420px;
+  background: var(--fp-bg-panel);
+  border: 1px solid var(--fp-border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--fp-shadow-lg);
+  animation: fp-scale-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}

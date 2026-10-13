@@ -106,11 +106,14 @@ Tác giả: Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-u
   - `040`: Side Rail máy tính thu gọn/mở rộng (`LucianSideRail.tsx`)
   - `041`: Thanh tab di động 5 mục + Bottom Sheet "Thêm" (`LucianBottomTabBar.tsx`)
   - `046`: Command Palette tìm kiếm nhanh & phím tắt Ctrl+K (`LucianCommandPalette.tsx`)
+- **Nhóm 5 - Lịch ca & Thời gian**:
+  - `109`: Lưới chọn giờ rảnh trong tuần (`LucianWeeklyAvailability.tsx`)
+  - `110`: Bộ giải quyết xung đột ca trùng có hộp thoại xác nhận (`LucianScheduleConflictResolver.tsx`)
 
 ### 2. Component Mã Tự Viết (Custom-built Components)
 Các component sau đây là **mã tự viết hoàn toàn bởi đội ngũ kỹ sư FieldPulse** để đáp ứng các quy tắc an ninh, kiểm toán và dữ liệu hiện trường đặc thù của hệ thống. Chúng giữ tiền tố cấu trúc để đồng bộ quy ước đặt tên CSS/Design Tokens `--fp-*`:
-- **109 (Widget sao chép nhanh)**: `LucianCodeCopyWidget.tsx` / `LucianInlineCopyPill` — Widget sao chép mã tài khoản, mã nhân viên với phản hồi trực quan.
-- **110 (Xác nhận an ninh & Thao tác nguy hiểm)**: `LucianAuditConfirmModal.tsx` — Hộp thoại xác nhận có đếm ngược 3 giây cho các hành động xóa/khóa tài khoản, phụ thuộc vào kiểm toán máy chủ backend (`logAuditEvent`).
+- **Widget sao chép nhanh (Code / Token Copy)**: `LucianCodeCopyWidget.tsx` / `LucianInlineCopyPill` — Widget sao chép mã tài khoản, mã nhân viên với phản hồi trực quan.
+- **Hộp thoại xác nhận an ninh (Audit-safe Confirmation)**: `LucianAuditConfirmModal.tsx` — Hộp thoại xác nhận có đếm ngược 3 giây cho các hành động xóa/khóa tài khoản, phụ thuộc vào kiểm toán máy chủ backend (`logAuditEvent`).
 - **184 (Ma trận phân quyền RBAC)**: `LucianPermissionMatrix.tsx` — Bảng tra cứu đối chiếu ma trận phân quyền hệ thống khớp trực tiếp với Route Guards và Middleware ở backend (`apps/api-server`).
 - **187 (Xác thực bằng chứng chấm công 3 yếu tố)**: `LucianFieldProofModal.tsx` — Modal kiểm tra ảnh chụp hiện trường kết hợp tọa độ GPS thực địa và thời gian thiết bị chấm công.
 

@@ -1,0 +1,90 @@
+/* Lucian UX/UI Prompt #109 · Weekly availability painter CSS */
+.u109-container {
+  width: 100%;
+  max-width: 520px;
+  background: var(--fp-bg-panel);
+  border: 1px solid var(--fp-border);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--fp-shadow-sm);
+  user-select: none;
+}
+
+.u109-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.u109-badge-hours {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(14, 165, 233, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.u109-grid-wrapper {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.u109-grid {
+  display: grid;
+  grid-template-columns: 44px repeat(5, 1fr);
+  gap: 5px;
+  min-width: 320px;
+  touch-action: none;
+}
+
+.u109-cell-header {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fp-text-muted);
+  text-transform: uppercase;
+  padding-bottom: 4px;
+}
+
+.u109-cell-time {
+  font-size: 11px;
+  color: var(--fp-text-muted);
+  font-family: monospace;
+  display: flex;
+  align-items: center;
+}
+
+.u109-slot {
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--fp-border);
+  border-radius: 6px;
+  background: var(--fp-bg-card);
+  color: #38bdf8;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.u109-slot:hover {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.u109-slot.selected {
+  background: var(--fp-accent);
+  border-color: var(--fp-accent);
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(14, 165, 233, 0.3);
+}
+
+.u109-slot:disabled {
+  cursor: default;
+  opacity: 0.7;
+}

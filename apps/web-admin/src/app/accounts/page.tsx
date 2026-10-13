@@ -9,7 +9,9 @@ import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 import LucianPermissionMatrix from '../../components/ui/LucianPermissionMatrix';
 import { LucianInlineCopyPill } from '../../components/ui/LucianCodeCopyWidget';
-import LucianAuditConfirmModal from '../../components/ui/LucianAuditConfirmModal';
+import { LucianWeeklyAvailability } from '../../components/ui/LucianWeeklyAvailability';
+import { LucianScheduleConflictResolver } from '../../components/ui/LucianScheduleConflictResolver';
+import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -46,7 +48,7 @@ export default function AccountManagement() {
   const [filterDept, setFilterDept] = useState('ALL');
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const { showToast } = useToast();
-  const [activeTab, setActiveTab] = useState<'ACCOUNTS' | 'PERMISSIONS'>('ACCOUNTS');
+  const [activeTab, setActiveTab] = useState<'ACCOUNTS' | 'PERMISSIONS' | 'SCHEDULE'>('ACCOUNTS');
   const [auditModalConfig, setAuditModalConfig] = useState<{
     isOpen: boolean;
     title: string;
@@ -348,8 +350,8 @@ export default function AccountManagement() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền 184 */}
-          <div className="flex items-center p-1 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl">
+          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền 184 vs Lịch ca 109 & 110 */}
+          <div className="flex items-center p-1 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl flex-wrap gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('ACCOUNTS')}
@@ -372,6 +374,17 @@ export default function AccountManagement() {
             >
               Ma trận quyền (184)
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('SCHEDULE')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'SCHEDULE'
+                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+              }`}
+            >
+              Lịch ca &amp; Giờ rảnh (109 &amp; 110)
+            </button>
           </div>
 
           {activeTab === 'ACCOUNTS' && (
@@ -393,6 +406,15 @@ export default function AccountManagement() {
         {activeTab === 'PERMISSIONS' ? (
           <div className="animate-fp-fade-up">
             <LucianPermissionMatrix />
+          </div>
+        ) : activeTab === 'SCHEDULE' ? (
+          <div className="animate-fp-fade-up flex flex-col lg:flex-row gap-6 items-start">
+            <div className="w-full lg:w-1/2">
+              <LucianWeeklyAvailability employeeName="Đội cơ động 1" />
+            </div>
+            <div className="w-full lg:w-1/2">
+              <LucianScheduleConflictResolver />
+            </div>
           </div>
         ) : (
           <>
