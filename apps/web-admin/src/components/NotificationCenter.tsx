@@ -16,7 +16,6 @@ import {
   Shield,
   RefreshCw,
   ExternalLink,
-  Info,
   CheckCircle2,
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
@@ -29,6 +28,7 @@ import {
   isAdminRole,
   getUnifiedEmployeeStatus,
 } from '@/lib/trackingStatusUtils';
+import { EmployeeDetail } from '@/hooks/useRealtimeTracking';
 import { SYSTEM_CHANGELOG, ChangelogItem } from '@/content/changelog';
 import './ui/lucian-074.css';
 
@@ -164,9 +164,31 @@ export default function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'notifications' | 'changelog'>('notifications');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
-  const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
+  const [userInfo] = useState<{ username: string; role: string } | null>(() => {
+    if (typeof window !== 'undefined') {
+      return getUserInfo();
+    }
+    return null;
+  });
+  const [readIds, setReadIds] = useState<Set<string>>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const info = getUserInfo();
+        const username = info?.username || 'admin';
+        const stored = localStorage.getItem(`fp_read_notifications_${username}`);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            return new Set(parsed);
+          }
+        }
+      } catch (err) {
+        console.warn('[NotificationCenter] Không thể đọc localStorage:', err);
+      }
+    }
+    return new Set();
+  });
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isFetchingRef = useRef(false);
@@ -177,25 +199,6 @@ export default function NotificationCenter() {
     const username = userInfo?.username || 'admin';
     return `fp_read_notifications_${username}`;
   }, [userInfo]);
-
-  // 1. Tải danh sách ID đã đọc từ localStorage
-  useEffect(() => {
-    const info = getUserInfo();
-    setUserInfo(info);
-
-    try {
-      const username = info?.username || 'admin';
-      const stored = localStorage.getItem(`fp_read_notifications_${username}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          setReadIds(new Set(parsed));
-        }
-      }
-    } catch (err) {
-      console.warn('[NotificationCenter] Không thể đọc localStorage:', err);
-    }
-  }, []);
 
   // Đóng khi click ngoài dropdown
   useEffect(() => {
@@ -239,7 +242,20 @@ export default function NotificationCenter() {
       // A. Đơn xin nghỉ phép mới (chỉ hiện cho Admin/Quản lý)
       if (leavesRes && leavesRes.ok) {
         const leavesData = await leavesRes.json();
-        const leaveList: any[] = Array.isArray(leavesData) ? leavesData : leavesData.data || [];
+        const leaveList: Array<{
+          id: string;
+          status?: string;
+          startDate?: string;
+          endDate?: string;
+          reason?: string;
+          type?: string;
+          createdAt?: string;
+          userId?: string;
+          user?: {
+            fullName?: string;
+            username?: string;
+          };
+        }> = Array.isArray(leavesData) ? leavesData : leavesData.data || [];
         for (const l of leaveList) {
           if (l.status === 'PENDING') {
             const empName = l.user?.fullName || l.user?.username || 'Nhân viên';
@@ -268,7 +284,17 @@ export default function NotificationCenter() {
       // B. Báo cáo ngày mới nộp
       if (reportsRes && reportsRes.ok) {
         const reportsData = await reportsRes.json();
-        const reportList: any[] = Array.isArray(reportsData) ? reportsData : reportsData.data || [];
+        const reportList: Array<{
+          id?: string;
+          content?: string;
+          updatedAt?: string;
+          createdAt?: string;
+          userId?: string;
+          user?: {
+            fullName?: string;
+            username?: string;
+          };
+        }> = Array.isArray(reportsData) ? reportsData : reportsData.data || [];
         for (const r of reportList) {
           const empName = r.user?.fullName || r.user?.username || 'Nhân viên';
           const contentPreview = r.content
@@ -303,14 +329,36 @@ export default function NotificationCenter() {
 
       if (dashboardRes && dashboardRes.ok) {
         const dashData = await dashboardRes.json();
-        const employees: any[] = Array.isArray(dashData.employees) ? dashData.employees : [];
-        const checkins: any[] = Array.isArray(dashData.checkins) ? dashData.checkins : [];
+        const employees: Array<
+          EmployeeDetail & {
+            lastKnownLocation?: { timestamp?: string };
+            lastSeen?: string;
+          }
+        > = Array.isArray(dashData.employees) ? dashData.employees : [];
+        const checkins: Array<{
+          id?: string;
+          userId?: string;
+          deviceTime?: string;
+          latitude?: number;
+          longitude?: number;
+          startLatitude?: number;
+          startLongitude?: number;
+        }> = Array.isArray(dashData.checkins) ? dashData.checkins : [];
 
         // Checkin mới nhất theo từng nhân viên
-        const latestCheckinMap = new Map<string, any>();
+        const latestCheckinMap = new Map<string, {
+          id?: string;
+          userId?: string;
+          deviceTime?: string;
+          latitude?: number;
+          longitude?: number;
+          startLatitude?: number;
+          startLongitude?: number;
+        }>();
         for (const chk of checkins) {
+          if (!chk.userId) continue;
           const existing = latestCheckinMap.get(chk.userId);
-          if (!existing || new Date(chk.deviceTime).getTime() > new Date(existing.deviceTime).getTime()) {
+          if (!existing || new Date(chk.deviceTime || 0).getTime() > new Date(existing.deviceTime || 0).getTime()) {
             latestCheckinMap.set(chk.userId, chk);
           }
         }
@@ -421,7 +469,10 @@ export default function NotificationCenter() {
 
   // Initial fetch
   useEffect(() => {
-    fetchOperationalNotifications(false);
+    const timer = setTimeout(() => {
+      void fetchOperationalNotifications(false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchOperationalNotifications]);
 
   // Periodic 60s background poll (maxAgeMs = 10s cho poll định kỳ, undefined khi quay lại tab)
@@ -433,31 +484,31 @@ export default function NotificationCenter() {
   useEffect(() => {
     if (!socket) return;
 
-    const handleNewCheckin = (data: any) => {
+    const handleNewCheckin = () => {
       // Làm mới nhẹ im lặng để cập nhật checkin & geofence
-      fetchOperationalNotifications(true);
+      void fetchOperationalNotifications(true);
     };
 
-    const handleGeofenceViolation = (data: any) => {
-      const empName = data.userName || 'Nhân viên';
+    const handleGeofenceViolation = (data: { userName?: string; userId?: string; timestamp?: string }) => {
+      const empName = data?.userName || 'Nhân viên';
       const newNotif: AppNotification = {
-        id: `geofence_${data.userId}_${Date.now()}`,
+        id: `geofence_${data?.userId || 'unknown'}_${Date.now()}`,
         type: 'GEOFENCE_VIOLATION',
         title: `${empName} di chuyển ngoài vùng`,
         description: 'Phát hiện vị trí nhân viên ra ngoài ranh giới cho phép',
-        timestamp: data.timestamp || new Date().toISOString(),
+        timestamp: data?.timestamp || new Date().toISOString(),
         severity: 'high',
-        employeeId: data.userId,
+        employeeId: data?.userId,
         employeeName: empName,
-        actionUrl: `/?employee=${data.userId}`,
+        actionUrl: data?.userId ? `/?employee=${data.userId}` : '/',
       };
 
       setNotifications((prev) => [newNotif, ...prev.filter((p) => p.id !== newNotif.id)].slice(0, 50));
     };
 
-    const handleActivity = (data: any) => {
-      if (data.type === 'START_SHIFT' || data.type === 'END_SHIFT') {
-        fetchOperationalNotifications(true);
+    const handleActivity = (data: { type?: string }) => {
+      if (data?.type === 'START_SHIFT' || data?.type === 'END_SHIFT') {
+        void fetchOperationalNotifications(true);
       }
     };
 
@@ -695,7 +746,6 @@ export default function NotificationCenter() {
             <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60" style={{ scrollbarWidth: 'thin' }}>
               {SYSTEM_CHANGELOG.map((item, idx) => {
                 const typeCfg = CHANGELOG_TYPE_CONFIG[item.type] || CHANGELOG_TYPE_CONFIG.feature;
-                const IconComp = typeCfg.icon;
 
                 return (
                   <div key={item.version} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">

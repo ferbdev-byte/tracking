@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
 import {
@@ -21,6 +21,8 @@ import AuditLogDetailDrawer, {
   ACTION_CONFIG,
   formatDateTimeVN
 } from '@/components/AuditLogDetailDrawer';
+import { LucianAuditTableSkeleton } from '@/components/ui/LucianBloomSkeleton';
+import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -251,6 +253,42 @@ export default function AuditLogPage() {
     setSelectedActorId('ALL');
     applyPreset('7days');
   };
+
+  const auditFilterSuggestions = useMemo(() => {
+    const list: Array<{
+      filterKey: string;
+      label: string;
+      onRemove: () => void;
+    }> = [];
+
+    if (selectedAction !== 'ALL') {
+      const opt = getActionOptionsByRole(userInfo?.role).find((o) => o.value === selectedAction);
+      list.push({
+        filterKey: 'action',
+        label: opt ? `Hành động: ${opt.label}` : `Hành động: ${selectedAction}`,
+        onRemove: () => setSelectedAction('ALL'),
+      });
+    }
+
+    if (selectedActorId !== 'ALL') {
+      const actor = accounts.find((a) => a.id === selectedActorId);
+      list.push({
+        filterKey: 'actor',
+        label: actor ? `Người thực hiện: @${actor.username}` : `Người thực hiện: ${selectedActorId}`,
+        onRemove: () => setSelectedActorId('ALL'),
+      });
+    }
+
+    if (datePreset !== '7days') {
+      list.push({
+        filterKey: 'date',
+        label: `Khoảng ngày: ${fromDate} ~ ${toDate}`,
+        onRemove: () => applyPreset('7days'),
+      });
+    }
+
+    return list;
+  }, [selectedAction, selectedActorId, datePreset, fromDate, toDate, userInfo, accounts, applyPreset]);
 
   const handleRowClick = (log: AuditLogItem) => {
     setSelectedLog(log);
@@ -487,53 +525,16 @@ export default function AuditLogPage() {
             </thead>
             <tbody className="divide-y divide-[var(--fp-border)]">
               {loading ? (
-                // Skeleton Rows
-                Array.from({ length: 6 }).map((_, idx) => (
-                  <tr key={`skeleton-${idx}`} className="animate-pulse">
-                    <td className="py-3.5 px-4">
-                      <div className="h-4 bg-[var(--fp-border)]/60 rounded w-28" />
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-[var(--fp-border)]/60" />
-                        <div className="h-4 bg-[var(--fp-border)]/60 rounded w-24" />
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="h-5 bg-[var(--fp-border)]/60 rounded-full w-28" />
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="h-4 bg-[var(--fp-border)]/60 rounded w-36" />
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="h-4 bg-[var(--fp-border)]/60 rounded w-20" />
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="h-6 bg-[var(--fp-border)]/60 rounded w-12 ml-auto" />
-                    </td>
-                  </tr>
-                ))
+                <LucianAuditTableSkeleton rows={6} />
               ) : logs.length === 0 ? (
-                // Empty State
                 <tr>
-                  <td colSpan={6} className="py-16 text-center">
-                    <div className="flex flex-col items-center justify-center space-y-3">
-                      <div className="p-3.5 rounded-full bg-[var(--fp-border)]/40 text-[var(--fp-text-muted)]">
-                        <Search size={28} />
-                      </div>
-                      <div className="text-sm font-semibold text-[var(--fp-text-primary)]">
-                        Không tìm thấy nhật ký thao tác
-                      </div>
-                      <p className="text-xs text-[var(--fp-text-muted)] max-w-sm">
-                        Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn.
-                      </p>
-                      <button
-                        onClick={handleResetFilters}
-                        className="mt-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--fp-accent)] text-white hover:opacity-90 transition-opacity"
-                      >
-                        Đặt lại bộ lọc
-                      </button>
-                    </div>
+                  <td colSpan={6} className="p-0">
+                    <LucianEmptySearchState
+                      title="Không tìm thấy nhật ký thao tác"
+                      description="Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn."
+                      suggestions={auditFilterSuggestions}
+                      onResetAll={handleResetFilters}
+                    />
                   </td>
                 </tr>
               ) : (

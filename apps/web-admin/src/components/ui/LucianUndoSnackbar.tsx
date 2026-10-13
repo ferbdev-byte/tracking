@@ -27,7 +27,9 @@ export function UndoSnackbarProvider({ children }: { children: React.ReactNode }
   const actionRef = useRef<UndoActionPayload | null>(null);
 
   // Keep ref up to date
-  actionRef.current = activeAction;
+  useEffect(() => {
+    actionRef.current = activeAction;
+  }, [activeAction]);
 
   const triggerUndo = useCallback((payload: UndoActionPayload) => {
     // If there was an existing action in flight, commit it immediately before taking the new one

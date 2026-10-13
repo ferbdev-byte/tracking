@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
+import { LucianReportSkeleton } from '../../components/ui/LucianBloomSkeleton';
 const PeriodTrendsBarChart = dynamic(
   () => import('../../components/reports/PeriodTrendsBarChart'),
   {
@@ -588,40 +589,7 @@ export default function ReportsPage() {
 
             {/* SKELETON KHI TẢI DỮ LIỆU */}
             {summaryLoading ? (
-              <div className="space-y-6">
-                {/* 4 Cards Skeleton */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div
-                      key={i}
-                      className="p-5 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)] animate-pulse space-y-3"
-                    >
-                      <div className="flex justify-between items-center">
-                        <div className="h-4 w-24 bg-slate-700/60 rounded" />
-                        <div className="w-8 h-8 rounded-lg bg-slate-700/60" />
-                      </div>
-                      <div className="h-7 w-32 bg-slate-700/80 rounded" />
-                      <div className="h-3 w-40 bg-slate-700/40 rounded" />
-                    </div>
-                  ))}
-                </div>
-
-                {/* Chart Skeleton */}
-                <div className="p-5 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)] animate-pulse space-y-4">
-                  <div className="h-5 w-48 bg-slate-700/60 rounded" />
-                  <div className="h-64 w-full bg-slate-800/40 rounded-lg" />
-                </div>
-
-                {/* Table Skeleton */}
-                <div className="p-5 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)] animate-pulse space-y-3">
-                  <div className="h-5 w-40 bg-slate-700/60 rounded" />
-                  <div className="space-y-2">
-                    {[1, 2, 3, 4, 5].map((r) => (
-                      <div key={r} className="h-10 w-full bg-slate-800/50 rounded" />
-                    ))}
-                  </div>
-                </div>
-              </div>
+              <LucianReportSkeleton />
             ) : !summaryData || summaryData.breakdown.length === 0 ? (
               /* EMPTY STATE */
               <div

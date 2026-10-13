@@ -1,7 +1,25 @@
 import { memo } from 'react';
 import { AlertTriangle, Users } from 'lucide-react';
-import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
+import { EmployeeDetail, LocationData } from '../../hooks/useRealtimeTracking';
 import { EmployeeRow, EmptyState } from './DashboardUI';
+import { LucianEmployeeListSkeleton } from '../ui/LucianBloomSkeleton';
+import { LucianPullToRefresh } from '../ui/LucianPullToRefresh';
+import LucianEmptySearchState, { FilterSuggestion } from '../ui/LucianEmptySearchState';
+
+export interface EmployeeListProps {
+  attentionMarkers: LocationData[];
+  normalMarkers: LocationData[];
+  filteredMarkers: LocationData[];
+  employees: EmployeeDetail[];
+  now: number;
+  selectedEmployeeId: string | null;
+  setSelectedEmployeeId: (id: string) => void;
+  isInitialLoading: boolean;
+  hasActiveFilters?: boolean;
+  filterSuggestions?: FilterSuggestion[];
+  onResetFilters?: () => void;
+  onRefresh?: () => Promise<void> | void;
+}
 
 export const EmployeeList = memo(function EmployeeList({
   attentionMarkers,
@@ -13,35 +31,16 @@ export const EmployeeList = memo(function EmployeeList({
   setSelectedEmployeeId,
   isInitialLoading,
   hasActiveFilters = false,
-}: {
-  attentionMarkers: any[];
-  normalMarkers: any[];
-  filteredMarkers: any[];
-  employees: EmployeeDetail[];
-  now: number;
-  selectedEmployeeId: string | null;
-  setSelectedEmployeeId: (id: string) => void;
-  isInitialLoading: boolean;
-  hasActiveFilters?: boolean;
-}) {
+  filterSuggestions = [],
+  onResetFilters,
+  onRefresh,
+}: EmployeeListProps) {
+  // 079 Bloom Skeleton with exact matching layout (CLS = 0)
   if (isInitialLoading) {
-    return (
-      <div className="flex-1 overflow-y-auto min-h-0 divide-y divide-[var(--fp-border)]/40 p-1">
-        {[1, 2, 3, 4, 5, 6].map(i => (
-          <div key={i} className="flex items-center gap-2.5 px-3 py-2.5 animate-pulse">
-            <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-700/60 shrink-0" />
-            <div className="flex-1 min-w-0 space-y-1.5">
-              <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-700/60" />
-              <div className="h-2.5 w-20 rounded bg-slate-200 dark:bg-slate-700/40" />
-            </div>
-            <div className="h-4 w-14 rounded-full bg-slate-200 dark:bg-slate-700/50 shrink-0" />
-          </div>
-        ))}
-      </div>
-    );
+    return <LucianEmployeeListSkeleton count={6} />;
   }
 
-  return (
+  const listContent = (
     <div className="flex-1 overflow-y-auto min-h-0">
       {/* Attention section */}
       {attentionMarkers.length > 0 && (
@@ -91,18 +90,40 @@ export const EmployeeList = memo(function EmployeeList({
             index={attentionMarkers.length + idx}
           />
         ))}
+
+        {/* 092 Empty State with dynamic filter loosening */}
         {filteredMarkers.length === 0 && (
-          <EmptyState
-            message={
-              hasActiveFilters
-                ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
-                : employees.length === 0
-                ? 'Chưa có nhân viên nào vào ca hôm nay'
-                : 'Không có nhân viên trong danh sách'
-            }
-          />
+          hasActiveFilters && filterSuggestions.length > 0 ? (
+            <LucianEmptySearchState
+              title="Không tìm thấy nhân viên"
+              description="Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn."
+              suggestions={filterSuggestions}
+              onResetAll={onResetFilters}
+            />
+          ) : (
+            <EmptyState
+              message={
+                hasActiveFilters
+                  ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
+                  : employees.length === 0
+                  ? 'Chưa có nhân viên nào vào ca hôm nay'
+                  : 'Không có nhân viên trong danh sách'
+              }
+            />
+          )
         )}
       </div>
     </div>
   );
+
+  // 085 Pull To Refresh for touch lists
+  if (onRefresh) {
+    return (
+      <LucianPullToRefresh onRefresh={onRefresh} className="h-full">
+        {listContent}
+      </LucianPullToRefresh>
+    );
+  }
+
+  return listContent;
 });

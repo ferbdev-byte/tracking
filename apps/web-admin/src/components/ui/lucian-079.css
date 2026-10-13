@@ -1,0 +1,59 @@
+/* Lucian UX/UI Prompt #079 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#079 */
+
+.u079-s {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius, 8px);
+  background: var(--ux-surface-2, #27272a);
+}
+
+.u079-sk {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    100deg,
+    transparent 28%,
+    color-mix(in srgb, var(--ux-surface-3, #3f3f46), var(--ux-ink, #fafafa) 10%) 48%,
+    transparent 65%
+  ) 0 0 / 600px 100% no-repeat, var(--ux-surface-2, #27272a);
+  animation: u079-shine 1.6s linear infinite;
+  transition: opacity 0.45s var(--ux-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+@keyframes u079-shine {
+  from {
+    background-position: -600px 0, 0 0;
+  }
+  to {
+    background-position: 600px 0, 0 0;
+  }
+}
+
+.u079-bloom {
+  animation: u079-bloom-in 0.5s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)) both;
+}
+
+@keyframes u079-bloom-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u079-sk {
+    animation: none !important;
+    background: var(--ux-surface-2, #27272a) !important;
+  }
+
+  .u079-bloom {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

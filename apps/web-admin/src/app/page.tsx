@@ -305,6 +305,146 @@ export default function DashboardPage() {
 
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL' || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL';
 
+  const computeCountWithout = useCallback(
+    (key: 'search' | 'dept' | 'status' | 'point' | 'tracking') => {
+      const q = key === 'search' ? '' : searchQuery.toLowerCase().trim();
+      const deptF = key === 'dept' ? 'ALL' : selectedDepartment;
+      const statusF = key === 'status' ? 'ALL' : selectedStatusFilter;
+      const pointF = key === 'point' ? 'ALL' : selectedPointFilter;
+      const trackF = key === 'tracking' ? 'ALL' : selectedTrackingFilter;
+
+      let list = markerArray;
+      if (trackF !== 'ALL' || statusF === 'OFFLINE') {
+        list = employees.map((emp) => markers[emp.id] || createFallbackMarker(emp, now));
+      }
+
+      return list.filter((m) => {
+        const emp = employees.find((e) => e.id === m.userId);
+        if (q) {
+          const name = (emp?.fullName || emp?.name || m.userName || '').toLowerCase();
+          const code = (emp?.employeeCode || '').toLowerCase();
+          const id = (m.userId || '').toLowerCase();
+          if (!name.includes(q) && !code.includes(q) && !id.includes(q)) return false;
+        }
+        const dept = m.department || emp?.department;
+        if (deptF !== 'ALL' && dept !== deptF) return false;
+        const team = m.team || emp?.team;
+        if (selectedTeam !== 'ALL' && team !== selectedTeam) return false;
+        if (trackF !== 'ALL') {
+          if (!matchesUnifiedFilter(emp || m, trackF, now)) return false;
+        }
+        if (statusF !== 'ALL') {
+          if (statusF === 'WORKING' && m.status !== 'WORKING') return false;
+          if (statusF === 'ENDED' && m.status !== 'ENDED') return false;
+          if (statusF === 'OFFLINE') {
+            const unified = getUnifiedEmployeeStatus(emp || m, now);
+            if (unified.category !== 'OFFLINE') return false;
+          }
+          if (statusF === 'ATTENTION') {
+            if (!isEmployeeNeedsAttention(emp || m, now)) return false;
+          }
+        }
+        if (pointF !== 'ALL') {
+          const pt = employeeLocationMap.get(m.userId) || 'OTHER';
+          if (pt !== pointF) return false;
+        }
+        return true;
+      }).length;
+    },
+    [
+      searchQuery,
+      selectedDepartment,
+      selectedStatusFilter,
+      selectedPointFilter,
+      selectedTrackingFilter,
+      selectedTeam,
+      markerArray,
+      employees,
+      markers,
+      now,
+      employeeLocationMap,
+    ]
+  );
+
+  const filterSuggestions = useMemo(() => {
+    const list: Array<{
+      filterKey: string;
+      label: string;
+      gainCount?: number;
+      onRemove: () => void;
+    }> = [];
+
+    if (searchQuery) {
+      list.push({
+        filterKey: 'searchQuery',
+        label: `Từ khóa "${searchQuery}"`,
+        gainCount: computeCountWithout('search'),
+        onRemove: () => setSearchQuery(''),
+      });
+    }
+
+    if (selectedDepartment !== 'ALL') {
+      list.push({
+        filterKey: 'dept',
+        label: `Phòng ${selectedDepartment}`,
+        gainCount: computeCountWithout('dept'),
+        onRemove: () => setSelectedDepartment('ALL'),
+      });
+    }
+
+    if (selectedStatusFilter !== 'ALL') {
+      const statusLabel =
+        selectedStatusFilter === 'WORKING'
+          ? 'Đang vào ca'
+          : selectedStatusFilter === 'OFFLINE'
+          ? 'Ngoại tuyến'
+          : selectedStatusFilter === 'ATTENTION'
+          ? 'Cần chú ý'
+          : selectedStatusFilter;
+
+      list.push({
+        filterKey: 'status',
+        label: `Trạng thái: ${statusLabel}`,
+        gainCount: computeCountWithout('status'),
+        onRemove: () => setSelectedStatusFilter('ALL'),
+      });
+    }
+
+    if (selectedPointFilter !== 'ALL') {
+      list.push({
+        filterKey: 'point',
+        label: `Vị trí: ${selectedPointFilter}`,
+        gainCount: computeCountWithout('point'),
+        onRemove: () => setSelectedPointFilter('ALL'),
+      });
+    }
+
+    if (selectedTrackingFilter !== 'ALL') {
+      list.push({
+        filterKey: 'tracking',
+        label: `Theo dõi: ${selectedTrackingFilter}`,
+        gainCount: computeCountWithout('tracking'),
+        onRemove: () => setSelectedTrackingFilter('ALL'),
+      });
+    }
+
+    return list;
+  }, [
+    searchQuery,
+    selectedDepartment,
+    selectedStatusFilter,
+    selectedPointFilter,
+    selectedTrackingFilter,
+    computeCountWithout,
+  ]);
+
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedDepartment('ALL');
+    setSelectedStatusFilter('ALL');
+    setSelectedPointFilter('ALL');
+    setSelectedTrackingFilter('ALL');
+  }, []);
 
   // Scroll to map on mobile when an employee is selected
   useEffect(() => {
@@ -445,6 +585,9 @@ export default function DashboardPage() {
                 setSelectedEmployeeId={handleSelectEmployee}
                 isInitialLoading={isInitialLoading}
                 hasActiveFilters={!!hasActiveFilters}
+                filterSuggestions={filterSuggestions}
+                onResetFilters={handleResetFilters}
+                onRefresh={refetch}
               />
             ) : (
               <LocationGroupList

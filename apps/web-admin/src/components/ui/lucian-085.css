@@ -1,0 +1,132 @@
+/* Lucian UX/UI Prompt #085 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#085 */
+
+.u085-container {
+  --pull: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.u085-vp {
+  position: relative;
+  flex: 1;
+  overflow-y: auto;
+  touch-action: pan-y;
+  outline: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.u085-ind {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ux-surface, #18181b);
+  box-shadow: 0 6px 16px -6px var(--ux-shadow-strong, rgba(0, 0, 0, 0.6)), 0 0 0 1px var(--ux-line, rgba(255, 255, 255, 0.1));
+  opacity: min(1, calc(var(--pull) / 28));
+  transform: translateY(calc(min(var(--pull), 85) * 1px - 48px)) rotate(calc(var(--pull) * 3deg));
+  z-index: 20;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.u085-ind svg {
+  width: 22px;
+  height: 22px;
+  transform: rotate(-90deg);
+}
+
+.u085-ind circle {
+  fill: none;
+  stroke: var(--ux-accent, #fa5d19);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - min(1, var(--pull) / 70) * 82);
+}
+
+.u085-ind path {
+  fill: var(--ux-accent, #fa5d19);
+  opacity: min(1, calc(var(--pull) / 70));
+}
+
+.u085-container.is-ready .u085-ind {
+  background: var(--ux-accent, #fa5d19);
+}
+
+.u085-container.is-ready .u085-ind circle {
+  stroke: #ffffff;
+}
+
+.u085-container.is-ready .u085-ind path {
+  fill: #ffffff;
+}
+
+.u085-container.is-load .u085-ind {
+  opacity: 1;
+  transform: translateY(16px);
+  transition: transform 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u085-container.is-load .u085-ind svg {
+  animation: u085-spin 0.8s linear infinite;
+}
+
+.u085-container.is-load .u085-ind circle {
+  stroke-dashoffset: 30;
+  stroke: var(--ux-accent, #fa5d19);
+}
+
+.u085-container.is-load .u085-ind path {
+  opacity: 0;
+}
+
+.u085-container.is-load.is-ready .u085-ind {
+  background: var(--ux-surface, #18181b);
+}
+
+@keyframes u085-spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+.u085-msg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 54px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ux-ink-3, #71717a);
+  opacity: min(1, calc((var(--pull) - 30) / 30));
+  transform: translateY(calc(min(var(--pull), 85) * 1px - 48px));
+  z-index: 19;
+  pointer-events: none;
+}
+
+.u085-content {
+  transform: translateY(calc(var(--pull) * 0.95px));
+  min-height: 100%;
+}
+
+.u085-container.rel .u085-content,
+.u085-container.rel .u085-ind,
+.u085-container.rel .u085-msg {
+  transition: transform 0.45s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), opacity 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u085-ind svg {
+    animation: none !important;
+  }
+}
