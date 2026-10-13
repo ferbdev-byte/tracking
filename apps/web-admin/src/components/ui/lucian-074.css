@@ -1,0 +1,311 @@
+/* Lucian UX/UI Prompt #074 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#074 */
+
+.u074 {
+  position: relative;
+  display: inline-block;
+}
+
+.u074-bell {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ux-surface, #18181b);
+  color: var(--ux-ink, #fafafa);
+  box-shadow: 0 0 0 1px var(--ux-line, rgba(255, 255, 255, 0.1));
+  transition: transform 0.3s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), background-color 0.2s;
+  cursor: pointer;
+}
+
+.u074-bell:hover {
+  background: var(--ux-surface-2, #27272a);
+}
+
+.u074-bell:active {
+  transform: scale(0.92);
+}
+
+.u074-bell:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 2px;
+}
+
+.u074-bell svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-origin: 50% 15%;
+}
+
+.u074-bell.ring svg {
+  animation: u074-ring 0.9s var(--ux-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+@keyframes u074-ring {
+  10% { transform: rotate(18deg); }
+  25% { transform: rotate(-16deg); }
+  40% { transform: rotate(12deg); }
+  55% { transform: rotate(-8deg); }
+  70% { transform: rotate(4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.u074-badge {
+  position: absolute;
+  right: 0px;
+  top: 0px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ux-danger, #ef4444);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--ux-surface, #18181b);
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u074-badge.zero {
+  transform: scale(0);
+}
+
+.u074-pan {
+  position: absolute;
+  right: -8px;
+  top: 50px;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  max-height: 540px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--ux-surface, #18181b);
+  box-shadow: 0 0 0 1px var(--ux-line, rgba(255, 255, 255, 0.1)), 0 30px 60px -20px var(--ux-shadow-strong, rgba(0, 0, 0, 0.8));
+  transform-origin: calc(100% - 24px) -8px;
+  transition: transform 0.45s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), opacity 0.25s;
+  z-index: 5000;
+  overflow: hidden;
+}
+
+.u074-pan::before {
+  content: "";
+  position: absolute;
+  right: 22px;
+  top: -6px;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  background: var(--ux-surface, #18181b);
+  transform: rotate(45deg);
+  box-shadow: -1px -1px 0 0 var(--ux-line, rgba(255, 255, 255, 0.1));
+}
+
+.u074.is-closed .u074-pan {
+  transform: scale(0.6) translateY(-10px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.25s var(--ux-ease, cubic-bezier(0.2, 0.8, 0.2, 1)), opacity 0.2s;
+}
+
+.u074-ph {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--ux-line, rgba(255, 255, 255, 0.08));
+}
+
+.u074-tab {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ux-ink-3, #71717a);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.u074-tab[aria-selected="true"] {
+  background: var(--ux-ink, #fafafa);
+  color: var(--ux-page, #09090b);
+}
+
+.u074-tab:focus-visible,
+.u074-all:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 2px;
+}
+
+.u074-all {
+  margin-left: auto;
+  border: 0;
+  padding: 4px 8px;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ux-accent, #fa5d19);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.u074-all:disabled {
+  color: var(--ux-ink-3, #71717a);
+  cursor: default;
+  opacity: 0.5;
+}
+
+.u074-list {
+  position: relative;
+  flex: 1;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  overflow-y: auto;
+  max-height: 420px;
+}
+
+.u074-it {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.45s var(--ux-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
+}
+
+.u074-it.new {
+  grid-template-rows: 0fr;
+}
+
+.u074-it.hide {
+  display: none;
+}
+
+.u074-it > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.u074-row {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 24px 10px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.5s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), opacity 0.3s;
+}
+
+.u074-row:hover {
+  background: var(--ux-surface-2, #27272a);
+}
+
+.u074-row:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: -2px;
+}
+
+.u074-it.new .u074-row {
+  transform: translateY(-24px);
+  opacity: 0;
+}
+
+.u074-av {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--g, var(--ux-surface-2));
+  color: #fff;
+}
+
+.u074-av em {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ux-surface, #18181b);
+  font-style: normal;
+  font-size: 9px;
+  box-shadow: 0 0 0 1px var(--ux-line);
+}
+
+.u074-tx {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ux-ink-2, #a1a1aa);
+}
+
+.u074-tx b {
+  color: var(--ux-ink, #fafafa);
+  font-weight: 750;
+  display: block;
+}
+
+.u074-tx p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ux-ink-2, #a1a1aa);
+  line-height: 1.35;
+}
+
+.u074-tx small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ux-ink-3, #71717a);
+}
+
+.u074-dot {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ux-accent, #fa5d19);
+  transition: transform 0.35s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), opacity 0.25s;
+}
+
+.u074-row.read .u074-dot {
+  transform: scale(0);
+  opacity: 0;
+}
+
+.u074-row.read .u074-tx {
+  color: var(--ux-ink-3, #71717a);
+}
+
+.u074-empty {
+  padding: 36px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ux-ink-3, #71717a);
+}

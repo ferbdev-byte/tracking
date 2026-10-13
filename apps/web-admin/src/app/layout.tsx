@@ -30,6 +30,8 @@ export const metadata: Metadata = {
 
 import { SocketProvider } from "../components/providers/SocketProvider";
 import { ToastProvider } from "../components/providers/ToastProvider";
+import { UndoSnackbarProvider } from "../components/ui/LucianUndoSnackbar";
+
 export default function RootLayout({
   children,
 }: {
@@ -39,11 +41,13 @@ export default function RootLayout({
     <html lang="vi" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="h-full flex overflow-hidden">
         <ToastProvider>
-          <SocketProvider>
-            <AppShell>
-              {children}
-            </AppShell>
-          </SocketProvider>
+          <UndoSnackbarProvider>
+            <SocketProvider>
+              <AppShell>
+                {children}
+              </AppShell>
+            </SocketProvider>
+          </UndoSnackbarProvider>
         </ToastProvider>
       </body>
     </html>

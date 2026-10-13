@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import {
-  Bell,
   Calendar,
   FileText,
   WifiOff,
@@ -31,6 +30,7 @@ import {
   getUnifiedEmployeeStatus,
 } from '@/lib/trackingStatusUtils';
 import { SYSTEM_CHANGELOG, ChangelogItem } from '@/content/changelog';
+import './ui/lucian-074.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -523,30 +523,25 @@ export default function NotificationCenter() {
   };
 
   return (
-    <div className="relative" ref={containerRef}>
-      {/* Nút Chuông Thông Báo */}
+    <div className="relative ux u074" ref={containerRef}>
+      {/* Nút Chuông Thông Báo Lucian 074 */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
-          isOpen
-            ? 'bg-[var(--fp-accent)] text-white'
-            : 'hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
-        }`}
+        className={`u074-bell ${unreadCount > 0 ? 'ring' : ''}`}
+        aria-expanded={isOpen}
+        aria-label={`Trung tâm thông báo, ${unreadCount} chưa đọc`}
         title="Trung tâm thông báo"
       >
-        <Bell size={18} className={unreadCount > 0 ? 'animate-fp-bell-ring text-[var(--fp-text-primary)]' : ''} />
-        {unreadCount > 0 && (
-          <span
-            className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold flex items-center justify-center text-white shadow-sm"
-            style={{
-              background: 'var(--fp-accent)',
-              border: '2px solid var(--fp-bg-base)',
-            }}
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
+        <svg viewBox="0 0 22 22" aria-hidden="true">
+          <path d="M5.5 15V10a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14zM9 18.5a2 2 0 0 0 4 0" />
+        </svg>
+        <span
+          className={`u074-badge ${unreadCount === 0 ? 'zero' : ''}`}
+          aria-hidden="true"
+        >
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
       </button>
 
       {/* Popover Dropdown Panel */}

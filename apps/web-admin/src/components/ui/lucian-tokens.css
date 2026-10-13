@@ -1,0 +1,102 @@
+/* Lucian UX/UI Prompt theme tokens · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+   Mapped to FieldPulse Design System (--fp-*) with full Dark/Light theme support. */
+
+:root {
+  color-scheme: dark;
+  --ux-page: var(--fp-bg-base, #09090b);
+  --ux-surface: var(--fp-bg-panel, #18181b);
+  --ux-surface-2: var(--fp-bg-elevated, #27272a);
+  --ux-surface-3: #2f2f38;
+  --ux-ink: var(--fp-text-primary, #fafafa);
+  --ux-ink-2: var(--fp-text-secondary, #a1a1aa);
+  --ux-ink-3: var(--fp-text-muted, #71717a);
+  --ux-line: var(--fp-border, #27272a);
+  --ux-line-2: var(--fp-border-mid, #3f3f46);
+  --ux-accent: var(--fp-accent, #fa5d19);
+  --ux-accent-2: #38bdf8;
+  --ux-accent-soft: var(--fp-accent-subtle, rgba(250, 93, 25, 0.12));
+  --ux-accent-ink: #ffffff;
+  --ux-mint: var(--fp-live, #22c55e);
+  --ux-warn: var(--fp-attention, #f97316);
+  --ux-danger: var(--fp-offline, #ef4444);
+  --ux-glass: rgba(24, 24, 27, 0.75);
+  --ux-glass-line: rgba(255, 255, 255, 0.12);
+  --ux-shadow: rgba(0, 0, 0, 0.45);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.72);
+  --ux-grad: linear-gradient(135deg, var(--fp-accent, #fa5d19), #ea580c 55%, #f97316);
+  --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+:root[data-theme="light"],
+[data-theme="light"] {
+  color-scheme: light;
+  --ux-page: #f4f4f5;
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f1f1f4;
+  --ux-surface-3: #e4e4e7;
+  --ux-ink: #09090b;
+  --ux-ink-2: #52525b;
+  --ux-ink-3: #a1a1aa;
+  --ux-line: #e4e4e7;
+  --ux-line-2: #d4d4d8;
+  --ux-accent: var(--fp-accent, #fa5d19);
+  --ux-accent-2: #0284c7;
+  --ux-accent-soft: rgba(250, 93, 25, 0.12);
+  --ux-accent-ink: #ffffff;
+  --ux-mint: #16a34a;
+  --ux-warn: #d97706;
+  --ux-danger: #dc2626;
+  --ux-glass: rgba(255, 255, 255, 0.85);
+  --ux-glass-line: rgba(0, 0, 0, 0.08);
+  --ux-shadow: rgba(0, 0, 0, 0.1);
+  --ux-shadow-strong: rgba(0, 0, 0, 0.2);
+  --ux-grad: linear-gradient(135deg, #fa5d19, #ea580c 55%, #f97316);
+}
+
+.ux,
+.ux *,
+.ux *::before,
+.ux *::after {
+  box-sizing: border-box;
+}
+
+.ux {
+  font-family: inherit;
+  color: var(--ux-ink);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.01em;
+  -webkit-tap-highlight-color: transparent;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+:where(.ux) :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+
+:where(.ux) button {
+  cursor: pointer;
+}
+
+.ux :focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 3px;
+}
+
+.ux [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ux,
+  .ux *,
+  .ux *::before,
+  .ux *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
