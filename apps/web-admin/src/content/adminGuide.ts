@@ -38,18 +38,19 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         summary: 'FieldPulse là nền tảng quản trị chấm công hiện trường và giám sát định vị thông minh dành cho doanh nghiệp có nhân sự làm việc tại công trình, chi nhánh hoặc ngoài thị trường.',
         paragraphs: [
           'Hệ thống kết hợp giữa ứng dụng di động dành cho nhân viên (chấm công qua GPS và ảnh chụp xác thực) và bảng điều khiển quản trị web dành cho Quản lý & Ban Giám đốc.',
-          'Mọi dữ liệu chấm công, tọa độ di chuyển và ảnh hiện trường đều được đồng bộ hóa tức thời về trung tâm quản trị.'
+          'Mọi dữ liệu chấm công, tọa độ di chuyển và ảnh hiện trường đều được đồng bộ hóa tức thời về trung tâm quản trị qua Socket và API.'
         ]
       },
       {
         id: 'vai-tro-nguoi-dung',
         title: '1.2. Các vai trò & Phạm vi phân quyền',
-        summary: 'Hệ thống thiết lập 4 vai trò người dùng chuẩn trong cơ sở dữ liệu RBAC (Role-Based Access Control):',
+        summary: 'Hệ thống thiết lập 5 vai trò người dùng chuẩn trong cơ sở dữ liệu RBAC (Role-Based Access Control):',
         tables: {
-          headers: ['Vai trò', 'Mã vai trò', 'Quyền hạn & Phạm vi quan sát (Bằng chứng mã nguồn)'],
+          headers: ['Vai trò', 'Mã vai trò', 'Quyền hạn & Phạm vi quan sát trong mã nguồn'],
           rows: [
-            ['Quản trị cấp cao', 'SUPER_ADMIN', 'Toàn quyền toàn hệ thống. Quản lý cấu trúc tổ chức, tài khoản mọi cấp, xem toàn bộ phòng ban, cấu hình hệ thống máy chủ (authorization.ts:48, admin.ts:830).'],
-            ['Quản trị viên', 'ADMIN', 'Quản lý toàn bộ tổ chức: Duyệt đơn xin phép, xuất bảng công Excel, xem bản đồ toàn công ty, quản lý phòng ban và đội nhóm (admin.ts:41, leave.ts:79).'],
+            ['Quản trị cấp cao', 'SUPER_ADMIN', 'Toàn quyền toàn hệ thống. Quản lý cơ cấu tổ chức, mọi tài khoản, xem toàn bộ phòng ban, tra cứu nhật ký và cấu hình hệ thống (authorization.ts:48, admin.ts:830).'],
+            ['Quản trị viên', 'ADMIN', 'Quản trị nghiệp vụ tổ chức: Duyệt đơn xin phép, xuất bảng công Excel, xem bản đồ toàn công ty, quản lý phòng ban và tài khoản do mình quản lý (admin.ts:41, leave.ts:79).'],
+            ['Kỹ thuật viên IT', 'IT', 'Độc quyền quản trị kỹ thuật: Quản lý phiên làm việc trực tiếp (/sessions), cưỡng chế thu hồi token đăng xuất tức thời, giám sát tài nguyên máy chủ (/system-health), xem toàn bộ nhật ký kiểm toán tầng cao nhất (/audit-log).'],
             ['Quản lý đội nhóm', 'MANAGER', 'Quan sát và quản trị trong phạm vi Phòng ban hoặc Đội nhóm được phân công phụ trách. Duyệt đơn nghỉ phép và xem báo cáo của nhân viên cấp dưới (leave.ts:79, managers.ts).'],
             ['Nhân viên hiện trường', 'EMPLOYEE', 'Sử dụng ứng dụng di động để vào ca, chụp ảnh check-in tại điểm, nộp đơn xin phép và gửi báo cáo công việc. Chỉ xem thông tin của chính mình (leave.ts:79, AppNavigator.tsx:112).']
           ]
@@ -61,7 +62,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
     ]
   },
   {
-    id: 'tai-khoan',
+    id: 'tai-khoan-bao-mat',
     title: '2. Đăng nhập & Bảo mật',
     iconName: 'KeyRound',
     sections: [
@@ -72,19 +73,19 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         steps: [
           {
             title: 'Bước 1: Truy cập cổng quản trị',
-            desc: 'Mở trình duyệt web (Google Chrome hoặc Microsoft Edge) và truy cập đường dẫn trang quản trị.'
+            desc: 'Mở trình duyệt web (Google Chrome, Microsoft Edge) và truy cập đường dẫn trang quản trị.'
           },
           {
             title: 'Bước 2: Nhập thông tin tài khoản',
-            desc: 'Điền Tên đăng nhập và Mật khẩu được cấp bởi quản trị viên tổ chức, sau đó nhấn "Đăng nhập".'
+            desc: 'Điền Tên đăng nhập và Mật khẩu được cấp bởi quản trị viên tổ chức, sau đó nhấn "Đăng nhập". Hệ thống lưu trữ JWT an toàn tại client (auth.ts:2-19).'
           },
           {
             title: 'Bước 3: Đăng xuất an toàn',
-            desc: 'Khi kết thúc phiên làm việc, nhấn nút "Đăng xuất" ở cuối thanh menu bên trái để xóa token phiên và trở về màn hình đăng nhập (AppShell.tsx:26-31).'
+            desc: 'Khi kết thúc phiên làm việc, nhấn nút "Đăng xuất" ở cuối thanh menu bên trái để xóa token phiên và phát sự kiện auth-logout trở về màn hình đăng nhập (AppShell.tsx:26-31, auth.ts:21-26).'
           }
         ],
         warnings: [
-          'Không chia sẻ tài khoản quản trị cho người khác. Nếu nghi ngờ lộ mật khẩu, hãy thực hiện đổi mật khẩu ngay lập tức.'
+          'Không chia sẻ tài khoản quản trị cho người khác. Nếu nghi ngờ lộ mật khẩu, hãy liên hệ IT hoặc quản trị viên cấp cao để thu hồi phiên và đổi mật khẩu ngay lập tức.'
         ]
       },
       {
@@ -114,15 +115,15 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
     sections: [
       {
         id: 'bon-o-kpi',
-        title: '3.1. Ý nghĩa 4 ô số liệu & Ngưỡng thời gian kỹ thuật',
+        title: '3.1. Ý nghĩa 4 ô số liệu & Ngưỡng thời gian kỹ thuật chính xác',
         summary: 'Bốn ô KPI đầu trang hiển thị tình hình làm việc của nhân sự theo thời gian thực (trackingStatusUtils.ts:117-175):',
         tables: {
-          headers: ['Ô số liệu', 'Ý nghĩa nghiệp vụ', 'Ngưỡng thời gian kỹ thuật chính xác trong code'],
+          headers: ['Ô số liệu', 'Ý nghĩa nghiệp vụ', 'Ngưỡng thời gian kỹ thuật chính xác trong mã nguồn'],
           rows: [
             ['Vào ca (CHECKED_IN)', 'Tổng số nhân viên hiện đang có ca làm việc mở hôm nay.', 'Trạng thái ca shift.status === "WORKING" (trackingStatusUtils.ts:64, 190).'],
-            ['Trực tuyến (LIVE)', 'Nhân viên đang trong ca và thiết bị vừa gửi định vị GPS mới nhất.', 'GPS nhận trong vòng <= 5 phút (bao gồm <= 60 giây [LIVE] và 1–5 phút [RECENT]) (trackingStatusUtils.ts:117-138).'],
-            ['Trễ tín hiệu (STALE)', 'Nhân viên đang trong ca nhưng tín hiệu GPS bị chậm hoặc tạm thời gián đoạn.', 'GPS nhận cách đây từ 5 đến 15 phút, hoặc có nhịp tim (heartbeat) trong 3 phút gần nhất nhưng GPS bị chậm, hoặc chưa lấy được GPS (trackingStatusUtils.ts:141-163).'],
-            ['Ngoại tuyến (OFFLINE)', 'Nhân viên chưa vào ca, đã kết thúc ca, hoặc mất tín hiệu hoàn toàn.', 'Chưa bắt đầu ca, đã kết thúc ca, hoặc đang trong ca nhưng mất toàn bộ GPS/heartbeat quá 15 phút (trackingStatusUtils.ts:90-100, 166-174).']
+            ['Trực tuyến (LIVE)', 'Nhân viên đang trong ca và thiết bị vừa gửi định vị GPS mới nhất.', 'Tọa độ GPS nhận được cách hiện tại <= 300 giây (5 phút), gồm <= 60s [LIVE] và 61s-300s [RECENT] (trackingStatusUtils.ts:117-138).'],
+            ['Trễ tín hiệu (STALE)', 'Nhân viên đang trong ca nhưng tín hiệu GPS bị chậm hoặc tạm thời gián đoạn.', 'GPS nhận cách đây từ 301s đến 900s (5 đến 15 phút), hoặc có nhịp tim (heartbeat) trong 180s gần nhất nhưng chưa có GPS mới (trackingStatusUtils.ts:141-163).'],
+            ['Ngoại tuyến (OFFLINE)', 'Nhân viên chưa vào ca, đã kết thúc ca, hoặc mất tín hiệu hoàn toàn.', 'Chưa bắt đầu ca, đã kết thúc ca, hoặc đang trong ca nhưng mất toàn bộ GPS/heartbeat quá 900 giây (15 phút) (trackingStatusUtils.ts:90-100, 166-174).']
           ]
         },
         notes: [
@@ -131,15 +132,15 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
       },
       {
         id: 'ban-do-va-marker',
-        title: '3.2. Bản đồ vệ tinh & 4 màu trạng thái định vị',
+        title: '3.2. Bản đồ vệ tinh & 4 màu trạng thái định vị chuẩn (60s/300s/900s)',
         summary: 'Bản đồ sử dụng lớp ảnh vệ tinh ArcGIS World Imagery kết hợp OpenStreetMap giúp giám sát trực quan nhân sự:',
         tables: {
-          headers: ['Màu sắc điểm', 'Mã màu', 'Trạng thái & Ngưỡng kích hoạt'],
+          headers: ['Màu sắc điểm', 'Mã màu', 'Trạng thái & Ngưỡng kích hoạt trong trackingStatusUtils.ts'],
           rows: [
-            ['Xanh lá (Live)', '#22c55e', 'Trực tuyến: Thiết bị gửi tọa độ GPS cách hiện tại <= 60 giây (trackingStatusUtils.ts:123).'],
-            ['Xanh dương (Recent)', '#3b82f6', 'Vừa cập nhật: Tọa độ GPS nhận được cách hiện tại từ 1 đến 5 phút (trackingStatusUtils.ts:135).'],
-            ['Vàng cam (Stale)', '#eab308', 'Trễ tín hiệu: GPS cách từ 5 đến 15 phút, hoặc có heartbeat gần đây trong 3 phút nhưng đang đợi GPS (trackingStatusUtils.ts:147, 159).'],
-            ['Đỏ (Offline)', '#ef4444', 'Mất tín hiệu / Ngoại tuyến: Quá 15 phút không có tín hiệu khi đang trong ca, hoặc nhân viên chưa vào ca / đã kết thúc ca (trackingStatusUtils.ts:96, 171).']
+            ['Xanh lá (LIVE)', '#22c55e', 'Trực tuyến: Thiết bị gửi tọa độ GPS cách hiện tại <= 60 giây (dòng 117-127).'],
+            ['Xanh dương (RECENT)', '#3b82f6', 'Vừa cập nhật: Tọa độ GPS nhận được cách hiện tại từ 61 đến 300 giây (1–5 phút) (dòng 129-139).'],
+            ['Vàng cam (STALE)', '#eab308', 'Trễ tín hiệu: GPS nhận cách từ 301 đến 900 giây (5–15 phút), hoặc có heartbeat trong 180 giây nhưng chưa có GPS (dòng 141-163).'],
+            ['Đỏ (OFFLINE)', '#ef4444', 'Mất tín hiệu / Ngoại tuyến: Quá 900 giây (> 15 phút) không có tín hiệu khi đang trong ca, hoặc nhân viên chưa vào ca / đã kết thúc ca (dòng 96, 166-174).']
           ]
         },
         paragraphs: [
@@ -186,7 +187,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         title: '3.5. Khối Hoạt động & Biểu đồ lưu lượng Check-in',
         summary: 'Cập nhật trực tiếp mọi biến động trong ngày:',
         paragraphs: [
-          '• Hoạt động gần đây: Dòng sự kiện thời gian thực khi nhân viên Bắt đầu ca, Kết thúc ca hoặc Check-in. Hiển thị tên thật và mã nhân viên (không hiển thị "User"), kèm tên điểm công trình hoặc dòng chữ "Ngoài vùng" (màu vàng cam) nếu check-in ngoài ranh giới.',
+          '• Hoạt động gần đây: Dòng sự kiện thời gian thực khi nhân viên Bắt đầu ca, Kết thúc ca hoặc Check-in. Hiển thị tên thật và mã nhân viên, kèm tên điểm công trình hoặc dòng chữ "Ngoài vùng" (màu vàng cam) nếu check-in ngoài ranh giới.',
           '• Biểu đồ Lưu lượng Check-in: Thống kê số lượt check-in theo từng khung giờ trong ngày theo giờ Việt Nam (06:00 đến 18:00). Khi chưa có lượt check-in nào, biểu đồ hiển thị trạng thái trống rõ ràng.'
         ]
       }
@@ -343,7 +344,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'xin-phep',
-    title: '8. Quản lý Đơn xin phép',
+    title: '8. Quản lý Đơn xin phép (/leaves)',
     iconName: 'CalendarCheck',
     sections: [
       {
@@ -366,6 +367,10 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           {
             title: 'Bước 4: Từ chối đơn',
             desc: 'Bấm nút "Từ chối". Hệ thống mở hộp thoại BẮT BUỘC nhập lý do từ chối để phản hồi minh bạch lại cho nhân viên (schema.prisma: LeaveRequest rejectionReason).'
+          },
+          {
+            title: 'Bước 5: Thao tác hàng loạt',
+            desc: 'Quản trị viên có thể chọn nhiều đơn cùng lúc qua ô tích chọn đầu bảng và nhấn "Duyệt đã chọn" hoặc "Từ chối đã chọn" để xử lý nhanh.'
           }
         ]
       }
@@ -373,7 +378,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'bao-cao-ngay',
-    title: '9. Báo cáo công việc hàng ngày',
+    title: '9. Báo cáo công việc hàng ngày (/reports)',
     iconName: 'FileText',
     sections: [
       {
@@ -383,15 +388,15 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
         paragraphs: [
           '• Cấu trúc dữ liệu báo cáo: Theo đúng mã nguồn (ReportController.ts:13-58), báo cáo ngày bao gồm: Người nộp (User), Ngày báo cáo (date YYYY-MM-DD theo giờ VN), Thời gian gửi/cập nhật và Nội dung văn bản (content).',
           '• Cơ chế một báo cáo/ngày: Hệ thống sử dụng cơ chế upsert theo [userId, date]. Mỗi nhân viên chỉ có tối đa 1 báo cáo trong ngày; nếu nộp lại, nội dung mới sẽ cập nhật ghi đè lên báo cáo cũ của ngày đó (ReportController.ts:36-52).',
-          '• Chưa hỗ trợ ảnh đính kèm: Lưu ý rằng mô hình DailyReport hiện tại chỉ lưu trữ nội dung văn bản (content), chưa có trường lưu trữ ảnh đính kèm hay biểu mẫu số liệu.',
+          '• Chưa hỗ trợ ảnh đính kèm: Mô hình DailyReport hiện tại chỉ lưu trữ nội dung văn bản (content), chưa có trường lưu trữ ảnh đính kèm hay biểu mẫu số liệu.',
           '• Tìm kiếm & Bộ lọc trên web: Trang /reports hỗ trợ lọc danh sách báo cáo theo Ngày (mặc định hôm nay) và tìm kiếm theo Tên nhân viên hoặc Mã nhân viên (reports/page.tsx:89-99).'
         ]
       }
     ]
   },
   {
-    id: 'to-chuc-tai-khoan',
-    title: '10. Tổ chức, Tài khoản & Thư viện ảnh',
+    id: 'to-chuc-phong-ban',
+    title: '10. Cơ cấu Tổ chức & Phòng ban (/organization)',
     iconName: 'Building2',
     sections: [
       {
@@ -404,10 +409,17 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           '• Quản lý Đội nhóm (Teams): Tạo các tổ/đội trực thuộc từng phòng ban cụ thể.',
           '• Phân quyền Quản lý (Managers): Gán tài khoản quản lý phụ trách từng phòng ban hoặc đội nhóm để phân cấp dữ liệu.'
         ]
-      },
+      }
+    ]
+  },
+  {
+    id: 'tai-khoan-nhan-su',
+    title: '11. Quản lý Tài khoản (/accounts)',
+    iconName: 'Users',
+    sections: [
       {
         id: 'quan-ly-tai-khoan',
-        title: '10.2. Quản lý Tài khoản nhân sự',
+        title: '11.1. Quản lý Tài khoản nhân sự',
         summary: 'Trang "Tài khoản" (/accounts) hỗ trợ toàn bộ vòng đời tài khoản người dùng:',
         steps: [
           {
@@ -423,10 +435,17 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             desc: 'Quản trị viên có thể đặt lại mật khẩu mới cho nhân viên. Người không phải SUPER_ADMIN chỉ được đổi mật khẩu cho tài khoản do mình tạo (admin.ts:905-935).'
           }
         ]
-      },
+      }
+    ]
+  },
+  {
+    id: 'thu-vien-anh',
+    title: '12. Thư viện ảnh hiện trường (/gallery)',
+    iconName: 'ImageIcon',
+    sections: [
       {
-        id: 'thu-vien-anh',
-        title: '10.3. Thư viện ảnh hiện trường',
+        id: 'tra-cuu-anh-hien-truong',
+        title: '12.1. Thư viện ảnh check-in thực tế',
         summary: 'Menu "Thư viện ảnh" (/gallery) lưu trữ toàn bộ hình ảnh check-in thực tế của nhân viên:',
         paragraphs: [
           '• Xem danh sách ảnh chụp hiện trường theo bộ lọc ngày, nhân viên hoặc công trình.',
@@ -436,13 +455,94 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
     ]
   },
   {
+    id: 'it-operations',
+    title: '13. Chuyên mục Kỹ thuật IT (IT Exclusive)',
+    iconName: 'ShieldAlert',
+    badge: 'IT & SUPER_ADMIN',
+    sections: [
+      {
+        id: 'quan-ly-phien-sessions',
+        title: '13.1. Quản lý phiên đăng nhập & Buộc đăng xuất (/sessions)',
+        summary: 'Trang Quản lý phiên (/sessions) dành riêng cho vai trò IT, cho phép giám sát kết nối Socket và quyền lực cưỡng chế thu hồi token tức thời:',
+        steps: [
+          {
+            title: 'Bước 1: Giám sát kết nối Socket thời gian thực',
+            desc: 'Mỗi tài khoản hiển thị rõ tình trạng Socket (Trực tuyến kèm số kết nối đang mở, hoặc Ngoại tuyến), ca làm việc (thời gian vào ca, mốc heartbeat gần nhất) và vị trí tọa độ GPS mới nhất.'
+          },
+          {
+            title: 'Bước 2: Tìm kiếm và lọc phiên',
+            desc: 'Sử dụng thanh công cụ để tìm kiếm theo tên, @username, mã NV, phòng ban hoặc bấm lọc theo Trực tuyến / Đang trong ca.'
+          },
+          {
+            title: 'Bước 3: Buộc đăng xuất (Cưỡng chế thu hồi token)',
+            desc: 'Khi cần chấm dứt quyền truy cập khẩn cấp (thiết bị thất lạc, nghi ngờ lộ tài khoản), bấm nút "Buộc đăng xuất" bên cạnh tài khoản.'
+          },
+          {
+            title: 'Bước 4: Nhập lý do và xác nhận thu hồi',
+            desc: 'Hộp thoại xác nhận yêu cầu nhập lý do thu hồi (tùy chọn, tối đa 200 ký tự). Nhấn "Xác nhận thu hồi" để gửi yêu cầu POST /api/v1/admin/sessions/:id/revoke.'
+          }
+        ],
+        tables: {
+          headers: ['Hậu quả kỹ thuật khi thu hồi phiên', 'Cơ chế hoạt động trong mã nguồn backend'],
+          rows: [
+            ['Vô hiệu hóa Token JWT', 'Cập nhật trường sessionsRevokedAt = new Date() trong cơ sở dữ liệu User. Mọi token JWT phát hành trước thời điểm này đều bị từ chối ở tầng middleware auth.'],
+            ['Ngắt Socket tức thời', 'Tiến trình máy chủ SocketService tự động ngắt toàn bộ socket connection của người dùng tương ứng.'],
+            ['Đẩy về màn hình đăng nhập', 'Ứng dụng di động hoặc web admin của đối tượng sẽ lập tức nhận mã lỗi 401/SessionRevoked và đẩy về màn hình đăng nhập.'],
+            ['Ghi nhận Audit Log', 'Thao tác thu hồi kèm lý do và IP người thực hiện được tự động ghi nhận vào bảng AuditLog với hành động REVOKE_SESSION.']
+          ]
+        },
+        warnings: [
+          'Quy tắc an toàn hệ thống: Quản trị viên IT KHÔNG THỂ tự buộc đăng xuất chính mình (hiển thị nhãn "Chính mình") và KHÔNG ĐƯỢC PHÉP tác động lên tài khoản của thành viên IT khác (hiển thị nhãn "Tài khoản IT").'
+        ]
+      },
+      {
+        id: 'nhat-ky-kiem-toan-audit',
+        title: '13.2. Nhật ký kiểm toán 3 cấp độ (/audit-log)',
+        summary: 'Trang Nhật ký (/audit-log) lưu trữ mọi thao tác nhạy cảm của người dùng theo mô hình phân quyền 3 tầng nghiêm ngặt (audit.ts:203):',
+        tables: {
+          headers: ['Cấp độ người dùng', 'Phạm vi quan sát nhật ký trong mã nguồn'],
+          rows: [
+            ['Kỹ thuật viên IT', 'Toàn quyền quan sát 100% nhật ký hệ thống: Xem mọi hành động nghiệp vụ, quản lý tài khoản, thu hồi phiên làm việc và thao tác cấu hình máy chủ.'],
+            ['Quản trị cấp cao (SUPER_ADMIN)', 'Quan sát nhật ký nghiệp vụ và quản lý tài khoản thông thường. Tự động ẩn các thao tác nội bộ IT và thao tác thu hồi phiên kỹ thuật.'],
+            ['Quản trị viên (ADMIN)', 'Chỉ được phép xem các thao tác nghiệp vụ hàng ngày (duyệt đơn, chấm công, xuất báo cáo).' ]
+          ]
+        },
+        steps: [
+          {
+            title: 'Bước 1: Tra cứu và lọc nhật ký',
+            desc: 'Lọc theo khoảng ngày, người thực hiện, hoặc danh mục hành động: AUTH (đăng nhập/đổi mật khẩu), SESSIONS (thu hồi phiên), LEAVES (duyệt/từ chối đơn), ACCOUNTS (tạo/khóa tài khoản), ORGANIZATION (phòng ban/đội ngũ), SYSTEM (cấu hình).'
+          },
+          {
+            title: 'Bước 2: Mở Drawer xem chi tiết',
+            desc: 'Bấm nút "Chi tiết" ở cuối dòng để mở ngăn kéo bên phải. Hiển thị địa chỉ IP, User-Agent trình duyệt, mốc thời gian chính xác tới từng giây và khối JSON so sánh dữ liệu trước/sau thao tác.'
+          }
+        ]
+      },
+      {
+        id: 'giam-sat-ha-tang-health',
+        title: '13.3. Giám sát Sức khỏe Hạ tầng (/system-health)',
+        summary: 'Trang Sức khỏe hệ thống (/system-health) cung cấp telemetry đo lường thời gian thực hạ tầng máy chủ dành riêng cho IT:',
+        tables: {
+          headers: ['Chỉ số hạ tầng', 'Nguồn dữ liệu đo đạc thực tế trong mã nguồn (/api/v1/admin/system/health)'],
+          rows: [
+            ['Tải vi xử lý (CPU Load)', 'Đo lường trung bình tải trong 1 phút, 5 phút, 15 phút và tổng số nhân vi xử lý (os.loadavg(), os.cpus().length).'],
+            ['Bộ nhớ RAM tiến trình & Hệ thống', 'Đo đạc chính xác heapUsed, heapTotal, RSS của tiến trình Node.js và phần trăm bộ nhớ RAM toàn hệ điều hành.'],
+            ['Độ trễ Cơ sở dữ liệu (Database Probe)', 'Thực hiện truy vấn thăm dò "SELECT 1" định kỳ để đo độ trễ đáp ứng của cơ sở dữ liệu (latencyMs) và trạng thái kết nối (healthy/degraded/unhealthy).'],
+            ['Uptime & Thông tin bản dựng', 'Thời gian máy chủ duy trì hoạt động liên tục (uptimeSeconds), Commit Git hash hiện tại, phiên bản Node.js và hệ điều hành.'],
+            ['Biểu đồ diễn biến thời gian thực', 'Biểu đồ Recharts vẽ đường dao động tải CPU, RAM và độ trễ Database theo chu kỳ 10 giây qua useVisibilityInterval.']
+          ]
+        }
+      }
+    ]
+  },
+  {
     id: 'cai-dat-he-thong',
-    title: '11. Cài đặt hệ thống & Trạng thái tính năng',
+    title: '14. Cài đặt hệ thống & Trạng thái tính năng',
     iconName: 'Sliders',
     sections: [
       {
         id: 'kiem-toan-cai-dat',
-        title: '11.1. Hiện trạng các mục trong hộp thoại Cài đặt (SettingsModal.tsx)',
+        title: '14.1. Hiện trạng các mục trong hộp thoại Cài đặt (SettingsModal.tsx)',
         summary: 'Đối chiếu chính xác giữa giao diện Cài đặt và mã nguồn thực tế:',
         tables: {
           headers: ['Mục cài đặt (Tab)', 'Hiện trạng trong code', 'Bằng chứng mã nguồn & Khả năng tác động'],
@@ -454,7 +554,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             ['Push Notifications (Thông báo)', 'Hoạt động thật', 'Hệ thống gửi push notification thật qua Expo push token của thiết bị di động (SettingsModal.tsx:319, schema.prisma: pushToken).'],
             ['Email Báo Cáo Tuần (Thông báo)', 'Sắp ra mắt', 'Công tắc bị vô hiệu hóa (disabled), hiển thị huy hiệu "Sắp ra mắt" vì đang chờ cấu hình dịch vụ SMTP gửi mail tự động (SettingsModal.tsx:340).'],
             ['Bắt buộc Xác thực 2 Lớp - 2FA (Bảo mật)', 'Sắp ra mắt', 'Công tắc bị vô hiệu hóa (disabled), hiển thị huy hiệu "Sắp ra mắt" để tránh rủi ro khóa nhầm tài khoản (SettingsModal.tsx:373).'],
-            ['Force Logout All (Bảo mật)', 'Sắp ra mắt', 'Nút bấm bị vô hiệu hóa (disabled), hiển thị huy hiệu "Sắp ra mắt" do hệ thống dùng JWT stateless, cần bổ sung bảng Session Blacklist (SettingsModal.tsx:393).'],
+            ['Force Logout All (Bảo mật)', 'Sắp ra mắt', 'Nút bấm trong modal cài đặt bị vô hiệu hóa; tính năng thu hồi theo từng phiên cụ thể đã hoạt động chính thức tại trang /sessions (SettingsModal.tsx:393, sessions/page.tsx).'],
             ['Giám sát Máy chủ (Máy chủ)', 'Đo đạc thật 100%', 'Đo thật từ API /api/v1/admin/system/health: CPU load/cores, RAM heap/system, độ trễ Database latencyMs (qua query SELECT 1), Uptime, và lịch sử Cron tự động checkout 17:30 (SettingsModal.tsx:441-520). Cần quyền system.manage.']
           ]
         }
@@ -463,12 +563,12 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'app-di-dong',
-    title: '12. Hướng dẫn Ứng dụng di động (Cho nhân viên)',
+    title: '15. Hướng dẫn Ứng dụng di động (Cho nhân viên)',
     iconName: 'Smartphone',
     sections: [
       {
         id: 'cac-nut-thao-tac-mobile',
-        title: '12.1. Các nút và thao tác có thật trên ứng dụng di động',
+        title: '15.1. Các nút và thao tác có thật trên ứng dụng di động',
         summary: 'Chi tiết các nút bấm và quy trình thao tác trên màn hình Hiện trường (TrackingScreen.tsx):',
         steps: [
           {
@@ -495,7 +595,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
       },
       {
         id: 'che-do-offline',
-        title: '12.2. Chế độ hoạt động khi mất kết nối mạng (Offline Queue)',
+        title: '15.2. Chế độ hoạt động khi mất kết nối mạng (Offline Queue)',
         summary: 'Ứng dụng di động được trang bị cơ chế tự bảo vệ dữ liệu khi làm việc ở vùng sóng yếu (CheckinQueue.ts, AttendanceQueue.ts):',
         paragraphs: [
           '• Khi mất kết nối Internet, ảnh chụp và tọa độ GPS check-in sẽ được lưu trữ an toàn trong hàng đợi cơ sở dữ liệu SQLite trên máy điện thoại với trạng thái synced = 0.',
@@ -506,12 +606,12 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'su-co-va-faq',
-    title: '13. Câu hỏi thường gặp & Xử lý sự cố',
+    title: '16. Xử lý sự cố & Thuật ngữ',
     iconName: 'HelpCircle',
     sections: [
       {
         id: 'faq-list',
-        title: '13.1. Các tình huống thường gặp & Cách xử lý',
+        title: '16.1. Các tình huống thường gặp & Cách xử lý',
         summary: 'Cẩm nang khắc phục sự cố nhanh dành cho quản trị viên:',
         tables: {
           headers: ['Tình huống / Hiện tượng', 'Nguyên nhân thực tế', 'Cách xử lý khuyến nghị'],
@@ -537,28 +637,21 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
               'Hệ thống tự động chốt giờ kết thúc ca lúc 17:30. Quản lý có thể xem giờ check-in cuối cùng trên bảng Đối soát để xác minh.'
             ],
             [
-              'Không thấy mục Quản lý Tài khoản hoặc Tổ chức',
-              'Tài khoản đang đăng nhập có vai trò Quản lý (MANAGER) hoặc Nhân viên (EMPLOYEE), không có quyền system.manage hay users.manage.',
-              'Liên hệ tài khoản ADMIN hoặc SUPER_ADMIN nếu cần nâng quyền truy cập.'
+              'Không thấy mục Quản lý Tài khoản, Tổ chức hoặc Phiên',
+              'Tài khoản đang đăng nhập không có vai trò phù hợp (MANAGER, EMPLOYEE không thấy Tài khoản/Tổ chức; chỉ IT mới thấy Phiên đăng nhập).',
+              'Đăng nhập bằng tài khoản có vai trò ADMIN, SUPER_ADMIN hoặc IT tương ứng.'
             ],
             [
               'Ảnh check-in không tải lên được',
               'Đường truyền mạng tại hiện trường chập chờn hoặc hết dung lượng 4G.',
-              'Ảnh sẽ được lưu trong hàng đợi bộ nhớ điện thoại. Nhân viên chỉ cần giữ nguyên app và di chuyển đến nơi có sóng tốt hơn để app tự đồng bộ.'
+              'Ảnh sẽ được lưu trong hàng đợi bộ nhớ điện thoại SQLite. Nhân viên chỉ cần giữ nguyên app và di chuyển đến nơi có sóng tốt hơn để app tự đồng bộ.'
             ]
           ]
         }
-      }
-    ]
-  },
-  {
-    id: 'thuat-ngu',
-    title: '14. Bảng thuật ngữ hệ thống',
-    iconName: 'BookMarked',
-    sections: [
+      },
       {
         id: 'danh-sach-thuat-ngu',
-        title: '14.1. Giải thích các thuật ngữ chuyên môn',
+        title: '16.2. Giải thích các thuật ngữ chuyên môn',
         summary: 'Định nghĩa ngắn gọn các khái niệm thường gặp:',
         tables: {
           headers: ['Thuật ngữ', 'Ý nghĩa chuẩn theo mã nguồn'],
@@ -567,11 +660,14 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
             ['Check-in', 'Hành động chụp ảnh kèm tọa độ thực tế tại hiện trường để chứng minh sự có mặt.'],
             ['Vào ca (Start Shift)', 'Hành động kích hoạt ca làm việc trong ngày trên ứng dụng di động.'],
             ['Kết thúc ca (End Shift)', 'Hành động chốt lại thời gian làm việc để tính tổng giờ công.'],
-            ['Trễ tín hiệu (Stale)', 'Trạng thái thiết bị không cập nhật tọa độ mới trong khoảng từ 5 đến 15 phút, hoặc có heartbeat nhưng chưa có GPS.'],
-            ['Offline', 'Trạng thái thiết bị ngắt kết nối hoàn toàn trên 15 phút hoặc đã kết thúc ca.'],
-            ['OT (Overtime)', 'Thời gian làm việc tăng ca phát sinh sau khung giờ 17:30 chiều.'],
+            ['Trực tuyến (LIVE)', 'Thiết bị gửi tọa độ GPS cách hiện tại <= 60 giây.'],
+            ['Vừa cập nhật (RECENT)', 'Thiết bị gửi tọa độ GPS cách hiện tại từ 61 đến 300 giây (1-5 phút).'],
+            ['Trễ tín hiệu (STALE)', 'Thiết bị không cập nhật tọa độ mới trong khoảng từ 301 đến 900 giây (5-15 phút), hoặc có heartbeat trong 180s nhưng chưa có GPS.'],
+            ['Mất tín hiệu (OFFLINE)', 'Thiết bị ngắt kết nối hoàn toàn trên 900 giây (15 phút) khi đang trong ca hoặc chưa vào ca / đã kết thúc ca.'],
+            ['Tăng ca (OT)', 'Thời gian làm việc tăng ca phát sinh sau khung giờ 17:30 chiều.'],
             ['Auto-checkout', 'Quy trình máy chủ chạy tự động lúc 17:30 để kết thúc ca cho những người quên chốt ca.'],
-            ['RBAC', 'Mô hình phân quyền dựa trên vai trò (Role-Based Access Control) với 4 vai trò: SUPER_ADMIN, ADMIN, MANAGER, EMPLOYEE.']
+            ['Thu hồi phiên (Revoke)', 'Hành động cưỡng chế chấm dứt token và ngắt socket của tài khoản ngay lập tức (IT Exclusive).'],
+            ['RBAC', 'Mô hình phân quyền dựa trên vai trò (Role-Based Access Control) gồm: SUPER_ADMIN, ADMIN, IT, MANAGER, EMPLOYEE.']
           ]
         }
       }
