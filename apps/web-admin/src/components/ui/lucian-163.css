@@ -1,0 +1,137 @@
+/* Lucian UX/UI Prompt #163 · MIT License (c) 2026 Seokwoooo · FieldPulse Adaptation */
+
+.u163 {
+  width: 100%;
+  position: relative;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fp-text-primary);
+  background: var(--fp-bg-panel);
+  border-radius: 16px;
+  border: 1px solid var(--fp-border);
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.u163 .actual-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fp-text-primary);
+}
+
+.u163 .actual-label b {
+  font-size: 24px;
+  font-weight: 850;
+  color: var(--fp-accent);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.u163 .bullet {
+  height: 38px;
+  position: relative;
+  margin-top: 18px;
+  border-radius: 8px;
+  background: var(--fp-bg-elevated);
+  border: 1px solid var(--fp-border);
+  overflow: visible;
+}
+
+.u163 .actual {
+  position: absolute;
+  height: 20px;
+  top: 8px;
+  left: 0;
+  background: linear-gradient(90deg, #3b82f6, #06b6d4);
+  border-radius: 0 4px 4px 0;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.u163 .target {
+  position: absolute;
+  width: 3px;
+  top: -6px;
+  bottom: -6px;
+  background: #f43f5e;
+  border-radius: 2px;
+  transition: left 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 2;
+  box-shadow: 0 0 6px rgba(244, 63, 94, 0.5);
+}
+
+.u163 .target::before {
+  content: attr(data-value) '%';
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  color: #f43f5e;
+  white-space: nowrap;
+}
+
+.u163 .ticks {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 10px;
+  color: var(--fp-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.u163 .status {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--fp-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.u163 .status b {
+  color: var(--fp-text-primary);
+}
+
+.u163 .status-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.u163 .status-tag.up {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.u163 .status-tag.down {
+  color: #f43f5e;
+  background: rgba(244, 63, 94, 0.1);
+  border-color: rgba(244, 63, 94, 0.2);
+}
+
+.u163-note {
+  margin-top: 10px;
+  font-size: 10px;
+  color: var(--fp-text-muted);
+  border-top: 1px solid var(--fp-border);
+  padding-top: 6px;
+  opacity: 0.85;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .u163 .actual,
+  .u163 .target {
+    transition: none !important;
+  }
+}

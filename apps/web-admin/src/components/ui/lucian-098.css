@@ -1,0 +1,45 @@
+/* Lucian UX/UI Prompt #098 · MIT License (c) 2026 Seokwoooo · FieldPulse Adaptation */
+
+.u098-roll {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  height: 1.25em;
+  line-height: 1.25em;
+  vertical-align: middle;
+}
+
+.u098-col {
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.25em;
+  transform: translateY(calc(var(--d, 0) * -1.25em));
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.u098-col span {
+  display: inline-block;
+  height: 1.25em;
+  line-height: 1.25em;
+  text-align: center;
+  font-weight: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+.u098-sym {
+  display: inline-block;
+  height: 1.25em;
+  line-height: 1.25em;
+  font-weight: inherit;
+  color: inherit;
+}
+
+/* Reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .u098-col {
+    transition: none !important;
+  }
+}

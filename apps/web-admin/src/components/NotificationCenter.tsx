@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import {
   Calendar,
@@ -156,6 +156,79 @@ function formatRelativeTimeVN(dateInput?: string | number | Date | null): string
   }).format(new Date(timeMs));
 }
 
+// Helper external store cho Auth User Info
+let cachedUserInfoRaw = '';
+let cachedUserInfo: { username: string; role: string } | null = null;
+
+function getUserInfoSnapshot(): { username: string; role: string } | null {
+  if (typeof window === 'undefined') return null;
+  const info = getUserInfo();
+  const raw = JSON.stringify(info);
+  if (raw !== cachedUserInfoRaw) {
+    cachedUserInfoRaw = raw;
+    cachedUserInfo = info;
+  }
+  return cachedUserInfo;
+}
+
+function subscribeUserInfo(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('storage', handler);
+  window.addEventListener('auth-account-changed', handler);
+  window.addEventListener('auth-logout', handler);
+  return () => {
+    window.removeEventListener('storage', handler);
+    window.removeEventListener('auth-account-changed', handler);
+    window.removeEventListener('auth-logout', handler);
+  };
+}
+
+// Helper external store cho Read Notification IDs
+const NOTIF_STORAGE_EVENT = 'fp-notifications-read-changed';
+let cachedReadIdsRaw = '';
+let cachedReadIdsSet = new Set<string>();
+
+function getReadIdsSnapshot(key: string): Set<string> {
+  if (typeof window === 'undefined') return cachedReadIdsSet;
+  try {
+    const raw = localStorage.getItem(key) || '[]';
+    if (raw !== cachedReadIdsRaw) {
+      cachedReadIdsRaw = raw;
+      const parsed = JSON.parse(raw);
+      cachedReadIdsSet = new Set(Array.isArray(parsed) ? parsed : []);
+    }
+  } catch {
+    // fallback
+  }
+  return cachedReadIdsSet;
+}
+
+function subscribeReadIds(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const handler = () => callback();
+  window.addEventListener('storage', handler);
+  window.addEventListener(NOTIF_STORAGE_EVENT, handler);
+  return () => {
+    window.removeEventListener('storage', handler);
+    window.removeEventListener(NOTIF_STORAGE_EVENT, handler);
+  };
+}
+
+function saveReadIds(key: string, set: Set<string>) {
+  try {
+    const raw = JSON.stringify(Array.from(set));
+    localStorage.setItem(key, raw);
+    cachedReadIdsRaw = raw;
+    cachedReadIdsSet = new Set(set);
+    window.dispatchEvent(new Event(NOTIF_STORAGE_EVENT));
+  } catch (err) {
+    console.warn('[NotificationCenter] Không thể lưu readIds:', err);
+  }
+}
+
+const emptySubscribe = () => () => {};
+
 export default function NotificationCenter() {
   const router = useRouter();
   const pathname = usePathname();
@@ -165,40 +238,35 @@ export default function NotificationCenter() {
   const [activeTab, setActiveTab] = useState<'notifications' | 'changelog'>('notifications');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [userInfo] = useState<{ username: string; role: string } | null>(() => {
-    if (typeof window !== 'undefined') {
-      return getUserInfo();
-    }
-    return null;
-  });
-  const [readIds, setReadIds] = useState<Set<string>>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const info = getUserInfo();
-        const username = info?.username || 'admin';
-        const stored = localStorage.getItem(`fp_read_notifications_${username}`);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            return new Set(parsed);
-          }
-        }
-      } catch (err) {
-        console.warn('[NotificationCenter] Không thể đọc localStorage:', err);
-      }
-    }
-    return new Set();
-  });
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const isFetchingRef = useRef(false);
-  const cachedGeofencesRef = useRef<Geofence[] | null>(null);
+  // Đồng bộ client-side storage an toàn bằng useSyncExternalStore (không gây hydration mismatch, không dùng setTimeout)
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const userInfo = useSyncExternalStore(
+    subscribeUserInfo,
+    getUserInfoSnapshot,
+    () => null
+  );
 
   // Storage key theo tài khoản đăng nhập
   const storageKey = useMemo(() => {
     const username = userInfo?.username || 'admin';
     return `fp_read_notifications_${username}`;
   }, [userInfo]);
+
+  const readIds = useSyncExternalStore(
+    subscribeReadIds,
+    () => getReadIdsSnapshot(storageKey),
+    () => cachedReadIdsSet
+  );
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isFetchingRef = useRef(false);
+  const cachedGeofencesRef = useRef<Geofence[] | null>(null);
 
   // Đóng khi click ngoài dropdown
   useEffect(() => {
@@ -469,10 +537,10 @@ export default function NotificationCenter() {
 
   // Initial fetch
   useEffect(() => {
-    const timer = setTimeout(() => {
-      void fetchOperationalNotifications(false);
-    }, 0);
-    return () => clearTimeout(timer);
+    const execute = async () => {
+      await fetchOperationalNotifications(true);
+    };
+    void execute();
   }, [fetchOperationalNotifications]);
 
   // Periodic 60s background poll (maxAgeMs = 10s cho poll định kỳ, undefined khi quay lại tab)
@@ -528,14 +596,14 @@ export default function NotificationCenter() {
     return notifications.filter((n) => !readIds.has(n.id)).length;
   }, [notifications, readIds]);
 
+  // Chỉ hiển thị số lượng chưa đọc khi đã đọc xong trạng thái từ client storage (isHydrated)
+  // Ngăn chặn hoàn toàn hiện tượng nháy số huy hiệu (flash of unread badge)
+  const effectiveUnreadCount = isHydrated ? unreadCount : 0;
+  const isBadgeVisible = isHydrated && effectiveUnreadCount > 0;
+
   // Lưu trạng thái đã đọc vào localStorage an toàn
   const persistReadIds = (newSet: Set<string>) => {
-    setReadIds(newSet);
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(Array.from(newSet)));
-    } catch (err) {
-      console.warn('[NotificationCenter] Không thể ghi localStorage:', err);
-    }
+    saveReadIds(storageKey, newSet);
   };
 
   // Đánh dấu đã đọc tất cả
@@ -579,19 +647,19 @@ export default function NotificationCenter() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`u074-bell ${unreadCount > 0 ? 'ring' : ''}`}
+        className={`u074-bell ${isBadgeVisible ? 'ring' : ''}`}
         aria-expanded={isOpen}
-        aria-label={`Trung tâm thông báo, ${unreadCount} chưa đọc`}
+        aria-label={`Trung tâm thông báo, ${effectiveUnreadCount} chưa đọc`}
         title="Trung tâm thông báo"
       >
         <svg viewBox="0 0 22 22" aria-hidden="true">
           <path d="M5.5 15V10a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14zM9 18.5a2 2 0 0 0 4 0" />
         </svg>
         <span
-          className={`u074-badge ${unreadCount === 0 ? 'zero' : ''}`}
+          className={`u074-badge ${!isBadgeVisible ? 'zero' : ''}`}
           aria-hidden="true"
         >
-          {unreadCount > 99 ? '99+' : unreadCount}
+          {isBadgeVisible ? (effectiveUnreadCount > 99 ? '99+' : effectiveUnreadCount) : ''}
         </span>
       </button>
 
@@ -603,9 +671,9 @@ export default function NotificationCenter() {
             <div className="flex items-center justify-between mb-2 px-1">
               <div className="flex items-center gap-2">
                 <h3 className="font-bold text-[var(--fp-text-primary)] text-sm">Trung tâm thông báo</h3>
-                {unreadCount > 0 && (
+                {isBadgeVisible && (
                   <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--fp-accent)]/15 text-[var(--fp-accent)] border border-[var(--fp-accent)]/25">
-                    {unreadCount} chưa đọc
+                    {effectiveUnreadCount} chưa đọc
                   </span>
                 )}
               </div>
@@ -632,7 +700,7 @@ export default function NotificationCenter() {
                 }`}
               >
                 <span>Thông báo</span>
-                {unreadCount > 0 && (
+                {isBadgeVisible && (
                   <span className="w-2 h-2 rounded-full bg-[var(--fp-accent)]" />
                 )}
               </button>

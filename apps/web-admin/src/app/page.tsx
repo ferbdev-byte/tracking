@@ -60,11 +60,11 @@ const MapComponent = dynamic(() => import('../components/Map'), {
   ),
 });
 
-const BentoChart = dynamic(() => import('../components/dashboard/BentoChart'), {
+const DashboardAnalyticsSection = dynamic(() => import('../components/dashboard/DashboardAnalyticsSection'), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full min-h-[160px] rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse flex items-center justify-center text-[var(--fp-text-muted)] text-xs">
-      Đang tải biểu đồ…
+      Đang tải số liệu phân tích…
     </div>
   ),
 });
@@ -97,7 +97,10 @@ import { findGeofenceForPoint } from '../lib/geoUtils';
 
 function createFallbackMarker(emp: EmployeeDetail, nowMs: number = Date.now()): LocationData {
   const unified = getUnifiedEmployeeStatus(emp, nowMs);
-  const deviceTime = emp.lastKnownLocation?.timestamp || (emp as any).deviceTime || (emp as any).lastSeen || '';
+  const rawEmp = emp as unknown as Record<string, unknown>;
+  const rawDeviceTime = typeof rawEmp.deviceTime === 'string' ? rawEmp.deviceTime : '';
+  const rawLastSeen = typeof rawEmp.lastSeen === 'string' ? rawEmp.lastSeen : '';
+  const deviceTime = emp.lastKnownLocation?.timestamp || rawDeviceTime || rawLastSeen || '';
   return {
     userId: emp.id,
     userName: emp.fullName || emp.name || emp.username || emp.id,
@@ -207,10 +210,13 @@ export default function DashboardPage() {
   // Index latest checkin for point filtering
   const employeeLocationMap = useMemo(() => {
     const map = new Map<string, string>();
-    const latestCheckinMap = new Map<string, any>();
+    const latestCheckinMap = new Map<
+      string,
+      { id?: string; deviceTime?: string; latitude?: number; longitude?: number }
+    >();
     for (const chk of checkins) {
       const existing = latestCheckinMap.get(chk.userId);
-      if (!existing || new Date(chk.deviceTime).getTime() > new Date(existing.deviceTime).getTime()) {
+      if (!existing || new Date(chk.deviceTime || 0).getTime() > new Date(existing.deviceTime || 0).getTime()) {
         latestCheckinMap.set(chk.userId, chk);
       }
     }
@@ -632,9 +638,15 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Chart (Right Bottom) */}
+        {/* Analytics Section (Lucian 095 Bar Chart, 099 Activity Rings, 163 Bullet Gauge) */}
         <div className="order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
-          <BentoChart checkins={checkins} isLoading={isInitialLoading} />
+          <DashboardAnalyticsSection
+            checkins={checkins}
+            employees={employees}
+            countCheckedIn={countCheckedIn}
+            countLive={countLive}
+            isLoading={isInitialLoading}
+          />
         </div>
 
 

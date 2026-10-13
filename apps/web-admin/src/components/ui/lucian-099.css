@@ -1,0 +1,145 @@
+/* Lucian UX/UI Prompt #099 · MIT License (c) 2026 Seokwoooo · FieldPulse Adaptation */
+
+.u099 {
+  width: 100%;
+  position: relative;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fp-text-primary);
+  background: var(--fp-bg-panel);
+  border-radius: 16px;
+  border: 1px solid var(--fp-border);
+  padding: 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.u099-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.u099-h b {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--fp-text-primary);
+}
+
+.u099-dt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fp-text-muted);
+}
+
+.u099-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.u099-rg {
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+
+.u099-r {
+  transition: opacity 0.2s;
+}
+
+.u099.has .u099-r:not(.on) {
+  opacity: 0.35;
+}
+
+.u099-r circle {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.u099-r .t {
+  stroke-opacity: 0.15;
+}
+
+.u099-lg {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.u099-it {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--fp-bg-elevated);
+  text-align: left;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+}
+
+.u099-it:hover,
+.u099-it.on {
+  border-color: var(--fp-border);
+  background: var(--fp-bg-hover);
+  transform: translateX(2px);
+}
+
+.u099-it small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fp-text-muted);
+}
+
+.u099-it small i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.u099-it b {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 1px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--c);
+  font-variant-numeric: tabular-nums;
+}
+
+.u099-it b span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fp-text-muted);
+}
+
+.u099-note {
+  margin-top: 12px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--fp-text-muted);
+  line-height: 1.4;
+  border-top: 1px solid var(--fp-border);
+  padding-top: 8px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .u099-r circle,
+  .u099-it {
+    transition: none !important;
+  }
+}

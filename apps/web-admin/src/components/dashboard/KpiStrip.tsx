@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { LucianRollingNumber } from '../ui/LucianRollingNumber';
 
 export const KpiStrip = memo(function KpiStrip({
   countCheckedIn,
@@ -36,7 +37,11 @@ export const KpiStrip = memo(function KpiStrip({
         {loading ? (
           <span className="h-6 w-10 my-0.5 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse inline-block" />
         ) : (
-          <span className="kpi-number text-[var(--fp-text-primary)]">{countCheckedIn}</span>
+          <LucianRollingNumber
+            value={countCheckedIn}
+            label="Số nhân viên vào ca"
+            className="kpi-number text-[var(--fp-text-primary)]"
+          />
         )}
         {currentFilter === 'CHECKED_IN' && (
           <span className="absolute bottom-0 left-3 right-3 h-1 bg-[var(--fp-accent)] rounded-t-full" />
@@ -60,7 +65,11 @@ export const KpiStrip = memo(function KpiStrip({
         {loading ? (
           <span className="h-6 w-10 my-0.5 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse inline-block" />
         ) : (
-          <span className="kpi-number text-[var(--fp-live)]">{countLive}</span>
+          <LucianRollingNumber
+            value={countLive}
+            label="Số nhân viên GPS trực tuyến"
+            className="kpi-number text-[var(--fp-live)]"
+          />
         )}
         {currentFilter === 'LIVE' && (
           <span className="absolute bottom-0 left-3 right-3 h-1 bg-[var(--fp-live)] rounded-t-full" />
@@ -84,7 +93,11 @@ export const KpiStrip = memo(function KpiStrip({
         {loading ? (
           <span className="h-6 w-10 my-0.5 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse inline-block" />
         ) : (
-          <span className="kpi-number text-[var(--fp-stale)]">{countStale}</span>
+          <LucianRollingNumber
+            value={countStale}
+            label="Số nhân viên trễ tín hiệu"
+            className="kpi-number text-[var(--fp-stale)]"
+          />
         )}
         {currentFilter === 'STALE' && (
           <span className="absolute bottom-0 left-3 right-3 h-1 bg-[var(--fp-stale)] rounded-t-full" />
@@ -108,7 +121,11 @@ export const KpiStrip = memo(function KpiStrip({
         {loading ? (
           <span className="h-6 w-10 my-0.5 rounded bg-slate-200 dark:bg-slate-700/60 animate-pulse inline-block" />
         ) : (
-          <span className="kpi-number text-[var(--fp-offline)]">{countOffline}</span>
+          <LucianRollingNumber
+            value={countOffline}
+            label="Số nhân viên ngoại tuyến"
+            className="kpi-number text-[var(--fp-offline)]"
+          />
         )}
         {currentFilter === 'OFFLINE' && (
           <span className="absolute bottom-0 left-3 right-3 h-1 bg-[var(--fp-offline)] rounded-t-full" />
