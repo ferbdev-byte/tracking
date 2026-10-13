@@ -28,6 +28,8 @@ model Organization {
   settings      SystemSetting[]
   leaveRequests LeaveRequest[]
   dailyReports  DailyReport[]
+  weeklyAvailabilities WeeklyAvailability[]
+  workShifts           WorkShift[]
   
   createdAt     DateTime     @default(now())
 }
@@ -161,6 +163,8 @@ model User {
   auditLogs      AuditLog[]
   leaveRequests  LeaveRequest[]
   dailyReports   DailyReport[]
+  weeklyAvailabilities WeeklyAvailability[]
+  workShifts           WorkShift[]
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -406,4 +410,45 @@ model DailyReport {
 
   @@unique([userId, date])
   @@index([organizationId])
+}
+
+// [NEW]
+model WeeklyAvailability {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  dayOfWeek      Int          // 1 = Monday ... 7 = Sunday
+  startMinute    Int          // 0 - 1439 (minute from 00:00)
+  endMinute      Int          // 1 - 1440
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId])
+  @@index([userId, dayOfWeek])
+}
+
+// [NEW]
+model WorkShift {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  title          String
+  startTime      DateTime
+  endTime        DateTime
+  location       String?
+  notes          String?
+  status         String       @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED
+
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  user           User         @relation(fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, startTime, endTime])
+  @@index([organizationId, userId, startTime])
 }
