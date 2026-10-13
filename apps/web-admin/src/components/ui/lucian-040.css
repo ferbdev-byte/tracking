@@ -16,6 +16,18 @@
   flex-direction: column;
 }
 
+@media (max-width: 767.98px) {
+  .u040-rail-container {
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .u040-rail-container {
+    display: flex !important;
+  }
+}
+
 .u040-rail-container.collapsed {
   width: var(--rw-collapsed);
 }

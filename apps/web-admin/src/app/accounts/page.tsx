@@ -402,7 +402,7 @@ export default function AccountManagement() {
       </header>
 
       {/* Content Area */}
-      <div className="flex-1 overflow-auto p-5 flex flex-col gap-4 relative z-10">
+      <div className="flex-1 overflow-auto p-3 sm:p-5 flex flex-col gap-4 relative z-10">
         {activeTab === 'PERMISSIONS' ? (
           <div className="animate-fp-fade-up">
             <LucianPermissionMatrix />

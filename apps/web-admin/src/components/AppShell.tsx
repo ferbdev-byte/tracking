@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { isAuthenticated } from '../lib/auth';
 
@@ -12,25 +12,26 @@ import { LucianSideRail } from './navigation/LucianSideRail';
 import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
 
+const emptySubscribe = () => () => {};
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [checked, setChecked] = useState(false);
-
   const isPublic = PUBLIC_ROUTES.includes(pathname);
 
-  useEffect(() => {
-    if (isPublic) {
-      setChecked(true);
-      return;
-    }
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-    if (!isAuthenticated()) {
+  const isAuthed = isClient ? isAuthenticated() : false;
+
+  useEffect(() => {
+    if (!isPublic && isClient && !isAuthed) {
       router.replace('/login');
-    } else {
-      setChecked(true);
     }
-  }, [pathname, router, isPublic]);
+  }, [isPublic, isClient, isAuthed, router]);
 
   // Public routes (login page): render without any shell
   if (isPublic) {
@@ -38,7 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   // Private routes: show loading until auth is confirmed
-  if (!checked) {
+  if (!isClient || !isAuthed) {
     return (
       <div
         className="flex h-full w-full items-center justify-center flex-col gap-3"
@@ -67,7 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <LucianSideRail />
       <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)]">
         <Header />
-        <div className="flex-1 overflow-y-auto pb-16 md:pb-0">
+        <div className="flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
           {children}
         </div>
       </main>

@@ -137,6 +137,19 @@ export function LucianWeeklyAvailability({
     toggleSlot(index, paintMode);
   };
 
+  const handleGridPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || readOnly || loading || saving) return;
+    // Hỗ trợ cảm ứng kéo/vuốt tay (touch dragging) trên thiết bị di động
+    const target = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    const slotBtn = target?.closest('[data-slot-index]') as HTMLElement | null;
+    if (slotBtn) {
+      const idx = Number(slotBtn.getAttribute('data-slot-index'));
+      if (!Number.isNaN(idx)) {
+        toggleSlot(idx, paintMode);
+      }
+    }
+  };
+
   const handlePointerUp = () => {
     setIsDragging(false);
   };
@@ -231,7 +244,7 @@ export function LucianWeeklyAvailability({
           </div>
         )}
 
-        <div className="u109-grid">
+        <div className="u109-grid" onPointerMove={handleGridPointerMove}>
           {/* Header ngày */}
           <div className="u109-cell-header" />
           {DAYS.map((d) => (
@@ -251,6 +264,7 @@ export function LucianWeeklyAvailability({
                   <button
                     key={d.key}
                     type="button"
+                    data-slot-index={index}
                     disabled={readOnly || loading || saving}
                     onPointerDown={() => handlePointerDown(index)}
                     onPointerEnter={() => handlePointerEnter(index)}
