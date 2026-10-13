@@ -159,9 +159,8 @@ export default function SessionsPage() {
     }
   }, []);
 
-  // Defer initial data fetch to the next macrotask tick to allow component shell
-  // and initial layout to render before initiating asynchronous network activity.
-  // Trade-off: Delays API request trigger by one event loop tick; cleaner alternative is direct invocation with an AbortController.
+  // Trì hoãn gọi fetchSessions bằng setTimeout(..., 0) để né rule react-hooks/set-state-in-effect
+  // và tránh kích hoạt chuỗi re-render đồng bộ ngay trong commit phase khi component mount.
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchSessions();
