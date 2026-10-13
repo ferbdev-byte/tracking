@@ -30,7 +30,9 @@ export class AuthorizationService {
     'Notification': 'userId',
     'AuditLog': 'actorUserId',
     'LeaveRequest': 'userId',
-    'DailyReport': 'userId'
+    'DailyReport': 'userId',
+    'WeeklyAvailability': 'userId',
+    'WorkShift': 'userId'
   };
 
   async hasPermission(user: AuthUser, permissionAction: string): Promise<boolean> {
@@ -164,7 +166,9 @@ export class AuthorizationService {
       'Notification': 'user',
       'AuditLog': 'actor',
       'LeaveRequest': 'user',
-      'DailyReport': 'user'
+      'DailyReport': 'user',
+      'WeeklyAvailability': 'user',
+      'WorkShift': 'user'
     };
     return relationMappings[resource] || null;
   }

@@ -119,5 +119,12 @@ import { getActiveSessions, revokeSession } from '../controllers/sessions';
 router.get('/sessions/active', getActiveSessions);
 router.post('/sessions/:userId/revoke', revokeSession);
 
+// Schedule & Shifts (109 & 110)
+import { getWeeklyAvailability, updateWeeklyAvailability, getWorkShifts, rescheduleWorkShift } from '../controllers/schedule';
+router.get('/schedule/availability', requirePermission('schedule.manage'), getWeeklyAvailability);
+router.put('/schedule/availability', requirePermission('schedule.manage'), updateWeeklyAvailability);
+router.get('/schedule/shifts', requirePermission('schedule.manage'), getWorkShifts);
+router.put('/schedule/shifts/:id/reschedule', requirePermission('schedule.manage'), rescheduleWorkShift);
+
 export default router;
 
