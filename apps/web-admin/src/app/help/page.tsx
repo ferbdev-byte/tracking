@@ -63,6 +63,9 @@ export default function AdminHelpPage() {
   const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
+  // Defer client auth resolution to the next macrotask tick to prevent hydration mismatch
+  // and avoid cascading synchronous re-renders during initial mount.
+  // Trade-off: Causes a 1-tick deferral before auth settles, but guarantees safe client-side hydration.
   useEffect(() => {
     const timer = setTimeout(() => {
       setUserInfo(getUserInfo());

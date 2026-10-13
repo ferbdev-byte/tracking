@@ -159,6 +159,9 @@ export default function SessionsPage() {
     }
   }, []);
 
+  // Defer initial data fetch to the next macrotask tick to allow component shell
+  // and initial layout to render before initiating asynchronous network activity.
+  // Trade-off: Delays API request trigger by one event loop tick; cleaner alternative is direct invocation with an AbortController.
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchSessions();
