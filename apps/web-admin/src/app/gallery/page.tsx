@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight, X, Loader2 } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
+import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -30,7 +31,7 @@ export default function GalleryPage() {
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);
   const [userPhotos, setUserPhotos] = useState<Checkin[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
-  const [selectedImage, setSelectedImage] = useState<{ url: string; time: string; index: number } | null>(null);
+  const [selectedProofData, setSelectedProofData] = useState<FieldProofData | null>(null);
 
   // Load employee list
   useEffect(() => {
@@ -75,67 +76,32 @@ export default function GalleryPage() {
     loadPhotos();
   }, [selectedUser]);
 
-  const handleNextImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (selectedImage && selectedImage.index < userPhotos.length - 1) {
-      const nextIdx = selectedImage.index + 1;
-      const nextPhoto = userPhotos[nextIdx];
-      
-      if (nextPhoto.imageUrl?.startsWith('/uploads/')) {
-        const match = nextPhoto.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
-        if (match) {
-          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: nextPhoto.deviceTime, index: nextIdx });
-          return;
-        }
-      }
-
-      authFetch(`${API_URL}/api/v1/files/checkins/${nextPhoto.id}/url`).then(async (res) => {
-        if (!res.ok) throw new Error('API Error');
-        return res.json();
-      }).then((data) => {
-        setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: nextPhoto.deviceTime, index: nextIdx });
-      }).catch(err => console.error(err));
-    }
-  };
-
-  const handlePrevImage = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (selectedImage && selectedImage.index > 0) {
-      const prevIdx = selectedImage.index - 1;
-      const prevPhoto = userPhotos[prevIdx];
-      
-      if (prevPhoto.imageUrl?.startsWith('/uploads/')) {
-        const match = prevPhoto.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
-        if (match) {
-          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: prevPhoto.deviceTime, index: prevIdx });
-          return;
-        }
-      }
-
-      authFetch(`${API_URL}/api/v1/files/checkins/${prevPhoto.id}/url`).then(async (res) => {
-        if (!res.ok) throw new Error('API Error');
-        return res.json();
-      }).then((data) => {
-        setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: prevPhoto.deviceTime, index: prevIdx });
-      }).catch(err => console.error(err));
-    }
-  };
-
-  const openImage = async (checkin: Checkin, index: number) => {
+  const openImage = async (checkin: Checkin) => {
     try {
+      let fullUrl = '';
       if (checkin.imageUrl?.startsWith('/uploads/')) {
         const match = checkin.imageUrl.match(/\/uploads\/([^/]+)\/(.*)/);
         if (match) {
-          setSelectedImage({ url: `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`, time: checkin.deviceTime, index });
-          return;
+          fullUrl = `${API_URL}/api/v1/files/local/${match[1]}/${match[2]}`;
         }
       }
 
-      const res = await authFetch(`${API_URL}/api/v1/files/checkins/${checkin.id}/url`);
-      if (!res.ok) throw new Error('API Error');
-      const data = await res.json();
-      setSelectedImage({ url: data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url, time: checkin.deviceTime, index });
-    } catch (e) {
+      if (!fullUrl) {
+        const res = await authFetch(`${API_URL}/api/v1/files/checkins/${checkin.id}/url`);
+        if (!res.ok) throw new Error('API Error');
+        const data = await res.json();
+        fullUrl = data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url;
+      }
+
+      setSelectedProofData({
+        employeeName: selectedUser?.name || 'Nhân viên',
+        photoUrl: fullUrl,
+        latitude: checkin.latitude,
+        longitude: checkin.longitude,
+        accuracy: checkin.accuracy,
+        deviceTime: checkin.deviceTime,
+      });
+    } catch {
       alert('Lỗi khi tải ảnh');
     }
   };
@@ -240,7 +206,7 @@ export default function GalleryPage() {
                   {userPhotos.map((photo, idx) => (
                     <div 
                       key={photo.id}
-                      onClick={() => openImage(photo, idx)}
+                      onClick={() => openImage(photo)}
                       className="group cursor-pointer rounded-xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] overflow-hidden transition-all hover:ring-2 hover:ring-[var(--fp-accent)] hover:shadow-[var(--fp-shadow-md)]"
                     >
                       {/* Fake preview thumbnail (using icon for now until signed URL is loaded) */}
@@ -263,64 +229,12 @@ export default function GalleryPage() {
         )}
       </div>
 
-      {/* Image Viewer Modal */}
-      {selectedImage && (
-        <div 
-          className="fixed inset-0 z-[9999] bg-black/90 backdrop-blur-sm flex items-center justify-center"
-          onClick={() => setSelectedImage(null)}
-        >
-          {/* Close button */}
-          <button 
-            className="absolute top-4 right-4 md:top-6 md:right-6 w-10 h-10 bg-white/10 hover:bg-white/20 text-white rounded-full flex items-center justify-center transition-colors"
-            onClick={() => setSelectedImage(null)}
-          >
-            <X size={20} />
-          </button>
-
-          <div className="absolute top-4 left-4 md:top-6 md:left-6 text-white text-shadow-md">
-            <p className="font-bold text-lg">{selectedUser?.name}</p>
-            <p className="text-white/70 flex items-center gap-1.5 text-sm mt-1">
-              <Clock size={14} /> {new Date(selectedImage.time).toLocaleString('vi-VN')}
-            </p>
-          </div>
-
-            <div 
-              className="relative w-[90vw] h-[85vh] rounded-lg overflow-hidden flex items-center justify-center"
-              onClick={e => e.stopPropagation()}
-            >
-              <Image 
-                src={selectedImage.url} 
-                alt="Check-in" 
-                fill
-                className="object-contain rounded-lg"
-                sizes="90vw"
-              />
-            </div>
-
-          {/* Controls */}
-          {userPhotos.length > 1 && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-4 bg-black/50 backdrop-blur-md px-4 py-2 rounded-full border border-white/10" onClick={e => e.stopPropagation()}>
-              <button 
-                onClick={handlePrevImage}
-                disabled={selectedImage.index === 0}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors text-white"
-              >
-                <ChevronRight size={20} className="rotate-180" />
-              </button>
-              <span className="text-white font-medium min-w-[3ch] text-center">
-                {selectedImage.index + 1} / {userPhotos.length}
-              </span>
-              <button 
-                onClick={handleNextImage}
-                disabled={selectedImage.index === userPhotos.length - 1}
-                className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent transition-colors text-white"
-              >
-                <ChevronRight size={20} />
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Lucian Field Attendance 3-Factor Proof Modal (187) */}
+      <LucianFieldProofModal
+        isOpen={!!selectedProofData}
+        onClose={() => setSelectedProofData(null)}
+        data={selectedProofData}
+      />
     </div>
   );
 }

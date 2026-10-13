@@ -7,6 +7,9 @@ import { Users, UserPlus, ShieldAlert, Power, KeyRound, Check, X, Search, FileTe
 import { getDepartments, getTeams, Department, Team } from '../../lib/organizationApi';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
+import LucianPermissionMatrix from '../../components/ui/LucianPermissionMatrix';
+import { LucianInlineCopyPill } from '../../components/ui/LucianCodeCopyWidget';
+import LucianAuditConfirmModal from '../../components/ui/LucianAuditConfirmModal';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -43,6 +46,26 @@ export default function AccountManagement() {
   const [filterDept, setFilterDept] = useState('ALL');
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const { showToast } = useToast();
+  const [activeTab, setActiveTab] = useState<'ACCOUNTS' | 'PERMISSIONS'>('ACCOUNTS');
+  const [auditModalConfig, setAuditModalConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    description: string;
+    actionType: 'danger' | 'warning';
+    actionName: string;
+    targetIdentifier: string;
+    confirmLabel: string;
+    onConfirm: (reason: string) => Promise<void> | void;
+  }>({
+    isOpen: false,
+    title: '',
+    description: '',
+    actionType: 'danger',
+    actionName: '',
+    targetIdentifier: '',
+    confirmLabel: 'Xác nhận',
+    onConfirm: () => {},
+  });
 
   // Create User State
   const [isCreating, setIsCreating] = useState(false);
@@ -157,51 +180,77 @@ export default function AccountManagement() {
   };
 
   const toggleStatus = async (id: string, currentStatus: boolean, username: string) => {
-    setConfirmConfig({
-      open: true,
-      title: currentStatus ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt tài khoản',
-      message: currentStatus
-        ? `Bạn có chắc chắn muốn vô hiệu hóa tài khoản @${username}?\nNgười dùng sẽ bị đăng xuất ngay lập tức.`
-        : `Bạn có chắc chắn muốn kích hoạt lại tài khoản @${username}?`,
-      confirmText: currentStatus ? 'Vô hiệu hóa' : 'Kích hoạt',
-      isDestructive: currentStatus,
-      onConfirm: async () => {
-        try {
-          const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ isActive: !currentStatus })
-          });
-          if (!res.ok) {
-            const data = await res.json();
-            throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
+    if (currentStatus) {
+      // Vô hiệu hóa: Dùng LucianAuditConfirmModal (110) có ghi audit log
+      setAuditModalConfig({
+        isOpen: true,
+        title: 'Vô hiệu hóa tài khoản',
+        description: `Bạn có chắc chắn muốn vô hiệu hóa tài khoản @${username}? Người dùng sẽ bị thu hồi phiên đăng nhập ngay lập tức.`,
+        actionType: 'warning',
+        actionName: 'DISABLE_ACCOUNT',
+        targetIdentifier: `@${username} (ID: ${id})`,
+        confirmLabel: 'Vô hiệu hóa ngay',
+        onConfirm: async (reason: string) => {
+          try {
+            const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ isActive: false, reason }),
+            });
+            if (!res.ok) {
+              const data = await res.json();
+              throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
+            }
+            invalidateOperationalCache(ACCOUNTS_URL);
+            setAccounts(accounts.map((a) => (a.id === id ? { ...a, isActive: false } : a)));
+            showToast(`Đã vô hiệu hóa tài khoản @${username} thành công`, 'success', 'Thành công');
+          } catch (err: any) {
+            showToast(err.message, 'error', 'Lỗi trạng thái');
           }
-          invalidateOperationalCache(ACCOUNTS_URL);
-          setAccounts(accounts.map(a => a.id === id ? { ...a, isActive: !currentStatus } : a));
-          showToast(`Đã ${currentStatus ? 'vô hiệu hóa' : 'kích hoạt'} tài khoản thành công`, 'success', 'Thành công');
-        } catch (err: any) {
-          showToast(err.message, 'error', 'Lỗi trạng thái');
-        }
+        },
+      });
+      return;
+    }
+
+    // Kích hoạt lại
+    try {
+      const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isActive: true }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Lỗi khi cập nhật trạng thái');
       }
-    });
+      invalidateOperationalCache(ACCOUNTS_URL);
+      setAccounts(accounts.map((a) => (a.id === id ? { ...a, isActive: true } : a)));
+      showToast(`Đã kích hoạt lại tài khoản @${username}`, 'success', 'Thành công');
+    } catch (err: any) {
+      showToast(err.message, 'error', 'Lỗi trạng thái');
+    }
   };
 
   const handleDeleteAccount = async (id: string, username: string) => {
-    setConfirmConfig({
-      open: true,
-      title: 'Xóa tài khoản',
-      message: `LƯU Ý: Bạn có chắc chắn muốn XÓA vĩnh viễn tài khoản @${username}?\n\nNếu tài khoản này đã có lịch sử làm việc, hệ thống sẽ từ chối xóa để bảo vệ dữ liệu. Trong trường hợp đó, bạn chỉ nên Vô hiệu hóa tài khoản.`,
-      confirmText: 'Xóa vĩnh viễn',
-      isDestructive: true,
-      requireMatch: username,
-      onConfirm: async () => {
+    // Xóa vĩnh viễn: Dùng LucianAuditConfirmModal (110) có ghi audit log
+    setAuditModalConfig({
+      isOpen: true,
+      title: 'Xóa tài khoản vĩnh viễn',
+      description: `LƯU Ý AN NINH: Bạn có chắc chắn muốn XÓA vĩnh viễn tài khoản @${username}? Nếu tài khoản đã có lịch sử làm việc, hệ thống sẽ từ chối xóa để bảo vệ toàn vẹn dữ liệu.`,
+      actionType: 'danger',
+      actionName: 'DELETE_ACCOUNT',
+      targetIdentifier: `@${username} (ID: ${id})`,
+      confirmLabel: 'Xác nhận xóa tài khoản',
+      onConfirm: async (reason: string) => {
         try {
           const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}`, {
             method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason }),
           });
           if (res.ok) {
             invalidateOperationalCache(ACCOUNTS_URL);
-            setAccounts(accounts.filter(acc => acc.id !== id));
+            setAccounts(accounts.filter((acc) => acc.id !== id));
             showToast('Đã xóa tài khoản vĩnh viễn', 'success', 'Thành công');
           } else {
             const err = await res.json();
@@ -211,7 +260,7 @@ export default function AccountManagement() {
           console.error(error);
           showToast('Lỗi hệ thống khi xóa tài khoản', 'error', 'Lỗi hệ thống');
         }
-      }
+      },
     });
   };
 
@@ -300,22 +349,56 @@ export default function AccountManagement() {
           <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Account Management</p>
         </div>
 
-        <button
-          onClick={() => {
-            setIsCreating(true);
-          }}
-          className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
-        >
-          <UserPlus size={14} strokeWidth={2.5} aria-hidden="true" />
-          Thêm Nhân Viên
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền 184 */}
+          <div className="flex items-center p-1 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab('ACCOUNTS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'ACCOUNTS'
+                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+              }`}
+            >
+              Tài khoản ({accounts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('PERMISSIONS')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeTab === 'PERMISSIONS'
+                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+              }`}
+            >
+              Ma trận quyền (184)
+            </button>
+          </div>
+
+          {activeTab === 'ACCOUNTS' && (
+            <button
+              onClick={() => {
+                setIsCreating(true);
+              }}
+              className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white flex items-center gap-1.5 text-[11px] py-1.5 px-3 self-start md:self-auto rounded uppercase font-bold tracking-wider shadow-sm transition-colors"
+            >
+              <UserPlus size={14} strokeWidth={2.5} aria-hidden="true" />
+              Thêm Nhân Viên
+            </button>
+          )}
+        </div>
       </header>
 
       {/* Content Area */}
       <div className="flex-1 overflow-auto p-5 flex flex-col gap-4 relative z-10">
-
-        {/* Content Area */}
-        {loading ? (
+        {activeTab === 'PERMISSIONS' ? (
+          <div className="animate-fp-fade-up">
+            <LucianPermissionMatrix />
+          </div>
+        ) : (
+          <>
+            {loading ? (
           <div className="animate-pulse space-y-4 h-full">
             <div className="h-full bg-[var(--fp-bg-panel)]/50 backdrop-blur border border-[var(--fp-border)] rounded-2xl shadow-sm"></div>
           </div>
@@ -415,10 +498,12 @@ export default function AccountManagement() {
                           )}
                           <div className="min-w-0">
                             <p className="text-[13px] font-bold text-[var(--fp-text-primary)] group-hover:text-[var(--fp-accent)] transition-colors truncate">{acc.fullName || acc.username}</p>
-                            <p className="text-[10px] text-[var(--fp-text-muted)] mt-0.5">
-                              {acc.employeeCode ? <span className="mr-1 font-mono">#{acc.employeeCode}</span> : null}
-                              <span className="font-mono">@{acc.username}</span>
-                            </p>
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                              {acc.employeeCode ? (
+                                <LucianInlineCopyPill text={acc.employeeCode} displayLabel={`#${acc.employeeCode}`} tooltip="Sao chép mã nhân viên" />
+                              ) : null}
+                              <LucianInlineCopyPill text={acc.username} displayLabel={`@${acc.username}`} tooltip="Sao chép username" />
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -562,7 +647,9 @@ export default function AccountManagement() {
             Dọn dẹp GPS cũ
           </button>
         </div>
-      </div>
+      </>
+    )}
+  </div>
 
       {/* Create Account Modal */}
       {isCreating && (
@@ -828,6 +915,19 @@ export default function AccountManagement() {
         requireMatch={confirmConfig.requireMatch}
         onConfirm={confirmConfig.onConfirm}
         onCancel={() => setConfirmConfig(prev => ({ ...prev, open: false, requireMatch: undefined }))}
+      />
+
+      {/* Lucian Audit-Logged Confirmation Modal (110) */}
+      <LucianAuditConfirmModal
+        isOpen={auditModalConfig.isOpen}
+        onClose={() => setAuditModalConfig((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={auditModalConfig.onConfirm}
+        title={auditModalConfig.title}
+        description={auditModalConfig.description}
+        actionType={auditModalConfig.actionType}
+        actionName={auditModalConfig.actionName}
+        targetIdentifier={auditModalConfig.targetIdentifier}
+        confirmLabel={auditModalConfig.confirmLabel}
       />
     </div>
   );

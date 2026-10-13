@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { X, Copy, Check, Shield, User, Clock, Globe, Database, FileText } from 'lucide-react';
+import { X, Shield, User, Clock, Globe, Database, FileText } from 'lucide-react';
+import { LucianCodeCopyWidget, LucianInlineCopyPill } from './ui/LucianCodeCopyWidget';
 
 export interface AuditLogItem {
   id: string;
@@ -114,8 +114,6 @@ interface DrawerProps {
 }
 
 export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerProps) {
-  const [copied, setCopied] = useState(false);
-
   if (!isOpen || !log) return null;
 
   const actionInfo = ACTION_CONFIG[log.action] || {
@@ -128,12 +126,6 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
     typeof log.metadata === 'object' && log.metadata !== null
       ? JSON.stringify(log.metadata, null, 2)
       : String(log.metadata || '');
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(metadataString || log.id);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
@@ -155,9 +147,9 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
                 <h3 className="font-semibold text-[var(--fp-text-primary)] text-base">
                   Chi tiết nhật ký thao tác
                 </h3>
-                <p className="text-xs text-[var(--fp-text-muted)] font-mono">
-                  ID: {log.id}
-                </p>
+                <div className="text-xs text-[var(--fp-text-muted)] mt-1">
+                  <LucianInlineCopyPill text={log.id} displayLabel={`Log ID: ${log.id}`} tooltip="Sao chép Log ID" />
+                </div>
               </div>
             </div>
             <button
@@ -224,7 +216,7 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
                     <span>Địa chỉ IP</span>
                   </div>
                   <div className="text-sm font-medium text-[var(--fp-text-primary)] font-mono">
-                    {log.ipAddress}
+                    <LucianInlineCopyPill text={log.ipAddress} />
                   </div>
                 </div>
               )}
@@ -245,7 +237,7 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
                   <span>Mã đối tượng</span>
                 </div>
                 <div className="text-xs font-mono text-[var(--fp-text-primary)] truncate" title={log.resourceId || 'N/A'}>
-                  {log.resourceId || 'N/A'}
+                  {log.resourceId ? <LucianInlineCopyPill text={log.resourceId} /> : 'N/A'}
                 </div>
               </div>
             </div>
@@ -266,7 +258,7 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
                     )}
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-[var(--fp-text-primary)]">
+                    <div className="text-sm font-bold text-[var(--fp-text-primary)]">
                       {log.actor.fullName || log.actor.username}
                     </div>
                     <div className="text-xs text-[var(--fp-text-muted)] flex items-center gap-2">
@@ -283,36 +275,14 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
               )}
             </div>
 
-            {/* Metadata Section - Chỉ hiển thị khi có dữ liệu thô (IT) */}
+            {/* Metadata Section - Lucian 109 Code Copy Widget */}
             {log.metadata && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-                    Dữ liệu chi tiết (Metadata JSON)
-                  </span>
-                  <button
-                    onClick={handleCopy}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] transition-colors"
-                  >
-                    {copied ? (
-                      <>
-                        <Check size={12} className="text-emerald-500" />
-                        <span className="text-emerald-500">Đã chép</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy size={12} />
-                        <span>Sao chép JSON</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                <div className="relative">
-                  <pre className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs font-mono text-[var(--fp-text-primary)] overflow-x-auto max-h-72 leading-relaxed">
-                    {metadataString}
-                  </pre>
-                </div>
+                <LucianCodeCopyWidget
+                  code={metadataString}
+                  language="json"
+                  title="Dữ liệu chi tiết (Metadata JSON)"
+                />
               </div>
             )}
           </div>

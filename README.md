@@ -82,3 +82,8 @@ The entire backend (API & Web Admin) can be deployed using Docker.
 docker-compose up -d --build
 ```
 *Note: The Mobile App requires `eas build` to generate standalone APK or IPA files.*
+
+## 📜 UI/UX Component Licensing
+The administrative web interface integrates selected UI components and design patterns from [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt/) by Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-uxui-prompt)), released under the **MIT License**.
+All integrated components (040, 041, 046, 070, 071, 074, 079, 085, 092, 095, 098, 099, 109, 110, 163, 184, 187) comply with the MIT License terms.
+

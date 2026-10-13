@@ -1,0 +1,148 @@
+/* Lucian UX/UI Prompt #184 · MIT License (c) 2026 Seokwoooo · Role Permission Matrix */
+
+.u184-matrix-container {
+  background: var(--fp-bg-card);
+  border: 1px solid var(--fp-border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+
+.u184-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--fp-bg-elevated);
+  border-bottom: 1px solid var(--fp-border);
+}
+
+.u184-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.u184-badge-enforced {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.u184-table-wrapper {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.u184-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.u184-table th {
+  padding: 14px 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 11.5px;
+  color: var(--fp-text-muted);
+  background: var(--fp-bg-panel);
+  border-bottom: 1px solid var(--fp-border);
+  white-space: nowrap;
+}
+
+.u184-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--fp-border);
+  color: var(--fp-text-secondary);
+}
+
+.u184-table tr:hover td {
+  background: var(--fp-bg-hover);
+}
+
+.u184-category-row td {
+  background: rgba(255, 255, 255, 0.02);
+  font-weight: 800;
+  color: var(--fp-text-primary);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--fp-border);
+}
+
+.u184-perm-cell {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.u184-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  user-select: none;
+}
+
+.u184-pill.full {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.u184-pill.scoped {
+  background: rgba(168, 85, 247, 0.12);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+}
+
+.u184-pill.view {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.u184-pill.none {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--fp-text-muted);
+  border: 1px solid transparent;
+  opacity: 0.5;
+}
+
+.u184-footer {
+  padding: 12px 20px;
+  background: var(--fp-bg-panel);
+  border-top: 1px solid var(--fp-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--fp-text-muted);
+}
+
+.u184-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
