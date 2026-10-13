@@ -64,6 +64,15 @@ export function getUserInfo(): { username: string; role: string; } | null {
 }
 
 /**
+ * Kiểm tra quyền truy cập tài liệu vận hành kỹ thuật /help.
+ * Chỉ áp dụng cho vai trò SUPER_ADMIN và IT.
+ */
+export function canViewHelp(role?: string | null): boolean {
+  if (!role) return false;
+  return role === 'SUPER_ADMIN' || role === 'IT';
+}
+
+/**
  * Returns headers with Authorization for API calls.
  * Returns null if not authenticated.
  */
