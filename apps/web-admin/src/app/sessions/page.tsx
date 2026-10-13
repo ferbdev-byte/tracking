@@ -50,6 +50,57 @@ interface SessionUser {
   isTargetIt: boolean;
 }
 
+interface SessionActionControlProps {
+  session: SessionUser;
+  onOpenRevoke: (session: SessionUser) => void;
+  isMobile?: boolean;
+}
+
+/**
+ * Shared action component for both table row and mobile card view.
+ * Guarantees unified revoke validation (canRevoke, isSelf, isTargetIt).
+ */
+function SessionActionControl({
+  session,
+  onOpenRevoke,
+  isMobile = false,
+}: SessionActionControlProps) {
+  const isSelf = session.isSelf;
+  const isTargetIt = session.isTargetIt;
+  const canRevoke = !isSelf && !isTargetIt;
+
+  if (canRevoke) {
+    return (
+      <button
+        onClick={() => onOpenRevoke(session)}
+        className={`${
+          isMobile ? 'w-full sm:w-auto justify-center' : ''
+        } inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm whitespace-nowrap`}
+        title="Buộc tài khoản này đăng xuất ngay lập tức"
+      >
+        <LogOut size={13} />
+        <span>Buộc đăng xuất</span>
+      </button>
+    );
+  }
+
+  return (
+    <div
+      className={`${
+        isMobile ? 'w-full sm:w-auto justify-center' : ''
+      } inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent whitespace-nowrap`}
+      title={
+        isSelf
+          ? 'Không thể tự buộc đăng xuất chính mình'
+          : 'Không được phép tác động tài khoản IT'
+      }
+    >
+      <Shield size={11} />
+      <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
+    </div>
+  );
+}
+
 export default function SessionsPage() {
   const router = useRouter();
   const { showToast } = useToast();
@@ -171,6 +222,11 @@ export default function SessionsPage() {
       setRevoking(false);
     }
   };
+
+  const handleOpenRevoke = useCallback((session: SessionUser) => {
+    setRevokeTarget(session);
+    setRevokeReason('');
+  }, []);
 
   const formatDateTime = (dateStr?: string | null) => {
     if (!dateStr) return '-';
@@ -385,8 +441,8 @@ export default function SessionsPage() {
         ) : (
           /* Sessions Table / Cards */
           <div>
-            {/* Desktop / Tablet Table View (>= md) */}
-            <div className="hidden md:block rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden shadow-sm">
+            {/* Desktop / Tablet Table View (>= lg) */}
+            <div className="hidden lg:block rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left border-collapse">
                   <thead>
@@ -402,8 +458,6 @@ export default function SessionsPage() {
                   <tbody className="divide-y divide-[var(--fp-border)] text-xs">
                     {filteredSessions.map((item) => {
                       const isSelf = item.isSelf;
-                      const isTargetIt = item.isTargetIt;
-                      const canRevoke = !isSelf && !isTargetIt;
 
                       return (
                         <tr
@@ -532,31 +586,7 @@ export default function SessionsPage() {
 
                           {/* Actions */}
                           <td className="py-3.5 px-4 text-right whitespace-nowrap w-[170px] min-w-[170px]">
-                            {canRevoke ? (
-                              <button
-                                onClick={() => {
-                                  setRevokeTarget(item);
-                                  setRevokeReason('');
-                                }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm whitespace-nowrap"
-                                title="Buộc tài khoản này đăng xuất ngay lập tức"
-                              >
-                                <LogOut size={13} />
-                                <span>Buộc đăng xuất</span>
-                              </button>
-                            ) : (
-                              <div
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent whitespace-nowrap"
-                                title={
-                                  isSelf
-                                    ? 'Không thể tự buộc đăng xuất chính mình'
-                                    : 'Không được phép tác động tài khoản IT'
-                                }
-                              >
-                                <Shield size={11} />
-                                <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
-                              </div>
-                            )}
+                            <SessionActionControl session={item} onOpenRevoke={handleOpenRevoke} />
                           </td>
                         </tr>
                       );
@@ -572,12 +602,10 @@ export default function SessionsPage() {
               </div>
             </div>
 
-            {/* Mobile Cards View (< md) */}
-            <div className="block md:hidden space-y-3">
+            {/* Mobile Cards View (< lg) */}
+            <div className="block lg:hidden space-y-3">
               {filteredSessions.map((item) => {
                 const isSelf = item.isSelf;
-                const isTargetIt = item.isTargetIt;
-                const canRevoke = !isSelf && !isTargetIt;
 
                 return (
                   <div
@@ -714,26 +742,7 @@ export default function SessionsPage() {
 
                     {/* Actions */}
                     <div className="pt-2 border-t border-[var(--fp-border)]/50 flex items-center justify-end">
-                      {canRevoke ? (
-                        <button
-                          onClick={() => {
-                            setRevokeTarget(item);
-                            setRevokeReason('');
-                          }}
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 hover:border-red-500/30 active:scale-95 transition-all shadow-sm whitespace-nowrap"
-                          title="Buộc tài khoản này đăng xuất ngay lập tức"
-                        >
-                          <LogOut size={13} />
-                          <span>Buộc đăng xuất</span>
-                        </button>
-                      ) : (
-                        <div
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] text-[var(--fp-text-muted)] bg-[var(--fp-border)]/20 cursor-not-allowed border border-transparent whitespace-nowrap"
-                        >
-                          <Shield size={11} />
-                          <span>{isSelf ? 'Chính mình' : 'Tài khoản IT'}</span>
-                        </div>
-                      )}
+                      <SessionActionControl session={item} onOpenRevoke={handleOpenRevoke} isMobile />
                     </div>
                   </div>
                 );
