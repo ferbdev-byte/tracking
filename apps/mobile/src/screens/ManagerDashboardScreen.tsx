@@ -67,7 +67,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
     fetchData();
   };
 
-  const getStatusBadgeVariant = (trackingStatus: string, isStale: boolean): { label: string; status: 'success' | 'warning' | 'danger' | 'info' | 'neutral' } => {
+  const getStatusBadge = (trackingStatus: string, isStale: boolean): { label: string; status: 'success' | 'warning' | 'danger' | 'info' | 'neutral' } => {
     if (trackingStatus === 'LIVE') return { label: 'LIVE', status: 'success' };
     if (trackingStatus === 'RECENT') return { label: 'GẦN ĐÂY', status: 'info' };
     if (trackingStatus === 'STALE' || isStale) return { label: 'TÍN HIỆU CŨ', status: 'warning' };
@@ -142,7 +142,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
 
         <View style={styles.employeeList}>
           {employees.map((emp) => {
-            const badge = getStatusBadgeVariant(emp.trackingStatus, emp.isLocationStale);
+            const badge = getStatusBadge(emp.trackingStatus, emp.isLocationStale);
             return (
               <View key={emp.id} style={styles.empCard}>
                 <View style={styles.empHeader}>
