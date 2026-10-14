@@ -148,7 +148,7 @@ export function LucianSideRail() {
     return item.roles.includes(userInfo.role);
   });
 
-  const handleMouseEnter = (e: React.MouseEvent<HTMLAnchorElement>, name: string) => {
+  const handleMouseEnter = (e: React.MouseEvent<HTMLElement>, name: string) => {
     if (!isWide) {
       const rect = e.currentTarget.getBoundingClientRect();
       setHoveredItem({ name, top: rect.top + rect.height / 2 });
@@ -177,18 +177,6 @@ export function LucianSideRail() {
           </div>
           <span className="u040-brand-title">{BRANDING.name}</span>
         </Link>
-
-        {/* Nút Toggle Thu gọn / Mở rộng */}
-        <button
-          type="button"
-          onClick={toggleWide}
-          className="u040-toggle-btn"
-          aria-expanded={isWide}
-          aria-label={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
-          title={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
-        >
-          <ChevronLeft size={15} />
-        </button>
       </div>
 
       {/* Navigation List */}
@@ -235,6 +223,25 @@ export function LucianSideRail() {
           {hoveredItem.name}
         </div>
       )}
+
+      {/* Hàng nút Toggle bên trong sidebar - phía trên footer */}
+      <div className="u040-toggle-section">
+        <button
+          type="button"
+          onClick={toggleWide}
+          className="u040-nav-item u040-toggle-item"
+          aria-expanded={isWide}
+          aria-label={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
+          title={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
+          onMouseEnter={(e) => handleMouseEnter(e, isWide ? 'Thu gọn' : 'Mở rộng')}
+          onMouseLeave={handleMouseLeave}
+        >
+          <span className="u040-nav-icon">
+            <ChevronLeft size={20} strokeWidth={1.8} className="u040-toggle-icon" />
+          </span>
+          <span className="u040-nav-label">Thu gọn</span>
+        </button>
+      </div>
 
       {/* Footer Profile & Logout */}
       <div className="u040-footer">
