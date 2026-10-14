@@ -237,19 +237,20 @@ const styles = StyleSheet.create({
   sectionTitle: { ...theme.typography.caption, color: "#666666", marginBottom: 12, letterSpacing: 1 },
   inputGroup: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '"#FFFFFF"',
-    borderWidth: 1, borderColor: '"#EEEEEE"',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: '#EEEEEE',
     borderRadius: theme.radius.lg,
     marginBottom: 12, overflow: 'hidden'
   },
-  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: '"#EEEEEE"' },
+  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: '#EEEEEE' },
   input: {
     flex: 1, paddingHorizontal: 16, paddingVertical: 16,
-    color: "#000000", ...theme.typography.bodyLg
+    ...theme.typography.bodyLg,
+    color: '#000000',
   },
   footer: {
-    padding: 24, borderTopWidth: 1, borderTopColor: '"#EEEEEE"',
-    backgroundColor: "#FFFFFF"
+    padding: 24, borderTopWidth: 1, borderTopColor: '#EEEEEE',
+    backgroundColor: '#FFFFFF'
   },
   saveBtn: {
     backgroundColor: "#0A7EA4",

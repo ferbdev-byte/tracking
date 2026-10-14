@@ -1,15 +1,34 @@
 import React, { useRef } from 'react';
-import { TouchableWithoutFeedback, Animated, StyleProp, ViewStyle } from 'react-native';
+import {
+  TouchableWithoutFeedback,
+  Animated,
+  StyleProp,
+  ViewStyle,
+  AccessibilityRole,
+  AccessibilityState,
+} from 'react-native';
 
 interface AnimatedButtonProps {
-  onPress: () => void;
+  onPress: () => void | Promise<void>;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
   disabled?: boolean;
   children: React.ReactNode;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityLabel?: string;
+  accessibilityState?: AccessibilityState;
 }
 
-export default function AnimatedButton({ onPress, onLongPress, style, disabled, children }: AnimatedButtonProps) {
+export default function AnimatedButton({
+  onPress,
+  onLongPress,
+  style,
+  disabled,
+  children,
+  accessibilityRole,
+  accessibilityLabel,
+  accessibilityState,
+}: AnimatedButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -39,6 +58,9 @@ export default function AnimatedButton({ onPress, onLongPress, style, disabled, 
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       disabled={disabled}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
     >
       <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.7 : 1 }]}>
         {children}
