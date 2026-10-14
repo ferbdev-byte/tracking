@@ -32,6 +32,7 @@ import { useToast } from '../../components/providers/ToastProvider';
 import { LucianReportSkeleton } from '../../components/ui/LucianBloomSkeleton';
 import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 import { LucianPeriodSegmented } from '../../components/ui/LucianPeriodSegmented';
+import { LucianDateRangeCalendar } from '../../components/ui/LucianDateRangeCalendar';
 const PeriodTrendsBarChart = dynamic(
   () => import('../../components/reports/PeriodTrendsBarChart'),
   {
@@ -441,33 +442,17 @@ export default function ReportsPage() {
                   ariaLabel="Chọn khoảng thời gian báo cáo"
                 />
 
-                {/* DATE RANGE PICKER */}
-                <div className="flex items-center gap-2 bg-[var(--fp-bg)] px-3 py-1.5 rounded-lg border border-[var(--fp-border)]">
-                  <Calendar size={16} className="text-[var(--fp-text-muted)] shrink-0" />
-                  <input
-                    type="date"
-                    value={fromDate}
-                    max={getTodayVN()}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setFromDate(e.target.value);
-                    }}
-                    className="bg-transparent text-white text-xs focus:outline-none cursor-pointer"
-                    style={{ colorScheme: 'dark' }}
-                  />
-                  <span className="text-[var(--fp-text-muted)] text-xs">đến</span>
-                  <input
-                    type="date"
-                    value={toDate}
-                    max={getTodayVN()}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setToDate(e.target.value);
-                    }}
-                    className="bg-transparent text-white text-xs focus:outline-none cursor-pointer"
-                    style={{ colorScheme: 'dark' }}
-                  />
-                </div>
+                {/* DATE RANGE PICKER (#030 Date Range Calendar) */}
+                <LucianDateRangeCalendar
+                  from={fromDate}
+                  to={toDate}
+                  maxDate={getTodayVN()}
+                  onChange={({ from: nextFrom, to: nextTo }) => {
+                    setPreset('custom');
+                    setFromDate(nextFrom);
+                    setToDate(nextTo);
+                  }}
+                />
               </div>
 
               {/* GROUP BY & ACTIONS */}
