@@ -37,6 +37,7 @@ import { BlurView } from "expo-blur";
 import { getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
+import { theme } from "../theme";
 
 const { width } = Dimensions.get("window");
 
@@ -199,19 +200,20 @@ export default function HomeScreen({ navigation }: any) {
 
   const isActive = shiftStatus === "ACTIVE";
 
-  // --- Premium UI Colors ---
+  // --- Enterprise High-Contrast Field Theme ---
   const C = {
-    bg: "#FBFBFC", // Ultra light off-white
-    surface: "#FFFFFF",
-    text: "#1C1C1E", // Apple-like dark
-    subText: "#8E8E93",
-    border: "rgba(0,0,0,0.04)",
-    accent: "#0A7EA4", // Sophisticated indigo/blue
-    accentLight: "rgba(10, 126, 164, 0.08)",
-    success: "#34C759",
-    successLight: "rgba(52, 199, 89, 0.1)",
-    warning: "#FF9F0A",
-    shadow: "rgba(0, 0, 0, 0.05)",
+    bg: theme.colors.background,
+    surface: theme.colors.surface,
+    text: theme.colors.textPrimary,
+    subText: theme.colors.textSecondary,
+    border: theme.colors.border,
+    borderStrong: theme.colors.borderStrong,
+    accent: theme.colors.primary,
+    accentLight: theme.colors.primaryGlow,
+    success: theme.colors.success,
+    successLight: theme.colors.successLight,
+    warning: theme.colors.warning,
+    shadow: '#0f172a',
   };
 
   return (
@@ -502,7 +504,7 @@ export default function HomeScreen({ navigation }: any) {
                 </View>
               ) : (
                 <LinearGradient
-                  colors={["#0A7EA4", "#075B76"]}
+                  colors={[theme.colors.primary, theme.colors.primaryDark]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={[styles.actionBtn, styles.actionBtnStart]}
@@ -911,19 +913,27 @@ const styles = StyleSheet.create({
   },
   actionBtnStart: {
     elevation: 6,
-    shadowColor: "#0A7EA4",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.28,
     shadowRadius: 16,
   },
-  actionBtnActive: { backgroundColor: "#F8F9FA", borderWidth: 1 },
+  actionBtnActive: {
+    backgroundColor: theme.colors.surfaceElevated,
+    borderWidth: 1.5,
+    borderColor: theme.colors.borderStrong,
+  },
   actionBtnTextStart: {
     color: "#FFF",
-    fontSize: 17,
-    fontWeight: "700",
+    fontSize: 16.5,
+    fontWeight: "800",
     letterSpacing: 0.5,
   },
-  actionBtnTextActive: { fontSize: 16, fontWeight: "600", marginRight: 8 },
+  actionBtnTextActive: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginRight: 8,
+  },
 
   quickActions: {
     flexDirection: "row",
@@ -933,13 +943,16 @@ const styles = StyleSheet.create({
   actionItem: {
     alignItems: "center",
     justifyContent: "center",
-    padding: 14,
+    padding: 12,
     borderRadius: 20,
-    width: 88,
+    width: 92,
+    minHeight: 92,
     marginRight: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     elevation: 2,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
     shadowRadius: 8,
   },
   actionIconBox: {
@@ -948,19 +961,21 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 8,
+    marginBottom: 6,
   },
-  actionLabel: { fontSize: 12, fontWeight: "600", textAlign: "center" },
+  actionLabel: { fontSize: 13, fontWeight: "700", textAlign: "center" },
 
-  bentoGrid: { flexDirection: "row", gap: 16 },
+  bentoGrid: { flexDirection: "row", gap: 14 },
   bentoBox: {
     flex: 1,
-    borderRadius: 24,
-    padding: 20,
-    elevation: 4,
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    elevation: 3,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
   },
   bentoHeader: {
     flexDirection: "row",
