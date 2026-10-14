@@ -5,6 +5,7 @@ import { theme } from '../theme';
 interface FieldStatusBadgeProps {
   label: string;
   status?: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+  variant?: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   pulse?: boolean;
@@ -12,12 +13,14 @@ interface FieldStatusBadgeProps {
 
 export default function FieldStatusBadge({
   label,
-  status = 'neutral',
+  status,
+  variant,
   icon,
   style,
 }: FieldStatusBadgeProps) {
+  const effectiveStatus = status || variant || 'neutral';
   const getColors = () => {
-    switch (status) {
+    switch (effectiveStatus) {
       case 'success':
         return {
           bg: theme.colors.successLight,

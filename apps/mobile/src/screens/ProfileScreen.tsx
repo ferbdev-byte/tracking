@@ -7,6 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import EditProfileModal from './EditProfileModal';
+import { theme } from '../theme';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
@@ -99,32 +100,40 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const C = {
-    bg: '#FBFBFC',
-    surface: '#FFFFFF',
-    text: '#1C1C1E',
-    subText: '#8E8E93',
-    border: 'rgba(0,0,0,0.05)',
-    accent: '#0A7EA4',
-    accentLight: 'rgba(10, 126, 164, 0.08)',
-    danger: '#FF3B30',
-    dangerLight: 'rgba(255, 59, 48, 0.1)',
-    shadow: 'rgba(0, 0, 0, 0.04)'
+    bg: theme.colors.background,
+    surface: theme.colors.surface,
+    text: theme.colors.textPrimary,
+    subText: theme.colors.textSecondary,
+    border: theme.colors.border,
+    borderStrong: theme.colors.borderStrong,
+    accent: theme.colors.primary,
+    accentLight: theme.colors.primaryGlow,
+    danger: theme.colors.danger,
+    dangerLight: theme.colors.dangerLight,
+    shadow: '#0f172a'
   };
 
   const renderSettingItem = (icon: any, title: string, subtitle?: string, value?: string, onPress?: () => void, isDestructive = false) => (
-    <TouchableOpacity activeOpacity={0.7} onPress={onPress} style={[styles.settingItem, { borderBottomColor: C.border }]}>
+    <TouchableOpacity
+      activeOpacity={onPress ? 0.7 : 1}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={title}
+      style={[styles.settingItem, { borderBottomColor: C.border }]}
+    >
       <View style={styles.settingItemLeft}>
-        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : C.bg }]}>
+        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : (onPress ? C.accentLight : C.bg) }]}>
           {icon}
         </View>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={[styles.settingTitle, { color: isDestructive ? C.danger : C.text }]}>{title}</Text>
           {subtitle && <Text style={[styles.settingSubtitle, { color: C.subText }]}>{subtitle}</Text>}
         </View>
       </View>
       <View style={styles.settingItemRight}>
-        {value && <Text style={[styles.settingValue, { color: C.subText }]}>{value}</Text>}
-        {!isDestructive && <ChevronRight size={18} color={C.border} />}
+        {value && <Text style={[styles.settingValue, { color: C.text }]}>{value}</Text>}
+        {onPress && !isDestructive && <ChevronRight size={18} color={C.subText} />}
       </View>
     </TouchableOpacity>
   );
@@ -134,12 +143,12 @@ export default function ProfileScreen({ navigation }: any) {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
           
-          <Text style={[styles.screenTitle, { color: C.text }]}>Hồ sơ của tôi</Text>
+          <Text style={[styles.screenTitle, { color: C.text }]}>Hồ sơ cá nhân</Text>
 
           {/* Profile Header Card */}
-          <View style={[styles.profileCard, { backgroundColor: '#FFFFFF', shadowColor: C.shadow }]}>
+          <View style={[styles.profileCard, { backgroundColor: C.surface, borderColor: C.border, shadowColor: C.shadow }]}>
             <View style={styles.profileHeader}>
-              <View style={[styles.avatarBig, { backgroundColor: C.accentLight, overflow: "hidden" }]}>
+              <View style={[styles.avatarBig, { backgroundColor: C.accentLight, borderColor: C.borderStrong, borderWidth: 1, overflow: "hidden" }]}>
                 {profile?.avatarUrl ? (
                   <Image 
                     source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes("token=") ? "" : (profile.avatarUrl.includes("?") ? "&" : "?") + "v=" + (profile.avatarVersion || "1")) }} 
@@ -153,9 +162,9 @@ export default function ProfileScreen({ navigation }: any) {
               </View>
               <View style={styles.profileInfo}>
                 <Text style={[styles.profileName, { color: C.text }]}>{profile?.fullName || profile?.username || 'Chưa cập nhật'}</Text>
-                <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : 'Nhân viên'}</Text>
-                <View style={[styles.idBadge, { backgroundColor: C.bg }]}>
-                  <Text style={[styles.idBadgeText, { color: C.subText }]}>ID: {profile?.id || 'N/A'}</Text>
+                <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : (profile?.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
+                <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
+                  <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {profile?.employeeCode || profile?.id || 'N/A'}</Text>
                 </View>
               </View>
             </View>
@@ -164,17 +173,16 @@ export default function ProfileScreen({ navigation }: any) {
           {/* Info Section */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>TÀI KHOẢN & BẢO MẬT</Text>
-            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
-              {renderSettingItem(<UserCog size={20} color='#000000' />, 'Chỉnh sửa hồ sơ', 'Cập nhật thông tin cá nhân', undefined, () => setIsEditModalVisible(true))}
-              {renderSettingItem(<Lock size={20} color='#000000' />, 'Đổi mật khẩu', 'Tăng cường bảo mật', undefined, () => setIsPasswordModalVisible(true))}
+            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+              {renderSettingItem(<UserCog size={20} color={C.text} />, 'Chỉnh sửa hồ sơ', 'Cập nhật thông tin cá nhân', undefined, () => setIsEditModalVisible(true))}
+              {renderSettingItem(<Lock size={20} color={C.text} />, 'Đổi mật khẩu', 'Tăng cường bảo mật', undefined, () => setIsPasswordModalVisible(true))}
             </View>
           </View>
-
 
           {/* Contact Info Section */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN LIÊN HỆ</Text>
-            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<Mail size={20} color={C.accent} />, 'Email', undefined, profile?.email || 'Chưa cập nhật')}
               {renderSettingItem(<Phone size={20} color={C.accent} />, 'Số điện thoại', undefined, profile?.phone || 'Chưa cập nhật')}
               {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode || 'Chưa cập nhật')}
@@ -182,7 +190,7 @@ export default function ProfileScreen({ navigation }: any) {
           </View>
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
-            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
               {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
               {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
@@ -192,16 +200,16 @@ export default function ProfileScreen({ navigation }: any) {
           {/* Settings Section */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>CÀI ĐẶT ỨNG DỤNG</Text>
-            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
-              {renderSettingItem(<Bell size={20} color='#000000' />, 'Thông báo đẩy', undefined, 'Bật')}
-              {renderSettingItem(<ShieldCheck size={20} color='#000000' />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
-              {renderSettingItem(<Settings size={20} color='#000000' />, 'Phiên bản ứng dụng', undefined, 'v2.0.1')}
+            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+              {renderSettingItem(<Bell size={20} color={C.text} />, 'Thông báo đẩy', undefined, 'Bật')}
+              {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
+              {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, 'v2.0.1')}
             </View>
           </View>
 
           {/* Logout Section */}
           <View style={[styles.section, { marginTop: 12 }]}>
-            <View style={[styles.sectionCard, { backgroundColor: '#FFFFFF' }]}>
+            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<LogOut size={20} color={C.danger} />, 'Đăng xuất khỏi thiết bị', 'Dữ liệu chưa đồng bộ sẽ được giữ lại', undefined, handleLogout, true)}
             </View>
           </View>
@@ -225,39 +233,48 @@ export default function ProfileScreen({ navigation }: any) {
       {/* Password Change Modal */}
       <Modal visible={isPasswordModalVisible} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: '#FFFFFF' }]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Đổi mật khẩu</Text>
-              <TouchableOpacity onPress={() => setIsPasswordModalVisible(false)} style={styles.closeBtn}>
-                <X size={24} color='#000000' />
+          <View style={[styles.modalContent, { backgroundColor: C.surface }]}>
+            <View style={[styles.modalHeader, { borderBottomColor: C.border }]}>
+              <Text style={[styles.modalTitle, { color: C.text }]}>Đổi mật khẩu</Text>
+              <TouchableOpacity
+                onPress={() => setIsPasswordModalVisible(false)}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Đóng"
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              >
+                <X size={22} color={C.text} />
               </TouchableOpacity>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Mật khẩu hiện tại</Text>
+                <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu hiện tại</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
                   placeholder="Nhập mật khẩu hiện tại"
+                  placeholderTextColor={C.subText}
                   secureTextEntry
                   value={currentPassword}
                   onChangeText={setCurrentPassword}
                 />
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Mật khẩu mới</Text>
+                <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu mới</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
                   placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
+                  placeholderTextColor={C.subText}
                   secureTextEntry
                   value={newPassword}
                   onChangeText={setNewPassword}
                 />
               </View>
               <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Nhập lại mật khẩu mới</Text>
+                <Text style={[styles.inputLabel, { color: C.text }]}>Nhập lại mật khẩu mới</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
                   placeholder="Nhập lại mật khẩu mới"
+                  placeholderTextColor={C.subText}
                   secureTextEntry
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
@@ -267,6 +284,8 @@ export default function ProfileScreen({ navigation }: any) {
                 style={[styles.saveBtn, { backgroundColor: C.accent, opacity: passwordLoading ? 0.7 : 1 }]}
                 onPress={handleChangePassword}
                 disabled={passwordLoading}
+                accessibilityRole="button"
+                accessibilityLabel="Cập nhật mật khẩu"
               >
                 {passwordLoading ? (
                   <ActivityIndicator color="#FFF" />
@@ -287,41 +306,41 @@ export default function ProfileScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
-  screenTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -1, marginBottom: 24 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110 },
+  screenTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
   
-  profileCard: { borderRadius: 24, padding: 24, marginBottom: 32, elevation: 4, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 1, shadowRadius: 20 },
-  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 20 },
-  avatarBig: { width: 80, height: 80, borderRadius: 40, justifyContent: 'center', alignItems: 'center' },
-  avatarTextBig: { fontSize: 32, fontWeight: '800' },
+  profileCard: { borderRadius: 20, padding: 20, marginBottom: 24, borderWidth: 1, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 },
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 18 },
+  avatarBig: { width: 72, height: 72, borderRadius: 36, justifyContent: 'center', alignItems: 'center' },
+  avatarTextBig: { fontSize: 28, fontWeight: '800' },
   profileInfo: { flex: 1 },
-  profileName: { fontSize: 20, fontWeight: '700', marginBottom: 4 },
-  profileRole: { fontSize: 14, fontWeight: '600', marginBottom: 8 },
+  profileName: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  profileRole: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
   idBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   idBadgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   
-  section: { marginBottom: 24 },
-  sectionTitle: { fontSize: 12, fontWeight: '700', letterSpacing: 1, marginBottom: 12, marginLeft: 16 },
-  sectionCard: { borderRadius: 20, overflow: 'hidden' },
+  section: { marginBottom: 20 },
+  sectionTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, marginBottom: 10, marginLeft: 4 },
+  sectionCard: { borderRadius: 18, overflow: 'hidden', borderWidth: 1 },
   
-  settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 1 },
-  settingItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  iconBox: { width: 40, height: 40, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  settingTitle: { fontSize: 16, fontWeight: '600', marginBottom: 2 },
+  settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, minHeight: 56, borderBottomWidth: 1 },
+  settingItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
+  iconBox: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  settingTitle: { fontSize: 15, fontWeight: '600', marginBottom: 2 },
   settingSubtitle: { fontSize: 12, fontWeight: '400' },
-  settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  settingValue: { fontSize: 14, fontWeight: '500' },
+  settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8 },
+  settingValue: { fontSize: 13, fontWeight: '600' },
 
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%' },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
-  modalTitle: { fontSize: 20, fontWeight: '700', color: '#000000' },
-  closeBtn: { padding: 4 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' },
+  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 24 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1 },
+  modalTitle: { fontSize: 18, fontWeight: '700' },
+  closeBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
   inputGroup: { marginBottom: 16 },
-  inputLabel: { fontSize: 14, fontWeight: '600', marginBottom: 8, color: '#333333' },
-  input: { borderWidth: 1, borderColor: '#DDD', borderRadius: 12, padding: 16, fontSize: 16, backgroundColor: '#F9F9F9', color: '#000000' },
-  saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', padding: 16, borderRadius: 12, marginTop: 12, gap: 8 },
-  saveBtnText: { color: '#FFF', fontSize: 16, fontWeight: '700' }
+  inputLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, minHeight: 50 },
+  saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 15, borderRadius: 14, marginTop: 12, minHeight: 52, gap: 8 },
+  saveBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700', letterSpacing: 0.3 }
 });
 
 

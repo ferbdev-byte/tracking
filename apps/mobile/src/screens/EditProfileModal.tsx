@@ -208,12 +208,14 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
             style={[styles.saveBtn, loading && { opacity: 0.7 }]} 
             onPress={handleSave}
             disabled={loading}
+            accessibilityRole="button"
+            accessibilityLabel="Lưu thay đổi hồ sơ"
           >
             {loading ? (
-              <ActivityIndicator color={"#000000"} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
-                <Save size={20} color={"#000000"} />
+                <Save size={20} color="#FFFFFF" />
                 <Text style={styles.saveBtnText}>LƯU THAY ĐỔI</Text>
               </>
             )}
@@ -225,51 +227,53 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '"#EEEEEE"',
+    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
     position: 'relative'
   },
-  title: { ...theme.typography.h3, color: "#000000" },
-  closeBtn: { position: 'absolute', right: 16, padding: 8 },
-  scrollContent: { padding: 24, paddingBottom: 60 },
-  sectionTitle: { ...theme.typography.caption, color: "#666666", marginBottom: 12, letterSpacing: 1 },
+  title: { ...theme.typography.h3, color: theme.colors.textPrimary },
+  closeBtn: { position: 'absolute', right: 16, padding: 8, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  scrollContent: { padding: 20, paddingBottom: 60 },
+  sectionTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 10, letterSpacing: 1, fontWeight: '700' },
   inputGroup: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1, borderColor: '#EEEEEE',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1, borderColor: theme.colors.borderStrong,
     borderRadius: theme.radius.lg,
-    marginBottom: 12, overflow: 'hidden'
+    marginBottom: 14, overflow: 'hidden'
   },
-  inputIcon: { padding: 16, borderRightWidth: 1, borderRightColor: '#EEEEEE' },
+  inputIcon: { paddingHorizontal: 16, paddingVertical: 14, borderRightWidth: 1, borderRightColor: theme.colors.border },
   input: {
-    flex: 1, paddingHorizontal: 16, paddingVertical: 16,
+    flex: 1, paddingHorizontal: 16, paddingVertical: 14,
     ...theme.typography.bodyLg,
-    color: '#000000',
+    color: theme.colors.textPrimary,
+    minHeight: 52
   },
   footer: {
-    padding: 24, borderTopWidth: 1, borderTopColor: '#EEEEEE',
-    backgroundColor: '#FFFFFF'
+    padding: 20, borderTopWidth: 1, borderTopColor: theme.colors.border,
+    backgroundColor: theme.colors.surface
   },
   saveBtn: {
-    backgroundColor: "#0A7EA4",
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
-    paddingVertical: 16, borderRadius: theme.radius.xl,
+    backgroundColor: theme.colors.primary,
+    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
+    paddingVertical: 16, borderRadius: theme.radius.lg, minHeight: 52
   },
-  saveBtnText: { ...theme.typography.h3, color: "#FFFFFF", fontSize: 16 },
-  avatarSection: { alignItems: 'center', marginBottom: 24, marginTop: 12 },
-  avatarLabel: { ...theme.typography.caption, color: "#666666", marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start' },
+  saveBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  avatarSection: { alignItems: 'center', marginBottom: 20, marginTop: 10 },
+  avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start', fontWeight: '700' },
   avatarUploadBtn: {
-    width: 120, height: 120, borderRadius: 60,
-    backgroundColor: '"#FFFFFF"',
-    borderWidth: 1, borderColor: '"#EEEEEE"',
+    width: 110, height: 110, borderRadius: 55,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1.5, borderColor: theme.colors.borderStrong,
     justifyContent: 'center', alignItems: 'center',
-    overflow: 'hidden', ...theme.shadows.soft
+    overflow: 'hidden', ...theme.shadows.card
   },
   avatarPreview: { width: '100%', height: '100%' },
-  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 8 },
-  avatarPlaceholderText: { ...theme.typography.caption, color: "#999999" }
+  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 6 },
+  avatarPlaceholderText: { ...theme.typography.caption, color: theme.colors.textSecondary, fontWeight: '600' }
 });
 
 
