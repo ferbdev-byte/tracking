@@ -33,7 +33,7 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 sm:px-6 md:pl-8 h-16 shrink-0 flex items-center justify-between">
+    <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 sm:px-6 h-16 shrink-0 flex items-center justify-between">
       {/* Left / Breadcrumb area */}
       <div className="flex items-center gap-2 shrink min-w-0">
         {pathname !== '/' && (

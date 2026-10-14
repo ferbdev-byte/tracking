@@ -6,8 +6,7 @@
   position: relative;
   height: 100%;
   flex-shrink: 0;
-  /* Phân tầng Z-Index: 4001 > 4000 của Header trong main để nút edge toggle không bị Header đè lên */
-  z-index: 4001;
+  z-index: 3000;
   background: var(--fp-sidebar-bg);
   border-right: 1px solid var(--fp-border);
   box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
@@ -109,59 +108,45 @@
   padding: 0;
 }
 
-/* Toggle button - Nút tròn Edge Toggle đặt ở mép phải sidebar, dưới dải Header (top: 84px) */
-.u040-toggle-btn {
-  position: absolute;
-  top: 84px;
-  right: -13px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  background: var(--fp-bg-elevated);
-  border: 1px solid var(--fp-border-strong);
-  color: var(--fp-text-muted);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+/* Toggle item section - Hàng nút bên trong sidebar, ngay trên footer */
+.u040-toggle-section {
+  padding: 6px 10px;
+  border-top: 1px solid var(--fp-border);
   flex-shrink: 0;
-  z-index: 20;
 }
 
-/* Hit area mở rộng cho chuột/ngón tay */
-.u040-toggle-btn::before {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: inherit;
+.u040-toggle-item {
+  width: 100%;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fp-text-muted);
+  transition: all 0.2s ease;
+  text-align: left;
 }
 
-.u040-toggle-btn:hover {
-  color: var(--fp-text-primary);
+.u040-toggle-item:hover {
   background: var(--fp-bg-hover);
-  border-color: var(--fp-accent);
-  transform: scale(1.1);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 8px var(--fp-accent-glow);
+  color: var(--fp-text-primary);
+  border-color: var(--fp-border);
 }
 
-.u040-toggle-btn:focus-visible {
+.u040-toggle-item:focus-visible {
   outline: 2px solid var(--fp-accent);
   outline-offset: 2px;
 }
 
-.u040-toggle-btn svg {
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+.u040-toggle-icon {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Collapsed state: mũi tên chỉ sang phải (xoay 180deg) để mở rộng */
-.u040-rail-container.collapsed .u040-toggle-btn svg {
+/* Collapsed state: icon mũi tên xoay 180 độ chỉ sang phải để mở rộng */
+.u040-rail-container.collapsed .u040-toggle-icon {
   transform: rotate(180deg);
 }
 
-/* Expanded state: mũi tên chỉ sang trái (xoay 0deg) để thu gọn */
-.u040-rail-container.expanded .u040-toggle-btn svg {
+/* Expanded state: icon mũi tên 0 độ chỉ sang trái để thu gọn */
+.u040-rail-container.expanded .u040-toggle-icon {
   transform: rotate(0deg);
 }
 
@@ -329,7 +314,7 @@
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .u040-rail-container,
-  .u040-toggle-btn svg,
+  .u040-toggle-icon,
   .u040-nav-item {
     transition: none !important;
   }
