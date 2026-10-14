@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { useToast } from '@/components/providers/ToastProvider';
 import { LucianCopyButton } from './LucianCopyButton';
