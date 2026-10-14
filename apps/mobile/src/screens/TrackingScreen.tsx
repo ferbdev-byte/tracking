@@ -1282,9 +1282,12 @@ export default function TrackingScreen({ navigation }: any) {
                 <AnimatedButton
                   onPress={takePicture}
                   disabled={isUploading || !cameraReady}
+                  accessibilityRole="button"
+                  accessibilityLabel="Chụp ảnh hiện trường"
+                  accessibilityState={{ disabled: isUploading || !cameraReady }}
                 >
                   <LinearGradient
-                    colors={["#0A7EA4", "#075B76"]}
+                    colors={[theme.colors.primary, theme.colors.primaryDark]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.scanActionBtn}
@@ -1364,7 +1367,7 @@ export default function TrackingScreen({ navigation }: any) {
                   disabled={isUploading}
                 >
                   <LinearGradient
-                    colors={["#0A7EA4", "#075B76"]}
+                    colors={[theme.colors.primary, theme.colors.primaryDark]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.primaryAction}
@@ -1518,22 +1521,21 @@ export default function TrackingScreen({ navigation }: any) {
                 <AnimatedButton
                   onPress={handleStartShift}
                   disabled={isShiftLoading}
+                  accessibilityRole="button"
+                  accessibilityLabel="Bắt đầu ca làm"
+                  accessibilityState={{ disabled: isShiftLoading, busy: isShiftLoading }}
                 >
                   <LinearGradient
-                    colors={["#0A7EA4", "#075B76"]}
+                    colors={[theme.colors.primary, theme.colors.primaryDark]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={{
-                      height: 64,
-                      borderRadius: 32,
+                      height: 58,
+                      borderRadius: theme.radius.md,
                       flexDirection: "row",
                       justifyContent: "center",
                       alignItems: "center",
-                      shadowColor: "#0A7EA4",
-                      shadowOffset: { width: 0, height: 8 },
-                      shadowOpacity: 0.3,
-                      shadowRadius: 16,
-                      elevation: 6,
+                      ...theme.shadows.float,
                     }}
                   >
                     {isShiftLoading ? (
@@ -1872,32 +1874,37 @@ export default function TrackingScreen({ navigation }: any) {
                 onPress={() => handleCapturePhoto("REGULAR")}
                 style={{ flex: 1 }}
                 disabled={policy !== "ALLOWED"}
+                accessibilityRole="button"
+                accessibilityLabel="Check In hiện trường"
+                accessibilityState={{ disabled: policy !== "ALLOWED" }}
               >
                 <LinearGradient
                   colors={
                     policy === "ALLOWED"
-                      ? [C.accent, "#075B76"]
-                      : ["#a0a0a0", "#808080"]
+                      ? [theme.colors.primary, theme.colors.primaryDark]
+                      : ["#94a3b8", "#64748b"]
                   }
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={styles.actionBtnPrimary}
+                  style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
                 >
-                  <CheckCircle2 color="#ffffff" size={18} />
+                  <CheckCircle2 color="#ffffff" size={18} strokeWidth={2.4} />
                   <Text style={styles.actionBtnPrimaryText}>Check In</Text>
                 </LinearGradient>
               </AnimatedButton>
               <AnimatedButton
                 onPress={() => handleCapturePhoto("OVERTIME")}
                 style={{ flex: 1 }}
+                accessibilityRole="button"
+                accessibilityLabel="Check In Tăng Ca"
               >
                 <LinearGradient
-                  colors={["#FF9F0A", "#E58E09"]}
+                  colors={[theme.colors.warning, theme.colors.warningDark]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtnPrimary, { shadowColor: "#FF9F0A" }]}
+                  style={[styles.actionBtnPrimary, { shadowColor: theme.colors.warning, elevation: 4 }]}
                 >
-                  <Clock color="#ffffff" size={18} />
+                  <Clock color="#ffffff" size={18} strokeWidth={2.4} />
                   <Text style={styles.actionBtnPrimaryText}>Tăng Ca</Text>
                 </LinearGradient>
               </AnimatedButton>
@@ -1949,18 +1956,19 @@ export default function TrackingScreen({ navigation }: any) {
 }
 
 const C = {
-  bg: "#FBFBFC",
-  surface: "#FFFFFF",
-  text: "#1C1C1E",
-  subText: "#8E8E93",
-  border: "rgba(0,0,0,0.05)",
-  accent: "#0A7EA4",
-  accentLight: "rgba(10, 126, 164, 0.08)",
-  danger: "#FF3B30",
-  dangerLight: "rgba(255, 59, 48, 0.1)",
-  success: "#34C759",
-  warning: "#FF9F0A",
-  shadow: "rgba(0, 0, 0, 0.05)",
+  bg: theme.colors.background,
+  surface: theme.colors.surface,
+  text: theme.colors.textPrimary,
+  subText: theme.colors.textSecondary,
+  border: theme.colors.border,
+  borderStrong: theme.colors.borderStrong,
+  accent: theme.colors.primary,
+  accentLight: theme.colors.primaryGlow,
+  danger: theme.colors.danger,
+  dangerLight: theme.colors.dangerLight,
+  success: theme.colors.success,
+  warning: theme.colors.warning,
+  shadow: '#0f172a',
 };
 
 const styles = StyleSheet.create({
