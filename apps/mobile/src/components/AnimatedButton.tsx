@@ -17,6 +17,7 @@ interface AnimatedButtonProps {
   accessibilityRole?: AccessibilityRole;
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
+  hitSlop?: any;
 }
 
 export default function AnimatedButton({
@@ -28,6 +29,7 @@ export default function AnimatedButton({
   accessibilityRole,
   accessibilityLabel,
   accessibilityState,
+  hitSlop,
 }: AnimatedButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -61,6 +63,7 @@ export default function AnimatedButton({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={accessibilityState}
+      hitSlop={hitSlop}
     >
       <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.7 : 1 }]}>
         {children}

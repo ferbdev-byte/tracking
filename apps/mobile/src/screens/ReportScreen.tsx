@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, CheckCircle2, FileText, Calendar } from 'lucide-react-native';
+import { Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
 import { useFocusEffect } from '@react-navigation/native';
+import FieldHeader from '../components/FieldHeader';
+import FieldStatusBadge from '../components/FieldStatusBadge';
+import FieldEmptyState from '../components/FieldEmptyState';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -131,7 +134,9 @@ export default function ReportScreen({ navigation }: any) {
   const renderItem = ({ item }: { item: any }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>
-        <Calendar size={18} color={theme.colors.textSecondary} />
+        <View style={styles.dateIconWrapper}>
+          <Calendar size={14} color={theme.colors.primary} />
+        </View>
         <Text style={styles.cardDate}>{item.date.split('T')[0]}</Text>
       </View>
       <Text style={styles.cardContent}>{item.content}</Text>
@@ -139,23 +144,20 @@ export default function ReportScreen({ navigation }: any) {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Báo cáo ngày</Text>
-        <View style={{ width: 34 }} />
-      </View>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <FieldHeader
+        title="Báo cáo ngày"
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.form}>
         <View style={styles.formHeader}>
-          <Text style={styles.formTitle}>Báo cáo hôm nay</Text>
+          <Text style={styles.formTitle}>BÁO CÁO HÔM NAY</Text>
           {todayReport && (
-            <View style={styles.statusBadge}>
-              <CheckCircle2 size={14} color={theme.colors.success} />
-              <Text style={styles.statusText}>Đã gửi (có thể sửa)</Text>
-            </View>
+            <FieldStatusBadge
+              status="success"
+              label="Đã gửi (có thể sửa)"
+            />
           )}
         </View>
 
@@ -163,7 +165,8 @@ export default function ReportScreen({ navigation }: any) {
           style={styles.textArea}
           value={content}
           onChangeText={setContent}
-          placeholder="Nhập nội dung công việc hôm nay..."
+          placeholder="Nhập nội dung công việc và kết quả hôm nay..."
+          placeholderTextColor={theme.colors.textSecondary}
           multiline
         />
 
@@ -171,22 +174,24 @@ export default function ReportScreen({ navigation }: any) {
           style={[styles.submitButton, submitting && styles.submitButtonDisabled]} 
           onPress={() => handleSubmit(0)}
           disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="Gửi báo cáo ngày"
         >
           {submitting ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ActivityIndicator color="#fff" style={{ marginRight: 8 }} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <ActivityIndicator color="#fff" />
               <Text style={styles.submitText}>Đang gửi, xin chờ...</Text>
             </View>
-          ) : <Text style={styles.submitText}>Gửi báo cáo</Text>}
+          ) : <Text style={styles.submitText}>LƯU BÁO CÁO HÔM NAY</Text>}
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.historyTitle}>Lịch sử báo cáo</Text>
+      <Text style={styles.historyTitle}>LỊCH SỬ BÁO CÁO</Text>
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 10, color: theme.colors.textSecondary }}>Đang kết nối server...</Text>
+          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
         </View>
       ) : (
         <FlatList
@@ -196,10 +201,10 @@ export default function ReportScreen({ navigation }: any) {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <FileText size={48} color={theme.colors.textTertiary} />
-              <Text style={styles.emptyText}>Chưa có báo cáo nào</Text>
-            </View>
+            <FieldEmptyState
+              title="Chưa có báo cáo nào"
+              description="Nội dung báo cáo công việc hằng ngày của bạn sẽ được lưu trữ và thống kê tại đây."
+            />
           }
         />
       )}
@@ -209,64 +214,58 @@ export default function ReportScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: '#fff',
-  },
-  backButton: { padding: 5 },
-  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   
-  form: { padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 },
-  formTitle: { fontSize: 16, fontWeight: 'bold' },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.successLight, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 12 },
-  statusText: { color: theme.colors.success, fontSize: 12, marginLeft: 4, fontWeight: '500' },
+  form: {
+    margin: 16,
+    padding: 18,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.card
+  },
+  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8 },
   
   textArea: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA',
-    height: 120,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 14,
+    padding: 14,
+    fontSize: 15,
+    backgroundColor: theme.colors.background,
+    color: theme.colors.textPrimary,
+    minHeight: 110,
     textAlignVertical: 'top'
   },
   
   submitButton: {
     backgroundColor: theme.colors.primary,
-    padding: 15,
-    borderRadius: 8,
+    paddingVertical: 15,
+    borderRadius: 14,
     alignItems: 'center',
-    marginTop: 15
+    justifyContent: 'center',
+    marginTop: 14,
+    minHeight: 52
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   
-  historyTitle: { fontSize: 16, fontWeight: 'bold', marginHorizontal: 20, marginTop: 20, marginBottom: 10 },
-  list: { paddingHorizontal: 20, paddingBottom: 20 },
+  historyTitle: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginHorizontal: 20, marginTop: 10, marginBottom: 10 },
+  list: { paddingHorizontal: 16, paddingBottom: 100 },
   card: {
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: theme.colors.surface,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.card
   },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  cardDate: { fontSize: 14, fontWeight: '600', color: theme.colors.textSecondary, marginLeft: 8 },
-  cardContent: { fontSize: 15, color: theme.colors.textPrimary },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  dateIconWrapper: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primaryGlow, justifyContent: 'center', alignItems: 'center' },
+  cardDate: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
+  cardContent: { fontSize: 14, color: theme.colors.textPrimary, lineHeight: 20 },
   
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 50 },
-  emptyText: { marginTop: 10, color: theme.colors.textTertiary, fontSize: 16 }
 });

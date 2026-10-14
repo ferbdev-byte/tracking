@@ -1,13 +1,14 @@
-﻿import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users, UserCheck, AlertTriangle, Clock, RefreshCw } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'react-native';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
+import FieldEmptyState from '../components/FieldEmptyState';
+import FieldStatusBadge from '../components/FieldStatusBadge';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
@@ -66,20 +67,26 @@ export default function ManagerDashboardScreen({ navigation }: any) {
     fetchData();
   };
 
-  const getStatusBadge = (trackingStatus: string, isStale: boolean) => {
-    if (trackingStatus === 'LIVE') return { label: 'LIVE', bg: theme.colors.successLight, text: theme.colors.success };
-    if (trackingStatus === 'RECENT') return { label: 'GẦN ĐÂY', bg: theme.colors.surfaceElevated, text: theme.colors.primary };
-    if (trackingStatus === 'STALE' || isStale) return { label: 'TÍN HIỆU CŨ', bg: theme.colors.warningLight, text: theme.colors.warning };
-    if (trackingStatus === 'OFFLINE') return { label: 'OFFLINE', bg: theme.colors.dangerLight, text: theme.colors.danger };
-    return { label: 'CHƯA CA', bg: theme.colors.surfaceElevated, text: theme.colors.textSecondary };
+  const getStatusBadgeVariant = (trackingStatus: string, isStale: boolean): { label: string; status: 'success' | 'warning' | 'danger' | 'info' | 'neutral' } => {
+    if (trackingStatus === 'LIVE') return { label: 'LIVE', status: 'success' };
+    if (trackingStatus === 'RECENT') return { label: 'GẦN ĐÂY', status: 'info' };
+    if (trackingStatus === 'STALE' || isStale) return { label: 'TÍN HIỆU CŨ', status: 'warning' };
+    if (trackingStatus === 'OFFLINE') return { label: 'OFFLINE', status: 'danger' };
+    return { label: 'CHƯA CA', status: 'neutral' };
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Giám sát đội ngũ</Text>
-        <AnimatedButton onPress={onRefresh} style={styles.refreshButton}>
-          <RefreshCw size={20} color={theme.colors.textPrimary} />
+        <AnimatedButton
+          onPress={onRefresh}
+          style={styles.refreshButton}
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới dữ liệu giám sát"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <RefreshCw size={18} color={theme.colors.textPrimary} />
         </AnimatedButton>
       </View>
 
@@ -97,25 +104,25 @@ export default function ManagerDashboardScreen({ navigation }: any) {
 
         <View style={styles.metricGrid}>
           <View style={styles.metricCard}>
-            <Users size={20} color={theme.colors.primary} style={{marginBottom: 8}} />
+            <Users size={20} color={theme.colors.primary} style={{marginBottom: 6}} />
             <Text style={styles.metricValue}>{stats?.totalEmployees || employees.length}</Text>
             <Text style={styles.metricLabel}>Tổng nhân sự</Text>
           </View>
 
           <View style={styles.metricCard}>
-            <UserCheck size={20} color={theme.colors.success} style={{marginBottom: 8}} />
+            <UserCheck size={20} color={theme.colors.success} style={{marginBottom: 6}} />
             <Text style={styles.metricValue}>{stats?.checkedIn || stats?.working || 0}</Text>
             <Text style={styles.metricLabel}>Đã vào ca</Text>
           </View>
 
           <View style={styles.metricCard}>
-            <Clock size={20} color={theme.colors.warning} style={{marginBottom: 8}} />
+            <Clock size={20} color={theme.colors.warning} style={{marginBottom: 6}} />
             <Text style={styles.metricValue}>{stats?.staleCount || stats?.idle || 0}</Text>
             <Text style={styles.metricLabel}>Tín hiệu cũ</Text>
           </View>
 
           <View style={styles.metricCard}>
-            <Users size={20} color={theme.colors.textTertiary} style={{marginBottom: 8}} />
+            <Users size={20} color={theme.colors.textSecondary} style={{marginBottom: 6}} />
             <Text style={styles.metricValue}>{stats?.notCheckedIn || stats?.offline || 0}</Text>
             <Text style={styles.metricLabel}>Chưa vào ca</Text>
           </View>
@@ -127,14 +134,15 @@ export default function ManagerDashboardScreen({ navigation }: any) {
         </View>
 
         {employees.length === 0 && !loading && (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyText}>Chưa có nhân viên nào.</Text>
-          </View>
+          <FieldEmptyState
+            title="Chưa có nhân viên"
+            description="Dữ liệu danh sách nhân sự hiện chưa có hoặc chưa được gán vào chi nhánh của bạn."
+          />
         )}
 
         <View style={styles.employeeList}>
           {employees.map((emp) => {
-            const badge = getStatusBadge(emp.trackingStatus, emp.isLocationStale);
+            const badge = getStatusBadgeVariant(emp.trackingStatus, emp.isLocationStale);
             return (
               <View key={emp.id} style={styles.empCard}>
                 <View style={styles.empHeader}>
@@ -147,7 +155,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                       />
                     ) : (
                       <LinearGradient 
-                        colors={[theme.colors.primary, theme.colors.primaryDark]}
+                        colors={[theme.colors.primary, '#0369a1']}
                         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                         style={styles.avatar}
                       >
@@ -161,9 +169,10 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                     <Text style={styles.empName}>{emp.fullName || emp.name || emp.username}</Text>
                     <Text style={styles.empDept}>{emp.department || 'Chưa phân ban'} {emp.team ? `• ${emp.team}` : ''}</Text>
                   </View>
-                  <View style={[styles.badgeWrap, { backgroundColor: badge.bg, borderColor: badge.bg }]}>
-                    <Text style={[styles.badgeLabel, { color: badge.text }]}>{badge.label}</Text>
-                  </View>
+                  <FieldStatusBadge
+                    status={badge.status}
+                    label={badge.label}
+                  />
                 </View>
 
                 <View style={styles.empFooter}>
@@ -189,64 +198,61 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   header: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.md,
+    paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1, borderBottomColor: theme.colors.border,
   },
-  headerTitle: { ...theme.typography.h1, color: theme.colors.textPrimary },
+  headerTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.textPrimary },
   refreshButton: { 
-    padding: 10, backgroundColor: theme.colors.surfaceElevated, 
-    borderRadius: theme.radius.full, borderWidth: 1, borderColor: theme.colors.border 
+    width: 40, height: 40, backgroundColor: theme.colors.background, 
+    borderRadius: 20, borderWidth: 1, borderColor: theme.colors.borderStrong,
+    justifyContent: 'center', alignItems: 'center'
   },
   
-  scrollContent: { paddingHorizontal: theme.spacing.xl, paddingBottom: 100 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 110 },
 
   errorBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.dangerLight,
-    padding: theme.spacing.lg, borderRadius: theme.radius.lg, marginBottom: theme.spacing.lg,
-    borderWidth: 1, borderColor: 'rgba(239, 68, 68, 0.2)'
+    padding: 14, borderRadius: 14, marginBottom: 16,
+    borderWidth: 1, borderColor: 'rgba(220, 38, 38, 0.25)'
   },
-  errorText: { ...theme.typography.body, color: theme.colors.danger, marginLeft: 12 },
+  errorText: { fontSize: 13, color: theme.colors.danger, marginLeft: 10, fontWeight: '600', flex: 1 },
 
   metricGrid: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between',
-    marginBottom: theme.spacing.xxl,
+    marginBottom: 20, gap: 10
   },
   metricCard: {
     width: '48%', backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg, borderRadius: theme.radius.xl,
+    padding: 16, borderRadius: 16,
     borderWidth: 1, borderColor: theme.colors.border,
-    marginBottom: theme.spacing.md,
-    ...theme.shadows.soft
+    ...theme.shadows.card
   },
-  metricValue: { ...theme.typography.h1, color: theme.colors.textPrimary, marginBottom: 2 },
-  metricLabel: { ...theme.typography.caption, color: theme.colors.textSecondary },
+  metricValue: { fontSize: 24, fontWeight: '800', color: theme.colors.textPrimary, marginBottom: 2 },
+  metricLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary },
 
-  sectionHeaderWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing.lg },
-  sectionHeader: { ...theme.typography.h3, color: theme.colors.textPrimary },
+  sectionHeaderWrap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, marginTop: 4 },
+  sectionHeader: { fontSize: 14, fontWeight: '800', color: theme.colors.textPrimary },
 
-  emptyCard: { padding: theme.spacing.xl, alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: theme.radius.xl, borderWidth: 1, borderColor: theme.colors.border },
-  emptyText: { ...theme.typography.body, color: theme.colors.textTertiary },
-
-  employeeList: { gap: theme.spacing.md },
+  employeeList: { gap: 12 },
   empCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.xl,
+    borderRadius: 18,
     borderWidth: 1, borderColor: theme.colors.border,
-    padding: theme.spacing.lg,
-    ...theme.shadows.soft
+    padding: 16,
+    ...theme.shadows.card
   },
-  empHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: theme.spacing.md },
-  avatar: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
-  avatarText: { ...theme.typography.h2, color: theme.colors.textPrimary, fontSize: 18 },
-  empMeta: { flex: 1, marginLeft: theme.spacing.md },
-  empName: { ...theme.typography.h3, color: theme.colors.textPrimary },
-  empDept: { ...theme.typography.caption, color: theme.colors.textSecondary },
-  badgeWrap: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: theme.radius.full, borderWidth: 1 },
-  badgeLabel: { ...theme.typography.caption, fontSize: 10, fontWeight: '700' },
+  empHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  avatar: { width: 46, height: 46, borderRadius: 23, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.borderStrong },
+  avatarText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  empMeta: { flex: 1, marginLeft: 12 },
+  empName: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 2 },
+  empDept: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '500' },
 
-  empFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md },
+  empFooter: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 12 },
   empDataCol: { flex: 1 },
-  empDataVal: { ...theme.typography.bodyLg, color: theme.colors.textPrimary, fontWeight: '600' },
-  empDataLabel: { ...theme.typography.caption, color: theme.colors.textSecondary },
+  empDataVal: { fontSize: 14, color: theme.colors.textPrimary, fontWeight: '700' },
+  empDataLabel: { fontSize: 11, color: theme.colors.textSecondary, marginTop: 2 },
 });
 
 

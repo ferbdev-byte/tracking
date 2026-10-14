@@ -89,13 +89,19 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
             </ScrollView>
 
             <View style={styles.footer}>
-              <AnimatedButton onPress={handleSubmit} disabled={loading} style={styles.submitBtn}>
+              <AnimatedButton
+                onPress={handleSubmit}
+                disabled={loading}
+                style={styles.submitBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Gửi báo cáo hỗ trợ"
+              >
                 {loading ? (
-                  <ActivityIndicator color={theme.colors.textPrimary} />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
                     <Text style={styles.submitBtnText}>GỬI BÁO CÁO</Text>
-                    <Send size={18} color={theme.colors.textPrimary} />
+                    <Send size={18} color="#FFFFFF" />
                   </>
                 )}
               </AnimatedButton>
@@ -162,8 +168,9 @@ const styles = StyleSheet.create({
   submitBtn: {
     backgroundColor: theme.colors.primary,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
-    paddingVertical: 18,
+    paddingVertical: 16,
     borderRadius: theme.radius.lg,
+    minHeight: 52,
   },
-  submitBtnText: { ...theme.typography.h3, color: theme.colors.textPrimary },
+  submitBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

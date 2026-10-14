@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Calendar, Plus } from 'lucide-react-native';
+import { ArrowLeft, Calendar, Plus, X, Clock, FileText } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
 import DatePickerModal from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
+import FieldStatusBadge from '../components/FieldStatusBadge';
+import FieldEmptyState from '../components/FieldEmptyState';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -133,7 +135,6 @@ export default function LeaveScreen({ navigation }: any) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
       } else if (status === 409 && retryCount > 0) {
-        // Retry gặp 409 (Conflict do trùng lịch vì request trước đó đã lọt vào DB) -> coi như thành công
         setShowForm(false);
         setStartDate('');
         setEndDate('');
@@ -185,66 +186,123 @@ export default function LeaveScreen({ navigation }: any) {
     ]);
   };
 
-  const renderItem = ({ item }: { item: any }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
-        <Text style={[styles.cardStatus, { color: LEAVE_STATUS[item.status]?.color || theme.colors.textSecondary }]}>
-          {LEAVE_STATUS[item.status]?.label || item.status}
-        </Text>
+  const renderItem = ({ item }: { item: any }) => {
+    const statusVariant: 'success' | 'danger' | 'warning' | 'neutral' = 
+      item.status === 'APPROVED' ? 'success' : 
+      (item.status === 'REJECTED' ? 'danger' : 
+      (item.status === 'PENDING' ? 'warning' : 'neutral'));
+
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
+          <FieldStatusBadge
+            status={statusVariant}
+            label={LEAVE_STATUS[item.status]?.label || item.status}
+          />
+        </View>
+
+        <View style={styles.dateRow}>
+          <Clock size={14} color={theme.colors.textSecondary} />
+          <Text style={styles.cardDates}>
+            Từ: <Text style={styles.dateValue}>{item.startDate.split('T')[0]}</Text>  —  Đến: <Text style={styles.dateValue}>{item.endDate.split('T')[0]}</Text>
+          </Text>
+        </View>
+
+        <View style={styles.reasonBox}>
+          <FileText size={14} color={theme.colors.textSecondary} style={{ marginTop: 2 }} />
+          <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
+        </View>
+
+        {item.status === 'REJECTED' && item.rejectReason && (
+          <View style={styles.rejectBox}>
+            <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
+          </View>
+        )}
+
+        {item.status === 'PENDING' && (
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => handleCancel(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel="Hủy đơn xin nghỉ phép"
+          >
+            <Text style={styles.cancelText}>Hủy đơn xin nghỉ</Text>
+          </TouchableOpacity>
+        )}
       </View>
-      <Text style={styles.cardDates}>Từ: {item.startDate.split('T')[0]}  Đến: {item.endDate.split('T')[0]}</Text>
-      <Text style={styles.cardReason} numberOfLines={2}>Lý do: {item.reason}</Text>
-      {item.status === 'REJECTED' && item.rejectReason && (
-        <Text style={styles.cardReject}>Từ chối vì: {item.rejectReason}</Text>
-      )}
-      {item.status === 'PENDING' && (
-        <TouchableOpacity style={styles.cancelButton} onPress={() => handleCancel(item.id)}>
-          <Text style={styles.cancelText}>Hủy đơn</Text>
-        </TouchableOpacity>
-      )}
-    </View>
-  );
+    );
+  };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
           <ArrowLeft size={24} color={theme.colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.title}>Xin phép</Text>
-        <TouchableOpacity style={styles.addButton} onPress={() => setShowForm(!showForm)}>
-          <Plus size={24} color={theme.colors.primary} />
+        <Text style={styles.title}>Nghỉ phép</Text>
+        <TouchableOpacity
+          style={[styles.addButton, showForm && styles.addButtonActive]}
+          onPress={() => setShowForm(!showForm)}
+          accessibilityRole="button"
+          accessibilityLabel={showForm ? "Đóng form tạo đơn" : "Tạo đơn xin nghỉ mới"}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          {showForm ? (
+            <X size={22} color={theme.colors.textPrimary} />
+          ) : (
+            <Plus size={22} color="#FFFFFF" />
+          )}
         </TouchableOpacity>
       </View>
 
       {showForm && (
         <View style={styles.form}>
-          <Text style={styles.formTitle}>Tạo đơn xin phép mới</Text>
+          <Text style={styles.formTitle}>TẠO ĐƠN XIN NGHỈ PHÉP</Text>
           
-          <Text style={styles.label}>Loại phép</Text>
+          <Text style={styles.label}>Loại nghỉ phép</Text>
           <View style={styles.typeRow}>
             {Object.entries(LEAVE_TYPES).map(([key, label]) => (
               <TouchableOpacity 
                 key={key} 
                 style={[styles.typeButton, type === key && styles.typeButtonActive]}
                 onPress={() => setType(key)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
               >
                 <Text style={[styles.typeText, type === key && styles.typeTextActive]}>{label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.label}>Từ ngày (YYYY-MM-DD)</Text>
-          <TouchableOpacity style={styles.input} onPress={() => setShowStartPicker(true)}>
-            <Text style={{ color: startDate ? theme.colors.textPrimary : theme.colors.textSecondary }}>
+          <Text style={styles.label}>Từ ngày</Text>
+          <TouchableOpacity
+            style={styles.inputPicker}
+            onPress={() => setShowStartPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Chọn ngày bắt đầu"
+          >
+            <Calendar size={18} color={theme.colors.textSecondary} />
+            <Text style={{ color: startDate ? theme.colors.textPrimary : theme.colors.textSecondary, fontSize: 15, fontWeight: startDate ? '600' : '400' }}>
               {startDate || "Chọn ngày bắt đầu"}
             </Text>
           </TouchableOpacity>
 
-          <Text style={styles.label}>Đến ngày (YYYY-MM-DD)</Text>
-          <TouchableOpacity style={styles.input} onPress={() => setShowEndPicker(true)}>
-            <Text style={{ color: endDate ? theme.colors.textPrimary : theme.colors.textSecondary }}>
+          <Text style={styles.label}>Đến ngày</Text>
+          <TouchableOpacity
+            style={styles.inputPicker}
+            onPress={() => setShowEndPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Chọn ngày kết thúc"
+          >
+            <Calendar size={18} color={theme.colors.textSecondary} />
+            <Text style={{ color: endDate ? theme.colors.textPrimary : theme.colors.textSecondary, fontSize: 15, fontWeight: endDate ? '600' : '400' }}>
               {endDate || "Chọn ngày kết thúc"}
             </Text>
           </TouchableOpacity>
@@ -262,12 +320,13 @@ export default function LeaveScreen({ navigation }: any) {
             minDate={startDate}
           />
 
-          <Text style={styles.label}>Lý do</Text>
+          <Text style={styles.label}>Lý do xin nghỉ</Text>
           <TextInput
             style={[styles.input, styles.textArea]}
             value={reason}
             onChangeText={setReason}
-            placeholder="Lý do nghỉ phép"
+            placeholder="Nêu rõ lý do nghỉ phép..."
+            placeholderTextColor={theme.colors.textSecondary}
             multiline
           />
 
@@ -275,13 +334,15 @@ export default function LeaveScreen({ navigation }: any) {
             style={[styles.submitButton, submitting && styles.submitButtonDisabled]} 
             onPress={() => handleSubmit(0)}
             disabled={submitting}
+            accessibilityRole="button"
+            accessibilityLabel="Gửi đơn xin nghỉ phép"
           >
             {submitting ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <ActivityIndicator color="#fff" style={{ marginRight: 8 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <ActivityIndicator color="#fff" />
                 <Text style={styles.submitText}>Đang gửi, xin chờ...</Text>
               </View>
-            ) : <Text style={styles.submitText}>Gửi đơn</Text>}
+            ) : <Text style={styles.submitText}>GỬI ĐƠN XIN NGHỈ</Text>}
           </TouchableOpacity>
         </View>
       )}
@@ -289,7 +350,7 @@ export default function LeaveScreen({ navigation }: any) {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 10, color: theme.colors.textSecondary }}>Đang kết nối server...</Text>
+          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
         </View>
       ) : (
         <FlatList
@@ -299,10 +360,10 @@ export default function LeaveScreen({ navigation }: any) {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Calendar size={48} color={theme.colors.textTertiary} />
-              <Text style={styles.emptyText}>Chưa có đơn xin phép nào</Text>
-            </View>
+            <FieldEmptyState
+              title="Chưa có đơn xin phép"
+              description="Bấm vào nút dấu cộng (+) ở góc phải trên để tạo đơn xin nghỉ mới."
+            />
           }
         />
       )}
@@ -316,83 +377,124 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
-    backgroundColor: '#fff',
+    backgroundColor: theme.colors.surface,
   },
-  backButton: { padding: 5 },
-  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
-  addButton: { padding: 5 },
-  
-  form: { padding: 20, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: theme.colors.border },
-  formTitle: { fontSize: 16, fontWeight: 'bold', marginBottom: 15 },
-  label: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 5, marginTop: 10 },
-  input: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: '#FAFAFA'
-  },
-  textArea: { height: 80, textAlignVertical: 'top' },
-  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  typeButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  title: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary },
+  addButton: {
+    width: 40,
+    height: 40,
     borderRadius: 20,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...theme.shadows.card
   },
-  typeButtonActive: {
-    backgroundColor: theme.colors.primaryLight,
-    borderColor: theme.colors.primary,
+  addButtonActive: {
+    backgroundColor: theme.colors.surfaceElevated,
+    borderColor: theme.colors.borderStrong,
     borderWidth: 1
   },
-  typeText: { fontSize: 14, color: theme.colors.textSecondary },
-  typeTextActive: { color: theme.colors.primary, fontWeight: 'bold' },
+  
+  form: {
+    padding: 18,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    ...theme.shadows.card
+  },
+  formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginBottom: 14 },
+  label: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 6, marginTop: 10 },
+  input: {
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    backgroundColor: theme.colors.background,
+    color: theme.colors.textPrimary
+  },
+  inputPicker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    backgroundColor: theme.colors.background,
+    minHeight: 50
+  },
+  textArea: { minHeight: 80, textAlignVertical: 'top' },
+  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  typeButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    minHeight: 40,
+    justifyContent: 'center'
+  },
+  typeButtonActive: {
+    backgroundColor: theme.colors.primaryGlow,
+    borderColor: theme.colors.primary,
+    borderWidth: 1.5
+  },
+  typeText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
+  typeTextActive: { color: theme.colors.primary, fontWeight: '800' },
   
   submitButton: {
     backgroundColor: theme.colors.primary,
-    padding: 15,
-    borderRadius: 8,
+    paddingVertical: 15,
+    borderRadius: 14,
     alignItems: 'center',
-    marginTop: 20
+    marginTop: 18,
+    minHeight: 52,
+    justifyContent: 'center'
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   
-  list: { padding: 20 },
+  list: { padding: 16, paddingBottom: 100 },
   card: {
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 15,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
-  cardType: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary },
-  cardStatus: { fontSize: 14, fontWeight: '600' },
-  cardDates: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 5 },
-  cardReason: { fontSize: 14, color: theme.colors.textPrimary },
-  cardReject: { fontSize: 14, color: theme.colors.danger, marginTop: 5 },
-  
-  cancelButton: {
-    marginTop: 15,
-    padding: 10,
+    backgroundColor: theme.colors.surface,
+    padding: 16,
+    borderRadius: 18,
+    marginBottom: 14,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: 8,
-    alignItems: 'center'
+    ...theme.shadows.card
   },
-  cancelText: { color: theme.colors.textSecondary, fontWeight: '600' },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  cardType: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  cardDates: { fontSize: 13, color: theme.colors.textSecondary },
+  dateValue: { fontWeight: '700', color: theme.colors.textPrimary },
+  reasonBox: { flexDirection: 'row', gap: 6, marginBottom: 6 },
+  cardReason: { fontSize: 14, color: theme.colors.textPrimary, flex: 1, lineHeight: 20 },
+  rejectBox: { backgroundColor: theme.colors.dangerLight, padding: 10, borderRadius: 10, marginTop: 8 },
+  cardReject: { fontSize: 13, color: theme.colors.danger, fontWeight: '600' },
+  
+  cancelButton: {
+    marginTop: 12,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.4)',
+    backgroundColor: theme.colors.dangerLight,
+    borderRadius: 12,
+    alignItems: 'center',
+    minHeight: 46,
+    justifyContent: 'center'
+  },
+  cancelText: { color: theme.colors.danger, fontWeight: '700', fontSize: 14 },
   
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 100 },
-  emptyText: { marginTop: 10, color: theme.colors.textTertiary, fontSize: 16 }
 });

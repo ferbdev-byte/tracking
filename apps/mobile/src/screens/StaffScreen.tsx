@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl, Image, Linking, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Search, Phone, User, Building2 } from 'lucide-react-native';
+import { Search, Phone, User, Building2 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { theme } from '../theme';
+import FieldHeader from '../components/FieldHeader';
+import FieldEmptyState from '../components/FieldEmptyState';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -32,7 +34,6 @@ export default function StaffScreen({ navigation }: any) {
   const fetchUsers = async (isRetry = false) => {
     try {
       const token = await AsyncStorage.getItem('auth_token');
-      // Admin route usually requires specific permissions, but 'users.view' is the common one for employees list
       const response = await axios.get(`${API_URL}/api/v1/admin/employees`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
@@ -109,13 +110,19 @@ export default function StaffScreen({ navigation }: any) {
         {item.role && (
           <View style={styles.roleContainer}>
             <Building2 size={12} color={theme.colors.textSecondary} />
-            <Text style={styles.roleText}>{item.role}</Text>
+            <Text style={styles.roleText}>{item.role === 'admin' ? 'Quản trị viên' : (item.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
           </View>
         )}
       </View>
 
       {item.phone && (
-        <TouchableOpacity style={styles.phoneButton} onPress={() => callPhone(item.phone)}>
+        <TouchableOpacity
+          style={styles.phoneButton}
+          onPress={() => callPhone(item.phone)}
+          accessibilityRole="button"
+          accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
           <Phone size={20} color={theme.colors.primary} />
         </TouchableOpacity>
       )}
@@ -123,29 +130,29 @@ export default function StaffScreen({ navigation }: any) {
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ArrowLeft size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Danh bạ nhân sự</Text>
-        <View style={{ width: 34 }} />
-      </View>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <FieldHeader
+        title="Danh bạ nhân sự"
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.searchContainer}>
-        <Search size={20} color={theme.colors.textSecondary} style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          value={search}
-          onChangeText={handleSearch}
-          placeholder="Tìm theo tên, mã NV, SĐT..."
-        />
+        <View style={styles.searchBar}>
+          <Search size={18} color={theme.colors.textSecondary} style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            value={search}
+            onChangeText={handleSearch}
+            placeholder="Tìm theo tên, mã NV, SĐT..."
+            placeholderTextColor={theme.colors.textSecondary}
+          />
+        </View>
       </View>
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 10, color: theme.colors.textSecondary }}>Đang kết nối server...</Text>
+          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
         </View>
       ) : (
         <FlatList
@@ -155,10 +162,10 @@ export default function StaffScreen({ navigation }: any) {
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <User size={48} color={theme.colors.textTertiary} />
-              <Text style={styles.emptyText}>Không tìm thấy nhân viên nào</Text>
-            </View>
+            <FieldEmptyState
+              title="Không tìm thấy nhân viên"
+              description="Hãy kiểm tra lại từ khóa tìm kiếm theo tên, mã nhân viên hoặc số điện thoại."
+            />
           }
         />
       )}
@@ -168,76 +175,69 @@ export default function StaffScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-    backgroundColor: '#fff',
-  },
-  backButton: { padding: 5 },
-  title: { fontSize: 18, fontWeight: 'bold', color: theme.colors.textPrimary },
   
   searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    paddingHorizontal: 20,
-    paddingBottom: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: theme.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: theme.colors.background,
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    minHeight: 48,
   },
   searchIcon: { marginRight: 10 },
   searchInput: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    fontSize: 15,
+    color: theme.colors.textPrimary,
     paddingVertical: 10,
-    fontSize: 16,
   },
   
-  list: { padding: 20 },
+  list: { padding: 16, paddingBottom: 100 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 15,
-    borderRadius: 12,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: theme.colors.surface,
+    padding: 16,
+    borderRadius: 18,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.card
   },
   
-  avatarContainer: { marginRight: 15 },
-  avatar: { width: 50, height: 50, borderRadius: 25 },
+  avatarContainer: { marginRight: 14 },
+  avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: theme.colors.borderStrong },
   avatarPlaceholder: {
     width: 50, height: 50, borderRadius: 25,
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: theme.colors.primaryGlow,
+    borderWidth: 1, borderColor: theme.colors.borderStrong,
     alignItems: 'center', justifyContent: 'center'
   },
   
   infoContainer: { flex: 1 },
-  name: { fontSize: 16, fontWeight: 'bold', color: theme.colors.textPrimary, marginBottom: 2 },
-  code: { fontSize: 14, color: theme.colors.textSecondary, marginBottom: 4 },
-  roleContainer: { flexDirection: 'row', alignItems: 'center' },
-  roleText: { fontSize: 12, color: theme.colors.textSecondary, marginLeft: 4, fontWeight: '500' },
+  name: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 3 },
+  code: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4, fontWeight: '500' },
+  roleContainer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  roleText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600' },
   
   phoneButton: {
-    width: 40, height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.primaryLight,
+    width: 48, height: 48,
+    borderRadius: 24,
+    backgroundColor: theme.colors.primaryGlow,
+    borderWidth: 1,
+    borderColor: theme.colors.primary,
     alignItems: 'center', justifyContent: 'center',
-    marginLeft: 10
+    marginLeft: 8
   },
   
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', marginTop: 50 },
-  emptyText: { marginTop: 10, color: theme.colors.textTertiary, fontSize: 16 }
 });
