@@ -169,6 +169,18 @@ export function LucianSideRail() {
       className={`hidden md:flex u040-rail-container ${isWide ? 'expanded' : 'collapsed'}`}
       aria-label="Điều hướng chính Side Rail"
     >
+      {/* Nút Toggle Thu gọn / Mở rộng đặt ở mép phải sidebar dưới dải Header */}
+      <button
+        type="button"
+        onClick={toggleWide}
+        className="u040-toggle-btn"
+        aria-expanded={isWide}
+        aria-label={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
+        title={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
+      >
+        <ChevronLeft size={14} />
+      </button>
+
       {/* Header & Logo */}
       <div className="u040-head">
         <Link href="/" className="u040-brand" title={BRANDING.name}>
@@ -177,18 +189,6 @@ export function LucianSideRail() {
           </div>
           <span className="u040-brand-title">{BRANDING.name}</span>
         </Link>
-
-        {/* Nút Toggle Thu gọn / Mở rộng */}
-        <button
-          type="button"
-          onClick={toggleWide}
-          className="u040-toggle-btn"
-          aria-expanded={isWide}
-          aria-label={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
-          title={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
-        >
-          <ChevronLeft size={15} />
-        </button>
       </div>
 
       {/* Navigation List */}
