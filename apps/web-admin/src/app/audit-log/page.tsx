@@ -23,6 +23,7 @@ import AuditLogDetailDrawer, {
 } from '@/components/AuditLogDetailDrawer';
 import { LucianAuditTableSkeleton } from '@/components/ui/LucianBloomSkeleton';
 import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';
+import { LucianCustomSelect } from '@/components/ui/LucianCustomSelect';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -455,17 +456,12 @@ export default function AuditLogPage() {
             <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
               Loại thao tác
             </label>
-            <select
+            <LucianCustomSelect
               value={selectedAction}
-              onChange={(e) => setSelectedAction(e.target.value)}
-              className="w-full h-9 px-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all"
-            >
-              {getActionOptionsByRole(userInfo?.role).map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedAction}
+              options={getActionOptionsByRole(userInfo?.role)}
+              ariaLabel="Lọc theo loại thao tác"
+            />
           </div>
 
           {/* Actor Filter */}
@@ -473,26 +469,23 @@ export default function AuditLogPage() {
             <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
               Người thực hiện
             </label>
-            <div className="relative">
-              <select
-                value={selectedActorId}
-                onChange={(e) => setSelectedActorId(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-xs text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] focus:ring-1 focus:ring-[var(--fp-accent)] transition-all"
-              >
-                <option value="ALL">Tất cả người thực hiện</option>
-                {accounts
+            <LucianCustomSelect
+              value={selectedActorId}
+              onChange={setSelectedActorId}
+              options={[
+                { value: 'ALL', label: 'Tất cả người thực hiện' },
+                ...accounts
                   .filter((acc) => {
-                    // SUPER_ADMIN và ADMIN: ẩn tài khoản IT khỏi dropdown
                     if (userInfo?.role === 'IT') return true;
                     return acc.role !== 'IT';
                   })
-                  .map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.fullName ? `${acc.fullName} (@${acc.username})` : `@${acc.username}`}
-                    </option>
-                  ))}
-              </select>
-            </div>
+                  .map((acc) => ({
+                    value: acc.id,
+                    label: acc.fullName ? `${acc.fullName} (@${acc.username})` : `@${acc.username}`,
+                  })),
+              ]}
+              ariaLabel="Lọc theo người thực hiện"
+            />
           </div>
         </div>
 
