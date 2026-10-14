@@ -12,6 +12,7 @@ import { LucianInlineCopyPill } from '../../components/ui/LucianCodeCopyWidget';
 import { LucianWeeklyAvailability } from '../../components/ui/LucianWeeklyAvailability';
 import { LucianScheduleConflictResolver } from '../../components/ui/LucianScheduleConflictResolver';
 import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmModal';
+import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -695,19 +696,9 @@ export default function AccountManagement() {
                       onChange={e => setNewUsername(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
                       placeholder="nv_nguyenvan_a"
+                      required
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mật khẩu *</label>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
-                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Họ và Tên</label>
                     <input
@@ -715,8 +706,21 @@ export default function AccountManagement() {
                       value={newFullName}
                       onChange={e => setNewFullName(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                      placeholder="Nguyễn Văn A"
                     />
                   </div>
+                </div>
+                <div>
+                  <LucianPasswordStrength
+                    value={newPassword}
+                    onChange={setNewPassword}
+                    label="Mật khẩu khởi tạo *"
+                    placeholder="Nhập mật khẩu"
+                    required
+                    showRules={true}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mã NV</label>
                     <input
@@ -808,13 +812,16 @@ export default function AccountManagement() {
                 Nhập mật khẩu mới cho tài khoản <strong className="text-[var(--fp-text-primary)]">{accounts.find(a => a.id === resetId)?.username}</strong>
               </p>
               <form onSubmit={handleResetPassword}>
-                <input
-                  type="password"
-                  value={resetPasswordVal}
-                  onChange={e => setResetPasswordVal(e.target.value)}
-                  placeholder="Mật khẩu mới"
-                  className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none mb-4 placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
-                />
+                <div className="mb-4">
+                  <LucianPasswordStrength
+                    value={resetPasswordVal}
+                    onChange={setResetPasswordVal}
+                    label="Mật khẩu mới *"
+                    placeholder="Nhập mật khẩu mới"
+                    required
+                    showRules={true}
+                  />
+                </div>
                 {resetError && (
                   <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium mb-4">
                     {resetError}

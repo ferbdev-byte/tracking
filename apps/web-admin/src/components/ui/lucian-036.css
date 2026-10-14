@@ -1,0 +1,250 @@
+/* Lucian UX/UI Prompt #036 · MIT License (c) 2026 Seokwoooo · Password strength meter */
+
+.u036 {
+  --lv: var(--ux-line-2, #3f3f46);
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.u036-lab {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ux-ink, #fafafa);
+}
+
+.u036-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 46px;
+  padding: 0 6px 0 14px;
+  border-radius: 12px;
+  background: var(--fp-bg-card, #09090b);
+  border: 1px solid var(--fp-border, #27272a);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.u036-box:focus-within {
+  border-color: var(--lv);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv) 20%, transparent);
+}
+
+.u036-in {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ux-ink, #fafafa);
+}
+
+.u036-in:focus-visible {
+  outline: none;
+}
+
+.u036-eye {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ux-ink-3, #71717a);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.u036-eye:hover {
+  background: var(--ux-surface-2, #27272a);
+  color: var(--ux-ink, #fafafa);
+}
+
+.u036-eye:focus-visible {
+  outline: 2px solid var(--ux-accent, #fa5d19);
+  outline-offset: 1px;
+}
+
+.u036-eye svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.u036-lid {
+  transform-origin: 12px 12px;
+  transition: transform 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u036-pupil {
+  transform-origin: 12px 12px;
+  transition: transform 0.35s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)) 0.05s;
+}
+
+.u036-slash {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.35s var(--ux-ease, ease);
+}
+
+.u036.is-show .u036-slash {
+  stroke-dashoffset: 24;
+}
+
+.u036:not(.is-show) .u036-pupil {
+  transform: scale(0);
+}
+
+.u036:not(.is-show) .u036-lid {
+  transform: scaleY(0.15);
+}
+
+.u036-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.u036-meter i {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--ux-surface-2, #27272a);
+  overflow: hidden;
+  position: relative;
+}
+
+.u036-meter i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--lv);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.4s var(--ux-ease, ease), background-color 0.35s;
+}
+
+.u036-meter i.on::after {
+  transform: none;
+}
+
+.u036-meter i:nth-child(2)::after {
+  transition-delay: 0.04s;
+}
+
+.u036-meter i:nth-child(3)::after {
+  transition-delay: 0.08s;
+}
+
+.u036-meter i:nth-child(4)::after {
+  transition-delay: 0.12s;
+}
+
+.u036-lv {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ux-ink-3, #71717a);
+}
+
+.u036-lv b {
+  color: var(--lv);
+  transition: color 0.35s;
+}
+
+.u036-rules {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--ux-surface, #18181b);
+  border: 1px solid var(--ux-line, #27272a);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+
+.u036-r {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 550;
+  color: var(--ux-ink-3, #71717a);
+  transition: color 0.25s ease;
+}
+
+.u036-r i {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--ux-line-2, #3f3f46);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+
+.u036-r svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.u036-r path {
+  stroke-dasharray: 14;
+  stroke-dashoffset: 14;
+  transition: stroke-dashoffset 0.3s var(--ux-ease, ease) 0.08s;
+}
+
+.u036-r.ok {
+  color: var(--ux-ink, #fafafa);
+}
+
+.u036-r.ok i {
+  background: var(--ux-mint, #22c55e);
+  border-color: var(--ux-mint, #22c55e);
+  animation: u036-pop 0.35s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u036-r.ok path {
+  stroke-dashoffset: 0;
+}
+
+@keyframes u036-pop {
+  from {
+    transform: scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u036-meter i::after,
+  .u036-r.ok i,
+  .u036-r path,
+  .u036-eye svg * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
