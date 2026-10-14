@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { useToast } from '@/components/providers/ToastProvider';
 import { LucianCopyButton } from './LucianCopyButton';
@@ -24,20 +24,6 @@ export function LucianCodeCopyWidget({
   title = 'Dữ liệu kỹ thuật',
   className = '',
 }: LucianCodeCopyWidgetProps) {
-  const [copied, setCopied] = useState(false);
-  const { showToast } = useToast();
-
-  const handleCopy = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      showToast('Đã sao chép vào bộ nhớ tạm', 'success');
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      showToast('Không thể sao chép dữ liệu', 'error');
-    }
-  }, [code, showToast]);
-
   return (
     <div className={`u109-container ${className}`} role="region" aria-label={title}>
       <div className="u109-header">

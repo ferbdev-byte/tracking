@@ -95,47 +95,23 @@ export function LucianTooltip({
   }, [isVisible, updatePosition, hide]);
 
   // Clone children to inject aria and event handlers safely
-  const child = React.isValidElement(children) ? children : <span>{children}</span>;
-
-  const triggerElement = React.cloneElement(child as React.ReactElement<{
-    ref?: React.Ref<HTMLElement>;
-    onPointerEnter?: (e: React.PointerEvent) => void;
-    onPointerLeave?: (e: React.PointerEvent) => void;
-    onFocus?: (e: React.FocusEvent) => void;
-    onBlur?: (e: React.FocusEvent) => void;
-    'aria-describedby'?: string;
-  }>, {
-    ref: (node: HTMLElement | null) => {
-      triggerRef.current = node;
-      const originalRef = (child as unknown as { ref?: React.Ref<HTMLElement> }).ref;
-      if (typeof originalRef === 'function') {
-        originalRef(node);
-      } else if (originalRef && typeof originalRef === 'object') {
-        (originalRef as React.MutableRefObject<HTMLElement | null>).current = node;
-      }
-    },
-    'aria-describedby': isVisible ? tooltipId : undefined,
-    onPointerEnter: (e: React.PointerEvent) => {
-      if (e.pointerType === 'mouse') show();
-      child.props.onPointerEnter?.(e);
-    },
-    onPointerLeave: (e: React.PointerEvent) => {
-      if (e.pointerType === 'mouse') hide();
-      child.props.onPointerLeave?.(e);
-    },
-    onFocus: (e: React.FocusEvent) => {
-      show();
-      child.props.onFocus?.(e);
-    },
-    onBlur: (e: React.FocusEvent) => {
-      hide(true);
-      child.props.onBlur?.(e);
-    },
-  });
-
   return (
     <>
-      {triggerElement}
+      <span
+        ref={triggerRef}
+        className="inline-flex"
+        aria-describedby={isVisible ? tooltipId : undefined}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') show();
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') hide();
+        }}
+        onFocus={() => show()}
+        onBlur={() => hide(true)}
+      >
+        {children}
+      </span>
       <div
         ref={tipRef}
         id={tooltipId}
