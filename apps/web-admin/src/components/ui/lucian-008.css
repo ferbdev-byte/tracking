@@ -1,0 +1,172 @@
+/* Lucian UX/UI Prompt #008 · MIT License (c) 2026 Seokwoooo · Copy button that turns into a check */
+
+.u008-btn {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--ux-surface-2, #27272a);
+  color: var(--ux-ink-2, #a1a1aa);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.3s var(--ux-ease, ease), color 0.3s var(--ux-ease, ease), transform 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u008-btn:hover {
+  background: var(--ux-surface-3, #3f3f46);
+  color: var(--ux-ink, #fafafa);
+}
+
+.u008-btn:active {
+  transform: scale(0.9);
+}
+
+.u008-btn:focus-visible {
+  outline: 2px solid var(--ux-accent, #fa5d19);
+  outline-offset: 2px;
+}
+
+.u008-btn svg {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.25s var(--ux-ease, ease), transform 0.45s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u008-ok {
+  opacity: 0;
+  transform: scale(0.4) rotate(-30deg);
+}
+
+.u008-ok path {
+  stroke-width: 2.6;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.4s var(--ux-ease, ease) 0.08s;
+}
+
+.u008-btn.is-copied {
+  background: var(--ux-mint, #22c55e);
+  color: var(--ux-accent-ink, #ffffff);
+}
+
+.u008-btn.is-copied .u008-cp {
+  opacity: 0;
+  transform: scale(0.4) rotate(30deg);
+}
+
+.u008-btn.is-copied .u008-ok {
+  opacity: 1;
+  transform: none;
+}
+
+.u008-btn.is-copied .u008-ok path {
+  stroke-dashoffset: 0;
+}
+
+.u008-tip {
+  position: absolute;
+  right: 0;
+  top: -38px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--ux-ink, #fafafa);
+  color: var(--ux-page, #09090b);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.85);
+  transform-origin: 80% 100%;
+  transition: opacity 0.2s var(--ux-ease, ease), transform 0.35s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  z-index: 50;
+}
+
+.u008-tip::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+
+.u008-btn.is-copied .u008-tip {
+  opacity: 1;
+  transform: none;
+}
+
+/* Container & Gleam effect */
+.u008-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 12px;
+  background: var(--ux-surface, #18181b);
+  border: 1px solid var(--ux-line, #27272a);
+  transition: box-shadow 0.3s ease, border-color 0.3s ease;
+  overflow: visible;
+}
+
+.u008-box.is-copied {
+  border-color: var(--ux-mint, #22c55e);
+  box-shadow: 0 0 0 1px var(--ux-mint, #22c55e), 0 0 12px rgba(34, 197, 94, 0.2);
+}
+
+.u008-code {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ux-ink, #fafafa);
+}
+
+.u008-code::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--ux-mint, #22c55e) 30%, transparent) 50%, transparent 80%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+
+.u008-box.is-copied .u008-code::after {
+  animation: u008-sweep 0.7s var(--ux-ease, ease);
+}
+
+@keyframes u008-sweep {
+  to {
+    transform: translateX(110%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u008-btn,
+  .u008-btn svg,
+  .u008-tip,
+  .u008-code::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
