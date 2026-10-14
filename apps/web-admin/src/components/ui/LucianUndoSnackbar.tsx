@@ -99,41 +99,43 @@ export function UndoSnackbarProvider({ children }: { children: React.ReactNode }
   return (
     <UndoContext.Provider value={{ triggerUndo, cancelPending }}>
       {children}
-      <div className="ux u071-snack-host" aria-live="polite">
-        <div
-          className={`u071-snack ${isOpen ? 'is-open' : ''}`}
-          role="status"
-          onPointerEnter={() => {
-            isPaused.current = true;
-          }}
-          onPointerLeave={() => {
-            isPaused.current = false;
-          }}
-          onFocus={() => {
-            isPaused.current = true;
-          }}
-          onBlur={() => {
-            isPaused.current = false;
-          }}
-        >
-          <p className="u071-snack-msg">
-            {activeAction?.message || 'Đã thực hiện thao tác'}
-          </p>
-          <button
-            ref={undoBtnRef}
-            className="u071-undo-btn"
-            type="button"
-            onClick={handleUndoClick}
-            aria-label="Hoàn tác thao tác"
+      {(isOpen || activeAction) && (
+        <div className="ux u071-snack-host" aria-live="polite">
+          <div
+            className={`u071-snack ${isOpen ? 'is-open' : ''}`}
+            role="status"
+            onPointerEnter={() => {
+              isPaused.current = true;
+            }}
+            onPointerLeave={() => {
+              isPaused.current = false;
+            }}
+            onFocus={() => {
+              isPaused.current = true;
+            }}
+            onBlur={() => {
+              isPaused.current = false;
+            }}
           >
-            <svg viewBox="0 0 22 22" aria-hidden="true">
-              <circle className="t" cx="11" cy="11" r="8.5" />
-              <circle className="p" cx="11" cy="11" r="8.5" pathLength="100" />
-            </svg>
-            Hoàn tác
-          </button>
+            <p className="u071-snack-msg">
+              {activeAction?.message || 'Đã thực hiện thao tác'}
+            </p>
+            <button
+              ref={undoBtnRef}
+              className="u071-undo-btn"
+              type="button"
+              onClick={handleUndoClick}
+              aria-label="Hoàn tác thao tác"
+            >
+              <svg viewBox="0 0 22 22" aria-hidden="true">
+                <circle className="t" cx="11" cy="11" r="8.5" />
+                <circle className="p" cx="11" cy="11" r="8.5" pathLength="100" />
+              </svg>
+              Hoàn tác
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </UndoContext.Provider>
   );
 }

@@ -655,10 +655,10 @@ export default function DashboardPage() {
       {/* Slide Over / Modals */}
       {/* Slide Over / Modals */}
       <div
-        className={`fixed lg:absolute z-[5000] lg:z-[2000] bg-[var(--fp-bg-panel)] shadow-[0_-10px_40px_rgba(0,0,0,0.2)] lg:shadow-[var(--fp-shadow-lg)] transition-transform duration-300 ease-in-out flex flex-col border-[var(--fp-border)]
+        className={`fixed lg:absolute z-[5000] lg:z-[2000] bg-[var(--fp-bg-panel)] shadow-[0_-10px_40px_rgba(0,0,0,0.2)] lg:shadow-[var(--fp-shadow-lg)] transition-[transform,visibility] duration-300 ease-in-out flex flex-col border-[var(--fp-border)]
           lg:top-0 lg:bottom-0 lg:h-full lg:border-l lg:border-t-0 lg:max-w-[420px] lg:w-full lg:right-0 lg:left-auto
           bottom-0 left-0 w-full h-[45vh] border-t rounded-t-3xl
-          ${selectedEmployeeId ? 'translate-y-0 lg:translate-x-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full'}
+          ${selectedEmployeeId ? 'translate-y-0 lg:translate-x-0 pointer-events-auto visible delay-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full pointer-events-none invisible delay-300 lg:visible lg:delay-0'}
         `}
       >
         {/* Mobile drag handle indicator */}

@@ -184,10 +184,10 @@ export function LucianSideRail() {
           onClick={toggleWide}
           className="u040-toggle-btn"
           aria-expanded={isWide}
-          aria-label={isWide ? 'Thu gọn menu' : 'Mở rộng menu'}
-          title={isWide ? 'Thu gọn menu' : 'Mở rộng menu'}
+          aria-label={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
+          title={isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng'}
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={15} />
         </button>
       </div>
 
@@ -248,7 +248,7 @@ export function LucianSideRail() {
         <button
           type="button"
           onClick={handleLogout}
-          className="p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-auto shrink-0"
+          className="u040-logout-btn p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-auto shrink-0"
           title="Đăng xuất"
           aria-label="Đăng xuất"
         >

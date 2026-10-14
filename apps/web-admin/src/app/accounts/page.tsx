@@ -12,6 +12,9 @@ import { LucianInlineCopyPill } from '../../components/ui/LucianCodeCopyWidget';
 import { LucianWeeklyAvailability } from '../../components/ui/LucianWeeklyAvailability';
 import { LucianScheduleConflictResolver } from '../../components/ui/LucianScheduleConflictResolver';
 import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmModal';
+import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
+import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
+import { LucianCustomSelect } from '../../components/ui/LucianCustomSelect';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -350,42 +353,17 @@ export default function AccountManagement() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền 184 vs Lịch ca 109 & 110 */}
-          <div className="flex items-center p-1 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl flex-wrap gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('ACCOUNTS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'ACCOUNTS'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Tài khoản ({accounts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('PERMISSIONS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'PERMISSIONS'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Ma trận quyền (184)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('SCHEDULE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'SCHEDULE'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Lịch ca &amp; Giờ rảnh (109 &amp; 110)
-            </button>
-          </div>
+          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền vs Lịch ca & Giờ rảnh */}
+          <LucianSlidingTabs<'ACCOUNTS' | 'PERMISSIONS' | 'SCHEDULE'>
+            tabs={[
+              { id: 'ACCOUNTS', label: `Tài khoản (${accounts.length})` },
+              { id: 'PERMISSIONS', label: 'Ma trận quyền' },
+              { id: 'SCHEDULE', label: 'Lịch ca & Giờ rảnh' },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Điều hướng danh mục tài khoản và ca trực"
+          />
 
           {activeTab === 'ACCOUNTS' && (
             <button
@@ -455,37 +433,41 @@ export default function AccountManagement() {
                   />
                 </div>
                 
-                {/* Filters */}
-                <select 
-                  value={filterRole} 
-                  onChange={e => setFilterRole(e.target.value)}
-                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
-                >
-                  <option value="ALL">Tất cả Vai trò</option>
-                  <option value="ADMIN">Quản trị viên</option>
-                  <option value="USER">Người dùng</option>
-                </select>
+                {/* Filters (#031 Custom Select Listbox) */}
+                <LucianCustomSelect
+                  value={filterRole}
+                  onChange={setFilterRole}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả Vai trò' },
+                    { value: 'ADMIN', label: 'Quản trị viên' },
+                    { value: 'USER', label: 'Người dùng' },
+                  ]}
+                  ariaLabel="Lọc theo vai trò"
+                  className="w-full md:w-44"
+                />
 
-                <select 
-                  value={filterStatus} 
-                  onChange={e => setFilterStatus(e.target.value)}
-                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
-                >
-                  <option value="ALL">Tất cả Trạng thái</option>
-                  <option value="ACTIVE">Đang hoạt động</option>
-                  <option value="DISABLED">Đã vô hiệu hóa</option>
-                </select>
+                <LucianCustomSelect
+                  value={filterStatus}
+                  onChange={setFilterStatus}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả Trạng thái' },
+                    { value: 'ACTIVE', label: 'Đang hoạt động' },
+                    { value: 'DISABLED', label: 'Đã vô hiệu hóa' },
+                  ]}
+                  ariaLabel="Lọc theo trạng thái"
+                  className="w-full md:w-44"
+                />
 
-                <select 
-                  value={filterDept} 
-                  onChange={e => setFilterDept(e.target.value)}
-                  className="w-full md:w-auto bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-lg px-3 py-1.5 text-[13px] font-medium text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)] transition-colors"
-                >
-                  <option value="ALL">Tất cả Phòng ban</option>
-                  {departments.map(d => (
-                    <option key={d.id} value={d.id}>{d.name}</option>
-                  ))}
-                </select>
+                <LucianCustomSelect
+                  value={filterDept}
+                  onChange={setFilterDept}
+                  options={[
+                    { value: 'ALL', label: 'Tất cả Phòng ban' },
+                    ...departments.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                  ariaLabel="Lọc theo phòng ban"
+                  className="w-full md:w-48"
+                />
               </div>
 
               <div className="text-[10px] font-bold text-[var(--fp-text-muted)] uppercase tracking-widest bg-[var(--fp-bg-elevated)] px-3 py-1.5 rounded-md border border-[var(--fp-border)] shrink-0 self-start xl:self-auto">
@@ -695,19 +677,9 @@ export default function AccountManagement() {
                       onChange={e => setNewUsername(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
                       placeholder="nv_nguyenvan_a"
+                      required
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mật khẩu *</label>
-                    <input
-                      type="password"
-                      value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
-                      className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Họ và Tên</label>
                     <input
@@ -715,8 +687,21 @@ export default function AccountManagement() {
                       value={newFullName}
                       onChange={e => setNewFullName(e.target.value)}
                       className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
+                      placeholder="Nguyễn Văn A"
                     />
                   </div>
+                </div>
+                <div>
+                  <LucianPasswordStrength
+                    value={newPassword}
+                    onChange={setNewPassword}
+                    label="Mật khẩu khởi tạo *"
+                    placeholder="Nhập mật khẩu"
+                    required
+                    showRules={true}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Mã NV</label>
                     <input
@@ -808,13 +793,16 @@ export default function AccountManagement() {
                 Nhập mật khẩu mới cho tài khoản <strong className="text-[var(--fp-text-primary)]">{accounts.find(a => a.id === resetId)?.username}</strong>
               </p>
               <form onSubmit={handleResetPassword}>
-                <input
-                  type="password"
-                  value={resetPasswordVal}
-                  onChange={e => setResetPasswordVal(e.target.value)}
-                  placeholder="Mật khẩu mới"
-                  className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none mb-4 placeholder:text-[var(--fp-text-muted)] placeholder:font-normal"
-                />
+                <div className="mb-4">
+                  <LucianPasswordStrength
+                    value={resetPasswordVal}
+                    onChange={setResetPasswordVal}
+                    label="Mật khẩu mới *"
+                    placeholder="Nhập mật khẩu mới"
+                    required
+                    showRules={true}
+                  />
+                </div>
                 {resetError && (
                   <div className="p-3 bg-[var(--fp-offline-bg,rgba(239,68,68,0.1))] text-[var(--fp-offline,#ef4444)] rounded-lg text-sm font-medium mb-4">
                     {resetError}

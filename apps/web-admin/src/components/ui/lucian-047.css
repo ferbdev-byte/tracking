@@ -1,0 +1,80 @@
+/* Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · Period segmented control */
+
+.u047-seg {
+  position: relative;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--ux-surface, #18181b);
+  border: 1px solid var(--ux-line, #27272a);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  align-items: center;
+  max-width: 100%;
+}
+
+.u047-knob {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: var(--l, 3px);
+  right: var(--r, 3px);
+  border-radius: 9px;
+  background: var(--ux-surface-2, #27272a);
+  border: 1px solid var(--ux-line-2, #3f3f46);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.u047-seg.go-r .u047-knob {
+  transition: right 0.25s var(--ux-ease, ease), left 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)) 0.05s;
+}
+
+.u047-seg.go-l .u047-knob {
+  transition: left 0.25s var(--ux-ease, ease), right 0.4s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)) 0.05s;
+}
+
+.u047-opt {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ux-ink-3, #71717a);
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.25s, transform 0.25s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u047-opt:hover {
+  color: var(--ux-ink-2, #a1a1aa);
+}
+
+.u047-opt:active {
+  transform: scale(0.95);
+}
+
+.u047-opt[aria-checked="true"] {
+  color: var(--ux-accent, #fa5d19);
+  font-weight: 750;
+}
+
+.u047-opt:focus-visible {
+  outline: 2px solid var(--ux-accent, #fa5d19);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u047-seg.go-r .u047-knob,
+  .u047-seg.go-l .u047-knob,
+  .u047-opt {
+    transition: none !important;
+  }
+}

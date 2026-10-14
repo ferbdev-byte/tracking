@@ -1,0 +1,80 @@
+/* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · Sliding pill tabs */
+
+.u039-tabs-wrapper {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ux-surface, #18181b);
+  border: 1px solid var(--ux-line, #27272a);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  max-width: 100%;
+}
+
+.u039-pill-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: var(--w, 80px);
+  border-radius: 999px;
+  background: var(--ux-accent, #fa5d19);
+  transform: translateX(var(--x, 4px));
+  box-shadow: 0 4px 14px var(--fp-accent-glow, rgba(250, 93, 25, 0.35));
+  transition: transform 0.45s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), width 0.45s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.u039-tab-btn {
+  position: relative;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ux-ink-3, #71717a);
+  white-space: nowrap;
+  cursor: pointer;
+  z-index: 2;
+  transition: color 0.3s var(--ux-ease, ease);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.u039-tab-btn:hover {
+  color: var(--ux-ink, #fafafa);
+}
+
+.u039-tab-btn[aria-selected="true"] {
+  color: #ffffff;
+}
+
+.u039-tab-btn:focus-visible {
+  outline: 2px solid var(--ux-accent, #fa5d19);
+  outline-offset: 2px;
+}
+
+.u039-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+.u039-tab-btn:not([aria-selected="true"]) .u039-badge {
+  background: var(--ux-surface-2, #27272a);
+  color: var(--ux-ink-3, #71717a);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u039-pill-indicator {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,149 @@
+/* Lucian UX/UI Prompt #031 · MIT License (c) 2026 Seokwoooo · Custom select listbox */
+
+.u031-select-root {
+  position: relative;
+  display: inline-block;
+  min-width: 160px;
+}
+
+.u031-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fp-bg-card, #09090b);
+  border: 1px solid var(--fp-border, #27272a);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ux-ink, #fafafa);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.u031-btn:hover {
+  border-color: var(--fp-border-strong, #52525b);
+  background: var(--fp-bg-elevated, #27272a);
+}
+
+.u031-btn:focus-visible,
+.u031-select-root.is-open .u031-btn {
+  outline: none;
+  border-color: var(--ux-accent, #fa5d19);
+  box-shadow: 0 0 0 3px var(--ux-accent-soft, rgba(250, 93, 25, 0.2));
+}
+
+.u031-v {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u031-car {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--ux-ink-3, #71717a);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.35s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  flex-shrink: 0;
+}
+
+.u031-btn[aria-expanded="true"] .u031-car {
+  transform: rotate(180deg);
+  stroke: var(--ux-accent, #fa5d19);
+}
+
+.u031-list {
+  position: absolute;
+  z-index: 3400;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: 12px;
+  background: var(--ux-surface, #18181b);
+  border: 1px solid var(--ux-line-2, #3f3f46);
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+  max-height: 260px;
+  overflow-y: auto;
+  outline: none;
+  opacity: 0;
+  transform: translateY(-4px) scaleY(0.95);
+  visibility: hidden;
+  transition: opacity 0.18s var(--ux-ease, ease), transform 0.25s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1)), visibility 0s 0.25s;
+}
+
+.u031-list.is-open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition: opacity 0.18s var(--ux-ease, ease), transform 0.25s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+}
+
+.u031-o {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ux-ink-2, #a1a1aa);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.u031-o:hover,
+.u031-o.is-active {
+  background: var(--ux-surface-2, #27272a);
+  color: var(--ux-ink, #fafafa);
+}
+
+.u031-o[aria-selected="true"] {
+  background: var(--ux-accent-soft, rgba(250, 93, 25, 0.12));
+  color: var(--ux-accent, #fa5d19);
+  font-weight: 650;
+}
+
+.u031-ck {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--ux-accent, #fa5d19);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.15s, transform 0.25s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  flex-shrink: 0;
+}
+
+.u031-o[aria-selected="true"] .u031-ck {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u031-btn,
+  .u031-car,
+  .u031-list,
+  .u031-ck {
+    transition: none !important;
+  }
+}

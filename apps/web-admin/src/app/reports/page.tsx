@@ -30,6 +30,9 @@ import {
 import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
 import { LucianReportSkeleton } from '../../components/ui/LucianBloomSkeleton';
+import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
+import { LucianPeriodSegmented } from '../../components/ui/LucianPeriodSegmented';
+import { LucianDateRangeCalendar } from '../../components/ui/LucianDateRangeCalendar';
 const PeriodTrendsBarChart = dynamic(
   () => import('../../components/reports/PeriodTrendsBarChart'),
   {
@@ -402,30 +405,15 @@ export default function ReportsPage() {
           </div>
 
           {/* TAB BUTTONS */}
-          <div className="flex p-1 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)]">
-            <button
-              onClick={() => setActiveTab('summary')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-                activeTab === 'summary'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-secondary)] hover:text-white'
-              }`}
-            >
-              <TrendingUp size={16} />
-              Tổng hợp tuần / tháng
-            </button>
-            <button
-              onClick={() => setActiveTab('daily')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-                activeTab === 'daily'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-secondary)] hover:text-white'
-              }`}
-            >
-              <FileText size={16} />
-              Nhật ký báo cáo ngày
-            </button>
-          </div>
+          <LucianSlidingTabs<TabType>
+            tabs={[
+              { id: 'summary', label: 'Tổng hợp tuần / tháng', icon: TrendingUp },
+              { id: 'daily', label: 'Nhật ký báo cáo ngày', icon: FileText },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Chọn chế độ báo cáo"
+          />
         </div>
 
         {/* ════════════════════════════════════════════════════════
@@ -440,58 +428,31 @@ export default function ReportsPage() {
             >
               {/* PRESETS & DATE INPUTS */}
               <div className="flex flex-wrap items-center gap-3">
-                {/* PRESET PILLS */}
-                <div className="flex items-center gap-1 p-1 bg-[var(--fp-bg)] rounded-lg border border-[var(--fp-border)]">
-                  {(
-                    [
-                      { id: 'this_week', label: 'Tuần này' },
-                      { id: 'last_week', label: 'Tuần trước' },
-                      { id: 'this_month', label: 'Tháng này' },
-                      { id: 'last_month', label: 'Tháng trước' },
-                      { id: 'custom', label: 'Tùy chọn' },
-                    ] as const
-                  ).map((p) => (
-                    <button
-                      key={p.id}
-                      onClick={() => handlePresetChange(p.id)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
-                        preset === p.id
-                          ? 'bg-[var(--fp-accent)] text-white font-semibold'
-                          : 'text-[var(--fp-text-secondary)] hover:text-white hover:bg-[var(--fp-bg-hover)]'
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
+                {/* PRESET PILLS (#047 Period Segmented Control) */}
+                <LucianPeriodSegmented<PresetType>
+                  options={[
+                    { id: 'this_week', label: 'Tuần này' },
+                    { id: 'last_week', label: 'Tuần trước' },
+                    { id: 'this_month', label: 'Tháng này' },
+                    { id: 'last_month', label: 'Tháng trước' },
+                    { id: 'custom', label: 'Tùy chọn' },
+                  ]}
+                  value={preset}
+                  onChange={handlePresetChange}
+                  ariaLabel="Chọn khoảng thời gian báo cáo"
+                />
 
-                {/* DATE RANGE PICKER */}
-                <div className="flex items-center gap-2 bg-[var(--fp-bg)] px-3 py-1.5 rounded-lg border border-[var(--fp-border)]">
-                  <Calendar size={16} className="text-[var(--fp-text-muted)] shrink-0" />
-                  <input
-                    type="date"
-                    value={fromDate}
-                    max={getTodayVN()}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setFromDate(e.target.value);
-                    }}
-                    className="bg-transparent text-white text-xs focus:outline-none cursor-pointer"
-                    style={{ colorScheme: 'dark' }}
-                  />
-                  <span className="text-[var(--fp-text-muted)] text-xs">đến</span>
-                  <input
-                    type="date"
-                    value={toDate}
-                    max={getTodayVN()}
-                    onChange={(e) => {
-                      setPreset('custom');
-                      setToDate(e.target.value);
-                    }}
-                    className="bg-transparent text-white text-xs focus:outline-none cursor-pointer"
-                    style={{ colorScheme: 'dark' }}
-                  />
-                </div>
+                {/* DATE RANGE PICKER (#030 Date Range Calendar) */}
+                <LucianDateRangeCalendar
+                  from={fromDate}
+                  to={toDate}
+                  maxDate={getTodayVN()}
+                  onChange={({ from: nextFrom, to: nextTo }) => {
+                    setPreset('custom');
+                    setFromDate(nextFrom);
+                    setToDate(nextTo);
+                  }}
+                />
               </div>
 
               {/* GROUP BY & ACTIONS */}

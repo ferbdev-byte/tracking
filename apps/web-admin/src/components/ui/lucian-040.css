@@ -11,7 +11,7 @@
   border-right: 1px solid var(--fp-border);
   box-shadow: 4px 0 24px rgba(0, 0, 0, 0.4);
   transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
 }
@@ -46,6 +46,12 @@
   border-bottom: 1px solid var(--fp-border);
   position: relative;
   flex-shrink: 0;
+  transition: padding 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.u040-rail-container.collapsed .u040-head {
+  padding: 0;
+  justify-content: center;
 }
 
 .u040-brand {
@@ -54,6 +60,13 @@
   gap: 12px;
   min-width: 0;
   text-decoration: none;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.u040-rail-container.collapsed .u040-brand {
+  margin: 0 auto;
+  gap: 0;
+  justify-content: center;
 }
 
 .u040-logo-box {
@@ -63,6 +76,7 @@
   overflow: hidden;
   flex-shrink: 0;
   box-shadow: 0 4px 14px var(--fp-accent-glow), 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: transform 0.2s ease;
 }
 
 .u040-logo-img {
@@ -78,35 +92,78 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
   opacity: 1;
-  transition: opacity 0.2s;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 0.2s, max-width 0.3s;
 }
 
 .u040-rail-container.collapsed .u040-brand-title {
   opacity: 0;
   pointer-events: none;
+  max-width: 0;
   width: 0;
+  margin: 0;
+  padding: 0;
 }
 
 /* Toggle button */
 .u040-toggle-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--fp-bg-elevated);
-  border: 1px solid var(--fp-border);
-  color: var(--fp-text-muted);
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--fp-bg-elevated);
+  border: 1px solid var(--fp-border);
+  color: var(--fp-text-muted);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   flex-shrink: 0;
+  z-index: 10;
+}
+
+/* Hit area mở rộng cho chuột/ngón tay */
+.u040-toggle-btn::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+}
+
+/* Expanded state: nút nằm ở góc trên phải header */
+.u040-rail-container.expanded .u040-toggle-btn {
+  right: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+/* Collapsed state: nút nhô ra ở mép phải phân cách của sidebar (Edge Toggle Pill) */
+.u040-rail-container.collapsed .u040-toggle-btn {
+  right: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border-color: var(--fp-border-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
 .u040-toggle-btn:hover {
   color: var(--fp-text-primary);
   background: var(--fp-bg-hover);
-  border-color: var(--fp-border-strong);
+  border-color: var(--fp-accent);
+}
+
+.u040-rail-container.collapsed .u040-toggle-btn:hover {
+  transform: translateY(-50%) scale(1.1);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6), 0 0 8px var(--fp-accent-glow);
+}
+
+.u040-toggle-btn:focus-visible {
+  outline: 2px solid var(--fp-accent);
+  outline-offset: 2px;
 }
 
 .u040-toggle-btn svg {
@@ -249,6 +306,15 @@
 }
 
 .u040-rail-container.collapsed .u040-user-info {
+  display: none;
+}
+
+.u040-rail-container.collapsed .u040-footer {
+  justify-content: center;
+  padding: 12px 0;
+}
+
+.u040-rail-container.collapsed .u040-logout-btn {
   display: none;
 }
 

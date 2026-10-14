@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { getUserInfo, canViewHelp } from '@/lib/auth';
 import { ADMIN_GUIDE_DATA } from '../../content/adminGuide';
+import { LucianFaqAccordion } from '@/components/ui/LucianFaqAccordion';
 
 // Map icon string to Lucide component
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -818,8 +819,19 @@ export default function AdminHelpPage() {
                           </div>
                         )}
 
-                        {/* Tables */}
+                        {/* Tables or Lucian FAQ Accordion */}
                         {sec.tables && (
+                          sec.id === 'faq-list' ? (
+                            <LucianFaqAccordion
+                              items={sec.tables.rows.map((row) => ({
+                                question: row[0],
+                                answer: row[1],
+                                cause: row[1],
+                                solution: row[2],
+                              }))}
+                              defaultOpenIndex={0}
+                            />
+                          ) : (
                           <div className="overflow-x-auto rounded-xl border border-zinc-800 pt-1">
                             <table className="w-full text-left text-xs">
                               <thead className="bg-zinc-900 border-b border-zinc-800 text-[var(--fp-text-secondary)] uppercase font-semibold text-[11px] tracking-wider">
@@ -854,6 +866,7 @@ export default function AdminHelpPage() {
                               </tbody>
                             </table>
                           </div>
+                          )
                         )}
 
                         {/* Callout Notes */}
