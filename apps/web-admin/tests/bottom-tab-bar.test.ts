@@ -50,10 +50,10 @@ console.log('✓ 2. LucianUndoSnackbar (071) không còn nuốt click: pointer-e
 
 // 3. Kiểm tra Slide Over mobile trên trang chủ (page.tsx)
 assert(
-  pageTsx.includes('pointer-events-none invisible lg:visible'),
-  'FAIL: Slide Over mobile trong page.tsx phải có pointer-events-none invisible khi đóng'
+  pageTsx.includes('pointer-events-none invisible delay-300 lg:visible lg:delay-0'),
+  'FAIL: Slide Over mobile trong page.tsx phải có pointer-events-none invisible delay-300 khi đóng để bảo toàn animation'
 );
-console.log('✓ 3. Slide Over mobile không còn che khuất đáy màn hình khi đóng;');
+console.log('✓ 3. Slide Over mobile có animation đóng mượt mà (delay-300) và không che khuất đáy màn hình khi đóng;');
 
 // 4. Kiểm tra cấu trúc Link / Button của các tab trong LucianBottomTabBar
 assert(
