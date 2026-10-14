@@ -8,6 +8,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ClipboardList, CheckCircle, Clock, MapPin, ChevronRight, PlayCircle } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AnimatedButton from '../components/AnimatedButton';
+import FieldStatusBadge from '../components/FieldStatusBadge';
+import FieldEmptyState from '../components/FieldEmptyState';
 import { syncAll } from '../services/SyncService';
 
 export default function TasksScreen({ navigation }: any) {
@@ -75,30 +77,28 @@ export default function TasksScreen({ navigation }: any) {
     const isInProgress = task.status === 'IN_PROGRESS';
     const totalPoints = task.points?.length || 0;
     const completedPoints = task.points?.filter(p => p.status === 'COMPLETED').length || 0;
+    const progressPercent = totalPoints > 0 ? (completedPoints / totalPoints) * 100 : 0;
+
+    let badgeStatus: 'success' | 'info' | 'neutral' = 'neutral';
+    if (isCompleted) badgeStatus = 'success';
+    else if (isInProgress) badgeStatus = 'info';
 
     return (
       <AnimatedButton 
         key={task.id} 
-        style={styles.taskCard}
+        style={styles.taskCardWrapper}
         onPress={() => navigation.navigate('TaskDetail', { task })}
+        accessibilityRole="button"
+        accessibilityLabel={`Nhiệm vụ: ${task.name}`}
       >
-        <LinearGradient
-          colors={
-            isCompleted 
-              ? [theme.colors.success + '1A', theme.colors.surface] 
-              : isInProgress
-                ? [theme.colors.primary + '1A', theme.colors.surface]
-                : [theme.colors.surface, theme.colors.surface]
-          }
-          style={styles.taskCardInner}
-          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-        >
+        <View style={styles.taskCard}>
           <View style={styles.taskHeader}>
             <View style={styles.titleContainer}>
               <Text style={styles.taskName}>{task.name}</Text>
-              <View style={[styles.statusBadge, { backgroundColor: getStatusColor(task.status) + '1A' }]}>
-                <Text style={[styles.statusText, { color: getStatusColor(task.status) }]}>{getStatusText(task.status)}</Text>
-              </View>
+              <FieldStatusBadge 
+                label={getStatusText(task.status)}
+                status={badgeStatus}
+              />
             </View>
             <ChevronRight size={20} color={theme.colors.textTertiary} />
           </View>
@@ -107,17 +107,24 @@ export default function TasksScreen({ navigation }: any) {
             <Text style={styles.taskDesc} numberOfLines={2}>{task.description}</Text>
           ) : null}
 
+          {/* Progress Bar */}
+          {totalPoints > 0 && (
+            <View style={styles.progressBarWrapper}>
+              <View style={[styles.progressBarFill, { width: `${progressPercent}%`, backgroundColor: isCompleted ? theme.colors.success : theme.colors.primary }]} />
+            </View>
+          )}
+
           <View style={styles.taskFooter}>
             <View style={styles.footerItem}>
-              <MapPin size={14} color={theme.colors.textSecondary} />
-              <Text style={styles.footerText}>{completedPoints}/{totalPoints} điểm</Text>
+              <MapPin size={15} color={theme.colors.textSecondary} />
+              <Text style={styles.footerText}>{completedPoints}/{totalPoints} điểm hẹn</Text>
             </View>
             <View style={styles.footerItem}>
-              <Clock size={14} color={theme.colors.textSecondary} />
+              <Clock size={15} color={theme.colors.textSecondary} />
               <Text style={styles.footerText}>{new Date(task.createdAt).toLocaleDateString('vi-VN')}</Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
       </AnimatedButton>
     );
   };
@@ -125,9 +132,17 @@ export default function TasksScreen({ navigation }: any) {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Nhiệm vụ</Text>
-        <TouchableOpacity onPress={handleRefresh} style={styles.iconBtn}>
-          <ClipboardList size={24} color={theme.colors.textPrimary} />
+        <View>
+          <Text style={styles.headerSubtitle}>DANH SÁCH CÔNG VIỆC</Text>
+          <Text style={styles.headerTitle}>Nhiệm vụ</Text>
+        </View>
+        <TouchableOpacity 
+          onPress={handleRefresh} 
+          style={styles.iconBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Làm mới danh sách nhiệm vụ"
+        >
+          <ClipboardList size={22} color={theme.colors.textPrimary} strokeWidth={2.2} />
         </TouchableOpacity>
       </View>
 
@@ -137,10 +152,11 @@ export default function TasksScreen({ navigation }: any) {
         showsVerticalScrollIndicator={false}
       >
         {tasks.length === 0 ? (
-          <View style={styles.emptyState}>
-            <CheckCircle size={48} color={theme.colors.border} />
-            <Text style={styles.emptyText}>Bạn chưa có nhiệm vụ nào.</Text>
-          </View>
+          <FieldEmptyState
+            icon={<ClipboardList size={28} color={theme.colors.primary} />}
+            title="Chưa có nhiệm vụ"
+            description="Bạn hiện tại chưa có nhiệm vụ nào được phân công. Hãy kiểm tra lại sau hoặc kéo xuống để làm mới."
+          />
         ) : (
           tasks.map(renderTask)
         )}
@@ -155,56 +171,103 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.xl,
-    paddingVertical: theme.spacing.lg,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
   },
-  headerTitle: { ...theme.typography.h1, color: theme.colors.textPrimary },
+  headerSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
+    letterSpacing: 1.2,
+    marginBottom: 2,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.5,
+  },
   iconBtn: {
-    width: 44, height: 44,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center', alignItems: 'center',
-    ...theme.shadows.soft
-  },
-  scrollContent: { paddingHorizontal: theme.spacing.xl, paddingBottom: 100 },
-  taskCard: {
-    marginBottom: theme.spacing.md,
-    borderRadius: theme.radius.xl,
-    ...theme.shadows.float,
-    backgroundColor: theme.colors.surface,
-  },
-  taskCardInner: {
-    padding: theme.spacing.lg,
-    borderRadius: theme.radius.xl,
+    width: theme.touchTarget.iconButtonSize,
+    height: theme.touchTarget.iconButtonSize,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceElevated,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scrollContent: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 100,
+  },
+  taskCardWrapper: {
+    marginBottom: 14,
+    width: '100%',
+  },
+  taskCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.lg,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    ...theme.shadows.soft,
   },
   taskHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    marginBottom: theme.spacing.sm,
+    marginBottom: 10,
   },
-  titleContainer: { flex: 1, paddingRight: theme.spacing.md },
-  taskName: { ...theme.typography.h2, color: theme.colors.textPrimary, marginBottom: 8 },
-  statusBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 8, paddingVertical: 4,
-    borderRadius: theme.radius.sm,
+  titleContainer: {
+    flex: 1,
+    gap: 8,
+    marginRight: 10,
   },
-  statusText: { ...theme.typography.caption, fontWeight: '700' },
-  taskDesc: { ...theme.typography.body, color: theme.colors.textSecondary, marginBottom: theme.spacing.md },
+  taskName: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  taskDesc: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: theme.colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 14,
+  },
+  progressBarWrapper: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: theme.colors.surfaceElevated,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  progressBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
   taskFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: theme.spacing.lg,
+    justifyContent: 'space-between',
+    paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
-    paddingTop: theme.spacing.sm,
-    marginTop: theme.spacing.xs,
   },
-  footerItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  footerText: { ...theme.typography.caption, color: theme.colors.textSecondary },
-  emptyState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 60 },
-  emptyText: { ...theme.typography.body, color: theme.colors.textSecondary, marginTop: theme.spacing.md },
+  footerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  footerText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
 });
