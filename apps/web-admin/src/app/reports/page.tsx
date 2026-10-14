@@ -30,6 +30,7 @@ import {
 import dynamic from 'next/dynamic';
 import { useToast } from '../../components/providers/ToastProvider';
 import { LucianReportSkeleton } from '../../components/ui/LucianBloomSkeleton';
+import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 const PeriodTrendsBarChart = dynamic(
   () => import('../../components/reports/PeriodTrendsBarChart'),
   {
@@ -402,30 +403,15 @@ export default function ReportsPage() {
           </div>
 
           {/* TAB BUTTONS */}
-          <div className="flex p-1 rounded-xl bg-[var(--fp-surface)] border border-[var(--fp-border)]">
-            <button
-              onClick={() => setActiveTab('summary')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-                activeTab === 'summary'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-secondary)] hover:text-white'
-              }`}
-            >
-              <TrendingUp size={16} />
-              Tổng hợp tuần / tháng
-            </button>
-            <button
-              onClick={() => setActiveTab('daily')}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 ${
-                activeTab === 'daily'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-secondary)] hover:text-white'
-              }`}
-            >
-              <FileText size={16} />
-              Nhật ký báo cáo ngày
-            </button>
-          </div>
+          <LucianSlidingTabs<TabType>
+            tabs={[
+              { id: 'summary', label: 'Tổng hợp tuần / tháng', icon: TrendingUp },
+              { id: 'daily', label: 'Nhật ký báo cáo ngày', icon: FileText },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Chọn chế độ báo cáo"
+          />
         </div>
 
         {/* ════════════════════════════════════════════════════════

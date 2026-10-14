@@ -13,6 +13,7 @@ import { LucianWeeklyAvailability } from '../../components/ui/LucianWeeklyAvaila
 import { LucianScheduleConflictResolver } from '../../components/ui/LucianScheduleConflictResolver';
 import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmModal';
 import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
+import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -351,42 +352,17 @@ export default function AccountManagement() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền 184 vs Lịch ca 109 & 110 */}
-          <div className="flex items-center p-1 bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl flex-wrap gap-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab('ACCOUNTS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'ACCOUNTS'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Tài khoản ({accounts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('PERMISSIONS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'PERMISSIONS'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Ma trận quyền (184)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('SCHEDULE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                activeTab === 'SCHEDULE'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              Lịch ca &amp; Giờ rảnh (109 &amp; 110)
-            </button>
-          </div>
+          {/* Tab Switcher: Tài khoản vs Ma trận phân quyền vs Lịch ca & Giờ rảnh */}
+          <LucianSlidingTabs<'ACCOUNTS' | 'PERMISSIONS' | 'SCHEDULE'>
+            tabs={[
+              { id: 'ACCOUNTS', label: `Tài khoản (${accounts.length})` },
+              { id: 'PERMISSIONS', label: 'Ma trận quyền' },
+              { id: 'SCHEDULE', label: 'Lịch ca & Giờ rảnh' },
+            ]}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+            ariaLabel="Điều hướng danh mục tài khoản và ca trực"
+          />
 
           {activeTab === 'ACCOUNTS' && (
             <button
