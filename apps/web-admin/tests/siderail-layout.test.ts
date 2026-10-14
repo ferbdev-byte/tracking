@@ -101,6 +101,93 @@ assert(
   cssContent.includes('inset: -6px;'),
   'FAIL: Thiếu hit-area mở rộng (pseudo-element ::before)'
 );
-console.log('✓ 6. Tiêu chuẩn A11y đầy đủ: aria-expanded, aria-label, focus-visible ring, touch hit-area;');
+// 7. Kiểm tra phân tầng Z-Index & Mô phỏng Hit-Testing elementFromPoint
+const headerTsxPath = path.resolve(__dirname, '../src/components/Header.tsx');
+const headerContent = fs.readFileSync(headerTsxPath, 'utf-8');
+const headerZIndexMatch = headerContent.match(/z-\[(\d+)\]/);
+const headerZIndex = headerZIndexMatch ? parseInt(headerZIndexMatch[1], 10) : 4000;
+
+const railZIndexMatch = cssContent.match(/\.u040-rail-container\s*\{[^}]*z-index:\s*(\d+);/);
+assert(railZIndexMatch, 'FAIL: .u040-rail-container phải có thuộc tính z-index');
+const railZIndex = parseInt(railZIndexMatch[1], 10);
+
+console.log(`\n[Z-Index Hierarchy Analysis]`);
+console.log(`- Header z-index: ${headerZIndex}`);
+console.log(`- LucianSideRail z-index: ${railZIndex}`);
+
+assert(
+  railZIndex > headerZIndex,
+  `FAIL: LucianSideRail (z-index: ${railZIndex}) phải cao hơn Header (z-index: ${headerZIndex}) để nút toggle không bị mép Header đè lên`
+);
+console.log(`✓ 7. Phân tầng z-index chính xác: Rail (${railZIndex}) > Header (${headerZIndex});`);
+
+// Mô phỏng thuật toán Stacking Context & Hit Testing elementFromPoint(x, y)
+interface VisualElement {
+  id: string;
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  zIndex: number;
+}
+
+const toggleButtonY = 34; // top: 50% trong head 68px
+const toggleButtonHalfH = 13;
+const elements: VisualElement[] = [
+  {
+    id: 'header',
+    xMin: collapsedWidth, // 74px
+    xMax: 1920,
+    yMin: 0,
+    yMax: 64, // h-16
+    zIndex: headerZIndex, // 4000
+  },
+  {
+    id: 'u040-toggle-btn',
+    xMin: toggleLeft, // 61px
+    xMax: toggleRight, // 87px
+    yMin: toggleButtonY - toggleButtonHalfH, // 21px
+    yMax: toggleButtonY + toggleButtonHalfH, // 47px
+    zIndex: railZIndex, // 4001
+  },
+];
+
+function simulateElementFromPoint(x: number, y: number): string | null {
+  // Tìm tất cả các phần tử chứa điểm (x, y) và sắp xếp theo zIndex giảm dần
+  const hits = elements.filter(
+    (el) => x >= el.xMin && x <= el.xMax && y >= el.yMin && y <= el.yMax
+  );
+  if (hits.length === 0) return null;
+  hits.sort((a, b) => b.zIndex - a.zIndex);
+  return hits[0].id;
+}
+
+const leftEdgePoint = { x: toggleLeft + 2, y: toggleButtonY }; // x = 63, y = 34
+const centerPoint = { x: (toggleLeft + toggleRight) / 2, y: toggleButtonY }; // x = 74, y = 34
+const rightEdgePoint = { x: toggleRight - 2, y: toggleButtonY }; // x = 85, y = 34
+
+console.log(`\n[Simulated elementFromPoint Hit-Testing]`);
+console.log(`- Mép trái nút (${leftEdgePoint.x}, ${leftEdgePoint.y}) -> hit: ${simulateElementFromPoint(leftEdgePoint.x, leftEdgePoint.y)}`);
+console.log(`- Tâm nút (${centerPoint.x}, ${centerPoint.y}) -> hit: ${simulateElementFromPoint(centerPoint.x, centerPoint.y)}`);
+console.log(`- Mép phải nút (${rightEdgePoint.x}, ${rightEdgePoint.y}) -> hit: ${simulateElementFromPoint(rightEdgePoint.x, rightEdgePoint.y)}`);
+
+assert.strictEqual(
+  simulateElementFromPoint(leftEdgePoint.x, leftEdgePoint.y),
+  'u040-toggle-btn',
+  'FAIL: Mép trái nút toggle bị che khuất'
+);
+assert.strictEqual(
+  simulateElementFromPoint(centerPoint.x, centerPoint.y),
+  'u040-toggle-btn',
+  'FAIL: Tâm nút toggle bị Header đè lên'
+);
+assert.strictEqual(
+  simulateElementFromPoint(rightEdgePoint.x, rightEdgePoint.y),
+  'u040-toggle-btn',
+  'FAIL: Mép phải nút toggle bị Header đè lên'
+);
+
+console.log('✓ 8. Mô phỏng elementFromPoint thành công 100%: Cả 3 điểm (mép trái, tâm, mép phải) đều chạm trúng u040-toggle-btn, không bị Header đè;');
 
 console.log('\n=== TẤT CẢ CÁC KIỂM TRA ĐỀU THÀNH CÔNG 100% ===');
+
