@@ -76,16 +76,18 @@ export function LucianDateRangeCalendar({
   const [tempEnd, setTempEnd] = useState<string | null>(to);
   const [hoverDate, setHoverDate] = useState<string | null>(null);
 
-  // Đồng bộ props vào temp state khi mở
-  useEffect(() => {
-    setTempStart(from);
-    setTempEnd(to);
-    const d = parseDateStr(from);
-    if (d) {
-      setCurrentYear(d.getFullYear());
-      setCurrentMonth(d.getMonth());
+  const handleToggleOpen = () => {
+    if (!isOpen) {
+      setTempStart(from);
+      setTempEnd(to);
+      const d = parseDateStr(from);
+      if (d) {
+        setCurrentYear(d.getFullYear());
+        setCurrentMonth(d.getMonth());
+      }
     }
-  }, [from, to, isOpen]);
+    setIsOpen((prev) => !prev);
+  };
 
   // Click outside to close
   useEffect(() => {
@@ -164,7 +166,7 @@ export function LucianDateRangeCalendar({
     <div ref={containerRef} className={`u030-popover-wrapper ${className}`}>
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleToggleOpen}
         className="u030-trigger-btn"
         aria-expanded={isOpen}
         aria-haspopup="dialog"
@@ -237,7 +239,7 @@ export function LucianDateRangeCalendar({
                     }}
                     className="u030-d"
                     aria-label={cell.dateStr}
-                    aria-selected={isStart || isEnd}
+                    aria-pressed={isStart || isEnd}
                   >
                     {cell.day}
                   </button>
