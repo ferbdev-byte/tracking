@@ -33,7 +33,7 @@ export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 function CustomTabBar({ state, descriptors, navigation }: any) {
   return (
     <View style={styles.tabBarWrapper}>
-      <BlurView intensity={70} tint="light" style={styles.tabBarInner}>
+      <BlurView intensity={85} tint="light" style={styles.tabBarInner}>
         {state.routes.map((route: any, index: number) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -49,15 +49,22 @@ function CustomTabBar({ state, descriptors, navigation }: any) {
           if (route.name === 'TrackingTab') Icon = MapPin;
           if (route.name === 'ProfileTab') Icon = User;
 
-          const color = isFocused ? theme.colors.primary : theme.colors.textSecondary;
+          const iconColor = isFocused ? theme.colors.primary : theme.colors.textTertiary;
+          const textColor = isFocused ? theme.colors.primary : theme.colors.textSecondary;
 
           return (
-            <AnimatedButton key={route.key} onPress={onPress} style={styles.tabItem}>
-              <View style={styles.iconContainer}>
-                <Icon color={color} size={24} strokeWidth={isFocused ? 2.5 : 2} />
-                {isFocused && <View style={styles.activeDot} />}
+            <AnimatedButton
+              key={route.key}
+              onPress={onPress}
+              style={styles.tabItem}
+              accessibilityRole="tab"
+              accessibilityLabel={options.title}
+              accessibilityState={{ selected: isFocused }}
+            >
+              <View style={[styles.iconWrapper, isFocused && styles.iconWrapperActive]}>
+                <Icon color={iconColor} size={23} strokeWidth={isFocused ? 2.4 : 1.9} />
               </View>
-              <Text style={[styles.tabText, { color, fontWeight: isFocused ? '600' : '500' }]}>
+              <Text style={[styles.tabText, { color: textColor, fontWeight: isFocused ? '700' : '600' }]}>
                 {options.title}
               </Text>
             </AnimatedButton>
@@ -143,41 +150,42 @@ export default function AppNavigator({ initialRouteName = 'Login' }: { initialRo
 const styles = StyleSheet.create({
   tabBarWrapper: {
     position: 'absolute',
-    bottom: 0, left: 0, right: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: 'transparent',
   },
   tabBarInner: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    paddingBottom: Platform.OS === 'ios' ? 24 : 12,
-    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 26 : 14,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)', // light translucent
+    borderTopColor: theme.colors.borderStrong,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    ...theme.shadows.card,
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
+    minHeight: 46,
   },
-  iconContainer: {
+  iconWrapper: {
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
     height: 32,
     width: 32,
+    borderRadius: 16,
   },
-  activeDot: {
-    position: 'absolute',
-    bottom: -6,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: theme.colors.primary,
+  iconWrapperActive: {
+    backgroundColor: theme.colors.primaryGlow,
   },
   tabText: {
-    fontSize: 10,
-    marginTop: 6,
-  }
+    fontSize: 11,
+    marginTop: 4,
+    letterSpacing: 0.2,
+  },
 });
