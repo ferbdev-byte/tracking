@@ -89,10 +89,11 @@ Hệ thống giao diện Web Admin (`apps/web-admin`) kết hợp giữa các co
 
 ### 1. Component Port từ thư viện [Lucian UX/UI Prompt](https://lucianlabs.dev/uxui-prompt/) (MIT License)
 Tác giả: Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-uxui-prompt)).
-- **Nhóm 1 - Thông báo**:
+- **Nhóm 1 - Thông báo & Tooltip**:
   - `070`: Toast xếp chồng (`LucianStackingToast.tsx`)
   - `071`: Snackbar hoàn tác có đếm ngược (`LucianUndoSnackbar.tsx`)
   - `074`: Chuông & Trung tâm thông báo (`LucianNotificationBell.tsx`)
+  - `076`: Tooltip lướt với phím tắt & hỗ trợ bàn phím (`LucianGlidingTooltip.tsx`)
 - **Nhóm 2 - Trạng thái tải & Rỗng**:
   - `079`: Skeleton quét sáng chống nhảy layout CLS (`LucianBloomSkeleton.tsx`)
   - `085`: Kéo để làm mới cho thiết bị cảm ứng (`LucianPullToRefresh.tsx`)
@@ -102,19 +103,26 @@ Tác giả: Seokwoooo ([GitHub Repository](https://github.com/Seokwoooo/lucian-u
   - `098`: Số cuộn thời gian thực kèm throttle socket (`LucianRollingNumber.tsx`)
   - `099`: Vòng tròn hoạt động 3 chỉ số chuyên cần/đúng giờ/ca làm (`LucianActivityRings.tsx`)
   - `163`: Thước đo Bullet Gauge tỷ lệ đúng giờ trong kỳ (`LucianBulletGauge.tsx`)
-- **Nhóm 4 - Điều hướng hệ thống**:
+- **Nhóm 4 - Điều hướng & Điều khiển**:
   - `040`: Side Rail máy tính thu gọn/mở rộng (`LucianSideRail.tsx`)
   - `041`: Thanh tab di động 5 mục + Bottom Sheet "Thêm" (`LucianBottomTabBar.tsx`)
   - `046`: Command Palette tìm kiếm nhanh & phím tắt Ctrl+K (`LucianCommandPalette.tsx`)
-- **Nhóm 5 - Lịch ca & Thời gian**:
+  - `039`: Thanh tab dạng con nhộng lướt mượt mà (`LucianSlidingTabs.tsx`)
+  - `047`: Bộ chọn chu kỳ thời gian kéo dãn linh hoạt (`LucianPeriodSegmented.tsx`)
+  - `031`: Menu thả xuống tùy biến chuẩn WAI-ARIA (`LucianCustomSelect.tsx`)
+  - `044`: Accordion câu hỏi thường gặp đóng/mở mượt mà (`LucianFaqAccordion.tsx`)
+- **Nhóm 5 - Nút, Nhập liệu & Thời gian**:
+  - `008`: Nút sao chép biến thành dấu tích kèm vệt quét sáng (`LucianCopyButton.tsx`)
+  - `036`: Đo độ mạnh mật khẩu kèm quy tắc trực quan (`LucianPasswordStrength.tsx`)
+  - `030`: Lịch chọn dải ngày trực quan (`LucianDateRangeCalendar.tsx`)
   - `109`: Lưới chọn giờ rảnh trong tuần (`LucianWeeklyAvailability.tsx`) — Đã tích hợp Database & API `GET/PUT /api/v1/admin/schedule/availability` (lưu giờ rảnh).
   - `110`: Bộ giải quyết xung đột ca trùng có hộp thoại xác nhận (`LucianScheduleConflictResolver.tsx`) — Đã tích hợp Database & API `PUT /api/v1/admin/schedule/shifts/:id/reschedule` (dời ca có server-side conflict check, availability check & audit log).
 
 ### 2. Component Mã Tự Viết (Custom-built Components)
-Các component sau đây là **mã tự viết hoàn toàn bởi đội ngũ kỹ sư FieldPulse** để đáp ứng các quy tắc an ninh, kiểm toán và dữ liệu hiện trường đặc thù của hệ thống. Chúng giữ tiền tố cấu trúc để đồng bộ quy ước đặt tên CSS/Design Tokens `--fp-*`:
+Các component sau đây là **mã tự phát triển bởi đội ngũ kỹ sư FieldPulse** để đáp ứng các quy tắc an ninh, kiểm toán và dữ liệu hiện trường đặc thù của hệ thống (không mượn số hiệu catalog từ thư viện Lucian):
 - **Widget sao chép nhanh (Code / Token Copy)**: `LucianCodeCopyWidget.tsx` / `LucianInlineCopyPill` — Widget sao chép mã tài khoản, mã nhân viên với phản hồi trực quan.
 - **Hộp thoại xác nhận an ninh (Audit-safe Confirmation)**: `LucianAuditConfirmModal.tsx` — Hộp thoại xác nhận có đếm ngược 3 giây cho các hành động xóa/khóa tài khoản, phụ thuộc vào kiểm toán máy chủ backend (`logAuditEvent`).
-- **184 (Ma trận phân quyền RBAC)**: `LucianPermissionMatrix.tsx` — Bảng tra cứu đối chiếu ma trận phân quyền hệ thống khớp trực tiếp với Route Guards và Middleware ở backend (`apps/api-server`).
-- **187 (Xác thực bằng chứng chấm công 3 yếu tố)**: `LucianFieldProofModal.tsx` — Modal kiểm tra ảnh chụp hiện trường kết hợp tọa độ GPS thực địa và thời gian thiết bị chấm công.
+- **Ma trận phân quyền RBAC**: `LucianPermissionMatrix.tsx` — Bảng tra cứu đối chiếu ma trận phân quyền hệ thống khớp trực tiếp với Route Guards và Middleware ở backend (`apps/api-server`).
+- **Xác thực bằng chứng chấm công 3 yếu tố**: `LucianFieldProofModal.tsx` — Modal kiểm tra ảnh chụp hiện trường kết hợp tọa độ GPS thực địa và thời gian thiết bị chấm công.
 
 
