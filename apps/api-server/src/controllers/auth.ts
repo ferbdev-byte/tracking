@@ -69,7 +69,9 @@ export const login = async (req: Request, res: Response) => {
         departmentId: user.departmentId,
         departmentName: user.orgDepartment?.name || user.department || null,
         teamId: user.teamId,
-        teamName: user.team?.name || null
+        teamName: user.team?.name || null,
+        attendanceMode: user.attendanceMode || 'NORMAL',
+        attendanceExemptNote: user.attendanceExemptNote || null
       }
     });
   } catch (error) {
@@ -116,7 +118,9 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
         departmentId: user.departmentId,
         departmentName: user.orgDepartment?.name || user.department || null,
         teamId: user.teamId,
-        teamName: user.team?.name || null
+        teamName: user.team?.name || null,
+        attendanceMode: user.attendanceMode || 'NORMAL',
+        attendanceExemptNote: user.attendanceExemptNote || null
       } 
     });
   } catch (error) {
