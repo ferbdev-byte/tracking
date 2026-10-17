@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary, getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
 import { cleanOldData } from '../controllers/admin/maintenance.controller';
+import { getDashboard, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary } from '../controllers/admin/timesheet-reports.controller';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
