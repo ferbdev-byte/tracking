@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
-import { socketService } from '../index';
+import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { attendanceSchema } from '../utils/validation';
 import { isLateStart } from '../utils/trackingPolicy';
@@ -16,14 +16,14 @@ export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => 
     const openShift = await prisma.attendance.findFirst({
       where: { userId: authUser.id, endTime: null, startTime: { gte: sixteenHoursAgo } },
       orderBy: { startTime: 'desc' },
-      include: { user: { select: { fullName: true, username: true } } },
+      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } } },
     });
 
     if (!openShift) {
       return res.status(200).json({ success: true, data: null });
     }
 
-    const isLate = isLateStart(openShift.startTime);
+    const isLate = openShift.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(openShift.startTime);
     return res.status(200).json({ success: true, data: { ...openShift, isLate } });
   } catch (error) {
     console.error('Error getting current shift:', error);
@@ -67,10 +67,10 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     const existingOpenShift = await prisma.attendance.findFirst({
       where: { userId, endTime: null, startTime: { gte: sixteenHoursAgo } },
       orderBy: { startTime: 'desc' },
-      include: { user: { select: { fullName: true, username: true } } },
+      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } } },
     });
     if (existingOpenShift) {
-      const isLate = isLateStart(existingOpenShift.startTime);
+      const isLate = existingOpenShift.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(existingOpenShift.startTime);
       return res.status(200).json({ success: true, data: { ...existingOpenShift, isLate }, message: 'Shift already active' });
     }
 
@@ -84,7 +84,7 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
         startLongitude: longitude,
         startAccuracy: accuracy || null,
       },
-      include: { user: { select: { fullName: true, username: true } } }
+      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } } }
     });
 
     socketService.emitToAuthorizedScope(
@@ -120,7 +120,7 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       authUser.teamId
     );
 
-    const isLate = isLateStart(attendance.startTime);
+    const isLate = attendance.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(attendance.startTime);
     res.status(201).json({ success: true, data: { ...attendance, isLate } });
   } catch (error) {
     console.error('Error starting shift:', error);

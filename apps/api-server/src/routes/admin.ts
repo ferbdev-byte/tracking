@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { getDashboard, getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary, getAccounts, createAccount, updateAccountStatus, resetPassword, cleanOldData, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin/accounts.controller';
+import { cleanOldData } from '../controllers/admin/maintenance.controller';
+import { getDashboard, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary } from '../controllers/admin/timesheet-reports.controller';
+import { getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated } from '../controllers/admin/tracking-history.controller';
 import { requirePermission } from '../middleware/authorization';
 import { getOrganization, updateOrganization } from '../controllers/organization';
 import { getDepartments, getDepartment, createDepartment, updateDepartment, deleteDepartment } from '../controllers/departments';
@@ -69,6 +72,12 @@ router.put('/accounts/:id/reset-password', requirePermission('users.manage'), re
 router.delete('/accounts/:id', requirePermission('users.manage'), deleteAccount);
 router.put('/accounts/:id/profile', requirePermission('users.manage'), updateProfile);
 router.post('/accounts/:id/avatar', upload.single('avatar'), requirePermission('users.manage'), uploadAvatarController);
+
+// Exempt Days Off (Admin view/edit for exempt users)
+import { getAdminUserExemptDays, createAdminUserExemptDay, deleteAdminUserExemptDay } from '../controllers/exemptDays';
+router.get('/users/:userId/exempt-days', requirePermission('users.manage'), getAdminUserExemptDays);
+router.post('/users/:userId/exempt-days', requirePermission('users.manage'), createAdminUserExemptDay);
+router.delete('/users/:userId/exempt-days/:date', requirePermission('users.manage'), deleteAdminUserExemptDay);
 
 // Data Retention (No explicit permission yet, mapped to users.manage as placeholder)
 router.delete('/data/retention', requirePermission('users.manage'), cleanOldData);

@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { socketService } from '../index';
+import { socketService } from '../services/SocketService';
 
 export const processHeartbeat = async (req: AuthorizedRequest, res: Response) => {
   try {

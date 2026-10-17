@@ -12,6 +12,8 @@ import routes from './routes';
 import path from 'path';
 import { setupCronJobs } from './jobs/cron';
 
+import { initSocket, getIO, socketService } from './services/SocketService';
+
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const app = express();
@@ -23,11 +25,8 @@ const corsOptions = {
   origin: '*',
 };
 
-const io = new Server(httpServer, {
-  cors: { origin: '*' },
-});
-
-export const getIo = () => io;
+const { io } = initSocket(httpServer);
+export const getIo = getIO;
 
 // 1. Helmet (Security Headers)
 app.use(helmet({
@@ -81,18 +80,10 @@ app.use('/api/v1', apiLimiter);
 
 app.use('/api/v1', routes);
 
-import { SocketService } from './services/SocketService';
-
-export const socketService = new SocketService(io);
-
 // Khởi chạy các Cron Job tự động hóa
 setupCronJobs();
 
-io.on('connection', (socket) => {
-  socketService.handleConnection(socket);
-});
-
-export { io, httpServer };
+export { app, io, httpServer, socketService };
 
 const PORT = process.env.PORT || 4000;
 
