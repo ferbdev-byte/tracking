@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import os from 'os';
 import { prisma } from '../db';
-import { getIo } from '../index'; 
+import { getIo, getIO } from '../services/SocketService'; 
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
 

@@ -4,7 +4,7 @@ import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { authUserCache, permissionCache } from '../utils/authCache';
 import { getReportSummaryCacheStats } from './admin';
-import { socketService } from '../index';
+import { socketService } from '../services/SocketService';
 import { getRequestMetrics } from '../middleware/metrics';
 import { getLastAutoCheckoutRun } from '../jobs/cron';
 

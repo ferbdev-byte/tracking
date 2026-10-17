@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
 import { AuthorizedRequest, invalidateAuthUserCache } from '../middleware/authorization';
 import { logAuditEvent } from '../utils/auditLogger';
-import { getIo, socketService } from '../index';
+import { getIo, getIO, socketService } from '../services/SocketService';
 
 interface UserActivityRow {
   userId: string;
