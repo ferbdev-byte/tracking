@@ -1,0 +1,18 @@
+﻿# Graphify Ignore Configuration
+package.json
+**/package.json
+package-lock.json
+**/package-lock.json
+scratch/
+**/scratch/
+_to_delete/
+.agent/
+.agents/
+node_modules/
+dist/
+build/
+.next/
+.expo/
+coverage/
+android/
+*.bak
