@@ -46,6 +46,8 @@ export interface EmployeeDetail {
   role: string;
   roleName?: string;
   avatarUrl?: string | null;
+  attendanceMode?: string;
+  attendanceExemptNote?: string | null;
   status: string;
   statusReason?: string;
   trackingStatus: string;

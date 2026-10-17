@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Users, UserCheck, AlertTriangle, Clock, RefreshCw } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getAuthToken } from '../services/TokenStorage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
@@ -40,7 +41,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   const fetchData = useCallback(async () => {
     try {
       setErrorMessage(null);
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       if (!token) return;
 
       const [empRes, dashRes] = await Promise.all([

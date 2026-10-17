@@ -3,9 +3,14 @@ import { prisma } from '../db';
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { loginSchema, savePushTokenSchema, changePasswordSchema } from '../utils/validation';
 
 export const login = async (req: Request, res: Response) => {
-  const { username, password } = req.body;
+  const parsed = loginSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid username or password' });
+  }
+  const { username, password } = parsed.data;
   try {
     const user = await prisma.user.findUnique({ 
       where: { username },
@@ -51,7 +56,7 @@ export const login = async (req: Request, res: Response) => {
     const token = jwt.sign(
       { userId: user.id, role: effectiveRole, username: user.username },
       secret,
-      { expiresIn: '365d' }
+      { algorithm: 'HS256', expiresIn: '365d' }
     );
 
     res.json({
@@ -69,7 +74,9 @@ export const login = async (req: Request, res: Response) => {
         departmentId: user.departmentId,
         departmentName: user.orgDepartment?.name || user.department || null,
         teamId: user.teamId,
-        teamName: user.team?.name || null
+        teamName: user.team?.name || null,
+        attendanceMode: user.attendanceMode || 'NORMAL',
+        attendanceExemptNote: user.attendanceExemptNote || null
       }
     });
   } catch (error) {
@@ -116,7 +123,9 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
         departmentId: user.departmentId,
         departmentName: user.orgDepartment?.name || user.department || null,
         teamId: user.teamId,
-        teamName: user.team?.name || null
+        teamName: user.team?.name || null,
+        attendanceMode: user.attendanceMode || 'NORMAL',
+        attendanceExemptNote: user.attendanceExemptNote || null
       } 
     });
   } catch (error) {
@@ -201,11 +210,11 @@ export const uploadMyAvatar = async (req: AuthorizedRequest, res: Response) => {
 export const savePushToken = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
-    const { pushToken } = req.body;
-    
-    if (!pushToken) {
-      return res.status(400).json({ error: 'Push token is required' });
+    const parsed = savePushTokenSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Push token is required' });
     }
+    const { pushToken } = parsed.data;
 
     await prisma.user.update({
       where: { id: authUser.id },
@@ -224,15 +233,12 @@ const passwordChangeRateLimit = new Map<string, { count: number, resetAt: number
 export const changePassword = async (req: AuthorizedRequest, res: Response) => {
   try {
     const userId = req.authUser!.id;
-    const { currentPassword, newPassword } = req.body;
-
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: 'Thiếu thông tin mật khẩu' });
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Thiếu thông tin mật khẩu' });
     }
+    const { currentPassword, newPassword } = parsed.data;
 
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: 'Mật khẩu mới phải có ít nhất 8 ký tự' });
-    }
     if (newPassword === currentPassword) {
       return res.status(400).json({ error: 'Mật khẩu mới phải khác mật khẩu hiện tại' });
     }

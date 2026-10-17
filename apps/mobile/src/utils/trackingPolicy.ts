@@ -22,7 +22,8 @@ export function getTrackingPolicy(input: string | number | Date): TrackingPolicy
   return 'ALLOWED';
 }
 
-export function isLateStart(input: string | number | Date): boolean {
+export function isLateStart(input: string | number | Date, attendanceMode?: string): boolean {
+  if (attendanceMode === 'EXEMPT') return false;
   const d = new Date(input);
   if (isNaN(d.getTime())) return false;
 

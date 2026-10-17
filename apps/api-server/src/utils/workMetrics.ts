@@ -9,6 +9,129 @@ export interface DayWorkMetricsResult {
 }
 
 /**
+ * Computes day of week (0 = Sunday, 1 = Monday, ..., 6 = Saturday)
+ * using UTC midday (+07:00), making it strictly server timezone-agnostic.
+ */
+export function getVNUTCDayOfWeek(dateStr: string): number {
+  const d = new Date(`${dateStr}T12:00:00+07:00`);
+  return d.getUTCDay();
+}
+
+/**
+ * Standard workdays for EXEMPT workers: total days in month minus 2.
+ * - 31-day month: 29 days
+ * - 30-day month: 28 days
+ * - 29-day month: 27 days
+ * - 28-day month: 26 days
+ */
+export function getExemptStandardWorkDays(yearMonthStr: string): number {
+  if (!yearMonthStr || !yearMonthStr.includes('-')) return 28;
+  const parts = yearMonthStr.split('-');
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  if (isNaN(year) || isNaN(month)) return 28;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return daysInMonth - 2;
+}
+
+export interface ExemptDayOffCheckResult {
+  isDayOff: boolean;
+  isDefaultFallback: boolean;
+}
+
+/**
+ * Checks if a given date (YYYY-MM-DD) is a day off for flexible/exempt workers.
+ * Receives the user's declared days off for that month (`declaredDaysOff`).
+ * Priority:
+ * 1. If date is in declaredDaysOff: { isDayOff: true, isDefaultFallback: false }
+ * 2. If declaredDaysOff has 2 days: all other days are working days -> { isDayOff: false, isDefaultFallback: false }
+ * 3. If declaredDaysOff has < 2 days: fill missing quota using 1st & 2nd Sundays of that month that are NOT in declaredDaysOff.
+ *    If date matches a filled Sunday: { isDayOff: true, isDefaultFallback: true }
+ * 4. Otherwise: { isDayOff: false, isDefaultFallback: false }
+ */
+export function isExemptScheduledDayOff(
+  dateStr: string,
+  declaredDaysOff: string[] = []
+): ExemptDayOffCheckResult {
+  if (!dateStr || !dateStr.includes('-')) {
+    return { isDayOff: false, isDefaultFallback: false };
+  }
+
+  // 1. Explicitly declared day off
+  if (declaredDaysOff.includes(dateStr)) {
+    return { isDayOff: true, isDefaultFallback: false };
+  }
+
+  // If user already declared 2 days off, no fallback needed
+  if (declaredDaysOff.length >= 2) {
+    return { isDayOff: false, isDefaultFallback: false };
+  }
+
+  // 2. Find fallback Sundays in the same month
+  const parts = dateStr.split('-');
+  if (parts.length < 3) return { isDayOff: false, isDefaultFallback: false };
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  if (isNaN(year) || isNaN(month)) return { isDayOff: false, isDefaultFallback: false };
+
+  const missingCount = 2 - declaredDaysOff.length;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const fallbackSundays: string[] = [];
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayOfWeek = getVNUTCDayOfWeek(dStr);
+    if (dayOfWeek === 0) { // Sunday
+      if (!declaredDaysOff.includes(dStr)) {
+        fallbackSundays.push(dStr);
+        if (fallbackSundays.length === missingCount) {
+          break;
+        }
+      }
+    }
+  }
+
+  if (fallbackSundays.includes(dateStr)) {
+    return { isDayOff: true, isDefaultFallback: true };
+  }
+
+  return { isDayOff: false, isDefaultFallback: false };
+}
+
+/**
+ * Shared calculation of overtime hours for flexible/exempt employees.
+ * Shift end threshold: after 17:30 (1050 minutes in VN GMT+7) or shifts starting after 17:30.
+ * Returns rounded overtime hours (2 decimal places).
+ */
+export function calcExemptOvertime(
+  shiftStart?: Date | string | null,
+  shiftEnd?: Date | string | null
+): number {
+  if (!shiftStart || !shiftEnd) return 0;
+
+  const startDate = new Date(shiftStart);
+  const endDate = new Date(shiftEnd);
+  if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return 0;
+
+  const vnStartH = (startDate.getUTCHours() + 7) % 24;
+  const vnStartM = startDate.getUTCMinutes();
+  const vnStartMin = vnStartH * 60 + vnStartM;
+
+  const vnEndH = (endDate.getUTCHours() + 7) % 24;
+  const vnEndM = endDate.getUTCMinutes();
+  const vnEndMin = vnEndH * 60 + vnEndM;
+
+  let actualOvertimeHours = 0;
+  if (vnStartMin >= 1050) {
+    actualOvertimeHours = Math.max(0, (vnEndMin - vnStartMin) / 60);
+  } else if (vnEndMin > 1050) {
+    actualOvertimeHours = Math.max(0, (vnEndMin - 1050) / 60);
+  }
+
+  return Math.round(actualOvertimeHours * 100) / 100;
+}
+
+/**
  * Calculates work hours, overtime, late arrival and forgot-end-shift status for a given shift.
  * Standard workday (VN GMT+7):
  * - Morning: 08:00 - 11:30 (480 to 690 min) -> max 3.5h

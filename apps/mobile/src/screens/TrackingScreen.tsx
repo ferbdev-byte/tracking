@@ -41,6 +41,7 @@ import uuid from "react-native-uuid";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import axios from "axios";
+import { getAuthToken } from "../services/TokenStorage";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -234,7 +235,7 @@ export default function TrackingScreen({ navigation }: any) {
       if (__DEV__) console.log(`[PERF][${Date.now()}] TrackingScreen checkExistingShift local load took ${Date.now() - t0}ms`);
 
       // Silent token validation ping — chạy nền không chặn màn hình
-      AsyncStorage.getItem("auth_token").then(async (token) => {
+      getAuthToken().then(async (token) => {
         if (!token) return;
         try {
           await axios.get(`${API_URL}/api/v1/auth/me`, {
@@ -660,7 +661,7 @@ export default function TrackingScreen({ navigation }: any) {
       const tNet = Date.now();
       const [netState, token] = await Promise.all([
         NetInfo.fetch(),
-        AsyncStorage.getItem("auth_token"),
+        getAuthToken(),
       ]);
 
       if (locIsValid && netState.isConnected && API_URL && token) {
@@ -805,7 +806,7 @@ export default function TrackingScreen({ navigation }: any) {
             const locIsValid = loc && loc.accuracy < 500;
             if (locIsValid && netState.isConnected && API_URL) {
               try {
-                const token = await AsyncStorage.getItem("auth_token");
+                const token = await getAuthToken();
                 const locLat = loc?.latitude ?? 0;
                 const locLng = loc?.longitude ?? 0;
                 const locAcc = loc?.accuracy ?? 9999;
@@ -1116,7 +1117,7 @@ export default function TrackingScreen({ navigation }: any) {
             } as any);
           }
 
-          const token = await AsyncStorage.getItem("auth_token");
+          const token = await getAuthToken();
           await axios.post(`${API_URL}/api/v1/checkins`, formData, {
             headers: {
               ...(token ? { Authorization: `Bearer ${token}` } : {}),

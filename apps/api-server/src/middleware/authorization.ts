@@ -70,6 +70,7 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
 
     const authUser: AuthUser = {
       id: user.id,
+      username: user.username,
       organizationId: user.organizationId,
       roleId: user.roleId || 'SYSTEM_SUPER_ADMIN',
       role: user.rbacRole ? user.rbacRole.name : user.role, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'

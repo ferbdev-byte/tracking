@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { AuthorizationService } from '../services/AuthorizationService';
+import { updateTaskStatusSchema, updateTaskPointStatusSchema } from '../utils/validation';
 
 export const getTasks = async (req: AuthorizedRequest, res: Response) => {
   const { userId } = req.params;
@@ -25,7 +26,8 @@ export const getTasks = async (req: AuthorizedRequest, res: Response) => {
         organizationId: authUser.organizationId 
       },
       include: { points: true },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { createdAt: 'desc' },
+      take: 100
     });
     res.json(tasks);
   } catch (error) {
@@ -35,12 +37,17 @@ export const getTasks = async (req: AuthorizedRequest, res: Response) => {
 
 export const updateTaskStatus = async (req: AuthorizedRequest, res: Response) => {
   const { taskId } = req.params;
-  const { status } = req.body;
   const authUser = req.authUser;
   
   if (!authUser) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
+
+  const parsed = updateTaskStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task status' });
+  }
+  const { status } = parsed.data;
 
   try {
     const task = await prisma.task.findUnique({ where: { id: taskId } });
@@ -63,12 +70,17 @@ export const updateTaskStatus = async (req: AuthorizedRequest, res: Response) =>
 
 export const updateTaskPointStatus = async (req: AuthorizedRequest, res: Response) => {
   const { pointId } = req.params;
-  const { status } = req.body;
   const authUser = req.authUser;
   
   if (!authUser) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
+
+  const parsed = updateTaskPointStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task point status' });
+  }
+  const { status } = parsed.data;
 
   try {
     const point = await prisma.taskPoint.findUnique({ 

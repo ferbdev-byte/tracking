@@ -63,3 +63,50 @@ export const attendanceSchema = gpsSchema.extend({
 export const cleanOldDataSchema = z.object({
   days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(90, 'Dữ liệu phải lưu trữ ít nhất 90 ngày').max(3650, 'Days must be less than 3650')),
 });
+
+// Auth Schemas (strip unknown fields for 100% backward compatibility)
+export const loginSchema = z.object({
+  username: z.string().min(1, 'Vui lòng nhập tên đăng nhập'),
+  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Thiếu thông tin mật khẩu'),
+  newPassword: z.string().min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự'),
+});
+
+export const savePushTokenSchema = z.object({
+  pushToken: z.string().min(1, 'Push token is required'),
+});
+
+export const updateProfileSchema = z.object({
+  fullName: z.string().max(100).optional(),
+  phone: z.string().max(20).optional().nullable(),
+  email: z.string().email('Email không hợp lệ').max(100).optional().nullable().or(z.literal('')),
+  position: z.string().max(100).optional().nullable(),
+});
+
+// Task Schemas
+export const updateTaskStatusSchema = z.object({
+  status: z.enum(['PENDING', 'IN_PROGRESS', 'COMPLETED'], {
+    errorMap: () => ({ message: 'Trạng thái công việc không hợp lệ' })
+  }),
+});
+
+export const updateTaskPointStatusSchema = z.object({
+  status: z.enum(['PENDING', 'ARRIVED', 'COMPLETED'], {
+    errorMap: () => ({ message: 'Trạng thái điểm công việc không hợp lệ' })
+  }),
+});
+
+// Admin Query Schemas
+export const dateQuerySchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Missing or invalid date parameter (YYYY-MM-DD)'),
+});
+
+export const timesheetQuerySchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)'),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)'),
+  department: z.string().optional(),
+  userId: z.string().optional(),
+});

@@ -32,3 +32,8 @@ p a c k a g e - l o c k . j s o n
 # AI Agent tooling and locks
 .agents/
 skills-lock.json
+
+# Graphify cache and output
+.graphify*
+graphify-out/
+

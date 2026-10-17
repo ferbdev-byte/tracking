@@ -10,6 +10,8 @@ export interface TimesheetSummaryItem {
   employeeCode: string;
   fullName: string;
   department: string;
+  attendanceMode?: string;
+  attendanceExemptNote?: string | null;
   totalWorkDays: number;
   lateCount: number;
   totalWorkHours: number;
@@ -34,6 +36,7 @@ export interface TimesheetDetailItem {
   leaveType: string | null;
   isForgotEndShift: boolean;
   statusNote: string;
+  attendanceMode?: string;
 }
 
 export interface TimesheetExportData {
@@ -105,6 +108,7 @@ export async function downloadTimesheetExcel(
     { header: 'Mã NV', key: 'employeeCode', width: 14 },
     { header: 'Họ và tên', key: 'fullName', width: 26 },
     { header: 'Phòng ban', key: 'department', width: 20 },
+    { header: 'Chế độ chấm công', key: 'attendanceModeLabel', width: 30 },
     { header: 'Số ngày công', key: 'totalWorkDays', width: 16 },
     { header: 'Số lần đi trễ', key: 'lateCount', width: 16 },
     { header: 'Tổng giờ làm (h)', key: 'totalWorkHours', width: 18 },
@@ -126,11 +130,17 @@ export async function downloadTimesheetExcel(
 
   // Add data rows
   data.summary.forEach((item, index) => {
+    const isExempt = item.attendanceMode === 'EXEMPT';
+    const attendanceModeLabel = isExempt
+      ? (item.attendanceExemptNote ? `Miễn chấm công (${item.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)')
+      : 'Tiêu chuẩn';
+
     const row = summarySheet.addRow({
       stt: index + 1,
       employeeCode: item.employeeCode,
       fullName: item.fullName,
       department: item.department,
+      attendanceModeLabel,
       totalWorkDays: item.totalWorkDays,
       lateCount: item.lateCount,
       totalWorkHours: Number(item.totalWorkHours.toFixed(2)),
@@ -148,22 +158,35 @@ export async function downloadTimesheetExcel(
       // Alignments
       if (colNumber === 1 || colNumber === 2) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
-      } else if (colNumber === 3 || colNumber === 4) {
+      } else if (colNumber === 3 || colNumber === 4 || colNumber === 5) {
         cell.alignment = { vertical: 'middle', horizontal: 'left' };
       } else {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
       }
 
       // Numbers format
-      if (colNumber === 7 || colNumber === 8) {
+      if (colNumber === 8 || colNumber === 9) {
         cell.numFmt = '#,##0.00';
-      } else if (colNumber >= 5) {
+      } else if (colNumber >= 6) {
         cell.numFmt = '#,##0';
+      }
+
+      // Highlight exempt mode
+      if (isExempt && colNumber === 5) {
+        cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: '047857' } };
       }
     });
 
-    // Alternate background for readability
-    if (index % 2 === 1) {
+    // Alternate background for readability, or subtle green for exempt
+    if (isExempt) {
+      row.eachCell((cell) => {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'F0FDF4' }, // very light mint green
+        };
+      });
+    } else if (index % 2 === 1) {
       row.eachCell((cell) => {
         if (!cell.fill || (cell.fill as any).type !== 'pattern') {
           cell.fill = {
@@ -195,7 +218,7 @@ export async function downloadTimesheetExcel(
     { header: 'Giờ làm (h)', key: 'workHours', width: 14 },
     { header: 'Giờ tăng ca (h)', key: 'overtimeHours', width: 16 },
     { header: 'Điểm check-in', key: 'locationName', width: 22 },
-    { header: 'Trạng thái / Ghi chú', key: 'statusNote', width: 22 },
+    { header: 'Trạng thái / Ghi chú', key: 'statusNote', width: 28 },
   ];
 
   // Style header row
@@ -212,6 +235,7 @@ export async function downloadTimesheetExcel(
   data.details.forEach((item, index) => {
     const isLeave = item.leaveType === 'P';
     const isLate = item.isLate;
+    const isExempt = item.attendanceMode === 'EXEMPT' || item.statusNote.includes('Miễn chấm công');
 
     const row = detailSheet.addRow({
       stt: index + 1,
@@ -221,7 +245,7 @@ export async function downloadTimesheetExcel(
       department: item.department,
       checkinTime: item.checkinTime || '-',
       checkoutTime: item.checkoutTime || '-',
-      isLate: item.isLate ? 'Có' : 'Không',
+      isLate: isExempt ? 'Không' : (item.isLate ? 'Có' : 'Không'),
       workHours: Number(item.workHours.toFixed(2)),
       overtimeHours: Number(item.overtimeHours.toFixed(2)),
       locationName: item.locationName,
@@ -252,6 +276,15 @@ export async function downloadTimesheetExcel(
           pattern: 'solid',
           fgColor: { argb: 'EFF6FF' }, // light blue
         };
+      } else if (isExempt) {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'F0FDF4' }, // subtle mint green for exempt
+        };
+        if (colNumber === 12) {
+          cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: '047857' } };
+        }
       } else if (isLate && colNumber === 8) {
         cell.font = { name: 'Segoe UI', size: 10, bold: true, color: { argb: 'DC2626' } };
       } else if (item.isForgotEndShift && colNumber === 7) {
@@ -259,7 +292,7 @@ export async function downloadTimesheetExcel(
       }
     });
 
-    if (!isLeave && index % 2 === 1) {
+    if (!isLeave && !isExempt && index % 2 === 1) {
       row.eachCell((cell) => {
         if (!cell.fill || (cell.fill as any).type !== 'pattern') {
           cell.fill = {

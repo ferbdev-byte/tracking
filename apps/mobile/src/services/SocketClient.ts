@@ -1,6 +1,7 @@
 import { io, Socket } from 'socket.io-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { authEvents } from './SyncService';
+import { getAuthToken } from './TokenStorage';
 
 let socket: Socket | null = null;
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -11,7 +12,7 @@ export const connectSocket = async () => {
   if (!API_URL) return;
   if (socket?.connected) return;
 
-  const token = await AsyncStorage.getItem('auth_token');
+  const token = await getAuthToken();
   if (!token) return;
 
   socket = io(API_URL, {

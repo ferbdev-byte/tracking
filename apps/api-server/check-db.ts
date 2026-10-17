@@ -1,1 +1,0 @@
-import { PrismaClient } from '@prisma/client'; const prisma = new PrismaClient(); async function main() { const atts = await prisma.attendance.findMany({ orderBy: { startTime: 'desc' }, take: 20 }); console.log(atts.map(a => a.userId + ' ' + a.startTime)); } main();

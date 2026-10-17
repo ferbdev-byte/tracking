@@ -6,6 +6,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
@@ -54,7 +55,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   const handleSave = async () => {
     try {
       setLoading(true);
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       if (!token) return;
 
       // Step 1: PUT profile (name, email, phone) first

@@ -65,9 +65,15 @@ export const getDailyReports = async (req: AuthorizedRequest, res: Response) => 
     // Scope check
     const scope = await authService.resolveScope(authUser, 'report.view', 'DailyReport');
 
+    const limit = Math.max(1, Math.min(parseInt(req.query.limit as string) || 100, 500));
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const skip = (page - 1) * limit;
+
     const reports = await prisma.dailyReport.findMany({
       where: scope,
       orderBy: { date: 'desc' },
+      take: limit,
+      skip,
       include: {
         user: {
           select: { id: true, fullName: true, employeeCode: true, avatarUrl: true }

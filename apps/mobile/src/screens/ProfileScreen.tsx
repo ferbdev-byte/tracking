@@ -6,13 +6,16 @@ import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell,
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
+import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
 import EditProfileModal from './EditProfileModal';
+import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
+  const [isExemptDaysModalVisible, setIsExemptDaysModalVisible] = useState(false);
   
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -26,7 +29,7 @@ export default function ProfileScreen({ navigation }: any) {
     try {
       const data = await AsyncStorage.getItem('user');
       if (data) setProfile(JSON.parse(data));
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       if (token) {
         const res = await axios.get(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -63,7 +66,7 @@ export default function ProfileScreen({ navigation }: any) {
     }
     try {
       setPasswordLoading(true);
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       await axios.post(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/password/change`, {
         currentPassword, newPassword
       }, {
@@ -87,7 +90,7 @@ export default function ProfileScreen({ navigation }: any) {
       { text: 'Hủy', style: 'cancel' },
       { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
         await AsyncStorage.removeItem('user');
-        await AsyncStorage.removeItem('auth_token');
+        await removeAuthToken();
         await AsyncStorage.removeItem('remember_me');
         navigation.dispatch(
           CommonActions.reset({
@@ -163,8 +166,15 @@ export default function ProfileScreen({ navigation }: any) {
               <View style={styles.profileInfo}>
                 <Text style={[styles.profileName, { color: C.text }]}>{profile?.fullName || profile?.username || 'Chưa cập nhật'}</Text>
                 <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : (profile?.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
-                <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
-                  <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {profile?.employeeCode || profile?.id || 'N/A'}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                  <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
+                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {profile?.employeeCode || profile?.id || 'N/A'}</Text>
+                  </View>
+                  {profile?.attendanceMode === 'EXEMPT' && (
+                    <View style={[styles.idBadge, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE', borderWidth: 1 }]}>
+                      <Text style={[styles.idBadgeText, { color: '#7C3AED', fontWeight: 'bold' }]}>MIỄN CHẤM CÔNG</Text>
+                    </View>
+                  )}
                 </View>
               </View>
             </View>
@@ -191,9 +201,19 @@ export default function ProfileScreen({ navigation }: any) {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
-              {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
-              {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
+              {profile?.attendanceMode === 'EXEMPT' ? (
+                <>
+                  {renderSettingItem(<ShieldCheck size={20} color="#7C3AED" />, 'Chế độ chấm công', profile?.attendanceExemptNote || 'Founder duyệt - Ca linh hoạt', 'Miễn chấm công')}
+                  {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
+                  {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ linh hoạt', 'Tối đa 2 ngày/tháng (chạm để chọn)', undefined, () => setIsExemptDaysModalVisible(true))}
+                </>
+              ) : (
+                <>
+                  {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
+                  {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
+                  {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
+                </>
+              )}
             </View>
           </View>
 
@@ -300,6 +320,13 @@ export default function ProfileScreen({ navigation }: any) {
           </View>
         </View>
       </Modal>
+
+      {/* Exempt Days Off Modal */}
+      <ExemptDaysModal
+        visible={isExemptDaysModalVisible}
+        onClose={() => setIsExemptDaysModalVisible(false)}
+        onSuccess={() => reloadProfile()}
+      />
     </SafeAreaView>
   );
 }

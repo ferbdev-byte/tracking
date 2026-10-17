@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Calendar, Plus, X, Clock, FileText } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import DatePickerModal from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
@@ -77,7 +78,7 @@ export default function LeaveScreen({ navigation }: any) {
 
   const fetchLeaves = async (isRetry = false) => {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       const response = await axios.get(`${API_URL}/api/v1/leaves`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
@@ -108,7 +109,7 @@ export default function LeaveScreen({ navigation }: any) {
     }
     setSubmitting(true);
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       await axios.post(`${API_URL}/api/v1/leaves`, {
         type,
         startDate,
@@ -172,7 +173,7 @@ export default function LeaveScreen({ navigation }: any) {
       { text: 'Hủy', style: 'cancel' },
       { text: 'Đồng ý', style: 'destructive', onPress: async () => {
           try {
-            const token = await AsyncStorage.getItem('auth_token');
+            const token = await getAuthToken();
             await axios.post(`${API_URL}/api/v1/leaves/${id}/cancel`, {}, {
               headers: { Authorization: `Bearer ${token}` },
               timeout: 60000

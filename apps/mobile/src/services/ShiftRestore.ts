@@ -4,6 +4,7 @@ import { connectSocket } from './SocketClient';
 import { startHeartbeatService } from './HeartbeatService';
 import { startSyncInterval } from './SyncService';
 import { startBackgroundTracking } from './BackgroundTasks';
+import { getAuthToken } from './TokenStorage';
 
 export const NAV_BOOT_KEY = 'nav_boot_in_progress';
 export const NAV_BOOT_STEP_KEY = 'nav_boot_last_step';
@@ -29,7 +30,7 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
       return false; // Already have local state, skip server sync
     }
 
-    const token = await AsyncStorage.getItem('auth_token');
+    const token = await getAuthToken();
     if (!token) return false;
 
     const controller = new AbortController();

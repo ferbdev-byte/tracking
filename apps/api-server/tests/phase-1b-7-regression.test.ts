@@ -30,7 +30,7 @@ async function main() {
   try {
     const scope = await authService.resolveScope(mockUser, 'test.permission', 'User');
     console.log(`PASS: AuthorizationService resolved scope for global role: ${testRole.name}`);
-  } catch (e) {
+  } catch (e: any) {
     throw new Error(`FAIL: AuthorizationService threw error for global role: ${e.message}`);
   }
 

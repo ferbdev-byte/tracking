@@ -20,7 +20,9 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
   }
 
   try {
-    const payload = jwt.verify(token, secret) as { userId: string; role: string; iat?: number; exp?: number };
+    const payload = jwt.verify(token, secret, {
+      algorithms: ['HS256']
+    }) as { userId: string; role: string; iat?: number; exp?: number };
     req.user = payload;
     next();
   } catch (error) {
@@ -29,11 +31,12 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
 };
 
 export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (!req.user) {
+  const currentRole = (req as any).authUser?.role || req.user?.role;
+  if (!currentRole) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   
-  if (req.user.role !== 'ADMIN' && req.user.role !== 'IT') {
+  if (currentRole !== 'ADMIN' && currentRole !== 'IT' && currentRole !== 'SUPER_ADMIN') {
     return res.status(403).json({ error: 'Forbidden: Admin or IT access required' });
   }
   

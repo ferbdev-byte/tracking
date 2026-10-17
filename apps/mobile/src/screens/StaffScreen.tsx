@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Phone, User, Building2 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import FieldHeader from '../components/FieldHeader';
 import FieldEmptyState from '../components/FieldEmptyState';
@@ -33,7 +34,7 @@ export default function StaffScreen({ navigation }: any) {
 
   const fetchUsers = async (isRetry = false) => {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       const response = await axios.get(`${API_URL}/api/v1/admin/employees`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000

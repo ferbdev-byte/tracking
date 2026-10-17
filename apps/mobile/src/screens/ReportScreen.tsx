@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Calendar } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import { useFocusEffect } from '@react-navigation/native';
 import FieldHeader from '../components/FieldHeader';
@@ -58,7 +59,7 @@ export default function ReportScreen({ navigation }: any) {
 
   const fetchReports = async (isRetry = false) => {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       const response = await axios.get(`${API_URL}/api/v1/reports`, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
@@ -98,7 +99,7 @@ export default function ReportScreen({ navigation }: any) {
     }
     setSubmitting(true);
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       await axios.post(`${API_URL}/api/v1/reports`, {
         content
       }, {

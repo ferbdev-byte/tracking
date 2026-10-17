@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import NetInfo from '@react-native-community/netinfo';
 import * as SQLite from 'expo-sqlite';
+import { getAuthToken } from './TokenStorage';
 
 const TASKS_CACHE_KEY = '@tasks_cache';
 let db: SQLite.SQLiteDatabase | null = null;
@@ -29,7 +30,7 @@ export const fetchTasks = async (userId: string): Promise<Task[]> => {
   const netState = await NetInfo.fetch();
   if (netState.isConnected) {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       const response = await axios.get(`${API_URL}/api/v1/tasks/${userId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -78,7 +79,7 @@ export const syncTaskUpdates = async (): Promise<void> => {
   const updates = await db!.getAllAsync<{ id: number; type: string; targetId: string; status: string }>('SELECT * FROM task_updates ORDER BY id ASC');
   if (updates.length === 0) return;
 
-  const token = await AsyncStorage.getItem('auth_token');
+  const token = await getAuthToken();
   if (!token) return;
 
   for (const update of updates) {

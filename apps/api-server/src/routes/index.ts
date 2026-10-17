@@ -13,6 +13,7 @@ import adminRouter from './admin';
 import path from 'path';
 import { authenticate } from '../middleware/auth';
 import { loadAuthContext, requirePermission } from '../middleware/authorization';
+import { checkinUploadLimiter } from '../middleware/apiSecurity';
 
 const router = Router();
 
@@ -73,8 +74,9 @@ router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 router.get('/tasks/:userId', getTasks);
 router.put('/tasks/:taskId/status', updateTaskStatus);
 router.put('/tasks/points/:pointId/status', updateTaskPointStatus);
+
 router.post('/location/batch', processLocationBatch);
-router.post('/checkins', upload.single('photo'), requirePermission('checkin.create'), processCheckin);
+router.post('/checkins', checkinUploadLimiter, upload.single('photo'), requirePermission('checkin.create'), processCheckin);
 router.post('/checkins/batch', requirePermission('checkin.create'), processCheckinBatch);
 router.get('/attendance/current', getCurrentShift);
 router.post('/attendance/start', startShift);
@@ -91,6 +93,12 @@ router.post('/leaves/:id/cancel', requirePermission('leave.create'), cancelLeave
 // Daily Reports
 router.post('/reports', requirePermission('report.create'), createDailyReport);
 router.get('/reports', requirePermission('report.view'), getDailyReports);
+
+// Exempt Days Off (User self-manage for attendanceMode === 'EXEMPT')
+import { getMyExemptDays, createMyExemptDay, deleteMyExemptDay } from '../controllers/exemptDays';
+router.get('/exempt-days/my', getMyExemptDays);
+router.post('/exempt-days/my', createMyExemptDay);
+router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
 router.use('/admin', adminRouter);
 

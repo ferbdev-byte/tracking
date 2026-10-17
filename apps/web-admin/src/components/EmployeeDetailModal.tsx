@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera, Play } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera, Play, Calendar, Plus, Trash2, ShieldCheck, Info } from 'lucide-react';
 import Link from 'next/link';
 import { EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';
@@ -38,6 +38,85 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCheckinId, setSelectedCheckinId] = useState<string | null>(null);
+
+  // State for EXEMPT Days Off
+  const [exemptMonth, setExemptMonth] = useState(() => getTodayDateStringGMT7().substring(0, 7));
+  const [exemptData, setExemptData] = useState<any>(null);
+  const [exemptLoading, setExemptLoading] = useState(false);
+  const [exemptError, setExemptError] = useState<string | null>(null);
+  const [newExemptDate, setNewExemptDate] = useState('');
+  const [newExemptNote, setNewExemptNote] = useState('');
+  const [exemptActionLoading, setExemptActionLoading] = useState(false);
+
+  const fetchExemptDays = useCallback(async () => {
+    if (!employee?.id || employee.attendanceMode !== 'EXEMPT') return;
+    setExemptLoading(true);
+    setExemptError(null);
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await authFetch(`${API_URL}/api/v1/admin/users/${employee.id}/exempt-days?month=${exemptMonth}`);
+      if (!res.ok) {
+        throw new Error('Không thể tải danh sách ngày nghỉ');
+      }
+      const data = await res.json();
+      setExemptData(data);
+    } catch (err: any) {
+      setExemptError(err.message || 'Lỗi khi tải ngày nghỉ');
+    } finally {
+      setExemptLoading(false);
+    }
+  }, [employee?.id, employee?.attendanceMode, exemptMonth]);
+
+  useEffect(() => {
+    if (open && employee?.attendanceMode === 'EXEMPT') {
+      fetchExemptDays();
+    }
+  }, [open, employee?.attendanceMode, fetchExemptDays]);
+
+  const handleAddExemptDay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newExemptDate || !employee?.id) return;
+    setExemptActionLoading(true);
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await authFetch(`${API_URL}/api/v1/admin/users/${employee.id}/exempt-days`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: newExemptDate, note: newExemptNote })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Thêm ngày nghỉ thất bại');
+      }
+      setNewExemptDate('');
+      setNewExemptNote('');
+      await fetchExemptDays();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setExemptActionLoading(false);
+    }
+  };
+
+  const handleDeleteExemptDay = async (date: string) => {
+    if (!employee?.id || !confirm(`Xác nhận xóa ngày nghỉ ${date}?`)) return;
+    setExemptActionLoading(true);
+    try {
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await authFetch(`${API_URL}/api/v1/admin/users/${employee.id}/exempt-days/${date}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'Xóa ngày nghỉ thất bại');
+      }
+      await fetchExemptDays();
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setExemptActionLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!open || !employee?.id) {
@@ -162,6 +241,175 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
             </span>
           )}
         </div>
+
+        {/* Attendance Mode Banner for EXEMPT */}
+        {employee.attendanceMode === 'EXEMPT' && (
+          <div className="space-y-3">
+            <div className="p-3 rounded border border-purple-200 bg-purple-50 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-purple-600"></span>
+                <div>
+                  <span className="font-bold text-purple-900 block">Chế độ: Miễn chấm công</span>
+                  <span className="text-[11px] text-purple-700">{employee.attendanceExemptNote || 'Founder duyệt - Làm việc linh hoạt'}</span>
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 uppercase tracking-wider">
+                EXEMPT
+              </span>
+            </div>
+
+            {/* Exempt Days Off Management Card */}
+            <div className="rounded border border-purple-200 bg-white overflow-hidden shadow-sm">
+              <div className="bg-purple-50/70 px-3 py-2.5 border-b border-purple-100 flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  <Calendar size={13} className="text-purple-700" />
+                  <span className="text-[11px] font-black text-purple-950 uppercase tracking-wider">
+                    Ngày nghỉ linh hoạt
+                  </span>
+                </div>
+                {exemptData && (
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    exemptData.usedCount === 2 
+                      ? 'bg-purple-600 text-white border-purple-700' 
+                      : 'bg-purple-100 text-purple-800 border-purple-300'
+                  }`}>
+                    {exemptData.usedCount} / 2 ngày
+                  </span>
+                )}
+              </div>
+
+              <div className="p-3 space-y-3">
+                {/* Month Picker & Stats */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-slate-500">Tháng:</span>
+                    <input 
+                      type="month"
+                      value={exemptMonth}
+                      onChange={(e) => setExemptMonth(e.target.value)}
+                      className="px-2 py-1 text-xs font-semibold bg-slate-50 border border-slate-200 rounded text-slate-800 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </div>
+                  {exemptData && (
+                    <span className="text-[10px] font-medium text-slate-500">
+                      Chuẩn: <strong className="text-slate-800 font-bold">{exemptData.standardWorkDays}</strong> công
+                    </span>
+                  )}
+                </div>
+
+                {exemptLoading ? (
+                  <div className="py-4 text-center text-xs text-slate-400 font-medium">
+                    Đang tải dữ liệu ngày nghỉ...
+                  </div>
+                ) : exemptError ? (
+                  <div className="p-2 rounded bg-rose-50 text-rose-700 text-xs font-medium border border-rose-100">
+                    {exemptError}
+                  </div>
+                ) : (
+                  <>
+                    {/* Declared Days */}
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                        Ngày nghỉ đã chọn ({exemptData?.declaredDays?.length || 0})
+                      </span>
+                      {exemptData?.declaredDays?.length === 0 ? (
+                        <p className="text-xs text-slate-400 italic">Chưa chọn ngày nghỉ nào trong tháng này</p>
+                      ) : (
+                        exemptData?.declaredDays?.map((d: any) => (
+                          <div 
+                            key={d.id} 
+                            className="p-2 rounded bg-purple-50/50 border border-purple-100 flex items-center justify-between text-xs"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-purple-900 font-mono">
+                                  {d.date.split('-').reverse().join('/')}
+                                </span>
+                                {d.note && (
+                                  <span className="text-[11px] text-slate-600 bg-white px-1.5 py-0.2 rounded border border-purple-100">
+                                    {d.note}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[9px] text-slate-400 mt-0.5 block">
+                                Đặt bởi: {d.createdBy?.fullName || 'Hệ thống'} lúc {new Date(d.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} {new Date(d.createdAt).toLocaleDateString('vi-VN')}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExemptDay(d.date)}
+                              disabled={exemptActionLoading}
+                              title="Xóa ngày nghỉ"
+                              className="p-1 rounded text-rose-500 hover:bg-rose-50 hover:text-rose-700 transition-colors disabled:opacity-50"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Fallback Days */}
+                    {exemptData?.fallbackDays && exemptData.fallbackDays.length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
+                          <Info size={11} /> Ngày nghỉ bù tự động ({exemptData.fallbackDays.length})
+                        </span>
+                        {exemptData.fallbackDays.map((fDate: string) => (
+                          <div 
+                            key={fDate} 
+                            className="p-1.5 px-2 rounded bg-amber-50/70 border border-amber-200/70 flex items-center justify-between text-xs text-amber-900"
+                          >
+                            <span className="font-bold font-mono text-amber-950">
+                              {fDate.split('-').reverse().join('/')}
+                            </span>
+                            <span className="text-[10px] font-medium text-amber-800 italic">
+                              Chủ nhật mặc định
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Add Day Form (if count < 2) */}
+                    {exemptData && exemptData.usedCount < 2 && (
+                      <form onSubmit={handleAddExemptDay} className="pt-2 border-t border-purple-100 space-y-2">
+                        <span className="text-[10px] font-bold text-purple-900 uppercase tracking-wider block">
+                          + Thêm ngày nghỉ (còn {exemptData.remainingCount} ngày)
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input 
+                            type="date"
+                            value={newExemptDate}
+                            onChange={(e) => setNewExemptDate(e.target.value)}
+                            min={`${exemptMonth}-01`}
+                            max={`${exemptMonth}-31`}
+                            required
+                            className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded text-slate-800 flex-1 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                          />
+                          <input 
+                            type="text"
+                            value={newExemptNote}
+                            onChange={(e) => setNewExemptNote(e.target.value)}
+                            placeholder="Ghi chú (tùy chọn)"
+                            className="px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded text-slate-800 flex-1 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                          />
+                          <button
+                            type="submit"
+                            disabled={exemptActionLoading || !newExemptDate}
+                            className="px-2.5 py-1 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white rounded transition-colors disabled:opacity-50 shrink-0"
+                          >
+                            Thêm
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Department Info */}
         <div className="grid grid-cols-2 gap-2">

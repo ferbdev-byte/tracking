@@ -253,6 +253,26 @@ export const cleanOldData = async () => {
   }
 
   try {
+    // Privacy protection: clean up local checkin photos of synced records older than 24 hours
+    const syncedWithPhotos = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
+      SELECT id, imageUri FROM checkins 
+      WHERE synced = 1 AND imageUri IS NOT NULL AND (julianday('now') - julianday(deviceTime) > 1)
+      LIMIT ${BATCH_SIZE}
+    `);
+
+    for (const chk of syncedWithPhotos) {
+      if (chk.imageUri) {
+        try {
+          const fileInfo = await FileSystem.getInfoAsync(chk.imageUri);
+          if (fileInfo.exists) {
+            await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
+          }
+        } catch (e) {
+          console.warn('[SQLite Cleanup] Error deleting synced checkin image:', chk.imageUri, e);
+        }
+      }
+    }
+
     while (true) {
       const oldCheckins = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
         SELECT id, imageUri FROM checkins 
@@ -288,6 +308,36 @@ export const cleanOldData = async () => {
 
   if (!hasError) {
     console.log('[SQLite Cleanup] Cleaned up old records and images.');
+  }
+};
+
+/**
+ * Purge local sensitive photos of checkin records that have already been synced to cloud storage.
+ * Minimizes sensitive biometric / facial photos kept on device disk.
+ */
+export const purgeSyncedCheckinPhotos = async (): Promise<void> => {
+  try {
+    const db = await initDatabase();
+    const syncedPhotos = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
+      SELECT id, imageUri FROM checkins 
+      WHERE synced = 1 AND imageUri IS NOT NULL
+      LIMIT 100
+    `);
+
+    for (const chk of syncedPhotos) {
+      if (chk.imageUri) {
+        try {
+          const info = await FileSystem.getInfoAsync(chk.imageUri);
+          if (info.exists) {
+            await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
+          }
+        } catch (e) {
+          console.warn('[DataHygiene] Could not remove synced photo:', chk.imageUri, e);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('[DataHygiene] Failed to purge synced checkin photos:', err);
   }
 };
 

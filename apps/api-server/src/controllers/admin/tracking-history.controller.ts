@@ -4,6 +4,7 @@ import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import { AuthorizedRequest } from '../../middleware/authorization';
 import { authService } from './_shared';
+import { dateQuerySchema } from '../../utils/validation';
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
   const reqStart = Date.now();
@@ -274,11 +275,11 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
   try {
     const authUser = req.authUser!;
     const { id } = req.params;
-    const { date } = req.query; // YYYY-MM-DD
-
-    if (!date || typeof date !== 'string') {
-      return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
+    const parsed = dateQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Missing or invalid date parameter (YYYY-MM-DD)' });
     }
+    const { date } = parsed.data;
 
     const canView = await authService.canAccessResource(authUser, 'tracking.history', 'User', id);
     if (!canView) {
@@ -292,7 +293,18 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
         userId: id,
         deviceTime: { gte: start, lte: end }
       },
-      orderBy: { deviceTime: 'asc' }
+      select: {
+        id: true,
+        latitude: true,
+        longitude: true,
+        accuracy: true,
+        speed: true,
+        heading: true,
+        deviceTime: true,
+        serverTime: true
+      },
+      orderBy: { deviceTime: 'asc' },
+      take: 10000
     });
 
     const checkins = await prisma.checkin.findMany({
@@ -300,7 +312,17 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
         userId: id,
         deviceTime: { gte: start, lte: end }
       },
-      orderBy: { deviceTime: 'asc' }
+      select: {
+        id: true,
+        type: true,
+        latitude: true,
+        longitude: true,
+        accuracy: true,
+        deviceTime: true,
+        imageUrl: true
+      },
+      orderBy: { deviceTime: 'asc' },
+      take: 500
     });
 
     const attendances = await prisma.attendance.findMany({
@@ -308,7 +330,19 @@ export const getEmployeeHistory = async (req: AuthorizedRequest, res: Response) 
         userId: id,
         startTime: { gte: start, lte: end }
       },
-      orderBy: { startTime: 'asc' }
+      select: {
+        id: true,
+        startTime: true,
+        endTime: true,
+        startLatitude: true,
+        startLongitude: true,
+        startAccuracy: true,
+        endLatitude: true,
+        endLongitude: true,
+        endAccuracy: true
+      },
+      orderBy: { startTime: 'asc' },
+      take: 100
     });
 
     res.json({ locations, checkins, attendances });
@@ -339,7 +373,6 @@ export const getEmployeeRoute = async (req: AuthorizedRequest, res: Response) =>
   try {
     const authUser = req.authUser!;
     const { id } = req.params;
-    const { date } = req.query; // YYYY-MM-DD
 
     // 1. Phân quyền dùng chung canAccessResource với /history
     const canView = await authService.canAccessResource(authUser, 'tracking.history', 'User', id);
@@ -348,9 +381,11 @@ export const getEmployeeRoute = async (req: AuthorizedRequest, res: Response) =>
     }
 
     // 2. Validate date định dạng và khoảng thời gian (không quá 90 ngày trước, không ở tương lai)
-    if (!date || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ error: 'Missing or invalid date parameter (YYYY-MM-DD)' });
+    const parsed = dateQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Missing or invalid date parameter (YYYY-MM-DD)' });
     }
+    const { date } = parsed.data;
 
     const { start, end } = getDayBoundsGMT7(date);
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {

@@ -21,8 +21,40 @@ app.set('trust proxy', 1);
 const httpServer = createServer(app);
 
 const isProduction = process.env.NODE_ENV === 'production';
-const corsOptions = {
-  origin: '*',
+
+// Check JWT_SECRET strength (warning only, do not mutate)
+if (process.env.JWT_SECRET && process.env.JWT_SECRET.length < 32) {
+  console.warn('⚠️ [SECURITY WARNING] JWT_SECRET is shorter than 32 characters. Consider using a 256-bit strong secret.');
+}
+
+const corsOriginEnv = process.env.CORS_ORIGIN;
+const allowedOrigins = corsOriginEnv
+  ? corsOriginEnv.split(',').map((s) => s.trim().toLowerCase())
+  : null;
+
+if (!corsOriginEnv) {
+  console.warn('⚠️ [CORS] Warning: CORS_ORIGIN is not configured. Allowing all origins for compatibility.');
+}
+
+const corsOptions: cors.CorsOptions = {
+  origin: (origin, callback) => {
+    // 1. Allow requests with no origin (native mobile apps, curl, server-to-server)
+    if (!origin) {
+      return callback(null, true);
+    }
+    // 2. If CORS_ORIGIN not set, allow all origins without blocking web-admin
+    if (!allowedOrigins || allowedOrigins.includes('*')) {
+      return callback(null, true);
+    }
+    // 3. Match against allowed whitelist
+    const lowerOrigin = origin.toLowerCase();
+    if (allowedOrigins.includes(lowerOrigin)) {
+      return callback(null, true);
+    }
+    // Deny unauthorized web origins
+    return callback(new Error(`Origin ${origin} blocked by CORS policy`));
+  },
+  credentials: true,
 };
 
 const { io } = initSocket(httpServer);
@@ -36,8 +68,13 @@ app.use(helmet({
 // 2. CORS
 app.use(cors(corsOptions));
 
-// 3. JSON parser
-app.use(express.json());
+// 3. JSON parser with payload limits
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 3.2. Global Input Sanitization (Anti-Prototype Pollution & Null Bytes)
+import { sanitizeInput, createUserAwareRateLimiter } from './middleware/apiSecurity';
+app.use(sanitizeInput);
 
 // 3.5. Simple Request Logger & In-Memory Metrics
 import { metricsMiddleware } from './middleware/metrics';
@@ -69,12 +106,10 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// 4. General API Rate Limiter
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: parseInt(process.env.RATE_LIMIT_API || '300', 10),
-  standardHeaders: true,
-  legacyHeaders: false,
+// 4. User-Aware API Rate Limiter (Protects office NAT IPs while isolating attackers)
+const apiLimiter = createUserAwareRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: parseInt(process.env.RATE_LIMIT_API || '400', 10),
 });
 app.use('/api/v1', apiLimiter);
 

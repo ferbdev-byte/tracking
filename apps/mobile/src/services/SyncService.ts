@@ -44,32 +44,89 @@ axios.interceptors.response.use(
   }
 );
 
-let syncIntervalRef: NodeJS.Timeout | null = null;
+const BASE_SYNC_INTERVAL_MS = 5000; // 5s: optimal balance for near real-time checkin without network strain
+let currentBackoffMs = BASE_SYNC_INTERVAL_MS;
+let nextAllowedSyncTime = 0;
+let syncTimerRef: NodeJS.Timeout | null = null;
+let isSyncLoopRunning = false;
+
+/**
+ * Handle HTTP 429 Rate Limiting or network failure with exponential backoff:
+ * 5s -> 15s -> 60s (capped at 60s).
+ * If 429 response contains Retry-After header, prioritizes it (capped at 60s).
+ */
+export const applySyncBackoff = (error?: any) => {
+  const status = error?.response?.status;
+  const retryAfterHeader = error?.response?.headers?.['retry-after'];
+
+  if (status === 429 && retryAfterHeader) {
+    const seconds = parseInt(retryAfterHeader, 10);
+    if (!isNaN(seconds) && seconds > 0) {
+      currentBackoffMs = Math.min(seconds * 1000, 60000);
+      nextAllowedSyncTime = Date.now() + currentBackoffMs;
+      console.warn(`[SyncService] HTTP 429 with Retry-After header: backing off for ${currentBackoffMs}ms`);
+      return;
+    }
+  }
+
+  // Step up: 5s -> 15s -> 60s (max 60s)
+  if (currentBackoffMs < 15000) {
+    currentBackoffMs = 15000;
+  } else {
+    currentBackoffMs = 60000;
+  }
+  nextAllowedSyncTime = Date.now() + currentBackoffMs;
+  console.warn(`[SyncService] Backoff increased to ${currentBackoffMs}ms due to: ${status ? `HTTP ${status}` : error?.message || 'Network/Server Error'}`);
+};
+
+/**
+ * Resets backoff delay immediately to base interval (5s) upon any successful sync.
+ */
+export const resetSyncBackoff = () => {
+  if (currentBackoffMs !== BASE_SYNC_INTERVAL_MS || nextAllowedSyncTime !== 0) {
+    console.log(`[SyncService] Sync successful, resetting backoff to ${BASE_SYNC_INTERVAL_MS}ms`);
+    currentBackoffMs = BASE_SYNC_INTERVAL_MS;
+    nextAllowedSyncTime = 0;
+  }
+};
 
 export const startSyncInterval = (userId: string) => {
-  if (syncIntervalRef) return;
-  console.log('[SyncService] Starting global sync interval');
-  syncIntervalRef = setInterval(async () => {
+  if (isSyncLoopRunning) return;
+  isSyncLoopRunning = true;
+  console.log(`[SyncService] Starting dynamic sync interval (base: ${BASE_SYNC_INTERVAL_MS}ms)`);
+
+  const runLoop = async () => {
+    if (!isSyncLoopRunning) return;
     try {
       await syncAll(userId);
     } catch (e) { }
-  }, 3000); // 3s to match GPS background tracking cadence
+    finally {
+      if (isSyncLoopRunning) {
+        syncTimerRef = setTimeout(runLoop, currentBackoffMs);
+      }
+    }
+  };
+
+  syncTimerRef = setTimeout(runLoop, currentBackoffMs);
 };
 
 export const stopSyncInterval = () => {
-  if (syncIntervalRef) {
-    console.log('[SyncService] Stopping global sync interval');
-    clearInterval(syncIntervalRef);
-    syncIntervalRef = null;
+  isSyncLoopRunning = false;
+  if (syncTimerRef) {
+    console.log('[SyncService] Stopping dynamic sync interval');
+    clearTimeout(syncTimerRef);
+    syncTimerRef = null;
   }
 };
+
+import { getAuthToken, removeAuthToken } from './TokenStorage';
 
 /**
  * Build axios config with Authorization header.
  * Returns null if no token is found (not logged in yet).
  */
 const getAuthHeaders = async (timeoutMs: number = 15000): Promise<{ headers: Record<string, string>, timeout: number } | null> => {
-  const token = await AsyncStorage.getItem('auth_token');
+  const token = await getAuthToken();
   if (!token) return null;
   return { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' }, timeout: timeoutMs };
 };
@@ -94,7 +151,7 @@ export const logout = async () => {
   }
 
   // 3. Clear auth state and shift status
-  await AsyncStorage.removeItem('auth_token');
+  await removeAuthToken();
   await AsyncStorage.removeItem('user');
   await AsyncStorage.removeItem('attendance_shift_status');
 
@@ -151,6 +208,7 @@ export const syncAttendances = async (userId: string) => {
         // 200 = already processed (dedup), 201 = newly created
         if (response.status === 200 || response.status === 201) {
           synced.push(evt.eventId);
+          resetSyncBackoff();
           if (evt.type === 'START') {
             await resetQuarantinedRecords();
           }
@@ -161,12 +219,18 @@ export const syncAttendances = async (userId: string) => {
           await handleUnauthorized(innerError);
           return; // Stop syncing, user must re-login
         }
+        if (status === 429) {
+          applySyncBackoff(innerError);
+          await incrementAttendanceRetries([evt.eventId]);
+          return; // Stop current batch to respect rate-limit
+        }
         if (status && [400, 403, 422].includes(status)) {
           console.error(`[ATTENDANCE SYNC ${status}] Quarantining event ${evt.eventId}`);
           await markAttendancesAsFailed([evt.eventId], 'HTTP_' + status);
           continue;
         }
-        // Transient failure: stop to preserve START-before-GPS ordering
+        // Transient/Network failure: backoff & stop to preserve START-before-GPS ordering
+        applySyncBackoff(innerError);
         console.error(`Failed to sync attendance event ${evt.eventId}:`, innerError?.message);
         await incrementAttendanceRetries([evt.eventId]);
         break;
@@ -227,6 +291,7 @@ export const syncLocations = async (userId: string) => {
         console.log(`[API] POST /api/v1/location/batch | status=${response.status} accepted=${response.data?.accepted ?? '?'}`);
 
         if (response.status === 200 || response.status === 201) {
+          resetSyncBackoff();
           const accepted = Array.isArray(response.data?.acceptedEventIds)
             ? response.data.acceptedEventIds.filter(Boolean)
             : chunk.map((loc: any) => loc.eventId);
@@ -238,6 +303,11 @@ export const syncLocations = async (userId: string) => {
         if (error?.response?.status === 401) {
           await handleUnauthorized(error);
           return;
+        }
+
+        if (error?.response?.status === 429) {
+          applySyncBackoff(error);
+          return; // Stop immediately to respect rate limit
         }
 
         if (error?.response && [400, 403, 422].includes(error.response.status)) {
@@ -252,6 +322,7 @@ export const syncLocations = async (userId: string) => {
           continue;
         }
 
+        applySyncBackoff(error);
         console.error(`[API] POST /api/v1/location/batch | NETWORK_ERROR: ${error.message}`);
         return;
       }
@@ -295,6 +366,7 @@ export const syncCheckins = async (userId: string) => {
         );
 
         if (response.status === 200 || response.status === 201) {
+          resetSyncBackoff();
           await markCheckinsAsSynced(checkinsWithoutPhoto.map(chk => chk.eventId));
         }
       } catch (error: any) {
@@ -303,6 +375,11 @@ export const syncCheckins = async (userId: string) => {
           return;
         }
         const status = error?.response?.status;
+        if (status === 429) {
+          applySyncBackoff(error);
+          await incrementCheckinRetries(checkinsWithoutPhoto.map(chk => chk.eventId));
+          return;
+        }
         if (status && [400, 403, 422].includes(status)) {
           const msg = error.response?.data?.error || error.response?.data?.message || 'unknown';
           if (status === 403 && String(msg).includes('shift')) {
@@ -312,6 +389,7 @@ export const syncCheckins = async (userId: string) => {
           }
           return;
         }
+        applySyncBackoff(error);
         console.error('Failed to sync checkins batch:', error);
         await incrementCheckinRetries(checkinsWithoutPhoto.map(chk => chk.eventId));
       }
@@ -352,12 +430,19 @@ export const syncCheckins = async (userId: string) => {
         );
 
         if (response.status === 200 || response.status === 201) {
+          resetSyncBackoff();
           await markCheckinsAsSynced([chk.eventId]);
         }
       } catch (error: any) {
         const status = error?.response?.status;
         if (status === 401) {
           await handleUnauthorized(error);
+          return;
+        }
+
+        if (status === 429) {
+          applySyncBackoff(error);
+          await incrementCheckinRetries([chk.eventId]);
           return;
         }
 
@@ -376,6 +461,7 @@ export const syncCheckins = async (userId: string) => {
         }
 
         // 5xx or Network Error -> keep synced = 0, increment retries
+        applySyncBackoff(error);
         console.error(`Failed to sync checkin ${chk.eventId}, will retry:`, error?.message);
         await incrementCheckinRetries([chk.eventId]);
       }
@@ -397,10 +483,15 @@ export const getIsSyncing = () => isSyncing;
  *   3. Attendance ENDs
  *   4. Locations (non-blocking, can arrive anytime)
  */
-export const syncAll = async (userId: string) => {
+export const syncAll = async (userId: string, force = false) => {
   if (isSyncing) {
     return;
   }
+  // Enforce backoff pause unless user explicitly forces sync
+  if (!force && Date.now() < nextAllowedSyncTime) {
+    return;
+  }
+
   isSyncing = true;
   console.log('[SYNC] started');
   try {
@@ -422,6 +513,7 @@ export const syncAll = async (userId: string) => {
     console.log('[SYNC] success');
   } catch (error: any) {
     console.log('[SYNC] failed reason=', error?.message || error);
+    applySyncBackoff(error);
   } finally {
     isSyncing = false;
   }

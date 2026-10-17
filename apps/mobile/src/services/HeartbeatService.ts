@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus } from 'react-native';
+import { getAuthToken } from './TokenStorage';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
@@ -9,7 +10,7 @@ let heartbeatTimer: NodeJS.Timeout | null = null;
 let isHeartbeatRunning = false;
 
 const getAuthHeaders = async (): Promise<{ headers: Record<string, string> } | null> => {
-  const token = await AsyncStorage.getItem('auth_token');
+  const token = await getAuthToken();
   if (!token) return null;
   return { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' } };
 };

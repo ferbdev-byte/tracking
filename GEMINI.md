@@ -74,6 +74,7 @@ Sử dụng các lệnh sau để kích hoạt quy trình tác chiến chuyên s
 - **/document**: Viết tài liệu kỹ thuật tự động.
 - **/enhance**: Nâng cấp giao diện & logic nhỏ.
 - **/explain**: Giải thích mã nguồn & đào tạo.
+- **/graphify**: Khởi tạo bản đồ tri thức codebase (Knowledge Graph) & phân tích kiến trúc.
 - **/log-error**: Ghi log lỗi vào hệ thống theo dõi.
 - **/mobile**: Phát triển ứng dụng di động Native.
 - **/monitor**: Cài đặt giám sát hệ thống & Pipeline.

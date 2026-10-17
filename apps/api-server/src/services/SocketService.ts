@@ -133,7 +133,9 @@ export class SocketService {
         return;
       }
 
-      const payload = jwt.verify(token, secret) as { userId: string; iat?: number };
+      const payload = jwt.verify(token, secret, {
+        algorithms: ['HS256']
+      }) as { userId: string; iat?: number };
       
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
@@ -195,16 +197,45 @@ export class SocketService {
         );
       });
 
+      // Per-socket rate limiter timestamp to prevent WebSocket flooding / event loop starvation
+      let lastLocationUpdateAt = 0;
+
       socket.on('client_location_update', async (data: any) => {
+        // 1. Rate Limiting: Max 4 updates per second per socket (250ms interval)
+        // Drops excess burst updates silently without disconnecting the socket
+        const now = Date.now();
+        if (now - lastLocationUpdateAt < 250) {
+          return;
+        }
+        lastLocationUpdateAt = now;
+
+        // 2. Strict Input Validation & Sanitization
+        if (!data || typeof data !== 'object') return;
+        const latitude = Number(data.latitude);
+        const longitude = Number(data.longitude);
+        const accuracy = Number(data.accuracy || 0);
+
+        if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return;
+        if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return;
+        if (!Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100000) return;
+
+        let deviceTime = new Date().toISOString();
+        if (typeof data.deviceTime === 'string') {
+          const parsed = new Date(data.deviceTime);
+          if (!isNaN(parsed.getTime())) {
+            deviceTime = parsed.toISOString();
+          }
+        }
+
         this.recordLocationActivity(authUser.id);
         this.emitToAuthorizedScope(
           'user_location_update',
           {
             userId: authUser.id,
-            latitude: data.latitude,
-            longitude: data.longitude,
-            accuracy: data.accuracy || 0,
-            deviceTime: data.deviceTime || new Date().toISOString(),
+            latitude,
+            longitude,
+            accuracy,
+            deviceTime,
             serverReceivedAt: new Date().toISOString(),
           },
           authUser.organizationId,
@@ -224,7 +255,7 @@ export class SocketService {
             for (const fence of geofences) {
               if (fence.polygon) {
                 const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
-                if (coords && isPointInPolygon(data.latitude, data.longitude, coords)) {
+                if (coords && isPointInPolygon(latitude, longitude, coords)) {
                   isInsideAny = true;
                   break;
                 }
@@ -237,8 +268,8 @@ export class SocketService {
                 {
                   userId: authUser.id,
                   userName: (user as any).fullName || 'Nhân viên',
-                  latitude: data.latitude,
-                  longitude: data.longitude,
+                  latitude,
+                  longitude,
                   timestamp: new Date().toISOString()
                 },
                 authUser.organizationId,
@@ -275,8 +306,25 @@ let socketServiceInstance: SocketService | null = null;
 
 export function initSocket(httpServer: any): { io: Server; socketService: SocketService } {
   if (!ioInstance) {
+    const corsOriginEnv = process.env.CORS_ORIGIN;
+    const allowedOrigins = corsOriginEnv
+      ? corsOriginEnv.split(',').map((s) => s.trim().toLowerCase())
+      : null;
+
     ioInstance = new Server(httpServer, {
-      cors: { origin: '*' },
+      cors: { 
+        origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+          // Allow requests with no origin (native mobile apps)
+          if (!origin) return callback(null, true);
+          // If CORS_ORIGIN not set, allow all
+          if (!allowedOrigins || allowedOrigins.includes('*')) return callback(null, true);
+          // Check whitelist
+          if (allowedOrigins.includes(origin.toLowerCase())) return callback(null, true);
+          return callback(new Error(`Origin ${origin} blocked by Socket CORS policy`));
+        },
+        methods: ['GET', 'POST']
+      },
+      maxHttpBufferSize: 1e6 // 1MB payload limit protection
     });
     socketServiceInstance = new SocketService(ioInstance);
     ioInstance.on('connection', (socket) => {

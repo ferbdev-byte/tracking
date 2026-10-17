@@ -9,6 +9,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { connectSocket, disconnectSocket } from '../services/SocketClient';
+import { getAuthToken, setAuthToken, removeAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 
@@ -46,13 +47,13 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       try {
         const remember = await AsyncStorage.getItem('remember_me');
         if (remember === 'false') {
-          await AsyncStorage.removeItem('auth_token');
+          await removeAuthToken();
           await AsyncStorage.removeItem('user');
           disconnectSocket();
           return;
         }
 
-        const token = await AsyncStorage.getItem('auth_token');
+        const token = await getAuthToken();
         const userData = await AsyncStorage.getItem('user');
         if (token && userData) {
           navigation.replace('MainTabs');
@@ -83,8 +84,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
       const tStorage = Date.now();
+      await setAuthToken(token);
       await Promise.all([
-        AsyncStorage.setItem('auth_token', token),
         AsyncStorage.setItem('user', JSON.stringify(user)),
         AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false')
       ]);

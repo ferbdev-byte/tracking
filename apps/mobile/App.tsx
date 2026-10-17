@@ -12,6 +12,8 @@ import { AppState, AppStateStatus, View, Text, Button, ActivityIndicator, Alert 
 import * as SplashScreen from 'expo-splash-screen';
 import { ensureMigrated } from './src/services/StorageMigration';
 import { cleanOldData } from './src/services/Database';
+import { getAuthToken, removeAuthToken } from './src/services/TokenStorage';
+import { checkDeviceSecurity } from './src/services/SecurityService';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -52,7 +54,7 @@ export default function App() {
         await AsyncStorage.removeItem('background_migration_error');
       }
 
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       if (token && API_URL) {
         await axios.get(`${API_URL}/api/v1/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -63,7 +65,7 @@ export default function App() {
     } catch (e: any) {
       if (e.response?.status === 401) {
         // Clear token directly here so it won't be used on next boot if we are offline
-        await AsyncStorage.removeItem('auth_token');
+        await removeAuthToken();
         setInitialRoute('Login');
       }
     } finally {
@@ -71,12 +73,24 @@ export default function App() {
       // guarantees we successfully passed the migration gate.
       setBootStatus('ready');
       SplashScreen.hideAsync().catch(() => {});
+
+      // Non-blocking device integrity advisory check after render (async, no await)
+      setTimeout(() => {
+        checkDeviceSecurity().then(result => {
+          if (result.isRootedOrJailbroken) {
+            Alert.alert(
+              'Cảnh báo bảo mật',
+              'Thiết bị của bạn có dấu hiệu đã bị can thiệp hệ thống (Root / Jailbreak). Để bảo vệ tài khoản và tính toàn vẹn của dữ liệu chấm công, vui lòng sử dụng thiết bị bảo mật nguyên bản.'
+            );
+          }
+        }).catch(err => console.warn('[App] Security check error:', err));
+      }, 500);
     }
   };
 
   const validateToken = async () => {
     try {
-      const token = await AsyncStorage.getItem('auth_token');
+      const token = await getAuthToken();
       if (token && API_URL) {
         await axios.get(`${API_URL}/api/v1/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -84,7 +98,7 @@ export default function App() {
       }
     } catch (e: any) {
       if (e.response?.status === 401) {
-        await AsyncStorage.removeItem('auth_token');
+        await removeAuthToken();
         if (navigationRef.current) {
           navigationRef.current.reset({
             index: 0,

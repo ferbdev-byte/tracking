@@ -13,6 +13,7 @@ import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@track
 import { isPointInPolygon } from '../../utils/geo';
 import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
+import { timesheetQuerySchema } from '../../utils/validation';
 
 const dashboardCache = new LRUCache<string, any>({
   max: 100,
@@ -398,11 +399,11 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
 export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
-    const { startDate, endDate, department, userId } = req.query;
-
-    if (!startDate || typeof startDate !== 'string' || !endDate || typeof endDate !== 'string') {
-      return res.status(400).json({ error: 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)' });
+    const parsed = timesheetQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)' });
     }
+    const { startDate, endDate, department, userId } = parsed.data;
 
     const { start: rangeStart } = getDayBoundsGMT7(startDate);
     const { end: rangeEnd } = getDayBoundsGMT7(endDate);
