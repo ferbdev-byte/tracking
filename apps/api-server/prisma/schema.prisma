@@ -30,6 +30,7 @@ model Organization {
   dailyReports  DailyReport[]
   weeklyAvailabilities WeeklyAvailability[]
   workShifts           WorkShift[]
+  exemptDaysOff        ExemptDayOff[]
   
   createdAt     DateTime     @default(now())
 }
@@ -137,6 +138,10 @@ model User {
   department    String?
   avatarUrl     String?
 
+  // Attendance settings
+  attendanceMode       String    @default("NORMAL") // 'NORMAL' | 'EXEMPT'
+  attendanceExemptNote String?
+
   // [NEW] RBAC & Organization (Nullable for Phase 1B-1 backfill, now required in 1B-3)
   organizationId String
   roleId         String?
@@ -165,6 +170,8 @@ model User {
   dailyReports   DailyReport[]
   weeklyAvailabilities WeeklyAvailability[]
   workShifts           WorkShift[]
+  exemptDaysOff        ExemptDayOff[]        @relation("UserExemptDays")
+  createdExemptDaysOff ExemptDayOff[]        @relation("CreatedExemptDays")
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -451,4 +458,24 @@ model WorkShift {
 
   @@index([organizationId, startTime, endTime])
   @@index([organizationId, userId, startTime])
+}
+
+// [NEW] Chế độ miễn chấm công - Ngày nghỉ linh hoạt theo tháng (Tối đa 2 ngày/tháng)
+model ExemptDayOff {
+  id             String       @id @default(uuid())
+  userId         String
+  organizationId String
+  date           String       // YYYY-MM-DD
+  note           String?
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+
+  user           User         @relation("UserExemptDays", fields: [userId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creator        User         @relation("CreatedExemptDays", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([organizationId, userId])
+  @@index([userId, date])
 }

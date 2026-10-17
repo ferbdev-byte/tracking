@@ -92,6 +92,12 @@ router.post('/leaves/:id/cancel', requirePermission('leave.create'), cancelLeave
 router.post('/reports', requirePermission('report.create'), createDailyReport);
 router.get('/reports', requirePermission('report.view'), getDailyReports);
 
+// Exempt Days Off (User self-manage for attendanceMode === 'EXEMPT')
+import { getMyExemptDays, createMyExemptDay, deleteMyExemptDay } from '../controllers/exemptDays';
+router.get('/exempt-days/my', getMyExemptDays);
+router.post('/exempt-days/my', createMyExemptDay);
+router.delete('/exempt-days/my/:date', deleteMyExemptDay);
+
 router.use('/admin', adminRouter);
 
 export default router;

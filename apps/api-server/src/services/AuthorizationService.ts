@@ -4,6 +4,7 @@ import { permissionCache } from '../utils/authCache';
 
 export interface AuthUser {
   id: string;
+  username?: string;
   organizationId: string;
   roleId: string;
   role: string;
@@ -32,7 +33,8 @@ export class AuthorizationService {
     'LeaveRequest': 'userId',
     'DailyReport': 'userId',
     'WeeklyAvailability': 'userId',
-    'WorkShift': 'userId'
+    'WorkShift': 'userId',
+    'ExemptDayOff': 'userId'
   };
 
   async hasPermission(user: AuthUser, permissionAction: string): Promise<boolean> {
