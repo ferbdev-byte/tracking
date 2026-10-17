@@ -269,3 +269,58 @@ export class SocketService {
     this.io.in(userRoom).disconnectSockets(true);
   }
 }
+
+let ioInstance: Server | null = null;
+let socketServiceInstance: SocketService | null = null;
+
+export function initSocket(httpServer: any): { io: Server; socketService: SocketService } {
+  if (!ioInstance) {
+    ioInstance = new Server(httpServer, {
+      cors: { origin: '*' },
+    });
+    socketServiceInstance = new SocketService(ioInstance);
+    ioInstance.on('connection', (socket) => {
+      socketServiceInstance?.handleConnection(socket);
+    });
+  }
+  return { io: ioInstance, socketService: socketServiceInstance! };
+}
+
+export function getIO(): Server {
+  if (!ioInstance) {
+    throw new Error('Socket.io has not been initialized. Call initSocket(httpServer) first.');
+  }
+  return ioInstance;
+}
+
+export const getIo = getIO;
+
+export const io = new Proxy({} as Server, {
+  get(_target, prop) {
+    const instance = getIO() as any;
+    const value = instance[prop];
+    if (typeof value === 'function') {
+      return value.bind(instance);
+    }
+    return value;
+  }
+});
+
+export function getSocketService(): SocketService {
+  if (!socketServiceInstance) {
+    throw new Error('SocketService has not been initialized. Call initSocket(httpServer) first.');
+  }
+  return socketServiceInstance;
+}
+
+export const socketService = new Proxy({} as SocketService, {
+  get(_target, prop) {
+    const instance = getSocketService() as any;
+    const value = instance[prop];
+    if (typeof value === 'function') {
+      return value.bind(instance);
+    }
+    return value;
+  }
+});
+

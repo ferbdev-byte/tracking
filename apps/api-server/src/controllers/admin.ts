@@ -1,8 +1,14 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../utils/timezone';
-import { calculateDayWorkMetrics } from '../utils/workMetrics';
-import { io } from '../index';
+import { 
+  calculateDayWorkMetrics, 
+  isExemptScheduledDayOff, 
+  calcExemptOvertime, 
+  getVNUTCDayOfWeek,
+  getExemptStandardWorkDays 
+} from '../utils/workMetrics';
+import { io, getIO } from '../services/SocketService';
 import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@tracking/shared-types';
 import * as bcrypt from 'bcryptjs';
 import { AuthorizedRequest, invalidateAuthUserCache } from '../middleware/authorization';
@@ -344,6 +350,8 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             teamId: true,
             avatarUrl: true,
             role: true,
+            attendanceMode: true,
+            attendanceExemptNote: true,
             rbacRole: { select: { id: true, name: true } },
             orgDepartment: { select: { id: true, name: true } },
             team: { select: { id: true, name: true } }
@@ -501,6 +509,8 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         role: emp.role,
         roleName: emp.rbacRole?.name || emp.role,
         avatarUrl: emp.avatarUrl,
+        attendanceMode: emp.attendanceMode,
+        attendanceExemptNote: emp.attendanceExemptNote,
         status: statusResult.status,
         statusReason: statusResult.reason,
         trackingStatus: detailedTracking.trackingStatus,
@@ -971,7 +981,9 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
         department: true,
         departmentId: true,
         teamId: true,
-        avatarUrl: true
+        avatarUrl: true,
+        attendanceMode: true,
+        attendanceExemptNote: true
       },
       orderBy: { createdAt: 'desc' }
     });
@@ -985,9 +997,20 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
 export const createAccount = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
-    const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId } = req.body;
+    const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId, attendanceMode, attendanceExemptNote } = req.body;
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    if (attendanceMode !== undefined && attendanceMode !== 'NORMAL' && attendanceMode !== 'EXEMPT') {
+      return res.status(400).json({ error: 'attendanceMode chỉ nhận giá trị NORMAL hoặc EXEMPT' });
+    }
+
+    if (attendanceMode === 'EXEMPT' || attendanceExemptNote) {
+      const canManageExempt = await authService.hasPermission(authUser, 'attendance.exempt.manage');
+      if (!canManageExempt) {
+        return res.status(403).json({ error: 'Forbidden: Cần quyền attendance.exempt.manage để đặt chế độ miễn chấm công' });
+      }
     }
 
     const existing = await prisma.user.findUnique({ where: { username } });
@@ -1041,9 +1064,11 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         department,
         departmentId: departmentId || null,
         teamId: teamId || null,
+        attendanceMode: attendanceMode || 'NORMAL',
+        attendanceExemptNote: attendanceExemptNote || null,
         createdById: authUser.id
       },
-      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, createdById: true }
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, createdById: true }
     });
 
     logAuditEvent({
@@ -1266,7 +1291,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
     const { id } = req.params;
-    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId } = req.body;
+    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId, attendanceMode, attendanceExemptNote } = req.body;
 
     const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
     if (!canManage) {
@@ -1276,6 +1301,24 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id, organizationId: authUser.organizationId } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    // 8. Chặn tự sửa chế độ chấm công
+    if (id === authUser.id && (attendanceMode !== undefined || attendanceExemptNote !== undefined)) {
+      return res.status(403).json({ error: 'Không được phép tự thay đổi chế độ chấm công của chính mình' });
+    }
+
+    // 7. Validate attendanceMode
+    if (attendanceMode !== undefined && attendanceMode !== 'NORMAL' && attendanceMode !== 'EXEMPT') {
+      return res.status(400).json({ error: 'attendanceMode chỉ nhận giá trị NORMAL hoặc EXEMPT' });
+    }
+
+    // 9. Permission riêng attendance.exempt.manage
+    if (attendanceMode !== undefined || attendanceExemptNote !== undefined) {
+      const canManageExempt = await authService.hasPermission(authUser, 'attendance.exempt.manage');
+      if (!canManageExempt) {
+        return res.status(403).json({ error: 'Forbidden: Cần quyền attendance.exempt.manage để thay đổi chế độ chấm công' });
+      }
     }
 
     if (departmentId) {
@@ -1316,11 +1359,34 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
         ...(teamId !== undefined && { teamId: teamId || null }),
         ...(role !== undefined && { role }),
-        ...(roleId !== undefined && { roleId: roleId || null })
+        ...(roleId !== undefined && { roleId: roleId || null }),
+        ...(attendanceMode !== undefined && { attendanceMode }),
+        ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null })
       },
-      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true }
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true }
     });
     invalidateAuthUserCache(id);
+
+    const modeChanged = attendanceMode !== undefined && attendanceMode !== existing.attendanceMode;
+    const noteChanged = attendanceExemptNote !== undefined && attendanceExemptNote !== existing.attendanceExemptNote;
+    if (modeChanged || noteChanged) {
+      logAuditEvent({
+        req,
+        action: 'USER_ATTENDANCE_MODE_CHANGE',
+        resourceType: 'User',
+        resourceId: id,
+        metadata: {
+          actor: { id: authUser.id, username: authUser.username || '' },
+          ip: req.ip,
+          targetUserId: id,
+          targetUsername: existing.username,
+          changes: {
+            attendanceMode: modeChanged ? { old: existing.attendanceMode, new: attendanceMode } : undefined,
+            attendanceExemptNote: noteChanged ? { old: existing.attendanceExemptNote, new: attendanceExemptNote } : undefined
+          }
+        }
+      });
+    }
 
     if (roleId !== undefined && roleId !== existing.roleId) {
       logAuditEvent({
@@ -1437,6 +1503,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         department: true,
         position: true,
         isActive: true,
+        createdAt: true,
+        attendanceMode: true,
+        attendanceExemptNote: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
@@ -1538,6 +1607,27 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       curDate.setDate(curDate.getDate() + 1);
     }
 
+    // Query Exempt Days Off for EXEMPT employees in the date range
+    const exemptDaysOff = await prisma.exemptDayOff.findMany({
+      where: {
+        organizationId: authUser.organizationId,
+        userId: { in: userIds },
+        date: { gte: dateList[0], lte: dateList[dateList.length - 1] }
+      },
+      select: {
+        userId: true,
+        date: true,
+        note: true
+      }
+    });
+
+    const exemptDaysByUserId = new Map<string, string[]>();
+    for (const ed of exemptDaysOff) {
+      const list = exemptDaysByUserId.get(ed.userId) || [];
+      list.push(ed.date);
+      exemptDaysByUserId.set(ed.userId, list);
+    }
+
     // Helper: Map lat/lng to Geofence Name
     const getGeofenceName = (lat?: number | null, lng?: number | null): string => {
       if (lat == null || lng == null) return '-';
@@ -1613,6 +1703,8 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       employeeCode: string;
       fullName: string;
       department: string;
+      attendanceMode: string;
+      attendanceExemptNote: string | null;
       totalWorkDays: number;
       lateCount: number;
       totalWorkHours: number;
@@ -1628,6 +1720,8 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         employeeCode: u.employeeCode || u.username,
         fullName: u.fullName || u.username,
         department: u.department || 'Chưa phân bổ',
+        attendanceMode: u.attendanceMode || 'NORMAL',
+        attendanceExemptNote: u.attendanceExemptNote || null,
         totalWorkDays: 0,
         lateCount: 0,
         totalWorkHours: 0,
@@ -1658,8 +1752,140 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
           return curDayTime >= lStart && curDayTime <= lEnd;
         });
 
-        // Day of week in VN (0 = Sunday)
-        const dayOfWeek = new Date(`${dStr}T12:00:00+07:00`).getDay();
+        // Special handling for EXEMPT attendance mode (Flexible schedule, Founder approved)
+        const isExempt = u.attendanceMode === 'EXEMPT';
+        if (isExempt) {
+          // Bỏ qua ngày trước ngày vào làm hoặc tài khoản không hoạt động
+          if (!u.isActive) continue;
+          const userCreatedDateStr = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(new Date(u.createdAt));
+          if (dStr < userCreatedDateStr) continue;
+
+          const firstAtt = dayAtts[0];
+          const lastAtt = dayAtts[dayAtts.length - 1];
+          const shiftStart = firstAtt?.startTime || dayChks[0]?.deviceTime || null;
+          let shiftEnd: Date | null = null;
+          if (lastAtt && lastAtt.endTime) {
+            shiftEnd = lastAtt.endTime;
+          } else if (dayChks.length > 1) {
+            shiftEnd = dayChks[dayChks.length - 1].deviceTime;
+          }
+
+          // Dùng hàm dùng chung calcExemptOvertime
+          const actualOvertimeHours = calcExemptOvertime(shiftStart, shiftEnd);
+
+          const chkLoc = dayChks[0] || (firstAtt ? { latitude: firstAtt.startLatitude, longitude: firstAtt.startLongitude } : null);
+          const locationName = getGeofenceName(chkLoc?.latitude, chkLoc?.longitude);
+
+          const monthStr = dStr.substring(0, 7);
+          const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+
+          // Bỏ fallback giờ giả 08:00/17:30 - chỉ dùng dữ liệu thật hoặc '-'
+          const checkinTime = formatTimeVN(shiftStart) || '-';
+          const checkoutTime = formatTimeVN(shiftEnd) || '-';
+
+          if (dayOffCheck.isDayOff) {
+            if (actualOvertimeHours > 0) {
+              userSum.totalOvertimeHours = Math.round((userSum.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+            }
+            let dayOffNote = 'Nghỉ định kỳ (Khai báo linh hoạt)';
+            if (actualOvertimeHours > 0) {
+              dayOffNote = 'Nghỉ định kỳ (Có tăng ca thực tế)';
+            } else if (dayOffCheck.isDefaultFallback) {
+              dayOffNote = 'Nghỉ định kỳ (chưa khai báo, dùng mặc định)';
+            }
+
+            if (dStr <= todayStr || actualOvertimeHours > 0 || shiftStart) {
+              details.push({
+                date: dStr,
+                userId: u.id,
+                employeeCode: u.employeeCode || u.username,
+                fullName: u.fullName || u.username,
+                department: u.department || 'Chưa phân bổ',
+                checkinTime,
+                checkoutTime,
+                isLate: false,
+                workHours: 0,
+                overtimeHours: actualOvertimeHours,
+                locationName: locationName !== '-' ? locationName : '-',
+                leaveType: null,
+                isForgotEndShift: false,
+                statusNote: dayOffNote,
+                attendanceMode: 'EXEMPT'
+              });
+            }
+            continue;
+          }
+
+          // Working days for EXEMPT: chỉ tính ngày trong quá khứ và hiện tại (không điền công ngày tương lai)
+          if (dStr <= todayStr) {
+            const loc = locationName !== '-' ? locationName : 'Linh hoạt / Remote';
+
+            if (hasLeave) {
+              // Nghỉ phép: không cộng chồng totalWorkDays/workHours, chỉ cộng approvedLeaveDays
+              userSum.approvedLeaveDays += 1;
+              if (actualOvertimeHours > 0) {
+                userSum.totalOvertimeHours = Math.round((userSum.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+              }
+
+              details.push({
+                date: dStr,
+                userId: u.id,
+                employeeCode: u.employeeCode || u.username,
+                fullName: u.fullName || u.username,
+                department: u.department || 'Chưa phân bổ',
+                checkinTime,
+                checkoutTime,
+                isLate: false,
+                workHours: 0,
+                overtimeHours: actualOvertimeHours,
+                locationName: loc,
+                leaveType: 'P',
+                isForgotEndShift: false,
+                statusNote: actualOvertimeHours > 0 ? 'Nghỉ phép (P) - Có tăng ca' : 'Nghỉ phép (P)',
+                attendanceMode: 'EXEMPT'
+              });
+            } else {
+              userSum.totalWorkDays += 1;
+              userSum.totalWorkHours = Math.round((userSum.totalWorkHours + 8.0) * 100) / 100;
+              if (actualOvertimeHours > 0) {
+                userSum.totalOvertimeHours = Math.round((userSum.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+              }
+
+              let note = u.attendanceExemptNote ? `Miễn chấm công (${u.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)';
+              if (actualOvertimeHours > 0) {
+                note += ' - Tăng ca';
+              }
+
+              details.push({
+                date: dStr,
+                userId: u.id,
+                employeeCode: u.employeeCode || u.username,
+                fullName: u.fullName || u.username,
+                department: u.department || 'Chưa phân bổ',
+                checkinTime,
+                checkoutTime,
+                isLate: false,
+                workHours: 8.0,
+                overtimeHours: actualOvertimeHours,
+                locationName: loc,
+                leaveType: null,
+                isForgotEndShift: false,
+                statusNote: note,
+                attendanceMode: 'EXEMPT'
+              });
+            }
+          }
+          continue;
+        }
+
+        // Day of week in VN using getVNUTCDayOfWeek (0 = Sunday), server timezone-agnostic
+        const dayOfWeek = getVNUTCDayOfWeek(dStr);
         const isWeekend = dayOfWeek === 0;
 
         if (dayAtts.length === 0 && dayChks.length === 0) {
@@ -1898,8 +2124,8 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
       userWhere.AND.push({ teamId: team });
     }
 
-    // Exactly 3 queries in parallel via Promise.all
-    const [users, attendances, leaves] = await Promise.all([
+    // Parallel queries via Promise.all
+    const [users, attendances, leaves, exemptDaysOff] = await Promise.all([
       prisma.user.findMany({
         where: userWhere,
         select: {
@@ -1911,7 +2137,11 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           teamId: true,
           department: true,
           team: { select: { id: true, name: true } },
-          orgDepartment: { select: { id: true, name: true } }
+          orgDepartment: { select: { id: true, name: true } },
+          attendanceMode: true,
+          attendanceExemptNote: true,
+          createdAt: true,
+          isActive: true
         },
         orderBy: [{ department: 'asc' }, { fullName: 'asc' }]
       }),
@@ -1950,8 +2180,27 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           endDate: true,
           type: true
         }
+      }),
+
+      prisma.exemptDayOff.findMany({
+        where: {
+          organizationId: authUser.organizationId,
+          date: { gte: from as string, lte: to as string }
+        },
+        select: {
+          userId: true,
+          date: true,
+          note: true
+        }
       })
     ]);
+
+    const exemptDaysByUserId = new Map<string, string[]>();
+    for (const ed of exemptDaysOff) {
+      const list = exemptDaysByUserId.get(ed.userId) || [];
+      list.push(ed.date);
+      exemptDaysByUserId.set(ed.userId, list);
+    }
 
     // Build list of dates
     const dateList: string[] = [];
@@ -2047,7 +2296,70 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           return curDayTime >= lStart && curDayTime <= lEnd;
         });
 
-        const dayOfWeek = new Date(`${dStr}T12:00:00+07:00`).getDay();
+        // Special handling for EXEMPT attendance mode in analytics
+        const isExempt = u.attendanceMode === 'EXEMPT';
+        if (isExempt) {
+          // Bỏ qua ngày trước ngày vào làm hoặc tài khoản không hoạt động
+          if (!u.isActive) continue;
+          const userCreatedDateStr = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Ho_Chi_Minh',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+          }).format(new Date(u.createdAt));
+          if (dStr < userCreatedDateStr) continue;
+
+          const firstAtt = dayAtts[0];
+          const lastAtt = dayAtts[dayAtts.length - 1];
+          const shiftStart = firstAtt ? firstAtt.startTime : null;
+          const shiftEnd = (lastAtt && lastAtt.endTime) ? lastAtt.endTime : null;
+
+          // Dùng hàm dùng chung calcExemptOvertime
+          const actualOvertimeHours = calcExemptOvertime(shiftStart, shiftEnd);
+
+          const monthStr = dStr.substring(0, 7);
+          const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+
+          if (dayOffCheck.isDayOff) {
+            if (actualOvertimeHours > 0) {
+              stats.totalOvertimeHours = Math.round((stats.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+              const trend = dailyTrendMap.get(dStr);
+              if (trend) trend.overtimeHours = Math.round((trend.overtimeHours + actualOvertimeHours) * 100) / 100;
+            }
+            continue;
+          }
+
+          if (dStr <= todayStr) {
+            if (hasLeave) {
+              // Nghỉ phép: không cộng chồng totalWorkDays/workHours, chỉ cộng approvedLeaveDays
+              stats.approvedLeaveDays += 1;
+              if (actualOvertimeHours > 0) {
+                stats.totalOvertimeHours = Math.round((stats.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+                const trend = dailyTrendMap.get(dStr);
+                if (trend) {
+                  trend.overtimeHours = Math.round((trend.overtimeHours + actualOvertimeHours) * 100) / 100;
+                }
+              }
+            } else {
+              stats.totalWorkDays += 1;
+              stats.totalWorkHours = Math.round((stats.totalWorkHours + 8.0) * 100) / 100;
+              if (actualOvertimeHours > 0) {
+                stats.totalOvertimeHours = Math.round((stats.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
+              }
+              const trend = dailyTrendMap.get(dStr);
+              if (trend) {
+                trend.workHours = Math.round((trend.workHours + 8.0) * 100) / 100;
+                if (actualOvertimeHours > 0) {
+                  trend.overtimeHours = Math.round((trend.overtimeHours + actualOvertimeHours) * 100) / 100;
+                }
+              }
+            }
+          }
+          continue;
+        }
+
+        const dayOfWeek = getVNUTCDayOfWeek(dStr);
         const isSunday = dayOfWeek === 0;
         const isPastDay = dStr < todayStr;
 

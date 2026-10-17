@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { prisma } from '../db';
-import { socketService } from '../index';
+import { socketService } from '../services/SocketService';
 import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
