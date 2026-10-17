@@ -2,9 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
-import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { Search, X, Users, MapPin, Filter, RefreshCw } from 'lucide-react';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
+import { useGSAP, animateStagger } from '../lib/motion';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
 
@@ -459,9 +460,19 @@ export default function DashboardPage() {
     }
   }, [selectedEmployeeId]);
 
+  const dashboardGridRef = useRef<HTMLDivElement>(null);
+  const hasAnimatedDashboardRef = useRef<boolean>(false);
+
+  useGSAP(() => {
+    if (!hasAnimatedDashboardRef.current && dashboardGridRef.current) {
+      hasAnimatedDashboardRef.current = true;
+      animateStagger('.dashboard-panel', { duration: 0.35 }, 0.05);
+    }
+  }, { scope: dashboardGridRef });
+
   return (
     <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
-      <div className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
+      <div ref={dashboardGridRef} className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
         {/* AI Assistant Smart Alerts (Top Left) */}
         <AlertAssistant
@@ -474,7 +485,7 @@ export default function DashboardPage() {
         />
 
         {/* KPIs (Top Center & Right) */}
-        <div className="order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 animate-fp-fade-up">
+        <div className="dashboard-panel order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2">
            <div className="flex-1 min-w-0">
              <KpiStrip
                countCheckedIn={countCheckedIn}
@@ -496,7 +507,7 @@ export default function DashboardPage() {
         </div>
         
         {/* Employee List / Location Groups (Left Sidebar) */}
-        <div className="order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[480px] lg:h-auto" style={{ animationDelay: '0.2s' }}>
+        <div className="dashboard-panel order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[480px] lg:h-auto">
           <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
              {/* Tab Switcher: Danh sách vs Theo điểm */}
              <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
@@ -612,7 +623,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Map (Center) */}
-        <div className="order-1 lg:order-none lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up h-[50vh] sm:h-[400px] lg:h-auto shrink-0" style={{ animationDelay: '0.3s' }}>
+        <div className="order-1 lg:order-none lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[50vh] sm:h-[400px] lg:h-auto shrink-0">
           <MapComponent
             markers={markers}
             checkins={checkins}
@@ -623,7 +634,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Activity Feed (Right Top) */}
-        <div className="order-5 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative animate-fp-fade-up flex flex-col h-[400px] lg:h-auto" style={{ animationDelay: '0.4s' }}>
+        <div className="dashboard-panel order-5 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[400px] lg:h-auto">
           <div className="flex-1 min-h-0 relative feed-container-bento">
             <ActivityFeed
               isOpen={isActivityFeedOpen}
@@ -639,7 +650,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Analytics Section (Lucian 095 Bar Chart, 099 Activity Rings, 163 Bullet Gauge) */}
-        <div className="order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative animate-fp-fade-up shadow-[var(--fp-shadow-md)] rounded-2xl" style={{ animationDelay: '0.5s' }}>
+        <div className="dashboard-panel order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative shadow-[var(--fp-shadow-md)] rounded-2xl">
           <DashboardAnalyticsSection
             checkins={checkins}
             employees={employees}

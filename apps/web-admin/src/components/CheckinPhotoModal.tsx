@@ -1,7 +1,10 @@
-import React, { useState, useEffect } from 'react';
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { authFetch } from '../lib/auth';
 import Image from 'next/image';
+import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '../lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -16,6 +19,7 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
   const [error, setError] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
+  const modalContainerRef = useRef<HTMLDivElement>(null);
 
   const fetchPhotoUrl = async () => {
     if (!checkinId) return;
@@ -61,11 +65,30 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
     }
   }, [open, checkinId]);
 
+  useGSAP(() => {
+    if (open && modalContainerRef.current) {
+      const card = modalContainerRef.current.querySelector('.modal-card');
+      if (card) animateModalEnter(card);
+      if (isReducedMotion()) {
+        gsap.set(modalContainerRef.current, { autoAlpha: 1, clearProps: 'opacity,visibility' });
+      } else {
+        gsap.fromTo(
+          modalContainerRef.current,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: 'power2.out', overwrite: 'auto', clearProps: 'opacity,visibility' }
+        );
+      }
+    }
+  }, { scope: modalContainerRef, dependencies: [open] });
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-[3000] p-4">
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200/60 flex flex-col max-h-[90vh]">
+    <div 
+      ref={modalContainerRef}
+      className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-[3000] p-4"
+    >
+      <div className="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200/60 flex flex-col max-h-[90vh]">
         
         {/* Header */}
         <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">

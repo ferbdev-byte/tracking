@@ -1,5 +1,8 @@
-import { memo } from 'react';
+'use client';
+
+import { memo, useRef } from 'react';
 import { LucianRollingNumber } from '../ui/LucianRollingNumber';
+import { useGSAP, animateStagger } from '@/lib/motion';
 
 export const KpiStrip = memo(function KpiStrip({
   countCheckedIn,
@@ -18,19 +21,28 @@ export const KpiStrip = memo(function KpiStrip({
   onFilterChange: (filter: string) => void;
   loading?: boolean;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const hasAnimatedRef = useRef<boolean>(false);
+
+  useGSAP(() => {
+    if (!hasAnimatedRef.current && containerRef.current) {
+      hasAnimatedRef.current = true;
+      animateStagger('.kpi-card', { duration: 0.32 }, 0.04);
+    }
+  }, { scope: containerRef });
+
   return (
-    <div className="grid grid-cols-4 border-b border-[var(--fp-border)] shrink-0 w-full">
+    <div ref={containerRef} className="grid grid-cols-4 border-b border-[var(--fp-border)] shrink-0 w-full">
       {/* Ca */}
       <button 
         type="button"
         aria-pressed={currentFilter === 'CHECKED_IN'}
         title="Lọc nhân viên vào ca"
-        className={`kpi-card text-left animate-fp-fade-up transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-[var(--fp-accent)] cursor-pointer ${
+        className={`kpi-card text-left transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-[var(--fp-accent)] cursor-pointer ${
           currentFilter === 'CHECKED_IN'
             ? 'bg-[var(--fp-bg-hover)] ring-2 ring-inset ring-[var(--fp-accent)] shadow-sm'
             : 'hover:bg-[var(--fp-bg-hover)]/40'
         }`} 
-        style={{ animationDelay: '0.1s' }}
         onClick={() => onFilterChange(currentFilter === 'CHECKED_IN' ? 'ALL' : 'CHECKED_IN')}
       >
         <span className="kpi-label">Vào ca</span>
@@ -53,12 +65,11 @@ export const KpiStrip = memo(function KpiStrip({
         type="button"
         aria-pressed={currentFilter === 'LIVE'}
         title="Lọc nhân viên trực tuyến"
-        className={`kpi-card text-left animate-fp-fade-up transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-emerald-500 cursor-pointer ${
+        className={`kpi-card text-left transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-emerald-500 cursor-pointer ${
           currentFilter === 'LIVE'
             ? 'bg-[var(--fp-live)]/15 ring-2 ring-inset ring-[var(--fp-live)] shadow-sm'
             : 'hover:bg-[var(--fp-live)]/5'
         }`} 
-        style={{ animationDelay: '0.15s' }}
         onClick={() => onFilterChange(currentFilter === 'LIVE' ? 'ALL' : 'LIVE')}
       >
         <span className="kpi-label text-[var(--fp-live)]">Trực tuyến</span>
@@ -81,12 +92,11 @@ export const KpiStrip = memo(function KpiStrip({
         type="button"
         aria-pressed={currentFilter === 'STALE'}
         title="Lọc nhân viên trễ tín hiệu"
-        className={`kpi-card text-left animate-fp-fade-up transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-amber-500 cursor-pointer ${
+        className={`kpi-card text-left transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-amber-500 cursor-pointer ${
           currentFilter === 'STALE'
             ? 'bg-[var(--fp-stale)]/15 ring-2 ring-inset ring-[var(--fp-stale)] shadow-sm'
             : 'hover:bg-[var(--fp-stale)]/5'
         }`} 
-        style={{ animationDelay: '0.2s' }}
         onClick={() => onFilterChange(currentFilter === 'STALE' ? 'ALL' : 'STALE')}
       >
         <span className="kpi-label text-[var(--fp-stale)]">Trễ tín hiệu</span>
@@ -109,12 +119,11 @@ export const KpiStrip = memo(function KpiStrip({
         type="button"
         aria-pressed={currentFilter === 'OFFLINE'}
         title="Lọc nhân viên ngoại tuyến"
-        className={`kpi-card text-left animate-fp-fade-up transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-slate-500 cursor-pointer ${
+        className={`kpi-card text-left transition-all relative outline-none focus-visible:ring-1 focus-visible:ring-slate-500 cursor-pointer ${
           currentFilter === 'OFFLINE'
             ? 'bg-[var(--fp-offline)]/15 ring-2 ring-inset ring-[var(--fp-offline)] shadow-sm'
             : 'hover:bg-[var(--fp-offline)]/5'
         }`} 
-        style={{ animationDelay: '0.25s' }}
         onClick={() => onFilterChange(currentFilter === 'OFFLINE' ? 'ALL' : 'OFFLINE')}
       >
         <span className="kpi-label text-[var(--fp-offline)]">Ngoại tuyến</span>

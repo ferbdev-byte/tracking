@@ -4,6 +4,7 @@ import { Search, User, Activity, Settings, HelpCircle, LogOut, Home } from 'luci
 import { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { getUserInfo } from '@/lib/auth';
+import { useGSAP, animateDropdownEnter } from '@/lib/motion';
 import SettingsModal from './SettingsModal';
 import SupportModal from './SupportModal';
 import NotificationCenter from './NotificationCenter';
@@ -31,6 +32,13 @@ export default function Header() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useGSAP(() => {
+    if (isProfileOpen && profileRef.current) {
+      const dropdown = profileRef.current.querySelector('.profile-dropdown');
+      if (dropdown) animateDropdownEnter(dropdown);
+    }
+  }, { scope: profileRef, dependencies: [isProfileOpen] });
 
   return (
     <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 sm:px-6 h-16 shrink-0 flex items-center justify-between">
@@ -130,7 +138,7 @@ export default function Header() {
           </button>
 
           {isProfileOpen && (
-            <div className="absolute top-full right-0 mt-3 w-56 bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000]">
+            <div className="profile-dropdown absolute top-full right-0 mt-3 w-56 bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden z-[5000]">
               <div className="p-2 space-y-1">
                 <button 
                   onClick={() => { setIsProfileOpen(false); setShowSettings(true); }}

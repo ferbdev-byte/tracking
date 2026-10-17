@@ -1,5 +1,8 @@
+'use client';
+
 import React from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '../lib/motion';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -25,6 +28,7 @@ export default function ConfirmModal({
   requireMatch
 }: ConfirmModalProps) {
   const [matchInput, setMatchInput] = React.useState('');
+  const modalContainerRef = React.useRef<HTMLDivElement>(null);
 
   // Reset input when modal opens/closes
   React.useEffect(() => {
@@ -33,14 +37,33 @@ export default function ConfirmModal({
     }
   }, [open]);
 
+  useGSAP(() => {
+    if (open && modalContainerRef.current) {
+      const card = modalContainerRef.current.querySelector('.modal-card');
+      if (card) animateModalEnter(card);
+      if (isReducedMotion()) {
+        gsap.set(modalContainerRef.current, { autoAlpha: 1, clearProps: 'opacity,visibility' });
+      } else {
+        gsap.fromTo(
+          modalContainerRef.current,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: 'power2.out', overwrite: 'auto', clearProps: 'opacity,visibility' }
+        );
+      }
+    }
+  }, { scope: modalContainerRef, dependencies: [open] });
+
   if (!open) return null;
 
   const canConfirm = !requireMatch || matchInput === requireMatch;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity">
+    <div 
+      ref={modalContainerRef}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+    >
       <div 
-        className="w-full max-w-md bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200"
+        className="modal-card w-full max-w-md bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-2xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

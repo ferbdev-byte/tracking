@@ -23,6 +23,7 @@ import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
+import { useGSAP, animateStagger } from '@/lib/motion';
 import '../ui/lucian-040.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -164,6 +165,16 @@ export function LucianSideRail() {
     router.push('/login');
   };
 
+  const navListRef = React.useRef<HTMLElement>(null);
+  const hasAnimatedNavRef = React.useRef<boolean>(false);
+
+  useGSAP(() => {
+    if (!hasAnimatedNavRef.current && visibleNavItems.length > 0 && navListRef.current) {
+      hasAnimatedNavRef.current = true;
+      animateStagger('.u040-nav-item', { duration: 0.35 }, 0.03);
+    }
+  }, { scope: navListRef, dependencies: [visibleNavItems.length > 0] });
+
   return (
     <aside
       className={`hidden md:flex u040-rail-container ${isWide ? 'expanded' : 'collapsed'}`}
@@ -180,7 +191,7 @@ export function LucianSideRail() {
       </div>
 
       {/* Navigation List */}
-      <nav className="u040-nav-list" role="navigation">
+      <nav className="u040-nav-list" ref={navListRef} role="navigation">
         {visibleNavItems.map((item) => {
           const IconComponent = item.icon;
           const isActive = pathname === item.href;

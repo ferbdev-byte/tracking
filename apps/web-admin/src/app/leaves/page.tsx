@@ -7,6 +7,7 @@ import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
+import { useGSAP, animateStagger } from '../../lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -315,6 +316,18 @@ export default function LeavesPage() {
     }
   };
 
+  const tableBodyRef = useRef<HTMLTableSectionElement>(null);
+  const hasAnimatedLeavesRef = useRef<boolean>(false);
+
+  useGSAP(() => {
+    if (!hasAnimatedLeavesRef.current && !loading && leaves.length > 0 && tableBodyRef.current) {
+      hasAnimatedLeavesRef.current = true;
+      if (leaves.length < 30) {
+        animateStagger('.leave-table-row', { duration: 0.25 }, 0.02);
+      }
+    }
+  }, { scope: tableBodyRef, dependencies: [loading, leaves.length > 0] });
+
   return (
     <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
@@ -478,9 +491,9 @@ export default function LeavesPage() {
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--fp-border)]">
+                <tbody ref={tableBodyRef} className="divide-y divide-[var(--fp-border)]">
                   {filteredLeaves.map((leave) => (
-                    <tr key={leave.id} className="hover:bg-[var(--fp-bg-hover)] transition-colors">
+                    <tr key={leave.id} className="leave-table-row hover:bg-[var(--fp-bg-hover)] transition-colors">
                       <td className="p-4 w-12 text-center">
                         {leave.status === 'PENDING' ? (
                           <input
