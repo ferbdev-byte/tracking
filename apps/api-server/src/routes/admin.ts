@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin';
+import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin/accounts.controller';
 import { cleanOldData } from '../controllers/admin/maintenance.controller';
 import { getDashboard, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary } from '../controllers/admin/timesheet-reports.controller';
 import { getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated } from '../controllers/admin/tracking-history.controller';

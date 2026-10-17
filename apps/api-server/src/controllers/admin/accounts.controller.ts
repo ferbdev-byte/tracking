@@ -1,0 +1,483 @@
+import { Response } from 'express';
+import { prisma } from '../../db';
+import { io, getIO } from '../../services/SocketService';
+import * as bcrypt from 'bcryptjs';
+import { AuthorizedRequest, invalidateAuthUserCache } from '../../middleware/authorization';
+import { uploadAvatarToStorage } from '../../utils/storage';
+import { sendPushNotification } from '../../services/notification';
+import { logAuditEvent } from '../../utils/auditLogger';
+import { authService } from './_shared';
+
+export const getRoles = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    // System roles don't have organizationId
+    const roles = await prisma.role.findMany({
+      where: {
+        OR: [
+          { organizationId: authUser.organizationId },
+          { organizationId: null }
+        ]
+      },
+      include: {
+        permissions: { include: { permission: true } }
+      }
+    });
+    res.json(roles);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const userScope = await authService.resolveScope(authUser, 'users.manage', 'User');
+
+    const accounts = await prisma.user.findMany({
+      where: userScope,
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        fullName: true,
+        employeeCode: true,
+        phone: true,
+        email: true,
+        position: true,
+        department: true,
+        departmentId: true,
+        teamId: true,
+        avatarUrl: true,
+        attendanceMode: true,
+        attendanceExemptNote: true
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(accounts);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const createAccount = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId, attendanceMode, attendanceExemptNote } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    if (attendanceMode !== undefined && attendanceMode !== 'NORMAL' && attendanceMode !== 'EXEMPT') {
+      return res.status(400).json({ error: 'attendanceMode chỉ nhận giá trị NORMAL hoặc EXEMPT' });
+    }
+
+    if (attendanceMode === 'EXEMPT' || attendanceExemptNote) {
+      const canManageExempt = await authService.hasPermission(authUser, 'attendance.exempt.manage');
+      if (!canManageExempt) {
+        return res.status(403).json({ error: 'Forbidden: Cần quyền attendance.exempt.manage để đặt chế độ miễn chấm công' });
+      }
+    }
+
+    const existing = await prisma.user.findUnique({ where: { username } });
+    if (existing) {
+      return res.status(409).json({ error: 'Username already exists' });
+    }
+
+    if (departmentId) {
+      const dept = await prisma.department.findUnique({
+        where: { id_organizationId: { id: departmentId, organizationId: authUser.organizationId } }
+      });
+      if (!dept) {
+        return res.status(400).json({ error: 'Invalid department' });
+      }
+    }
+
+    if (teamId) {
+      const team = await prisma.team.findUnique({
+        where: { id_organizationId: { id: teamId, organizationId: authUser.organizationId } }
+      });
+      if (!team) {
+        return res.status(400).json({ error: 'Invalid team' });
+      }
+      if (departmentId && team.departmentId !== departmentId) {
+        return res.status(400).json({ error: 'Team does not belong to the specified department' });
+      }
+      if (!departmentId) {
+        return res.status(400).json({ error: 'departmentId is required when teamId is specified' });
+      }
+    }
+
+    // Default to EMPLOYEE role ID
+    const employeeRole = await prisma.role.findFirst({ where: { name: 'EMPLOYEE', isSystem: true } });
+    if (!employeeRole) {
+      return res.status(500).json({ error: 'System roles not found' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+      data: {
+        username,
+        password: hashedPassword,
+        role: 'USER', // Legacy compatibility
+        roleId: employeeRole.id,
+        organizationId: authUser.organizationId,
+        fullName,
+        employeeCode,
+        phone,
+        email,
+        position,
+        department,
+        departmentId: departmentId || null,
+        teamId: teamId || null,
+        attendanceMode: attendanceMode || 'NORMAL',
+        attendanceExemptNote: attendanceExemptNote || null,
+        createdById: authUser.id
+      },
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, createdById: true }
+    });
+
+    logAuditEvent({
+      req,
+      action: 'USER_CREATE',
+      resourceType: 'User',
+      resourceId: user.id,
+      metadata: { username: user.username, role: user.role, employeeCode: user.employeeCode, departmentId: user.departmentId }
+    });
+
+    res.status(201).json(user);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    if (authUser.id === id) {
+      return res.status(400).json({ error: 'Cannot delete your own account' });
+    }
+
+    const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
+    if (!canManage) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền xóa' });
+      }
+    }
+
+    await prisma.user.delete({ where: { id } });
+    invalidateAuthUserCache(id);
+    io.emit('force_logout', { userId: id });
+
+    logAuditEvent({
+      req,
+      action: 'USER_DELETE',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { username: existing.username, fullName: existing.fullName }
+    });
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error: any) {
+    console.error(error);
+    if (error.code === 'P2003') {
+      return res.status(409).json({
+        error: 'Không thể xóa tài khoản này vì đã có dữ liệu hoạt động lịch sử (Tọa độ GPS, Chấm công...). Vui lòng Vô hiệu hóa tài khoản để bảo toàn toàn vẹn dữ liệu.'
+      });
+    }
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const updateAccountStatus = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { isActive } = req.body;
+
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({ error: 'isActive must be a boolean' });
+    }
+
+    if (authUser.id === id && !isActive) {
+      return res.status(400).json({ error: 'Cannot disable your own account' });
+    }
+
+    const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
+    if (!canManage) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền thay đổi trạng thái' });
+      }
+    }
+
+    const user = await prisma.user.update({
+      where: { id },
+      data: { isActive },
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true }
+    });
+    invalidateAuthUserCache(id);
+
+    if (!isActive) {
+      io.emit('force_logout', { userId: id });
+    }
+
+    logAuditEvent({
+      req,
+      action: isActive ? 'USER_UNLOCK' : 'USER_LOCK',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { isActive, username: existing.username }
+    });
+
+    res.json(user);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({ error: 'New password is required' });
+    }
+
+    const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
+    if (!canManage) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
+    if (!isSuperAdmin) {
+      if (existing.createdById !== authUser.id) {
+        if (!existing.createdById) {
+          return res.status(403).json({ error: 'Tài khoản cũ cần được gán người quản lý (createdById) trước khi thao tác' });
+        }
+        return res.status(403).json({ error: 'Chỉ người tạo ra tài khoản này mới có quyền đổi mật khẩu' });
+      }
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    await prisma.user.update({
+      where: { id },
+      data: { password: hashedPassword },
+    });
+
+    logAuditEvent({
+      req,
+      action: 'USER_PASSWORD_RESET',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: { username: existing.username }
+    });
+
+    res.json({ message: 'Password reset successful' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId, attendanceMode, attendanceExemptNote } = req.body;
+
+    const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
+    if (!canManage) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id, organizationId: authUser.organizationId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // 8. Chặn tự sửa chế độ chấm công
+    if (id === authUser.id && (attendanceMode !== undefined || attendanceExemptNote !== undefined)) {
+      return res.status(403).json({ error: 'Không được phép tự thay đổi chế độ chấm công của chính mình' });
+    }
+
+    // 7. Validate attendanceMode
+    if (attendanceMode !== undefined && attendanceMode !== 'NORMAL' && attendanceMode !== 'EXEMPT') {
+      return res.status(400).json({ error: 'attendanceMode chỉ nhận giá trị NORMAL hoặc EXEMPT' });
+    }
+
+    // 9. Permission riêng attendance.exempt.manage
+    if (attendanceMode !== undefined || attendanceExemptNote !== undefined) {
+      const canManageExempt = await authService.hasPermission(authUser, 'attendance.exempt.manage');
+      if (!canManageExempt) {
+        return res.status(403).json({ error: 'Forbidden: Cần quyền attendance.exempt.manage để thay đổi chế độ chấm công' });
+      }
+    }
+
+    if (departmentId) {
+      const dept = await prisma.department.findUnique({
+        where: { id_organizationId: { id: departmentId, organizationId: authUser.organizationId } }
+      });
+      if (!dept) {
+        return res.status(400).json({ error: 'Invalid department' });
+      }
+    }
+
+    if (teamId) {
+      const team = await prisma.team.findUnique({
+        where: { id_organizationId: { id: teamId, organizationId: authUser.organizationId } }
+      });
+      if (!team) {
+        return res.status(400).json({ error: 'Invalid team' });
+      }
+      // Use the provided departmentId if present, otherwise use existing
+      const currentDeptId = departmentId !== undefined ? departmentId : existing.departmentId;
+      if (currentDeptId && team.departmentId !== currentDeptId) {
+        return res.status(400).json({ error: 'Team does not belong to the specified department' });
+      }
+      if (!currentDeptId) {
+        return res.status(400).json({ error: 'departmentId is required when teamId is specified' });
+      }
+    }
+
+    const user = await prisma.user.update({
+      where: { id },
+      data: {
+        fullName,
+        employeeCode,
+        phone,
+        email,
+        position,
+        department,
+        ...(departmentId !== undefined && { departmentId: departmentId || null }),
+        ...(teamId !== undefined && { teamId: teamId || null }),
+        ...(role !== undefined && { role }),
+        ...(roleId !== undefined && { roleId: roleId || null }),
+        ...(attendanceMode !== undefined && { attendanceMode }),
+        ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null })
+      },
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true }
+    });
+    invalidateAuthUserCache(id);
+
+    const modeChanged = attendanceMode !== undefined && attendanceMode !== existing.attendanceMode;
+    const noteChanged = attendanceExemptNote !== undefined && attendanceExemptNote !== existing.attendanceExemptNote;
+    if (modeChanged || noteChanged) {
+      logAuditEvent({
+        req,
+        action: 'USER_ATTENDANCE_MODE_CHANGE',
+        resourceType: 'User',
+        resourceId: id,
+        metadata: {
+          actor: { id: authUser.id, username: authUser.username || '' },
+          ip: req.ip,
+          targetUserId: id,
+          targetUsername: existing.username,
+          changes: {
+            attendanceMode: modeChanged ? { old: existing.attendanceMode, new: attendanceMode } : undefined,
+            attendanceExemptNote: noteChanged ? { old: existing.attendanceExemptNote, new: attendanceExemptNote } : undefined
+          }
+        }
+      });
+    }
+
+    if (roleId !== undefined && roleId !== existing.roleId) {
+      logAuditEvent({
+        req,
+        action: 'USER_ROLE_CHANGE',
+        resourceType: 'User',
+        resourceId: id,
+        metadata: { oldRoleId: existing.roleId, newRoleId: roleId, username: existing.username }
+      });
+      sendPushNotification(
+        id, 
+        'Thay đổi chức vụ', 
+        `Chức vụ của bạn đã được quản trị viên cập nhật. Vui lòng đăng nhập lại để cập nhật quyền.`
+      );
+    } else if (departmentId !== undefined && departmentId !== existing.departmentId) {
+      sendPushNotification(
+        id, 
+        'Thay đổi phòng ban', 
+        `Bạn đã được chuyển sang phòng ban mới.`
+      );
+    }
+
+    res.json(user);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+
+export const uploadAvatarController = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ error: 'No image provided' });
+    }
+
+    const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
+    if (!canManage) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const existing = await prisma.user.findUnique({ where: { id } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const avatarUrl = await uploadAvatarToStorage(file.path, file.filename, file.mimetype);
+
+    await prisma.user.update({
+      where: { id },
+      data: { avatarUrl }
+    });
+
+    res.json({ avatarUrl });
+  } catch (error: any) {
+    console.error(error);
+    res.status(500).json({ error: error.message || 'Internal server error' });
+  }
+};
