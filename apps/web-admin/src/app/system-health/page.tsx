@@ -153,15 +153,19 @@ export default function SystemHealthPage() {
   const autoRefreshRef = useRef(autoRefresh);
   autoRefreshRef.current = autoRefresh;
 
+  const [currentUser, setCurrentUser] = useState<{ username: string; role: string } | null>(null);
+
   // Verify IT role on mount
   useEffect(() => {
     const user = getUserInfo();
+    setCurrentUser(user);
     if (!user) {
       router.push('/login');
       return;
     }
     if (user.role !== 'IT') {
-      router.push('/');
+      const timer = setTimeout(() => router.push('/'), 2000);
+      return () => clearTimeout(timer);
     }
   }, [router]);
 
@@ -205,13 +209,13 @@ export default function SystemHealthPage() {
     { enabled: autoRefresh }
   );
 
-  // Compute Alert thresholds
-  const isHighRam = (data?.memory.systemUsagePercent || 0) > 80;
+  // Compute Alert thresholds with safe nested optional chaining
+  const isHighRam = (data?.memory?.systemUsagePercent || 0) > 80;
   const isHighDbLatency = (data?.database?.avgLatencyMs || 0) > 800;
-  const hasServerErrors = (data?.metrics.total5xxErrors || 0) > 0;
+  const hasServerErrors = (data?.metrics?.total5xxErrors || 0) > 0;
 
   // Chart data 1: Route Latency p50 vs p95 (Top 6 routes)
-  const routeChartData = (data?.metrics.routes || []).slice(0, 6).map((r) => ({
+  const routeChartData = (data?.metrics?.routes || []).slice(0, 6).map((r) => ({
     name: r.routePattern.length > 20 ? r.routePattern.slice(-18) : r.routePattern,
     fullName: r.routePattern,
     p50: r.p50,
@@ -224,21 +228,21 @@ export default function SystemHealthPage() {
     ? [
         {
           name: 'Auth User',
-          hits: data.caches.authUserCache.hits,
-          misses: data.caches.authUserCache.misses,
-          ratio: `${(data.caches.authUserCache.hitRatio * 100).toFixed(1)}%`
+          hits: data.caches.authUserCache?.hits ?? 0,
+          misses: data.caches.authUserCache?.misses ?? 0,
+          ratio: `${((data.caches.authUserCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
         },
         {
           name: 'Permissions',
-          hits: data.caches.permissionCache.hits,
-          misses: data.caches.permissionCache.misses,
-          ratio: `${(data.caches.permissionCache.hitRatio * 100).toFixed(1)}%`
+          hits: data.caches.permissionCache?.hits ?? 0,
+          misses: data.caches.permissionCache?.misses ?? 0,
+          ratio: `${((data.caches.permissionCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
         },
         {
           name: 'Reports',
-          hits: data.caches.reportSummaryCache.hits,
-          misses: data.caches.reportSummaryCache.misses,
-          ratio: `${(data.caches.reportSummaryCache.hitRatio * 100).toFixed(1)}%`
+          hits: data.caches.reportSummaryCache?.hits ?? 0,
+          misses: data.caches.reportSummaryCache?.misses ?? 0,
+          ratio: `${((data.caches.reportSummaryCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
         }
       ]
     : [];
@@ -250,6 +254,26 @@ export default function SystemHealthPage() {
         ms: ms >= 0 ? ms : 0
       }))
     : [];
+
+  if (currentUser && currentUser.role !== 'IT') {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-4">
+          <ShieldAlert size={32} />
+        </div>
+        <h2 className="text-xl font-bold text-[var(--fp-text-primary)]">Quyền truy cập bị giới hạn</h2>
+        <p className="text-sm text-[var(--fp-text-muted)] mt-2">
+          Trang Giám sát Sức khỏe Hệ thống chuyên sâu chỉ dành cho tài khoản vai trò <strong>IT</strong>. Đang chuyển bạn về Bảng điều khiển...
+        </p>
+        <button
+          onClick={() => router.push('/')}
+          className="mt-6 px-5 py-2.5 rounded-xl font-semibold bg-[var(--fp-accent)] text-white hover:opacity-90 transition-opacity text-sm shadow-sm"
+        >
+          Về Bảng điều khiển ngay
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
@@ -323,7 +347,7 @@ export default function SystemHealthPage() {
         <div className="p-4 rounded-2xl border border-red-500/30 bg-red-500/10 flex items-start gap-3 animate-pulse">
           <Flame size={20} className="text-red-400 shrink-0 mt-0.5" />
           <div className="text-xs sm:text-sm text-red-200">
-            <strong className="font-bold">CẢNH BÁO TÀI NGUYÊN:</strong> Mức sử dụng bộ nhớ hệ thống đang vượt ngưỡng an toàn ({data?.memory.systemUsagePercent}% &gt; 80%). Có thể cần dọn dẹp hoặc mở rộng tài nguyên máy chủ.
+            <strong className="font-bold">CẢNH BÁO TÀI NGUYÊN:</strong> Mức sử dụng bộ nhớ hệ thống đang vượt ngưỡng an toàn ({data?.memory?.systemUsagePercent ?? 0}% &gt; 80%). Có thể cần dọn dẹp hoặc mở rộng tài nguyên máy chủ.
           </div>
         </div>
       )}
@@ -431,15 +455,15 @@ export default function SystemHealthPage() {
             <div>
               <div className="flex items-baseline gap-2">
                 <span className={`text-2xl font-bold font-mono ${isHighRam ? 'text-red-400' : 'text-[var(--fp-text-primary)]'}`}>
-                  {data?.memory.systemUsagePercent}%
+                  {data?.memory?.systemUsagePercent ?? 0}%
                 </span>
                 <span className="text-xs text-[var(--fp-text-muted)]">
-                  ({Math.round((data?.memory.systemTotalMB || 0) - (data?.memory.systemFreeMB || 0))} / {data?.memory.systemTotalMB} MB)
+                  ({Math.round((data?.memory?.systemTotalMB || 0) - (data?.memory?.systemFreeMB || 0))} / {data?.memory?.systemTotalMB ?? 0} MB)
                 </span>
               </div>
               <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between font-mono">
-                <span>Heap: {data?.memory.heapUsedMB} MB</span>
-                <span>RSS: {data?.memory.rssMB} MB</span>
+                <span>Heap: {data?.memory?.heapUsedMB ?? 0} MB</span>
+                <span>RSS: {data?.memory?.rssMB ?? 0} MB</span>
               </div>
             </div>
           )}
@@ -488,13 +512,13 @@ export default function SystemHealthPage() {
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-bold font-mono text-[var(--fp-text-primary)]">
-                  {data?.socket.connectedSockets}
+                  {data?.socket?.connectedSockets ?? 0}
                 </span>
                 <span className="text-xs text-[var(--fp-text-muted)]">sockets đang mở</span>
               </div>
               <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 font-mono">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-ping" />
-                <span>{data?.socket.activeLocationStreamingUsers} nhân viên đang stream GPS (2m)</span>
+                <span>{data?.socket?.activeLocationStreamingUsers ?? 0} nhân viên đang stream GPS (2m)</span>
               </div>
             </div>
           )}
@@ -504,7 +528,7 @@ export default function SystemHealthPage() {
       {/* Visual Charts Section (Dynamic Recharts) */}
       <SystemHealthCharts
         loading={loading}
-        totalRequests={data?.metrics.totalRequests || 0}
+        totalRequests={data?.metrics?.totalRequests || 0}
         routeChartData={routeChartData}
         cacheChartData={cacheChartData}
       />
@@ -518,7 +542,7 @@ export default function SystemHealthPage() {
               Dữ liệu Location (Tọa độ)
             </span>
             <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates.location ?? null)}
+              {loading ? '...' : formatNumber(data?.tableEstimates?.location ?? null)}
             </div>
             <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
           </div>
@@ -534,7 +558,7 @@ export default function SystemHealthPage() {
               Dữ liệu AuditLog (Nhật ký)
             </span>
             <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates.auditLog ?? null)}
+              {loading ? '...' : formatNumber(data?.tableEstimates?.auditLog ?? null)}
             </div>
             <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
           </div>
@@ -550,7 +574,7 @@ export default function SystemHealthPage() {
               Dữ liệu Checkin (Chấm công)
             </span>
             <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates.checkin ?? null)}
+              {loading ? '...' : formatNumber(data?.tableEstimates?.checkin ?? null)}
             </div>
             <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
           </div>
@@ -572,7 +596,7 @@ export default function SystemHealthPage() {
             </p>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] text-[var(--fp-text-muted)] font-mono">
-            {data?.metrics.routes.length || 0} routes
+            {data?.metrics?.routes?.length || 0} routes
           </span>
         </div>
 
@@ -598,14 +622,14 @@ export default function SystemHealthPage() {
                     <td className="py-3.5 px-4 text-right"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-14 ml-auto" /></td>
                   </tr>
                 ))
-              ) : (data?.metrics.routes || []).length === 0 ? (
+              ) : (data?.metrics?.routes || []).length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-[var(--fp-text-muted)]">
                     Chưa có lưu lượng API nào được ghi nhận
                   </td>
                 </tr>
               ) : (
-                data?.metrics.routes.map((r, idx) => (
+                data?.metrics?.routes?.map((r, idx) => (
                   <tr key={idx} className="hover:bg-[var(--fp-bg-hover)] transition-colors font-mono">
                     <td className="py-3 px-4 font-semibold text-[var(--fp-text-primary)]">
                       {r.routePattern}
@@ -655,7 +679,7 @@ export default function SystemHealthPage() {
             </div>
           </div>
           <span className="text-xs px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 font-bold border border-red-500/20">
-            {data?.recent5xxErrors.length || 0} sự kiện
+            {data?.recent5xxErrors?.length || 0} sự kiện
           </span>
         </div>
 
@@ -691,7 +715,7 @@ export default function SystemHealthPage() {
                   </td>
                 </tr>
               ) : (
-                data?.recent5xxErrors.map((err, idx) => (
+                data?.recent5xxErrors?.map((err, idx) => (
                   <tr key={idx} className="hover:bg-[var(--fp-bg-hover)] transition-colors font-mono">
                     <td className="py-3 px-4 text-[var(--fp-text-muted)] whitespace-nowrap">
                       {formatDateTimeVN(err.timestamp)}

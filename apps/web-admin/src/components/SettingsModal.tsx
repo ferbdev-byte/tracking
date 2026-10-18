@@ -473,19 +473,19 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       {/* CPU Usage */}
                       <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-[var(--fp-text-secondary)]">CPU Load ({healthData.cpu.cores} Cores)</span>
+                          <span className="text-xs font-medium text-[var(--fp-text-secondary)]">CPU Load ({healthData?.cpu?.cores ?? 0} Cores)</span>
                           <Activity size={16} className="text-[var(--fp-accent)]" />
                         </div>
                         <div className="flex items-end gap-1.5">
                           <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
-                            {healthData.cpu.usagePercent}
+                            {healthData?.cpu?.usagePercent ?? 0}
                           </span>
-                          <span className="text-xs text-[var(--fp-text-muted)] mb-1">% (Load 1m: {healthData.cpu.loadAvg[0] ?? 0})</span>
+                          <span className="text-xs text-[var(--fp-text-muted)] mb-1">% (Load 1m: {healthData?.cpu?.loadAvg?.[0] ?? 0})</span>
                         </div>
                         <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
                           <div
                             className="bg-[var(--fp-accent)] h-full transition-all duration-700"
-                            style={{ width: `${Math.min(100, Math.max(3, healthData.cpu.usagePercent))}%` }}
+                            style={{ width: `${Math.min(100, Math.max(3, healthData?.cpu?.usagePercent ?? 0))}%` }}
                           />
                         </div>
                       </div>
@@ -498,16 +498,16 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         </div>
                         <div className="flex items-end gap-1.5">
                           <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
-                            {healthData.memory.heapUsedMB}
+                            {healthData?.memory?.heapUsedMB ?? 0}
                           </span>
                           <span className="text-xs text-[var(--fp-text-muted)] mb-1">
-                            MB / {healthData.memory.heapTotalMB} MB (Hệ thống {healthData.memory.systemUsagePercent}%)
+                            MB / {healthData?.memory?.heapTotalMB ?? 0} MB (Hệ thống {healthData?.memory?.systemUsagePercent ?? 0}%)
                           </span>
                         </div>
                         <div className="w-full bg-[var(--fp-border)] h-1.5 rounded-full overflow-hidden">
                           <div
                             className="bg-emerald-500 h-full transition-all duration-700"
-                            style={{ width: `${Math.min(100, Math.max(5, healthData.memory.systemUsagePercent))}%` }}
+                            style={{ width: `${Math.min(100, Math.max(5, healthData?.memory?.systemUsagePercent ?? 0))}%` }}
                           />
                         </div>
                       </div>
@@ -516,11 +516,11 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       <div className="p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-medium text-[var(--fp-text-secondary)]">Độ trễ Database</span>
-                          <Database size={16} className={healthData.database.status === 'healthy' ? 'text-blue-500' : 'text-red-500'} />
+                          <Database size={16} className={healthData?.database?.status === 'healthy' ? 'text-blue-500' : 'text-red-500'} />
                         </div>
                         <div className="flex items-end gap-1.5">
                           <span className="text-2xl font-extrabold text-[var(--fp-text-primary)]">
-                            {healthData.database.latencyMs >= 0 ? healthData.database.latencyMs : '--'}
+                            {healthData?.database?.latencyMs != null && healthData.database.latencyMs >= 0 ? healthData.database.latencyMs : '--'}
                           </span>
                           <span className="text-xs text-[var(--fp-text-muted)] mb-1">ms (SELECT 1 query)</span>
                         </div>
@@ -537,32 +537,32 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Thời gian hoạt động (Uptime)</span>
-                          <span className="font-medium text-[var(--fp-text-primary)]">{formatUptime(healthData.uptimeSeconds)}</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{formatUptime(healthData?.uptimeSeconds ?? 0)}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Node.js Runtime</span>
-                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData.nodeVersion} ({healthData.platform})</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData?.nodeVersion ?? 'N/A'} ({healthData?.platform ?? 'N/A'})</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Cron Tự động Checkout (17:30)</span>
                           <span className="font-medium text-[var(--fp-text-primary)]">
-                            {healthData.cron.lastAutoCheckout
+                            {healthData?.cron?.lastAutoCheckout
                               ? `${new Date(healthData.cron.lastAutoCheckout.timestamp).toLocaleTimeString('vi-VN')} (${healthData.cron.lastAutoCheckout.updatedCount} ca)`
                               : 'Chưa kích hoạt trong phiên này'}
                           </span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Bộ nhớ đệm (Cache)</span>
-                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData.cache.provider}</span>
+                          <span className="font-medium text-[var(--fp-text-primary)]">{healthData?.cache?.provider ?? 'In-Memory (LRU)'}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Phiên bản / Commit Git</span>
-                          <span className="font-mono text-[var(--fp-text-primary)]">{healthData.version.commit.slice(0, 10)}</span>
+                          <span className="font-mono text-[var(--fp-text-primary)]">{healthData?.version?.commit ? healthData.version.commit.slice(0, 10) : 'dev'}</span>
                         </div>
                         <div className="flex justify-between py-1.5 border-b border-[var(--fp-border)]/50">
                           <span className="text-[var(--fp-text-muted)]">Giới hạn Rate Limit</span>
                           <span className="font-medium text-emerald-400">
-                            {healthData.rateLimit.maxRequests} req / {healthData.rateLimit.windowMinutes}m
+                            {healthData?.rateLimit?.maxRequests ?? 100} req / {healthData?.rateLimit?.windowMinutes ?? 1}m
                           </span>
                         </div>
                       </div>
