@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, Animated, Vibration } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react-native';
@@ -8,6 +8,7 @@ import { BlurView } from 'expo-blur';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { isReduceMotionEnabled } from '../theme/motion';
 
 // Screens
 import LoginScreen from '../screens/LoginScreen';
@@ -28,48 +29,116 @@ const Tab = createBottomTabNavigator();
 
 export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 
+function TabBarItem({ route, index, state, descriptors, navigation }: any) {
+  const { options } = descriptors[route.key];
+  const isFocused = state.index === index;
+  const animValue = useRef(new Animated.Value(isFocused ? 1 : 0)).current;
 
+  useEffect(() => {
+    if (isReduceMotionEnabled()) {
+      animValue.setValue(isFocused ? 1 : 0);
+      return;
+    }
+    Animated.spring(animValue, {
+      toValue: isFocused ? 1 : 0,
+      friction: 7,
+      tension: 65,
+      useNativeDriver: true,
+    }).start();
+  }, [isFocused, animValue]);
+
+  const onPress = () => {
+    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (!isFocused && !event.defaultPrevented) {
+      try {
+        if (Platform.OS === 'android') {
+          Vibration.vibrate(10);
+        } else {
+          Vibration.vibrate(8);
+        }
+      } catch {}
+      navigation.navigate(route.name, route.params);
+    }
+  };
+
+  let Icon = Home;
+  if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
+  if (route.name === 'TasksTab') Icon = ClipboardList;
+  if (route.name === 'TrackingTab') Icon = MapPin;
+  if (route.name === 'ProfileTab') Icon = User;
+
+  const iconColor = isFocused ? theme.colors.primary : theme.colors.textTertiary;
+  const textColor = isFocused ? theme.colors.primary : theme.colors.textSecondary;
+
+  const iconScale = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.1],
+  });
+
+  const iconTranslateY = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -2],
+  });
+
+  const pillScale = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.8, 1],
+  });
+
+  const pillOpacity = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+  });
+
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={styles.tabItem}
+      activeOpacity={0.8}
+      accessibilityRole="tab"
+      accessibilityLabel={options.title}
+      accessibilityState={{ selected: isFocused }}
+    >
+      <Animated.View
+        style={[
+          styles.iconWrapper,
+          {
+            transform: [{ translateY: iconTranslateY }, { scale: iconScale }],
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.iconWrapperActive,
+            {
+              opacity: pillOpacity,
+              transform: [{ scale: pillScale }],
+            },
+          ]}
+        />
+        <Icon color={iconColor} size={23} strokeWidth={isFocused ? 2.4 : 1.9} />
+      </Animated.View>
+      <Text style={[styles.tabText, { color: textColor, fontWeight: isFocused ? '700' : '600' }]}>
+        {options.title}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 function CustomTabBar({ state, descriptors, navigation }: any) {
   return (
     <View style={styles.tabBarWrapper}>
       <BlurView intensity={85} tint="light" style={styles.tabBarInner}>
-        {state.routes.map((route: any, index: number) => {
-          const { options } = descriptors[route.key];
-          const isFocused = state.index === index;
-
-          const onPress = () => {
-            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
-          };
-
-          let Icon = Home;
-          if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
-          if (route.name === 'TasksTab') Icon = ClipboardList;
-          if (route.name === 'TrackingTab') Icon = MapPin;
-          if (route.name === 'ProfileTab') Icon = User;
-
-          const iconColor = isFocused ? theme.colors.primary : theme.colors.textTertiary;
-          const textColor = isFocused ? theme.colors.primary : theme.colors.textSecondary;
-
-          return (
-            <AnimatedButton
-              key={route.key}
-              onPress={onPress}
-              style={styles.tabItem}
-              accessibilityRole="tab"
-              accessibilityLabel={options.title}
-              accessibilityState={{ selected: isFocused }}
-            >
-              <View style={[styles.iconWrapper, isFocused && styles.iconWrapperActive]}>
-                <Icon color={iconColor} size={23} strokeWidth={isFocused ? 2.4 : 1.9} />
-              </View>
-              <Text style={[styles.tabText, { color: textColor, fontWeight: isFocused ? '700' : '600' }]}>
-                {options.title}
-              </Text>
-            </AnimatedButton>
-          );
-        })}
+        {state.routes.map((route: any, index: number) => (
+          <TabBarItem
+            key={route.key}
+            route={route}
+            index={index}
+            state={state}
+            descriptors={descriptors}
+            navigation={navigation}
+          />
+        ))}
       </BlurView>
     </View>
   );
@@ -127,13 +196,15 @@ function TabNavigator() {
 }
 
 export default function AppNavigator({ initialRouteName = 'Login' }: { initialRouteName?: 'Login' | 'MainTabs' }) {
+  const reduceMotion = isReduceMotionEnabled();
   return (
     <Stack.Navigator 
       initialRouteName={initialRouteName}
       screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: theme.colors.background },
-        animation: 'fade', // Smooth premium transitions
+        animation: reduceMotion ? 'none' : (Platform.OS === 'ios' ? 'slide_from_right' : 'fade_from_bottom'),
+        animationDuration: 220,
       }}
     >
       <Stack.Screen name="Login" component={LoginScreen} />
@@ -176,11 +247,15 @@ const styles = StyleSheet.create({
     position: 'relative',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 32,
-    width: 32,
-    borderRadius: 16,
+    height: 34,
+    width: 34,
+    borderRadius: 17,
   },
   iconWrapperActive: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: theme.colors.primaryGlow,
   },
   tabText: {

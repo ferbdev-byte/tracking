@@ -10,6 +10,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import FieldHeader from '../components/FieldHeader';
 import FieldStatusBadge from '../components/FieldStatusBadge';
 import FieldEmptyState from '../components/FieldEmptyState';
+import Button from '../components/ui/Button';
+import Skeleton from '../components/ui/Skeleton';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -171,28 +173,21 @@ export default function ReportScreen({ navigation }: any) {
           multiline
         />
 
-        <TouchableOpacity 
-          style={[styles.submitButton, submitting && styles.submitButtonDisabled]} 
+        <Button
+          title="LƯU BÁO CÁO HÔM NAY"
           onPress={() => handleSubmit(0)}
-          disabled={submitting}
-          accessibilityRole="button"
-          accessibilityLabel="Gửi báo cáo ngày"
-        >
-          {submitting ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <ActivityIndicator color="#fff" />
-              <Text style={styles.submitText}>Đang gửi, xin chờ...</Text>
-            </View>
-          ) : <Text style={styles.submitText}>LƯU BÁO CÁO HÔM NAY</Text>}
-        </TouchableOpacity>
+          loading={submitting}
+          style={{ marginTop: 8 }}
+        />
       </View>
 
       <Text style={styles.historyTitle}>LỊCH SỬ BÁO CÁO</Text>
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
+          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
+          <Skeleton width="100%" height={90} borderRadius={theme.radius.lg} />
         </View>
       ) : (
         <FlatList

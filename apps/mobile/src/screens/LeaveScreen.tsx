@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Calendar, Plus, X, Clock, FileText } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,6 +10,10 @@ import DatePickerModal from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
 import FieldStatusBadge from '../components/FieldStatusBadge';
 import FieldEmptyState from '../components/FieldEmptyState';
+import Sheet from '../components/ui/Sheet';
+import Skeleton from '../components/ui/Skeleton';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -263,10 +267,12 @@ export default function LeaveScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      {showForm && (
-        <View style={styles.form}>
-          <Text style={styles.formTitle}>TẠO ĐƠN XIN NGHỈ PHÉP</Text>
-          
+      <Sheet
+        visible={showForm}
+        onClose={() => setShowForm(false)}
+        title="Tạo đơn xin nghỉ phép"
+      >
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520 }}>
           <Text style={styles.label}>Loại nghỉ phép</Text>
           <View style={styles.typeRow}>
             {Object.entries(LEAVE_TYPES).map(([key, label]) => (
@@ -331,27 +337,20 @@ export default function LeaveScreen({ navigation }: any) {
             multiline
           />
 
-          <TouchableOpacity 
-            style={[styles.submitButton, submitting && styles.submitButtonDisabled]} 
+          <Button
+            title="GỬI ĐƠN XIN NGHỈ"
             onPress={() => handleSubmit(0)}
-            disabled={submitting}
-            accessibilityRole="button"
-            accessibilityLabel="Gửi đơn xin nghỉ phép"
-          >
-            {submitting ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <ActivityIndicator color="#fff" />
-                <Text style={styles.submitText}>Đang gửi, xin chờ...</Text>
-              </View>
-            ) : <Text style={styles.submitText}>GỬI ĐƠN XIN NGHỈ</Text>}
-          </TouchableOpacity>
-        </View>
-      )}
+            loading={submitting}
+            style={{ marginTop: 8, marginBottom: 16 }}
+          />
+        </ScrollView>
+      </Sheet>
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
+        <View style={{ padding: 16, gap: 14 }}>
+          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
+          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
+          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
         </View>
       ) : (
         <FlatList

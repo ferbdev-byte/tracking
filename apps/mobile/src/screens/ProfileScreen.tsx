@@ -10,6 +10,8 @@ import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
+import Sheet from '../components/ui/Sheet';
+import Button from '../components/ui/Button';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
@@ -250,76 +252,55 @@ export default function ProfileScreen({ navigation }: any) {
         />
       )}
 
-      {/* Password Change Modal */}
-      <Modal visible={isPasswordModalVisible} animationType="slide" transparent={true}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: C.surface }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: C.border }]}>
-              <Text style={[styles.modalTitle, { color: C.text }]}>Đổi mật khẩu</Text>
-              <TouchableOpacity
-                onPress={() => setIsPasswordModalVisible(false)}
-                style={styles.closeBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Đóng"
-                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              >
-                <X size={22} color={C.text} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20 }}>
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu hiện tại</Text>
-                <TextInput
-                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-                  placeholder="Nhập mật khẩu hiện tại"
-                  placeholderTextColor={C.subText}
-                  secureTextEntry
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                />
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu mới</Text>
-                <TextInput
-                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-                  placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
-                  placeholderTextColor={C.subText}
-                  secureTextEntry
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                />
-              </View>
-              <View style={styles.inputGroup}>
-                <Text style={[styles.inputLabel, { color: C.text }]}>Nhập lại mật khẩu mới</Text>
-                <TextInput
-                  style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-                  placeholder="Nhập lại mật khẩu mới"
-                  placeholderTextColor={C.subText}
-                  secureTextEntry
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                />
-              </View>
-              <TouchableOpacity 
-                style={[styles.saveBtn, { backgroundColor: C.accent, opacity: passwordLoading ? 0.7 : 1 }]}
-                onPress={handleChangePassword}
-                disabled={passwordLoading}
-                accessibilityRole="button"
-                accessibilityLabel="Cập nhật mật khẩu"
-              >
-                {passwordLoading ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <Save size={20} color="#FFF" />
-                    <Text style={styles.saveBtnText}>CẬP NHẬT MẬT KHẨU</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
+      {/* Password Change Bottom Sheet */}
+      <Sheet
+        visible={isPasswordModalVisible}
+        onClose={() => setIsPasswordModalVisible(false)}
+        title="Đổi mật khẩu"
+      >
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 12 }}>
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu hiện tại</Text>
+            <TextInput
+              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
+              placeholder="Nhập mật khẩu hiện tại"
+              placeholderTextColor={C.subText}
+              secureTextEntry
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+            />
           </View>
-        </View>
-      </Modal>
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu mới</Text>
+            <TextInput
+              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
+              placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
+              placeholderTextColor={C.subText}
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
+          </View>
+          <View style={styles.inputGroup}>
+            <Text style={[styles.inputLabel, { color: C.text }]}>Nhập lại mật khẩu mới</Text>
+            <TextInput
+              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
+              placeholder="Nhập lại mật khẩu mới"
+              placeholderTextColor={C.subText}
+              secureTextEntry
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
+          </View>
+          <Button
+            title="CẬP NHẬT MẬT KHẨU"
+            onPress={handleChangePassword}
+            loading={passwordLoading}
+            variant="accent"
+            style={{ marginTop: 12, marginBottom: 16 }}
+          />
+        </ScrollView>
+      </Sheet>
 
       {/* Exempt Days Off Modal */}
       <ExemptDaysModal
