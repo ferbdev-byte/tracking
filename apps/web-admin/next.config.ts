@@ -24,6 +24,9 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'three', '@react-three/fiber', 'gsap'],
+  },
 };
 
 export default nextConfig;
