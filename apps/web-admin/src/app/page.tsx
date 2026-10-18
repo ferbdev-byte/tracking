@@ -475,7 +475,7 @@ export default function DashboardPage() {
   }, { scope: dashboardGridRef });
 
   return (
-    <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
+    <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
       {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 120px khi mở) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}
@@ -484,8 +484,8 @@ export default function DashboardPage() {
         countOffline={countOffline}
       />
 
-      {/* Main Content Area: flex-1 min-h-0 flex flex-col overflow-hidden p-3 sm:p-3.5 gap-3 */}
-      <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-3 overflow-hidden">
+      {/* Main Content Area: flex-1 min-h-0 flex flex-col overflow-visible lg:overflow-hidden p-3 sm:p-3.5 gap-3 */}
+      <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-3 overflow-visible lg:overflow-hidden">
         {/* KPI & AI Assistant Row: Natural height (shrink-0) */}
         <div className="shrink-0 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-stretch">
           {/* AI Assistant Smart Alerts (Top Left) */}
@@ -523,8 +523,19 @@ export default function DashboardPage() {
 
         {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
         <div ref={dashboardGridRef} className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] gap-3">
-          {/* Employee List / Location Groups (Left Sidebar) */}
-          <div className="dashboard-panel rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[420px] lg:h-full min-h-0">
+          {/* Main Map (Center on Desktop, Top on Mobile) */}
+          <div className="order-1 lg:order-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[380px] sm:h-[460px] lg:h-full min-h-[300px] lg:min-h-0 shrink-0">
+            <MapComponent
+              markers={markers}
+              checkins={checkins}
+              geofences={geofences}
+              isInitialLoading={isInitialLoading}
+              selectedEmployeeId={selectedEmployee?.id}
+            />
+          </div>
+
+          {/* Employee List / Location Groups (Left Sidebar on Desktop, Middle on Mobile) */}
+          <div className="dashboard-panel order-2 lg:order-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[420px] lg:h-full min-h-0">
             <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
               {/* Tab Switcher: Danh sách vs Theo điểm */}
               <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
@@ -639,19 +650,8 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Main Map (Center) */}
-          <div className="rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[50vh] lg:h-full min-h-0 shrink-0">
-            <MapComponent
-              markers={markers}
-              checkins={checkins}
-              geofences={geofences}
-              isInitialLoading={isInitialLoading}
-              selectedEmployeeId={selectedEmployee?.id}
-            />
-          </div>
-
-          {/* Activity Feed & Analytics Bento (Right Column) */}
-          <div className="flex flex-col gap-3 h-[450px] lg:h-full min-h-0">
+          {/* Activity Feed & Analytics Bento (Right Column on Desktop, Bottom on Mobile) */}
+          <div className="order-3 lg:order-3 flex flex-col gap-3 h-auto lg:h-full min-h-0">
             {/* Activity Feed (Right Top) */}
             <div className="dashboard-panel flex-1 min-h-[140px] rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col">
               <div className="flex-1 min-h-0 relative feed-container-bento">
