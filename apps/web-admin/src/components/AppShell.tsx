@@ -11,6 +11,7 @@ import Header from './Header';
 import { LucianSideRail } from './navigation/LucianSideRail';
 import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
+import WelcomeOverlay from './three/WelcomeOverlay';
 
 const emptySubscribe = () => () => {};
 
@@ -65,6 +66,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       className="flex flex-col md:flex-row w-full h-full overflow-hidden"
       style={{ background: 'var(--fp-bg-base)' }}
     >
+      <WelcomeOverlay />
       <LucianSideRail />
       <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)]">
         <Header />
