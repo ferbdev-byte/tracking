@@ -22,6 +22,21 @@ interface ScrambleTextProps {
 const DEFAULT_CHARSET =
   '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ<>/\\|=+*#$%&@';
 
+/**
+ * Tách chuỗi theo grapheme cluster chuẩn xác (hỗ trợ tiếng Việt có dấu kết hợp, emoji, Unicode)
+ */
+function splitGraphemes(str: string): string[] {
+  if (typeof Intl !== 'undefined' && (Intl as any).Segmenter) {
+    try {
+      const segmenter = new (Intl as any).Segmenter('vi', { granularity: 'grapheme' });
+      return Array.from(segmenter.segment(str), (s: any) => s.segment);
+    } catch {
+      // fallback to Array.from
+    }
+  }
+  return Array.from(str);
+}
+
 export default function ScrambleText({
   text,
   className = '',
@@ -37,203 +52,314 @@ export default function ScrambleText({
 }: ScrambleTextProps) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const spanRefs = useRef<(HTMLSpanElement | null)[]>([]);
+
+  // Instance-specific execution refs (strict-mode & leak safe)
   const isRunningRef = useRef(false);
+  const rafIdRef = useRef<number | null>(null);
+  const watchdogTimerRef = useRef<NodeJS.Timeout | null>(null);
   const loopTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const frameIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const cellSettleTimersRef = useRef<Map<number, NodeJS.Timeout>>(new Map());
+  const lastTickRef = useRef<number>(0);
+  const startTimeRef = useRef<number>(0);
 
   const { tier } = useGfxQuality();
   const prefersReduced = useReducedMotion();
 
-  // Split string into Unicode array (handles Vietnamese characters with diacritics cleanly)
-  const characters = useMemo(() => Array.from(text), [text]);
+  // Split string into Unicode grapheme clusters
+  const characters = useMemo(() => splitGraphemes(text), [text]);
 
   const getRandomChar = useCallback(() => {
     return charset[Math.floor(Math.random() * charset.length)];
   }, [charset]);
 
-  // Main Scramble & Settle Engine
+  /**
+   * Settle toàn bộ mọi ô về chữ thật ngay lập tức (idempotent, an toàn tuyệt đối)
+   */
+  const settleAllImmediately = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    if (watchdogTimerRef.current !== null) {
+      clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+    cellSettleTimersRef.current.forEach((t) => clearTimeout(t));
+    cellSettleTimersRef.current.clear();
+
+    characters.forEach((char, idx) => {
+      const span = spanRefs.current[idx];
+      if (span) {
+        gsap.killTweensOf(span);
+        span.textContent = char === ' ' ? '\u00A0' : char;
+        span.style.opacity = '1';
+        span.style.transform = 'none';
+        span.style.filter = 'none';
+        if (settledColor) {
+          span.style.color = settledColor;
+        } else {
+          span.style.color = '';
+        }
+        span.dataset.settled = 'true';
+      }
+    });
+
+    isRunningRef.current = false;
+  }, [characters, settledColor]);
+
+  /**
+   * Chạy scramble engine dựa trên performance.now()
+   */
   const runScramble = useCallback(
     (partialIndices?: number[]) => {
-      if (isRunningRef.current && !partialIndices) return;
-
       const totalChars = characters.length;
       if (totalChars === 0) return;
 
-      // Check accessibility & power saving: show static text immediately
-      if (prefersReduced || tier === 'off') {
-        characters.forEach((char, idx) => {
-          const span = spanRefs.current[idx];
-          if (span) {
-            span.textContent = char;
-            span.style.opacity = '1';
-            span.style.transform = 'none';
-            if (settledColor) span.style.color = settledColor;
-          }
-        });
+      // Không chạy hiệu ứng nếu người dùng giảm chuyển động hoặc cấu hình đồ họa thấp
+      if (prefersReduced || tier === 'off' || tier === 'low') {
+        settleAllImmediately();
         return;
       }
 
+      // Hủy mọi timer và animation cũ trước khi bắt đầu đợt mới
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      if (watchdogTimerRef.current !== null) {
+        clearTimeout(watchdogTimerRef.current);
+        watchdogTimerRef.current = null;
+      }
+      cellSettleTimersRef.current.forEach((t) => clearTimeout(t));
+      cellSettleTimersRef.current.clear();
+
       isRunningRef.current = true;
 
-      // Determine target indices to scramble
       const targetIndices = partialIndices || characters.map((_, i) => i);
       const isFullRun = targetIndices.length === totalChars;
 
-      // Initial visual state for scrambling characters
+      // Khởi tạo visual state ban đầu cho các ô scramble
       targetIndices.forEach((idx) => {
         const span = spanRefs.current[idx];
         const originalChar = characters[idx];
         if (span && originalChar !== ' ') {
           span.dataset.settled = 'false';
-          span.style.opacity = '0.65';
+          span.style.opacity = '0.7';
           if (scrambleColor) span.style.color = scrambleColor;
         }
       });
 
+      // Nếu là partial scramble (mode continuous), mỗi ô có hẹn giờ chốt tối đa 800ms
+      if (!isFullRun) {
+        targetIndices.forEach((idx) => {
+          const timer = setTimeout(() => {
+            const span = spanRefs.current[idx];
+            if (span && characters[idx]) {
+              gsap.killTweensOf(span);
+              span.textContent = characters[idx] === ' ' ? '\u00A0' : characters[idx];
+              span.style.opacity = '1';
+              span.style.transform = 'none';
+              span.style.filter = 'none';
+              if (settledColor) span.style.color = settledColor;
+              span.dataset.settled = 'true';
+            }
+            cellSettleTimersRef.current.delete(idx);
+          }, 800);
+          cellSettleTimersRef.current.set(idx, timer);
+        });
+      }
+
       const startTime = performance.now();
-      const scrambleDuration = duration;
-      // Stagger settle interval ~45-60ms per character
-      const staggerTime = Math.max(45, Math.min(60, (scrambleDuration * 0.75) / totalChars));
+      startTimeRef.current = startTime;
+      lastTickRef.current = startTime;
+      let lastGlyphChange = startTime;
 
-      // Clear any prior running interval
-      if (frameIntervalRef.current) clearInterval(frameIntervalRef.current);
+      // Watchdog độc lập: sau (duration + 300ms) ép ghi thẳng chữ thật và dừng mode "once"
+      watchdogTimerRef.current = setTimeout(() => {
+        settleAllImmediately();
+        if (loop && !document.hidden) {
+          scheduleNextLoop();
+        }
+      }, (isFullRun ? duration : 800) + 300);
 
-      // Frame loop changing random characters every ~45ms
-      frameIntervalRef.current = setInterval(() => {
-        const now = performance.now();
+      const tick = (now: number) => {
+        const delta = now - lastTickRef.current;
+        lastTickRef.current = now;
+
+        // Chống nghẽn WebGL: nếu 2 tick cách nhau > 250ms -> bỏ qua animation, chốt ngay chữ thật
+        if (delta > 250 && now - startTime > 80) {
+          settleAllImmediately();
+          if (loop && !document.hidden) {
+            scheduleNextLoop();
+          }
+          return;
+        }
+
         const elapsed = now - startTime;
+        const currentDuration = isFullRun ? duration : 750;
+        const progress = Math.min(1, elapsed / currentDuration);
+
+        // Đổi glyph ngẫu nhiên mỗi ~40ms
+        const shouldChangeGlyph = now - lastGlyphChange >= 40;
+        if (shouldChangeGlyph) {
+          lastGlyphChange = now;
+        }
+
+        let allSettled = true;
 
         targetIndices.forEach((idx, order) => {
           const span = spanRefs.current[idx];
           const originalChar = characters[idx];
           if (!span || originalChar === ' ') return;
 
-          // Settle time for this specific character (left-to-right)
-          const settleTime = isFullRun
-            ? order * staggerTime + 280
-            : 350 + order * 75;
+          // Mốc tiến độ để chốt ký tự này (staggered từ trái sang phải)
+          const charThreshold = isFullRun
+            ? ((order + 1) / (targetIndices.length + 1)) * 0.95
+            : (order + 1) / (targetIndices.length + 1);
 
-          if (elapsed < settleTime) {
-            // Still scrambling through random glyphs
-            span.textContent = getRandomChar();
-          } else if (span.dataset.settled !== 'true') {
-            // Settle this character now!
-            span.dataset.settled = 'true';
-            span.textContent = originalChar;
+          if (progress >= charThreshold || elapsed >= currentDuration) {
+            if (span.dataset.settled !== 'true') {
+              span.dataset.settled = 'true';
+              span.textContent = originalChar;
 
-            // Split-flap flip effect: rotateX 90deg -> 0deg (~120ms) with brief highlight flash
-            gsap.killTweensOf(span);
-            gsap.fromTo(
-              span,
-              {
-                rotateX: 90,
-                filter: 'brightness(1.9)',
-                color: flashColor || '#ffedd5',
-                opacity: 0.85,
-              },
-              {
-                rotateX: 0,
-                filter: 'brightness(1)',
-                color: settledColor || '',
-                opacity: 1,
-                duration: 0.12,
-                ease: 'power2.out',
-                onComplete: () => {
-                  if (settledColor) span.style.color = settledColor;
-                  span.style.opacity = '1';
+              // Split-flap flip effect: 90deg -> 0deg với highlight flash
+              gsap.killTweensOf(span);
+              gsap.fromTo(
+                span,
+                {
+                  rotateX: 90,
+                  filter: 'brightness(1.8)',
+                  color: flashColor || '#ffedd5',
+                  opacity: 0.9,
                 },
-              }
-            );
-          }
-        });
-
-        // Check if all target characters have settled
-        const allSettled = targetIndices.every((idx) => {
-          const span = spanRefs.current[idx];
-          return !span || characters[idx] === ' ' || span.dataset.settled === 'true';
-        });
-
-        if (allSettled || elapsed > scrambleDuration + 800) {
-          if (frameIntervalRef.current) clearInterval(frameIntervalRef.current);
-          frameIntervalRef.current = null;
-          isRunningRef.current = false;
-
-          // Ensure all characters display exact original text
-          targetIndices.forEach((idx) => {
-            const span = spanRefs.current[idx];
-            if (span) {
-              span.textContent = characters[idx];
-              span.style.opacity = '1';
-              span.dataset.settled = 'false';
-              if (settledColor) span.style.color = settledColor;
-            }
-          });
-
-          // Schedule next periodic loop if enabled (re-scrambles 3-5 random characters every 6-8s)
-          if (loop && !document.hidden) {
-            if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
-            loopTimerRef.current = setTimeout(() => {
-              const nonSpaceIndices = characters
-                .map((char, i) => (char !== ' ' ? i : -1))
-                .filter((i) => i !== -1);
-              const pickCount = Math.min(nonSpaceIndices.length, Math.floor(Math.random() * 3) + 3);
-              const picked: number[] = [];
-              while (picked.length < pickCount && picked.length < nonSpaceIndices.length) {
-                const r = nonSpaceIndices[Math.floor(Math.random() * nonSpaceIndices.length)];
-                if (!picked.includes(r)) {
-                  picked.push(r);
+                {
+                  rotateX: 0,
+                  filter: 'brightness(1)',
+                  color: settledColor || '',
+                  opacity: 1,
+                  duration: 0.12,
+                  ease: 'power2.out',
+                  onComplete: () => {
+                    if (settledColor) span.style.color = settledColor;
+                    span.style.opacity = '1';
+                    span.style.transform = 'none';
+                    span.style.filter = 'none';
+                  },
                 }
-              }
-              runScramble(picked.sort((a, b) => a - b));
-            }, loopDelay);
+              );
+            }
+          } else {
+            allSettled = false;
+            if (shouldChangeGlyph && span.dataset.settled !== 'true') {
+              span.textContent = getRandomChar();
+            }
           }
+        });
+
+        if (progress >= 1 || allSettled) {
+          settleAllImmediately();
+          if (loop && !document.hidden) {
+            scheduleNextLoop();
+          }
+          return;
         }
-      }, 45);
+
+        rafIdRef.current = requestAnimationFrame(tick);
+      };
+
+      rafIdRef.current = requestAnimationFrame(tick);
     },
     [
       characters,
       duration,
       getRandomChar,
       loop,
-      loopDelay,
       prefersReduced,
       tier,
       scrambleColor,
       settledColor,
       flashColor,
+      settleAllImmediately,
     ]
   );
 
-  // Initial trigger and lifecycle cleanup
-  useEffect(() => {
-    // Initial entrance scramble after short mounting delay
-    const initialDelayTimer = setTimeout(() => {
-      runScramble();
-    }, 120);
+  const scheduleNextLoop = useCallback(() => {
+    if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
+    loopTimerRef.current = setTimeout(() => {
+      if (document.hidden) return;
+      const nonSpaceIndices = characters
+        .map((char, i) => (char !== ' ' ? i : -1))
+        .filter((i) => i !== -1);
+      if (nonSpaceIndices.length === 0) return;
+      const pickCount = Math.min(nonSpaceIndices.length, Math.floor(Math.random() * 3) + 3);
+      const picked: number[] = [];
+      while (picked.length < pickCount && picked.length < nonSpaceIndices.length) {
+        const r = nonSpaceIndices[Math.floor(Math.random() * nonSpaceIndices.length)];
+        if (!picked.includes(r)) {
+          picked.push(r);
+        }
+      }
+      runScramble(picked.sort((a, b) => a - b));
+    }, loopDelay);
+  }, [characters, loopDelay, runScramble]);
 
-    // Pause / resume on visibilitychange
+  // Lifecycle & event listeners
+  useEffect(() => {
+    // Chạy scramble lần đầu sau 80ms delay ngắn
+    const initialTimer = setTimeout(() => {
+      runScramble();
+    }, 80);
+
+    // Xử lý visibilitychange chuẩn xác
     const handleVisibility = () => {
       if (document.hidden) {
-        if (frameIntervalRef.current) clearInterval(frameIntervalRef.current);
-        if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
-      } else if (loop) {
-        runScramble();
+        if (rafIdRef.current !== null) {
+          cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = null;
+        }
+        if (watchdogTimerRef.current !== null) {
+          clearTimeout(watchdogTimerRef.current);
+          watchdogTimerRef.current = null;
+        }
+        if (loopTimerRef.current !== null) {
+          clearTimeout(loopTimerRef.current);
+          loopTimerRef.current = null;
+        }
+        cellSettleTimersRef.current.forEach((t) => clearTimeout(t));
+        cellSettleTimersRef.current.clear();
+      } else {
+        if (!loop) {
+          // Mode "once": chốt NGAY chữ thật khi tab hiện lại
+          settleAllImmediately();
+        } else {
+          // Mode "continuous": reset mọi ô về chữ thật rồi lên lịch lại sạch
+          settleAllImmediately();
+          scheduleNextLoop();
+        }
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      clearTimeout(initialDelayTimer);
-      if (frameIntervalRef.current) clearInterval(frameIntervalRef.current);
-      if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
+      clearTimeout(initialTimer);
+      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
+      if (watchdogTimerRef.current !== null) clearTimeout(watchdogTimerRef.current);
+      if (loopTimerRef.current !== null) clearTimeout(loopTimerRef.current);
+      cellSettleTimersRef.current.forEach((t) => clearTimeout(t));
+      cellSettleTimersRef.current.clear();
       document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [runScramble, loop]);
 
-  // Full re-scramble on mouse hover
+      characters.forEach((_, idx) => {
+        const span = spanRefs.current[idx];
+        if (span) gsap.killTweensOf(span);
+      });
+    };
+  }, [text, runScramble, settleAllImmediately, scheduleNextLoop, loop, characters]);
+
+  // Mouse hover trigger (chỉ chạy lại khi không giảm chuyển động)
   const handleMouseEnter = () => {
-    if (!triggerOnHover || prefersReduced || tier === 'off') return;
+    if (!triggerOnHover || prefersReduced || tier === 'off' || tier === 'low') return;
     if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
     runScramble();
   };
