@@ -3,10 +3,15 @@
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
+import gsap from 'gsap';
 import { setToken } from '../../lib/auth';
-import { Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
 import ScrambleText from '../../components/fx/ScrambleText';
 import AnimatedLogo from '../../components/login/AnimatedLogo';
+import SciFiInput from '../../components/login/SciFiInput';
+import BurstCheckbox from '../../components/login/BurstCheckbox';
+import { useGfxQuality } from '../../components/three/hooks/useGfxQuality';
+import { useReducedMotion } from '../../components/three/hooks/useReducedMotion';
 
 const CommandCenterGlobeCanvas = dynamic(
   () => import('../../components/three/CommandCenterGlobeCanvas'),
@@ -28,7 +33,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
   // 3D Scene Interactive states
@@ -37,6 +41,32 @@ export default function LoginPage() {
   const [isErrorFlash, setIsErrorFlash] = useState(false);
   const [cardShake, setCardShake] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const { tier } = useGfxQuality();
+  const prefersReduced = useReducedMotion();
+  const isMinimalFx = tier === 'off' || prefersReduced;
+
+  // Intro Stagger animation from bottom up (60ms/item)
+  useEffect(() => {
+    if (!formRef.current || isMinimalFx) return;
+
+    const items = formRef.current.querySelectorAll('.login-form-stagger');
+    if (items.length > 0) {
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: 16 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.45,
+          stagger: 0.06,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        }
+      );
+    }
+  }, [isMinimalFx]);
 
   // Mouse move parallax tracking
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -210,141 +240,54 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4" noValidate>
+          <form ref={formRef} onSubmit={handleLogin} className="space-y-4" noValidate>
             {/* Username */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="username"
-                className="text-[11px] font-bold uppercase tracking-widest"
-                style={{ color: 'var(--fp-text-muted)' }}
-              >
-                Tên đăng nhập
-              </label>
-              <div className="relative">
-                <User
-                  size={14}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--fp-text-muted)' }}
-                  aria-hidden="true"
-                />
-                <input
-                  id="username"
-                  type="text"
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
-                  required
-                  autoComplete="username"
-                  className="w-full px-3 py-2.5 rounded-xl text-sm transition-all outline-none"
-                  style={{
-                    paddingLeft: '38px',
-                    background: 'rgba(9, 9, 11, 0.7)',
-                    border: '1px solid var(--fp-border-mid)',
-                    color: 'var(--fp-text-primary)',
-                  }}
-                  onFocus={e => {
-                    e.currentTarget.style.borderColor = 'var(--fp-accent)';
-                    e.currentTarget.style.boxShadow = '0 0 0 2px var(--fp-accent-glow)';
-                  }}
-                  onBlur={e => {
-                    e.currentTarget.style.borderColor = 'var(--fp-border-mid)';
-                    e.currentTarget.style.boxShadow = 'none';
-                  }}
-                  placeholder="username"
-                />
-              </div>
+            <div className="login-form-stagger">
+              <SciFiInput
+                id="username"
+                type="text"
+                label="Tên đăng nhập"
+                value={username}
+                onChange={setUsername}
+                placeholder="username"
+                icon={<User size={14} />}
+                autoComplete="username"
+                required
+                hasError={isErrorFlash || !!error}
+              />
             </div>
 
             {/* Password */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="password"
-                className="text-[11px] font-bold uppercase tracking-widest"
-                style={{ color: 'var(--fp-text-muted)' }}
-              >
-                Mật khẩu
-              </label>
-              <div className="relative">
-                <Lock
-                  size={14}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2"
-                  style={{ color: 'var(--fp-text-muted)' }}
-                  aria-hidden="true"
-                />
-                <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  onFocus={e => {
-                    setIsPasswordFocused(true);
-                    e.currentTarget.style.borderColor = 'var(--fp-accent)';
-                    e.currentTarget.style.boxShadow = '0 0 0 2px var(--fp-accent-glow)';
-                  }}
-                  onBlur={e => {
-                    setIsPasswordFocused(false);
-                    e.currentTarget.style.borderColor = 'var(--fp-border-mid)';
-                    e.currentTarget.style.boxShadow = 'none';
-                  }}
-                  required
-                  autoComplete="current-password"
-                  className="w-full px-3 py-2.5 rounded-xl text-sm transition-all outline-none"
-                  style={{
-                    paddingLeft: '38px',
-                    paddingRight: '38px',
-                    background: 'rgba(9, 9, 11, 0.7)',
-                    border: '1px solid var(--fp-border-mid)',
-                    color: 'var(--fp-text-primary)',
-                  }}
-                  placeholder="••••••••"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(v => !v)}
-                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:text-white transition-colors"
-                  style={{ color: 'var(--fp-text-muted)' }}
-                >
-                  {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-                </button>
-              </div>
+            <div className="login-form-stagger">
+              <SciFiInput
+                id="password"
+                type="password"
+                label="Mật khẩu"
+                value={password}
+                onChange={setPassword}
+                placeholder="••••••••"
+                icon={<Lock size={14} />}
+                autoComplete="current-password"
+                required
+                hasError={isErrorFlash || !!error}
+                onFocusChange={setIsPasswordFocused}
+              />
             </div>
 
             {/* Remember Me */}
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2.5 cursor-pointer group">
-                <div className="relative flex items-center justify-center">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="peer sr-only"
-                  />
-                  <div 
-                    className="w-4 h-4 border rounded transition-all flex items-center justify-center group-hover:border-orange-400"
-                    style={{
-                      borderColor: rememberMe ? 'var(--fp-accent)' : 'var(--fp-border-strong)',
-                      background: rememberMe ? 'var(--fp-accent)' : 'transparent',
-                    }}
-                  >
-                    <svg 
-                      className="w-3 h-3 text-white transition-transform" 
-                      style={{ transform: rememberMe ? 'scale(1)' : 'scale(0)' }}
-                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                  </div>
-                </div>
-                <span className="text-[12px] font-medium select-none" style={{ color: 'var(--fp-text-primary)' }}>
-                  Ghi nhớ đăng nhập
-                </span>
-              </label>
+            <div className="flex items-center justify-between pt-0.5 login-form-stagger">
+              <BurstCheckbox
+                id="login-remember-me"
+                checked={rememberMe}
+                onChange={setRememberMe}
+                label="Ghi nhớ đăng nhập"
+              />
             </div>
 
             {/* Error Banner */}
             {error && (
               <div
-                className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg animate-fp-fade-up"
+                className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg animate-fp-fade-up login-form-stagger"
                 role="alert"
                 style={{
                   background: 'var(--fp-offline-bg)',
@@ -356,17 +299,32 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Submit Button with futuristic shimmer */}
+            {/* Submit Button with futuristic shimmer & diagonal sheen sweep */}
             <button
               type="submit"
               id="login-submit"
               disabled={loading || isSuccess}
-              className="relative overflow-hidden w-full mt-3 py-3 px-4 rounded-xl font-bold text-sm text-white transition-all transform active:scale-95 disabled:opacity-70 shadow-lg cursor-pointer"
+              className="relative overflow-hidden w-full mt-3 py-3 px-4 rounded-xl font-bold text-sm text-white transition-all transform active:scale-95 disabled:opacity-70 shadow-lg cursor-pointer login-form-stagger"
               style={{
                 background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
                 boxShadow: '0 8px 24px rgba(250, 93, 25, 0.35)',
               }}
             >
+              {/* Diagonal sheen sweep every ~4s when idle */}
+              {!loading && !isSuccess && !isMinimalFx && (
+                <div
+                  className="absolute inset-0 pointer-events-none overflow-hidden rounded-xl"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="w-1/2 h-full bg-gradient-to-r from-transparent via-white/25 to-transparent skew-x-[-25deg]"
+                    style={{
+                      animation: 'sheenSweepMotion 4.2s ease-in-out infinite',
+                    }}
+                  />
+                </div>
+              )}
+
               {loading && (
                 <div
                   className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-shimmer"
@@ -394,6 +352,24 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          {/* Embedded style for sheen sweep motion */}
+          <style jsx>{`
+            @keyframes sheenSweepMotion {
+              0%,
+              70% {
+                transform: translateX(-150%) skewX(-25deg);
+                opacity: 0;
+              }
+              82% {
+                opacity: 1;
+              }
+              100% {
+                transform: translateX(350%) skewX(-25deg);
+                opacity: 0;
+              }
+            }
+          `}</style>
 
           {/* Footer */}
           <p
