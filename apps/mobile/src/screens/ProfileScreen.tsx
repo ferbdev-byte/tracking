@@ -12,6 +12,7 @@ import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
 import Sheet from '../components/ui/Sheet';
 import Button from '../components/ui/Button';
+import * as Updates from 'expo-updates';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
@@ -234,6 +235,13 @@ export default function ProfileScreen({ navigation }: any) {
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<LogOut size={20} color={C.danger} />, 'Đăng xuất khỏi thiết bị', 'Dữ liệu chưa đồng bộ sẽ được giữ lại', undefined, handleLogout, true)}
             </View>
+          </View>
+
+          {/* Updates Debug Info */}
+          <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
+            <Text style={{ fontSize: 11, color: C.subText, letterSpacing: 0.3 }}>
+              OTA: {Updates.updateId ? Updates.updateId.substring(0, 8) : 'embedded'} | Runtime: {Updates.runtimeVersion || 'N/A'}
+            </Text>
           </View>
           
         </Animated.View>

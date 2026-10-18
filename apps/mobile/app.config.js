@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "FieldPulse",
   slug: "mobile",
-  version: "1.0.2",
+  version: "1.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
