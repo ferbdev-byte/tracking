@@ -92,11 +92,11 @@ async function checkIOSSandboxIntegrity(): Promise<boolean> {
  * Only returns warnings, never blocks user actions, login or attendance.
  */
 export async function checkDeviceSecurity(): Promise<SecurityCheckResult> {
-  const defaultSafeResult: SecurityCheckResult = {
-    isCompromised: false,
-    isRootedOrJailbroken: false,
+  const defaultUnsafeResult: SecurityCheckResult = {
+    isCompromised: true,
+    isRootedOrJailbroken: true,
     isEmulator: false,
-    reasons: [],
+    reasons: ['Không thể xác minh tính toàn vẹn thiết bị (lỗi kiểm tra an ninh)'],
   };
 
   try {
@@ -131,7 +131,7 @@ export async function checkDeviceSecurity(): Promise<SecurityCheckResult> {
       reasons,
     };
   } catch (error) {
-    console.warn('[SecurityService] Non-blocking check encountered error:', error);
-    return defaultSafeResult;
+    console.error('[SecurityService] Non-blocking check encountered error, defaulting to unverified state:', error);
+    return defaultUnsafeResult;
   }
 }

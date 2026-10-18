@@ -16,25 +16,24 @@
 - **Status**: Fixed
 
 ---
+
 ## [2026-10-06 19:15] - TrackingScreen Syntax Error During UI Injection
 
 - **Type**: Agent
 - **Severity**: High
 - **File**: \pps/mobile/src/screens/TrackingScreen.tsx\
 - **Agent**: Jarvis
-- **Root Cause**: Thay th¿ nh§m block mã nguÓn. Thay vì chÉ ghi è block JSX cça \TrackingScreen\, lÇnh ã vô tình xóa i toàn bÙ logic hooks (të dòng 77 trß i) vì tìm ki¿m sai keyword \if (isCheckingIn)\.
+- **Root Cause**: Thay tháº¿ nháº§m block mÃ£ nguá»“n. Thay vÃ¬ chá»‰ ghi Ä‘Ã¨ block JSX cá»§a \TrackingScreen\, lá»‡nh Ä‘Ã£ vÃ´ tÃ¬nh xÃ³a Ä‘i toÃ n bá»™ logic hooks (tá»« dÃ²ng 77 trá»Ÿ Ä‘i) vÃ¬ tÃ¬m kiáº¿m sai keyword \if (isCheckingIn)\.
 - **Error Message**: 
   \\\
   Unexpected token, expected \
 \ (392:0)
   \\\
-- **Fix Applied**: Khôi phåc l¡i të b£n backup, tìm úng \lastIndexOf('if (isCheckingIn)')\ và ghi è ph§n render.
-- **Prevention**: Khi thay th¿ code tñ Ùng b±ng script, không dùng \indexOf\ cho các të khóa phÕ bi¿n mà ph£i tìm chính xác index b±ng regex chuyên sâu ho·c AST parser.
+- **Fix Applied**: KhÃ´i phá»¥c láº¡i tá»« báº£n backup, tÃ¬m Ä‘Ãºng \lastIndexOf('if (isCheckingIn)')\ vÃ  ghi Ä‘Ã¨ pháº§n render.
+- **Prevention**: Khi thay tháº¿ code tá»± Ä‘á»™ng báº±ng script, khÃ´ng dÃ¹ng \indexOf\ cho cÃ¡c tá»« khÃ³a phá»• biáº¿n mÃ  pháº£i tÃ¬m chÃ­nh xÃ¡c index báº±ng regex chuyÃªn sÃ¢u hoáº·c AST parser.
 - **Status**: Fixed
 
 ---
-
-
 
 ## [2026-10-18 17:47] - Graphify MCP Missing Dependency ModuleNotFoundError
 
