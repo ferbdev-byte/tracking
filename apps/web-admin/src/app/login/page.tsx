@@ -4,8 +4,9 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { setToken } from '../../lib/auth';
-import { Radar, Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import ScrambleText from '../../components/fx/ScrambleText';
+import AnimatedLogo from '../../components/login/AnimatedLogo';
 
 const CommandCenterGlobeCanvas = dynamic(
   () => import('../../components/three/CommandCenterGlobeCanvas'),
@@ -170,16 +171,12 @@ export default function LoginPage() {
         >
           {/* Brand */}
           <div className="flex flex-col items-center mb-7">
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 relative group"
-              style={{
-                background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
-                boxShadow: '0 10px 25px rgba(250, 93, 25, 0.35)',
-              }}
-            >
-              <Radar size={28} className="text-white animate-spin-slow" strokeWidth={2.5} aria-hidden="true" />
-              <div className="absolute -inset-1 rounded-2xl bg-orange-500/20 blur-sm pointer-events-none" />
-            </div>
+            <AnimatedLogo
+              isPasswordFocused={isPasswordFocused}
+              isSuccess={isSuccess}
+              isError={isErrorFlash}
+              mousePos={mousePos}
+            />
             <h1
               className="text-2xl font-black tracking-tight"
               style={{ color: 'var(--fp-text-primary)' }}
