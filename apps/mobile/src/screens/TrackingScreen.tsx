@@ -14,6 +14,7 @@ import {
   LayoutAnimation,
   UIManager,
   Animated,
+  Easing,
   Modal,
   DeviceEventEmitter,
 } from "react-native";
@@ -74,6 +75,7 @@ import {
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
 import { theme, TAB_BAR_HEIGHT } from "../theme";
+import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 
@@ -132,7 +134,7 @@ export default function TrackingScreen({ navigation }: any) {
   const lastEmittedRef = useRef<{ lat: number; lng: number } | null>(null);
   const bootInProgressRef = useRef(false);
 
-  const gpsPulseAnim = useRef(new Animated.Value(0.4)).current;
+  const gpsPulseAnim = useRef(new Animated.Value(0)).current;
 
   // Check-in UX State
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
@@ -154,21 +156,21 @@ export default function TrackingScreen({ navigation }: any) {
   const cameraRef = useRef<CameraView>(null);
 
   useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(gpsPulseAnim, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-        Animated.timing(gpsPulseAnim, {
-          toValue: 0.4,
-          duration: 1000,
-          useNativeDriver: true,
-        }),
-      ]),
-    ).start();
-  }, []);
+    if (isReduceMotionEnabled()) {
+      gpsPulseAnim.setValue(0.5);
+      return;
+    }
+    const pulseLoop = Animated.loop(
+      Animated.timing(gpsPulseAnim, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    pulseLoop.start();
+    return () => pulseLoop.stop();
+  }, [gpsPulseAnim]);
 
   // Keep userRef in sync so GPS callback always has the latest user (avoids stale closure)
   useEffect(() => {
@@ -1621,11 +1623,33 @@ export default function TrackingScreen({ navigation }: any) {
                       gap: 8,
                     }}
                   >
-                    <View
-                      style={[styles.pulseDot, { backgroundColor: C.success }]}
-                    />
+                    <View style={{ position: "relative", width: 14, height: 14, justifyContent: "center", alignItems: "center" }}>
+                      <Animated.View
+                        style={[
+                          styles.pulseDotRing,
+                          {
+                            backgroundColor: currentLocation ? C.success : C.warning,
+                            transform: [
+                              {
+                                scale: gpsPulseAnim.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [1, 2.4],
+                                }),
+                              },
+                            ],
+                            opacity: gpsPulseAnim.interpolate({
+                              inputRange: [0, 0.7, 1],
+                              outputRange: [0.7, 0.2, 0],
+                            }),
+                          },
+                        ]}
+                      />
+                      <View
+                        style={[styles.pulseDot, { backgroundColor: currentLocation ? C.success : C.warning }]}
+                      />
+                    </View>
                     <Text style={[styles.radarTitle, { color: C.text }]}>
-                      Tọa độ GPS hiện tại
+                      {currentLocation ? "Tọa độ GPS hiện tại" : "Đang lấy tín hiệu GPS..."}
                     </Text>
                   </View>
                   <AnimatedButton
@@ -1653,11 +1677,38 @@ export default function TrackingScreen({ navigation }: any) {
                         style={[
                           styles.radarPing,
                           {
-                            backgroundColor: "rgba(10, 126, 164, 0.15)",
-                            transform: [{ scale: gpsPulseAnim }],
+                            backgroundColor: "rgba(2, 132, 199, 0.18)",
+                            transform: [
+                              {
+                                scale: gpsPulseAnim.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [0.8, 2.3],
+                                }),
+                              },
+                            ],
                             opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0.8, 1],
-                              outputRange: [0.5, 0],
+                              inputRange: [0, 0.6, 1],
+                              outputRange: [0.6, 0.2, 0],
+                            }),
+                          },
+                        ]}
+                      />
+                      <Animated.View
+                        style={[
+                          styles.radarPing,
+                          {
+                            backgroundColor: "rgba(34, 197, 94, 0.14)",
+                            transform: [
+                              {
+                                scale: gpsPulseAnim.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [1.1, 2.8],
+                                }),
+                              },
+                            ],
+                            opacity: gpsPulseAnim.interpolate({
+                              inputRange: [0, 0.5, 1],
+                              outputRange: [0.45, 0.1, 0],
                             }),
                           },
                         ]}
@@ -1833,9 +1884,9 @@ export default function TrackingScreen({ navigation }: any) {
             style={[
               styles.floatingActions,
               {
-                backgroundColor: "rgba(251,251,252,0.95)",
+                backgroundColor: "rgba(255, 255, 255, 0.96)",
                 borderTopColor: C.border,
-                paddingBottom: bottomOffsetWithTabBar + 12,
+                bottom: TAB_BAR_HEIGHT,
               },
             ]}
           >
@@ -2207,16 +2258,28 @@ const styles = StyleSheet.create({
   timelineStatusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   statusIndicator: { width: 8, height: 8, borderRadius: 4 },
   timelineStatus: { fontSize: 13, fontWeight: "600" },
+  pulseDotRing: {
+    position: "absolute",
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
 
   floatingActions: {
     position: "absolute",
-    bottom: 0,
     left: 0,
     right: 0,
-    padding: 20,
-    paddingBottom: 36,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 14,
     borderTopWidth: 1,
     alignItems: "center",
+    zIndex: 99,
+    elevation: 8,
+    shadowColor: "#0f172a",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
   },
   actionBtnPrimary: {
     flexDirection: "row",
