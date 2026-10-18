@@ -74,10 +74,12 @@ import {
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
-import { theme, TAB_BAR_HEIGHT } from "../theme";
+import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
+import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
+import { hapticFeedback } from "../utils/haptics";
 
 if (
   Platform.OS === "android" &&
@@ -95,11 +97,11 @@ const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
 export const useBottomBarLayout = () => {
   const insets = useSafeAreaInsets();
   const bottomInset = Math.max(insets.bottom, 16);
-  const bottomOffsetWithTabBar = bottomInset + TAB_BAR_HEIGHT;
+  const bottomOffsetWithTabBar = bottomInset + CUSTOM_TAB_BAR_HEIGHT;
   return {
     insets,
     bottomInset,
-    tabBarHeight: TAB_BAR_HEIGHT,
+    tabBarHeight: CUSTOM_TAB_BAR_HEIGHT,
     bottomOffsetWithTabBar,
   };
 };
@@ -549,6 +551,7 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleManualSync = async () => {
     if (!user) return;
+    hapticFeedback.touch();
     try {
       const netState = await NetInfo.fetch();
       if (!netState.isConnected) {
@@ -589,6 +592,7 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleStartShift = async () => {
     if (!user) return;
+    hapticFeedback.action();
     const tStart = Date.now();
     if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
 
@@ -736,6 +740,7 @@ export default function TrackingScreen({ navigation }: any) {
       ]);
 
       setElapsedTime("00:00:00");
+      hapticFeedback.success();
       if (__DEV__) console.log(`[PERF][${Date.now()}] Local storage & DB save took ${Date.now() - tDb}ms. Total handleStartShift took ${Date.now() - tStart}ms`);
 
       syncAll(user.id).catch(() => {});
@@ -749,12 +754,14 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleEndShift = async () => {
     if (!user) return;
+    hapticFeedback.action();
     Alert.alert("Xác nhận", "Kết thúc ca làm việc hôm nay?", [
       { text: "Hủy", style: "cancel" },
       {
         text: "Kết thúc",
         style: "destructive",
         onPress: async () => {
+          hapticFeedback.action();
           setShiftLoadingStep("Đang kết thúc ca...");
           setIsShiftLoading(true);
           try {
@@ -890,6 +897,7 @@ export default function TrackingScreen({ navigation }: any) {
             // Disconnect socket and stop background GPS
             disconnectSocket();
             await stopBackgroundTracking();
+            hapticFeedback.success();
           } catch (error: any) {
             Alert.alert("Lỗi", "Không thể kết thúc ca làm việc.");
           } finally {
@@ -904,6 +912,7 @@ export default function TrackingScreen({ navigation }: any) {
   const handleCapturePhoto = async (
     type: "REGULAR" | "OVERTIME" = "REGULAR",
   ) => {
+    hapticFeedback.action();
     setCheckinType(type);
 
     if (type === "OVERTIME") {
@@ -931,6 +940,7 @@ export default function TrackingScreen({ navigation }: any) {
       Alert.alert("Lỗi camera", "Camera chưa sẵn sàng, vui lòng thử lại.");
       return;
     }
+    hapticFeedback.action();
     setIsUploading(true);
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
@@ -978,6 +988,7 @@ export default function TrackingScreen({ navigation }: any) {
     const effectiveType = typeOverride ?? checkinType;
     if (!bypassImage && !capturedImageUri) return;
     if (!user) return;
+    hapticFeedback.action();
     setIsUploading(true);
     setUploadError(null);
 
@@ -1185,6 +1196,7 @@ export default function TrackingScreen({ navigation }: any) {
       await loadCheckins();
       setSuccessSynced(isSynced === 1);
       setShowSuccess(true);
+      hapticFeedback.success();
       if (__DEV__) console.log(`[PERF][${Date.now()}] Total confirmAndUploadCheckin took ${Date.now() - tCheckinStart}ms`);
       setTimeout(() => {
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -1195,6 +1207,7 @@ export default function TrackingScreen({ navigation }: any) {
           .catch(() => {});
       }, 1500);
     } catch (e: any) {
+      hapticFeedback.error();
       const stepName = uploadingStep || "Xử lý dữ liệu";
       const errorMsg = e?.message || (typeof e === 'string' ? e : 'Lỗi không xác định');
       console.error(`[Checkin Error] Tại bước: ${stepName}`, e);
@@ -1425,34 +1438,6 @@ export default function TrackingScreen({ navigation }: any) {
         style={[styles.container, { backgroundColor: C.bg }]}
         edges={["top", "left", "right"]}
       >
-        {/* Premium Background Decorations */}
-        <View
-          style={[
-            styles.bgDeco,
-            {
-              top: -100,
-              left: -50,
-              width: 300,
-              height: 300,
-              backgroundColor: C.accentLight,
-              borderRadius: 150,
-            },
-          ]}
-        />
-        <View
-          style={[
-            styles.bgDeco,
-            {
-              bottom: 100,
-              right: -50,
-              width: 250,
-              height: 250,
-              backgroundColor: "rgba(52, 199, 89, 0.04)",
-              borderRadius: 125,
-            },
-          ]}
-        />
-
         <ScrollView
           contentContainerStyle={[
             styles.scrollContent,
@@ -1884,9 +1869,9 @@ export default function TrackingScreen({ navigation }: any) {
             style={[
               styles.floatingActions,
               {
-                backgroundColor: "rgba(255, 255, 255, 0.96)",
-                borderTopColor: C.border,
-                bottom: TAB_BAR_HEIGHT,
+                backgroundColor: "rgba(24, 24, 27, 0.88)",
+                borderColor: C.border,
+                bottom: bottomOffsetWithTabBar + 10,
               },
             ]}
           >
@@ -1971,7 +1956,9 @@ export default function TrackingScreen({ navigation }: any) {
                   styles.actionBtnSecondary,
                   {
                     backgroundColor:
-                      policy === "AFTER_WORK" ? "#e0e0e0" : C.dangerLight,
+                      policy === "AFTER_WORK" ? "rgba(255, 255, 255, 0.08)" : C.dangerLight,
+                    borderWidth: 1,
+                    borderColor: policy === "AFTER_WORK" ? C.border : "rgba(255, 69, 58, 0.3)",
                   },
                 ]}
               >
@@ -2008,19 +1995,19 @@ export default function TrackingScreen({ navigation }: any) {
 }
 
 const C = {
-  bg: theme.colors.background,
-  surface: theme.colors.surface,
+  bg: "transparent",
+  surface: "rgba(24, 24, 27, 0.78)",
   text: theme.colors.textPrimary,
   subText: theme.colors.textSecondary,
-  border: theme.colors.border,
-  borderStrong: theme.colors.borderStrong,
+  border: "rgba(255, 255, 255, 0.12)",
+  borderStrong: "rgba(255, 255, 255, 0.22)",
   accent: theme.colors.primary,
-  accentLight: theme.colors.primaryGlow,
+  accentLight: "rgba(10, 126, 164, 0.18)",
   danger: theme.colors.danger,
-  dangerLight: theme.colors.dangerLight,
+  dangerLight: "rgba(255, 69, 58, 0.18)",
   success: theme.colors.success,
   warning: theme.colors.warning,
-  shadow: '#0f172a',
+  shadow: "#000000",
 };
 
 const styles = StyleSheet.create({
@@ -2267,19 +2254,20 @@ const styles = StyleSheet.create({
 
   floatingActions: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
+    left: 16,
+    right: 16,
+    paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 14,
-    borderTopWidth: 1,
+    borderWidth: 1,
+    borderRadius: 24,
     alignItems: "center",
     zIndex: 99,
     elevation: 8,
-    shadowColor: "#0f172a",
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
   },
   actionBtnPrimary: {
     flexDirection: "row",
@@ -2404,13 +2392,15 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 8,
     gap: 16,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
   },
   privateInfoRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   privateInfoText: {
     fontSize: 14,
     fontWeight: "600",
-    color: "#1C1C1E",
+    color: "#F8FAFC",
     flex: 1,
   },
   scanActionBtn: {
@@ -2429,7 +2419,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  previewContainer: { flex: 1, backgroundColor: "#FBFBFC" },
+  previewContainer: { flex: 1, backgroundColor: "#09090b" },
   previewImage: { flex: 1 },
   topGradient: { position: "absolute", top: 0, left: 0, right: 0, height: 120 },
   previewHeader: {
@@ -2475,10 +2465,12 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 28,
     overflow: "hidden",
-    backgroundColor: "rgba(255, 255, 255, 0.95)",
-    shadowColor: "rgba(0,0,0,0.15)",
+    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.15)",
+    shadowColor: "#000000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.5,
     shadowRadius: 20,
     elevation: 10,
   },
@@ -2506,7 +2498,7 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderRadius: 23,
-    backgroundColor: "rgba(0,0,0,0.05)",
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
@@ -2514,10 +2506,10 @@ const styles = StyleSheet.create({
   secondaryActionBtnText: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#1C1C1E",
+    color: "#F8FAFC",
   },
   errorText: {
-    color: "#FF3B30",
+    color: "#FF453A",
     fontSize: 14,
     textAlign: "center",
     marginBottom: 14,
@@ -2526,7 +2518,7 @@ const styles = StyleSheet.create({
 
   successContainer: {
     flex: 1,
-    backgroundColor: "#FBFBFC",
+    backgroundColor: "#09090b",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -2534,10 +2526,10 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: "rgba(52, 199, 89, 0.1)",
+    backgroundColor: "rgba(52, 199, 89, 0.15)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 24,
   },
-  successText: { fontSize: 28, fontWeight: "800", color: "#1C1C1E" },
+  successText: { fontSize: 24, fontWeight: "800", color: "#F8FAFC", textAlign: "center", paddingHorizontal: 20 },
 });

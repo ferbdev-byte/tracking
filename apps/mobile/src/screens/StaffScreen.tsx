@@ -10,6 +10,9 @@ import FieldHeader from '../components/FieldHeader';
 import FieldEmptyState from '../components/FieldEmptyState';
 import Skeleton from '../components/ui/Skeleton';
 import AnimatedButton from '../components/AnimatedButton';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -83,6 +86,7 @@ export default function StaffScreen({ navigation }: any) {
 
   const callPhone = (phone: string) => {
     if (!phone) return;
+    hapticFeedback.action();
     Linking.openURL(`tel:${phone}`).catch(() => {
       Alert.alert('Lỗi', 'Không thể thực hiện cuộc gọi');
     });
@@ -94,49 +98,54 @@ export default function StaffScreen({ navigation }: any) {
     return `${API_URL}${url.startsWith('/') ? url : '/' + url}`;
   };
 
-  const renderItem = ({ item }: { item: any }) => (
-    <View style={styles.card}>
-      <View style={styles.avatarContainer}>
-        {item.avatarUrl ? (
-          <Image source={{ uri: getAvatarUrl(item.avatarUrl) }} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarPlaceholder}>
-            <User size={24} color={theme.colors.primary} />
-          </View>
-        )}
-      </View>
-      
-      <View style={styles.infoContainer}>
-        <Text style={styles.name}>{item.fullName || 'Chưa cập nhật'}</Text>
-        <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${item.employeeCode}` : 'Chưa có mã'}</Text>
+  const renderItem = ({ item, index }: { item: any; index: number }) => (
+    <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 45, 300))}>
+      <View style={styles.card}>
+        <View style={styles.avatarContainer}>
+          {item.avatarUrl ? (
+            <Image source={{ uri: getAvatarUrl(item.avatarUrl) }} style={styles.avatar} />
+          ) : (
+            <View style={styles.avatarPlaceholder}>
+              <User size={24} color={theme.colors.primary} />
+            </View>
+          )}
+        </View>
         
-        {item.role && (
-          <View style={styles.roleContainer}>
-            <Building2 size={12} color={theme.colors.textSecondary} />
-            <Text style={styles.roleText}>{item.role === 'admin' ? 'Quản trị viên' : (item.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
-          </View>
+        <View style={styles.infoContainer}>
+          <Text style={styles.name}>{item.fullName || 'Chưa cập nhật'}</Text>
+          <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${item.employeeCode}` : 'Chưa có mã'}</Text>
+          
+          {item.role && (
+            <View style={styles.roleContainer}>
+              <Building2 size={12} color={theme.colors.textSecondary} />
+              <Text style={styles.roleText}>{item.role === 'admin' ? 'Quản trị viên' : (item.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
+            </View>
+          )}
+        </View>
+
+        {item.phone && (
+          <TouchableOpacity
+            style={styles.phoneButton}
+            onPress={() => callPhone(item.phone)}
+            accessibilityRole="button"
+            accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Phone size={20} color={theme.colors.primary} />
+          </TouchableOpacity>
         )}
       </View>
-
-      {item.phone && (
-        <TouchableOpacity
-          style={styles.phoneButton}
-          onPress={() => callPhone(item.phone)}
-          accessibilityRole="button"
-          accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Phone size={20} color={theme.colors.primary} />
-        </TouchableOpacity>
-      )}
-    </View>
+    </Animated.View>
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Danh bạ nhân sự"
-        onBack={() => navigation.goBack()}
+        onBack={() => {
+          hapticFeedback.touch();
+          navigation.goBack();
+        }}
       />
 
       <View style={styles.searchContainer}>
@@ -184,21 +193,21 @@ export default function StaffScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+  container: { flex: 1, backgroundColor: 'transparent' },
   
   searchContainer: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
+    borderBottomColor: 'rgba(255, 255, 255, 0.12)',
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     borderRadius: 14,
     paddingHorizontal: 14,
     minHeight: 48,
@@ -211,25 +220,29 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   
-  list: { padding: 16, paddingBottom: 100 },
+  list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
     padding: 16,
     borderRadius: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.card
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
   
   avatarContainer: { marginRight: 14 },
-  avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: theme.colors.borderStrong },
+  avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.2)' },
   avatarPlaceholder: {
     width: 50, height: 50, borderRadius: 25,
-    backgroundColor: theme.colors.primaryGlow,
-    borderWidth: 1, borderColor: theme.colors.borderStrong,
+    backgroundColor: 'rgba(10, 126, 164, 0.18)',
+    borderWidth: 1, borderColor: 'rgba(10, 126, 164, 0.3)',
     alignItems: 'center', justifyContent: 'center'
   },
   
@@ -242,9 +255,9 @@ const styles = StyleSheet.create({
   phoneButton: {
     width: 48, height: 48,
     borderRadius: 24,
-    backgroundColor: theme.colors.primaryGlow,
+    backgroundColor: 'rgba(10, 126, 164, 0.18)',
     borderWidth: 1,
-    borderColor: theme.colors.primary,
+    borderColor: 'rgba(10, 126, 164, 0.35)',
     alignItems: 'center', justifyContent: 'center',
     marginLeft: 8
   },
