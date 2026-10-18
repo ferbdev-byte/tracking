@@ -8,6 +8,7 @@ import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
 import { useGSAP, animateStagger } from '../../lib/motion';
+import EmptyState3D from '../../components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -436,32 +437,33 @@ export default function LeavesPage() {
             </div>
           </div>
         ) : filteredLeaves.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center" style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '12px' }}>
-            <CalendarDays size={48} className="text-[var(--fp-text-muted)] mb-4 opacity-50" />
+          <div className="py-12" style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '12px' }}>
             {searchQuery || filterStatus !== 'ALL' ? (
-              <>
-                <h3 className="text-lg font-medium text-white mb-2">Không tìm thấy đơn xin phép phù hợp</h3>
-                <p className="text-[var(--fp-text-secondary)] mb-4 max-w-md">
-                  Không có kết quả nào khớp với bộ lọc hoặc từ khóa tìm kiếm đã chọn.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setFilterStatus('ALL');
-                  }}
-                  className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
-                >
-                  Xóa bộ lọc
-                </button>
-              </>
+              <EmptyState3D
+                enable3D={false}
+                icon={<CalendarDays size={26} />}
+                title="Không tìm thấy đơn xin phép phù hợp"
+                description="Không có kết quả nào khớp với bộ lọc hoặc từ khóa tìm kiếm đã chọn."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFilterStatus('ALL');
+                    }}
+                    className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
+                  >
+                    Xóa bộ lọc
+                  </button>
+                }
+              />
             ) : (
-              <>
-                <h3 className="text-lg font-medium text-white mb-2">Chưa có đơn xin phép nào</h3>
-                <p className="text-[var(--fp-text-secondary)] max-w-md">
-                  Hiện chưa có nhân viên nào gửi yêu cầu xin nghỉ phép trong hệ thống.
-                </p>
-              </>
+              <EmptyState3D
+                enable3D={false}
+                icon={<CalendarDays size={26} />}
+                title="Chưa có đơn xin phép nào"
+                description="Hiện chưa có nhân viên nào gửi yêu cầu xin nghỉ phép trong hệ thống."
+              />
             )}
           </div>
         ) : (

@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { AlertTriangle, WifiOff, RefreshCw, Search, ChevronRight } from 'lucide-react';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
+import EmptyState3D from '../ui/EmptyState3D';
 
 /* ────────────────────────────────────────────────────────
    Utility helpers
@@ -219,14 +220,7 @@ export function ConnectionPill({ status }: { status: string }) {
 
 /* ── Empty State ─────────────────────────────────────── */
 export function EmptyState({ message }: { message: string }) {
-  return (
-    <div className="py-10 px-6 flex flex-col items-center gap-3">
-      <div className="w-[52px] h-[52px] rounded-full flex items-center justify-center bg-[var(--fp-bg-panel)] border border-[var(--fp-border)]">
-        <Search size={22} className="text-[var(--fp-text-muted)]" />
-      </div>
-      <p className="text-[14px] font-medium text-[var(--fp-text-secondary)] text-center">
-        {message}
-      </p>
-    </div>
-  );
+
+  return <EmptyState3D message={message} />;
 }
+
