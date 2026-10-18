@@ -1,9 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { setToken } from '../../lib/auth';
-import { Radar, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Radar, Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import TextScramble from '../../components/ui/TextScramble';
+
+const CommandCenterGlobeCanvas = dynamic(
+  () => import('../../components/three/CommandCenterGlobeCanvas'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-full flex items-center justify-center opacity-30">
+        <div className="w-64 h-64 rounded-full border border-orange-500/20 animate-pulse" />
+      </div>
+    ),
+  }
+);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -16,10 +30,28 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
+  // 3D Scene Interactive states
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [isErrorFlash, setIsErrorFlash] = useState(false);
+  const [cardShake, setCardShake] = useState(false);
+  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+  // Mouse move parallax tracking
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const { clientX, clientY, currentTarget } = e;
+    const { width, height } = currentTarget.getBoundingClientRect();
+    const x = (clientX / width) * 2 - 1;
+    const y = -(clientY / height) * 2 + 1;
+    setMousePos({ x, y });
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    setIsErrorFlash(false);
+    setCardShake(false);
 
     try {
       const res = await fetch(`${API_URL}/api/v1/auth/login`, {
@@ -32,18 +64,33 @@ export default function LoginPage() {
 
       if (!res.ok) {
         setError(data.error || 'Đăng nhập thất bại');
+        setIsErrorFlash(true);
+        setCardShake(true);
+        setTimeout(() => setCardShake(false), 600);
         return;
       }
 
       if (data.user?.role !== 'ADMIN' && data.user?.role !== 'IT' && data.user?.role !== 'SUPER_ADMIN') {
         setError('Bạn không có quyền truy cập FieldPulse Admin');
+        setIsErrorFlash(true);
+        setCardShake(true);
+        setTimeout(() => setCardShake(false), 600);
         return;
       }
 
+      // Success trigger 3D camera warp dive (~700ms)
+      setIsSuccess(true);
       setToken(data.token, rememberMe);
-      router.push('/');
+
+      // Transition smoothly within 750ms
+      setTimeout(() => {
+        router.push('/');
+      }, 750);
     } catch {
       setError('Không thể kết nối đến máy chủ');
+      setIsErrorFlash(true);
+      setCardShake(true);
+      setTimeout(() => setCardShake(false), 600);
     } finally {
       setLoading(false);
     }
@@ -51,217 +98,309 @@ export default function LoginPage() {
 
   return (
     <div
-      className="flex-1 w-full min-h-screen flex items-center justify-center relative overflow-hidden"
+      onMouseMove={handleMouseMove}
+      className="flex-1 w-full min-h-screen flex items-center justify-center relative overflow-hidden select-none"
       style={{ background: 'var(--fp-bg-base)' }}
     >
-      {/* Background grid pattern */}
+      {/* 3D WebGL Background / Side Display */}
       <div
-        aria-hidden="true"
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-0 pointer-events-none z-0 lg:left-1/3"
         style={{
-          backgroundImage: `
-            linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px)
-          `,
-          backgroundSize: '40px 40px',
-        }}
-      />
-
-      {/* Ambient glow */}
-      <div
-        aria-hidden="true"
-        className="absolute pointer-events-none"
-        style={{
-          top: '20%',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          width: '600px',
-          height: '400px',
-          background: 'radial-gradient(ellipse at center, rgba(59,130,246,0.06) 0%, transparent 70%)',
-          filter: 'blur(40px)',
-        }}
-      />
-
-      {/* Login Card */}
-      <div
-        className="relative w-full max-w-sm mx-4 animate-fp-fade-up"
-        style={{
-          background: 'var(--fp-bg-panel)',
-          border: '1px solid var(--fp-border-strong)',
-          borderRadius: 'var(--fp-radius-lg)',
-          boxShadow: 'var(--fp-shadow-lg)',
-          padding: '36px 32px',
+          opacity: 0.95,
+          transition: 'opacity 0.5s ease',
         }}
       >
-        {/* Brand */}
-        <div className="flex flex-col items-center mb-8">
-          <div
-            className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
-            style={{
-              background: 'var(--fp-accent)',
-              boxShadow: '0 8px 24px var(--fp-accent-glow)',
-            }}
-          >
-            <Radar size={26} className="text-white" strokeWidth={2.5} aria-hidden="true" />
+        <CommandCenterGlobeCanvas
+          isPasswordFocused={isPasswordFocused}
+          isSuccess={isSuccess}
+          isError={isErrorFlash}
+          mousePos={mousePos}
+        />
+      </div>
+
+      {/* Cyber Grid Overlay */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none z-0"
+        style={{
+          backgroundImage: `
+            linear-gradient(rgba(250,93,25,0.03) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(250,93,25,0.03) 1px, transparent 1px)
+          `,
+          backgroundSize: '48px 48px',
+        }}
+      />
+
+      {/* Ambient Glow */}
+      <div
+        aria-hidden="true"
+        className="absolute pointer-events-none z-0"
+        style={{
+          top: '25%',
+          left: '25%',
+          transform: 'translateX(-50%)',
+          width: '550px',
+          height: '450px',
+          background: 'radial-gradient(ellipse at center, rgba(250,93,25,0.08) 0%, transparent 70%)',
+          filter: 'blur(50px)',
+        }}
+      />
+
+      {/* Success Flash Overlay */}
+      {isSuccess && (
+        <div
+          className="absolute inset-0 z-50 pointer-events-none transition-opacity duration-700 bg-gradient-to-t from-orange-500/20 via-transparent to-white/10 animate-pulse"
+        />
+      )}
+
+      {/* Container with responsive positioning */}
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 lg:px-12 flex items-center justify-between">
+        {/* Left Side: Login Card */}
+        <div
+          className={`relative w-full max-w-md mx-auto lg:mx-0 backdrop-blur-2xl transition-transform duration-300 ${
+            cardShake ? 'animate-fp-shake' : ''
+          }`}
+          style={{
+            background: 'rgba(24, 24, 27, 0.88)',
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: 'var(--fp-radius-xl)',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(250, 93, 25, 0.15)',
+            padding: '38px 34px',
+          }}
+        >
+          {/* Brand */}
+          <div className="flex flex-col items-center mb-7">
+            <div
+              className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 relative group"
+              style={{
+                background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
+                boxShadow: '0 10px 25px rgba(250, 93, 25, 0.35)',
+              }}
+            >
+              <Radar size={28} className="text-white animate-spin-slow" strokeWidth={2.5} aria-hidden="true" />
+              <div className="absolute -inset-1 rounded-2xl bg-orange-500/20 blur-sm pointer-events-none" />
+            </div>
+            <h1
+              className="text-2xl font-black tracking-tight"
+              style={{ color: 'var(--fp-text-primary)' }}
+            >
+              FieldPulse
+            </h1>
+            <p
+              className="text-xs mt-1 font-semibold tracking-wider uppercase flex items-center gap-1.5"
+              style={{ color: 'var(--fp-accent)' }}
+            >
+              <ShieldCheck size={13} />
+              <TextScramble text="Admin Command Center" duration={0.9} />
+            </p>
           </div>
-          <h1
-            className="text-xl font-black tracking-tight"
-            style={{ color: 'var(--fp-text-primary)' }}
-          >
-            FieldPulse
-          </h1>
+
+          <form onSubmit={handleLogin} className="space-y-4" noValidate>
+            {/* Username */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="username"
+                className="text-[11px] font-bold uppercase tracking-widest"
+                style={{ color: 'var(--fp-text-muted)' }}
+              >
+                Tên đăng nhập
+              </label>
+              <div className="relative">
+                <User
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--fp-text-muted)' }}
+                  aria-hidden="true"
+                />
+                <input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={e => setUsername(e.target.value)}
+                  required
+                  autoComplete="username"
+                  className="w-full px-3 py-2.5 rounded-xl text-sm transition-all outline-none"
+                  style={{
+                    paddingLeft: '38px',
+                    background: 'rgba(9, 9, 11, 0.7)',
+                    border: '1px solid var(--fp-border-mid)',
+                    color: 'var(--fp-text-primary)',
+                  }}
+                  onFocus={e => {
+                    e.currentTarget.style.borderColor = 'var(--fp-accent)';
+                    e.currentTarget.style.boxShadow = '0 0 0 2px var(--fp-accent-glow)';
+                  }}
+                  onBlur={e => {
+                    e.currentTarget.style.borderColor = 'var(--fp-border-mid)';
+                    e.currentTarget.style.boxShadow = 'none';
+                  }}
+                  placeholder="username"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="password"
+                className="text-[11px] font-bold uppercase tracking-widest"
+                style={{ color: 'var(--fp-text-muted)' }}
+              >
+                Mật khẩu
+              </label>
+              <div className="relative">
+                <Lock
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--fp-text-muted)' }}
+                  aria-hidden="true"
+                />
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  onFocus={e => {
+                    setIsPasswordFocused(true);
+                    e.currentTarget.style.borderColor = 'var(--fp-accent)';
+                    e.currentTarget.style.boxShadow = '0 0 0 2px var(--fp-accent-glow)';
+                  }}
+                  onBlur={e => {
+                    setIsPasswordFocused(false);
+                    e.currentTarget.style.borderColor = 'var(--fp-border-mid)';
+                    e.currentTarget.style.boxShadow = 'none';
+                  }}
+                  required
+                  autoComplete="current-password"
+                  className="w-full px-3 py-2.5 rounded-xl text-sm transition-all outline-none"
+                  style={{
+                    paddingLeft: '38px',
+                    paddingRight: '38px',
+                    background: 'rgba(9, 9, 11, 0.7)',
+                    border: '1px solid var(--fp-border-mid)',
+                    color: 'var(--fp-text-primary)',
+                  }}
+                  placeholder="••••••••"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:text-white transition-colors"
+                  style={{ color: 'var(--fp-text-muted)' }}
+                >
+                  {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Remember Me */}
+            <div className="flex items-center justify-between pt-1">
+              <label className="flex items-center gap-2.5 cursor-pointer group">
+                <div className="relative flex items-center justify-center">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="peer sr-only"
+                  />
+                  <div 
+                    className="w-4 h-4 border rounded transition-all flex items-center justify-center group-hover:border-orange-400"
+                    style={{
+                      borderColor: rememberMe ? 'var(--fp-accent)' : 'var(--fp-border-strong)',
+                      background: rememberMe ? 'var(--fp-accent)' : 'transparent',
+                    }}
+                  >
+                    <svg 
+                      className="w-3 h-3 text-white transition-transform" 
+                      style={{ transform: rememberMe ? 'scale(1)' : 'scale(0)' }}
+                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  </div>
+                </div>
+                <span className="text-[12px] font-medium select-none" style={{ color: 'var(--fp-text-primary)' }}>
+                  Ghi nhớ đăng nhập
+                </span>
+              </label>
+            </div>
+
+            {/* Error Banner */}
+            {error && (
+              <div
+                className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg animate-fp-fade-up"
+                role="alert"
+                style={{
+                  background: 'var(--fp-offline-bg)',
+                  border: '1px solid rgba(239,68,68,0.25)',
+                }}
+              >
+                <AlertCircle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--fp-offline)' }} aria-hidden="true" />
+                <p className="text-sm" style={{ color: '#f87171' }}>{error}</p>
+              </div>
+            )}
+
+            {/* Submit Button with futuristic shimmer */}
+            <button
+              type="submit"
+              id="login-submit"
+              disabled={loading || isSuccess}
+              className="relative overflow-hidden w-full mt-3 py-3 px-4 rounded-xl font-bold text-sm text-white transition-all transform active:scale-95 disabled:opacity-70 shadow-lg cursor-pointer"
+              style={{
+                background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
+                boxShadow: '0 8px 24px rgba(250, 93, 25, 0.35)',
+              }}
+            >
+              {loading && (
+                <div
+                  className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent animate-shimmer"
+                  style={{
+                    backgroundSize: '200% 100%',
+                    animation: 'shimmer 1.5s infinite linear',
+                  }}
+                />
+              )}
+              {loading ? (
+                <span className="relative flex items-center justify-center gap-2">
+                  <span
+                    className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
+                    aria-hidden="true"
+                  />
+                  Đang đăng nhập...
+                </span>
+              ) : isSuccess ? (
+                <span className="relative flex items-center justify-center gap-2">
+                  <ShieldCheck size={16} />
+                  Xác thực thành công
+                </span>
+              ) : (
+                <span className="relative">Đăng nhập</span>
+              )}
+            </button>
+          </form>
+
+          {/* Footer */}
           <p
-            className="text-sm mt-1 font-medium"
+            className="text-center text-[10px] mt-6 font-medium tracking-wide"
             style={{ color: 'var(--fp-text-muted)' }}
           >
-            Admin Command Center
+            FieldPulse Admin · Chỉ dành cho Quản trị viên
           </p>
         </div>
 
-        <form onSubmit={handleLogin} className="space-y-4" noValidate>
-          {/* Username */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="username"
-              className="text-[11px] font-bold uppercase tracking-widest"
-              style={{ color: 'var(--fp-text-muted)' }}
-            >
-              Tên đăng nhập
-            </label>
-            <div className="relative">
-              <User
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--fp-text-muted)' }}
-                aria-hidden="true"
-              />
-              <input
-                id="username"
-                type="text"
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                required
-                autoComplete="username"
-                className="fp-input"
-                style={{ paddingLeft: '34px' }}
-                placeholder="username"
-              />
-            </div>
+        {/* Right Side: Mission status readout (Desktop only) */}
+        <div className="hidden lg:flex flex-col items-end gap-3 text-right max-w-xs pointer-events-none">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/60 border border-zinc-800 backdrop-blur-md">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+            <span className="text-[11px] font-mono text-zinc-300">VỆ TINH ĐỊA CẦU HOẠT ĐỘNG</span>
           </div>
-
-          {/* Password */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="password"
-              className="text-[11px] font-bold uppercase tracking-widest"
-              style={{ color: 'var(--fp-text-muted)' }}
-            >
-              Mật khẩu
-            </label>
-            <div className="relative">
-              <Lock
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--fp-text-muted)' }}
-                aria-hidden="true"
-              />
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-                className="fp-input"
-                style={{ paddingLeft: '34px', paddingRight: '36px' }}
-                placeholder="••••••••"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(v => !v)}
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5"
-                style={{ color: 'var(--fp-text-muted)' }}
-              >
-                {showPassword ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-              </button>
-            </div>
+          <div className="text-[12px] font-mono text-zinc-500 leading-relaxed">
+            Hệ thống giám sát nhân sự & ca làm việc thời gian thực.
           </div>
-
-          {/* Remember Me */}
-          <div className="flex items-center justify-between pt-1">
-            <label className="flex items-center gap-2.5 cursor-pointer group">
-              <div className="relative flex items-center justify-center">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <div 
-                  className="w-4 h-4 border rounded transition-all flex items-center justify-center group-hover:border-blue-400"
-                  style={{
-                    borderColor: rememberMe ? 'var(--fp-accent)' : 'var(--fp-border-strong)',
-                    background: rememberMe ? 'var(--fp-accent)' : 'transparent',
-                  }}
-                >
-                  <svg 
-                    className="w-3 h-3 text-white transition-transform" 
-                    style={{ transform: rememberMe ? 'scale(1)' : 'scale(0)' }}
-                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3.5}
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                  </svg>
-                </div>
-              </div>
-              <span className="text-[12px] font-medium select-none" style={{ color: 'var(--fp-text-primary)' }}>
-                Ghi nhớ đăng nhập
-              </span>
-            </label>
-          </div>
-
-          {/* Error */}
-          {error && (
-            <div
-              className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg animate-fp-fade-up"
-              role="alert"
-              style={{
-                background: 'var(--fp-offline-bg)',
-                border: '1px solid rgba(239,68,68,0.25)',
-              }}
-            >
-              <AlertCircle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--fp-offline)' }} aria-hidden="true" />
-              <p className="text-sm" style={{ color: '#f87171' }}>{error}</p>
-            </div>
-          )}
-
-          {/* Submit */}
-          <button
-            type="submit"
-            id="login-submit"
-            disabled={loading}
-            className="btn-primary w-full mt-2"
-          >
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <span
-                  className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"
-                  aria-hidden="true"
-                />
-                Đang đăng nhập...
-              </span>
-            ) : 'Đăng nhập'}
-          </button>
-        </form>
-
-        {/* Footer */}
-        <p
-          className="text-center text-[10px] mt-6 font-medium"
-          style={{ color: 'var(--fp-text-muted)' }}
-        >
-          FieldPulse Admin · Chỉ dành cho Quản trị viên
-        </p>
+        </div>
       </div>
     </div>
   );
 }
+
