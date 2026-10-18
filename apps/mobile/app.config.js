@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "FieldPulse",
   slug: "mobile",
-  version: "1.0.1",
+  version: "1.0.2",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -18,7 +18,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 3,
+    versionCode: 4,
     adaptiveIcon: {
       backgroundColor: "#E6F4FE",
       foregroundImage: "./assets/android-icon-foreground.png",
