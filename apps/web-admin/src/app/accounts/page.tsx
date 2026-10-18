@@ -35,7 +35,7 @@ interface Account {
   departmentId?: string | null;
   teamId?: string | null;
   avatarUrl?: string;
-  hideJobInfo?: boolean;
+  hideAttendanceMode?: boolean;
 }
 
 export default function AccountManagement() {
@@ -530,9 +530,6 @@ export default function AccountManagement() {
                       {/* Department & Team */}
                       <td className="px-5 py-2.5">
                         {(() => {
-                          if (acc.hideJobInfo) {
-                            return null;
-                          }
                           const dept = departments.find(d => d.id === acc.departmentId);
                           const team = teams.find(t => t.id === acc.teamId);
                           const deptName = dept?.name || acc.department;

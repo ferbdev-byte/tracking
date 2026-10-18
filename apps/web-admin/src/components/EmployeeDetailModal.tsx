@@ -262,7 +262,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         </div>
 
         {/* Attendance Mode Banner for EXEMPT */}
-        {employee.attendanceMode === 'EXEMPT' && !employee.hideJobInfo && (
+        {employee.attendanceMode === 'EXEMPT' && !employee.hideAttendanceMode && (
           <div className="space-y-3">
             <div className="p-3 rounded border border-purple-200 bg-purple-50 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
@@ -431,7 +431,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         )}
 
         {/* Department Info */}
-        {!employee.hideJobInfo && (employee.department || employee.team) && (
+        {(employee.department || employee.team) && (
           <div className="emp-detail-section grid grid-cols-2 gap-2">
             {employee.department && (
               <div className="p-2 rounded bg-slate-50 border border-slate-100">

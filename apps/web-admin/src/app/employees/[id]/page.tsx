@@ -455,13 +455,13 @@ export default function EmployeeDetailPage() {
                   <Mail size={14} className="text-slate-400" />
                   <span className="text-sm font-medium text-slate-700 block truncate" title={employeeInfo?.email}>{employeeInfo?.email || '—'}</span>
                 </div>
-                {!employeeInfo?.hideJobInfo && employeeInfo?.position && (
+                {employeeInfo?.position && (
                   <div className="flex items-center gap-2">
                     <Briefcase size={14} className="text-slate-400" />
                     <span className="text-sm font-medium text-slate-700">{employeeInfo.position}</span>
                   </div>
                 )}
-                {!employeeInfo?.hideJobInfo && (() => {
+                {(() => {
                   const d = departments.find(dept => dept.id === employeeInfo?.departmentId);
                   const t = teams.find(team => team.id === employeeInfo?.teamId);
                   const deptName = d?.name || employeeInfo?.department;
