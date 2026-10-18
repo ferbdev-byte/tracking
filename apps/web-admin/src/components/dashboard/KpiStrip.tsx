@@ -5,6 +5,8 @@ import { LucianRollingNumber } from '../ui/LucianRollingNumber';
 import { useGSAP, animateStagger } from '@/lib/motion';
 import TiltCard from '../ui/TiltCard';
 
+export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
+
 export const KpiStrip = memo(function KpiStrip({
   countCheckedIn,
   countLive,
@@ -12,6 +14,8 @@ export const KpiStrip = memo(function KpiStrip({
   countOffline,
   currentFilter,
   onFilterChange,
+  hoveredKpi,
+  onHoverKpi,
   loading = false,
 }: {
   countCheckedIn: number;
@@ -20,6 +24,8 @@ export const KpiStrip = memo(function KpiStrip({
   countOffline: number;
   currentFilter: string;
   onFilterChange: (filter: string) => void;
+  hoveredKpi?: KpiCategory | null;
+  onHoverKpi?: (category: KpiCategory | null) => void;
   loading?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,7 +47,9 @@ export const KpiStrip = memo(function KpiStrip({
       className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 w-full select-none"
     >
       {/* 1. Vào ca */}
-      <div className="kpi-card-wrapper rounded-xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm transition-all hover:border-[var(--fp-border-strong)]">
+      <div className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
+        hoveredKpi === 'CHECKED_IN' ? 'border-[var(--fp-accent)] shadow-md ring-1 ring-[var(--fp-accent)]/30' : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
+      }`}>
         <TiltCard maxTilt={5} className="h-full rounded-xl">
           <button
             type="button"
@@ -53,6 +61,10 @@ export const KpiStrip = memo(function KpiStrip({
                 : 'hover:bg-[var(--fp-bg-hover)]/40'
             }`}
             onClick={() => onFilterChange(currentFilter === 'CHECKED_IN' ? 'ALL' : 'CHECKED_IN')}
+            onMouseEnter={() => onHoverKpi?.('CHECKED_IN')}
+            onMouseLeave={() => onHoverKpi?.(null)}
+            onFocus={() => onHoverKpi?.('CHECKED_IN')}
+            onBlur={() => onHoverKpi?.(null)}
           >
             <span className="kpi-label text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
               Vào ca
@@ -76,7 +88,9 @@ export const KpiStrip = memo(function KpiStrip({
       </div>
 
       {/* 2. Trực tuyến */}
-      <div className="kpi-card-wrapper rounded-xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm transition-all hover:border-[var(--fp-border-strong)]">
+      <div className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
+        hoveredKpi === 'LIVE' ? 'border-emerald-500 shadow-md ring-1 ring-emerald-500/30' : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
+      }`}>
         <TiltCard maxTilt={5} className="h-full rounded-xl">
           <button
             type="button"
@@ -88,6 +102,10 @@ export const KpiStrip = memo(function KpiStrip({
                 : 'hover:bg-emerald-500/5'
             }`}
             onClick={() => onFilterChange(currentFilter === 'LIVE' ? 'ALL' : 'LIVE')}
+            onMouseEnter={() => onHoverKpi?.('LIVE')}
+            onMouseLeave={() => onHoverKpi?.(null)}
+            onFocus={() => onHoverKpi?.('LIVE')}
+            onBlur={() => onHoverKpi?.(null)}
           >
             <span className="kpi-label text-xs font-semibold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -114,7 +132,9 @@ export const KpiStrip = memo(function KpiStrip({
       {/* 3. Trễ tín hiệu */}
       <div
         className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
-          countStale > 0
+          hoveredKpi === 'STALE'
+            ? 'border-amber-400 shadow-md ring-1 ring-amber-400/40'
+            : countStale > 0
             ? 'border-amber-500/40 shadow-[inset_0_0_12px_rgba(245,158,11,0.12)]'
             : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
         }`}
@@ -134,6 +154,10 @@ export const KpiStrip = memo(function KpiStrip({
                 : 'hover:bg-amber-500/5'
             }`}
             onClick={() => onFilterChange(currentFilter === 'STALE' ? 'ALL' : 'STALE')}
+            onMouseEnter={() => onHoverKpi?.('STALE')}
+            onMouseLeave={() => onHoverKpi?.(null)}
+            onFocus={() => onHoverKpi?.('STALE')}
+            onBlur={() => onHoverKpi?.(null)}
           >
             <span className="kpi-label text-xs font-semibold text-amber-400 flex items-center gap-1.5 uppercase tracking-wider">
               {countStale > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />}
@@ -157,10 +181,12 @@ export const KpiStrip = memo(function KpiStrip({
         </TiltCard>
       </div>
 
-      {/* 4. Ngoại tuyến (Cùng bo góc, padding, nền khung, chỉ viền đỏ mảnh + glow trong) */}
+      {/* 4. Ngoại tuyến */}
       <div
         className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
-          countOffline > 0
+          hoveredKpi === 'OFFLINE'
+            ? 'border-rose-400 shadow-md ring-1 ring-rose-400/40'
+            : countOffline > 0
             ? 'border-rose-500/40 shadow-[inset_0_0_14px_rgba(244,63,94,0.14)]'
             : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
         }`}
@@ -180,6 +206,10 @@ export const KpiStrip = memo(function KpiStrip({
                 : 'hover:bg-rose-500/5'
             }`}
             onClick={() => onFilterChange(currentFilter === 'OFFLINE' ? 'ALL' : 'OFFLINE')}
+            onMouseEnter={() => onHoverKpi?.('OFFLINE')}
+            onMouseLeave={() => onHoverKpi?.(null)}
+            onFocus={() => onHoverKpi?.('OFFLINE')}
+            onBlur={() => onHoverKpi?.(null)}
           >
             <span className="kpi-label text-xs font-semibold text-rose-400 flex items-center gap-1.5 uppercase tracking-wider">
               {countOffline > 0 && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}

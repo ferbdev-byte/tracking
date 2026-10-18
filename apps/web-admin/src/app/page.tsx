@@ -87,7 +87,7 @@ import {
   ConnectionPill,
   EmptyState,
 } from '../components/dashboard/DashboardUI';
-import { KpiStrip } from '../components/dashboard/KpiStrip';
+import { KpiStrip, type KpiCategory } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
 import {
   getUnifiedEmployeeStatus,
@@ -145,6 +145,9 @@ export default function DashboardPage() {
 
   // View tab: Danh sách hoặc Theo điểm
   const [sidebarTab, setSidebarTab]                 = useState<'LIST' | 'LOCATION'>('LIST');
+
+  // KPI hover state to link with 3D banner scene
+  const [hoveredKpi, setHoveredKpi]                 = useState<KpiCategory | null>(null);
 
   // Filters — business logic
   const [selectedDepartment,    setSelectedDepartment]    = useState<string>('ALL');
@@ -476,12 +479,13 @@ export default function DashboardPage() {
 
   return (
     <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
-      {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 120px khi mở) */}
+      {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 104px khi mở) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}
         countLive={countLive}
         countStale={countStale}
         countOffline={countOffline}
+        hoveredKpi={hoveredKpi}
       />
 
       {/* Main Content Area: flex-1 min-h-0 flex flex-col overflow-visible lg:overflow-hidden p-3 sm:p-3.5 gap-3 */}
@@ -508,6 +512,8 @@ export default function DashboardPage() {
                 countOffline={countOffline}
                 currentFilter={selectedTrackingFilter}
                 onFilterChange={setSelectedTrackingFilter}
+                hoveredKpi={hoveredKpi}
+                onHoverKpi={setHoveredKpi}
                 loading={isInitialLoading}
               />
             </div>

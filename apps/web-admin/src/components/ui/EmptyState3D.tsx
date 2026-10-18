@@ -5,6 +5,8 @@ import dynamic from 'next/dynamic';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { Box } from 'lucide-react';
 
+import { getIsBannerCanvasActive, subscribeBannerCanvas } from '../dashboard/NetworkTerrainHero';
+
 // Dynamic import for R3F canvas (no SSR, lazy loaded)
 const EmptyPolyhedronCanvas = dynamic(
   () => import('../three/scenes/EmptyPolyhedronCanvas'),
@@ -47,13 +49,33 @@ export default function EmptyState3D({
     }
 
     const myId = Math.random().toString(36).slice(2);
-    // Claim WebGL canvas slot if available
-    if (!activeWebGLEmptyStateId) {
-      activeWebGLEmptyStateId = myId;
-      setCanRenderWebGL(true);
-    }
+
+    const updateCanvasEligibility = () => {
+      // If banner 3D canvas is currently mounted & active, empty states must yield to ensure max 1 canvas
+      if (getIsBannerCanvasActive()) {
+        if (activeWebGLEmptyStateId === myId) {
+          activeWebGLEmptyStateId = null;
+        }
+        setCanRenderWebGL(false);
+        return;
+      }
+
+      // Claim WebGL canvas slot if available
+      if (!activeWebGLEmptyStateId || activeWebGLEmptyStateId === myId) {
+        activeWebGLEmptyStateId = myId;
+        setCanRenderWebGL(true);
+      } else {
+        setCanRenderWebGL(false);
+      }
+    };
+
+    updateCanvasEligibility();
+    const unsub = subscribeBannerCanvas(() => {
+      updateCanvasEligibility();
+    });
 
     return () => {
+      unsub();
       if (activeWebGLEmptyStateId === myId) {
         activeWebGLEmptyStateId = null;
       }
