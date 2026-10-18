@@ -47,7 +47,7 @@ axios.interceptors.response.use(
 const BASE_SYNC_INTERVAL_MS = 5000; // 5s: optimal balance for near real-time checkin without network strain
 let currentBackoffMs = BASE_SYNC_INTERVAL_MS;
 let nextAllowedSyncTime = 0;
-let syncTimerRef: NodeJS.Timeout | null = null;
+let syncTimerRef: ReturnType<typeof setTimeout> | null = null;
 let isSyncLoopRunning = false;
 
 /**

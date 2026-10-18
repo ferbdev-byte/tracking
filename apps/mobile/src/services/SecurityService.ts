@@ -50,22 +50,22 @@ const IOS_JAILBREAK_PATHS = [
 
 async function checkSuspiciousPaths(paths: string[]): Promise<string[]> {
   try {
-    const FileSystem = getFileSystem();
-    if (!FileSystem) return [];
+    const fs = getFileSystem();
+    if (!fs) return [];
 
-    const checks = paths.map(async (path) => {
+    const checks: Promise<string | null>[] = paths.map(async (path) => {
       try {
-        const info = await FileSystem.getInfoAsync(path);
-        return info.exists ? path : null;
+        const info = await fs.getInfoAsync(path);
+        return info && info.exists ? path : null;
       } catch {
         return null;
       }
     });
 
     // Run concurrently with a fast timeout so app never delays
-    const timeoutPromise = new Promise<null[]>((resolve) => setTimeout(() => resolve([]), 1500));
-    const results = await Promise.race([Promise.all(checks), timeoutPromise]);
-    return results.filter((p): p is string => Boolean(p));
+    const timeoutPromise = new Promise<(string | null)[]>((resolve) => setTimeout(() => resolve([]), 1500));
+    const results: (string | null)[] = await Promise.race([Promise.all(checks), timeoutPromise]);
+    return results.filter((p): p is string => typeof p === 'string' && p.length > 0);
   } catch {
     return [];
   }
@@ -75,10 +75,12 @@ async function checkIOSSandboxIntegrity(): Promise<boolean> {
   if (Platform.OS !== 'ios') return false;
   const testPath = '/private/jailbreak_probe.txt';
   try {
-    await FileSystem.writeAsStringAsync(testPath, 'probe', {
-      encoding: FileSystem.EncodingType.UTF8,
+    const fs = getFileSystem();
+    if (!fs) return false;
+    await fs.writeAsStringAsync(testPath, 'probe', {
+      encoding: fs.EncodingType?.UTF8 || 'utf8',
     });
-    await FileSystem.deleteAsync(testPath, { idempotent: true });
+    await fs.deleteAsync(testPath, { idempotent: true });
     return true;
   } catch {
     return false;
@@ -90,11 +92,18 @@ async function checkIOSSandboxIntegrity(): Promise<boolean> {
  * Only returns warnings, never blocks user actions, login or attendance.
  */
 export async function checkDeviceSecurity(): Promise<SecurityCheckResult> {
-  const reasons: string[] = [];
-  let isRootedOrJailbroken = false;
-  let isEmulator = false;
+  const defaultSafeResult: SecurityCheckResult = {
+    isCompromised: false,
+    isRootedOrJailbroken: false,
+    isEmulator: false,
+    reasons: [],
+  };
 
   try {
+    const reasons: string[] = [];
+    let isRootedOrJailbroken = false;
+    let isEmulator = false;
+
     if (Platform.OS === 'android') {
       const detected = await checkSuspiciousPaths(ANDROID_ROOT_PATHS);
       if (detected.length > 0) {
@@ -114,14 +123,15 @@ export async function checkDeviceSecurity(): Promise<SecurityCheckResult> {
         reasons.push('Tính toàn vẹn sandbox iOS bị suy giảm');
       }
     }
+
+    return {
+      isCompromised: isRootedOrJailbroken || isEmulator,
+      isRootedOrJailbroken,
+      isEmulator,
+      reasons,
+    };
   } catch (error) {
     console.warn('[SecurityService] Non-blocking check encountered error:', error);
+    return defaultSafeResult;
   }
-
-  return {
-    isCompromised: isRootedOrJailbroken || isEmulator,
-    isRootedOrJailbroken,
-    isEmulator,
-    reasons,
-  };
 }
