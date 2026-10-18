@@ -54,9 +54,9 @@ export default function CommandCenterGlobe({
   const ringsGroupRef = useRef<THREE.Group>(null);
   const employeeNodesRef = useRef<THREE.Points>(null);
   const arcsGroupRef = useRef<THREE.Group>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
 
-  const radius = 2.4;
+  const radius = 1.95;
   const isLowTier = tier === 'low';
 
   // Point counts adjusted by tier
@@ -163,6 +163,9 @@ export default function CommandCenterGlobe({
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const aspect = size.width / Math.max(1, size.height);
+    // Position globe comfortably on the right half on desktop viewports
+    const globeBaseX = aspect > 1.25 ? Math.min(2.5, Math.max(1.85, aspect * 1.15)) : 0;
 
     // 1. Globe slow rotation + mouse parallax
     if (globeGroupRef.current) {
@@ -177,14 +180,25 @@ export default function CommandCenterGlobe({
         0.05
       );
 
+      const targetPosX = globeBaseX + mousePos.x * 0.15;
+      const targetPosY = mousePos.y * 0.12;
+
       // Error shake
       if (errorShake.current > 0) {
-        globeGroupRef.current.position.x = (Math.random() - 0.5) * 0.15 * errorShake.current;
-        globeGroupRef.current.position.y = (Math.random() - 0.5) * 0.15 * errorShake.current;
+        globeGroupRef.current.position.x = targetPosX + (Math.random() - 0.5) * 0.15 * errorShake.current;
+        globeGroupRef.current.position.y = targetPosY + (Math.random() - 0.5) * 0.15 * errorShake.current;
         errorShake.current = Math.max(0, errorShake.current - delta * 2.5);
       } else {
-        globeGroupRef.current.position.x = 0;
-        globeGroupRef.current.position.y = 0;
+        globeGroupRef.current.position.x = THREE.MathUtils.lerp(
+          globeGroupRef.current.position.x,
+          targetPosX,
+          0.05
+        );
+        globeGroupRef.current.position.y = THREE.MathUtils.lerp(
+          globeGroupRef.current.position.y,
+          targetPosY,
+          0.05
+        );
       }
     }
 
@@ -208,11 +222,13 @@ export default function CommandCenterGlobe({
       zoomProgress.current = Math.min(1.0, zoomProgress.current + delta * 1.4);
       const ease = Math.pow(zoomProgress.current, 3);
       // Zoom camera towards HQ node
-      camera.position.z = THREE.MathUtils.lerp(6.2, 1.2, ease);
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, hqPos.x * 0.5, ease);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, hqPos.y * 0.5, ease);
+      camera.position.z = THREE.MathUtils.lerp(7.8, 1.2, ease);
+      camera.position.x = THREE.MathUtils.lerp(0, globeBaseX + hqPos.x * 0.5, ease);
+      camera.position.y = THREE.MathUtils.lerp(0, hqPos.y * 0.5, ease);
     } else {
-      camera.position.z = THREE.MathUtils.lerp(camera.position.z, 6.2, 0.05);
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, 7.8, 0.05);
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.05);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0, 0.05);
     }
   });
 

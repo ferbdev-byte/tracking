@@ -3,6 +3,7 @@ import { MapPin, Clock, Users, ChevronDown, ChevronRight, CheckCircle2, LogOut, 
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
 import { EmployeeAvatar } from './DashboardUI';
+import EmptyState3D from '../ui/EmptyState3D';
 
 export interface LocationGroupItem {
   emp: EmployeeDetail;
@@ -177,15 +178,18 @@ export const LocationGroupList = memo(function LocationGroupList({
 
   if (totalFilteredCount === 0) {
     return (
-      <div className="p-8 text-center text-xs text-[var(--fp-text-muted)] flex flex-col items-center gap-2">
-        <MapPin size={24} className="opacity-40 text-[var(--fp-text-muted)]" />
-        <span>
-          {searchQuery || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL'
-            ? 'Không có nhân viên nào phù hợp bộ lọc'
-            : employees.length === 0
-            ? 'Chưa có nhân viên nào tại các điểm hôm nay'
-            : 'Chưa có dữ liệu vị trí'}
-        </span>
+      <div className="flex-1 h-full min-h-0 overflow-hidden flex flex-col items-center justify-center">
+        <EmptyState3D
+          icon={<MapPin size={22} />}
+          title="Không tìm thấy nhân viên"
+          description={
+            searchQuery || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL'
+              ? 'Không có nhân viên nào phù hợp bộ lọc đang chọn.'
+              : employees.length === 0
+              ? 'Chưa có nhân viên nào tại các điểm hôm nay.'
+              : 'Chưa có dữ liệu vị trí.'
+          }
+        />
       </div>
     );
   }

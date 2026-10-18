@@ -475,201 +475,210 @@ export default function DashboardPage() {
   }, { scope: dashboardGridRef });
 
   return (
-    <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
-      {/* 3D Mini Network Terrain Hero Banner */}
+    <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
+      {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 120px khi mở) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}
         countLive={countLive}
         countStale={countStale}
         countOffline={countOffline}
       />
-      <div className="flex-1 p-4 overflow-y-auto lg:overflow-hidden min-h-0">
-        <div ref={dashboardGridRef} className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
-        
-        {/* AI Assistant Smart Alerts (Top Left) */}
-        <AlertAssistant
-          employees={employees}
-          markers={markers}
-          checkins={checkins}
-          geofences={geofences}
-          onSelectEmployee={setSelectedEmployeeId}
-          loading={isInitialLoading}
-        />
 
-        {/* KPIs (Top Center & Right) */}
-        <div className="dashboard-panel order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2">
-           <div className="flex-1 min-w-0">
-             <KpiStrip
-               countCheckedIn={countCheckedIn}
-               countLive={countLive}
-               countStale={countStale}
-               countOffline={countOffline}
-               currentFilter={selectedTrackingFilter}
-               onFilterChange={setSelectedTrackingFilter}
-               loading={isInitialLoading}
-             />
-           </div>
-           <div className="flex items-center justify-end px-1 shrink-0">
-             <LastUpdateBar
-               lastUpdatedAt={lastUpdatedAt}
-               onRefresh={refetch}
-               loading={loading}
-             />
-           </div>
-        </div>
-        
-        {/* Employee List / Location Groups (Left Sidebar) */}
-        <div className="dashboard-panel order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[480px] lg:h-auto">
-          <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
-             {/* Tab Switcher: Danh sách vs Theo điểm */}
-             <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
-               <button
-                 type="button"
-                 onClick={() => setSidebarTab('LIST')}
-                 className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                   sidebarTab === 'LIST'
-                     ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                     : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                 }`}
-               >
-                 <Users size={13} />
-                 Danh sách ({filteredMarkers.length})
-               </button>
-               <button
-                 type="button"
-                 onClick={() => setSidebarTab('LOCATION')}
-                 className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                   sidebarTab === 'LOCATION'
-                     ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                     : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                 }`}
-               >
-                 <MapPin size={13} />
-                 Theo điểm
-               </button>
-             </div>
-
-             {/* Search input */}
-             <div className="relative w-full">
-               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={13} />
-               <input 
-                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-8 pr-7 py-1.5 text-xs focus:outline-none focus:border-[var(--fp-accent)] transition-colors placeholder:text-[var(--fp-text-muted)]" 
-                 placeholder="Tìm theo tên, mã NV hoặc ID..."
-                 value={searchQuery}
-                 onChange={e => setSearchQuery(e.target.value)}
-               />
-               {searchQuery && (
-                 <button
-                   type="button"
-                   onClick={() => setSearchQuery('')}
-                   className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] p-0.5"
-                 >
-                   <X size={12} />
-                 </button>
-               )}
-             </div>
-
-             {/* Filter Dropdowns: Theo điểm & Theo trạng thái */}
-             <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-               <select
-                 value={selectedPointFilter}
-                 onChange={e => setSelectedPointFilter(e.target.value)}
-                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
-                 title="Lọc theo điểm"
-               >
-                 <option value="ALL">📍 Tất cả điểm</option>
-                 {geofences.map(gf => (
-                   <option key={gf.id} value={gf.id}>
-                     📍 {gf.name}
-                   </option>
-                 ))}
-                 <option value="OTHER">📍 Khác (ngoài điểm)</option>
-               </select>
-
-               <select
-                 value={selectedStatusFilter}
-                 onChange={e => setSelectedStatusFilter(e.target.value)}
-                 className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
-                 title="Lọc theo trạng thái"
-               >
-                 <option value="ALL">⚡ Tất cả trạng thái</option>
-                 <option value="WORKING">🟢 Đang làm việc</option>
-                 <option value="ENDED">⚪ Đã kết thúc ca</option>
-                 <option value="OFFLINE">⚫ Mất tín hiệu</option>
-                 <option value="ATTENTION">⚠️ Cần chú ý</option>
-               </select>
-             </div>
-          </div>
-
-          {/* List Content */}
-          <div className="flex-1 min-h-0 relative">
-            {sidebarTab === 'LIST' ? (
-              <EmployeeList
-                attentionMarkers={attentionMarkers}
-                normalMarkers={normalMarkers}
-                filteredMarkers={filteredMarkers}
-                employees={employees}
-                now={now}
-                selectedEmployeeId={selectedEmployeeId}
-                setSelectedEmployeeId={handleSelectEmployee}
-                isInitialLoading={isInitialLoading}
-                hasActiveFilters={!!hasActiveFilters}
-                filterSuggestions={filterSuggestions}
-                onResetFilters={handleResetFilters}
-                onRefresh={refetch}
-              />
-            ) : (
-              <LocationGroupList
-                employees={employees}
-                checkins={checkins}
-                geofences={geofences}
-                selectedEmployeeId={selectedEmployeeId}
-                setSelectedEmployeeId={handleSelectEmployee}
-                searchQuery={searchQuery}
-                selectedPointFilter={selectedPointFilter}
-                selectedStatusFilter={selectedStatusFilter}
-                isInitialLoading={isInitialLoading}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* Main Map (Center) */}
-        <div className="order-1 lg:order-none lg:col-start-2 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[50vh] sm:h-[400px] lg:h-auto shrink-0">
-          <MapComponent
+      {/* Main Content Area: flex-1 min-h-0 flex flex-col overflow-hidden p-3 sm:p-3.5 gap-3 */}
+      <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-3 overflow-hidden">
+        {/* KPI & AI Assistant Row: Natural height (shrink-0) */}
+        <div className="shrink-0 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-stretch">
+          {/* AI Assistant Smart Alerts (Top Left) */}
+          <AlertAssistant
+            employees={employees}
             markers={markers}
             checkins={checkins}
             geofences={geofences}
-            isInitialLoading={isInitialLoading}
-            selectedEmployeeId={selectedEmployee?.id}
+            onSelectEmployee={setSelectedEmployeeId}
+            loading={isInitialLoading}
           />
-        </div>
 
-        {/* Activity Feed (Right Top) */}
-        <div className="dashboard-panel order-5 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-2 lg:row-span-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[400px] lg:h-auto">
-          <div className="flex-1 min-h-0 relative feed-container-bento">
-            <ActivityFeed
-              isOpen={isActivityFeedOpen}
-              onClose={handleCloseActivityFeed}
-              activities={deduplicatedActivities}
-              onSelectCheckin={handleSelectCheckin}
-              employees={employees}
-              geofences={geofences}
-              onSelectEmployee={handleSelectEmployee}
-              isLoading={isInitialLoading}
-            />
+          {/* KPIs (Top Center & Right) */}
+          <div className="dashboard-panel flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+            <div className="flex-1 min-w-0">
+              <KpiStrip
+                countCheckedIn={countCheckedIn}
+                countLive={countLive}
+                countStale={countStale}
+                countOffline={countOffline}
+                currentFilter={selectedTrackingFilter}
+                onFilterChange={setSelectedTrackingFilter}
+                loading={isInitialLoading}
+              />
+            </div>
+            <div className="flex items-center justify-end shrink-0 self-center">
+              <LastUpdateBar
+                lastUpdatedAt={lastUpdatedAt}
+                onRefresh={refetch}
+                loading={loading}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Analytics Section (Lucian 095 Bar Chart, 099 Activity Rings, 163 Bullet Gauge) */}
-        <div className="dashboard-panel order-6 lg:order-none lg:col-start-3 lg:col-span-1 lg:row-start-3 lg:row-span-1 relative shadow-[var(--fp-shadow-md)] rounded-2xl">
-          <DashboardAnalyticsSection
-            checkins={checkins}
-            employees={employees}
-            countCheckedIn={countCheckedIn}
-            countLive={countLive}
-            isLoading={isInitialLoading}
-          />
+        {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
+        <div ref={dashboardGridRef} className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] gap-3">
+          {/* Employee List / Location Groups (Left Sidebar) */}
+          <div className="dashboard-panel rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[420px] lg:h-full min-h-0">
+            <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
+              {/* Tab Switcher: Danh sách vs Theo điểm */}
+              <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('LIST')}
+                  className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    sidebarTab === 'LIST'
+                      ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                      : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                  }`}
+                >
+                  <Users size={13} />
+                  Danh sách ({filteredMarkers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSidebarTab('LOCATION')}
+                  className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                    sidebarTab === 'LOCATION'
+                      ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                      : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                  }`}
+                >
+                  <MapPin size={13} />
+                  Theo điểm
+                </button>
+              </div>
+
+              {/* Search input */}
+              <div className="relative w-full">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={13} />
+                <input 
+                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-8 pr-7 py-1.5 text-xs focus:outline-none focus:border-[var(--fp-accent)] transition-colors placeholder:text-[var(--fp-text-muted)]" 
+                  placeholder="Tìm theo tên, mã NV hoặc ID..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] p-0.5"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+
+              {/* Filter Dropdowns: Theo điểm & Theo trạng thái */}
+              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                <select
+                  value={selectedPointFilter}
+                  onChange={e => setSelectedPointFilter(e.target.value)}
+                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
+                  title="Lọc theo điểm"
+                >
+                  <option value="ALL">📍 Tất cả điểm</option>
+                  {geofences.map(gf => (
+                    <option key={gf.id} value={gf.id}>
+                      📍 {gf.name}
+                    </option>
+                  ))}
+                  <option value="OTHER">📍 Khác (ngoài điểm)</option>
+                </select>
+
+                <select
+                  value={selectedStatusFilter}
+                  onChange={e => setSelectedStatusFilter(e.target.value)}
+                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
+                  title="Lọc theo trạng thái"
+                >
+                  <option value="ALL">⚡ Tất cả trạng thái</option>
+                  <option value="WORKING">🟢 Đang làm việc</option>
+                  <option value="ENDED">⚪ Đã kết thúc ca</option>
+                  <option value="OFFLINE">⚫ Mất tín hiệu</option>
+                  <option value="ATTENTION">⚠️ Cần chú ý</option>
+                </select>
+              </div>
+            </div>
+
+            {/* List Content */}
+            <div className="flex-1 min-h-0 relative">
+              {sidebarTab === 'LIST' ? (
+                <EmployeeList
+                  attentionMarkers={attentionMarkers}
+                  normalMarkers={normalMarkers}
+                  filteredMarkers={filteredMarkers}
+                  employees={employees}
+                  now={now}
+                  selectedEmployeeId={selectedEmployeeId}
+                  setSelectedEmployeeId={handleSelectEmployee}
+                  isInitialLoading={isInitialLoading}
+                  hasActiveFilters={!!hasActiveFilters}
+                  filterSuggestions={filterSuggestions}
+                  onResetFilters={handleResetFilters}
+                  onRefresh={refetch}
+                />
+              ) : (
+                <LocationGroupList
+                  employees={employees}
+                  checkins={checkins}
+                  geofences={geofences}
+                  selectedEmployeeId={selectedEmployeeId}
+                  setSelectedEmployeeId={handleSelectEmployee}
+                  searchQuery={searchQuery}
+                  selectedPointFilter={selectedPointFilter}
+                  selectedStatusFilter={selectedStatusFilter}
+                  isInitialLoading={isInitialLoading}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Main Map (Center) */}
+          <div className="rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[50vh] lg:h-full min-h-0 shrink-0">
+            <MapComponent
+              markers={markers}
+              checkins={checkins}
+              geofences={geofences}
+              isInitialLoading={isInitialLoading}
+              selectedEmployeeId={selectedEmployee?.id}
+            />
+          </div>
+
+          {/* Activity Feed & Analytics Bento (Right Column) */}
+          <div className="flex flex-col gap-3 h-[450px] lg:h-full min-h-0">
+            {/* Activity Feed (Right Top) */}
+            <div className="dashboard-panel flex-1 min-h-[140px] rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col">
+              <div className="flex-1 min-h-0 relative feed-container-bento">
+                <ActivityFeed
+                  isOpen={isActivityFeedOpen}
+                  onClose={handleCloseActivityFeed}
+                  activities={deduplicatedActivities}
+                  onSelectCheckin={handleSelectCheckin}
+                  employees={employees}
+                  geofences={geofences}
+                  onSelectEmployee={handleSelectEmployee}
+                  isLoading={isInitialLoading}
+                />
+              </div>
+            </div>
+
+            {/* Analytics Section (Lucian 095 Bar Chart, 099 Activity Rings, 163 Bullet Gauge) */}
+            <div className="dashboard-panel shrink-0 h-[240px] rounded-2xl overflow-hidden shadow-[var(--fp-shadow-md)] relative">
+              <DashboardAnalyticsSection
+                checkins={checkins}
+                employees={employees}
+                countCheckedIn={countCheckedIn}
+                countLive={countLive}
+                isLoading={isInitialLoading}
+              />
+            </div>
+          </div>
         </div>
 
 
@@ -700,7 +709,6 @@ export default function DashboardPage() {
         open={!!selectedCheckinId}
         onClose={() => setSelectedCheckinId(null)}
       />
-      </div>
     </div>
   );
 }

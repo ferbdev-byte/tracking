@@ -35,7 +35,10 @@ export default function EmptyState3D({
 }: EmptyStateProps) {
   const { tier } = useGfxQuality();
   const [canRenderWebGL, setCanRenderWebGL] = useState(false);
-  const displayTitle = title || message || 'Không có dữ liệu';
+
+  // Smart resolution for title & description
+  const finalTitle = title || (message && message.length < 35 ? message : 'Không có dữ liệu');
+  const finalDescription = description || (message && message.length >= 35 ? message : undefined);
 
   useEffect(() => {
     if (!enable3D || tier === 'off') {
@@ -59,21 +62,21 @@ export default function EmptyState3D({
 
   return (
     <div
-      className={`py-8 px-4 flex flex-col items-center justify-center text-center select-none ${className}`}
+      className={`w-full h-full min-h-0 py-4 px-4 flex flex-col items-center justify-center text-center select-none overflow-hidden ${className}`}
     >
-      {/* Visual Container (~150px) */}
-      <div className="relative w-36 h-36 mb-3 flex items-center justify-center">
+      {/* Visual Container (~108px) - fixed size, padding top >= 8px, overflow visible to prevent any clipping */}
+      <div className="relative w-[108px] h-[108px] pt-2 flex items-center justify-center shrink-0 pointer-events-none overflow-visible">
         {canRenderWebGL ? (
           <EmptyPolyhedronCanvas />
         ) : (
-          /* High-tech CSS 3D Orbital Wireframe Fallback (0kb three.js bundle) */
-          <div className="relative w-28 h-28 flex items-center justify-center">
+          /* High-tech CSS 3D Orbital Wireframe Fallback */
+          <div className="relative w-20 h-20 flex items-center justify-center">
             {/* Ambient Backlight Glow */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[var(--fp-accent-orange)]/15 via-transparent to-sky-400/10 blur-xl animate-pulse" />
+            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[var(--fp-accent-orange,#fa5d19)]/15 via-transparent to-sky-400/10 blur-xl animate-pulse" />
 
             {/* CSS 3D Orbital Ring 1 */}
             <div
-              className="absolute inset-1 rounded-full border border-[var(--fp-accent-orange)]/40 border-dashed animate-spin"
+              className="absolute inset-1 rounded-full border border-[var(--fp-accent-orange,#fa5d19)]/40 border-dashed animate-spin"
               style={{
                 animationDuration: '14s',
                 transform: 'rotateX(65deg) rotateY(15deg)',
@@ -82,7 +85,7 @@ export default function EmptyState3D({
 
             {/* CSS 3D Orbital Ring 2 */}
             <div
-              className="absolute inset-3 rounded-full border border-sky-400/30 animate-spin"
+              className="absolute inset-2.5 rounded-full border border-sky-400/30 animate-spin"
               style={{
                 animationDuration: '9s',
                 animationDirection: 'reverse',
@@ -91,31 +94,34 @@ export default function EmptyState3D({
             />
 
             {/* Center Crystal Core Badge */}
-            <div className="relative z-10 w-14 h-14 rounded-2xl bg-[var(--fp-bg-elevated)]/90 backdrop-blur-md border border-[var(--fp-border)] shadow-lg flex items-center justify-center text-[var(--fp-accent-orange)]">
-              {icon || <Box size={24} className="stroke-[1.75]" />}
+            <div className="relative z-10 w-10 h-10 rounded-xl bg-[var(--fp-bg-elevated)]/90 backdrop-blur-md border border-[var(--fp-border)] shadow-md flex items-center justify-center text-[var(--fp-accent-orange,#fa5d19)]">
+              {icon || <Box size={18} className="stroke-[1.75]" />}
             </div>
 
             {/* Orbiting Tech Sparkles */}
-            <span className="absolute top-1 right-3 w-1.5 h-1.5 rounded-full bg-[var(--fp-accent-orange)] shadow-[0_0_8px_var(--fp-accent-orange)] animate-ping" />
-            <span className="absolute bottom-2 left-3 w-1 h-1 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]" />
+            <span className="absolute top-1 right-2 w-1.5 h-1.5 rounded-full bg-[var(--fp-accent-orange,#fa5d19)] shadow-[0_0_8px_var(--fp-accent-orange,#fa5d19)] animate-ping" />
+            <span className="absolute bottom-1 left-2 w-1 h-1 rounded-full bg-sky-400 shadow-[0_0_6px_#38bdf8]" />
           </div>
         )}
       </div>
 
-      {/* Title */}
-      <h4 className="text-sm font-bold text-[var(--fp-text-primary)] mb-1 font-mono tracking-tight">
-        {displayTitle}
-      </h4>
+      {/* Text Container situated outside canvas, 14px margin-top (within 12-16px) */}
+      <div className="mt-3.5 flex flex-col items-center">
+        {/* Title: App sans font, weight 600, 14-15px */}
+        <h4 className="text-[14px] sm:text-[15px] font-semibold text-[var(--fp-text-primary)] mb-1 leading-snug">
+          {finalTitle}
+        </h4>
 
-      {/* Description */}
-      {description && (
-        <p className="text-xs text-[var(--fp-text-muted)] max-w-xs leading-relaxed mb-3">
-          {description}
-        </p>
-      )}
+        {/* Description: App sans font, 12-13px secondary text */}
+        {finalDescription && (
+          <p className="text-[12px] sm:text-[13px] text-[var(--fp-text-muted)] max-w-xs leading-relaxed mb-1">
+            {finalDescription}
+          </p>
+        )}
 
-      {/* Action Button */}
-      {action && <div className="mt-2">{action}</div>}
+        {/* Action Button */}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
     </div>
   );
 }

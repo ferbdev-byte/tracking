@@ -4,8 +4,9 @@ import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { setToken } from '../../lib/auth';
-import { Radar, Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import TextScramble from '../../components/ui/TextScramble';
+import { Lock, User, AlertCircle, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import ScrambleText from '../../components/fx/ScrambleText';
+import AnimatedLogo from '../../components/login/AnimatedLogo';
 
 const CommandCenterGlobeCanvas = dynamic(
   () => import('../../components/three/CommandCenterGlobeCanvas'),
@@ -102,9 +103,9 @@ export default function LoginPage() {
       className="flex-1 w-full min-h-screen flex items-center justify-center relative overflow-hidden select-none"
       style={{ background: 'var(--fp-bg-base)' }}
     >
-      {/* 3D WebGL Background / Side Display */}
+      {/* 3D WebGL Background / Side Display: Fullscreen, no horizontal canvas clipping */}
       <div
-        className="absolute inset-0 pointer-events-none z-0 lg:left-1/3"
+        className="absolute inset-0 w-full h-full pointer-events-none z-0"
         style={{
           opacity: 0.95,
           transition: 'opacity 0.5s ease',
@@ -154,7 +155,7 @@ export default function LoginPage() {
       )}
 
       {/* Container with responsive positioning */}
-      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 lg:px-12 flex items-center justify-between">
+      <div className="relative z-10 w-full max-w-[1550px] mx-auto px-6 sm:px-10 lg:pl-16 xl:pl-20 lg:pr-12 flex items-center justify-between">
         {/* Left Side: Login Card */}
         <div
           className={`relative w-full max-w-md mx-auto lg:mx-0 backdrop-blur-2xl transition-transform duration-300 ${
@@ -170,28 +171,42 @@ export default function LoginPage() {
         >
           {/* Brand */}
           <div className="flex flex-col items-center mb-7">
-            <div
-              className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 relative group"
-              style={{
-                background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
-                boxShadow: '0 10px 25px rgba(250, 93, 25, 0.35)',
-              }}
-            >
-              <Radar size={28} className="text-white animate-spin-slow" strokeWidth={2.5} aria-hidden="true" />
-              <div className="absolute -inset-1 rounded-2xl bg-orange-500/20 blur-sm pointer-events-none" />
-            </div>
+            <AnimatedLogo
+              isPasswordFocused={isPasswordFocused}
+              isSuccess={isSuccess}
+              isError={isErrorFlash}
+              mousePos={mousePos}
+            />
             <h1
               className="text-2xl font-black tracking-tight"
               style={{ color: 'var(--fp-text-primary)' }}
             >
-              FieldPulse
+              <ScrambleText
+                text="FieldPulse"
+                loop={false}
+                duration={1200}
+                monospace={false}
+                className="text-2xl font-black tracking-tight"
+                settledColor="var(--fp-text-primary)"
+                scrambleColor="#a1a1aa"
+                flashColor="#ffffff"
+              />
             </h1>
             <p
               className="text-xs mt-1 font-semibold tracking-wider uppercase flex items-center gap-1.5"
               style={{ color: 'var(--fp-accent)' }}
             >
-              <ShieldCheck size={13} />
-              <TextScramble text="Admin Command Center" duration={0.9} />
+              <ShieldCheck size={13} className="shrink-0" />
+              <ScrambleText
+                text="ADMIN COMMAND CENTER"
+                loop={true}
+                loopDelay={7000}
+                duration={1400}
+                className="text-xs font-semibold tracking-wider uppercase"
+                scrambleColor="#fdba74"
+                settledColor="var(--fp-accent)"
+                flashColor="#fed7aa"
+              />
             </p>
           </div>
 
@@ -393,7 +408,15 @@ export default function LoginPage() {
         <div className="hidden lg:flex flex-col items-end gap-3 text-right max-w-xs pointer-events-none">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/60 border border-zinc-800 backdrop-blur-md">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-            <span className="text-[11px] font-mono text-zinc-300">VỆ TINH ĐỊA CẦU HOẠT ĐỘNG</span>
+            <ScrambleText
+              text="VỆ TINH ĐỊA CẦU HOẠT ĐỘNG"
+              loop={false}
+              duration={1300}
+              className="text-[11px] font-mono text-zinc-300"
+              settledColor="#d4d4d8"
+              scrambleColor="#71717a"
+              flashColor="#ffffff"
+            />
           </div>
           <div className="text-[12px] font-mono text-zinc-500 leading-relaxed">
             Hệ thống giám sát nhân sự & ca làm việc thời gian thực.

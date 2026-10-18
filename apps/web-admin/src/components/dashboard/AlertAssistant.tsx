@@ -65,6 +65,7 @@ interface AlertAssistantProps {
   geofences: Geofence[];
   onSelectEmployee: (id: string) => void;
   loading?: boolean;
+  className?: string;
 }
 
 export const AlertAssistant = memo(function AlertAssistant({
@@ -74,6 +75,7 @@ export const AlertAssistant = memo(function AlertAssistant({
   geofences,
   onSelectEmployee,
   loading = false,
+  className = '',
 }: AlertAssistantProps) {
   const router = useRouter();
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -419,8 +421,8 @@ export const AlertAssistant = memo(function AlertAssistant({
 
   return (
     <>
-      {/* Box ngoài giao diện chính (Top Left của Dashboard) */}
-      <div className="order-3 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3.5 flex flex-col justify-between animate-fp-fade-up relative overflow-hidden group">
+      {/* Box ngoài giao diện chính (Trợ lý AI Dashboard) */}
+      <div className={`rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3 flex flex-col justify-between animate-fp-fade-up relative overflow-hidden group ${className}`}>
         
         {/* Conic Glow Border Beam when alerts exist */}
         {alerts.length > 0 && (
