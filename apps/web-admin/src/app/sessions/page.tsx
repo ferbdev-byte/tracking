@@ -504,7 +504,7 @@ export default function SessionsPage() {
                                   {item.employeeCode && (
                                     <>
                                       <span>•</span>
-                                      <span>Mã: {item.employeeCode}</span>
+                                      <span>Mã: {item.employeeCode.toUpperCase()}</span>
                                     </>
                                   )}
                                 </div>
@@ -652,7 +652,7 @@ export default function SessionsPage() {
                             {item.employeeCode && (
                               <>
                                 <span>•</span>
-                                <span>Mã: {item.employeeCode}</span>
+                                <span>Mã: {item.employeeCode.toUpperCase()}</span>
                               </>
                             )}
                           </div>

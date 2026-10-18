@@ -12,6 +12,7 @@ export interface TimesheetSummaryItem {
   department: string;
   attendanceMode?: string;
   attendanceExemptNote?: string | null;
+  hideAttendanceMode?: boolean;
   totalWorkDays: number;
   lateCount: number;
   totalWorkHours: number;
@@ -37,6 +38,7 @@ export interface TimesheetDetailItem {
   isForgotEndShift: boolean;
   statusNote: string;
   attendanceMode?: string;
+  hideAttendanceMode?: boolean;
 }
 
 export interface TimesheetExportData {
@@ -130,16 +132,19 @@ export async function downloadTimesheetExcel(
 
   // Add data rows
   data.summary.forEach((item, index) => {
-    const isExempt = item.attendanceMode === 'EXEMPT';
-    const attendanceModeLabel = isExempt
-      ? (item.attendanceExemptNote ? `Miễn chấm công (${item.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)')
-      : 'Tiêu chuẩn';
+    const hasAttendanceMode = Boolean(item.attendanceMode) && !item.hideAttendanceMode;
+    const isExempt = hasAttendanceMode && item.attendanceMode === 'EXEMPT';
+    const attendanceModeLabel = !hasAttendanceMode
+      ? ''
+      : isExempt
+        ? (item.attendanceExemptNote ? `Miễn chấm công (${item.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)')
+        : 'Tiêu chuẩn';
 
     const row = summarySheet.addRow({
       stt: index + 1,
-      employeeCode: item.employeeCode,
+      employeeCode: (item.employeeCode || '').toUpperCase(),
       fullName: item.fullName,
-      department: item.department,
+      department: item.department || '',
       attendanceModeLabel,
       totalWorkDays: item.totalWorkDays,
       lateCount: item.lateCount,
@@ -240,9 +245,9 @@ export async function downloadTimesheetExcel(
     const row = detailSheet.addRow({
       stt: index + 1,
       date: formatDateVN(item.date),
-      employeeCode: item.employeeCode,
+      employeeCode: (item.employeeCode || '').toUpperCase(),
       fullName: item.fullName,
-      department: item.department,
+      department: item.department || '',
       checkinTime: item.checkinTime || '-',
       checkoutTime: item.checkoutTime || '-',
       isLate: isExempt ? 'Không' : (item.isLate ? 'Có' : 'Không'),

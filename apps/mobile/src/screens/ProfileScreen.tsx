@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
@@ -186,9 +186,9 @@ export default function ProfileScreen({ navigation }: any) {
                 <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : (profile?.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                   <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
-                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {profile?.employeeCode || profile?.id || 'N/A'}</Text>
+                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
                   </View>
-                  {profile?.attendanceMode === 'EXEMPT' && (
+                  {profile?.attendanceMode === 'EXEMPT' && !profile?.hideAttendanceMode && (
                     <View style={[styles.idBadge, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE', borderWidth: 1 }]}>
                       <Text style={[styles.idBadgeText, { color: '#7C3AED', fontWeight: 'bold' }]}>MIỄN CHẤM CÔNG</Text>
                     </View>
@@ -213,13 +213,18 @@ export default function ProfileScreen({ navigation }: any) {
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<Mail size={20} color={C.accent} />, 'Email', undefined, profile?.email || 'Chưa cập nhật')}
               {renderSettingItem(<Phone size={20} color={C.accent} />, 'Số điện thoại', undefined, profile?.phone || 'Chưa cập nhật')}
-              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode || 'Chưa cập nhật')}
+              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode ? profile.employeeCode.toUpperCase() : 'Chưa cập nhật')}
             </View>
           </View>
+
+          {/* Work Info Section */}
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {profile?.attendanceMode === 'EXEMPT' ? (
+              {renderSettingItem(<Building2 size={20} color={C.accent} />, 'Phòng ban', undefined, profile?.department || profile?.departmentName || 'Chưa thiết lập')}
+              {renderSettingItem(<Briefcase size={20} color={C.accent} />, 'Chức vụ', undefined, profile?.position || 'Chưa thiết lập')}
+              {renderSettingItem(<Users size={20} color={C.accent} />, 'Đội nhóm', undefined, profile?.teamName || profile?.team?.name || 'Không có')}
+              {profile?.hideAttendanceMode || !profile?.attendanceMode ? null : profile?.attendanceMode === 'EXEMPT' ? (
                 <>
                   {renderSettingItem(<ShieldCheck size={20} color="#7C3AED" />, 'Chế độ chấm công', profile?.attendanceExemptNote || 'Founder duyệt - Ca linh hoạt', 'Miễn chấm công')}
                   {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}

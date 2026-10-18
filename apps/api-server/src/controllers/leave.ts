@@ -90,7 +90,15 @@ export const getLeaves = async (req: AuthorizedRequest, res: Response) => {
       }
     });
 
-    res.json({ data: leaves });
+    const sanitizedLeaves = leaves.map(l => ({
+      ...l,
+      user: l.user ? {
+        ...l.user,
+        employeeCode: l.user.employeeCode ? l.user.employeeCode.toUpperCase() : null
+      } : null
+    }));
+
+    res.json({ data: sanitizedLeaves });
   } catch (err: any) {
     console.error('Error getting leaves:', err);
     res.status(500).json({ error: 'Internal server error' });

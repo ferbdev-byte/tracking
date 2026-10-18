@@ -112,7 +112,7 @@ export const getActiveSessions = async (req: AuthorizedRequest, res: Response) =
         id: u.id,
         username: u.username,
         fullName: u.fullName,
-        employeeCode: u.employeeCode,
+        employeeCode: u.employeeCode ? u.employeeCode.toUpperCase() : null,
         role: userEffectiveRole,
         department: u.department,
         avatarUrl: u.avatarUrl,

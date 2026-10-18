@@ -210,7 +210,7 @@ export function LucianCommandPalette() {
     // 2. Nhóm Tìm kiếm Nhân viên nhanh
     for (const emp of employees) {
       const empName = emp.name || emp.fullName || emp.username || 'Nhân viên';
-      const empCode = emp.code || emp.employeeCode || `ID-${emp.id}`;
+      const empCode = (emp.code || emp.employeeCode || `ID-${emp.id}`).toUpperCase();
       const deptName = emp.departmentName || emp.department?.name || '';
       items.push({
         id: `emp-${emp.id}`,

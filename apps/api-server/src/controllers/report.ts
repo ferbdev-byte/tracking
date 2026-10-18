@@ -81,7 +81,15 @@ export const getDailyReports = async (req: AuthorizedRequest, res: Response) => 
       }
     });
 
-    res.json({ data: reports });
+    const sanitizedReports = reports.map(r => ({
+      ...r,
+      user: r.user ? {
+        ...r.user,
+        employeeCode: r.user.employeeCode ? r.user.employeeCode.toUpperCase() : null
+      } : null
+    }));
+
+    res.json({ data: sanitizedReports });
   } catch (err: any) {
     console.error('Error getting daily reports:', err);
     res.status(500).json({ error: 'Internal server error' });

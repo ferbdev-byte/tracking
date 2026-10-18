@@ -14,6 +14,7 @@ import { isPointInPolygon } from '../../utils/geo';
 import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
+import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
 const dashboardCache = new LRUCache<string, any>({
   max: 100,
@@ -440,7 +441,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       userWhere.AND.push({ id: userId });
     }
 
-    const users = await prisma.user.findMany({
+    const rawUsers = await prisma.user.findMany({
       where: userWhere,
       select: {
         id: true,
@@ -453,9 +454,13 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         createdAt: true,
         attendanceMode: true,
         attendanceExemptNote: true,
+        hideAttendanceMode: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
+
+    const rawUserMap = new Map(rawUsers.map(r => [r.id, r]));
+    const users = sanitizeUsersForViewer(rawUsers);
 
     const userIds = users.map(u => u.id);
     if (userIds.length === 0) {
@@ -650,8 +655,8 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       employeeCode: string;
       fullName: string;
       department: string;
-      attendanceMode: string;
-      attendanceExemptNote: string | null;
+      attendanceMode?: string;
+      attendanceExemptNote?: string | null;
       totalWorkDays: number;
       lateCount: number;
       totalWorkHours: number;
@@ -662,13 +667,16 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
     }>();
 
     for (const u of users) {
+      const rawUser = rawUserMap.get(u.id);
       summaryMap.set(u.id, {
         userId: u.id,
-        employeeCode: u.employeeCode || u.username,
+        employeeCode: (u.employeeCode || u.username).toUpperCase(),
         fullName: u.fullName || u.username,
         department: u.department || 'Chưa phân bổ',
-        attendanceMode: u.attendanceMode || 'NORMAL',
-        attendanceExemptNote: u.attendanceExemptNote || null,
+        ...(rawUser?.hideAttendanceMode ? {} : {
+          attendanceMode: u.attendanceMode || 'NORMAL',
+          attendanceExemptNote: u.attendanceExemptNote || null,
+        }),
         totalWorkDays: 0,
         lateCount: 0,
         totalWorkHours: 0,
@@ -681,7 +689,10 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
 
     // Process each employee and each date
     for (const u of users) {
+      const rawUser = rawUserMap.get(u.id);
       const userSum = summaryMap.get(u.id)!;
+      const displayEmployeeCode = (u.employeeCode || u.username).toUpperCase();
+      const displayDepartment = u.department || 'Chưa phân bổ';
 
       for (const dStr of dateList) {
         const key = `${u.id}_${dStr}`;
@@ -700,7 +711,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         });
 
         // Special handling for EXEMPT attendance mode (Flexible schedule, Founder approved)
-        const isExempt = u.attendanceMode === 'EXEMPT';
+        const isExempt = (rawUser?.attendanceMode || u.attendanceMode) === 'EXEMPT';
         if (isExempt) {
           // Bỏ qua ngày trước ngày vào làm hoặc tài khoản không hoạt động
           if (!u.isActive) continue;
@@ -751,9 +762,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
               details.push({
                 date: dStr,
                 userId: u.id,
-                employeeCode: u.employeeCode || u.username,
+                employeeCode: displayEmployeeCode,
                 fullName: u.fullName || u.username,
-                department: u.department || 'Chưa phân bổ',
+                department: displayDepartment,
                 checkinTime,
                 checkoutTime,
                 isLate: false,
@@ -762,8 +773,8 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
                 locationName: locationName !== '-' ? locationName : '-',
                 leaveType: null,
                 isForgotEndShift: false,
-                statusNote: dayOffNote,
-                attendanceMode: 'EXEMPT'
+                statusNote: rawUser?.hideAttendanceMode ? (actualOvertimeHours > 0 ? 'Tăng ca' : '') : dayOffNote,
+                ...(rawUser?.hideAttendanceMode ? {} : { attendanceMode: 'EXEMPT' })
               });
             }
             continue;
@@ -783,9 +794,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
               details.push({
                 date: dStr,
                 userId: u.id,
-                employeeCode: u.employeeCode || u.username,
+                employeeCode: displayEmployeeCode,
                 fullName: u.fullName || u.username,
-                department: u.department || 'Chưa phân bổ',
+                department: displayDepartment,
                 checkinTime,
                 checkoutTime,
                 isLate: false,
@@ -795,7 +806,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
                 leaveType: 'P',
                 isForgotEndShift: false,
                 statusNote: actualOvertimeHours > 0 ? 'Nghỉ phép (P) - Có tăng ca' : 'Nghỉ phép (P)',
-                attendanceMode: 'EXEMPT'
+                ...(rawUser?.hideAttendanceMode ? {} : { attendanceMode: 'EXEMPT' })
               });
             } else {
               userSum.totalWorkDays += 1;
@@ -804,17 +815,19 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
                 userSum.totalOvertimeHours = Math.round((userSum.totalOvertimeHours + actualOvertimeHours) * 100) / 100;
               }
 
-              let note = u.attendanceExemptNote ? `Miễn chấm công (${u.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)';
-              if (actualOvertimeHours > 0) {
+              let note = rawUser?.hideAttendanceMode
+                ? (actualOvertimeHours > 0 ? 'Tăng ca' : '')
+                : (u.attendanceExemptNote ? `Miễn chấm công (${u.attendanceExemptNote})` : 'Miễn chấm công (Founder duyệt)');
+              if (!rawUser?.hideAttendanceMode && actualOvertimeHours > 0) {
                 note += ' - Tăng ca';
               }
 
               details.push({
                 date: dStr,
                 userId: u.id,
-                employeeCode: u.employeeCode || u.username,
+                employeeCode: displayEmployeeCode,
                 fullName: u.fullName || u.username,
-                department: u.department || 'Chưa phân bổ',
+                department: displayDepartment,
                 checkinTime,
                 checkoutTime,
                 isLate: false,
@@ -824,7 +837,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
                 leaveType: null,
                 isForgotEndShift: false,
                 statusNote: note,
-                attendanceMode: 'EXEMPT'
+                ...(rawUser?.hideAttendanceMode ? {} : { attendanceMode: 'EXEMPT' })
               });
             }
           }
@@ -841,9 +854,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
             details.push({
               date: dStr,
               userId: u.id,
-              employeeCode: u.employeeCode || u.username,
+              employeeCode: displayEmployeeCode,
               fullName: u.fullName || u.username,
-              department: u.department || 'Chưa phân bổ',
+              department: displayDepartment,
               checkinTime: null,
               checkoutTime: null,
               isLate: false,
@@ -859,9 +872,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
             details.push({
               date: dStr,
               userId: u.id,
-              employeeCode: u.employeeCode || u.username,
+              employeeCode: displayEmployeeCode,
               fullName: u.fullName || u.username,
-              department: u.department || 'Chưa phân bổ',
+              department: displayDepartment,
               checkinTime: null,
               checkoutTime: null,
               isLate: false,
@@ -924,9 +937,9 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         details.push({
           date: dStr,
           userId: u.id,
-          employeeCode: u.employeeCode || u.username,
+          employeeCode: displayEmployeeCode,
           fullName: u.fullName || u.username,
-          department: u.department || 'Chưa phân bổ',
+          department: displayDepartment,
           checkinTime: formatTimeVN(shiftStart),
           checkoutTime: formatTimeVN(shiftEnd),
           isLate,
@@ -1072,7 +1085,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
     }
 
     // Parallel queries via Promise.all
-    const [users, attendances, leaves, exemptDaysOff] = await Promise.all([
+    const [rawUsers, attendances, leaves, exemptDaysOff] = await Promise.all([
       prisma.user.findMany({
         where: userWhere,
         select: {
@@ -1087,6 +1100,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           orgDepartment: { select: { id: true, name: true } },
           attendanceMode: true,
           attendanceExemptNote: true,
+          hideAttendanceMode: true,
           createdAt: true,
           isActive: true
         },
@@ -1204,11 +1218,14 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
       forgotEndShiftDays: number;
     }>();
 
+    const rawUserMap = new Map(rawUsers.map(r => [r.id, r]));
+    const users = sanitizeUsersForViewer(rawUsers);
+
     for (const u of users) {
       userStatsMap.set(u.id, {
         userId: u.id,
         fullName: u.fullName || u.username,
-        employeeCode: u.employeeCode || u.username,
+        employeeCode: (u.employeeCode || u.username).toUpperCase(),
         departmentId: u.departmentId || null,
         departmentName: u.department || u.orgDepartment?.name || 'Chưa phân bổ',
         teamId: u.teamId || null,
@@ -1226,6 +1243,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
     const now = new Date();
 
     for (const u of users) {
+      const rawUser = rawUserMap.get(u.id);
       const stats = userStatsMap.get(u.id)!;
 
       for (const dStr of dateList) {
@@ -1244,7 +1262,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
         });
 
         // Special handling for EXEMPT attendance mode in analytics
-        const isExempt = u.attendanceMode === 'EXEMPT';
+        const isExempt = (rawUser?.attendanceMode || u.attendanceMode) === 'EXEMPT';
         if (isExempt) {
           // Bỏ qua ngày trước ngày vào làm hoặc tài khoản không hoạt động
           if (!u.isActive) continue;
