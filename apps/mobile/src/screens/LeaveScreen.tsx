@@ -14,6 +14,9 @@ import Sheet from '../components/ui/Sheet';
 import Skeleton from '../components/ui/Skeleton';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -191,51 +194,53 @@ export default function LeaveScreen({ navigation }: any) {
     ]);
   };
 
-  const renderItem = ({ item }: { item: any }) => {
+  const renderItem = ({ item, index }: { item: any; index: number }) => {
     const statusVariant: 'success' | 'danger' | 'warning' | 'neutral' = 
       item.status === 'APPROVED' ? 'success' : 
       (item.status === 'REJECTED' ? 'danger' : 
       (item.status === 'PENDING' ? 'warning' : 'neutral'));
 
     return (
-      <View style={styles.card}>
-        <View style={styles.cardHeader}>
-          <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
-          <FieldStatusBadge
-            status={statusVariant}
-            label={LEAVE_STATUS[item.status]?.label || item.status}
-          />
-        </View>
-
-        <View style={styles.dateRow}>
-          <Clock size={14} color={theme.colors.textSecondary} />
-          <Text style={styles.cardDates}>
-            Từ: <Text style={styles.dateValue}>{item.startDate.split('T')[0]}</Text>  —  Đến: <Text style={styles.dateValue}>{item.endDate.split('T')[0]}</Text>
-          </Text>
-        </View>
-
-        <View style={styles.reasonBox}>
-          <FileText size={14} color={theme.colors.textSecondary} style={{ marginTop: 2 }} />
-          <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
-        </View>
-
-        {item.status === 'REJECTED' && item.rejectReason && (
-          <View style={styles.rejectBox}>
-            <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
+      <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
+            <FieldStatusBadge
+              status={statusVariant}
+              label={LEAVE_STATUS[item.status]?.label || item.status}
+            />
           </View>
-        )}
 
-        {item.status === 'PENDING' && (
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={() => handleCancel(item.id)}
-            accessibilityRole="button"
-            accessibilityLabel="Hủy đơn xin nghỉ phép"
-          >
-            <Text style={styles.cancelText}>Hủy đơn xin nghỉ</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+          <View style={styles.dateRow}>
+            <Clock size={14} color={theme.colors.textSecondary} />
+            <Text style={styles.cardDates}>
+              Từ: <Text style={styles.dateValue}>{item.startDate.split('T')[0]}</Text>  —  Đến: <Text style={styles.dateValue}>{item.endDate.split('T')[0]}</Text>
+            </Text>
+          </View>
+
+          <View style={styles.reasonBox}>
+            <FileText size={14} color={theme.colors.textSecondary} style={{ marginTop: 2 }} />
+            <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
+          </View>
+
+          {item.status === 'REJECTED' && item.rejectReason && (
+            <View style={styles.rejectBox}>
+              <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
+            </View>
+          )}
+
+          {item.status === 'PENDING' && (
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => handleCancel(item.id)}
+              accessibilityRole="button"
+              accessibilityLabel="Hủy đơn xin nghỉ phép"
+            >
+              <Text style={styles.cancelText}>Hủy đơn xin nghỉ</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </Animated.View>
     );
   };
 
@@ -244,7 +249,10 @@ export default function LeaveScreen({ navigation }: any) {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => navigation.goBack()}
+          onPress={() => {
+            hapticFeedback.touch();
+            navigation.goBack();
+          }}
           accessibilityRole="button"
           accessibilityLabel="Quay lại"
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -254,7 +262,10 @@ export default function LeaveScreen({ navigation }: any) {
         <Text style={styles.title}>Nghỉ phép</Text>
         <TouchableOpacity
           style={[styles.addButton, showForm && styles.addButtonActive]}
-          onPress={() => setShowForm(!showForm)}
+          onPress={() => {
+            hapticFeedback.touch();
+            setShowForm(!showForm);
+          }}
           accessibilityRole="button"
           accessibilityLabel={showForm ? "Đóng form tạo đơn" : "Tạo đơn xin nghỉ mới"}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -372,7 +383,7 @@ export default function LeaveScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+  container: { flex: 1, backgroundColor: 'transparent' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -380,8 +391,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
+    borderBottomColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
   },
   backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   title: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary },
@@ -411,12 +422,12 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 6, marginTop: 10 },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     color: theme.colors.textPrimary
   },
   inputPicker: {
@@ -424,11 +435,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     minHeight: 50
   },
   textArea: { minHeight: 80, textAlignVertical: 'top' },
@@ -437,9 +448,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    borderColor: 'rgba(255, 255, 255, 0.15)',
     minHeight: 40,
     justifyContent: 'center'
   },
@@ -463,15 +474,19 @@ const styles = StyleSheet.create({
   submitButtonDisabled: { opacity: 0.7 },
   submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   
-  list: { padding: 16, paddingBottom: 100 },
+  list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 20,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.card
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   cardType: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },

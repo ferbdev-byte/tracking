@@ -12,6 +12,9 @@ import FieldStatusBadge from '../components/FieldStatusBadge';
 import FieldEmptyState from '../components/FieldEmptyState';
 import Button from '../components/ui/Button';
 import Skeleton from '../components/ui/Skeleton';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -96,9 +99,11 @@ export default function ReportScreen({ navigation }: any) {
 
   const handleSubmit = async (retryCount = 0) => {
     if (!content.trim()) {
+      hapticFeedback.warning();
       Alert.alert('Lỗi', 'Vui lòng nhập nội dung báo cáo');
       return;
     }
+    hapticFeedback.action();
     setSubmitting(true);
     try {
       const token = await getAuthToken();
@@ -108,10 +113,12 @@ export default function ReportScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 90000
       });
+      hapticFeedback.success();
       fetchReports();
       Alert.alert('Thành công', 'Đã lưu báo cáo ngày hôm nay');
       setSubmitting(false);
     } catch (e: any) {
+      hapticFeedback.error();
       if (__DEV__) console.warn('Submit report error:', e.response?.data || e.message);
       const status = e.response?.status;
       const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
@@ -134,23 +141,28 @@ export default function ReportScreen({ navigation }: any) {
     }
   };
 
-  const renderItem = ({ item }: { item: any }) => (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <View style={styles.dateIconWrapper}>
-          <Calendar size={14} color={theme.colors.primary} />
+  const renderItem = ({ item, index }: { item: any; index: number }) => (
+    <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.dateIconWrapper}>
+            <Calendar size={14} color={theme.colors.primary} />
+          </View>
+          <Text style={styles.cardDate}>{item.date.split('T')[0]}</Text>
         </View>
-        <Text style={styles.cardDate}>{item.date.split('T')[0]}</Text>
+        <Text style={styles.cardContent}>{item.content}</Text>
       </View>
-      <Text style={styles.cardContent}>{item.content}</Text>
-    </View>
+    </Animated.View>
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Báo cáo ngày"
-        onBack={() => navigation.goBack()}
+        onBack={() => {
+          hapticFeedback.touch();
+          navigation.goBack();
+        }}
       />
 
       <View style={styles.form}>
@@ -209,27 +221,31 @@ export default function ReportScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
+  container: { flex: 1, backgroundColor: 'transparent' },
   
   form: {
     margin: 16,
     padding: 18,
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.card
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 4,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8 },
   
   textArea: {
     borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     borderRadius: 14,
     padding: 14,
     fontSize: 15,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     color: theme.colors.textPrimary,
     minHeight: 110,
     textAlignVertical: 'top'
@@ -248,15 +264,19 @@ const styles = StyleSheet.create({
   submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   
   historyTitle: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginHorizontal: 20, marginTop: 10, marginBottom: 10 },
-  list: { paddingHorizontal: 16, paddingBottom: 100 },
+  list: { paddingHorizontal: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'rgba(24, 24, 27, 0.78)',
     padding: 16,
-    borderRadius: 16,
+    borderRadius: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.card
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    elevation: 3,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
   },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   dateIconWrapper: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primaryGlow, justifyContent: 'center', alignItems: 'center' },

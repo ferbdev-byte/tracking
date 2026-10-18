@@ -9,7 +9,7 @@ import { motion } from './motion';
 export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 76;
 
 export const theme = {
-  colors: lightColors,
+  colors: darkColors,
   spacing,
   radius,
   typography,

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
+import { hapticFeedback } from '../../utils/haptics';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -53,15 +54,7 @@ export default function Button({
 
   const triggerHaptic = () => {
     if (!haptic) return;
-    try {
-      if (Platform.OS === 'android') {
-        Vibration.vibrate(12);
-      } else {
-        Vibration.vibrate(10);
-      }
-    } catch {
-      // Ignore vibration errors if not permitted
-    }
+    hapticFeedback.touch();
   };
 
   const handlePressIn = () => {

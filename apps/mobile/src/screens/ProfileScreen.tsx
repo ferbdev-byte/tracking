@@ -12,6 +12,9 @@ import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
 import Sheet from '../components/ui/Sheet';
 import Button from '../components/ui/Button';
+import * as Updates from 'expo-updates';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { hapticFeedback } from '../utils/haptics';
 
 export default function ProfileScreen({ navigation }: any) {
   const [profile, setProfile] = useState<any>(null);
@@ -55,18 +58,22 @@ export default function ProfileScreen({ navigation }: any) {
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
+      hapticFeedback.warning();
       Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin');
       return;
     }
     if (newPassword !== confirmPassword) {
+      hapticFeedback.warning();
       Alert.alert('Lỗi', 'Mật khẩu mới không khớp');
       return;
     }
     if (newPassword.length < 8) {
+      hapticFeedback.warning();
       Alert.alert('Lỗi', 'Mật khẩu mới phải có ít nhất 8 ký tự');
       return;
     }
     try {
+      hapticFeedback.action();
       setPasswordLoading(true);
       const token = await getAuthToken();
       await axios.post(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/password/change`, {
@@ -75,12 +82,14 @@ export default function ProfileScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 15000
       });
+      hapticFeedback.success();
       Alert.alert('Thành công', 'Đổi mật khẩu thành công');
       setIsPasswordModalVisible(false);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: any) {
+      hapticFeedback.error();
       Alert.alert('Lỗi', err.response?.data?.error || 'Không thể đổi mật khẩu');
     } finally {
       setPasswordLoading(false);
@@ -88,9 +97,11 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const handleLogout = async () => {
+    hapticFeedback.warning();
     Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
       { text: 'Hủy', style: 'cancel' },
       { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
+        hapticFeedback.action();
         await AsyncStorage.removeItem('user');
         await removeAuthToken();
         await AsyncStorage.removeItem('remember_me');
@@ -105,30 +116,35 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const C = {
-    bg: theme.colors.background,
-    surface: theme.colors.surface,
+    bg: 'transparent',
+    surface: 'rgba(24, 24, 27, 0.78)',
     text: theme.colors.textPrimary,
     subText: theme.colors.textSecondary,
-    border: theme.colors.border,
-    borderStrong: theme.colors.borderStrong,
+    border: 'rgba(255, 255, 255, 0.12)',
+    borderStrong: 'rgba(255, 255, 255, 0.22)',
     accent: theme.colors.primary,
-    accentLight: theme.colors.primaryGlow,
+    accentLight: 'rgba(10, 126, 164, 0.18)',
     danger: theme.colors.danger,
-    dangerLight: theme.colors.dangerLight,
-    shadow: '#0f172a'
+    dangerLight: 'rgba(255, 69, 58, 0.18)',
+    shadow: '#000000'
   };
 
   const renderSettingItem = (icon: any, title: string, subtitle?: string, value?: string, onPress?: () => void, isDestructive = false) => (
     <TouchableOpacity
       activeOpacity={onPress ? 0.7 : 1}
-      onPress={onPress}
+      onPress={() => {
+        if (onPress) {
+          hapticFeedback.touch();
+          onPress();
+        }
+      }}
       disabled={!onPress}
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={title}
       style={[styles.settingItem, { borderBottomColor: C.border }]}
     >
       <View style={styles.settingItemLeft}>
-        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : (onPress ? C.accentLight : C.bg) }]}>
+        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : (onPress ? C.accentLight : 'rgba(255, 255, 255, 0.05)') }]}>
           {icon}
         </View>
         <View style={{ flex: 1 }}>
@@ -235,6 +251,13 @@ export default function ProfileScreen({ navigation }: any) {
               {renderSettingItem(<LogOut size={20} color={C.danger} />, 'Đăng xuất khỏi thiết bị', 'Dữ liệu chưa đồng bộ sẽ được giữ lại', undefined, handleLogout, true)}
             </View>
           </View>
+
+          {/* Updates Debug Info */}
+          <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
+            <Text style={{ fontSize: 11, color: C.subText, letterSpacing: 0.3 }}>
+              OTA: {Updates.updateId ? Updates.updateId.substring(0, 8) : 'embedded'} | Runtime: {Updates.runtimeVersion || 'N/A'}
+            </Text>
+          </View>
           
         </Animated.View>
       </ScrollView>
@@ -314,7 +337,7 @@ export default function ProfileScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   screenTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
   
   profileCard: { borderRadius: 20, padding: 20, marginBottom: 24, borderWidth: 1, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 },

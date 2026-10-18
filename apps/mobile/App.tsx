@@ -14,6 +14,7 @@ import { ensureMigrated } from './src/services/StorageMigration';
 import { cleanOldData } from './src/services/Database';
 import { getAuthToken, removeAuthToken } from './src/services/TokenStorage';
 import { checkDeviceSecurity } from './src/services/SecurityService';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -167,11 +168,13 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider>
-      <NavigationContainer ref={navigationRef}>
-        <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
-        <StatusBar style="auto" />
-      </NavigationContainer>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <NavigationContainer ref={navigationRef}>
+          <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
+          <StatusBar style="auto" />
+        </NavigationContainer>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
