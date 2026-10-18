@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Building2,
   FolderTree,
@@ -18,6 +19,18 @@ import {
   ChevronRight,
   ShieldAlert,
 } from 'lucide-react';
+
+const Organization3DGraph = dynamic(
+  () => import('../../components/organization/Organization3DGraph'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="w-full h-[520px] rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse flex items-center justify-center text-xs text-[var(--fp-text-muted)]">
+        Đang dựng sơ đồ không gian 3D...
+      </div>
+    ),
+  }
+);
 import {
   Organization,
   Department,
@@ -54,6 +67,7 @@ export default function OrganizationPage() {
   const [pageError, setPageError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [activeTab, setActiveTab] = useState<'structure' | 'managers'>('structure');
+  const [structureViewMode, setStructureViewMode] = useState<'tree' | '3d'>('tree');
 
   const [expandedDepts, setExpandedDepts] = useState<Record<string, boolean>>({});
   const toggleDept = (deptId: string) => {
@@ -586,16 +600,55 @@ export default function OrganizationPage() {
                     {/* Optional: Add search here later */}
                   </div>
 
-                  <button
-                    onClick={openCreateDeptModal}
-                    className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white px-3 py-1.5 rounded text-[11px] font-bold uppercase tracking-wider shadow-sm transition-all flex items-center gap-1.5 self-start sm:self-auto"
-                  >
-                    <Plus size={14} strokeWidth={2.5} />
-                    <span>Thêm Phòng Ban</span>
-                  </button>
+                  <div className="flex items-center gap-2.5 self-start sm:self-auto">
+                    {/* 3D vs Tree Toggle */}
+                    <div className="flex bg-[var(--fp-bg-elevated)] p-0.5 rounded-xl border border-[var(--fp-border)] gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setStructureViewMode('tree')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                          structureViewMode === 'tree'
+                            ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                            : 'text-[var(--fp-text-muted)] hover:text-white'
+                        }`}
+                      >
+                        <FolderTree size={13} />
+                        <span>Cấu trúc</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStructureViewMode('3d')}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                          structureViewMode === '3d'
+                            ? 'bg-[var(--fp-accent)] text-white shadow-sm'
+                            : 'text-[var(--fp-text-muted)] hover:text-white'
+                        }`}
+                      >
+                        <Layers size={13} />
+                        <span>Sơ đồ 3D</span>
+                      </button>
+                    </div>
+
+                    <button
+                      onClick={openCreateDeptModal}
+                      className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white px-3 py-1.5 rounded text-[11px] font-bold uppercase tracking-wider shadow-sm transition-all flex items-center gap-1.5"
+                    >
+                      <Plus size={14} strokeWidth={2.5} />
+                      <span>Thêm Phòng Ban</span>
+                    </button>
+                  </div>
                 </div>
 
-                {departments.length === 0 ? (
+                {structureViewMode === '3d' ? (
+                  <Organization3DGraph
+                    organizationName={organization?.name}
+                    departments={departments}
+                    teams={teams}
+                    onSelectDepartment={openEditDeptModal}
+                    onSelectTeam={openEditTeamModal}
+                    onCreateDepartment={openCreateDeptModal}
+                  />
+                ) : departments.length === 0 ? (
                   <div className="bg-[var(--fp-bg-panel)] rounded-2xl border border-dashed border-[var(--fp-border-strong)] p-12 text-center">
                     <div className="w-16 h-16 bg-[var(--fp-accent-subtle)] text-[var(--fp-accent)] rounded-2xl flex items-center justify-center mx-auto mb-4">
                       <FolderTree size={32} />
@@ -760,6 +813,7 @@ export default function OrganizationPage() {
                       );
                     })}
                   </div>
+                )}
                 )}
               </div>
             )}
