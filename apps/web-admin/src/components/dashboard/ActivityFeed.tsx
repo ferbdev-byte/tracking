@@ -3,6 +3,7 @@ import { Activity, X, Camera, MapPin } from 'lucide-react';
 import { StatusDot } from './DashboardUI';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
 import { Geofence, getPointNameForCoordinates, findGeofenceForPoint } from '../../lib/geoUtils';
+import EmptyState3D from '../ui/EmptyState3D';
 
 
 export const ActivityFeed = memo(function ActivityFeed({
@@ -167,12 +168,13 @@ export const ActivityFeed = memo(function ActivityFeed({
             );
           })
         ) : (
-          <div className="p-8 text-center text-xs text-[var(--fp-text-muted)] flex flex-col items-center justify-center h-full gap-2">
-            <Activity size={24} className="opacity-30 text-[var(--fp-text-muted)]" />
-            <span>Hôm nay chưa có hoạt động check-in hoặc vào ca nào.</span>
-          </div>
+          <EmptyState3D
+            icon={<Activity size={24} />}
+            message="Hôm nay chưa có hoạt động check-in hoặc vào ca nào."
+          />
         )}
       </div>
     </div>
   );
+
 });

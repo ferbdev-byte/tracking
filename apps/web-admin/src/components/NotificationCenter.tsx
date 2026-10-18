@@ -647,11 +647,17 @@ export default function NotificationCenter() {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`u074-bell ${isBadgeVisible ? 'ring' : ''}`}
+        className={`u074-bell relative ${isBadgeVisible ? 'ring' : ''}`}
         aria-expanded={isOpen}
         aria-label={`Trung tâm thông báo, ${effectiveUnreadCount} chưa đọc`}
         title="Trung tâm thông báo"
       >
+        {isBadgeVisible && (
+          <span
+            className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
         <svg viewBox="0 0 22 22" aria-hidden="true">
           <path d="M5.5 15V10a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14zM9 18.5a2 2 0 0 0 4 0" />
         </svg>

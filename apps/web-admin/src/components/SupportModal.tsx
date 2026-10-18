@@ -1,17 +1,25 @@
 'use client';
 
 import { X, BookOpen, HelpCircle, Mail, ExternalLink, ShieldCheck, ArrowRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { BRANDING } from '@/config/branding';
+import { useGSAP, animateModalEnter } from '@/lib/motion';
 
 export default function SupportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [mounted, setMounted] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useGSAP(() => {
+    if (open && cardRef.current) {
+      animateModalEnter(cardRef.current);
+    }
+  }, { scope: cardRef, dependencies: [open] });
 
   if (!open || !mounted) return null;
 
@@ -24,7 +32,7 @@ export default function SupportModal({ open, onClose }: { open: boolean; onClose
         onClick={onClose}
       />
       
-      <div className="relative w-full max-w-2xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden animate-fp-zoom-in shrink-0">
+      <div ref={cardRef} className="relative w-full max-w-2xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden shrink-0">
         
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)] relative overflow-hidden">

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { getUserInfo } from '../../lib/auth';
+import EmptyState3D from '../../components/ui/EmptyState3D';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import {
@@ -554,25 +555,23 @@ export default function ReportsPage() {
             ) : !summaryData || summaryData.breakdown.length === 0 ? (
               /* EMPTY STATE */
               <div
-                className="flex flex-col items-center justify-center py-20 text-center rounded-xl"
+                className="py-12 rounded-xl"
                 style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
               >
-                <div className="w-16 h-16 rounded-full bg-slate-800/80 flex items-center justify-center text-[var(--fp-text-muted)] mb-4">
-                  <BarChart2 size={32} />
-                </div>
-                <h3 className="text-lg font-semibold text-white mb-2">
-                  Không có dữ liệu trong khoảng thời gian này
-                </h3>
-                <p className="text-[var(--fp-text-secondary)] text-sm max-w-md mb-4">
-                  Từ ngày {formatDateVN(fromDate)} đến {formatDateVN(toDate)} chưa ghi nhận dữ liệu
-                  chấm công hoặc nghỉ phép nào trong phạm vi quản lý của bạn.
-                </p>
-                <button
-                  onClick={() => handlePresetChange('this_month')}
-                  className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
-                >
-                  Xem dữ liệu tháng này
-                </button>
+                <EmptyState3D
+                  enable3D={false}
+                  icon={<BarChart2 size={26} />}
+                  title="Không có dữ liệu trong khoảng thời gian này"
+                  description={`Từ ngày ${formatDateVN(fromDate)} đến ${formatDateVN(toDate)} chưa ghi nhận dữ liệu chấm công hoặc nghỉ phép nào trong phạm vi quản lý của bạn.`}
+                  action={
+                    <button
+                      onClick={() => handlePresetChange('this_month')}
+                      className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
+                    >
+                      Xem dữ liệu tháng này
+                    </button>
+                  }
+                />
               </div>
             ) : (
               /* DỮ LIỆU ĐẦY ĐỦ */

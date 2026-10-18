@@ -15,7 +15,7 @@ import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmM
 import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
 import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 import { LucianCustomSelect } from '../../components/ui/LucianCustomSelect';
-import { useGSAP, animateStagger } from '../../lib/motion';
+import { useGSAP, animateTableRows } from '../../lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -346,13 +346,14 @@ export default function AccountManagement() {
   const hasAnimatedTableRef = useRef<boolean>(false);
 
   useGSAP(() => {
-    if (!hasAnimatedTableRef.current && !loading && accounts.length > 0 && tableBodyRef.current) {
+    if (!hasAnimatedTableRef.current && !loading && filteredAccounts.length > 0 && tableBodyRef.current) {
       hasAnimatedTableRef.current = true;
-      if (accounts.length < 30) {
-        animateStagger('.account-table-row', { duration: 0.25 }, 0.02);
+      const rows = tableBodyRef.current.querySelectorAll('.account-table-row:nth-child(-n+12)');
+      if (rows.length > 0) {
+        animateTableRows(rows);
       }
     }
-  }, { scope: tableBodyRef, dependencies: [loading, accounts.length > 0] });
+  }, { scope: tableBodyRef, dependencies: [loading, filteredAccounts.length > 0] });
 
   return (
     <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
@@ -504,7 +505,7 @@ export default function AccountManagement() {
                 </thead>
                 <tbody ref={tableBodyRef} className="divide-y divide-slate-100">
                   {filteredAccounts.map((acc) => (
-                    <tr key={acc.id} className="account-table-row hover:bg-[var(--fp-bg-card)] transition-colors group">
+                    <tr key={acc.id} className="account-table-row hover:bg-[var(--fp-bg-card)] transition-all group border-l-2 border-l-transparent hover:border-l-[var(--fp-accent)]">
                       {/* Name & ID */}
                       <td className="px-5 py-2.5">
                         <div className="flex items-center gap-3">

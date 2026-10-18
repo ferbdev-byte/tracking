@@ -133,7 +133,7 @@ export function animateCountUp(
 }
 
 /**
- * Hiệu ứng mở Modal an toàn (scale nhẹ từ 0.96 -> 1, autoAlpha 0 -> 1)
+ * Hiệu ứng mở Modal kiểu "Lật nhẹ 3D" (rotateX 8° -> 0 + scale 0.96 -> 1 + autoAlpha 0 -> 1, <= 280ms)
  */
 export function animateModalEnter(
   target: gsap.TweenTarget,
@@ -146,17 +146,56 @@ export function animateModalEnter(
     return null;
   }
 
+  gsap.set(target, { transformPerspective: 900, transformOrigin: '50% 20%' });
+
   return gsap.fromTo(
     target,
     {
+      rotateX: 8,
       scale: 0.96,
+      autoAlpha: 0,
+      y: -8,
+    },
+    {
+      rotateX: 0,
+      scale: 1,
+      autoAlpha: 1,
+      y: 0,
+      duration: vars?.duration ?? 0.28,
+      ease: 'power2.out',
+      overwrite: 'auto',
+      clearProps: 'transform,opacity,visibility',
+      ...vars,
+    }
+  );
+}
+
+/**
+ * Hiệu ứng xuất hiện stagger cho các hàng trong bảng dữ liệu (tối đa 12 hàng đầu, 30ms/hàng)
+ */
+export function animateTableRows(
+  targets: gsap.TweenTarget,
+  vars?: gsap.TweenVars
+): gsap.core.Tween | null {
+  if (typeof window === 'undefined' || !targets) return null;
+
+  if (isReducedMotion()) {
+    ensureVisible(targets);
+    return null;
+  }
+
+  return gsap.fromTo(
+    targets,
+    {
+      y: 8,
       autoAlpha: 0,
     },
     {
-      scale: 1,
+      y: 0,
       autoAlpha: 1,
-      duration: vars?.duration ?? 0.25,
-      ease: MOTION_CONFIG.ease,
+      duration: 0.25,
+      ease: 'power2.out',
+      stagger: 0.03, // 30ms per row
       overwrite: 'auto',
       clearProps: 'transform,opacity,visibility',
       ...vars,

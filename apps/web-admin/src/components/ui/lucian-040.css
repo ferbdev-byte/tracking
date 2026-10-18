@@ -185,8 +185,6 @@
 
 .u040-nav-item.active {
   color: #ffffff;
-  background: var(--fp-accent);
-  box-shadow: 0 2px 8px var(--fp-accent-glow);
   font-weight: 700;
 }
 
@@ -197,6 +195,17 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  perspective: 600px;
+}
+
+.u040-nav-icon svg {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.25s ease;
+  transform-origin: center center;
+}
+
+.u040-nav-item:hover .u040-nav-icon svg {
+  transform: rotateY(16deg) rotateX(-8deg) scale(1.15);
+  filter: drop-shadow(0 4px 8px var(--fp-accent-glow));
 }
 
 .u040-nav-label {

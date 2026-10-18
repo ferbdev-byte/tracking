@@ -5,6 +5,7 @@ import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
 import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
+import EmptyState3D from '@/components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -163,9 +164,13 @@ export default function GalleryPage() {
       {/* Main Content - Gallery */}
       <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
         {!selectedUser ? (
-          <div className="flex-1 flex flex-col items-center justify-center text-[var(--fp-text-muted)]">
-            <Camera size={48} className="opacity-20 mb-4" />
-            <p className="text-base font-medium">Chọn một nhân viên ở danh sách bên trái</p>
+          <div className="flex-1 flex flex-col items-center justify-center">
+            <EmptyState3D
+              enable3D={false}
+              icon={<Camera size={26} />}
+              title="Chọn một nhân viên ở danh sách bên trái"
+              description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in."
+            />
           </div>
         ) : (
           <>

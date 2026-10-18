@@ -6,6 +6,9 @@ import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, FileText, 
 import { authFetch } from '../../lib/auth';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import TimesheetExportModal from '../../components/TimesheetExportModal';
+import TiltCard from '../../components/ui/TiltCard';
+import { useGSAP, animateTableRows } from '../../lib/motion';
+import { useRef } from 'react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -93,6 +96,19 @@ export default function ReconciliationPage() {
   const worked = data.filter(r => r.shiftStart || r.checkinCount > 0).length;
   const noActivity = totalEmployees - worked;
   const totalCheckins = data.reduce((sum, r) => sum + r.checkinCount, 0);
+
+  const tbodyRef = useRef<HTMLTableSectionElement>(null);
+  const hasAnimatedRowsRef = useRef(false);
+
+  useGSAP(() => {
+    if (!loading && filteredData.length > 0 && !hasAnimatedRowsRef.current && tbodyRef.current) {
+      hasAnimatedRowsRef.current = true;
+      const rows = tbodyRef.current.querySelectorAll('tr:nth-child(-n+12)');
+      if (rows.length > 0) {
+        animateTableRows(rows);
+      }
+    }
+  }, { scope: tbodyRef, dependencies: [loading, filteredData.length > 0] });
 
   return (
     <div className="flex flex-col h-full bg-[var(--fp-bg-base)] overflow-hidden relative">
@@ -182,55 +198,63 @@ export default function ReconciliationPage() {
           </div>
         )}
 
-        {/* ── KPI Cards (Bento) ── */}
+        {/* ── KPI Cards (Bento) with 3D Tilt ── */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0 relative z-10 animate-fp-fade-up">
-          <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group">
-            <div className="flex items-center justify-between text-[var(--fp-text-muted)]">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Tổng nhân sự</span>
-              <div className="p-1.5 rounded-lg bg-[var(--fp-bg-elevated)] text-[var(--fp-text-muted)] group-hover:text-[var(--fp-text-primary)] transition-colors">
-                <Users size={16} aria-hidden="true" />
+          <TiltCard maxTilt={5} className="rounded-2xl">
+            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
+              <div className="flex items-center justify-between text-[var(--fp-text-muted)]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Tổng nhân sự</span>
+                <div className="p-1.5 rounded-lg bg-[var(--fp-bg-elevated)] text-[var(--fp-text-muted)] group-hover:text-[var(--fp-text-primary)] transition-colors">
+                  <Users size={16} aria-hidden="true" />
+                </div>
               </div>
+              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
+                <p className="text-3xl font-black tabular-nums text-[var(--fp-text-primary)]">{totalEmployees}</p>
+              )}
             </div>
-            {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-              <p className="text-3xl font-black tabular-nums text-[var(--fp-text-primary)]">{totalEmployees}</p>
-            )}
-          </div>
+          </TiltCard>
 
-          <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group">
-            <div className="flex items-center justify-between text-[var(--fp-live)]">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Hoạt động</span>
-              <div className="p-1.5 rounded-lg bg-[var(--fp-live)]/10 text-[var(--fp-live)] ring-1 ring-[var(--fp-live)]/20 group-hover:bg-[var(--fp-live)]/20 transition-colors">
-                <CheckSquare size={16} aria-hidden="true" />
+          <TiltCard maxTilt={5} className="rounded-2xl">
+            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
+              <div className="flex items-center justify-between text-[var(--fp-live)]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Hoạt động</span>
+                <div className="p-1.5 rounded-lg bg-[var(--fp-live)]/10 text-[var(--fp-live)] ring-1 ring-[var(--fp-live)]/20 group-hover:bg-[var(--fp-live)]/20 transition-colors">
+                  <CheckSquare size={16} aria-hidden="true" />
+                </div>
               </div>
+              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
+                <p className="text-3xl font-black tabular-nums text-[var(--fp-live)]">{worked}</p>
+              )}
             </div>
-            {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-              <p className="text-3xl font-black tabular-nums text-[var(--fp-live)]">{worked}</p>
-            )}
-          </div>
+          </TiltCard>
 
-          <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group">
-            <div className="flex items-center justify-between text-[var(--fp-offline)]">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Không HĐ</span>
-              <div className="p-1.5 rounded-lg bg-[var(--fp-offline)]/10 text-[var(--fp-offline)] ring-1 ring-[var(--fp-offline)]/20 group-hover:bg-[var(--fp-offline)]/20 transition-colors">
-                <AlertCircle size={16} aria-hidden="true" />
+          <TiltCard maxTilt={5} glowColor={noActivity > 0 ? 'rgba(239,68,68,0.18)' : undefined} className="rounded-2xl">
+            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
+              <div className="flex items-center justify-between text-[var(--fp-offline)]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Không HĐ</span>
+                <div className="p-1.5 rounded-lg bg-[var(--fp-offline)]/10 text-[var(--fp-offline)] ring-1 ring-[var(--fp-offline)]/20 group-hover:bg-[var(--fp-offline)]/20 transition-colors">
+                  <AlertCircle size={16} aria-hidden="true" />
+                </div>
               </div>
+              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
+                <p className="text-3xl font-black tabular-nums text-[var(--fp-offline)]">{noActivity}</p>
+              )}
             </div>
-            {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-              <p className="text-3xl font-black tabular-nums text-[var(--fp-offline)]">{noActivity}</p>
-            )}
-          </div>
+          </TiltCard>
 
-          <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group">
-            <div className="flex items-center justify-between text-[var(--fp-accent)]">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Lượt Check-in</span>
-              <div className="p-1.5 rounded-lg bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] ring-1 ring-[var(--fp-accent)]/20 group-hover:bg-[var(--fp-accent)]/20 transition-colors">
-                <FileText size={16} aria-hidden="true" />
+          <TiltCard maxTilt={5} className="rounded-2xl">
+            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
+              <div className="flex items-center justify-between text-[var(--fp-accent)]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Lượt Check-in</span>
+                <div className="p-1.5 rounded-lg bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] ring-1 ring-[var(--fp-accent)]/20 group-hover:bg-[var(--fp-accent)]/20 transition-colors">
+                  <FileText size={16} aria-hidden="true" />
+                </div>
               </div>
+              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
+                <p className="text-3xl font-black tabular-nums text-[var(--fp-accent)]">{totalCheckins}</p>
+              )}
             </div>
-            {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-              <p className="text-3xl font-black tabular-nums text-[var(--fp-accent)]">{totalCheckins}</p>
-            )}
-          </div>
+          </TiltCard>
         </div>
 
         {/* ── Data Table ── */}
@@ -294,7 +318,7 @@ export default function ReconciliationPage() {
                 </tr>
               </thead>
 
-              <tbody>
+              <tbody ref={tbodyRef}>
                 {loading ? (
                   Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
                 ) : filteredData.length === 0 ? (
@@ -312,7 +336,7 @@ export default function ReconciliationPage() {
                   return (
                     <tr
                       key={row.id}
-                      className="group border-b border-[var(--fp-border)] hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+                      className="group border-b border-[var(--fp-border)] hover:bg-[rgba(255,255,255,0.03)] transition-all border-l-2 border-l-transparent hover:border-l-[var(--fp-accent)]"
                     >
                       {/* Employee */}
                       <td className="px-5 py-3">

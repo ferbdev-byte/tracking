@@ -422,10 +422,30 @@ export const AlertAssistant = memo(function AlertAssistant({
       {/* Box ngoài giao diện chính (Top Left của Dashboard) */}
       <div className="order-3 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-1 lg:row-span-1 rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3.5 flex flex-col justify-between animate-fp-fade-up relative overflow-hidden group">
         
+        {/* Conic Glow Border Beam when alerts exist */}
+        {alerts.length > 0 && (
+          <div
+            aria-hidden="true"
+            className="absolute -inset-[2px] rounded-2xl overflow-hidden pointer-events-none z-0"
+          >
+            <div
+              className="w-[200%] h-[200%] absolute -top-1/2 -left-1/2 animate-fp-conic"
+              style={{
+                background:
+                  'conic-gradient(from 0deg, transparent 0deg, rgba(250,93,25,0.7) 35deg, transparent 80deg)',
+              }}
+            />
+          </div>
+        )}
+
         {/* Header với dòng tóm tắt */}
-        <div>
+        <div className="relative z-10">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h3 className="text-[var(--fp-accent)] font-bold text-xs flex items-center gap-1.5 shrink-0">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
+              </span>
               ✨ Trợ lý AI
               {!loading && alerts.length > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] border border-[var(--fp-accent)]/30">

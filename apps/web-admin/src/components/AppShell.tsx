@@ -11,6 +11,9 @@ import Header from './Header';
 import { LucianSideRail } from './navigation/LucianSideRail';
 import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
+import WelcomeOverlay from './three/WelcomeOverlay';
+import { useGfxQuality } from './three/hooks/useGfxQuality';
+import { useRef, useCallback } from 'react';
 
 const emptySubscribe = () => () => {};
 
@@ -18,6 +21,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const isPublic = PUBLIC_ROUTES.includes(pathname);
+  const { tier } = useGfxQuality();
+  const shellRef = useRef<HTMLDivElement>(null);
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -26,6 +31,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const isAuthed = isClient ? isAuthenticated() : false;
+
+  // Cursor tracking for ambient light
+  const handleMouseMove = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (tier === 'low' || tier === 'off' || !shellRef.current) return;
+      shellRef.current.style.setProperty('--mouse-x', `${e.clientX}px`);
+      shellRef.current.style.setProperty('--mouse-y', `${e.clientY}px`);
+    },
+    [tier]
+  );
 
   useEffect(() => {
     if (!isPublic && isClient && !isAuthed) {
@@ -62,13 +77,32 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   // Authenticated: show full admin shell with Lucian Side Rail & Mobile Tab Bar
   return (
     <div
-      className="flex flex-col md:flex-row w-full h-full overflow-hidden"
+      ref={shellRef}
+      onMouseMove={handleMouseMove}
+      className="flex flex-col md:flex-row w-full h-full overflow-hidden relative"
       style={{ background: 'var(--fp-bg-base)' }}
     >
+      {/* Ambient Mouse Follower Light (Disabled on Low/Off tier) */}
+      {tier !== 'low' && tier !== 'off' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-[1] transition-opacity duration-300"
+          style={{
+            background:
+              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(250, 93, 25, 0.04), transparent 70%)',
+          }}
+        />
+      )}
+
+      <WelcomeOverlay />
       <LucianSideRail />
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)]">
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)] z-[2]">
         <Header />
-        <div className="flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+        {/* Page Warp Transition Container */}
+        <div
+          key={pathname}
+          className="flex-1 overflow-y-auto pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 animate-fp-warp"
+        >
           {children}
         </div>
       </main>
