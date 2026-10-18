@@ -49,6 +49,7 @@ export const getActiveSessions = async (req: AuthorizedRequest, res: Response) =
         avatarUrl: true,
         sessionsRevokedAt: true,
         createdAt: true,
+        hideJobInfo: true,
         rbacRole: { select: { name: true } }
       }
     });
@@ -112,9 +113,10 @@ export const getActiveSessions = async (req: AuthorizedRequest, res: Response) =
         id: u.id,
         username: u.username,
         fullName: u.fullName,
-        employeeCode: u.employeeCode,
+        employeeCode: u.employeeCode ? u.employeeCode.toUpperCase() : null,
         role: userEffectiveRole,
-        department: u.department,
+        department: u.hideJobInfo ? null : u.department,
+        hideJobInfo: u.hideJobInfo,
         avatarUrl: u.avatarUrl,
         sessionsRevokedAt: u.sessionsRevokedAt,
         isSocketConnected,

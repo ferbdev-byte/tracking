@@ -141,6 +141,7 @@ model User {
   // Attendance settings
   attendanceMode       String    @default("NORMAL") // 'NORMAL' | 'EXEMPT'
   attendanceExemptNote String?
+  hideJobInfo          Boolean   @default(false)
 
   // [NEW] RBAC & Organization (Nullable for Phase 1B-1 backfill, now required in 1B-3)
   organizationId String

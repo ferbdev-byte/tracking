@@ -7,6 +7,7 @@ import { uploadAvatarToStorage } from '../../utils/storage';
 import { sendPushNotification } from '../../services/notification';
 import { logAuditEvent } from '../../utils/auditLogger';
 import { authService } from './_shared';
+import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
 export const getRoles = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -53,11 +54,12 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
         teamId: true,
         avatarUrl: true,
         attendanceMode: true,
-        attendanceExemptNote: true
+        attendanceExemptNote: true,
+        hideJobInfo: true
       },
       orderBy: { createdAt: 'desc' }
     });
-    res.json(accounts);
+    res.json(sanitizeUsersForViewer(accounts));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -127,7 +129,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         roleId: employeeRole.id,
         organizationId: authUser.organizationId,
         fullName,
-        employeeCode,
+        employeeCode: employeeCode ? String(employeeCode).trim().toUpperCase() : null,
         phone,
         email,
         position,
@@ -138,7 +140,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         attendanceExemptNote: attendanceExemptNote || null,
         createdById: authUser.id
       },
-      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, createdById: true }
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideJobInfo: true, createdById: true }
     });
 
     logAuditEvent({
@@ -149,7 +151,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
       metadata: { username: user.username, role: user.role, employeeCode: user.employeeCode, departmentId: user.departmentId }
     });
 
-    res.status(201).json(user);
+    res.status(201).json(sanitizeUserForViewer(user));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -384,7 +386,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       where: { id },
       data: {
         fullName,
-        employeeCode,
+        employeeCode: employeeCode !== undefined ? (employeeCode ? String(employeeCode).trim().toUpperCase() : null) : undefined,
         phone,
         email,
         position,
@@ -396,7 +398,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         ...(attendanceMode !== undefined && { attendanceMode }),
         ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null })
       },
-      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true }
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideJobInfo: true }
     });
     invalidateAuthUserCache(id);
 
@@ -442,7 +444,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       );
     }
 
-    res.json(user);
+    res.json(sanitizeUserForViewer(user));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

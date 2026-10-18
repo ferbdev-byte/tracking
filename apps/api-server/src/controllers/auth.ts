@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { loginSchema, savePushTokenSchema, changePasswordSchema } from '../utils/validation';
+import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 
 export const login = async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
@@ -12,8 +13,13 @@ export const login = async (req: Request, res: Response) => {
   }
   const { username, password } = parsed.data;
   try {
-    const user = await prisma.user.findUnique({ 
-      where: { username },
+    const user = await prisma.user.findFirst({ 
+      where: {
+        OR: [
+          { username: { equals: username, mode: 'insensitive' } },
+          { employeeCode: { equals: username, mode: 'insensitive' } }
+        ]
+      },
       include: {
         rbacRole: true,
         orgDepartment: true,
@@ -59,25 +65,28 @@ export const login = async (req: Request, res: Response) => {
       { algorithm: 'HS256', expiresIn: '365d' }
     );
 
+    const userPayload = sanitizeUserForViewer({ 
+      id: user.id, 
+      username: user.username, 
+      fullName: user.fullName,
+      role: effectiveRole,
+      position: user.position,
+      employeeCode: user.employeeCode,
+      avatarUrl: user.avatarUrl,
+      organizationId: user.organizationId,
+      organizationName: user.organization?.name || null,
+      departmentId: user.departmentId,
+      departmentName: user.orgDepartment?.name || user.department || null,
+      teamId: user.teamId,
+      teamName: user.team?.name || null,
+      attendanceMode: user.attendanceMode || 'NORMAL',
+      attendanceExemptNote: user.attendanceExemptNote || null,
+      hideJobInfo: user.hideJobInfo
+    });
+
     res.json({
       token,
-      user: { 
-        id: user.id, 
-        username: user.username, 
-        fullName: user.fullName,
-        role: effectiveRole,
-        position: user.position,
-        employeeCode: user.employeeCode,
-        avatarUrl: user.avatarUrl,
-        organizationId: user.organizationId,
-        organizationName: user.organization?.name || null,
-        departmentId: user.departmentId,
-        departmentName: user.orgDepartment?.name || user.department || null,
-        teamId: user.teamId,
-        teamName: user.team?.name || null,
-        attendanceMode: user.attendanceMode || 'NORMAL',
-        attendanceExemptNote: user.attendanceExemptNote || null
-      }
+      user: userPayload
     });
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
@@ -107,26 +116,29 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
 
     const effectiveRole = user.rbacRole?.name || user.role;
 
+    const userPayload = sanitizeUserForViewer({ 
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      email: user.email,
+      phone: user.phone,
+      avatarUrl: user.avatarUrl,
+      role: effectiveRole,
+      position: user.position,
+      employeeCode: user.employeeCode,
+      organizationId: user.organizationId,
+      organizationName: user.organization?.name || null,
+      departmentId: user.departmentId,
+      departmentName: user.orgDepartment?.name || user.department || null,
+      teamId: user.teamId,
+      teamName: user.team?.name || null,
+      attendanceMode: user.attendanceMode || 'NORMAL',
+      attendanceExemptNote: user.attendanceExemptNote || null,
+      hideJobInfo: user.hideJobInfo
+    });
+
     res.json({ 
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        phone: user.phone,
-        avatarUrl: user.avatarUrl,
-        role: effectiveRole,
-        position: user.position,
-        employeeCode: user.employeeCode,
-        organizationId: user.organizationId,
-        organizationName: user.organization?.name || null,
-        departmentId: user.departmentId,
-        departmentName: user.orgDepartment?.name || user.department || null,
-        teamId: user.teamId,
-        teamName: user.team?.name || null,
-        attendanceMode: user.attendanceMode || 'NORMAL',
-        attendanceExemptNote: user.attendanceExemptNote || null
-      } 
+      user: userPayload 
     });
   } catch (error) {
     console.error('Error fetching profile:', error);

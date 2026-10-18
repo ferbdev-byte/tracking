@@ -5,6 +5,7 @@ import { calculateEmployeeStatus, calculateDetailedTrackingStatus } from '@track
 import { AuthorizedRequest } from '../../middleware/authorization';
 import { authService } from './_shared';
 import { dateQuerySchema } from '../../utils/validation';
+import { sanitizeUserForViewer } from '../../utils/sanitizeUser';
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
   const reqStart = Date.now();
@@ -52,6 +53,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             role: true,
             attendanceMode: true,
             attendanceExemptNote: true,
+            hideJobInfo: true,
             rbacRole: { select: { id: true, name: true } },
             orgDepartment: { select: { id: true, name: true } },
             team: { select: { id: true, name: true } }
@@ -193,7 +195,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         latestServerReceiptTimeMs
       );
 
-      return {
+      const empItem = {
         id: emp.id,
         name: emp.fullName || emp.username,
         username: emp.username,
@@ -211,6 +213,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         avatarUrl: emp.avatarUrl,
         attendanceMode: emp.attendanceMode,
         attendanceExemptNote: emp.attendanceExemptNote,
+        hideJobInfo: emp.hideJobInfo,
         status: statusResult.status,
         statusReason: statusResult.reason,
         trackingStatus: detailedTracking.trackingStatus,
@@ -257,6 +260,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         checkinCountToday: checkinCount,
         lastCheckinTime: lastCheckinTime
       };
+      return sanitizeUserForViewer(empItem);
     });
 
     if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
