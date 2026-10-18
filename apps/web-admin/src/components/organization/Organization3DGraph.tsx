@@ -116,17 +116,19 @@ function GraphScene({
       {links.map((link, idx) => {
         const pts = [new THREE.Vector3(...link[0]), new THREE.Vector3(...link[1])];
         const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const ThreeLine = 'line' as any;
         return (
-          <line key={`link-${idx}`} geometry={geo}>
+          <ThreeLine key={`link-${idx}`} geometry={geo}>
             <lineBasicMaterial
               color={link[2]}
               transparent
               opacity={0.4}
               linewidth={1}
             />
-          </line>
+          </ThreeLine>
         );
       })}
+
 
       {/* Nodes */}
       {nodes.map((node) => {

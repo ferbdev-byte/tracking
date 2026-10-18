@@ -291,17 +291,19 @@ export default function CommandCenterGlobe({
           {arcPointsList.map((pts, idx) => {
             const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
             const isRedError = isError && idx % 2 === 0;
+            const ThreeLine = 'line' as any;
             return (
-              <line key={idx} geometry={lineGeo}>
+              <ThreeLine key={idx} geometry={lineGeo}>
                 <lineBasicMaterial
                   color={isRedError ? '#ef4444' : '#fa5d19'}
                   transparent
                   opacity={isRedError ? 0.95 : 0.45}
                 />
-              </line>
+              </ThreeLine>
             );
           })}
         </group>
+
 
         {/* Orbital rings */}
         <group ref={ringsGroupRef}>

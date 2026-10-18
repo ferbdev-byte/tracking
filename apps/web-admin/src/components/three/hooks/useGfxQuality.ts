@@ -5,6 +5,7 @@ import { getGfxState, subscribeGfx, GfxState, setGfxSetting, GfxSetting, createF
 
 export function useGfxQuality(): {
   state: GfxState;
+  tier: GfxState['tier'];
   setSetting: (setting: GfxSetting) => void;
   isEnabled: boolean;
   isHigh: boolean;
@@ -32,9 +33,11 @@ export function useGfxQuality(): {
 
   return {
     state,
+    tier: state.tier,
     setSetting: setGfxSetting,
     isEnabled: state.tier !== 'off',
     isHigh: state.tier === 'high',
     isLow: state.tier === 'low',
   };
 }
+

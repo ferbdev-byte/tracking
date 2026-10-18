@@ -12,7 +12,9 @@ export interface SceneCanvasProps {
   interactive?: boolean; // Nếu true: pointer-events: auto, mặc định: none
   camera?: any;
   shadows?: boolean;
+  enableFallbackGradient?: boolean;
 }
+
 
 /**
  * Fallback mặc định khi tắt 3D hoặc WebGL không hỗ trợ
@@ -39,7 +41,9 @@ export default function SceneCanvas({
   interactive = false,
   camera = { position: [0, 0, 5], fov: 45 },
   shadows = false,
+  enableFallbackGradient = true,
 }: SceneCanvasProps) {
+
   const containerRef = useRef<HTMLDivElement>(null);
   const { isEnabled, state } = useGfxQuality();
   const [isVisible, setIsVisible] = useState(true);
@@ -81,10 +85,11 @@ export default function SceneCanvas({
         className={`relative w-full h-full ${className}`}
         style={{ pointerEvents: interactive ? 'auto' : 'none', ...style }}
       >
-        {fallback || <DefaultFallback />}
+        {fallback || (enableFallbackGradient ? <DefaultFallback /> : null)}
       </div>
     );
   }
+
 
   // Tạm dừng vòng lặp render khi tab ẩn hoặc ngoài viewport
   const shouldRender = isVisible && isTabActive;

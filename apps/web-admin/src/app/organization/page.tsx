@@ -814,9 +814,9 @@ export default function OrganizationPage() {
                     })}
                   </div>
                 )}
-                )}
               </div>
             )}
+
 
             {/* TAB 2: MANAGER ASSIGNMENTS */}
             {activeTab === 'managers' && (
