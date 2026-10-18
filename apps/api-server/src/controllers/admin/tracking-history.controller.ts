@@ -53,7 +53,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             role: true,
             attendanceMode: true,
             attendanceExemptNote: true,
-            hideJobInfo: true,
+            hideAttendanceMode: true,
             rbacRole: { select: { id: true, name: true } },
             orgDepartment: { select: { id: true, name: true } },
             team: { select: { id: true, name: true } }
@@ -213,7 +213,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         avatarUrl: emp.avatarUrl,
         attendanceMode: emp.attendanceMode,
         attendanceExemptNote: emp.attendanceExemptNote,
-        hideJobInfo: emp.hideJobInfo,
+        hideAttendanceMode: emp.hideAttendanceMode,
         status: statusResult.status,
         statusReason: statusResult.reason,
         trackingStatus: detailedTracking.trackingStatus,

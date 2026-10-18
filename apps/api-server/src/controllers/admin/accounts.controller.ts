@@ -55,7 +55,7 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
         avatarUrl: true,
         attendanceMode: true,
         attendanceExemptNote: true,
-        hideJobInfo: true
+        hideAttendanceMode: true
       },
       orderBy: { createdAt: 'desc' }
     });
@@ -140,7 +140,7 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
         attendanceExemptNote: attendanceExemptNote || null,
         createdById: authUser.id
       },
-      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideJobInfo: true, createdById: true }
+      select: { id: true, username: true, role: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideAttendanceMode: true, createdById: true }
     });
 
     logAuditEvent({
@@ -398,7 +398,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         ...(attendanceMode !== undefined && { attendanceMode }),
         ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null })
       },
-      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideJobInfo: true }
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideAttendanceMode: true }
     });
     invalidateAuthUserCache(id);
 
