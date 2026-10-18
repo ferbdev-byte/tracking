@@ -12,65 +12,13 @@ interface CommandCenterGlobeProps {
   mousePos?: { x: number; y: number };
 }
 
-// Procedural soft-edge circular texture for globe dot matrix (round points)
-function createSoftCircleTexture() {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.9)');
-  grad.addColorStop(0.8, 'rgba(255, 255, 255, 0.35)');
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// Procedural glowing halo texture for employee beacon nodes
-function createHaloCircleTexture() {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.35, 'rgba(250, 93, 25, 0.95)');
-  grad.addColorStop(0.7, 'rgba(250, 93, 25, 0.4)');
-  grad.addColorStop(1, 'rgba(250, 93, 25, 0)');
-
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-// Fibonacci sphere points with front/back brightness depth shading
-function createFibonacciGlobe(count: number, radius: number) {
+// Generate Fibonacci sphere points
+function createFibonacciPoints(count: number, radius: number) {
   const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
   const phi = Math.PI * (3 - Math.sqrt(5)); // Golden angle
 
-  // Base cyan-blue color
-  const baseR = 0.22;
-  const baseG = 0.74;
-  const baseB = 0.97;
-
   for (let i = 0; i < count; i++) {
-    const y = 1 - (i / (count - 1)) * 2;
+    const y = 1 - (i / (count - 1)) * 2; // y goes from 1 to -1
     const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
     const theta = phi * i;
 
@@ -80,25 +28,15 @@ function createFibonacciGlobe(count: number, radius: number) {
     positions[i * 3] = x * radius;
     positions[i * 3 + 1] = y * radius;
     positions[i * 3 + 2] = z * radius;
-
-    // Back of the globe is darker (z < 0), front is brighter (z > 0)
-    const depthFactor = THREE.MathUtils.clamp((z + 1.0) * 0.5, 0.2, 1.0);
-    const variation = 0.85 + Math.random() * 0.3;
-    const finalFactor = depthFactor * variation;
-
-    colors[i * 3] = baseR * finalFactor;
-    colors[i * 3 + 1] = baseG * finalFactor;
-    colors[i * 3 + 2] = baseB * finalFactor;
   }
-
-  return { positions, colors };
+  return positions;
 }
 
-// Low-profile connection arcs hugging sphere surface tightly
-function createHuggingArc(p1: THREE.Vector3, p2: THREE.Vector3, altitude = 1.06, segments = 20) {
+// Quadratic Bezier points for connection arcs
+function createArcCurve(p1: THREE.Vector3, p2: THREE.Vector3, altitude = 1.35, segments = 24) {
   const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
-  const midLen = mid.length();
-  if (midLen > 0.0001) {
+  const midLength = mid.length();
+  if (midLength > 0.0001) {
     mid.normalize().multiplyScalar(altitude * Math.max(p1.length(), p2.length()));
   }
   const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
@@ -113,47 +51,43 @@ export default function CommandCenterGlobe({
 }: CommandCenterGlobeProps) {
   const { tier } = useGfxQuality();
   const globeGroupRef = useRef<THREE.Group>(null);
-  const equatorRingRef = useRef<THREE.Group>(null);
+  const ringsGroupRef = useRef<THREE.Group>(null);
   const employeeNodesRef = useRef<THREE.Points>(null);
   const arcsGroupRef = useRef<THREE.Group>(null);
   const { camera, size } = useThree();
 
-  // Bán kính địa cầu chuẩn xác (đường kính 3.2 world space)
-  const radius = 1.6;
+  const radius = 1.95;
   const isLowTier = tier === 'low';
 
-  // Procedural soft round textures
-  const softCircleTex = useMemo(() => createSoftCircleTexture(), []);
-  const haloCircleTex = useMemo(() => createHaloCircleTexture(), []);
-
-  // Fibonacci sphere point cloud
+  // Point counts adjusted by tier
   const pointCount = useMemo(() => {
-    if (isLowTier) return 650;
-    if (tier === 'medium') return 1100;
-    return 1600;
+    if (isLowTier) return 600;
+    if (tier === 'medium') return 1200;
+    return 1800;
   }, [tier, isLowTier]);
 
-  const { positions: globePositions, colors: globeColors } = useMemo(() => {
-    return createFibonacciGlobe(pointCount, radius);
+  // Dot matrix sphere points
+  const globePoints = useMemo(() => {
+    return createFibonacciPoints(pointCount, radius);
   }, [pointCount, radius]);
 
-  // Employee nodes on sphere surface
+  // Random employee positions on sphere surface
   const { employeePoints, employeeColors, arcPointsList, hqPos } = useMemo(() => {
-    const nodeCount = isLowTier ? 8 : 16;
+    const nodeCount = isLowTier ? 10 : 22;
     const pos = new Float32Array(nodeCount * 3);
     const colors = new Float32Array(nodeCount * 3);
     const nodes: THREE.Vector3[] = [];
 
-    // HQ node (FieldPulse Command Center)
-    const hq = new THREE.Vector3(0.5, 0.4, 1.8).normalize().multiplyScalar(radius);
+    // HQ node (FieldPulse Command Center in Vietnam/Asia region)
+    const hq = new THREE.Vector3(0.5, 0.4, 2.3).normalize().multiplyScalar(radius);
     nodes.push(hq);
     pos[0] = hq.x;
     pos[1] = hq.y;
     pos[2] = hq.z;
-    // HQ gold/white
+    // HQ is gold/white
     colors[0] = 1.0;
-    colors[1] = 0.95;
-    colors[2] = 0.6;
+    colors[1] = 0.9;
+    colors[2] = 0.5;
 
     for (let i = 1; i < nodeCount; i++) {
       const u = Math.random();
@@ -172,28 +106,29 @@ export default function CommandCenterGlobe({
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
 
-      // Orange beacon for online staff
-      const isOrange = Math.random() > 0.35;
-      if (isOrange) {
+      // Color: either heat orange (#fa5d19) or live green (#22c55e)
+      const isOnline = Math.random() > 0.3;
+      if (isOnline) {
+        // Orange accent
         colors[i * 3] = 0.98;
         colors[i * 3 + 1] = 0.36;
         colors[i * 3 + 2] = 0.1;
       } else {
-        // Emerald green
+        // Live green
         colors[i * 3] = 0.13;
         colors[i * 3 + 1] = 0.77;
         colors[i * 3 + 2] = 0.37;
       }
     }
 
-    // Connect some nodes to HQ with low, tight arcs
+    // Connect some nodes to HQ and adjacent nodes
     const arcs: THREE.Vector3[][] = [];
-    for (let i = 1; i < Math.min(nodes.length, 9); i++) {
-      arcs.push(createHuggingArc(nodes[i], hq, 1.06, 18));
+    for (let i = 1; i < Math.min(nodes.length, 12); i++) {
+      arcs.push(createArcCurve(nodes[i], hq, 1.25, 20));
     }
-    // Pairwise connections
-    for (let i = 1; i < Math.min(nodes.length - 1, 5); i += 2) {
-      arcs.push(createHuggingArc(nodes[i], nodes[i + 1], 1.05, 14));
+    // Also connect pairs
+    for (let i = 1; i < Math.min(nodes.length - 1, 8); i += 2) {
+      arcs.push(createArcCurve(nodes[i], nodes[i + 1], 1.2, 16));
     }
 
     return {
@@ -204,32 +139,17 @@ export default function CommandCenterGlobe({
     };
   }, [radius, isLowTier]);
 
-  // Subtle star dust particles (confined close to globe)
+  // Starfield dust particles
   const starParticles = useMemo(() => {
-    const count = isLowTier ? 50 : 120;
+    const count = isLowTier ? 120 : 350;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      const r = radius * (1.12 + Math.random() * 0.35);
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(Math.random() * 2 - 1);
-      pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-      pos[i * 3 + 2] = r * Math.cos(phi);
+      pos[i * 3] = (Math.random() - 0.5) * 22;
+      pos[i * 3 + 1] = (Math.random() - 0.5) * 16;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 14 - 3;
     }
     return pos;
-  }, [radius, isLowTier]);
-
-  // Tight equator ring points (stays strictly inside boundary)
-  const equatorPoints = useMemo(() => {
-    const segments = 48;
-    const r = radius * 1.03;
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= segments; i++) {
-      const theta = (i / segments) * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(theta) * r, 0, Math.sin(theta) * r));
-    }
-    return pts;
-  }, [radius]);
+  }, [isLowTier]);
 
   // Success zoom animation tracking
   const zoomProgress = useRef(0);
@@ -243,181 +163,184 @@ export default function CommandCenterGlobe({
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
+    const aspect = size.width / Math.max(1, size.height);
+    // Position globe comfortably on the right half on desktop viewports
+    const globeBaseX = aspect > 1.25 ? Math.min(2.5, Math.max(1.85, aspect * 1.15)) : 0;
 
-    // 1. Calculate camera distance based on viewport aspect ratio
-    const aspect = Math.max(0.1, size.width / Math.max(1, size.height));
-    const targetCameraZ = aspect < 1 ? 6.2 / aspect : 6.2;
-
-    // 2. Success warp dive (zooms inside frame)
-    if (isSuccess) {
-      zoomProgress.current = Math.min(1.0, zoomProgress.current + delta * 1.5);
-      const ease = Math.pow(zoomProgress.current, 3);
-      camera.position.z = THREE.MathUtils.lerp(targetCameraZ, 1.4, ease);
-      camera.position.x = THREE.MathUtils.lerp(0, hqPos.x * 0.4, ease);
-      camera.position.y = THREE.MathUtils.lerp(0, hqPos.y * 0.4, ease);
-    } else {
-      camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetCameraZ, 0.08);
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.08);
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0, 0.08);
-    }
-
-    // 3. Globe slow rotation around its central axis + gentle parallax
+    // 1. Globe slow rotation + mouse parallax
     if (globeGroupRef.current) {
       const baseSpeed = 0.12;
       globeGroupRef.current.rotation.y += delta * baseSpeed;
 
-      // Gentle parallax constrained so globe never shifts off-center
-      const targetRotX = THREE.MathUtils.clamp(mousePos.y * 0.15, -0.2, 0.2);
+      // Parallax smooth interpolation
+      const targetRotX = mousePos.y * 0.25;
       globeGroupRef.current.rotation.x = THREE.MathUtils.lerp(
         globeGroupRef.current.rotation.x,
         targetRotX,
         0.05
       );
 
+      const targetPosX = globeBaseX + mousePos.x * 0.15;
+      const targetPosY = mousePos.y * 0.12;
+
       // Error shake
       if (errorShake.current > 0) {
-        globeGroupRef.current.position.x = (Math.random() - 0.5) * 0.1 * errorShake.current;
-        globeGroupRef.current.position.y = (Math.random() - 0.5) * 0.1 * errorShake.current;
-        errorShake.current = Math.max(0, errorShake.current - delta * 3.0);
+        globeGroupRef.current.position.x = targetPosX + (Math.random() - 0.5) * 0.15 * errorShake.current;
+        globeGroupRef.current.position.y = targetPosY + (Math.random() - 0.5) * 0.15 * errorShake.current;
+        errorShake.current = Math.max(0, errorShake.current - delta * 2.5);
       } else {
-        globeGroupRef.current.position.x = 0;
-        globeGroupRef.current.position.y = 0;
+        globeGroupRef.current.position.x = THREE.MathUtils.lerp(
+          globeGroupRef.current.position.x,
+          targetPosX,
+          0.05
+        );
+        globeGroupRef.current.position.y = THREE.MathUtils.lerp(
+          globeGroupRef.current.position.y,
+          targetPosY,
+          0.05
+        );
       }
     }
 
-    // 4. Tight equator ring rotation - accelerates on password focus
-    if (equatorRingRef.current) {
-      const speed = isPasswordFocused ? 1.6 : 0.35;
-      equatorRingRef.current.rotation.y -= delta * speed;
-      equatorRingRef.current.rotation.z = Math.sin(t * 0.5) * 0.1;
+    // 2. Rings rotation - spins 3x faster when password input is focused
+    if (ringsGroupRef.current) {
+      const ringSpeed = isPasswordFocused ? 1.6 : 0.35;
+      ringsGroupRef.current.rotation.z += delta * ringSpeed;
+      ringsGroupRef.current.rotation.x = Math.sin(t * 0.5) * 0.2 + 0.35;
     }
 
-    // 5. Employee beacon pulse
+    // 3. Employee node pulse
     if (employeeNodesRef.current) {
       const mat = employeeNodesRef.current.material as THREE.PointsMaterial;
       if (mat) {
-        mat.size = (Math.sin(t * 3.5) * 0.02 + 0.09) * (isLowTier ? 0.85 : 1.0);
+        mat.size = (Math.sin(t * 4) * 0.03 + 0.12) * (isLowTier ? 0.8 : 1.0);
       }
+    }
+
+    // 4. Success warp/dive into the globe
+    if (isSuccess) {
+      zoomProgress.current = Math.min(1.0, zoomProgress.current + delta * 1.4);
+      const ease = Math.pow(zoomProgress.current, 3);
+      // Zoom camera towards HQ node
+      camera.position.z = THREE.MathUtils.lerp(7.8, 1.2, ease);
+      camera.position.x = THREE.MathUtils.lerp(0, globeBaseX + hqPos.x * 0.5, ease);
+      camera.position.y = THREE.MathUtils.lerp(0, hqPos.y * 0.5, ease);
+    } else {
+      camera.position.z = THREE.MathUtils.lerp(camera.position.z, 7.8, 0.05);
+      camera.position.x = THREE.MathUtils.lerp(camera.position.x, 0, 0.05);
+      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 0, 0.05);
     }
   });
 
-  const ThreeLine = 'line' as any;
-  const equatorGeo = useMemo(() => new THREE.BufferGeometry().setFromPoints(equatorPoints), [equatorPoints]);
-
   return (
     <>
-      <ambientLight intensity={0.7} />
-      <directionalLight position={[4, 3, 5]} intensity={1.3} color="#ffffff" />
-      <pointLight position={[-3, -2, 2.5]} intensity={0.9} color="#fa5d19" />
-      <pointLight position={[2.5, 3, 2.5]} intensity={0.9} color="#38bdf8" />
+      <ambientLight intensity={0.5} />
+      <directionalLight position={[6, 4, 8]} intensity={1.2} color="#ffffff" />
+      <pointLight position={[-4, -3, 3]} intensity={0.8} color="#fa5d19" />
+      <pointLight position={[3, 4, 2]} intensity={0.9} color="#3b82f6" />
 
       {/* Starfield particles */}
-      {softCircleTex && (
+      <points>
+        <bufferGeometry>
+          <bufferAttribute
+            attach="attributes-position"
+            args={[starParticles, 3]}
+          />
+        </bufferGeometry>
+        <pointsMaterial
+          size={0.035}
+          color="#94a3b8"
+          transparent
+          opacity={0.4}
+          sizeAttenuation
+        />
+      </points>
+
+      {/* Main rotating globe group */}
+      <group ref={globeGroupRef} position={[0, 0, 0]}>
+        {/* Core faint inner sphere */}
+        <mesh>
+          <sphereGeometry args={[radius * 0.985, 32, 32]} />
+          <meshBasicMaterial color="#09090b" opacity={0.92} transparent />
+        </mesh>
+
+        {/* Dot matrix sphere */}
         <points>
           <bufferGeometry>
             <bufferAttribute
               attach="attributes-position"
-              args={[starParticles, 3]}
+              args={[globePoints, 3]}
             />
           </bufferGeometry>
           <pointsMaterial
-            size={0.028}
-            map={softCircleTex}
-            color="#94a3b8"
+            size={isLowTier ? 0.045 : 0.055}
+            color="#38bdf8"
             transparent
-            opacity={0.35}
-            depthWrite={false}
+            opacity={0.65}
             sizeAttenuation
           />
         </points>
-      )}
 
-      {/* Main rotating globe group (Centered exactly at [0, 0, 0]) */}
-      <group ref={globeGroupRef} position={[0, 0, 0]}>
-        {/* Dark inner core sphere to occlude back side */}
-        <mesh>
-          <sphereGeometry args={[radius * 0.985, 32, 32]} />
-          <meshBasicMaterial color="#0c0c0e" opacity={0.96} transparent />
-        </mesh>
-
-        {/* Round Dot Matrix Sphere (Depth-shaded circular points) */}
-        {softCircleTex && (
-          <points>
-            <bufferGeometry>
-              <bufferAttribute
-                attach="attributes-position"
-                args={[globePositions, 3]}
-              />
-              <bufferAttribute
-                attach="attributes-color"
-                args={[globeColors, 3]}
-              />
-            </bufferGeometry>
-            <pointsMaterial
-              size={isLowTier ? 0.038 : 0.045}
-              map={softCircleTex}
-              vertexColors
-              transparent
-              opacity={0.8}
-              depthWrite={false}
-              sizeAttenuation
+        {/* Pulsing employee nodes (Orange / Green) */}
+        <points ref={employeeNodesRef}>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[employeePoints, 3]}
             />
-          </points>
-        )}
-
-        {/* Pulsing employee beacon nodes with halo */}
-        {haloCircleTex && (
-          <points ref={employeeNodesRef}>
-            <bufferGeometry>
-              <bufferAttribute
-                attach="attributes-position"
-                args={[employeePoints, 3]}
-              />
-              <bufferAttribute
-                attach="attributes-color"
-                args={[employeeColors, 3]}
-              />
-            </bufferGeometry>
-            <pointsMaterial
-              size={0.10}
-              map={haloCircleTex}
-              vertexColors
-              transparent
-              opacity={0.95}
-              depthWrite={false}
-              sizeAttenuation
+            <bufferAttribute
+              attach="attributes-color"
+              args={[employeeColors, 3]}
             />
-          </points>
-        )}
+          </bufferGeometry>
+          <pointsMaterial
+            size={0.12}
+            vertexColors
+            transparent
+            opacity={0.95}
+            sizeAttenuation
+          />
+        </points>
 
-        {/* Slim hugging connection arcs */}
+        {/* Arcs connecting nodes */}
         <group ref={arcsGroupRef}>
           {arcPointsList.map((pts, idx) => {
             const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
             const isRedError = isError && idx % 2 === 0;
+            const ThreeLine = 'line' as any;
             return (
               <ThreeLine key={idx} geometry={lineGeo}>
                 <lineBasicMaterial
                   color={isRedError ? '#ef4444' : '#fa5d19'}
                   transparent
                   opacity={isRedError ? 0.95 : 0.45}
-                  linewidth={1}
                 />
               </ThreeLine>
             );
           })}
         </group>
 
-        {/* Tight equator orbital ring (stays strictly inside boundary) */}
-        <group ref={equatorRingRef}>
-          <ThreeLine geometry={equatorGeo}>
-            <lineBasicMaterial
+
+        {/* Orbital rings */}
+        <group ref={ringsGroupRef}>
+          <mesh rotation={[Math.PI / 2.2, 0, 0]}>
+            <ringGeometry args={[radius * 1.25, radius * 1.265, 64]} />
+            <meshBasicMaterial
               color={isPasswordFocused ? '#fa5d19' : '#38bdf8'}
+              side={THREE.DoubleSide}
               transparent
-              opacity={isPasswordFocused ? 0.8 : 0.25}
-              linewidth={1}
+              opacity={isPasswordFocused ? 0.85 : 0.35}
             />
-          </ThreeLine>
+          </mesh>
+          <mesh rotation={[Math.PI / 3, Math.PI / 6, 0]}>
+            <ringGeometry args={[radius * 1.42, radius * 1.43, 48]} />
+            <meshBasicMaterial
+              color="#fa5d19"
+              side={THREE.DoubleSide}
+              transparent
+              opacity={0.25}
+            />
+          </mesh>
         </group>
       </group>
     </>
