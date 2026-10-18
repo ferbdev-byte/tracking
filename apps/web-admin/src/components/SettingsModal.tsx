@@ -1,12 +1,13 @@
 'use client';
 
 import { X, Globe, Map, Shield, Server, Bell, Save, Trash2, LogOut, Activity, Database, CheckCircle, AlertCircle, Clock, RefreshCw } from 'lucide-react';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { authFetch } from '@/lib/auth';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
+import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '@/lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -172,16 +173,37 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     return `${mins}m ${seconds % 60}s`;
   };
 
+  const modalContainerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    if (open && modalContainerRef.current) {
+      const card = modalContainerRef.current.querySelector('.modal-card');
+      if (card) animateModalEnter(card);
+      if (isReducedMotion()) {
+        gsap.set(modalContainerRef.current, { autoAlpha: 1, clearProps: 'opacity,visibility' });
+      } else {
+        gsap.fromTo(
+          modalContainerRef.current,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: 'power2.out', overwrite: 'auto', clearProps: 'opacity,visibility' }
+        );
+      }
+    }
+  }, { scope: modalContainerRef, dependencies: [open] });
+
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex justify-center items-center p-4 sm:p-6 overflow-hidden">
-      {/* Backdrop */}
+    <div 
+      ref={modalContainerRef}
+      className="fixed inset-0 z-[9999] flex justify-center items-center p-4 sm:p-6 overflow-hidden bg-black/60 backdrop-blur-sm"
+    >
+      {/* Backdrop click interceptor */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm animate-fp-fade-in"
+        className="fixed inset-0"
         onClick={onClose}
       />
 
       {/* Modal Content */}
-      <div className="relative w-full max-w-4xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden animate-fp-zoom-in shrink-0">
+      <div className="modal-card relative w-full max-w-4xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] flex flex-col max-h-[90vh] overflow-hidden shrink-0">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)]">
           <div className="flex items-center gap-3">

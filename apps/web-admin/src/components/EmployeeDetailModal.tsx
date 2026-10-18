@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, ExternalLink, Camera, Play, Calendar, Plus, Trash2, ShieldCheck, Info } from 'lucide-react';
 import Link from 'next/link';
 import { EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';
 import { authFetch } from '../lib/auth';
 import CheckinPhotoModal from './CheckinPhotoModal';
+import { useGSAP, animateFadeUp, animateStagger, gsap, isReducedMotion } from '../lib/motion';
 
 interface EmployeeDetailModalProps {
   employee: EmployeeDetail | null;
@@ -173,6 +174,23 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
 
   timelineEvents.sort((a, b) => b.time.getTime() - a.time.getTime());
 
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    if (open && containerRef.current) {
+      if (isReducedMotion()) {
+        gsap.set(containerRef.current, { autoAlpha: 1, clearProps: 'all' });
+      } else {
+        const sections = containerRef.current.querySelectorAll('.emp-detail-section');
+        if (sections.length > 0) {
+          animateStagger(sections, { duration: 0.28 }, 0.04);
+        } else {
+          animateFadeUp(containerRef.current, { duration: 0.25 });
+        }
+      }
+    }
+  }, { scope: containerRef, dependencies: [open, employee?.id] });
+
   if (!open || !employee) return null;
 
   const todayStr = getTodayDateStringGMT7();
@@ -180,13 +198,14 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
 
   return (
     <div 
+      ref={containerRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Chi tiết nhân viên ${employee.fullName || employee.name || employee.username}`}
       className="bg-white w-full h-full flex flex-col overflow-hidden"
     >
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between bg-slate-50 shrink-0">
+      <div className="emp-detail-section px-5 py-4 border-b border-slate-200 flex items-start justify-between bg-slate-50 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded bg-slate-800 text-white font-bold text-sm flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
             {employee.avatarUrl ? (
@@ -223,7 +242,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
       <div className="flex-1 overflow-y-auto bg-white p-4 space-y-4">
         
         {/* Tracking Status Banner */}
-        <div className={`p-3 rounded border flex items-center justify-between ${badge.bg}`}>
+        <div className={`emp-detail-section p-3 rounded border flex items-center justify-between ${badge.bg}`}>
           <div className="flex items-center gap-2">
             <span className={`w-2 h-2 rounded-full ${badge.dot}`}></span>
             <div>
@@ -412,7 +431,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         )}
 
         {/* Department Info */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="emp-detail-section grid grid-cols-2 gap-2">
           <div className="p-2 rounded bg-slate-50 border border-slate-100">
             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
               <Briefcase size={10} /> Phòng ban
@@ -428,7 +447,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         </div>
 
         {/* Shift Details */}
-        <div className="rounded border border-slate-200 bg-white overflow-hidden">
+        <div className="emp-detail-section rounded border border-slate-200 bg-white overflow-hidden">
           <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex items-center justify-between">
             <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
               <Clock size={12} /> Ca làm việc hôm nay
