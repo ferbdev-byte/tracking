@@ -23,6 +23,7 @@ import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
+import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
 import { useGSAP, animateStagger } from '@/lib/motion';
 import '../ui/lucian-040.css';
 
@@ -253,6 +254,13 @@ export function LucianSideRail() {
           <span className="u040-nav-label">Thu gọn</span>
         </button>
       </div>
+
+      {/* 3D Quality Switch (Chỉ hiển thị khi mở rộng sidebar) */}
+      {isWide && (
+        <div className="px-3 pb-2">
+          <GfxQualitySwitch compact />
+        </div>
+      )}
 
       {/* Footer Profile & Logout */}
       <div className="u040-footer">

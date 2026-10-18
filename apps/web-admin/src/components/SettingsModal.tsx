@@ -8,6 +8,7 @@ import { useSocket } from '@/components/providers/SocketProvider';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
 import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '@/lib/motion';
+import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -285,6 +286,10 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                     <p className="text-xs text-[var(--fp-text-muted)] mt-0.5">
                       Toàn bộ quy tắc ca làm việc (08:00 - 11:30, 13:00 - 17:30, ngưỡng trễ 08:15) được tính cố định theo giờ Việt Nam.
                     </p>
+                  </div>
+
+                  <div className="pt-2 border-t border-[var(--fp-border)]">
+                    <GfxQualitySwitch />
                   </div>
                 </div>
               </div>
