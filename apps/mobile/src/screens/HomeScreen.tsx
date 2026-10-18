@@ -10,7 +10,6 @@ import {
   Dimensions,
   TouchableOpacity,
   Image,
-  Vibration,
   Platform,
   ActivityIndicator,
 } from "react-native";
@@ -31,13 +30,12 @@ import {
   Repeat,
   BarChart2,
   FileText,
-  Loader2,
+  Sparkles,
 } from "lucide-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import NetInfo from "@react-native-community/netinfo";
 import { LinearGradient } from "expo-linear-gradient";
-import { BlurView } from "expo-blur";
 import { getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
@@ -45,6 +43,9 @@ import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import Skeleton from "../components/ui/Skeleton";
 import AnimatedButton from "../components/AnimatedButton";
+import VietnamClock from "../components/VietnamClock";
+import { hapticFeedback } from "../utils/haptics";
+import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 
 const { width } = Dimensions.get("window");
 
@@ -64,13 +65,14 @@ export default function HomeScreen({ navigation }: any) {
   // Check-in transition state: 'idle' | 'processing' | 'success'
   const [checkinStage, setCheckinStage] = useState<'idle' | 'processing' | 'success'>('idle');
 
-  // Premium Animations
+  // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(24)).current;
   const cardScale = useRef(new Animated.Value(0.96)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current; // For ripple & check-in pulse
-  const btnPulseAnim = useRef(new Animated.Value(1)).current; // Central check-in pulse
-  const successScaleAnim = useRef(new Animated.Value(0)).current; // Tick pop animation
+  const pulseAnim = useRef(new Animated.Value(0)).current;
+  const btnPulseAnim = useRef(new Animated.Value(1)).current;
+  const glowPulseAnim = useRef(new Animated.Value(0.4)).current;
+  const successScaleAnim = useRef(new Animated.Value(0)).current;
 
   // Stagger animations for Quick Actions (FadeInDown)
   const quickActionAnims = useRef([
@@ -144,14 +146,14 @@ export default function HomeScreen({ navigation }: any) {
     const btnPulseLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(btnPulseAnim, {
-          toValue: 1.035,
-          duration: 1100,
+          toValue: 1.03,
+          duration: 1200,
           easing: theme.motion.easing.decelerate,
           useNativeDriver: true,
         }),
         Animated.timing(btnPulseAnim, {
           toValue: 1,
-          duration: 1100,
+          duration: 1200,
           easing: theme.motion.easing.accelerate,
           useNativeDriver: true,
         }),
@@ -159,18 +161,38 @@ export default function HomeScreen({ navigation }: any) {
     );
     btnPulseLoop.start();
 
+    // Outer glow halo pulse
+    const glowLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowPulseAnim, {
+          toValue: 0.85,
+          duration: 1400,
+          easing: theme.motion.easing.decelerate,
+          useNativeDriver: true,
+        }),
+        Animated.timing(glowPulseAnim, {
+          toValue: 0.35,
+          duration: 1400,
+          easing: theme.motion.easing.accelerate,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    glowLoop.start();
+
     return () => {
       rippleLoop.stop();
       btnPulseLoop.stop();
+      glowLoop.stop();
     };
-  }, [pulseAnim, btnPulseAnim]);
+  }, [pulseAnim, btnPulseAnim, glowPulseAnim]);
 
   const updateElapsedTime = useCallback(async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
     if (startTimeStr) {
       const startMs = parseInt(startTimeStr, 10);
       let nowMs = Date.now();
-      
+
       const vnStartMs = startMs + 25200000; // UTC+7
       const vnDayStartMs = vnStartMs - (vnStartMs % 86400000);
       const vn1730Ms = vnDayStartMs + (17.5 * 3600000);
@@ -202,7 +224,6 @@ export default function HomeScreen({ navigation }: any) {
 
   const loadData = useCallback(async () => {
     const t0 = Date.now();
-    if (__DEV__) console.log(`[PERF][${t0}] HomeScreen loadData started`);
     try {
       const [cachedUser, savedStatus, permResult, net] = await Promise.all([
         AsyncStorage.getItem("user"),
@@ -210,8 +231,6 @@ export default function HomeScreen({ navigation }: any) {
         Location.getForegroundPermissionsAsync().catch(() => ({ status: "undetermined" as const })),
         NetInfo.fetch().catch(() => ({ isConnected: true })),
       ]);
-
-      if (__DEV__) console.log(`[PERF][${Date.now()}] HomeScreen initial reads fetched in ${Date.now() - t0}ms`);
 
       let currentUser = null;
       if (cachedUser) {
@@ -244,7 +263,6 @@ export default function HomeScreen({ navigation }: any) {
       if (savedStatus === "ACTIVE" && isMounted.current) {
         await updateElapsedTime();
       }
-      if (__DEV__) console.log(`[PERF][${Date.now()}] HomeScreen loadData total completed in ${Date.now() - t0}ms`);
     } catch (e) {
     } finally {
       if (isMounted.current) {
@@ -256,21 +274,14 @@ export default function HomeScreen({ navigation }: any) {
 
   const handleCheckinPress = () => {
     if (isActive) {
+      hapticFeedback.touch();
       navigation.navigate("TrackingTab");
       return;
     }
 
     if (checkinStage !== 'idle') return;
 
-    // Haptic touch
-    try {
-      if (Platform.OS === 'android') {
-        Vibration.vibrate(15);
-      } else {
-        Vibration.vibrate(10);
-      }
-    } catch {}
-
+    hapticFeedback.action();
     setCheckinStage('processing');
 
     setTimeout(() => {
@@ -278,14 +289,7 @@ export default function HomeScreen({ navigation }: any) {
       setCheckinStage('success');
       successScaleAnim.setValue(0);
 
-      // Haptic success pattern
-      try {
-        if (Platform.OS === 'android') {
-          Vibration.vibrate([0, 20, 60, 25]);
-        } else {
-          Vibration.vibrate([0, 15, 40, 20]);
-        }
-      } catch {}
+      hapticFeedback.success();
 
       Animated.spring(successScaleAnim, {
         toValue: 1,
@@ -323,20 +327,21 @@ export default function HomeScreen({ navigation }: any) {
 
   const isActive = shiftStatus === "ACTIVE";
 
-  // --- Enterprise High-Contrast Field Theme ---
+  // Palette - Dark Tech Glassmorphism
   const C = {
-    bg: theme.colors.background,
-    surface: theme.colors.surface,
+    bg: "transparent",
+    surface: "rgba(24, 24, 27, 0.78)",
+    surfaceElevated: "rgba(39, 39, 42, 0.85)",
     text: theme.colors.textPrimary,
     subText: theme.colors.textSecondary,
-    border: theme.colors.border,
-    borderStrong: theme.colors.borderStrong,
+    border: "rgba(255, 255, 255, 0.12)",
+    borderStrong: "rgba(255, 255, 255, 0.22)",
     accent: theme.colors.primary,
-    accentLight: theme.colors.primaryGlow,
+    accentGlow: "rgba(10, 126, 164, 0.25)",
     success: theme.colors.success,
-    successLight: theme.colors.successLight,
+    successGlow: "rgba(52, 199, 89, 0.25)",
     warning: theme.colors.warning,
-    shadow: '#0f172a',
+    shadow: "#000000",
   };
 
   return (
@@ -344,36 +349,11 @@ export default function HomeScreen({ navigation }: any) {
       style={[styles.container, { backgroundColor: C.bg }]}
       edges={["top", "left", "right"]}
     >
-      {/* Subtle modern background decoration instead of loud blobs */}
-      <View
-        style={[
-          styles.bgDeco,
-          {
-            top: -100,
-            right: -50,
-            width: 300,
-            height: 300,
-            backgroundColor: C.accentLight,
-            borderRadius: 150,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.bgDeco,
-          {
-            bottom: -100,
-            left: -100,
-            width: 350,
-            height: 350,
-            backgroundColor: "rgba(52, 199, 89, 0.04)",
-            borderRadius: 175,
-          },
-        ]}
-      />
-
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 24 },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -398,16 +378,16 @@ export default function HomeScreen({ navigation }: any) {
             </View>
 
             {/* Status Pills Skeleton */}
-            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 28 }}>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 24 }}>
               <Skeleton width={86} height={28} borderRadius={theme.radius.full} />
               <Skeleton width={116} height={28} borderRadius={theme.radius.full} />
             </View>
 
             {/* Hero Card Skeleton */}
-            <Skeleton width="100%" height={210} borderRadius={theme.radius.xxl} style={{ marginBottom: 24 }} />
+            <Skeleton width="100%" height={210} borderRadius={theme.radius.xxl} style={{ marginBottom: 20 }} />
 
             {/* Quick Actions Skeleton */}
-            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
               <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
               <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
               <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
@@ -423,376 +403,322 @@ export default function HomeScreen({ navigation }: any) {
           <Animated.View
             style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
           >
-            {/* Header */}
+            {/* Top Bar with Profile and Vietnam Clock */}
             <View style={styles.header}>
               <View style={styles.headerTextContainer}>
-                <Text style={[styles.greeting, { color: C.subText }]}>
-                {new Date().toLocaleDateString("vi-VN", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "short",
-                })}
-              </Text>
-              <Text style={[styles.name, { color: C.text }]}>
-                {profile?.fullName || profile?.username || "Nhân viên"}
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.avatarContainer}
-            >
-              {/* Ripple Ring 1 */}
-              <Animated.View
-                style={[
-                  styles.rippleRing,
-                  {
-                    transform: [
-                      {
-                        scale: pulseAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 2],
-                        }),
-                      },
-                    ],
-                    opacity: pulseAnim.interpolate({
-                      inputRange: [0, 0.8, 1],
-                      outputRange: [0.6, 0, 0],
-                    }),
-                    backgroundColor: C.accentLight,
-                  },
-                ]}
-              />
-
-              {/* Ripple Ring 2 (Delayed) */}
-              <Animated.View
-                style={[
-                  styles.rippleRing,
-                  {
-                    transform: [
-                      {
-                        scale: pulseAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [1, 1.5],
-                        }),
-                      },
-                    ],
-                    opacity: pulseAnim.interpolate({
-                      inputRange: [0, 0.5, 1],
-                      outputRange: [0, 0.4, 0],
-                    }),
-                    backgroundColor: C.accent,
-                  },
-                ]}
-              />
-
-              {/* Avatar Center - Glassmorphism style */}
-              <View style={[styles.avatarCenter, { overflow: "hidden" }]}>
-                {profile?.avatarUrl ? (
-                  <Image
-                    source={{
-                      uri:
-                        profile.avatarUrl +
-                        (profile.avatarUrl.includes("token=")
-                          ? ""
-                          : (profile.avatarUrl.includes("?") ? "&" : "?") +
-                            "v=" +
-                            (profile.avatarVersion || "1")),
-                    }}
-                    style={{ width: "100%", height: "100%" }}
-                  />
-                ) : (
-                  <User size={24} color={C.accent} strokeWidth={2.5} />
-                )}
+                <VietnamClock style={{ marginBottom: 4 }} />
+                <Text style={[styles.name, { color: C.text }]}>
+                  {profile?.fullName || profile?.username || "Nhân viên"}
+                </Text>
               </View>
 
-              <View style={[styles.onlineDotWrapper]}>
-                {isOnline && (
-                  <Animated.View
-                    style={[
-                      styles.onlineDotPulse,
-                      {
-                        backgroundColor: C.success,
-                        transform: [
-                          {
-                            scale: pulseAnim.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [1, 1.8],
-                            }),
-                          },
-                        ],
-                        opacity: pulseAnim.interpolate({
-                          inputRange: [0, 0.8, 1],
-                          outputRange: [0.6, 0, 0],
-                        }),
-                      },
-                    ]}
-                  />
-                )}
-                <View
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => hapticFeedback.touch()}
+                style={styles.avatarContainer}
+              >
+                {/* Ripple Ring 1 */}
+                <Animated.View
                   style={[
-                    styles.onlineDot,
-                    { backgroundColor: isOnline ? C.success : C.warning },
+                    styles.rippleRing,
+                    {
+                      transform: [
+                        {
+                          scale: pulseAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [1, 1.8],
+                          }),
+                        },
+                      ],
+                      opacity: pulseAnim.interpolate({
+                        inputRange: [0, 0.8, 1],
+                        outputRange: [0.5, 0, 0],
+                      }),
+                      backgroundColor: C.accentGlow,
+                    },
                   ]}
                 />
-              </View>
-            </TouchableOpacity>
-          </View>
 
-          {/* Status Pills */}
-          <View style={styles.statusRow}>
-            <View
-              style={[
-                styles.pill,
-                {
-                  backgroundColor: isOnline
-                    ? C.successLight
-                    : "rgba(255, 59, 48, 0.1)",
-                },
-              ]}
-            >
-              {isOnline ? (
-                <Wifi size={12} color={C.success} />
-              ) : (
-                <WifiOff size={12} color="#FF3B30" />
-              )}
-              <Text
-                style={[
-                  styles.pillText,
-                  { color: isOnline ? C.success : "#FF3B30" },
-                ]}
-              >
-                {isOnline ? "ONLINE" : "OFFLINE"}
-              </Text>
+                {/* Avatar Center - Glass border */}
+                <View style={[styles.avatarCenter, { borderColor: C.border }]}>
+                  {profile?.avatarUrl ? (
+                    <Image
+                      source={{
+                        uri:
+                          profile.avatarUrl +
+                          (profile.avatarUrl.includes("token=")
+                            ? ""
+                            : (profile.avatarUrl.includes("?") ? "&" : "?") +
+                              "v=" +
+                              (profile.avatarVersion || "1")),
+                      }}
+                      style={{ width: "100%", height: "100%" }}
+                    />
+                  ) : (
+                    <User size={24} color={C.accent} strokeWidth={2.5} />
+                  )}
+                </View>
+
+                <View style={[styles.onlineDotWrapper]}>
+                  {isOnline && (
+                    <Animated.View
+                      style={[
+                        styles.onlineDotPulse,
+                        {
+                          backgroundColor: C.success,
+                          transform: [
+                            {
+                              scale: pulseAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [1, 1.8],
+                              }),
+                            },
+                          ],
+                          opacity: pulseAnim.interpolate({
+                            inputRange: [0, 0.8, 1],
+                            outputRange: [0.6, 0, 0],
+                          }),
+                        },
+                      ]}
+                    />
+                  )}
+                  <View
+                    style={[
+                      styles.onlineDot,
+                      { backgroundColor: isOnline ? C.success : C.warning },
+                    ]}
+                  />
+                </View>
+              </TouchableOpacity>
             </View>
-            {queueCount > 0 && (
+
+            {/* Status Pills */}
+            <View style={styles.statusRow}>
               <View
                 style={[
                   styles.pill,
-                  { backgroundColor: "rgba(255, 159, 10, 0.1)" },
+                  {
+                    backgroundColor: isOnline
+                      ? "rgba(52, 199, 89, 0.12)"
+                      : "rgba(255, 59, 48, 0.12)",
+                    borderColor: isOnline
+                      ? "rgba(52, 199, 89, 0.28)"
+                      : "rgba(255, 59, 48, 0.28)",
+                  },
                 ]}
               >
-                <CloudOff size={12} color={C.warning} />
-                <Text style={[styles.pillText, { color: C.warning }]}>
-                  {queueCount} ĐANG CHỜ
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {!hasLocationPerm && (
-            <View
-              style={[
-                styles.warningBox,
-                { backgroundColor: "rgba(255, 59, 48, 0.1)" },
-              ]}
-            >
-              <Text style={[styles.warningText, { color: "#FF3B30" }]}>
-                Bạn chưa cấp quyền Vị trí. Ứng dụng không thể thu thập GPS.
-              </Text>
-            </View>
-          )}
-
-          {/* Main Hero Card - Glassmorphism */}
-          <Animated.View
-            style={[
-              styles.heroCard,
-              {
-                backgroundColor: C.surface,
-                shadowColor: C.shadow,
-                transform: [{ scale: cardScale }],
-              },
-            ]}
-          >
-            <View style={styles.heroContent}>
-              <View>
+                {isOnline ? (
+                  <Wifi size={12} color={C.success} />
+                ) : (
+                  <WifiOff size={12} color="#FF453A" />
+                )}
                 <Text
                   style={[
-                    styles.heroSub,
-                    { color: isActive ? C.success : C.accent },
+                    styles.pillText,
+                    { color: isOnline ? C.success : "#FF453A" },
                   ]}
                 >
-                  {isActive ? "TRẠNG THÁI CA LÀM" : "SN SÀNG LÀM VIỆC"}
-                </Text>
-                <Text style={[styles.heroTitle, { color: C.text }]}>
-                  {isActive ? "Đang hoạt động" : "Chưa vào ca"}
+                  {isOnline ? "ONLINE" : "OFFLINE"}
                 </Text>
               </View>
+              {queueCount > 0 && (
+                <View
+                  style={[
+                    styles.pill,
+                    {
+                      backgroundColor: "rgba(255, 159, 10, 0.12)",
+                      borderColor: "rgba(255, 159, 10, 0.3)",
+                    },
+                  ]}
+                >
+                  <CloudOff size={12} color={C.warning} />
+                  <Text style={[styles.pillText, { color: C.warning }]}>
+                    {queueCount} ĐANG CHỜ
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {!hasLocationPerm && (
               <View
                 style={[
-                  styles.heroIconBox,
+                  styles.warningBox,
                   {
-                    backgroundColor: isActive ? C.successLight : C.accentLight,
+                    backgroundColor: "rgba(255, 59, 48, 0.12)",
+                    borderColor: "rgba(255, 59, 48, 0.3)",
                   },
                 ]}
               >
-                <Activity size={24} color={isActive ? C.success : C.accent} />
-              </View>
-            </View>
-
-            {isActive && (
-              <View style={styles.timeBlock}>
-                <Text style={[styles.timeLabel, { color: C.subText }]}>
-                  THỜI GIAN ĐÃ TRÔI QUA
-                </Text>
-                <Text style={[styles.timeValue, { color: C.text }]}>
-                  {elapsedTime}
+                <Text style={[styles.warningText, { color: "#FF453A" }]}>
+                  Bạn chưa cấp quyền Vị trí. Ứng dụng không thể thu thập GPS.
                 </Text>
               </View>
             )}
 
-            <TouchableOpacity
-              activeOpacity={0.88}
-              onPress={handleCheckinPress}
-              style={styles.actionBtnWrapper}
-              disabled={checkinStage !== 'idle' && !isActive}
+            {/* Main Hero Card - Glassmorphism */}
+            <Animated.View
+              style={[
+                styles.heroCard,
+                {
+                  backgroundColor: C.surface,
+                  borderColor: C.border,
+                  shadowColor: C.shadow,
+                  transform: [{ scale: cardScale }],
+                },
+              ]}
             >
-              {isActive ? (
-                <View
-                  style={[
-                    styles.actionBtn,
-                    styles.actionBtnActive,
-                    { borderColor: C.border },
-                  ]}
-                >
-                  <Text style={[styles.actionBtnTextActive, { color: C.text }]}>
-                    Theo dõi lộ trình
-                  </Text>
-                  <ArrowRight size={20} color={C.text} />
-                </View>
-              ) : checkinStage === 'processing' ? (
-                <LinearGradient
-                  colors={[theme.colors.primary, theme.colors.primaryDark]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtn, styles.actionBtnStart]}
-                >
-                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 10 }} />
-                  <Text style={styles.actionBtnTextStart}>
-                    Đang chuẩn bị phiên...
-                  </Text>
-                </LinearGradient>
-              ) : checkinStage === 'success' ? (
-                <LinearGradient
-                  colors={[theme.colors.success, theme.colors.successDark]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtn, styles.actionBtnStart]}
-                >
-                  <Animated.View style={{ transform: [{ scale: successScaleAnim }], marginRight: 10 }}>
-                    <CheckCircle2 size={24} color="#ffffff" strokeWidth={2.8} />
-                  </Animated.View>
-                  <Text style={styles.actionBtnTextStart}>
-                    Sẵn sàng làm việc!
-                  </Text>
-                </LinearGradient>
-              ) : (
-                <Animated.View style={{ transform: [{ scale: btnPulseAnim }] }}>
-                  <LinearGradient
-                    colors={[theme.colors.primary, theme.colors.primaryDark]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[styles.actionBtn, styles.actionBtnStart]}
-                  >
-                    <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                      <Play
-                        size={20}
-                        color="#fff"
-                        fill="#fff"
-                        style={{ marginRight: 8 }}
-                      />
-                    </Animated.View>
-                    <Text style={styles.actionBtnTextStart}>
-                      Bắt đầu làm việc
+              <View style={styles.heroContent}>
+                <View>
+                  <View style={styles.heroBadgeRow}>
+                    <Sparkles size={13} color={isActive ? C.success : C.accent} />
+                    <Text
+                      style={[
+                        styles.heroSub,
+                        { color: isActive ? C.success : C.accent },
+                      ]}
+                    >
+                      {isActive ? "TRẠNG THÁI CA LÀM" : "SẴN SÀNG LÀM VIỆC"}
                     </Text>
-                  </LinearGradient>
-                </Animated.View>
+                  </View>
+                  <Text style={[styles.heroTitle, { color: C.text }]}>
+                    {isActive ? "Đang hoạt động" : "Chưa vào ca"}
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.heroIconBox,
+                    {
+                      backgroundColor: isActive
+                        ? "rgba(52, 199, 89, 0.15)"
+                        : "rgba(10, 126, 164, 0.15)",
+                      borderColor: isActive
+                        ? "rgba(52, 199, 89, 0.3)"
+                        : "rgba(10, 126, 164, 0.3)",
+                    },
+                  ]}
+                >
+                  <Activity size={24} color={isActive ? C.success : C.accent} />
+                </View>
+              </View>
+
+              {isActive && (
+                <View style={[styles.timeBlock, { borderTopColor: C.border }]}>
+                  <Text style={[styles.timeLabel, { color: C.subText }]}>
+                    THỜI GIAN ĐÃ TRÔI QUA
+                  </Text>
+                  <Text style={[styles.timeValue, { color: C.text }]}>
+                    {elapsedTime}
+                  </Text>
+                </View>
               )}
-            </TouchableOpacity>
-          </Animated.View>
 
-          {/* Quick Actions - Staggered FadeInDown */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.quickActions}
-            contentContainerStyle={{ paddingHorizontal: 20 }}
-          >
-            <Animated.View
-              style={{
-                opacity: quickActionAnims[0],
-                transform: [
-                  {
-                    translateY: quickActionAnims[0].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-16, 0],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <AnimatedButton
-                style={[
-                  styles.actionItem,
-                  { backgroundColor: C.surface, shadowColor: C.shadow },
-                ]}
-                onPress={() => navigation.navigate("LeaveScreen")}
-              >
-                <View
-                  style={[
-                    styles.actionIconBox,
-                    { backgroundColor: "rgba(10, 126, 164, 0.1)" },
-                  ]}
-                >
-                  <CalendarDays size={22} color={C.accent} />
-                </View>
-                <Text style={[styles.actionLabel, { color: C.text }]}>
-                  Xin phép
-                </Text>
-              </AnimatedButton>
+              {/* Central Hero Check-in Button */}
+              <View style={styles.heroButtonArea}>
+                {isActive ? (
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleCheckinPress}
+                    style={styles.actionBtnWrapper}
+                  >
+                    <View
+                      style={[
+                        styles.actionBtn,
+                        styles.actionBtnActive,
+                        {
+                          backgroundColor: "rgba(255, 255, 255, 0.06)",
+                          borderColor: C.borderStrong,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.actionBtnTextActive, { color: C.text }]}>
+                        Theo dõi lộ trình
+                      </Text>
+                      <ArrowRight size={20} color={C.text} />
+                    </View>
+                  </TouchableOpacity>
+                ) : checkinStage === 'processing' ? (
+                  <View style={styles.actionBtnWrapper}>
+                    <LinearGradient
+                      colors={["#0A7EA4", "#065975"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.actionBtn, styles.actionBtnStart]}
+                    >
+                      <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 10 }} />
+                      <Text style={styles.actionBtnTextStart}>
+                        Đang chuẩn bị phiên...
+                      </Text>
+                    </LinearGradient>
+                  </View>
+                ) : checkinStage === 'success' ? (
+                  <View style={styles.actionBtnWrapper}>
+                    <LinearGradient
+                      colors={["#34C759", "#248A3D"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.actionBtn, styles.actionBtnStart]}
+                    >
+                      <Animated.View style={{ transform: [{ scale: successScaleAnim }], marginRight: 10 }}>
+                        <CheckCircle2 size={24} color="#ffffff" strokeWidth={2.8} />
+                      </Animated.View>
+                      <Text style={styles.actionBtnTextStart}>
+                        Sẵn sàng làm việc!
+                      </Text>
+                    </LinearGradient>
+                  </View>
+                ) : (
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    onPress={handleCheckinPress}
+                    style={styles.actionBtnWrapper}
+                  >
+                    {/* Breathing Glow Ring */}
+                    <Animated.View
+                      style={[
+                        styles.btnGlowHalo,
+                        {
+                          opacity: glowPulseAnim,
+                          transform: [{ scale: btnPulseAnim }],
+                        },
+                      ]}
+                    />
+
+                    <Animated.View style={{ transform: [{ scale: btnPulseAnim }] }}>
+                      <LinearGradient
+                        colors={["#0A7EA4", "#044E68"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={[styles.actionBtn, styles.actionBtnStart]}
+                      >
+                        <Play
+                          size={20}
+                          color="#fff"
+                          fill="#fff"
+                          style={{ marginRight: 8 }}
+                        />
+                        <Text style={styles.actionBtnTextStart}>
+                          Bắt đầu làm việc
+                        </Text>
+                      </LinearGradient>
+                    </Animated.View>
+                  </TouchableOpacity>
+                )}
+              </View>
             </Animated.View>
 
-            <Animated.View
-              style={{
-                opacity: quickActionAnims[1],
-                transform: [
-                  {
-                    translateY: quickActionAnims[1].interpolate({
-                      inputRange: [0, 1],
-                      outputRange: [-16, 0],
-                    }),
-                  },
-                ],
-              }}
+            {/* Quick Actions - Staggered Glass Cards */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.quickActions}
+              contentContainerStyle={{ paddingHorizontal: 20 }}
             >
-              <AnimatedButton
-                style={[
-                  styles.actionItem,
-                  { backgroundColor: C.surface, shadowColor: C.shadow },
-                ]}
-                onPress={() => navigation.navigate("ReportScreen")}
-              >
-                <View
-                  style={[
-                    styles.actionIconBox,
-                    { backgroundColor: "rgba(52, 199, 89, 0.1)" },
-                  ]}
-                >
-                  <BarChart2 size={22} color={C.success} />
-                </View>
-                <Text style={[styles.actionLabel, { color: C.text }]}>
-                  Báo cáo
-                </Text>
-              </AnimatedButton>
-            </Animated.View>
-
-            {profile?.role !== 'EMPLOYEE' && (
               <Animated.View
                 style={{
-                  opacity: quickActionAnims[2],
+                  opacity: quickActionAnims[0],
                   transform: [
                     {
-                      translateY: quickActionAnims[2].interpolate({
+                      translateY: quickActionAnims[0].interpolate({
                         inputRange: [0, 1],
                         outputRange: [-16, 0],
                       }),
@@ -803,202 +729,331 @@ export default function HomeScreen({ navigation }: any) {
                 <AnimatedButton
                   style={[
                     styles.actionItem,
-                    { backgroundColor: C.surface, shadowColor: C.shadow },
+                    {
+                      backgroundColor: C.surface,
+                      borderColor: C.border,
+                      shadowColor: C.shadow,
+                    },
                   ]}
-                  onPress={() => navigation.navigate("StaffScreen")}
+                  onPress={() => {
+                    hapticFeedback.touch();
+                    navigation.navigate("LeaveScreen");
+                  }}
                 >
                   <View
                     style={[
                       styles.actionIconBox,
-                      { backgroundColor: "rgba(175, 82, 222, 0.1)" },
+                      {
+                        backgroundColor: "rgba(10, 126, 164, 0.16)",
+                        borderColor: "rgba(10, 126, 164, 0.3)",
+                      },
                     ]}
                   >
-                    <FileText size={22} color="#AF52DE" />
+                    <CalendarDays size={22} color={C.accent} />
                   </View>
                   <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Nhân sự
+                    Xin phép
                   </Text>
                 </AnimatedButton>
               </Animated.View>
-            )}
-          </ScrollView>
-          {/* Bento Stats Grid */}
-          <View style={styles.bentoGrid}>
-            {/* GPS Tracking Box */}
-            <View
-              style={[
-                styles.bentoBox,
-                { backgroundColor: C.surface, shadowColor: C.shadow },
-              ]}
-            >
-              <View style={styles.bentoHeader}>
-                <View
-                  style={[
-                    styles.bentoIcon,
-                    { backgroundColor: isActive ? C.successLight : C.bg },
-                  ]}
-                >
-                  <Navigation
-                    size={18}
-                    color={isActive ? C.success : C.subText}
-                  />
-                </View>
-                <TouchableOpacity>
-                  <ChevronRight size={20} color={C.border} />
-                </TouchableOpacity>
-              </View>
-              <Text style={[styles.bentoLabel, { color: C.subText }]}>
-                GPS Tracking
-              </Text>
-              <Text
-                style={[
-                  styles.bentoValue,
-                  { color: isActive ? C.success : C.text },
-                ]}
-              >
-                {isActive ? "Hoạt động" : "Tạm dừng"}
-              </Text>
-            </View>
 
-            {/* Sync Box */}
-            <View
-              style={[
-                styles.bentoBox,
-                { backgroundColor: C.surface, shadowColor: C.shadow },
-              ]}
-            >
-              <View style={styles.bentoHeader}>
-                <View
-                  style={[
-                    styles.bentoIcon,
+              <Animated.View
+                style={{
+                  opacity: quickActionAnims[1],
+                  transform: [
                     {
-                      backgroundColor:
-                        queueCount === 0
-                          ? C.successLight
-                          : "rgba(255, 159, 10, 0.1)",
+                      translateY: quickActionAnims[1].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-16, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AnimatedButton
+                  style={[
+                    styles.actionItem,
+                    {
+                      backgroundColor: C.surface,
+                      borderColor: C.border,
+                      shadowColor: C.shadow,
                     },
                   ]}
+                  onPress={() => {
+                    hapticFeedback.touch();
+                    navigation.navigate("ReportScreen");
+                  }}
                 >
-                  <CheckCircle2
-                    size={18}
-                    color={queueCount === 0 ? C.success : C.warning}
-                  />
-                </View>
-              </View>
-              <Text style={[styles.bentoLabel, { color: C.subText }]}>
-                Trạng thái đồng bộ
-              </Text>
-              <Text
-                style={[
-                  styles.bentoValue,
-                  { color: queueCount === 0 ? C.text : C.warning },
-                ]}
-              >
-                {queueCount === 0 ? "Đã hoàn tất" : `${queueCount} chờ xử lý`}
-              </Text>
-            </View>
-          </View>
-
-          {/* Activity Timeline */}
-          <View
-            style={[
-              styles.timelineCard,
-              { backgroundColor: C.surface, shadowColor: C.shadow },
-            ]}
-          >
-            <Text style={[styles.timelineTitle, { color: C.text }]}>
-              Hoạt động hôm nay
-            </Text>
-
-            {isActive ? (
-              <>
-                <View style={styles.timelineItem}>
-                  <View style={styles.timelineLeft}>
-                    <View
-                      style={[
-                        styles.timelineNode,
-                        { backgroundColor: C.success },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.timelineLine,
-                        { backgroundColor: C.border },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.timelineRight}>
-                    <Text style={[styles.timelineTime, { color: C.subText }]}>
-                      08:00 (Mẫu)
-                    </Text>
-                    <Text style={[styles.timelineDesc, { color: C.text }]}>
-                      Đã Check-in thành công
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.timelineItem}>
-                  <View style={styles.timelineLeft}>
-                    <View
-                      style={[
-                        styles.timelineNode,
-                        {
-                          backgroundColor: C.accent,
-                          shadowColor: C.accent,
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: 0.5,
-                          shadowRadius: 4,
-                          elevation: 4,
-                        },
-                      ]}
-                    />
-                  </View>
-                  <View style={styles.timelineRight}>
-                    <Text style={[styles.timelineTime, { color: C.accent }]}>
-                      Bây giờ
-                    </Text>
-                    <Text
-                      style={[
-                        styles.timelineDesc,
-                        { color: C.text, fontWeight: "600" },
-                      ]}
-                    >
-                      Đang theo dõi vị trí...
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Shift Progress */}
-                <View style={styles.progressContainer}>
-                  <View style={styles.progressHeader}>
-                    <Text style={[styles.progressLabel, { color: C.subText }]}>
-                      Tiến độ ca làm
-                    </Text>
-                    <Text style={[styles.progressPercent, { color: C.accent }]}>
-                      45%
-                    </Text>
-                  </View>
                   <View
-                    style={[styles.progressTrack, { backgroundColor: C.bg }]}
+                    style={[
+                      styles.actionIconBox,
+                      {
+                        backgroundColor: "rgba(52, 199, 89, 0.16)",
+                        borderColor: "rgba(52, 199, 89, 0.3)",
+                      },
+                    ]}
+                  >
+                    <BarChart2 size={22} color={C.success} />
+                  </View>
+                  <Text style={[styles.actionLabel, { color: C.text }]}>
+                    Báo cáo
+                  </Text>
+                </AnimatedButton>
+              </Animated.View>
+
+              {profile?.role !== 'EMPLOYEE' && (
+                <Animated.View
+                  style={{
+                    opacity: quickActionAnims[2],
+                    transform: [
+                      {
+                        translateY: quickActionAnims[2].interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [-16, 0],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <AnimatedButton
+                    style={[
+                      styles.actionItem,
+                      {
+                        backgroundColor: C.surface,
+                        borderColor: C.border,
+                        shadowColor: C.shadow,
+                      },
+                    ]}
+                    onPress={() => {
+                      hapticFeedback.touch();
+                      navigation.navigate("StaffScreen");
+                    }}
                   >
                     <View
                       style={[
-                        styles.progressFill,
-                        { backgroundColor: C.accent, width: "45%" },
+                        styles.actionIconBox,
+                        {
+                          backgroundColor: "rgba(175, 82, 222, 0.16)",
+                          borderColor: "rgba(175, 82, 222, 0.3)",
+                        },
                       ]}
+                    >
+                      <FileText size={22} color="#BF5AF2" />
+                    </View>
+                    <Text style={[styles.actionLabel, { color: C.text }]}>
+                      Nhân sự
+                    </Text>
+                  </AnimatedButton>
+                </Animated.View>
+              )}
+            </ScrollView>
+
+            {/* Bento Stats Grid - Glass Cards */}
+            <View style={styles.bentoGrid}>
+              {/* GPS Tracking Box */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  hapticFeedback.touch();
+                  navigation.navigate("TrackingTab");
+                }}
+                style={[
+                  styles.bentoBox,
+                  {
+                    backgroundColor: C.surface,
+                    borderColor: C.border,
+                    shadowColor: C.shadow,
+                  },
+                ]}
+              >
+                <View style={styles.bentoHeader}>
+                  <View
+                    style={[
+                      styles.bentoIcon,
+                      {
+                        backgroundColor: isActive
+                          ? "rgba(52, 199, 89, 0.18)"
+                          : "rgba(255, 255, 255, 0.06)",
+                        borderColor: isActive
+                          ? "rgba(52, 199, 89, 0.35)"
+                          : C.border,
+                      },
+                    ]}
+                  >
+                    <Navigation
+                      size={18}
+                      color={isActive ? C.success : C.subText}
+                    />
+                  </View>
+                  <ChevronRight size={18} color={C.subText} />
+                </View>
+                <Text style={[styles.bentoLabel, { color: C.subText }]}>
+                  GPS Tracking
+                </Text>
+                <Text
+                  style={[
+                    styles.bentoValue,
+                    { color: isActive ? C.success : C.text },
+                  ]}
+                >
+                  {isActive ? "Hoạt động" : "Tạm dừng"}
+                </Text>
+              </TouchableOpacity>
+
+              {/* Sync Box */}
+              <View
+                style={[
+                  styles.bentoBox,
+                  {
+                    backgroundColor: C.surface,
+                    borderColor: C.border,
+                    shadowColor: C.shadow,
+                  },
+                ]}
+              >
+                <View style={styles.bentoHeader}>
+                  <View
+                    style={[
+                      styles.bentoIcon,
+                      {
+                        backgroundColor:
+                          queueCount === 0
+                            ? "rgba(52, 199, 89, 0.18)"
+                            : "rgba(255, 159, 10, 0.18)",
+                        borderColor:
+                          queueCount === 0
+                            ? "rgba(52, 199, 89, 0.35)"
+                            : "rgba(255, 159, 10, 0.35)",
+                      },
+                    ]}
+                  >
+                    <CheckCircle2
+                      size={18}
+                      color={queueCount === 0 ? C.success : C.warning}
                     />
                   </View>
                 </View>
-              </>
-            ) : (
-              <View style={styles.emptyTimeline}>
-                <Text style={[styles.emptyTimelineText, { color: C.subText }]}>
-                  Chưa có dữ liệu hoạt động. Hãy bắt đầu ca làm việc của bạn.
+                <Text style={[styles.bentoLabel, { color: C.subText }]}>
+                  Trạng thái đồng bộ
+                </Text>
+                <Text
+                  style={[
+                    styles.bentoValue,
+                    { color: queueCount === 0 ? C.text : C.warning },
+                  ]}
+                >
+                  {queueCount === 0 ? "Đã hoàn tất" : `${queueCount} chờ xử lý`}
                 </Text>
               </View>
-            )}
-          </View>
-        </Animated.View>
+            </View>
+
+            {/* Activity Timeline - Glass Card */}
+            <View
+              style={[
+                styles.timelineCard,
+                {
+                  backgroundColor: C.surface,
+                  borderColor: C.border,
+                  shadowColor: C.shadow,
+                },
+              ]}
+            >
+              <Text style={[styles.timelineTitle, { color: C.text }]}>
+                Hoạt động hôm nay
+              </Text>
+
+              {isActive ? (
+                <>
+                  <View style={styles.timelineItem}>
+                    <View style={styles.timelineLeft}>
+                      <View
+                        style={[
+                          styles.timelineNode,
+                          { backgroundColor: C.success },
+                        ]}
+                      />
+                      <View
+                        style={[
+                          styles.timelineLine,
+                          { backgroundColor: C.border },
+                        ]}
+                      />
+                    </View>
+                    <View style={styles.timelineRight}>
+                      <Text style={[styles.timelineTime, { color: C.subText }]}>
+                        08:00 (Mẫu)
+                      </Text>
+                      <Text style={[styles.timelineDesc, { color: C.text }]}>
+                        Đã Check-in thành công
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.timelineItem}>
+                    <View style={styles.timelineLeft}>
+                      <View
+                        style={[
+                          styles.timelineNode,
+                          {
+                            backgroundColor: C.accent,
+                            shadowColor: C.accent,
+                            shadowOffset: { width: 0, height: 2 },
+                            shadowOpacity: 0.5,
+                            shadowRadius: 4,
+                            elevation: 4,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <View style={styles.timelineRight}>
+                      <Text style={[styles.timelineTime, { color: C.accent }]}>
+                        Bây giờ
+                      </Text>
+                      <Text
+                        style={[
+                          styles.timelineDesc,
+                          { color: C.text, fontWeight: "600" },
+                        ]}
+                      >
+                        Đang theo dõi vị trí...
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Shift Progress */}
+                  <View style={[styles.progressContainer, { borderTopColor: C.border }]}>
+                    <View style={styles.progressHeader}>
+                      <Text style={[styles.progressLabel, { color: C.subText }]}>
+                        Tiến độ ca làm
+                      </Text>
+                      <Text style={[styles.progressPercent, { color: C.accent }]}>
+                        45%
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.progressTrack,
+                        { backgroundColor: "rgba(255, 255, 255, 0.08)" },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.progressFill,
+                          { backgroundColor: C.accent, width: "45%" },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <View style={styles.emptyTimeline}>
+                  <Text style={[styles.emptyTimelineText, { color: C.subText }]}>
+                    Chưa có dữ liệu hoạt động. Hãy bắt đầu ca làm việc của bạn.
+                  </Text>
+                </View>
+              )}
+            </View>
+          </Animated.View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -1006,9 +1061,8 @@ export default function HomeScreen({ navigation }: any) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, position: "relative" },
-  bgDeco: { position: "absolute" },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
+  container: { flex: 1 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16 },
   skeletonContainer: { paddingTop: 4 },
 
   header: {
@@ -1018,14 +1072,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   headerTextContainer: { flex: 1 },
-  greeting: {
-    fontSize: 13,
-    fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  name: { fontSize: 26, fontWeight: "800", letterSpacing: -0.5 },
+  name: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
 
   avatarContainer: {
     width: 56,
@@ -1041,14 +1088,9 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    backgroundColor: "rgba(39, 39, 42, 0.8)",
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.5)",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    overflow: "hidden",
   },
   onlineDotWrapper: {
     position: "absolute",
@@ -1064,7 +1106,7 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 2,
-    borderColor: "#ffffff",
+    borderColor: "#18181b",
     zIndex: 2,
   },
   onlineDotPulse: {
@@ -1075,7 +1117,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
 
-  statusRow: { flexDirection: "row", gap: 8, marginBottom: 32 },
+  statusRow: { flexDirection: "row", gap: 8, marginBottom: 20 },
   pill: {
     flexDirection: "row",
     alignItems: "center",
@@ -1083,47 +1125,54 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
+    borderWidth: 1,
   },
   pillText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.5 },
 
-  warningBox: { padding: 12, borderRadius: 12, marginBottom: 20 },
+  warningBox: { padding: 12, borderRadius: 12, marginBottom: 20, borderWidth: 1 },
   warningText: { fontSize: 13, fontWeight: "500" },
 
   heroCard: {
-    borderRadius: 28,
-    padding: 24,
-    marginBottom: 16,
-    elevation: 8,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
-    shadowRadius: 20,
+    borderRadius: 24,
+    padding: 22,
+    marginBottom: 20,
+    borderWidth: 1,
+    elevation: 6,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
   },
   heroContent: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 24,
+    marginBottom: 20,
+  },
+  heroBadgeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
   },
   heroSub: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: "700",
     letterSpacing: 1,
-    marginBottom: 8,
   },
-  heroTitle: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
+  heroTitle: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
   heroIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
   },
 
   timeBlock: {
-    marginBottom: 24,
-    paddingVertical: 16,
+    marginBottom: 20,
+    paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
   },
   timeLabel: {
     fontSize: 11,
@@ -1131,43 +1180,53 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     marginBottom: 4,
   },
-  timeValue: { fontSize: 32, fontWeight: "800", letterSpacing: -1 },
+  timeValue: { fontSize: 30, fontWeight: "800", letterSpacing: -1 },
 
+  heroButtonArea: {
+    position: "relative",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  btnGlowHalo: {
+    position: "absolute",
+    width: "100%",
+    height: 60,
+    borderRadius: 20,
+    backgroundColor: "rgba(10, 126, 164, 0.4)",
+  },
   actionBtnWrapper: { width: "100%" },
   actionBtn: {
-    height: 64,
-    borderRadius: 20,
+    height: 58,
+    borderRadius: 18,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
   },
   actionBtnStart: {
-    elevation: 6,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
+    elevation: 4,
+    shadowColor: "#0A7EA4",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
   },
   actionBtnActive: {
-    backgroundColor: theme.colors.surfaceElevated,
     borderWidth: 1.5,
-    borderColor: theme.colors.borderStrong,
   },
   actionBtnTextStart: {
     color: "#FFF",
-    fontSize: 16.5,
+    fontSize: 16,
     fontWeight: "800",
     letterSpacing: 0.5,
   },
   actionBtnTextActive: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: "700",
     marginRight: 8,
   },
 
   quickActions: {
     flexDirection: "row",
-    marginBottom: 24,
+    marginBottom: 20,
     marginHorizontal: -20,
   },
   actionItem: {
@@ -1179,10 +1238,9 @@ const styles = StyleSheet.create({
     minHeight: 92,
     marginRight: 12,
     borderWidth: 1,
-    borderColor: theme.colors.border,
     elevation: 2,
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.2,
     shadowRadius: 8,
   },
   actionIconBox: {
@@ -1192,6 +1250,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 6,
+    borderWidth: 1,
   },
   actionLabel: { fontSize: 13, fontWeight: "700", textAlign: "center" },
 
@@ -1201,10 +1260,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 18,
     borderWidth: 1,
-    borderColor: theme.colors.border,
     elevation: 3,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.2,
     shadowRadius: 10,
   },
   bentoHeader: {
@@ -1219,26 +1277,28 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: "center",
     alignItems: "center",
+    borderWidth: 1,
   },
   bentoLabel: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
   bentoValue: { fontSize: 16, fontWeight: "800" },
 
   timelineCard: {
     borderRadius: 24,
-    padding: 24,
-    marginTop: 16,
+    padding: 22,
+    marginTop: 18,
+    borderWidth: 1,
     elevation: 4,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.25,
     shadowRadius: 12,
   },
   timelineTitle: {
     fontSize: 16,
     fontWeight: "800",
     letterSpacing: -0.5,
-    marginBottom: 20,
+    marginBottom: 18,
   },
-  timelineItem: { flexDirection: "row", minHeight: 60 },
+  timelineItem: { flexDirection: "row", minHeight: 56 },
   timelineLeft: { width: 30, alignItems: "center" },
   timelineNode: { width: 12, height: 12, borderRadius: 6, zIndex: 2 },
   timelineLine: {
@@ -1248,17 +1308,16 @@ const styles = StyleSheet.create({
     marginBottom: -4,
     zIndex: 1,
   },
-  timelineRight: { flex: 1, paddingLeft: 12, paddingBottom: 24, marginTop: -3 },
+  timelineRight: { flex: 1, paddingLeft: 12, paddingBottom: 22, marginTop: -3 },
   timelineTime: { fontSize: 12, fontWeight: "700", marginBottom: 4 },
-  timelineDesc: { fontSize: 14, fontWeight: "500" },
+  timelineDesc: { fontSize: 13.5, fontWeight: "500" },
   emptyTimeline: { paddingVertical: 16, alignItems: "center" },
-  emptyTimelineText: { fontSize: 14, fontStyle: "italic", textAlign: "center" },
+  emptyTimelineText: { fontSize: 13.5, fontStyle: "italic", textAlign: "center" },
 
   progressContainer: {
     marginTop: 8,
-    paddingTop: 20,
+    paddingTop: 18,
     borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
   },
   progressHeader: {
     flexDirection: "row",
