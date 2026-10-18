@@ -56,7 +56,7 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
   countLive,
   isLoading = false,
 }: DashboardAnalyticsSectionProps) {
-  const [activeTab, setActiveTab] = useState<'barchart' | 'rings' | 'bullet'>('barchart');
+  const [activeTab, setActiveTab] = useState<'rings' | 'bullet'>('rings');
 
   // 1. Fetch danh sách đơn nghỉ phép để loại trừ nhân viên nghỉ phép được duyệt hôm nay (cho 099)
   const [leaves, setLeaves] = useState<LeaveRecord[]>([]);
@@ -179,20 +179,6 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
         <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1 w-full sm:w-auto">
           <button
             type="button"
-            onClick={() => setActiveTab('barchart')}
-            className={`flex-1 sm:flex-initial py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-              activeTab === 'barchart'
-                ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-            }`}
-            title="Biểu đồ lưu lượng check-in (Lucian 095)"
-          >
-            <Activity size={13} />
-            <span>Lưu lượng (095)</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setActiveTab('rings')}
             className={`flex-1 sm:flex-initial py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
               activeTab === 'rings'
@@ -223,10 +209,6 @@ export const DashboardAnalyticsSection = React.memo(function DashboardAnalyticsS
 
       {/* Content panel */}
       <div className="flex-1 min-h-0 overflow-y-auto p-1">
-        {activeTab === 'barchart' && (
-          <LucianBarChart checkins={checkins} isLoading={isLoading} />
-        )}
-
         {activeTab === 'rings' && (
           <LucianActivityRings
             countCheckedIn={countCheckedInEligible}

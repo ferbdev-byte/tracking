@@ -49,9 +49,11 @@ export const ActivityFeed = memo(function ActivityFeed({
           </span>
         ) : null}
         <button
+          type="button"
           onClick={onClose}
           aria-label="Đóng hoạt động"
-          className="ml-2 p-1 rounded-md text-[var(--fp-text-muted)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] transition-colors"
+          title="Đóng hoạt động"
+          className="ml-2 p-1 rounded-md text-[var(--fp-text-muted)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] transition-colors active:scale-95 focus:outline-none focus:ring-1 focus:ring-[var(--fp-accent)]"
         >
           <X size={14} />
         </button>

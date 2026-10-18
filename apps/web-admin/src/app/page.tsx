@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
-import { Search, X, Users, MapPin, Filter, RefreshCw } from 'lucide-react';
+import { Search, X, Users, MapPin, Filter, RefreshCw, Activity } from 'lucide-react';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
 import { useGSAP, animateStagger } from '../lib/motion';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
@@ -141,7 +141,49 @@ export default function DashboardPage() {
   const [selectedCheckinId, setSelectedCheckinId]   = useState<string | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [mobileListOpen, setMobileListOpen]         = useState(false);
-  const [isActivityFeedOpen, setIsActivityFeedOpen] = useState(true);
+  // Activity panel open/closed state with new localStorage key (default open)
+  const [isActivityFeedOpen, setIsActivityFeedOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const saved = localStorage.getItem('fp.dashboard.activityPanel.v2');
+      if (saved !== null) {
+        return JSON.parse(saved);
+      }
+    } catch {
+      // Safe fallback
+    }
+    return true;
+  });
+
+  // Toggle Activity Panel handler (with localStorage + map resize invalidation)
+  const handleToggleActivityFeed = useCallback(() => {
+    setIsActivityFeedOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('fp.dashboard.activityPanel.v2', JSON.stringify(next));
+      } catch {
+        // Safe fallback
+      }
+      return next;
+    });
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 220);
+  }, []);
+
+  const handleCloseActivityFeed = useCallback(() => {
+    setIsActivityFeedOpen(false);
+    try {
+      localStorage.setItem('fp.dashboard.activityPanel.v2', JSON.stringify(false));
+    } catch {
+      // Safe fallback
+    }
+    window.dispatchEvent(new Event('resize'));
+    setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 220);
+  }, []);
 
   // View tab: Danh sách hoặc Theo điểm
   const [sidebarTab, setSidebarTab]                 = useState<'LIST' | 'LOCATION'>('LIST');
@@ -164,10 +206,10 @@ export default function DashboardPage() {
 
   // Listen for navbar toggle
   useEffect(() => {
-    const handleToggle = () => setIsActivityFeedOpen(prev => !prev);
+    const handleToggle = () => handleToggleActivityFeed();
     window.addEventListener('toggle-activity-feed', handleToggle);
     return () => window.removeEventListener('toggle-activity-feed', handleToggle);
-  }, []);
+  }, [handleToggleActivityFeed]);
 
   // Listen for employee selection from notification center
   useEffect(() => {
@@ -186,10 +228,6 @@ export default function DashboardPage() {
 
   const handleSelectEmployee = useCallback((id: string) => {
     setSelectedEmployeeId(id);
-  }, []);
-
-  const handleCloseActivityFeed = useCallback(() => {
-    setIsActivityFeedOpen(false);
   }, []);
 
   const handleSelectCheckin = useCallback((id: string) => {
@@ -517,7 +555,35 @@ export default function DashboardPage() {
                 loading={isInitialLoading}
               />
             </div>
-            <div className="flex items-center justify-end shrink-0 self-center">
+            <div className="flex items-center justify-end shrink-0 self-center gap-2">
+              {/* Nút bật/tắt Panel Hoạt động */}
+              <button
+                type="button"
+                onClick={handleToggleActivityFeed}
+                aria-pressed={isActivityFeedOpen}
+                aria-label={isActivityFeedOpen ? 'Đóng hoạt động' : 'Mở hoạt động'}
+                title={isActivityFeedOpen ? 'Đóng panel hoạt động' : 'Mở panel hoạt động'}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold shrink-0 shadow-sm transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--fp-accent)]/50 ${
+                  isActivityFeedOpen
+                    ? 'bg-[var(--fp-accent)]/15 text-[var(--fp-accent)] border-[var(--fp-accent)]/30 font-bold'
+                    : 'bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-panel)] text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] border-[var(--fp-border)]'
+                }`}
+              >
+                <Activity size={12} className={isActivityFeedOpen ? 'text-[var(--fp-accent)]' : ''} aria-hidden="true" />
+                <span className="whitespace-nowrap">Hoạt động</span>
+                {deduplicatedActivities.length > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums font-bold ${
+                      isActivityFeedOpen
+                        ? 'bg-[var(--fp-accent)]/20 text-[var(--fp-accent)]'
+                        : 'bg-white/10 text-[var(--fp-text-muted)]'
+                    }`}
+                  >
+                    {deduplicatedActivities.length}
+                  </span>
+                )}
+              </button>
+
               <LastUpdateBar
                 lastUpdatedAt={lastUpdatedAt}
                 onRefresh={refetch}
@@ -528,7 +594,13 @@ export default function DashboardPage() {
         </div>
 
         {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
-        <div ref={dashboardGridRef} className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[320px_1fr_320px] gap-3">
+        {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
+        <div
+          ref={dashboardGridRef}
+          className={`flex-1 min-h-0 grid grid-cols-1 gap-3 transition-all duration-200 ${
+            isActivityFeedOpen ? 'lg:grid-cols-[320px_1fr_320px]' : 'lg:grid-cols-[320px_1fr]'
+          }`}
+        >
           {/* Main Map (Center on Desktop, Top on Mobile) */}
           <div className="order-1 lg:order-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[380px] sm:h-[460px] lg:h-full min-h-[300px] lg:min-h-0 shrink-0">
             <MapComponent
@@ -656,35 +728,25 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Activity Feed & Analytics Bento (Right Column on Desktop, Bottom on Mobile) */}
-          <div className="order-3 lg:order-3 flex flex-col gap-3 h-auto lg:h-full min-h-0">
-            {/* Activity Feed (Right Top) */}
-            <div className="dashboard-panel flex-1 min-h-[140px] rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col">
-              <div className="flex-1 min-h-0 relative feed-container-bento">
-                <ActivityFeed
-                  isOpen={isActivityFeedOpen}
-                  onClose={handleCloseActivityFeed}
-                  activities={deduplicatedActivities}
-                  onSelectCheckin={handleSelectCheckin}
-                  employees={employees}
-                  geofences={geofences}
-                  onSelectEmployee={handleSelectEmployee}
-                  isLoading={isInitialLoading}
-                />
+          {/* Activity Feed (Right Column on Desktop, Bottom on Mobile): occupies full height when open */}
+          {isActivityFeedOpen && (
+            <div className="order-3 lg:order-3 flex flex-col h-[420px] lg:h-full min-h-0 transition-all duration-200 ease-out animate-fp-fade-up">
+              <div className="dashboard-panel flex-1 h-full min-h-0 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col">
+                <div className="flex-1 min-h-0 relative feed-container-bento">
+                  <ActivityFeed
+                    isOpen={isActivityFeedOpen}
+                    onClose={handleCloseActivityFeed}
+                    activities={deduplicatedActivities}
+                    onSelectCheckin={handleSelectCheckin}
+                    employees={employees}
+                    geofences={geofences}
+                    onSelectEmployee={handleSelectEmployee}
+                    isLoading={isInitialLoading}
+                  />
+                </div>
               </div>
             </div>
-
-            {/* Analytics Section (Lucian 095 Bar Chart, 099 Activity Rings, 163 Bullet Gauge) */}
-            <div className="dashboard-panel shrink-0 h-[240px] rounded-2xl overflow-hidden shadow-[var(--fp-shadow-md)] relative">
-              <DashboardAnalyticsSection
-                checkins={checkins}
-                employees={employees}
-                countCheckedIn={countCheckedIn}
-                countLive={countLive}
-                isLoading={isInitialLoading}
-              />
-            </div>
-          </div>
+          )}
         </div>
 
 
