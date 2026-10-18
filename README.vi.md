@@ -44,10 +44,16 @@ FieldPulse là một giải pháp Monorepo toàn diện dùng để theo dõi v�
 └── docker-compose.yml # Đóng gói toàn hệ thống
 ```
 
+## 📚 Tài Liệu Kỹ Thuật Chi Tiết
+- [Tổng quan Kiến trúc Hệ thống (System Overview)](SYSTEM_OVERVIEW.md)
+- [Đặc tả Giao diện Lập trình (API Reference)](docs/API_REFERENCE.md)
+
+---
+
 ## 🚀 Hướng Dẫn Cài Đặt Nhanh
 
 ### 1. Yêu Cầu Cấu Hình
-- Node.js (v18+)
+- Node.js (v22.x khuyến nghị theo `engines` cấu hình)
 - Docker & Docker Compose
 - Expo Go (Dùng để chạy thử Mobile App)
 

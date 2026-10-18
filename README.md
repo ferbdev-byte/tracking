@@ -44,10 +44,16 @@ FieldPulse is a complete, high-performance Monorepo solution for real-time GPS t
 └── docker-compose.yml # Full-stack containerization
 ```
 
+## 📚 Technical Documentation
+- [System Architecture Overview](SYSTEM_OVERVIEW.md)
+- [API Reference Specification](docs/API_REFERENCE.md)
+
+---
+
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-- Node.js (v18+)
+- Node.js (v22.x recommended based on `engines` field)
 - Docker & Docker Compose
 - Expo Go (for running Mobile App)
 
