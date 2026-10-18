@@ -22,9 +22,10 @@ export default function CommandCenterGlobeCanvas({
   return (
     <div className={`relative w-full h-full ${className}`}>
       <SceneCanvas
-        camera={{ position: [0, 0, 6.2], fov: 45, near: 0.1, far: 100 }}
+        camera={{ position: [0, 0, 6.2], fov: 40, near: 0.1, far: 100 }}
         className="w-full h-full"
         enableFallbackGradient
+
       >
         <CommandCenterGlobe
           isPasswordFocused={isPasswordFocused}

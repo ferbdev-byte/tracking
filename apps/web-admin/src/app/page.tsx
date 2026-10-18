@@ -497,7 +497,7 @@ export default function DashboardPage() {
         />
 
         {/* KPIs (Top Center & Right) */}
-        <div className="dashboard-panel order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 rounded-2xl bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-sm)] border border-[var(--fp-border)] overflow-hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2">
+        <div className="dashboard-panel order-2 lg:order-none lg:col-start-2 lg:col-span-2 lg:row-start-1 lg:row-span-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
            <div className="flex-1 min-w-0">
              <KpiStrip
                countCheckedIn={countCheckedIn}
@@ -509,14 +509,17 @@ export default function DashboardPage() {
                loading={isInitialLoading}
              />
            </div>
-           <div className="flex items-center justify-end px-1 shrink-0">
-             <LastUpdateBar
-               lastUpdatedAt={lastUpdatedAt}
-               onRefresh={refetch}
-               loading={loading}
-             />
+           <div className="flex items-center justify-end shrink-0 self-center">
+             <div className="px-3 py-2 rounded-xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] shadow-sm">
+               <LastUpdateBar
+                 lastUpdatedAt={lastUpdatedAt}
+                 onRefresh={refetch}
+                 loading={loading}
+               />
+             </div>
            </div>
         </div>
+
         
         {/* Employee List / Location Groups (Left Sidebar) */}
         <div className="dashboard-panel order-4 lg:order-none lg:col-start-1 lg:col-span-1 lg:row-start-2 lg:row-span-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[480px] lg:h-auto">

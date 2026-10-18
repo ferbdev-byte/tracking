@@ -170,9 +170,12 @@ export const ActivityFeed = memo(function ActivityFeed({
         ) : (
           <EmptyState3D
             icon={<Activity size={24} />}
-            message="Hôm nay chưa có hoạt động check-in hoặc vào ca nào."
+            title="Chưa có hoạt động"
+            description="Hôm nay chưa có hoạt động check-in hoặc vào ca nào."
+            className="h-full flex-1"
           />
         )}
+
       </div>
     </div>
   );

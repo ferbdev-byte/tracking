@@ -263,12 +263,11 @@ export function LucianSideRail() {
         </button>
       </div>
 
-      {/* 3D Quality Switch (Chỉ hiển thị khi mở rộng sidebar) */}
-      {isWide && (
-        <div className="px-3 pb-2">
-          <GfxQualitySwitch compact />
-        </div>
-      )}
+      {/* 3D Quality Switch Popover Button */}
+      <div className="px-3 pb-2">
+        <GfxQualitySwitch compact isWide={isWide} />
+      </div>
+
 
       {/* Footer Profile & Logout */}
       <div className="u040-footer">
