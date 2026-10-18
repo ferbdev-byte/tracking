@@ -58,7 +58,7 @@ export const ActivityFeed = memo(function ActivityFeed({
       </div>
 
       {/* Feed items */}
-      <div className="flex-1 overflow-y-auto">
+      <div className={`flex-1 ${!isLoading && activities.length === 0 ? 'overflow-hidden flex flex-col justify-center' : 'overflow-y-auto'}`}>
         {isLoading ? (
           <div className="divide-y divide-white/5">
             {[1, 2, 3, 4, 5].map((i) => (

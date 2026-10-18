@@ -40,6 +40,41 @@ export const EmployeeList = memo(function EmployeeList({
     return <LucianEmployeeListSkeleton count={6} />;
   }
 
+  // Empty state handling: Centered, overflow hidden, no redundant headers or scrollbars
+  if (filteredMarkers.length === 0) {
+    const emptyNode = (
+      <div className="flex-1 h-full min-h-0 overflow-hidden flex flex-col items-center justify-center">
+        {hasActiveFilters && filterSuggestions.length > 0 ? (
+          <LucianEmptySearchState
+            title="Không tìm thấy nhân viên"
+            description="Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn."
+            suggestions={filterSuggestions}
+            onResetAll={onResetFilters}
+          />
+        ) : (
+          <EmptyState
+            message={
+              hasActiveFilters
+                ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
+                : employees.length === 0
+                ? 'Chưa có nhân viên nào vào ca hôm nay'
+                : 'Không có nhân viên trong danh sách'
+            }
+          />
+        )}
+      </div>
+    );
+
+    if (onRefresh) {
+      return (
+        <LucianPullToRefresh onRefresh={onRefresh} className="h-full flex flex-col">
+          {emptyNode}
+        </LucianPullToRefresh>
+      );
+    }
+    return emptyNode;
+  }
+
   const listContent = (
     <div className="flex-1 overflow-y-auto min-h-0">
       {/* Attention section */}
@@ -90,28 +125,6 @@ export const EmployeeList = memo(function EmployeeList({
             index={attentionMarkers.length + idx}
           />
         ))}
-
-        {/* 092 Empty State with dynamic filter loosening */}
-        {filteredMarkers.length === 0 && (
-          hasActiveFilters && filterSuggestions.length > 0 ? (
-            <LucianEmptySearchState
-              title="Không tìm thấy nhân viên"
-              description="Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn."
-              suggestions={filterSuggestions}
-              onResetAll={onResetFilters}
-            />
-          ) : (
-            <EmptyState
-              message={
-                hasActiveFilters
-                  ? 'Không tìm thấy nhân viên phù hợp với bộ lọc'
-                  : employees.length === 0
-                  ? 'Chưa có nhân viên nào vào ca hôm nay'
-                  : 'Không có nhân viên trong danh sách'
-              }
-            />
-          )
-        )}
       </div>
     </div>
   );

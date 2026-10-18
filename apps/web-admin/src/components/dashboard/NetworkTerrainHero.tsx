@@ -14,8 +14,8 @@ interface NetworkTerrainHeroProps {
   countOffline: number;
 }
 
-// Procedural circular texture for crisp, bright planet horizon points
-function createCrispCircleTexture() {
+// Procedural circular texture for crisp, bright, round dots (never blurry or squished)
+function createCrispRoundDotTexture() {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 64;
@@ -25,20 +25,22 @@ function createCrispCircleTexture() {
 
   const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
   grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.95)');
-  grad.addColorStop(0.85, 'rgba(255, 255, 255, 0.4)');
+  grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.95)');
+  grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.5)');
   grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
 
   const texture = new THREE.CanvasTexture(canvas);
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }
 
-// Curved planet horizon sphere emerging from the bottom
-function PlanetHorizonPoints({
+// 3D Planet Horizon Scene emerging from the bottom with atmosphere glow and connection arcs
+function PlanetHorizonScene({
   countLive,
   countStale,
   countOffline,
@@ -49,132 +51,212 @@ function PlanetHorizonPoints({
 }) {
   const { tier } = useGfxQuality();
   const horizonGroupRef = useRef<THREE.Group>(null);
-  const beaconNodesRef = useRef<THREE.Points>(null);
+  const pulseBeaconsRef = useRef<THREE.Points>(null);
+  const arcsGroupRef = useRef<THREE.Group>(null);
 
   const isLowTier = tier === 'low';
-  const circleTex = useMemo(() => createCrispCircleTexture(), []);
+  const circleTex = useMemo(() => createCrispRoundDotTexture(), []);
 
-  // Half-sphere planet horizon points
-  const { horizonPositions, horizonColors } = useMemo(() => {
-    const count = isLowTier ? 350 : 750;
-    const pos = new Float32Array(count * 3);
-    const cols = new Float32Array(count * 3);
-    const radius = 3.6;
+  // Center & Radius for the massive planet sphere emerging from bottom
+  const sphereRadius = 4.8;
+  const sphereCenterY = -4.25;
 
-    // Distribute points across the top dome of a large sphere situated below
-    for (let i = 0; i < count; i++) {
-      // theta: 0 to 2*PI, phi: 0 to PI/3.5 (upper dome)
-      const theta = Math.random() * Math.PI * 2;
-      const phi = (Math.random() * Math.PI) / 3.4;
+  // 1. Grid of planet surface dots
+  const { surfacePositions, surfaceColors } = useMemo(() => {
+    const pointCount = isLowTier ? 320 : 650;
+    const pos = new Float32Array(pointCount * 3);
+    const cols = new Float32Array(pointCount * 3);
 
-      const x = radius * Math.sin(phi) * Math.cos(theta);
-      const y = radius * Math.cos(phi);
-      const z = radius * Math.sin(phi) * Math.sin(theta);
+    for (let i = 0; i < pointCount; i++) {
+      // phi: 0 to PI/4 (crest of top dome)
+      const phi = (Math.random() * Math.PI) / 4.2;
+      const theta = (Math.random() - 0.5) * 2.8;
+
+      const x = sphereRadius * Math.sin(phi) * Math.sin(theta);
+      const y = sphereRadius * Math.cos(phi) + sphereCenterY;
+      const z = sphereRadius * Math.sin(phi) * Math.cos(theta) - 1.2;
 
       pos[i * 3] = x;
-      pos[i * 3 + 1] = y - 2.8; // Situated so the crest rises from the bottom
+      pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
 
-      // Bright cyan / tech teal with height-based intensity
-      const brightness = 0.5 + (y / radius) * 0.55;
-      cols[i * 3] = 0.22 * brightness;
-      cols[i * 3 + 1] = 0.74 * brightness;
-      cols[i * 3 + 2] = 0.97 * brightness;
+      // Color: cyan-blue fading into deep dark
+      const heightFactor = Math.max(0, (y - sphereCenterY) / sphereRadius);
+      cols[i * 3] = 0.15 * heightFactor;
+      cols[i * 3 + 1] = 0.65 * heightFactor;
+      cols[i * 3 + 2] = 0.95 * heightFactor;
     }
-    return { horizonPositions: pos, horizonColors: cols };
+    return { surfacePositions: pos, surfaceColors: cols };
   }, [isLowTier]);
 
-  // Beacon nodes reflecting real live/stale/offline counts
-  const { beaconPositions, beaconColors } = useMemo(() => {
-    const totalBeacons = Math.min(24, Math.max(3, countLive + countStale + countOffline));
-    const pos = new Float32Array(totalBeacons * 3);
-    const cols = new Float32Array(totalBeacons * 3);
-    const radius = 3.65;
+  // 2. Atmosphere glow rim points (curved thin glowing line across the crest)
+  const { atmospherePositions, atmosphereColors } = useMemo(() => {
+    const count = isLowTier ? 80 : 160;
+    const pos = new Float32Array(count * 3);
+    const cols = new Float32Array(count * 3);
 
-    let assigned = 0;
-    // Live beacons (Emerald Green)
-    const liveToRender = Math.min(countLive, Math.floor(totalBeacons * 0.6));
-    for (let i = 0; i < liveToRender && assigned < totalBeacons; i++) {
-      const theta = (Math.random() - 0.5) * 1.8;
-      const phi = (Math.random() * Math.PI) / 4.0;
-      pos[assigned * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      pos[assigned * 3 + 1] = radius * Math.cos(phi) - 2.8;
-      pos[assigned * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+    for (let i = 0; i < count; i++) {
+      const theta = ((i / count) - 0.5) * 2.6; // Arc spanning the view
+      const phi = Math.PI / 4.4;
+      const r = sphereRadius + 0.05;
 
-      cols[assigned * 3] = 0.13;
-      cols[assigned * 3 + 1] = 0.85;
-      cols[assigned * 3 + 2] = 0.4;
-      assigned++;
+      const x = r * Math.sin(phi) * Math.sin(theta);
+      const y = r * Math.cos(phi) + sphereCenterY;
+      const z = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+
+      pos[i * 3] = x;
+      pos[i * 3 + 1] = y;
+      pos[i * 3 + 2] = z;
+
+      // Dual tone glow: cyan to orange on the right
+      const t = i / count;
+      if (t < 0.6) {
+        cols[i * 3] = 0.22;
+        cols[i * 3 + 1] = 0.74;
+        cols[i * 3 + 2] = 0.98;
+      } else {
+        cols[i * 3] = 0.98;
+        cols[i * 3 + 1] = 0.45;
+        cols[i * 3 + 2] = 0.15;
+      }
+    }
+    return { atmospherePositions: pos, atmosphereColors: cols };
+  }, [isLowTier]);
+
+  // 3. Pulsing employee beacons (orange & live green) reflecting real KPI numbers
+  const { beaconPositions, beaconColors, beaconCount } = useMemo(() => {
+    const total = Math.min(24, Math.max(4, countLive + countStale + countOffline));
+    const pos = new Float32Array(total * 3);
+    const cols = new Float32Array(total * 3);
+
+    let idx = 0;
+    const liveToPlace = Math.min(countLive, Math.floor(total * 0.6));
+    for (let i = 0; i < liveToPlace && idx < total; i++) {
+      const theta = (Math.random() - 0.5) * 2.0;
+      const phi = (Math.random() * Math.PI) / 4.6;
+      const r = sphereRadius + 0.08;
+
+      pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
+      pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+
+      // Orange FieldPulse beacon for active field staff
+      cols[idx * 3] = 0.98;
+      cols[idx * 3 + 1] = 0.42;
+      cols[idx * 3 + 2] = 0.12;
+      idx++;
     }
 
-    // Stale beacons (Amber Gold)
-    const staleToRender = Math.min(countStale, Math.floor(totalBeacons * 0.3));
-    for (let i = 0; i < staleToRender && assigned < totalBeacons; i++) {
-      const theta = (Math.random() - 0.5) * 1.8;
-      const phi = (Math.random() * Math.PI) / 4.0;
-      pos[assigned * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      pos[assigned * 3 + 1] = radius * Math.cos(phi) - 2.8;
-      pos[assigned * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+    const staleToPlace = Math.min(countStale, Math.floor(total * 0.3));
+    for (let i = 0; i < staleToPlace && idx < total; i++) {
+      const theta = (Math.random() - 0.5) * 2.0;
+      const phi = (Math.random() * Math.PI) / 4.6;
+      const r = sphereRadius + 0.08;
 
-      cols[assigned * 3] = 0.98;
-      cols[assigned * 3 + 1] = 0.72;
-      cols[assigned * 3 + 2] = 0.15;
-      assigned++;
+      pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
+      pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+
+      // Amber
+      cols[idx * 3] = 0.98;
+      cols[idx * 3 + 1] = 0.72;
+      cols[idx * 3 + 2] = 0.15;
+      idx++;
     }
 
-    // Offline / Other beacons (Rose / Coral)
-    while (assigned < totalBeacons) {
-      const theta = (Math.random() - 0.5) * 1.8;
-      const phi = (Math.random() * Math.PI) / 4.0;
-      pos[assigned * 3] = radius * Math.sin(phi) * Math.cos(theta);
-      pos[assigned * 3 + 1] = radius * Math.cos(phi) - 2.8;
-      pos[assigned * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+    while (idx < total) {
+      const theta = (Math.random() - 0.5) * 2.0;
+      const phi = (Math.random() * Math.PI) / 4.6;
+      const r = sphereRadius + 0.08;
 
-      cols[assigned * 3] = 0.95;
-      cols[assigned * 3 + 1] = 0.28;
-      cols[assigned * 3 + 2] = 0.35;
-      assigned++;
+      pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
+      pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+
+      // Rose / Cyan
+      cols[idx * 3] = 0.25;
+      cols[idx * 3 + 1] = 0.85;
+      cols[idx * 3 + 2] = 0.95;
+      idx++;
     }
 
-    return { beaconPositions: pos, beaconColors: cols };
+    return { beaconPositions: pos, beaconColors: cols, beaconCount: total };
   }, [countLive, countStale, countOffline]);
+
+  // 4. Connection Arcs between beacons
+  const arcLines = useMemo(() => {
+    if (isLowTier || beaconCount < 2) return [];
+    const lines: THREE.Line[] = [];
+    const count = Math.min(4, Math.floor(beaconCount / 2));
+
+    for (let i = 0; i < count; i++) {
+      const i1 = i * 2;
+      const i2 = i * 2 + 1;
+      const p1 = new THREE.Vector3(
+        beaconPositions[i1 * 3],
+        beaconPositions[i1 * 3 + 1],
+        beaconPositions[i1 * 3 + 2]
+      );
+      const p2 = new THREE.Vector3(
+        beaconPositions[i2 * 3],
+        beaconPositions[i2 * 3 + 1],
+        beaconPositions[i2 * 3 + 2]
+      );
+
+      const mid = p1.clone().add(p2).multiplyScalar(0.5);
+      mid.y += 0.25; // Arc rises above surface
+      mid.z += 0.15;
+
+      const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
+      const points = curve.getPoints(24);
+      const geom = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({
+        color: i % 2 === 0 ? '#fa5d19' : '#38bdf8',
+        transparent: true,
+        opacity: 0.55,
+      });
+
+      lines.push(new THREE.Line(geom, mat));
+    }
+    return lines;
+  }, [beaconPositions, beaconCount, isLowTier]);
 
   useFrame((state, delta) => {
     const t = state.clock.getElapsedTime();
 
     if (horizonGroupRef.current) {
-      horizonGroupRef.current.rotation.y += delta * 0.08;
+      horizonGroupRef.current.rotation.y = Math.sin(t * 0.15) * 0.08;
     }
 
-    if (beaconNodesRef.current) {
-      const mat = beaconNodesRef.current.material as THREE.PointsMaterial;
+    if (pulseBeaconsRef.current) {
+      const mat = pulseBeaconsRef.current.material as THREE.PointsMaterial;
       if (mat) {
-        mat.size = (Math.sin(t * 3.5) * 0.03 + 0.16) * (isLowTier ? 0.85 : 1.0);
+        mat.size = (Math.sin(t * 3.5) * 0.035 + 0.14) * (isLowTier ? 0.85 : 1.0);
       }
     }
   });
 
   return (
     <group ref={horizonGroupRef}>
-      <ambientLight intensity={0.8} />
-      <directionalLight position={[0, 4, 3]} intensity={1.5} color="#ffffff" />
-      <pointLight position={[0, 1, 2]} intensity={1.2} color="#fa5d19" />
+      <ambientLight intensity={0.9} />
+      <directionalLight position={[0, 3, 2]} intensity={1.8} color="#ffffff" />
+      <pointLight position={[0, 0.5, 1.5]} intensity={1.4} color="#fa5d19" />
 
-      {/* Planet Horizon Point Cloud */}
+      {/* 1. Planet Horizon Point Surface */}
       {circleTex && (
         <points>
           <bufferGeometry>
             <bufferAttribute
               attach="attributes-position"
-              args={[horizonPositions, 3]}
+              args={[surfacePositions, 3]}
             />
             <bufferAttribute
               attach="attributes-color"
-              args={[horizonColors, 3]}
+              args={[surfaceColors, 3]}
             />
           </bufferGeometry>
           <pointsMaterial
-            size={isLowTier ? 0.07 : 0.085}
+            size={0.075}
             map={circleTex}
             vertexColors
             transparent
@@ -185,9 +267,35 @@ function PlanetHorizonPoints({
         </points>
       )}
 
-      {/* Pulsing Beacon Nodes */}
+      {/* 2. Atmosphere Glow Rim */}
       {circleTex && (
-        <points ref={beaconNodesRef}>
+        <points>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[atmospherePositions, 3]}
+            />
+            <bufferAttribute
+              attach="attributes-color"
+              args={[atmosphereColors, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial
+            size={0.09}
+            map={circleTex}
+            vertexColors
+            transparent
+            opacity={0.95}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </points>
+      )}
+
+      {/* 3. Pulsing Beacon Nodes (Orange & Green Staff) */}
+      {circleTex && (
+        <points ref={pulseBeaconsRef}>
           <bufferGeometry>
             <bufferAttribute
               attach="attributes-position"
@@ -199,7 +307,7 @@ function PlanetHorizonPoints({
             />
           </bufferGeometry>
           <pointsMaterial
-            size={0.16}
+            size={0.14}
             map={circleTex}
             vertexColors
             transparent
@@ -209,6 +317,13 @@ function PlanetHorizonPoints({
           />
         </points>
       )}
+
+      {/* 4. Connection Arcs */}
+      <group ref={arcsGroupRef}>
+        {arcLines.map((lineObj, idx) => (
+          <primitive key={idx} object={lineObj} />
+        ))}
+      </group>
     </group>
   );
 }
@@ -219,16 +334,22 @@ export default function NetworkTerrainHero({
   countStale,
   countOffline,
 }: NetworkTerrainHeroProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  // Option chosen: Top title bar 32px + 3D slim banner 88px = Total 120px when expanded, 32px when collapsed
+  const [collapsed, setCollapsed] = useState(true);
+  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
+    setIsClient(true);
     try {
       const saved = localStorage.getItem('fp_hero_collapsed');
       if (saved !== null) {
         setCollapsed(saved === 'true');
+      } else {
+        // Default rule: height < 900px starts collapsed, >= 900px starts expanded
+        setCollapsed(window.innerHeight < 900);
       }
     } catch {
-      // Ignore localStorage error
+      setCollapsed(window.innerHeight < 900);
     }
   }, []);
 
@@ -240,57 +361,63 @@ export default function NetworkTerrainHero({
     } catch {
       // Ignore localStorage error
     }
+    // Invalidate Leaflet map size on banner transition
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 250);
+    }
   };
 
   return (
-    <div className="relative w-full border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] shrink-0 transition-all duration-300">
-      {collapsed ? (
-        /* Collapsed compact bar (~40px) */
-        <div className="h-10 px-4 flex items-center justify-between bg-[var(--fp-bg-panel)]/80 backdrop-blur-sm">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-            <span className="text-[11px] font-mono font-bold tracking-wider uppercase text-[var(--fp-text-primary)]">
-              Không gian Mạng lưới GPS Thời gian thực
-            </span>
-            <span className="text-[10px] font-mono text-[var(--fp-text-muted)] hidden sm:inline">
-              · {countLive} trực tuyến / {countCheckedIn} vào ca
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono text-[var(--fp-text-muted)] hover:text-white hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer"
-            title="Mở rộng banner 3D"
-          >
-            <span>Mở 3D</span>
-            <ChevronDown size={13} />
-          </button>
+    <div className="relative w-full border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] shrink-0 select-none transition-all duration-200">
+      {/* Top Title Bar (Always visible, ~32px high) */}
+      <div className="h-8 px-4 sm:px-6 flex items-center justify-between bg-[var(--fp-bg-panel)]/70 backdrop-blur-sm border-b border-[var(--fp-border)]/40 text-[11px] font-mono">
+        <div className="flex items-center gap-2 truncate">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+          <span className="font-bold tracking-wider uppercase text-[var(--fp-text-primary)] truncate">
+            Không gian Mạng lưới GPS Thời gian thực
+          </span>
+          <span className="text-[10px] text-[var(--fp-text-muted)] hidden sm:inline truncate">
+            · {countLive} trực tuyến / {countCheckedIn} vào ca
+          </span>
         </div>
-      ) : (
-        /* Full Banner: Fixed height ~115px with 3 distinct zones */
-        <div className="relative h-[115px] w-full px-4 sm:px-6 flex items-center justify-between overflow-hidden bg-gradient-to-r from-zinc-950 via-[var(--fp-bg-base)] to-zinc-950">
+
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          className="flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-[var(--fp-text-muted)] hover:text-white hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer shrink-0 ml-2"
+          title={collapsed ? 'Mở rộng dải 3D (88px)' : 'Thu gọn dải 3D'}
+          aria-expanded={!collapsed}
+        >
+          <span>{collapsed ? 'Mở 3D' : 'Thu gọn'}</span>
+          {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+        </button>
+      </div>
+
+      {/* Slim 3D Banner Band: Fixed height 88px, only renders WebGL when expanded */}
+      {!collapsed && isClient && (
+        <div className="relative h-[88px] w-full px-4 sm:px-6 flex items-center justify-between overflow-hidden bg-gradient-to-r from-zinc-950 via-[var(--fp-bg-base)] to-zinc-950">
           {/* ZONE 1 (LEFT): Title and subtext */}
-          <div className="z-10 flex flex-col justify-center max-w-[280px] sm:max-w-xs shrink-0 select-none">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-              <h3 className="text-xs sm:text-[13px] font-mono font-bold tracking-wider uppercase text-[var(--fp-text-primary)] leading-tight">
-                Không gian Mạng lưới GPS Thời gian thực
+          <div className="z-10 flex flex-col justify-center shrink-0 select-none max-w-[240px] sm:max-w-[280px]">
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+              <h3 className="text-xs sm:text-[13px] font-mono font-bold tracking-wider uppercase text-[var(--fp-text-primary)] leading-tight truncate">
+                Mạng lưới GPS
               </h3>
             </div>
-            <p className="text-[10px] sm:text-[11px] font-mono text-[var(--fp-text-muted)] leading-relaxed">
+            <p className="text-[10px] sm:text-[11px] font-mono text-[var(--fp-text-muted)] leading-relaxed truncate">
               {countLive} trực tuyến · {countCheckedIn} vào ca · Vệ tinh hoạt động
             </p>
           </div>
 
-          {/* ZONE 2 (CENTER): 3D Planet Horizon Crest Canvas (positioned in center) */}
-          <div className="absolute inset-y-0 left-1/4 right-1/4 pointer-events-none flex items-center justify-center overflow-hidden">
+          {/* ZONE 2 (CENTER): 3D Planet Horizon Crest Canvas (strictly contained in center) */}
+          <div className="flex-1 h-[88px] relative overflow-hidden pointer-events-none mx-2 sm:mx-4">
             <SceneCanvas
-              camera={{ position: [0, 0.4, 3.2], fov: 45 }}
+              camera={{ position: [0, 0, 3.2], fov: 42 }}
               className="w-full h-full"
               enableFallbackGradient={false}
             >
-              <PlanetHorizonPoints
+              <PlanetHorizonScene
                 countLive={countLive}
                 countStale={countStale}
                 countOffline={countOffline}
@@ -298,10 +425,10 @@ export default function NetworkTerrainHero({
             </SceneCanvas>
           </div>
 
-          {/* ZONE 3 (RIGHT): 3 KPI chips in 1 row + Collapse button */}
-          <div className="z-10 flex items-center gap-2.5 shrink-0 select-none">
+          {/* ZONE 3 (RIGHT): 3 KPI chips in 1 row, situated strictly OUTSIDE canvas */}
+          <div className="z-10 flex items-center gap-2 shrink-0 select-none">
             {/* Live Chip */}
-            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/85 border border-emerald-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
+            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-emerald-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-[10px] font-mono text-zinc-300">
                 Live: <strong className="text-emerald-400 font-bold">{countLive}</strong>
@@ -309,7 +436,7 @@ export default function NetworkTerrainHero({
             </div>
 
             {/* Stale Chip */}
-            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/85 border border-amber-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
+            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-amber-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
               <span className="w-2 h-2 rounded-full bg-amber-500" />
               <span className="text-[10px] font-mono text-zinc-300">
                 Trễ: <strong className="text-amber-400 font-bold">{countStale}</strong>
@@ -317,26 +444,16 @@ export default function NetworkTerrainHero({
             </div>
 
             {/* Offline Chip */}
-            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/85 border border-rose-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
+            <div className="px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-rose-500/30 backdrop-blur-md flex items-center gap-1.5 shadow-sm">
               <span className="w-2 h-2 rounded-full bg-rose-500" />
               <span className="text-[10px] font-mono text-zinc-300">
                 Ngoại tuyến: <strong className="text-rose-400 font-bold">{countOffline}</strong>
               </span>
             </div>
-
-            {/* Collapse Button */}
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              className="ml-1 p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-white hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer"
-              title="Thu gọn banner 3D"
-              aria-label="Thu gọn banner 3D"
-            >
-              <ChevronUp size={15} />
-            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
+

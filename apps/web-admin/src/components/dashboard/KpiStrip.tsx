@@ -38,7 +38,7 @@ export const KpiStrip = memo(function KpiStrip({
   return (
     <div
       ref={containerRef}
-      className="grid grid-cols-2 md:grid-cols-4 gap-2.5 w-full select-none"
+      className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 w-full select-none"
     >
       {/* 1. Vào ca */}
       <div className="kpi-card-wrapper rounded-xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm transition-all hover:border-[var(--fp-border-strong)]">
@@ -113,8 +113,10 @@ export const KpiStrip = memo(function KpiStrip({
 
       {/* 3. Trễ tín hiệu */}
       <div
-        className={`kpi-card-wrapper rounded-xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm transition-all hover:border-[var(--fp-border-strong)] ${
-          countStale > 0 ? 'ring-1 ring-amber-500/30' : ''
+        className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
+          countStale > 0
+            ? 'border-amber-500/40 shadow-[inset_0_0_12px_rgba(245,158,11,0.12)]'
+            : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
         }`}
       >
         <TiltCard
@@ -155,10 +157,12 @@ export const KpiStrip = memo(function KpiStrip({
         </TiltCard>
       </div>
 
-      {/* 4. Ngoại tuyến (Cảnh báo gọn gàng bên trong ô) */}
+      {/* 4. Ngoại tuyến (Cùng bo góc, padding, nền khung, chỉ viền đỏ mảnh + glow trong) */}
       <div
-        className={`kpi-card-wrapper rounded-xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm transition-all hover:border-[var(--fp-border-strong)] ${
-          countOffline > 0 ? 'ring-1 ring-rose-500/30' : ''
+        className={`kpi-card-wrapper rounded-xl overflow-hidden border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
+          countOffline > 0
+            ? 'border-rose-500/40 shadow-[inset_0_0_14px_rgba(244,63,94,0.14)]'
+            : 'border-[var(--fp-border)] hover:border-[var(--fp-border-strong)]'
         }`}
       >
         <TiltCard

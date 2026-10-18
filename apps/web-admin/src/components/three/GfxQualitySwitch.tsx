@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useGfxQuality } from './hooks/useGfxQuality';
 import { GfxSetting } from '@/lib/gfx';
 import { Sparkles, EyeOff, Zap, Sliders, Check, ChevronUp } from 'lucide-react';
@@ -13,7 +13,10 @@ interface GfxQualitySwitchProps {
 export default function GfxQualitySwitch({ compact = false, isWide = true }: GfxQualitySwitchProps) {
   const { state, setSetting } = useGfxQuality();
   const [isOpen, setIsOpen] = useState(false);
+  const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const options: { id: GfxSetting; label: string; icon: React.ReactNode; desc: string }[] = [
     { id: 'auto', label: 'Tự động', icon: <Sliders size={13} />, desc: 'Tự điều chỉnh theo máy' },
@@ -34,19 +37,63 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
       }
     }
 
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    }
-
     document.addEventListener('pointerdown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('pointerdown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
+
+  // Synchronize focusedIndex with selected setting when opened
+  useEffect(() => {
+    if (isOpen) {
+      const idx = options.findIndex((opt) => opt.id === state.setting);
+      setFocusedIndex(idx >= 0 ? idx : 0);
+    } else {
+      setFocusedIndex(-1);
+    }
+  }, [isOpen, state.setting]);
+
+  // Keyboard navigation
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (!isOpen) {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setIsOpen(true);
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setIsOpen(false);
+        triggerButtonRef.current?.focus();
+        return;
+      }
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setFocusedIndex((prev) => (prev + 1) % options.length);
+        return;
+      }
+
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setFocusedIndex((prev) => (prev - 1 + options.length) % options.length);
+        return;
+      }
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (focusedIndex >= 0 && focusedIndex < options.length) {
+          setSetting(options[focusedIndex].id);
+          setIsOpen(false);
+          triggerButtonRef.current?.focus();
+        }
+      }
+    },
+    [isOpen, focusedIndex, options, setSetting]
+  );
 
   // Non-compact view for SettingsModal
   if (!compact) {
@@ -91,18 +138,20 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
 
   // Compact Popover view for Sidebar footer (both collapsed & expanded states)
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div ref={containerRef} className="relative w-full" onKeyDown={handleKeyDown}>
       {/* Small Button on Sidebar */}
       <button
+        ref={triggerButtonRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        aria-haspopup="true"
+        aria-haspopup="menu"
+        aria-controls="gfx-quality-popover-menu"
         title={`Hiệu ứng 3D: ${currentOption.label} (${currentOption.desc})`}
-        className={`flex items-center rounded-lg border transition-all cursor-pointer ${
+        className={`flex items-center rounded-lg border transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-orange-500 ${
           isWide
-            ? 'w-full px-2.5 py-1.5 justify-between bg-zinc-900/70 border-zinc-800/80 hover:border-zinc-700 text-zinc-300 hover:text-white'
-            : 'w-9 h-9 mx-auto justify-center bg-zinc-900/70 border-zinc-800/80 hover:border-zinc-700 text-orange-400 hover:bg-zinc-800'
+            ? 'w-full px-2.5 py-1.5 justify-between bg-zinc-900/80 border-zinc-800/80 hover:border-zinc-700 text-zinc-300 hover:text-white'
+            : 'w-9 h-9 mx-auto justify-center bg-zinc-900/80 border-zinc-800/80 hover:border-zinc-700 text-orange-400 hover:bg-zinc-800'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
@@ -126,42 +175,60 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
       {/* Floating Popover Menu */}
       {isOpen && (
         <div
+          ref={menuRef}
+          id="gfx-quality-popover-menu"
           role="menu"
           aria-label="Tùy chọn chất lượng 3D"
-          className="absolute bottom-full mb-2 left-0 z-50 w-52 p-1.5 rounded-xl bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 shadow-2xl shadow-black/80 flex flex-col gap-0.5 animate-in fade-in slide-in-from-bottom-2 duration-150"
+          className={`absolute z-50 w-52 p-1.5 rounded-xl bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 shadow-2xl shadow-black/80 flex flex-col gap-0.5 animate-in fade-in duration-150 ${
+            isWide
+              ? 'bottom-full mb-2 left-0 slide-in-from-bottom-2'
+              : 'left-full ml-3 bottom-0 slide-in-from-left-2'
+          }`}
         >
-          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500 border-b border-zinc-800/60 mb-1 flex items-center justify-between">
+          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500 border-b border-zinc-800/60 mb-1 flex items-center justify-between select-none">
             <span>Hiệu ứng 3D</span>
             <span className="text-orange-400 font-bold">{state.tier.toUpperCase()}</span>
           </div>
 
-          {options.map((opt) => {
+          {options.map((opt, idx) => {
             const isActive = state.setting === opt.id;
+            const isFocused = focusedIndex === idx;
+
             return (
               <button
                 key={opt.id}
                 type="button"
                 role="menuitem"
+                aria-selected={isActive}
+                tabIndex={isFocused ? 0 : -1}
+                onMouseEnter={() => setFocusedIndex(idx)}
                 onClick={() => {
                   setSetting(opt.id);
                   setIsOpen(false);
+                  triggerButtonRef.current?.focus();
                 }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer outline-none ${
                   isActive
                     ? 'bg-orange-500/20 text-orange-300 font-bold'
+                    : isFocused
+                    ? 'bg-zinc-800 text-white'
                     : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
                 }`}
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className={isActive ? 'text-orange-400' : 'text-zinc-400'}>
                     {opt.icon}
                   </span>
-                  <div>
-                    <div className="text-[11px] font-semibold leading-tight">{opt.label}</div>
-                    <div className="text-[9px] text-zinc-500 leading-tight">{opt.desc}</div>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-semibold leading-tight truncate">
+                      {opt.label}
+                    </div>
+                    <div className="text-[9px] text-zinc-500 leading-tight truncate">
+                      {opt.desc}
+                    </div>
                   </div>
                 </div>
-                {isActive && <Check size={12} className="text-orange-400 shrink-0" />}
+                {isActive && <Check size={12} className="text-orange-400 shrink-0 ml-1" />}
               </button>
             );
           })}
@@ -170,3 +237,4 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
     </div>
   );
 }
+

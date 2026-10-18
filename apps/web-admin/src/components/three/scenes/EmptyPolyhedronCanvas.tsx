@@ -107,8 +107,8 @@ function FloatingPolyhedronMesh() {
 export default function EmptyPolyhedronCanvas() {
   return (
     <SceneCanvas
-      camera={{ position: [0, 0, 3.8], fov: 45 }}
-      className="w-full h-full"
+      camera={{ position: [0, 0, 4.2], fov: 40 }}
+      className="w-full h-full overflow-visible"
       enableFallbackGradient={false}
     >
       <FloatingPolyhedronMesh />

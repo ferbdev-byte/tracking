@@ -62,15 +62,15 @@ export default function EmptyState3D({
 
   return (
     <div
-      className={`w-full h-full min-h-[220px] py-6 px-4 flex flex-col items-center justify-center text-center select-none ${className}`}
+      className={`w-full h-full min-h-0 py-4 px-4 flex flex-col items-center justify-center text-center select-none overflow-hidden ${className}`}
     >
-      {/* Visual Container (~130px) - completely outside and above text */}
-      <div className="relative w-32 h-32 mb-2 flex items-center justify-center shrink-0 pointer-events-none">
+      {/* Visual Container (~108px) - fixed size, padding top >= 8px, overflow visible to prevent any clipping */}
+      <div className="relative w-[108px] h-[108px] pt-2 flex items-center justify-center shrink-0 pointer-events-none overflow-visible">
         {canRenderWebGL ? (
           <EmptyPolyhedronCanvas />
         ) : (
-          /* High-tech CSS 3D Orbital Wireframe Fallback (0kb three.js bundle) */
-          <div className="relative w-24 h-24 flex items-center justify-center">
+          /* High-tech CSS 3D Orbital Wireframe Fallback */
+          <div className="relative w-20 h-20 flex items-center justify-center">
             {/* Ambient Backlight Glow */}
             <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-[var(--fp-accent-orange,#fa5d19)]/15 via-transparent to-sky-400/10 blur-xl animate-pulse" />
 
@@ -85,7 +85,7 @@ export default function EmptyState3D({
 
             {/* CSS 3D Orbital Ring 2 */}
             <div
-              className="absolute inset-3 rounded-full border border-sky-400/30 animate-spin"
+              className="absolute inset-2.5 rounded-full border border-sky-400/30 animate-spin"
               style={{
                 animationDuration: '9s',
                 animationDirection: 'reverse',
@@ -94,8 +94,8 @@ export default function EmptyState3D({
             />
 
             {/* Center Crystal Core Badge */}
-            <div className="relative z-10 w-12 h-12 rounded-2xl bg-[var(--fp-bg-elevated)]/90 backdrop-blur-md border border-[var(--fp-border)] shadow-md flex items-center justify-center text-[var(--fp-accent-orange,#fa5d19)]">
-              {icon || <Box size={22} className="stroke-[1.75]" />}
+            <div className="relative z-10 w-10 h-10 rounded-xl bg-[var(--fp-bg-elevated)]/90 backdrop-blur-md border border-[var(--fp-border)] shadow-md flex items-center justify-center text-[var(--fp-accent-orange,#fa5d19)]">
+              {icon || <Box size={18} className="stroke-[1.75]" />}
             </div>
 
             {/* Orbiting Tech Sparkles */}
@@ -105,20 +105,23 @@ export default function EmptyState3D({
         )}
       </div>
 
-      {/* Title - clearly situated below canvas */}
-      <h4 className="text-sm font-bold text-[var(--fp-text-primary)] mb-1 font-mono tracking-tight">
-        {finalTitle}
-      </h4>
+      {/* Text Container situated outside canvas, 14px margin-top (within 12-16px) */}
+      <div className="mt-3.5 flex flex-col items-center">
+        {/* Title: App sans font, weight 600, 14-15px */}
+        <h4 className="text-[14px] sm:text-[15px] font-semibold text-[var(--fp-text-primary)] mb-1 leading-snug">
+          {finalTitle}
+        </h4>
 
-      {/* Description */}
-      {finalDescription && (
-        <p className="text-xs text-[var(--fp-text-muted)] max-w-xs leading-relaxed mb-2">
-          {finalDescription}
-        </p>
-      )}
+        {/* Description: App sans font, 12-13px secondary text */}
+        {finalDescription && (
+          <p className="text-[12px] sm:text-[13px] text-[var(--fp-text-muted)] max-w-xs leading-relaxed mb-1">
+            {finalDescription}
+          </p>
+        )}
 
-      {/* Action Button */}
-      {action && <div className="mt-2">{action}</div>}
+        {/* Action Button */}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
     </div>
   );
 }
