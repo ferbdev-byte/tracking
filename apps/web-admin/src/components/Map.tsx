@@ -295,14 +295,11 @@ function MapOverlayControls({
     <div className="absolute inset-0 pointer-events-none z-[1000] flex flex-col justify-between p-4 md:p-5">
       
       {/* ── TOP SECTION ── */}
-      <div className="flex justify-between items-start gap-4 relative w-full">
-        {/* TOP-CENTER: Segmented layer toggle */}
-        <div className="pointer-events-auto absolute left-1/2 -translate-x-1/2 top-0 z-10">
+      <div className="flex justify-between items-start gap-2 relative w-full">
+        {/* TOP-LEFT: Segmented layer toggle */}
+        <div className="pointer-events-auto z-10">
           <LayerSegmentedToggle mode={mode} onModeChange={onModeChange} />
         </div>
-        
-        {/* TOP-LEFT spacer so flex justify-between works */}
-        <div className="pointer-events-none w-10"></div>
 
         {/* TOP-RIGHT: Navigation buttons */}
         <div className="pointer-events-auto flex flex-col items-end gap-2">
