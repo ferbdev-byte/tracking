@@ -767,3 +767,86 @@ body {
     @apply font-sans;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   3D / WebGL & Micro-Interaction Tokens & Keyframes
+   ═══════════════════════════════════════════════════════════ */
+
+@keyframes fpWarp {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.988);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+.animate-fp-warp {
+  animation: fpWarp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fpConicRotate {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-fp-conic {
+  animation: fpConicRotate 3.5s linear infinite;
+}
+
+/* Leaflet Pulse Rings for Live / Stale / Office / Offline markers */
+@keyframes fpPulseLive {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+@keyframes fpPulseStale {
+  0% {
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(234, 179, 8, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0);
+  }
+}
+
+@keyframes fpPulseOffline {
+  0% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+}
+
+.leaflet-marker-pulse-live {
+  animation: fpPulseLive 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+.leaflet-marker-pulse-stale {
+  animation: fpPulseStale 2.5s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}
+
+.leaflet-marker-pulse-offline {
+  animation: fpPulseOffline 3s infinite cubic-bezier(0.4, 0, 0.6, 1);
+}

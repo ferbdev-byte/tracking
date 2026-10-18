@@ -25,6 +25,7 @@ import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
 import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
 import { useGSAP, animateStagger } from '@/lib/motion';
+import { motion } from 'motion/react';
 import '../ui/lucian-040.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -202,19 +203,26 @@ export function LucianSideRail() {
             <Link
               key={item.href}
               href={item.href}
-              className={`u040-nav-item ${isActive ? 'active' : ''}`}
+              className={`u040-nav-item relative ${isActive ? 'active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
               onMouseEnter={(e) => handleMouseEnter(e, item.name)}
               onMouseLeave={handleMouseLeave}
             >
-              <span className="u040-nav-icon">
+              {isActive && (
+                <motion.div
+                  layoutId="sidebar-active-pill"
+                  className="absolute inset-0 rounded-xl bg-[var(--fp-accent)] shadow-[0_2px_12px_var(--fp-accent-glow)] z-0"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                />
+              )}
+              <span className="u040-nav-icon relative z-10">
                 <IconComponent size={20} strokeWidth={isActive ? 2.2 : 1.8} />
               </span>
-              <span className="u040-nav-label">{item.name}</span>
+              <span className="u040-nav-label relative z-10">{item.name}</span>
 
               {showBadge && (
                 <span
-                  className="u040-badge"
+                  className="u040-badge relative z-10"
                   aria-label={`${pendingLeaveCount} đơn nghỉ phép chờ duyệt`}
                 >
                   {pendingLeaveCount > 99 ? '99+' : pendingLeaveCount}
