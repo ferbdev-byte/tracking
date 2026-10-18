@@ -8,6 +8,8 @@ import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
 import FieldHeader from '../components/FieldHeader';
 import FieldEmptyState from '../components/FieldEmptyState';
+import Skeleton from '../components/ui/Skeleton';
+import AnimatedButton from '../components/AnimatedButton';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
@@ -151,9 +153,16 @@ export default function StaffScreen({ navigation }: any) {
       </View>
 
       {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={{ marginTop: 12, color: theme.colors.textSecondary, fontWeight: '600' }}>Đang kết nối máy chủ...</Text>
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          {[1, 2, 3, 4].map((key) => (
+            <View key={key} style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+              <Skeleton width={44} height={44} variant="circle" />
+              <View style={{ flex: 1, gap: 6 }}>
+                <Skeleton width={140} height={16} />
+                <Skeleton width={90} height={12} />
+              </View>
+            </View>
+          ))}
         </View>
       ) : (
         <FlatList
