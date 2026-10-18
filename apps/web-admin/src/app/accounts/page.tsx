@@ -35,6 +35,7 @@ interface Account {
   departmentId?: string | null;
   teamId?: string | null;
   avatarUrl?: string;
+  hideJobInfo?: boolean;
 }
 
 export default function AccountManagement() {
@@ -156,7 +157,7 @@ export default function AccountManagement() {
           username: newUsername,
           password: newPassword,
           fullName: newFullName,
-          employeeCode: newEmployeeCode,
+          employeeCode: newEmployeeCode ? newEmployeeCode.trim().toUpperCase() : '',
           phone: newPhone,
           email: newEmail,
           position: newPosition,
@@ -518,7 +519,7 @@ export default function AccountManagement() {
                             <p className="text-[13px] font-bold text-[var(--fp-text-primary)] group-hover:text-[var(--fp-accent)] transition-colors truncate">{acc.fullName || acc.username}</p>
                             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                               {acc.employeeCode ? (
-                                <LucianInlineCopyPill text={acc.employeeCode} displayLabel={`#${acc.employeeCode}`} tooltip="Sao chép mã nhân viên" />
+                                <LucianInlineCopyPill text={acc.employeeCode.toUpperCase()} displayLabel={`#${acc.employeeCode.toUpperCase()}`} tooltip="Sao chép mã nhân viên" />
                               ) : null}
                               <LucianInlineCopyPill text={acc.username} displayLabel={`@${acc.username}`} tooltip="Sao chép username" />
                             </div>
@@ -529,6 +530,9 @@ export default function AccountManagement() {
                       {/* Department & Team */}
                       <td className="px-5 py-2.5">
                         {(() => {
+                          if (acc.hideJobInfo) {
+                            return null;
+                          }
                           const dept = departments.find(d => d.id === acc.departmentId);
                           const team = teams.find(t => t.id === acc.teamId);
                           const deptName = dept?.name || acc.department;

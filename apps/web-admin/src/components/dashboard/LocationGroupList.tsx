@@ -265,7 +265,7 @@ export const LocationGroupList = memo(function LocationGroupList({
                             </span>
                             {item.emp.employeeCode && (
                               <span className="text-[10px] text-[var(--fp-text-muted)] font-mono shrink-0">
-                                {item.emp.employeeCode}
+                                {item.emp.employeeCode.toUpperCase()}
                               </span>
                             )}
                           </div>

@@ -225,7 +225,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
               {employee.fullName || employee.name || employee.username}
             </h2>
             <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">
-              {employee.employeeCode || 'No ID'} • {employee.roleName || employee.role}
+              {(employee.employeeCode || 'No ID').toUpperCase()} • {employee.roleName || employee.role}
             </p>
           </div>
         </div>
@@ -262,7 +262,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         </div>
 
         {/* Attendance Mode Banner for EXEMPT */}
-        {employee.attendanceMode === 'EXEMPT' && (
+        {employee.attendanceMode === 'EXEMPT' && !employee.hideJobInfo && (
           <div className="space-y-3">
             <div className="p-3 rounded border border-purple-200 bg-purple-50 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
@@ -431,20 +431,26 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
         )}
 
         {/* Department Info */}
-        <div className="emp-detail-section grid grid-cols-2 gap-2">
-          <div className="p-2 rounded bg-slate-50 border border-slate-100">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
-              <Briefcase size={10} /> Phòng ban
-            </span>
-            <p className="text-xs font-bold text-slate-800">{employee.department || '—'}</p>
+        {!employee.hideJobInfo && (employee.department || employee.team) && (
+          <div className="emp-detail-section grid grid-cols-2 gap-2">
+            {employee.department && (
+              <div className="p-2 rounded bg-slate-50 border border-slate-100">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
+                  <Briefcase size={10} /> Phòng ban
+                </span>
+                <p className="text-xs font-bold text-slate-800">{employee.department}</p>
+              </div>
+            )}
+            {employee.team && (
+              <div className="p-2 rounded bg-slate-50 border border-slate-100">
+                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
+                  <Users size={10} /> Nhóm
+                </span>
+                <p className="text-xs font-bold text-slate-800">{employee.team}</p>
+              </div>
+            )}
           </div>
-          <div className="p-2 rounded bg-slate-50 border border-slate-100">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-1">
-              <Users size={10} /> Nhóm
-            </span>
-            <p className="text-xs font-bold text-slate-800">{employee.team || '—'}</p>
-          </div>
-        </div>
+        )}
 
         {/* Shift Details */}
         <div className="emp-detail-section rounded border border-slate-200 bg-white overflow-hidden">

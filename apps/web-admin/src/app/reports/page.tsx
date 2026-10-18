@@ -1176,7 +1176,7 @@ export default function ReportsPage() {
                           {report.user?.fullName || 'Không xác định'}
                         </h3>
                         <p className="text-[var(--fp-text-muted)] text-xs">
-                          {report.user?.employeeCode || 'Không có mã NV'}
+                          {report.user?.employeeCode ? report.user.employeeCode.toUpperCase() : 'Không có mã NV'}
                         </p>
                       </div>
                       <div className="ml-auto text-xs text-[var(--fp-text-secondary)] bg-[var(--fp-bg)] px-2 py-1 rounded border border-[var(--fp-border)]">

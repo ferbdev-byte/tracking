@@ -83,7 +83,7 @@ export function LucianFieldProofModal({
                 Chứng thực Hiện trường 3 Yếu tố
               </h3>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                {data.employeeName} {data.employeeCode ? `(${data.employeeCode})` : ''}
+                {data.employeeName} {data.employeeCode ? `(${data.employeeCode.toUpperCase()})` : ''}
               </p>
             </div>
           </div>

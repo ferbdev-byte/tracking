@@ -313,7 +313,7 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
                 .filter(e => selectedDepartment === 'ALL' || e.department === selectedDepartment)
                 .map(emp => (
                   <option key={emp.id} value={emp.id}>
-                    {emp.fullName || emp.name || emp.username} {emp.employeeCode ? `(${emp.employeeCode})` : ''}
+                    {emp.fullName || emp.name || emp.username} {emp.employeeCode ? `(${emp.employeeCode.toUpperCase()})` : ''}
                   </option>
                 ))}
             </select>

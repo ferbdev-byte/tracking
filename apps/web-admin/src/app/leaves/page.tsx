@@ -510,7 +510,7 @@ export default function LeavesPage() {
                       </td>
                       <td className="p-4">
                         <div className="font-medium text-white">{leave.user?.fullName || 'Không xác định'}</div>
-                        <div className="text-xs text-[var(--fp-text-secondary)]">{leave.user?.employeeCode}</div>
+                        <div className="text-xs text-[var(--fp-text-secondary)]">{leave.user?.employeeCode?.toUpperCase()}</div>
                       </td>
                       <td className="p-4">
                         <span className="text-sm text-white">{LEAVE_TYPES[leave.type] || leave.type}</span>

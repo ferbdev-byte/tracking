@@ -87,7 +87,7 @@ export default function EmployeeDetailPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: editForm.fullName,
-          employeeCode: editForm.employeeCode,
+          employeeCode: editForm.employeeCode ? editForm.employeeCode.trim().toUpperCase() : '',
           phone: editForm.phone,
           email: editForm.email,
           position: editForm.position,
@@ -380,7 +380,7 @@ export default function EmployeeDetailPage() {
                   {employeeInfo?.name || (employeeId.substring(0, 8) + '...')}
                 </h1>
                 <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">
-                  {employeeInfo?.employeeCode ? `#${employeeInfo.employeeCode} • ` : ''}{employeeInfo?.username || employeeId}
+                  {employeeInfo?.employeeCode ? `#${employeeInfo.employeeCode.toUpperCase()} • ` : ''}{employeeInfo?.username || employeeId}
                 </p>
               </div>
             </div>
@@ -455,27 +455,29 @@ export default function EmployeeDetailPage() {
                   <Mail size={14} className="text-slate-400" />
                   <span className="text-sm font-medium text-slate-700 block truncate" title={employeeInfo?.email}>{employeeInfo?.email || '—'}</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Briefcase size={14} className="text-slate-400" />
-                  <span className="text-sm font-medium text-slate-700">{employeeInfo?.position || '—'}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Building size={14} className="text-slate-400 flex-shrink-0" />
-                  <div className="text-sm font-medium text-slate-700 truncate">
-                    {(() => {
-                      const d = departments.find(dept => dept.id === employeeInfo?.departmentId);
-                      const t = teams.find(team => team.id === employeeInfo?.teamId);
-                      const deptName = d?.name || employeeInfo?.department;
-                      if (!deptName && !t?.name) return '—';
-                      return (
+                {!employeeInfo?.hideJobInfo && employeeInfo?.position && (
+                  <div className="flex items-center gap-2">
+                    <Briefcase size={14} className="text-slate-400" />
+                    <span className="text-sm font-medium text-slate-700">{employeeInfo.position}</span>
+                  </div>
+                )}
+                {!employeeInfo?.hideJobInfo && (() => {
+                  const d = departments.find(dept => dept.id === employeeInfo?.departmentId);
+                  const t = teams.find(team => team.id === employeeInfo?.teamId);
+                  const deptName = d?.name || employeeInfo?.department;
+                  if (!deptName && !t?.name) return null;
+                  return (
+                    <div className="flex items-center gap-2">
+                      <Building size={14} className="text-slate-400 flex-shrink-0" />
+                      <div className="text-sm font-medium text-slate-700 truncate">
                         <span>
                           {deptName}
                           {t?.name ? ` • ${t.name}` : ''}
                         </span>
-                      );
-                    })()}
-                  </div>
-                </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Summary Cards */}

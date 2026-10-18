@@ -80,7 +80,7 @@ export const ActivityFeed = memo(function ActivityFeed({
               (act.userName && act.userName !== 'User' && act.userName !== 'Nhân viên'
                 ? act.userName
                 : 'Nhân viên');
-            const code = emp?.employeeCode ? ` (${emp.employeeCode})` : '';
+            const code = emp?.employeeCode ? ` (${emp.employeeCode.toUpperCase()})` : '';
             const displayName = `${realName}${code}`;
 
             const lat = act.latitude ?? act.lat;

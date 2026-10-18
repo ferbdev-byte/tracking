@@ -137,9 +137,9 @@ export async function downloadTimesheetExcel(
 
     const row = summarySheet.addRow({
       stt: index + 1,
-      employeeCode: item.employeeCode,
+      employeeCode: (item.employeeCode || '').toUpperCase(),
       fullName: item.fullName,
-      department: item.department,
+      department: item.department || '',
       attendanceModeLabel,
       totalWorkDays: item.totalWorkDays,
       lateCount: item.lateCount,
@@ -240,9 +240,9 @@ export async function downloadTimesheetExcel(
     const row = detailSheet.addRow({
       stt: index + 1,
       date: formatDateVN(item.date),
-      employeeCode: item.employeeCode,
+      employeeCode: (item.employeeCode || '').toUpperCase(),
       fullName: item.fullName,
-      department: item.department,
+      department: item.department || '',
       checkinTime: item.checkinTime || '-',
       checkoutTime: item.checkoutTime || '-',
       isLate: isExempt ? 'Không' : (item.isLate ? 'Có' : 'Không'),
