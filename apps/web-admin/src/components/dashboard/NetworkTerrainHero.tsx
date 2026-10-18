@@ -39,7 +39,7 @@ function createCrispRoundDotTexture() {
   return texture;
 }
 
-// 3D Planet Horizon Scene emerging from the bottom with atmosphere glow and connection arcs
+// 3D Planet Horizon Scene emerging with atmosphere glow, pulsing beacons, and connection arcs
 function PlanetHorizonScene({
   countLive,
   countStale,
@@ -57,88 +57,119 @@ function PlanetHorizonScene({
   const isLowTier = tier === 'low';
   const circleTex = useMemo(() => createCrispRoundDotTexture(), []);
 
-  // Center & Radius for the massive planet sphere emerging from bottom
-  const sphereRadius = 4.8;
-  const sphereCenterY = -4.25;
+  // Geometry parameters: positioned so the entire horizon, atmosphere rim, beacons, and arcs
+  // sit comfortably in the upper-middle of the banner with clear margin from the bottom border.
+  const sphereRadius = 2.5;
+  const sphereCenterY = -1.85;
+  const sphereCenterZ = -0.1;
 
-  // 1. Grid of planet surface dots
+  // 1. Grid of planet surface dots (spherical cap fading gracefully at the bottom)
   const { surfacePositions, surfaceColors } = useMemo(() => {
-    const pointCount = isLowTier ? 320 : 650;
+    const pointCount = isLowTier ? 360 : 720;
     const pos = new Float32Array(pointCount * 3);
     const cols = new Float32Array(pointCount * 3);
 
     for (let i = 0; i < pointCount; i++) {
-      // phi: 0 to PI/4 (crest of top dome)
-      const phi = (Math.random() * Math.PI) / 4.2;
-      const theta = (Math.random() - 0.5) * 2.8;
+      // phi: 0 to 0.72 rad (~41 degrees from vertical crest)
+      const phi = Math.sqrt(Math.random()) * 0.72;
+      const theta = (Math.random() - 0.5) * 2.6;
 
       const x = sphereRadius * Math.sin(phi) * Math.sin(theta);
       const y = sphereRadius * Math.cos(phi) + sphereCenterY;
-      const z = sphereRadius * Math.sin(phi) * Math.cos(theta) - 1.2;
+      const z = sphereRadius * Math.sin(phi) * Math.cos(theta) * 0.45 + sphereCenterZ;
 
       pos[i * 3] = x;
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
 
-      // Color: cyan-blue fading into deep dark
-      const heightFactor = Math.max(0, (y - sphereCenterY) / sphereRadius);
-      cols[i * 3] = 0.15 * heightFactor;
-      cols[i * 3 + 1] = 0.65 * heightFactor;
-      cols[i * 3 + 2] = 0.95 * heightFactor;
+      // Vertical span is from y ~ +0.03 to +0.65 (well above bottom border at -1.1)
+      const t = Math.max(0, Math.min(1, (y - 0.03) / 0.62));
+      cols[i * 3] = 0.10 * t;
+      cols[i * 3 + 1] = 0.40 + 0.50 * t;
+      cols[i * 3 + 2] = 0.75 + 0.25 * t;
     }
     return { surfacePositions: pos, surfaceColors: cols };
   }, [isLowTier]);
 
-  // 2. Atmosphere glow rim points (curved thin glowing line across the crest)
-  const { atmospherePositions, atmosphereColors } = useMemo(() => {
-    const count = isLowTier ? 80 : 160;
+  // 2. Atmosphere glow rim & halo points arching over the horizon crest
+  const { atmospherePositions, atmosphereColors, haloPositions, haloColors } = useMemo(() => {
+    const count = isLowTier ? 90 : 180;
     const pos = new Float32Array(count * 3);
     const cols = new Float32Array(count * 3);
 
-    for (let i = 0; i < count; i++) {
-      const theta = ((i / count) - 0.5) * 2.6; // Arc spanning the view
-      const phi = Math.PI / 4.4;
-      const r = sphereRadius + 0.05;
+    const haloCount = Math.floor(count * 0.6);
+    const hPos = new Float32Array(haloCount * 3);
+    const hCols = new Float32Array(haloCount * 3);
 
-      const x = r * Math.sin(phi) * Math.sin(theta);
-      const y = r * Math.cos(phi) + sphereCenterY;
-      const z = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+    for (let i = 0; i < count; i++) {
+      const t = i / count;
+      const theta = (t - 0.5) * 2.7;
+      const r = sphereRadius + 0.03;
+
+      const x = r * Math.sin(theta);
+      const y = r * Math.cos(theta * 0.55) + sphereCenterY;
+      const z = sphereCenterZ + 0.08;
 
       pos[i * 3] = x;
       pos[i * 3 + 1] = y;
       pos[i * 3 + 2] = z;
 
-      // Dual tone glow: cyan to orange on the right
-      const t = i / count;
-      if (t < 0.6) {
-        cols[i * 3] = 0.22;
-        cols[i * 3 + 1] = 0.74;
-        cols[i * 3 + 2] = 0.98;
+      // Dual-tone: Cyan on left transitioning to warm solar orange on right
+      if (t < 0.45) {
+        cols[i * 3] = 0.0;
+        cols[i * 3 + 1] = 0.88;
+        cols[i * 3 + 2] = 1.0;
+      } else if (t < 0.65) {
+        const ratio = (t - 0.45) / 0.20;
+        cols[i * 3] = ratio * 0.98;
+        cols[i * 3 + 1] = 0.88 * (1 - ratio * 0.45);
+        cols[i * 3 + 2] = 1.0 * (1 - ratio * 0.85);
       } else {
         cols[i * 3] = 0.98;
         cols[i * 3 + 1] = 0.45;
-        cols[i * 3 + 2] = 0.15;
+        cols[i * 3 + 2] = 0.12;
       }
     }
-    return { atmospherePositions: pos, atmosphereColors: cols };
+
+    // Halo points (slightly higher, creating luminous atmospheric haze)
+    for (let i = 0; i < haloCount; i++) {
+      const t = i / haloCount;
+      const theta = (t - 0.5) * 2.5;
+      const r = sphereRadius + 0.10;
+
+      hPos[i * 3] = r * Math.sin(theta);
+      hPos[i * 3 + 1] = r * Math.cos(theta * 0.55) + sphereCenterY;
+      hPos[i * 3 + 2] = sphereCenterZ + 0.05;
+
+      hCols[i * 3] = t < 0.5 ? 0.1 : 0.95;
+      hCols[i * 3 + 1] = t < 0.5 ? 0.75 : 0.45;
+      hCols[i * 3 + 2] = t < 0.5 ? 0.95 : 0.15;
+    }
+
+    return {
+      atmospherePositions: pos,
+      atmosphereColors: cols,
+      haloPositions: hPos,
+      haloColors: hCols,
+    };
   }, [isLowTier]);
 
   // 3. Pulsing employee beacons (orange & live green) reflecting real KPI numbers
   const { beaconPositions, beaconColors, beaconCount } = useMemo(() => {
-    const total = Math.min(24, Math.max(4, countLive + countStale + countOffline));
+    const total = Math.min(24, Math.max(5, countLive + countStale + countOffline));
     const pos = new Float32Array(total * 3);
     const cols = new Float32Array(total * 3);
 
     let idx = 0;
     const liveToPlace = Math.min(countLive, Math.floor(total * 0.6));
     for (let i = 0; i < liveToPlace && idx < total; i++) {
-      const theta = (Math.random() - 0.5) * 2.0;
-      const phi = (Math.random() * Math.PI) / 4.6;
-      const r = sphereRadius + 0.08;
+      const phi = 0.12 + Math.random() * 0.45;
+      const theta = (Math.random() - 0.5) * 1.8;
+      const r = sphereRadius + 0.06;
 
       pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
       pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
-      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) * 0.45 + sphereCenterZ + 0.05;
 
       // Orange FieldPulse beacon for active field staff
       cols[idx * 3] = 0.98;
@@ -149,13 +180,13 @@ function PlanetHorizonScene({
 
     const staleToPlace = Math.min(countStale, Math.floor(total * 0.3));
     for (let i = 0; i < staleToPlace && idx < total; i++) {
-      const theta = (Math.random() - 0.5) * 2.0;
-      const phi = (Math.random() * Math.PI) / 4.6;
-      const r = sphereRadius + 0.08;
+      const phi = 0.12 + Math.random() * 0.45;
+      const theta = (Math.random() - 0.5) * 1.8;
+      const r = sphereRadius + 0.06;
 
       pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
       pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
-      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) * 0.45 + sphereCenterZ + 0.05;
 
       // Amber
       cols[idx * 3] = 0.98;
@@ -165,25 +196,25 @@ function PlanetHorizonScene({
     }
 
     while (idx < total) {
-      const theta = (Math.random() - 0.5) * 2.0;
-      const phi = (Math.random() * Math.PI) / 4.6;
-      const r = sphereRadius + 0.08;
+      const phi = 0.12 + Math.random() * 0.45;
+      const theta = (Math.random() - 0.5) * 1.8;
+      const r = sphereRadius + 0.06;
 
       pos[idx * 3] = r * Math.sin(phi) * Math.sin(theta);
       pos[idx * 3 + 1] = r * Math.cos(phi) + sphereCenterY;
-      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) - 1.2;
+      pos[idx * 3 + 2] = r * Math.sin(phi) * Math.cos(theta) * 0.45 + sphereCenterZ + 0.05;
 
-      // Rose / Cyan
-      cols[idx * 3] = 0.25;
-      cols[idx * 3 + 1] = 0.85;
-      cols[idx * 3 + 2] = 0.95;
+      // Vibrant cyan
+      cols[idx * 3] = 0.0;
+      cols[idx * 3 + 1] = 0.88;
+      cols[idx * 3 + 2] = 1.0;
       idx++;
     }
 
     return { beaconPositions: pos, beaconColors: cols, beaconCount: total };
   }, [countLive, countStale, countOffline]);
 
-  // 4. Connection Arcs between beacons
+  // 4. Connection Arcs between beacons (entire arc 100% visible, arching in atmosphere)
   const arcLines = useMemo(() => {
     if (isLowTier || beaconCount < 2) return [];
     const lines: THREE.Line[] = [];
@@ -203,9 +234,10 @@ function PlanetHorizonScene({
         beaconPositions[i2 * 3 + 2]
       );
 
+      // Arc rises above surface into glowing atmosphere
       const mid = p1.clone().add(p2).multiplyScalar(0.5);
-      mid.y += 0.25; // Arc rises above surface
-      mid.z += 0.15;
+      mid.y += 0.20;
+      mid.z += 0.12;
 
       const curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
       const points = curve.getPoints(24);
@@ -213,7 +245,7 @@ function PlanetHorizonScene({
       const mat = new THREE.LineBasicMaterial({
         color: i % 2 === 0 ? '#fa5d19' : '#38bdf8',
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.70,
       });
 
       lines.push(new THREE.Line(geom, mat));
@@ -221,17 +253,17 @@ function PlanetHorizonScene({
     return lines;
   }, [beaconPositions, beaconCount, isLowTier]);
 
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const t = state.clock.getElapsedTime();
 
     if (horizonGroupRef.current) {
-      horizonGroupRef.current.rotation.y = Math.sin(t * 0.15) * 0.08;
+      horizonGroupRef.current.rotation.y = Math.sin(t * 0.12) * 0.06;
     }
 
     if (pulseBeaconsRef.current) {
       const mat = pulseBeaconsRef.current.material as THREE.PointsMaterial;
       if (mat) {
-        mat.size = (Math.sin(t * 3.5) * 0.035 + 0.14) * (isLowTier ? 0.85 : 1.0);
+        mat.size = (Math.sin(t * 3.5) * 0.04 + 0.16) * (isLowTier ? 0.85 : 1.0);
       }
     }
   });
@@ -256,18 +288,18 @@ function PlanetHorizonScene({
             />
           </bufferGeometry>
           <pointsMaterial
-            size={0.075}
+            size={0.085}
             map={circleTex}
             vertexColors
             transparent
-            opacity={0.85}
+            opacity={0.88}
             depthWrite={false}
             sizeAttenuation
           />
         </points>
       )}
 
-      {/* 2. Atmosphere Glow Rim */}
+      {/* 2. Atmosphere Glow Rim (Thin sharp line) */}
       {circleTex && (
         <points>
           <bufferGeometry>
@@ -281,11 +313,37 @@ function PlanetHorizonScene({
             />
           </bufferGeometry>
           <pointsMaterial
-            size={0.09}
+            size={0.095}
             map={circleTex}
             vertexColors
             transparent
-            opacity={0.95}
+            opacity={0.98}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+            sizeAttenuation
+          />
+        </points>
+      )}
+
+      {/* 2b. Atmosphere Outer Halo Haze */}
+      {circleTex && (
+        <points>
+          <bufferGeometry>
+            <bufferAttribute
+              attach="attributes-position"
+              args={[haloPositions, 3]}
+            />
+            <bufferAttribute
+              attach="attributes-color"
+              args={[haloColors, 3]}
+            />
+          </bufferGeometry>
+          <pointsMaterial
+            size={0.22}
+            map={circleTex}
+            vertexColors
+            transparent
+            opacity={0.35}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
             sizeAttenuation
@@ -307,7 +365,7 @@ function PlanetHorizonScene({
             />
           </bufferGeometry>
           <pointsMaterial
-            size={0.14}
+            size={0.16}
             map={circleTex}
             vertexColors
             transparent
@@ -398,14 +456,14 @@ export default function NetworkTerrainHero({
       {!collapsed && isClient && (
         <div className="relative h-[88px] w-full px-4 sm:px-6 flex items-center justify-between overflow-hidden bg-gradient-to-r from-zinc-950 via-[var(--fp-bg-base)] to-zinc-950">
           {/* ZONE 1 (LEFT): Title and subtext */}
-          <div className="z-10 flex flex-col justify-center shrink-0 select-none max-w-[240px] sm:max-w-[280px]">
+          <div className="z-10 flex flex-col justify-center shrink-0 select-none min-w-[220px] max-w-[340px]">
             <div className="flex items-center gap-1.5 mb-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-              <h3 className="text-xs sm:text-[13px] font-mono font-bold tracking-wider uppercase text-[var(--fp-text-primary)] leading-tight truncate">
+              <h3 className="text-xs sm:text-[13px] font-mono font-bold tracking-wider uppercase text-[var(--fp-text-primary)] leading-tight">
                 Mạng lưới GPS
               </h3>
             </div>
-            <p className="text-[10px] sm:text-[11px] font-mono text-[var(--fp-text-muted)] leading-relaxed truncate">
+            <p className="text-[10px] sm:text-[11px] font-mono text-[var(--fp-text-muted)] leading-relaxed whitespace-nowrap">
               {countLive} trực tuyến · {countCheckedIn} vào ca · Vệ tinh hoạt động
             </p>
           </div>
@@ -413,7 +471,7 @@ export default function NetworkTerrainHero({
           {/* ZONE 2 (CENTER): 3D Planet Horizon Crest Canvas (strictly contained in center) */}
           <div className="flex-1 h-[88px] relative overflow-hidden pointer-events-none mx-2 sm:mx-4">
             <SceneCanvas
-              camera={{ position: [0, 0, 3.2], fov: 42 }}
+              camera={{ position: [0, 0, 3.2], fov: 38 }}
               className="w-full h-full"
               enableFallbackGradient={false}
             >
