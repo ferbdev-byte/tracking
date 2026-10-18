@@ -10,6 +10,9 @@ import {
   Dimensions,
   TouchableOpacity,
   Image,
+  Vibration,
+  Platform,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -28,6 +31,7 @@ import {
   Repeat,
   BarChart2,
   FileText,
+  Loader2,
 } from "lucide-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
@@ -38,6 +42,9 @@ import { getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { theme } from "../theme";
+import { isReduceMotionEnabled } from "../theme/motion";
+import Skeleton from "../components/ui/Skeleton";
+import AnimatedButton from "../components/AnimatedButton";
 
 const { width } = Dimensions.get("window");
 
@@ -49,33 +56,55 @@ export default function HomeScreen({ navigation }: any) {
   const [shiftStatus, setShiftStatus] = useState<string>("NO_SHIFT");
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [queueCount, setQueueCount] = useState<number>(0);
   const [hasLocationPerm, setHasLocationPerm] = useState(true);
   const [elapsedTime, setElapsedTime] = useState("00h 00m");
 
+  // Check-in transition state: 'idle' | 'processing' | 'success'
+  const [checkinStage, setCheckinStage] = useState<'idle' | 'processing' | 'success'>('idle');
+
   // Premium Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
-  const cardScale = useRef(new Animated.Value(0.95)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current; // For ripple
+  const slideAnim = useRef(new Animated.Value(24)).current;
+  const cardScale = useRef(new Animated.Value(0.96)).current;
+  const pulseAnim = useRef(new Animated.Value(0)).current; // For ripple & check-in pulse
+  const btnPulseAnim = useRef(new Animated.Value(1)).current; // Central check-in pulse
+  const successScaleAnim = useRef(new Animated.Value(0)).current; // Tick pop animation
+
+  // Stagger animations for Quick Actions (FadeInDown)
+  const quickActionAnims = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
 
   const runEntranceAnimation = useCallback(() => {
+    if (isReduceMotionEnabled()) {
+      fadeAnim.setValue(1);
+      slideAnim.setValue(0);
+      cardScale.setValue(1);
+      quickActionAnims.forEach((anim) => anim.setValue(1));
+      return;
+    }
+
     fadeAnim.setValue(0);
-    slideAnim.setValue(30);
-    cardScale.setValue(0.95);
+    slideAnim.setValue(24);
+    cardScale.setValue(0.96);
+    quickActionAnims.forEach((anim) => anim.setValue(0));
 
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 800,
+        duration: theme.motion.durations.smooth,
         useNativeDriver: true,
-        easing: Easing.out(Easing.cubic),
+        easing: theme.motion.easing.decelerate,
       }),
       Animated.timing(slideAnim, {
         toValue: 0,
-        duration: 800,
+        duration: theme.motion.durations.smooth,
         useNativeDriver: true,
-        easing: Easing.out(Easing.cubic),
+        easing: theme.motion.easing.decelerate,
       }),
       Animated.spring(cardScale, {
         toValue: 1,
@@ -83,20 +112,58 @@ export default function HomeScreen({ navigation }: any) {
         tension: 40,
         useNativeDriver: true,
       }),
+      Animated.stagger(
+        70,
+        quickActionAnims.map((anim) =>
+          Animated.timing(anim, {
+            toValue: 1,
+            duration: theme.motion.durations.normal,
+            easing: theme.motion.easing.decelerate,
+            useNativeDriver: true,
+          })
+        )
+      ),
     ]).start();
-  }, [fadeAnim, slideAnim, cardScale]);
+  }, [fadeAnim, slideAnim, cardScale, quickActionAnims]);
 
   useEffect(() => {
+    if (isReduceMotionEnabled()) return;
+
     // Continuous Ripple Animation for Avatar
-    Animated.loop(
+    const rippleLoop = Animated.loop(
       Animated.timing(pulseAnim, {
         toValue: 1,
         duration: 3000,
         useNativeDriver: true,
-        easing: Easing.out(Easing.ease),
+        easing: theme.motion.easing.linear,
       }),
-    ).start();
-  }, [pulseAnim]);
+    );
+    rippleLoop.start();
+
+    // Subtle breathing pulse for ready Check-in button
+    const btnPulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(btnPulseAnim, {
+          toValue: 1.035,
+          duration: 1100,
+          easing: theme.motion.easing.decelerate,
+          useNativeDriver: true,
+        }),
+        Animated.timing(btnPulseAnim, {
+          toValue: 1,
+          duration: 1100,
+          easing: theme.motion.easing.accelerate,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    btnPulseLoop.start();
+
+    return () => {
+      rippleLoop.stop();
+      btnPulseLoop.stop();
+    };
+  }, [pulseAnim, btnPulseAnim]);
 
   const updateElapsedTime = useCallback(async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
@@ -180,9 +247,65 @@ export default function HomeScreen({ navigation }: any) {
       if (__DEV__) console.log(`[PERF][${Date.now()}] HomeScreen loadData total completed in ${Date.now() - t0}ms`);
     } catch (e) {
     } finally {
-      if (isMounted.current) setRefreshing(false);
+      if (isMounted.current) {
+        setRefreshing(false);
+        setIsLoading(false);
+      }
     }
   }, [updateElapsedTime]);
+
+  const handleCheckinPress = () => {
+    if (isActive) {
+      navigation.navigate("TrackingTab");
+      return;
+    }
+
+    if (checkinStage !== 'idle') return;
+
+    // Haptic touch
+    try {
+      if (Platform.OS === 'android') {
+        Vibration.vibrate(15);
+      } else {
+        Vibration.vibrate(10);
+      }
+    } catch {}
+
+    setCheckinStage('processing');
+
+    setTimeout(() => {
+      if (!isMounted.current) return;
+      setCheckinStage('success');
+      successScaleAnim.setValue(0);
+
+      // Haptic success pattern
+      try {
+        if (Platform.OS === 'android') {
+          Vibration.vibrate([0, 20, 60, 25]);
+        } else {
+          Vibration.vibrate([0, 15, 40, 20]);
+        }
+      } catch {}
+
+      Animated.spring(successScaleAnim, {
+        toValue: 1,
+        friction: 5,
+        tension: 60,
+        useNativeDriver: true,
+      }).start();
+
+      setTimeout(() => {
+        if (!isMounted.current) return;
+        navigation.navigate("TrackingTab");
+        setTimeout(() => {
+          if (isMounted.current) {
+            setCheckinStage('idle');
+            successScaleAnim.setValue(0);
+          }
+        }, 600);
+      }, 700);
+    }, 450);
+  };
 
   useEffect(() => {
     loadData();
@@ -263,13 +386,47 @@ export default function HomeScreen({ navigation }: any) {
         }
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View
-          style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerTextContainer}>
-              <Text style={[styles.greeting, { color: C.subText }]}>
+        {isLoading && !profile ? (
+          <View style={styles.skeletonContainer}>
+            {/* Header Skeleton */}
+            <View style={styles.header}>
+              <View style={{ flex: 1, gap: 8 }}>
+                <Skeleton width={110} height={14} borderRadius={theme.radius.xs} />
+                <Skeleton width={180} height={26} borderRadius={theme.radius.sm} />
+              </View>
+              <Skeleton width={52} height={52} variant="circle" />
+            </View>
+
+            {/* Status Pills Skeleton */}
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: 28 }}>
+              <Skeleton width={86} height={28} borderRadius={theme.radius.full} />
+              <Skeleton width={116} height={28} borderRadius={theme.radius.full} />
+            </View>
+
+            {/* Hero Card Skeleton */}
+            <Skeleton width="100%" height={210} borderRadius={theme.radius.xxl} style={{ marginBottom: 24 }} />
+
+            {/* Quick Actions Skeleton */}
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
+              <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
+              <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
+              <Skeleton width={92} height={92} borderRadius={theme.radius.xl} />
+            </View>
+
+            {/* Bento Grid Skeleton */}
+            <View style={{ flexDirection: 'row', gap: 14 }}>
+              <Skeleton width="48%" height={110} borderRadius={theme.radius.xl} />
+              <Skeleton width="48%" height={110} borderRadius={theme.radius.xl} />
+            </View>
+          </View>
+        ) : (
+          <Animated.View
+            style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}
+          >
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.headerTextContainer}>
+                <Text style={[styles.greeting, { color: C.subText }]}>
                 {new Date().toLocaleDateString("vi-VN", {
                   weekday: "long",
                   day: "numeric",
@@ -485,9 +642,10 @@ export default function HomeScreen({ navigation }: any) {
             )}
 
             <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => navigation.navigate("TrackingTab")}
+              activeOpacity={0.88}
+              onPress={handleCheckinPress}
               style={styles.actionBtnWrapper}
+              disabled={checkinStage !== 'idle' && !isActive}
             >
               {isActive ? (
                 <View
@@ -502,96 +660,166 @@ export default function HomeScreen({ navigation }: any) {
                   </Text>
                   <ArrowRight size={20} color={C.text} />
                 </View>
-              ) : (
+              ) : checkinStage === 'processing' ? (
                 <LinearGradient
                   colors={[theme.colors.primary, theme.colors.primaryDark]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 1 }}
                   style={[styles.actionBtn, styles.actionBtnStart]}
                 >
-                  <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
-                    <Play
-                      size={20}
-                      color="#fff"
-                      fill="#fff"
-                      style={{ marginRight: 8 }}
-                    />
-                  </Animated.View>
+                  <ActivityIndicator size="small" color="#ffffff" style={{ marginRight: 10 }} />
                   <Text style={styles.actionBtnTextStart}>
-                    Bắt đầu làm việc
+                    Đang chuẩn bị phiên...
                   </Text>
                 </LinearGradient>
+              ) : checkinStage === 'success' ? (
+                <LinearGradient
+                  colors={[theme.colors.success, theme.colors.successDark]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={[styles.actionBtn, styles.actionBtnStart]}
+                >
+                  <Animated.View style={{ transform: [{ scale: successScaleAnim }], marginRight: 10 }}>
+                    <CheckCircle2 size={24} color="#ffffff" strokeWidth={2.8} />
+                  </Animated.View>
+                  <Text style={styles.actionBtnTextStart}>
+                    Sẵn sàng làm việc!
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <Animated.View style={{ transform: [{ scale: btnPulseAnim }] }}>
+                  <LinearGradient
+                    colors={[theme.colors.primary, theme.colors.primaryDark]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[styles.actionBtn, styles.actionBtnStart]}
+                  >
+                    <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                      <Play
+                        size={20}
+                        color="#fff"
+                        fill="#fff"
+                        style={{ marginRight: 8 }}
+                      />
+                    </Animated.View>
+                    <Text style={styles.actionBtnTextStart}>
+                      Bắt đầu làm việc
+                    </Text>
+                  </LinearGradient>
+                </Animated.View>
               )}
             </TouchableOpacity>
           </Animated.View>
 
-          {/* Quick Actions */}
+          {/* Quick Actions - Staggered FadeInDown */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.quickActions}
             contentContainerStyle={{ paddingHorizontal: 20 }}
           >
-            <TouchableOpacity
-              style={[
-                styles.actionItem,
-                { backgroundColor: C.surface, shadowColor: C.shadow },
-              ]}
-              onPress={() => navigation.navigate("LeaveScreen")}
+            <Animated.View
+              style={{
+                opacity: quickActionAnims[0],
+                transform: [
+                  {
+                    translateY: quickActionAnims[0].interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-16, 0],
+                    }),
+                  },
+                ],
+              }}
             >
-              <View
-                style={[
-                  styles.actionIconBox,
-                  { backgroundColor: "rgba(10, 126, 164, 0.1)" },
-                ]}
-              >
-                <CalendarDays size={22} color={C.accent} />
-              </View>
-              <Text style={[styles.actionLabel, { color: C.text }]}>
-                Xin phép
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.actionItem,
-                { backgroundColor: C.surface, shadowColor: C.shadow },
-              ]}
-              onPress={() => navigation.navigate("ReportScreen")}
-            >
-              <View
-                style={[
-                  styles.actionIconBox,
-                  { backgroundColor: "rgba(52, 199, 89, 0.1)" },
-                ]}
-              >
-                <BarChart2 size={22} color={C.success} />
-              </View>
-              <Text style={[styles.actionLabel, { color: C.text }]}>
-                Báo cáo
-              </Text>
-            </TouchableOpacity>
-
-            {profile?.role !== 'EMPLOYEE' && (
-              <TouchableOpacity
+              <AnimatedButton
                 style={[
                   styles.actionItem,
                   { backgroundColor: C.surface, shadowColor: C.shadow },
                 ]}
-                onPress={() => navigation.navigate("StaffScreen")}
+                onPress={() => navigation.navigate("LeaveScreen")}
               >
                 <View
                   style={[
                     styles.actionIconBox,
-                    { backgroundColor: "rgba(175, 82, 222, 0.1)" },
+                    { backgroundColor: "rgba(10, 126, 164, 0.1)" },
                   ]}
                 >
-                  <FileText size={22} color="#AF52DE" />
+                  <CalendarDays size={22} color={C.accent} />
                 </View>
                 <Text style={[styles.actionLabel, { color: C.text }]}>
-                  Nhân sự
+                  Xin phép
                 </Text>
-              </TouchableOpacity>
+              </AnimatedButton>
+            </Animated.View>
+
+            <Animated.View
+              style={{
+                opacity: quickActionAnims[1],
+                transform: [
+                  {
+                    translateY: quickActionAnims[1].interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-16, 0],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <AnimatedButton
+                style={[
+                  styles.actionItem,
+                  { backgroundColor: C.surface, shadowColor: C.shadow },
+                ]}
+                onPress={() => navigation.navigate("ReportScreen")}
+              >
+                <View
+                  style={[
+                    styles.actionIconBox,
+                    { backgroundColor: "rgba(52, 199, 89, 0.1)" },
+                  ]}
+                >
+                  <BarChart2 size={22} color={C.success} />
+                </View>
+                <Text style={[styles.actionLabel, { color: C.text }]}>
+                  Báo cáo
+                </Text>
+              </AnimatedButton>
+            </Animated.View>
+
+            {profile?.role !== 'EMPLOYEE' && (
+              <Animated.View
+                style={{
+                  opacity: quickActionAnims[2],
+                  transform: [
+                    {
+                      translateY: quickActionAnims[2].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-16, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AnimatedButton
+                  style={[
+                    styles.actionItem,
+                    { backgroundColor: C.surface, shadowColor: C.shadow },
+                  ]}
+                  onPress={() => navigation.navigate("StaffScreen")}
+                >
+                  <View
+                    style={[
+                      styles.actionIconBox,
+                      { backgroundColor: "rgba(175, 82, 222, 0.1)" },
+                    ]}
+                  >
+                    <FileText size={22} color="#AF52DE" />
+                  </View>
+                  <Text style={[styles.actionLabel, { color: C.text }]}>
+                    Nhân sự
+                  </Text>
+                </AnimatedButton>
+              </Animated.View>
             )}
           </ScrollView>
           {/* Bento Stats Grid */}
@@ -771,6 +999,7 @@ export default function HomeScreen({ navigation }: any) {
             )}
           </View>
         </Animated.View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -780,6 +1009,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, position: "relative" },
   bgDeco: { position: "absolute" },
   scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
+  skeletonContainer: { paddingTop: 4 },
 
   header: {
     flexDirection: "row",
