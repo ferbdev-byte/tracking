@@ -186,9 +186,9 @@ export default function ProfileScreen({ navigation }: any) {
                 <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : (profile?.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                   <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
-                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {profile?.employeeCode || profile?.id || 'N/A'}</Text>
+                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
                   </View>
-                  {profile?.attendanceMode === 'EXEMPT' && (
+                  {profile?.attendanceMode === 'EXEMPT' && !profile?.hideJobInfo && (
                     <View style={[styles.idBadge, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE', borderWidth: 1 }]}>
                       <Text style={[styles.idBadgeText, { color: '#7C3AED', fontWeight: 'bold' }]}>MIỄN CHẤM CÔNG</Text>
                     </View>
@@ -213,27 +213,31 @@ export default function ProfileScreen({ navigation }: any) {
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<Mail size={20} color={C.accent} />, 'Email', undefined, profile?.email || 'Chưa cập nhật')}
               {renderSettingItem(<Phone size={20} color={C.accent} />, 'Số điện thoại', undefined, profile?.phone || 'Chưa cập nhật')}
-              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode || 'Chưa cập nhật')}
+              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode ? profile.employeeCode.toUpperCase() : 'Chưa cập nhật')}
             </View>
           </View>
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {profile?.attendanceMode === 'EXEMPT' ? (
-                <>
-                  {renderSettingItem(<ShieldCheck size={20} color="#7C3AED" />, 'Chế độ chấm công', profile?.attendanceExemptNote || 'Founder duyệt - Ca linh hoạt', 'Miễn chấm công')}
-                  {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
-                  {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ linh hoạt', 'Tối đa 2 ngày/tháng (chạm để chọn)', undefined, () => setIsExemptDaysModalVisible(true))}
-                </>
-              ) : (
-                <>
-                  {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
-                  {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
-                  {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
-                </>
-              )}
+
+          {/* Job Info Section (Hidden if hideJobInfo is true) */}
+          {!profile?.hideJobInfo && (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
+              <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+                {profile?.attendanceMode === 'EXEMPT' ? (
+                  <>
+                    {renderSettingItem(<ShieldCheck size={20} color="#7C3AED" />, 'Chế độ chấm công', profile?.attendanceExemptNote || 'Founder duyệt - Ca linh hoạt', 'Miễn chấm công')}
+                    {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
+                    {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ linh hoạt', 'Tối đa 2 ngày/tháng (chạm để chọn)', undefined, () => setIsExemptDaysModalVisible(true))}
+                  </>
+                ) : (
+                  <>
+                    {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
+                    {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
+                    {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
+                  </>
+                )}
+              </View>
             </View>
-          </View>
+          )}
 
           {/* Settings Section */}
           <View style={styles.section}>

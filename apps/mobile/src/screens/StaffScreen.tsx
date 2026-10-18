@@ -113,7 +113,7 @@ export default function StaffScreen({ navigation }: any) {
         
         <View style={styles.infoContainer}>
           <Text style={styles.name}>{item.fullName || 'Chưa cập nhật'}</Text>
-          <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${item.employeeCode}` : 'Chưa có mã'}</Text>
+          <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${item.employeeCode.toUpperCase()}` : 'Chưa có mã'}</Text>
           
           {item.role && (
             <View style={styles.roleContainer}>
