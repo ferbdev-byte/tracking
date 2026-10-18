@@ -31,10 +31,10 @@ function createEmployeeIcon(marker: LocationData, isSelected?: boolean) {
   const initial = marker.userName ? marker.userName.substring(0, 2).toUpperCase() : marker.userId.substring(0, 2).toUpperCase();
   const color = getStatusBorderColor(marker.trackingStatus, marker.isLocationStale);
   
-  // Add a pulsing ring if working and not stale
-  const pulseHtml = (marker.trackingStatus === 'LIVE' && !marker.isLocationStale)
-    ? `<div class="absolute inset-0 rounded-full border-2 animate-ping opacity-50" style="border-color: ${color}"></div>`
-    : '';
+  // Status-based CSS pulse ring class (Live xanh, Stale vàng, Offline xám/đỏ)
+  const pulseClass = marker.isLocationStale || marker.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT'
+    ? 'leaflet-marker-pulse-stale'
+    : (marker.trackingStatus === 'LIVE' ? 'leaflet-marker-pulse-live' : 'leaflet-marker-pulse-offline');
 
   const selectedHtml = isSelected
     ? `<div class="absolute -inset-2.5 rounded-full border-[3px] border-blue-500 animate-pulse shadow-[0_0_15px_rgba(59,130,246,0.6)] z-0"></div>`
@@ -45,8 +45,7 @@ function createEmployeeIcon(marker: LocationData, isSelected?: boolean) {
     html: `
       <div class="relative w-9 h-9 transition-transform duration-300 ${isSelected ? 'scale-125 z-[5000]' : 'hover:scale-110'}">
         ${selectedHtml}
-        ${pulseHtml}
-        <div class="absolute inset-0 z-10 bg-white rounded-full border-[3px] flex items-center justify-center font-bold text-[13px] shadow-md ${isSelected ? 'text-blue-600' : 'text-slate-700'}" style="border-color: ${isSelected ? '#3b82f6' : color};">
+        <div class="absolute inset-0 z-10 bg-white rounded-full border-[3px] flex items-center justify-center font-bold text-[13px] shadow-md ${pulseClass} ${isSelected ? 'text-blue-600' : 'text-slate-700'}" style="border-color: ${isSelected ? '#3b82f6' : color};">
           ${initial}
         </div>
       </div>

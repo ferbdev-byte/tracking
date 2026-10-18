@@ -70,6 +70,10 @@ const DashboardAnalyticsSection = dynamic(() => import('../components/dashboard/
   ),
 });
 
+const NetworkTerrainHero = dynamic(() => import('../components/dashboard/NetworkTerrainHero'), {
+  ssr: false,
+});
+
 /* ────────────────────────────────────────────────────────
    Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
@@ -471,8 +475,16 @@ export default function DashboardPage() {
   }, { scope: dashboardGridRef });
 
   return (
-    <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] p-4 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)]">
-      <div ref={dashboardGridRef} className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
+    <div id="dashboard-scroll" className="w-full h-[calc(100vh-64px)] overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
+      {/* 3D Mini Network Terrain Hero Banner */}
+      <NetworkTerrainHero
+        countCheckedIn={countCheckedIn}
+        countLive={countLive}
+        countStale={countStale}
+        countOffline={countOffline}
+      />
+      <div className="flex-1 p-4 overflow-y-auto lg:overflow-hidden min-h-0">
+        <div ref={dashboardGridRef} className="flex flex-col lg:grid lg:grid-cols-[320px_1fr_320px] lg:auto-rows-min lg:grid-rows-[min-content_1fr_300px] gap-4 min-h-full lg:h-full">
         
         {/* AI Assistant Smart Alerts (Top Left) */}
         <AlertAssistant
@@ -688,6 +700,7 @@ export default function DashboardPage() {
         open={!!selectedCheckinId}
         onClose={() => setSelectedCheckinId(null)}
       />
+      </div>
     </div>
   );
 }
