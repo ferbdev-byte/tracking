@@ -32,6 +32,7 @@ import {
   FileText,
   Sparkles,
   Banknote,
+  FileSpreadsheet,
   Bell,
 } from "lucide-react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -751,7 +752,7 @@ export default function HomeScreen({ navigation }: any) {
               </View>
             </Animated.View>
 
-            {/* Banner Thông báo Lương đã về (Chạm mở thẳng chi tiết) */}
+            {/* Banner Thông báo Bảng công đã có (Chạm mở thẳng chi tiết) */}
             {payrollNotification && (
               <TouchableOpacity
                 activeOpacity={0.88}
@@ -760,12 +761,17 @@ export default function HomeScreen({ navigation }: any) {
                   hapticFeedback.action();
                   const notifId = payrollNotification.id;
                   markNotificationRead(notifId).catch(() => {});
+                  const slipId = payrollNotification.data?.slipId || payrollNotification.slipId;
                   setPayrollNotification(null);
-                  navigation.navigate("PayrollList");
+                  if (slipId) {
+                    navigation.navigate("PayrollDetail", { slipId, notificationId: notifId });
+                  } else {
+                    navigation.navigate("PayrollList");
+                  }
                 }}
               >
                 <View style={styles.payrollAlertIcon}>
-                  <Banknote size={22} color="#10B981" />
+                  <FileSpreadsheet size={22} color="#10B981" />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
@@ -787,7 +793,7 @@ export default function HomeScreen({ navigation }: any) {
               style={styles.quickActions}
               contentContainerStyle={{ paddingHorizontal: 20 }}
             >
-              {/* Quick Action: Phiếu lương (Luôn xuất hiện đầu hoặc cạnh Xin phép) */}
+              {/* Quick Action: Bảng công */}
               <Animated.View
                 style={{
                   opacity: quickActionAnims[3],
@@ -825,11 +831,11 @@ export default function HomeScreen({ navigation }: any) {
                       },
                     ]}
                   >
-                    <Banknote size={22} color="#10B981" />
+                    <FileSpreadsheet size={22} color="#10B981" />
                     {hasUnreadPayroll && <View style={styles.unreadDot} />}
                   </View>
                   <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Phiếu lương
+                    Bảng công
                   </Text>
                 </AnimatedButton>
               </Animated.View>

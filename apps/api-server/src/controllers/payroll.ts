@@ -330,18 +330,11 @@ export const publishAdminPeriod = async (req: AuthorizedRequest, res: Response) 
 
     return res.json({
       data: result,
-      message: `Đã phát hành kỳ lương thành công (${result.publishedSlipCount} phiếu lương)`
+      message: `Đã phát hành bảng công thành công (${result.publishedSlipCount} nhân viên)`
     });
   } catch (error: any) {
     console.error('[payroll] Error publishAdminPeriod:', error);
-    if (error.code === 'NEGATIVE_SALARY_DETECTED') {
-      return res.status(400).json({
-        error: error.message,
-        code: error.code,
-        details: error.details
-      });
-    }
-    return res.status(400).json({ error: error.message || 'Không thể phát hành kỳ lương' });
+    return res.status(400).json({ error: error.message || 'Không thể phát hành bảng công' });
   }
 };
 

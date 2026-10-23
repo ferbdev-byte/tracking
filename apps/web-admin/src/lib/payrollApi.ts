@@ -36,6 +36,8 @@ export interface PayrollSlipItem {
   standardWorkDays: number | null;
   actualWorkDays: number | null;
   overtimeHours: number | null;
+  leaveDays?: number | null;
+  leaveHours?: number | null;
   remainingAdvance: number;
   totalIncome: number;
   totalOther: number;
@@ -315,19 +317,19 @@ export async function upsertPayrollSlip(
     method: 'POST',
     body: JSON.stringify(data)
   });
-  return handleResponse<PayrollSlipItem>(res, 'Không thể lưu phiếu lương nhân viên');
+  return handleResponse<PayrollSlipItem>(res, 'Không thể lưu bảng công nhân viên');
 }
 
 export async function getPayrollSlipDetail(slipId: string): Promise<PayrollSlipItem> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}`);
-  return handleResponse<PayrollSlipItem>(res, 'Không thể tải chi tiết phiếu lương');
+  return handleResponse<PayrollSlipItem>(res, 'Không thể tải chi tiết bảng công');
 }
 
 export async function deletePayrollSlip(slipId: string): Promise<{ id: string }> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}`, {
     method: 'DELETE'
   });
-  return handleResponse<{ id: string }>(res, 'Không thể xóa phiếu lương');
+  return handleResponse<{ id: string }>(res, 'Không thể xóa bảng công');
 }
 
 /**
@@ -401,6 +403,8 @@ export interface ImportTimesheetRowInput {
   standardWorkDays?: number | null;
   actualWorkDays?: number | null;
   overtimeHours?: number | null;
+  leaveDays?: number | null;
+  leaveHours?: number | null;
 }
 
 export interface ImportTimesheetResult {

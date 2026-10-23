@@ -79,7 +79,7 @@ export default function PayrollPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [createMonth, setCreateMonth] = useState<number>(new Date().getMonth() + 1);
   const [createYear, setCreateYear] = useState<number>(currentYear);
-  const [createName, setCreateName] = useState<string>(`Bảng lương Tháng ${new Date().getMonth() + 1}/${currentYear}`);
+  const [createName, setCreateName] = useState<string>(`Bảng công Tháng ${new Date().getMonth() + 1}/${currentYear}`);
   const [createNote, setCreateNote] = useState<string>('');
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -87,11 +87,11 @@ export default function PayrollPage() {
   // Modal Nhập bảng chấm công
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // Cập nhật tên kỳ lương tự động khi đổi tháng/năm trong modal
+  // Cập nhật tên kỳ công tự động khi đổi tháng/năm trong modal
   const handleMonthYearChange = (m: number, y: number) => {
     setCreateMonth(m);
     setCreateYear(y);
-    setCreateName(`Bảng lương Tháng ${m}/${y}`);
+    setCreateName(`Bảng công Tháng ${m}/${y}`);
   };
 
   const fetchPeriods = async () => {
@@ -140,7 +140,7 @@ export default function PayrollPage() {
     setCreateError(null);
 
     if (!createName.trim()) {
-      setCreateError('Tên kỳ lương không được để trống');
+      setCreateError('Tên kỳ công không được để trống');
       return;
     }
     if (createMonth < 1 || createMonth > 12) {
@@ -160,13 +160,13 @@ export default function PayrollPage() {
         year: createYear,
         note: createNote.trim() || undefined
       });
-      showToast(`Đã tạo kỳ lương "${created.name}" thành công`, 'success');
+      showToast(`Đã tạo kỳ công "${created.name}" thành công`, 'success');
       setIsCreateModalOpen(false);
       setCreateNote('');
       fetchPeriods();
       router.push(`/payroll/${created.id}`);
     } catch (err: any) {
-      setCreateError(err.message || 'Không thể tạo kỳ lương');
+      setCreateError(err.message || 'Không thể tạo kỳ công');
     } finally {
       setCreateSubmitting(false);
     }
@@ -208,12 +208,12 @@ export default function PayrollPage() {
           <div>
             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
               <span className="p-2.5 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
-                <Banknote size={26} />
+                <FileSpreadsheet size={26} />
               </span>
-              Quản lý Bảng lương
+              Quản lý Bảng công
             </h1>
             <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
-              Theo dõi, lập phiếu và phê duyệt phát hành bảng lương toàn tổ chức
+              Theo dõi, tổng hợp và phê duyệt phát hành bảng công toàn tổ chức
             </p>
           </div>
 
@@ -238,7 +238,7 @@ export default function PayrollPage() {
               style={{ background: 'var(--fp-accent)' }}
             >
               <Plus size={18} />
-              Tạo kỳ lương mới
+              Tạo kỳ công mới
             </button>
           </div>
         </div>
@@ -267,7 +267,7 @@ export default function PayrollPage() {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)]" size={18} />
             <input
               type="text"
-              placeholder="Tìm theo tên kỳ lương hoặc ghi chú..."
+              placeholder="Tìm theo tên kỳ công hoặc ghi chú..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white placeholder-[var(--fp-text-muted)] text-sm focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
@@ -346,12 +346,12 @@ export default function PayrollPage() {
           >
             <EmptyState3D
               enable3D={false}
-              icon={<Banknote size={32} className="text-[var(--fp-accent)]" />}
-              title="Chưa có kỳ lương nào"
+              icon={<FileSpreadsheet size={32} className="text-[var(--fp-accent)]" />}
+              title="Chưa có kỳ công nào"
               description={
                 searchQuery || filterStatus !== 'ALL' || filterYear !== 'ALL'
-                  ? 'Không có kỳ lương nào phù hợp với bộ lọc tìm kiếm hiện tại.'
-                  : 'Bắt đầu bằng việc khởi tạo kỳ lương mới cho tháng này.'
+                  ? 'Không có kỳ công nào phù hợp với bộ lọc tìm kiếm hiện tại.'
+                  : 'Bắt đầu bằng việc khởi tạo kỳ công mới cho tháng này.'
               }
               action={
                 searchQuery || filterStatus !== 'ALL' || filterYear !== 'ALL' ? (
@@ -373,7 +373,7 @@ export default function PayrollPage() {
                     className="px-4 py-2 text-xs font-semibold text-white rounded-lg transition-colors shadow-md"
                     style={{ background: 'var(--fp-accent)' }}
                   >
-                    Khởi tạo kỳ lương ngay
+                    Khởi tạo kỳ công ngay
                   </button>
                 )
               }
@@ -388,7 +388,7 @@ export default function PayrollPage() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Tên kỳ lương</th>
+                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Tên kỳ công</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thời gian</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider text-center">Số phiếu</th>
                     <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Trạng thái</th>
@@ -468,7 +468,7 @@ export default function PayrollPage() {
                   <span className="p-2 rounded-lg bg-[var(--fp-accent)]/10 text-[var(--fp-accent)]">
                     <Plus size={20} />
                   </span>
-                  <h3 className="text-lg font-bold text-white">Tạo kỳ lương mới</h3>
+                  <h3 className="text-lg font-bold text-white">Tạo kỳ công mới</h3>
                 </div>
                 <button
                   type="button"
@@ -523,13 +523,13 @@ export default function PayrollPage() {
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--fp-text-secondary)] mb-1.5">
-                    Tên kỳ lương <span className="text-red-400">*</span>
+                    Tên kỳ công <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     value={createName}
                     onChange={(e) => setCreateName(e.target.value)}
-                    placeholder="VD: Bảng lương Tháng 10/2026"
+                    placeholder="VD: Bảng công Tháng 10/2026"
                     className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
                     required
                   />
@@ -543,7 +543,7 @@ export default function PayrollPage() {
                     value={createNote}
                     onChange={(e) => setCreateNote(e.target.value)}
                     rows={3}
-                    placeholder="Ghi chú về đợt chi trả lương, phụ cấp đặc biệt (nếu có)..."
+                    placeholder="Ghi chú về kỳ công (nếu có)..."
                     className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)] resize-none"
                   />
                 </div>
@@ -563,7 +563,7 @@ export default function PayrollPage() {
                     className="px-5 py-2 rounded-xl text-sm font-medium text-white shadow-lg transition-all disabled:opacity-50"
                     style={{ background: 'var(--fp-accent)' }}
                   >
-                    {createSubmitting ? 'Đang khởi tạo...' : 'Tạo kỳ lương'}
+                    {createSubmitting ? 'Đang khởi tạo...' : 'Tạo kỳ công'}
                   </button>
                 </div>
               </form>

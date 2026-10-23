@@ -112,7 +112,7 @@ export default function PayrollPeriodDetailPage() {
       const data = await getPayrollPeriodDetail(periodId);
       setPeriod(data);
     } catch (err: any) {
-      setError(err.message || 'Lỗi khi tải chi tiết kỳ lương');
+      setError(err.message || 'Lỗi khi tải chi tiết kỳ công');
     } finally {
       setLoading(false);
     }
@@ -128,23 +128,16 @@ export default function PayrollPeriodDetailPage() {
 
   // Thống kê tổng quan từ danh sách slips
   const totals = useMemo(() => {
-    if (!period?.slips) return { slipCount: 0, totalIncome: 0, totalDeduction: 0, netSalary: 0 };
+    if (!period?.slips) return { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0 };
     return period.slips.reduce(
       (acc, s) => {
         acc.slipCount += 1;
-        acc.totalIncome += Number(s.totalIncome || 0);
-        acc.totalDeduction += Number(s.totalDeduction || 0);
-        acc.netSalary += Number(s.netSalary || 0);
+        acc.totalOvertimeHours += Number(s.overtimeHours || 0);
+        acc.totalLeaveDays += Number(s.leaveDays || 0);
         return acc;
       },
-      { slipCount: 0, totalIncome: 0, totalDeduction: 0, netSalary: 0 }
+      { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0 }
     );
-  }, [period?.slips]);
-
-  // Danh sách các phiếu có thực nhận = 0 đ (dùng để cảnh báo khi phát hành)
-  const zeroSalarySlips = useMemo(() => {
-    if (!period?.slips) return [];
-    return period.slips.filter((s) => Number(s.netSalary || 0) === 0);
   }, [period?.slips]);
 
   // Lọc phiếu theo tìm kiếm
@@ -167,7 +160,7 @@ export default function PayrollPeriodDetailPage() {
     try {
       const res = await publishPayrollPeriod(periodId);
       showToast(
-        `Phát hành kỳ lương thành công! (${res.publishedSlipCount} nhân viên đã có thể xem phiếu lương)`,
+        `Phát hành bảng công thành công! (${res.publishedSlipCount} nhân viên đã có thể xem bảng công)`,
         'success'
       );
       setIsPublishModalOpen(false);
@@ -175,7 +168,7 @@ export default function PayrollPeriodDetailPage() {
     } catch (err: any) {
       setIsPublishModalOpen(false);
       setActionError({
-        message: err.message || 'Không thể phát hành kỳ lương',
+        message: err.message || 'Không thể phát hành bảng công',
         code: err.code,
         details: err.details
       });
@@ -196,12 +189,12 @@ export default function PayrollPeriodDetailPage() {
     setIsSubmittingAction(true);
     try {
       await revokePayrollPeriod(periodId, revokeReason.trim());
-      showToast('Đã thu hồi kỳ lương thành công. Nhân viên sẽ không còn thấy phiếu lương.', 'success');
+      showToast('Đã thu hồi bảng công thành công. Nhân viên sẽ không còn thấy bảng công.', 'success');
       setIsRevokeModalOpen(false);
       setRevokeReason('');
       await fetchDetail();
     } catch (err: any) {
-      setRevokeError(err.message || 'Không thể thu hồi kỳ lương');
+      setRevokeError(err.message || 'Không thể thu hồi bảng công');
     } finally {
       setIsSubmittingAction(false);
     }
@@ -213,12 +206,12 @@ export default function PayrollPeriodDetailPage() {
     setActionError(null);
     try {
       await reopenPayrollPeriod(periodId, 'Quản trị viên mở lại để hiệu chỉnh');
-      showToast('Đã chuyển kỳ lương về bản nháp thành công để tiếp tục chỉnh sửa.', 'success');
+      showToast('Đã chuyển bảng công về bản nháp thành công để tiếp tục chỉnh sửa.', 'success');
       setIsReopenModalOpen(false);
       await fetchDetail();
     } catch (err: any) {
       setIsReopenModalOpen(false);
-      setActionError({ message: err.message || 'Không thể mở lại kỳ lương' });
+      setActionError({ message: err.message || 'Không thể mở lại bảng công' });
     } finally {
       setIsSubmittingAction(false);
     }
@@ -229,11 +222,11 @@ export default function PayrollPeriodDetailPage() {
     setIsSubmittingAction(true);
     try {
       await deletePayrollPeriod(periodId);
-      showToast('Đã xóa kỳ lương thành công', 'success');
+      showToast('Đã xóa kỳ công thành công', 'success');
       router.push('/payroll');
     } catch (err: any) {
       setIsDeleteModalOpen(false);
-      setActionError({ message: err.message || 'Không thể xóa kỳ lương' });
+      setActionError({ message: err.message || 'Không thể xóa kỳ công' });
     } finally {
       setIsSubmittingAction(false);
     }
@@ -252,7 +245,7 @@ export default function PayrollPeriodDetailPage() {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
           <p className="text-[var(--fp-text-muted)] text-sm mb-6">
-            Chỉ tài khoản Quản trị cấp cao (SUPER_ADMIN) mới có quyền xem và xử lý chi tiết bảng lương.
+            Chỉ tài khoản Quản trị cấp cao (SUPER_ADMIN) mới có quyền xem và xử lý chi tiết bảng công.
           </p>
           <Link
             href="/"
@@ -291,12 +284,12 @@ export default function PayrollPeriodDetailPage() {
             href="/payroll"
             className="inline-flex items-center gap-2 text-sm text-[var(--fp-text-muted)] hover:text-white transition-colors"
           >
-            <ArrowLeft size={16} /> Quay lại danh sách kỳ lương
+            <ArrowLeft size={16} /> Quay lại danh sách kỳ công
           </Link>
           <div className="p-6 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-center space-y-3">
             <AlertCircle size={36} className="mx-auto" />
-            <h3 className="text-lg font-bold">{error || 'Không tìm thấy kỳ lương yêu cầu'}</h3>
-            <p className="text-sm text-red-400/80">Kỳ lương có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu.</p>
+            <h3 className="text-lg font-bold">{error || 'Không tìm thấy kỳ công yêu cầu'}</h3>
+            <p className="text-sm text-red-400/80">Kỳ công có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu.</p>
             <button
               onClick={fetchDetail}
               className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 rounded-xl text-sm font-semibold transition-colors"
@@ -322,7 +315,7 @@ export default function PayrollPeriodDetailPage() {
             className="inline-flex items-center gap-2 text-sm text-[var(--fp-text-muted)] hover:text-white transition-colors group"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-            Danh sách kỳ lương
+            Danh sách kỳ công
           </Link>
 
           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
@@ -365,7 +358,7 @@ export default function PayrollPeriodDetailPage() {
                   className="px-3.5 py-2 rounded-xl font-medium text-xs text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-all flex items-center gap-1.5"
                 >
                   <Trash2 size={15} />
-                  Xóa kỳ lương
+                  Xóa kỳ công
                 </button>
 
                 <button
@@ -375,7 +368,7 @@ export default function PayrollPeriodDetailPage() {
                   className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={15} />
-                  Phát hành bảng lương
+                  Phát hành bảng công
                 </button>
               </>
             )}
@@ -393,7 +386,7 @@ export default function PayrollPeriodDetailPage() {
                 className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-red-600 hover:bg-red-500 transition-all shadow-lg flex items-center gap-2"
               >
                 <XCircle size={15} />
-                Thu hồi bảng lương
+                Thu hồi bảng công
               </button>
             )}
 
@@ -406,53 +399,28 @@ export default function PayrollPeriodDetailPage() {
                 className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-amber-600 hover:bg-amber-500 transition-all shadow-lg flex items-center gap-2"
               >
                 <RotateCcw size={15} />
-                Mở lại thành bản nháp
+                Mở lại bản nháp
               </button>
             )}
           </div>
         </div>
 
-        {/* Khung cảnh báo lỗi hành động nghiệp vụ (Ví dụ: Lương âm hoặc kỳ rỗng) */}
+        {/* Khung cảnh báo lỗi hành động */}
         {actionError && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm space-y-2">
-            <div className="flex items-start gap-2 font-semibold text-red-400">
-              <AlertCircle size={18} className="shrink-0 mt-0.5" />
-              <span>{actionError.message}</span>
-            </div>
-
-            {/* Nếu phát hiện lỗi lương âm: Liệt kê chi tiết các phiếu bị lỗi */}
-            {actionError.code === 'NEGATIVE_SALARY_DETECTED' && actionError.details && actionError.details.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-red-500/20 text-xs">
-                <div className="font-semibold text-red-300 mb-2">Danh sách nhân viên bị âm thực lãnh:</div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {actionError.details.map((detail) => (
-                    <div
-                      key={detail.slipId}
-                      className="p-2.5 rounded-lg bg-red-950/40 border border-red-500/30 flex items-center justify-between"
-                    >
-                      <div>
-                        <div className="font-medium text-white">{detail.fullName}</div>
-                        <div className="text-[11px] text-red-400 font-mono">Mã NV: {detail.employeeCode}</div>
-                      </div>
-                      <div className="text-right font-bold text-red-400">
-                        {formatVND(detail.netSalary)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
+            <AlertCircle size={18} className="shrink-0 mt-0.5" />
+            <span>{actionError.message}</span>
           </div>
         )}
 
         {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div
             className="p-5 rounded-2xl relative overflow-hidden"
             style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
           >
             <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng số phiếu lương
+              Tổng số nhân viên
             </div>
             <div className="text-2xl font-bold text-white flex items-baseline gap-2">
               {totals.slipCount}
@@ -465,22 +433,11 @@ export default function PayrollPeriodDetailPage() {
             style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
           >
             <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng thu nhập (Gộp)
+              Tổng giờ tăng ca
             </div>
-            <div className="text-2xl font-bold text-emerald-400">
-              {formatVND(totals.totalIncome)}
-            </div>
-          </div>
-
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng các khoản khấu trừ
-            </div>
-            <div className="text-2xl font-bold text-amber-400">
-              {formatVND(totals.totalDeduction)}
+            <div className="text-2xl font-bold text-amber-400 flex items-baseline gap-2">
+              {totals.totalOvertimeHours}
+              <span className="text-xs font-normal text-[var(--fp-text-muted)]">giờ</span>
             </div>
           </div>
 
@@ -489,24 +446,25 @@ export default function PayrollPeriodDetailPage() {
             style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
           >
             <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng quỹ thực nhận (Net)
+              Tổng ngày nghỉ
             </div>
-            <div className="text-2xl font-bold text-[var(--fp-accent)]">
-              {formatVND(totals.netSalary)}
+            <div className="text-2xl font-bold text-rose-400 flex items-baseline gap-2">
+              {totals.totalLeaveDays}
+              <span className="text-xs font-normal text-[var(--fp-text-muted)]">ngày</span>
             </div>
           </div>
         </div>
 
-        {/* Danh sách Phiếu lương trong kỳ */}
+        {/* Danh sách Bảng công trong kỳ */}
         <div
           className="rounded-2xl border border-[var(--fp-border)] overflow-hidden shadow-xl"
           style={{ background: 'var(--fp-surface)' }}
         >
           <div className="p-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h3 className="font-bold text-white text-base">Danh sách phiếu lương nhân viên</h3>
+              <h3 className="font-bold text-white text-base">Danh sách bảng công nhân viên</h3>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                Chi tiết thu nhập, giảm trừ và tiền lương thực lĩnh của từng nhân viên
+                Chi tiết ngày công chuẩn, thực tế, công tính, ngày nghỉ và giờ tăng ca của từng nhân viên
               </p>
             </div>
 
@@ -529,7 +487,7 @@ export default function PayrollPeriodDetailPage() {
                 </button>
               ) : (
                 <span
-                  title="Kỳ lương đã phát hành/thu hồi, việc nhập chấm công đã bị khóa."
+                  title="Kỳ công đã phát hành/thu hồi, việc nhập chấm công đã bị khóa."
                   className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center gap-1.5 whitespace-nowrap select-none"
                 >
                   <Lock size={13} className="text-amber-400" />
@@ -542,10 +500,10 @@ export default function PayrollPeriodDetailPage() {
           {filteredSlips.length === 0 ? (
             <div className="py-12 text-center text-[var(--fp-text-muted)] text-sm space-y-2">
               <Info size={32} className="mx-auto text-slate-600" />
-              <p>Chưa có phiếu lương nào trong kỳ này hoặc không khớp với từ khóa tìm kiếm.</p>
+              <p>Chưa có bảng công nào trong kỳ này hoặc không khớp với từ khóa tìm kiếm.</p>
               {period.status === 'DRAFT' && (
                 <p className="text-xs text-amber-400">
-                  ⚠️ Lưu ý: Kỳ lương phải có ít nhất 1 phiếu lương với thực nhận hợp lệ để có thể phát hành.
+                  ⚠️ Lưu ý: Kỳ phải có ít nhất 1 bảng công của nhân viên để có thể phát hành.
                 </p>
               )}
             </div>
@@ -558,16 +516,13 @@ export default function PayrollPeriodDetailPage() {
                     <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
                       Công chuẩn / Thực (min)
                     </th>
+                    <th className="p-4 text-center">Nghỉ (ngày / giờ)</th>
                     <th className="p-4 text-center">Tăng ca (h)</th>
-                    <th className="p-4 text-right">Tổng thu nhập</th>
-                    <th className="p-4 text-right">Tổng khấu trừ</th>
-                    <th className="p-4 text-right">Thực nhận (Net)</th>
                     <th className="p-4 text-center">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--fp-border)] text-sm">
                   {filteredSlips.map((slip) => {
-                    const isNegative = slip.netSalary < 0;
                     const workMetrics = calculateEffectiveWorkDays(
                       slip.actualWorkDays,
                       slip.standardWorkDays,
@@ -603,7 +558,7 @@ export default function PayrollPeriodDetailPage() {
                               {workMetrics.isOverStandard && (
                                 <span
                                   className="inline-flex items-center text-sky-400 hover:text-sky-300 transition-colors cursor-help"
-                                  title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính lương: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
+                                  title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính công: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
                                 >
                                   <Info size={13} />
                                 </span>
@@ -617,23 +572,18 @@ export default function PayrollPeriodDetailPage() {
                           </div>
                         </td>
 
-                        <td className="p-4 text-center text-xs text-slate-300">
+                        <td className="p-4 text-center text-xs text-slate-300 font-mono">
+                          {slip.leaveDays != null || slip.leaveHours != null ? (
+                            <span>
+                              {slip.leaveDays ?? 0} ngày <span className="text-slate-500">({slip.leaveHours ?? 0}h)</span>
+                            </span>
+                          ) : (
+                            '-'
+                          )}
+                        </td>
+
+                        <td className="p-4 text-center text-xs text-slate-300 font-mono">
                           {slip.overtimeHours ? `${slip.overtimeHours}h` : '-'}
-                        </td>
-
-                        <td className="p-4 text-right font-medium text-emerald-400">
-                          {formatVND(slip.totalIncome)}
-                        </td>
-
-                        <td className="p-4 text-right font-medium text-amber-400">
-                          {formatVND(slip.totalDeduction)}
-                        </td>
-
-                        <td className="p-4 text-right">
-                          <span className={`font-bold ${isNegative ? 'text-red-400 bg-red-950/40 px-2 py-1 rounded border border-red-500/40' : 'text-[var(--fp-accent)]'}`}>
-                            {formatVND(slip.netSalary)}
-                            {isNegative && ' ⚠️'}
-                          </span>
                         </td>
 
                         <td className="p-4 text-center">
@@ -661,12 +611,12 @@ export default function PayrollPeriodDetailPage() {
         >
           <div className="flex items-center gap-2 text-white font-bold text-base border-b border-[var(--fp-border)] pb-3">
             <History size={18} className="text-[var(--fp-accent)]" />
-            <h3>Lịch sử thay đổi trạng thái kỳ lương</h3>
+            <h3>Lịch sử thay đổi trạng thái kỳ công</h3>
           </div>
 
           {!period.statusHistories || period.statusHistories.length === 0 ? (
             <div className="text-xs text-[var(--fp-text-muted)] py-2">
-              Kỳ lương này chưa có lịch sử thay đổi trạng thái (hiện đang ở trạng thái khởi tạo DRAFT).
+              Kỳ công này chưa có lịch sử thay đổi trạng thái (hiện đang ở trạng thái khởi tạo DRAFT).
             </div>
           ) : (
             <div className="space-y-3">
@@ -709,43 +659,24 @@ export default function PayrollPeriodDetailPage() {
         {/* Modal Xác nhận Phát hành */}
         <ConfirmModal
           open={isPublishModalOpen}
-          title="Xác nhận phát hành bảng lương"
+          title="Xác nhận phát hành bảng công"
           message={
             <div className="space-y-3 text-sm">
               <p>
-                Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} phiếu lương</strong> trong
-                kỳ <strong className="text-[var(--fp-accent)]">{period.name}</strong> sẽ được công khai.
+                Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} nhân viên</strong> trong
+                kỳ <strong className="text-[var(--fp-accent)]">{period.name}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
               </p>
 
-              {/* Tóm tắt thông tin phát hành: số phiếu và tổng thực nhận */}
+              {/* Tóm tắt thông tin phát hành: số nhân viên */}
               <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[var(--fp-text-muted)]">Tổng số phiếu lương:</span>
-                  <span className="font-semibold text-white">{totals.slipCount} phiếu</span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-[var(--fp-border)]">
-                  <span className="text-[var(--fp-text-muted)]">Tổng thực nhận (Net):</span>
-                  <span className="text-sm font-bold text-[var(--fp-accent)]">{formatVND(totals.netSalary)}</span>
+                  <span className="text-[var(--fp-text-muted)]">Tổng số nhân viên nhận bảng công:</span>
+                  <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
                 </div>
               </div>
 
-              {/* Cảnh báo màu vàng nếu có phiếu thực nhận = 0 đ */}
-              {zeroSalarySlips.length > 0 && (
-                <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2.5">
-                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-400" />
-                  <div className="space-y-0.5">
-                    <div className="font-semibold text-amber-200">
-                      Có {zeroSalarySlips.length} phiếu thực nhận 0 đ
-                    </div>
-                    <div className="text-amber-300/80">
-                      Hệ thống vẫn cho phép phát hành nếu những nhân viên này không phát sinh lương trong kỳ.
-                    </div>
-                  </div>
-                </div>
-              )}
-
               <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
-                🔔 Từng nhân viên có phiếu sẽ nhận thông báo &quot;Lương tháng {period.month}/{period.year} đã về&quot; và có thể xem chi tiết phiếu lương trên app di động.
+                🔔 Từng nhân viên sẽ nhận thông báo &quot;Bảng công đã có - Bảng công tháng {period.month}/{period.year} đã có&quot;.
               </p>
             </div>
           }
@@ -755,37 +686,37 @@ export default function PayrollPeriodDetailPage() {
           onCancel={() => setIsPublishModalOpen(false)}
         />
 
-        {/* Modal Xác nhận Xóa kỳ lương */}
+        {/* Modal Xác nhận Xóa kỳ công */}
         <ConfirmModal
           open={isDeleteModalOpen}
-          title="Xác nhận xóa kỳ lương"
+          title="Xác nhận xóa kỳ công"
           message={
             <div className="space-y-2 text-sm text-red-300">
-              <p>Bạn có chắc chắn muốn xóa kỳ lương <strong className="text-white">{period.name}</strong>?</p>
+              <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{period.name}</strong>?</p>
               <p className="text-xs">
-                Toàn bộ dữ liệu bảng lương và các phiếu lương bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
+                Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
               </p>
             </div>
           }
-          confirmText={isSubmittingAction ? 'Đang xóa...' : 'Xóa kỳ lương'}
+          confirmText={isSubmittingAction ? 'Đang xóa...' : 'Xóa kỳ công'}
           cancelText="Hủy bỏ"
           isDestructive={true}
           onConfirm={handleDelete}
           onCancel={() => setIsDeleteModalOpen(false)}
         />
 
-        {/* Modal Mở lại kỳ lương */}
+        {/* Modal Mở lại kỳ công */}
         <ConfirmModal
           open={isReopenModalOpen}
-          title="Mở lại kỳ lương thành bản nháp"
-          message="Bạn có chắc chắn muốn mở lại kỳ lương này về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?"
+          title="Mở lại kỳ công thành bản nháp"
+          message="Bạn có chắc chắn muốn mở lại kỳ công này về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?"
           confirmText={isSubmittingAction ? 'Đang mở lại...' : 'Mở lại bản nháp'}
           cancelText="Hủy bỏ"
           onConfirm={handleReopen}
           onCancel={() => setIsReopenModalOpen(false)}
         />
 
-        {/* Modal Thu hồi Kỳ lương (Bắt buộc nhập lý do) */}
+        {/* Modal Thu hồi Kỳ công (Bắt buộc nhập lý do) */}
         {isRevokeModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
             <div
@@ -797,7 +728,7 @@ export default function PayrollPeriodDetailPage() {
                   <span className="p-2 rounded-lg bg-red-500/10 border border-red-500/20">
                     <XCircle size={20} />
                   </span>
-                  <h3 className="text-lg font-bold text-white">Thu hồi bảng lương</h3>
+                  <h3 className="text-lg font-bold text-white">Thu hồi bảng công</h3>
                 </div>
                 <button
                   type="button"
@@ -817,7 +748,7 @@ export default function PayrollPeriodDetailPage() {
 
               <form onSubmit={handleRevoke} className="space-y-4">
                 <p className="text-xs text-[var(--fp-text-muted)] leading-relaxed">
-                  Khi thu hồi, nhân viên sẽ <strong className="text-white">không còn nhìn thấy</strong> phiếu lương của kỳ này nữa.
+                  Khi thu hồi, nhân viên sẽ <strong className="text-white">không còn nhìn thấy</strong> bảng công của kỳ này nữa.
                   Lý do thu hồi là bắt buộc và sẽ được ghi nhận vào lịch sử kiểm toán của hệ thống.
                 </p>
 

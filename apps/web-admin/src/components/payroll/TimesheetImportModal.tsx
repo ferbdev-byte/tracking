@@ -279,7 +279,9 @@ export default function TimesheetImportModal({
           fullName: r.fullName,
           standardWorkDays: r.standardWorkDays,
           actualWorkDays: r.actualWorkDays,
-          overtimeHours: r.overtimeHours
+          overtimeHours: r.overtimeHours,
+          leaveDays: r.leaveDays,
+          leaveHours: r.leaveHours
         }));
 
       if (matchedOnlyRows.length === 0) {
@@ -477,27 +479,27 @@ export default function TimesheetImportModal({
                 </div>
               </div>
 
-              {/* Thông báo tình trạng Kỳ lương theo tháng/năm đã chọn */}
+              {/* Thông báo tình trạng Kỳ công theo tháng/năm đã chọn */}
               <div>
                 {!targetPeriod ? (
                   <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs flex items-center gap-2.5">
                     <Info size={16} className="shrink-0 text-sky-400" />
                     <div>
-                      Kỳ lương chưa tồn tại trên hệ thống: <strong className="text-white font-semibold">Sẽ tự động tạo kỳ "Bảng lương Tháng {selectedMonth}/{selectedYear}" (Bản nháp DRAFT)</strong> và nạp các phiếu lương khớp.
+                      Kỳ công chưa tồn tại trên hệ thống: <strong className="text-white font-semibold">Sẽ tự động tạo kỳ "Bảng công Tháng {selectedMonth}/{selectedYear}" (Bản nháp DRAFT)</strong> và nạp các bảng công nhân viên khớp.
                     </div>
                   </div>
                 ) : targetPeriod.status === 'DRAFT' ? (
                   <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2.5">
                     <AlertTriangle size={16} className="shrink-0 text-amber-400" />
                     <div>
-                      Kỳ lương <strong className="text-white">{targetPeriod.name}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} phiếu lương ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-white">cập nhật 3 trường Công chuẩn, Công thực tế, Tăng ca</strong> cho nhân viên khớp (không làm mất các khoản tiền lương đã nhập).
+                      Kỳ công <strong className="text-white">{targetPeriod.name}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-white">cập nhật các trường Công chuẩn, Công thực tế, Nghỉ, Tăng ca</strong> cho nhân viên khớp.
                     </div>
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2.5">
                     <AlertCircle size={16} className="shrink-0 text-red-400" />
                     <div>
-                      Kỳ lương <strong className="text-white">{targetPeriod.name}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
+                      Kỳ công <strong className="text-white">{targetPeriod.name}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
                     </div>
                   </div>
                 )}
@@ -600,7 +602,8 @@ export default function TimesheetImportModal({
                         <th className="p-3">Họ tên</th>
                         <th className="p-3 text-center">Công chuẩn</th>
                         <th className="p-3 text-center">Công thực tế</th>
-                        <th className="p-3 text-center">Công tính lương</th>
+                        <th className="p-3 text-center">Công tính</th>
+                        <th className="p-3 text-center">Nghỉ (ngày/giờ)</th>
                         <th className="p-3 text-center">Tăng ca (h)</th>
                         <th className="p-3 text-center">Trạng thái khớp</th>
                         <th className="p-3">Cảnh báo / Ghi chú</th>
@@ -609,7 +612,7 @@ export default function TimesheetImportModal({
                     <tbody className="divide-y divide-[var(--fp-border)] bg-[var(--fp-surface)]">
                       {filteredPreviewRows.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="p-6 text-center text-slate-400">
+                          <td colSpan={9} className="p-6 text-center text-slate-400">
                             Không có dòng nào khớp với bộ lọc hiện tại.
                           </td>
                         </tr>
@@ -636,6 +639,15 @@ export default function TimesheetImportModal({
                             </td>
                             <td className="p-3 text-center font-mono text-emerald-400 font-bold">
                               {row.effectiveWorkDays}
+                            </td>
+                            <td className="p-3 text-center font-mono text-slate-300 whitespace-nowrap">
+                              {row.leaveDays > 0 || row.leaveHours > 0 ? (
+                                <span>
+                                  {row.leaveDays} ngày <span className="text-slate-500">({row.leaveHours}h)</span>
+                                </span>
+                              ) : (
+                                <span className="text-slate-500">0</span>
+                              )}
                             </td>
                             <td className="p-3 text-center font-mono text-amber-300">
                               {row.overtimeHours > 0 ? `${row.overtimeHours}h` : '-'}
@@ -741,7 +753,7 @@ export default function TimesheetImportModal({
                 ) : (
                   <>
                     <Check size={14} />
-                    Áp dụng vào bảng lương
+                    Áp dụng vào bảng công
                   </>
                 )}
               </button>
@@ -750,17 +762,17 @@ export default function TimesheetImportModal({
         </div>
       </div>
 
-      {/* Modal Xác nhận ghi đè phiếu lương khi kỳ đã có sẵn phiếu */}
+      {/* Modal Xác nhận ghi đè bảng công khi kỳ đã có sẵn */}
       <ConfirmModal
         open={isConfirmOpen}
         title="Xác nhận cập nhật bảng chấm công"
         message={
           <div className="space-y-2 text-xs text-slate-300">
             <p>
-              Kỳ lương <strong className="text-white">{targetPeriod?.name}</strong> đã có sẵn <strong className="text-amber-400">{targetPeriod?.slipCount} phiếu lương</strong>.
+              Kỳ công <strong className="text-white">{targetPeriod?.name}</strong> đã có sẵn <strong className="text-amber-400">{targetPeriod?.slipCount} bảng công</strong>.
             </p>
             <p className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20 text-amber-300">
-              ⚠️ Hành động này sẽ cập nhật lại <strong className="text-white">3 trường: Công chuẩn, Công thực tế và Giờ tăng ca</strong> cho <strong className="text-white">{summaryStats.matched} nhân viên</strong> có trong file. Toàn bộ các khoản mục tiền lương (lương cơ bản, phụ cấp, thưởng, khấu trừ...) đã nhập trước đó sẽ được giữ nguyên 100%.
+              ⚠️ Hành động này sẽ cập nhật lại <strong className="text-white">các trường: Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca</strong> cho <strong className="text-white">{summaryStats.matched} nhân viên</strong> có trong file.
             </p>
             <p>Bạn có chắc chắn muốn tiếp tục áp dụng?</p>
           </div>

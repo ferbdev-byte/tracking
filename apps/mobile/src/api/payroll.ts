@@ -17,35 +17,28 @@ export interface PayrollSlipSummary {
   effectiveWorkDays: number | null;
   overDays: number;
   isOverStandard: boolean;
+  leaveDays: number;
+  leaveHours: number;
   overtimeHours: number | null;
-  remainingAdvance: number;
-  totalIncome: number;
-  totalOther: number;
-  totalDeduction: number;
-  netSalary: number;
+  note: string | null;
   status: string;
   publishedAt: string | null;
 }
 
-export interface PayrollItem {
-  id: string;
-  slipId: string;
-  group: 'INCOME' | 'OTHER' | 'DEDUCTION';
-  name: string;
-  amount: number;
-  order: number;
-  note: string | null;
-}
-
 export interface PayrollSlipDetail extends PayrollSlipSummary {
-  note: string | null;
-  items: PayrollItem[];
   user?: {
     id: string;
     fullName: string;
     employeeCode?: string;
     department?: string;
     position?: string;
+  };
+  period?: {
+    id: string;
+    name: string;
+    month: number;
+    year: number;
+    status: string;
   };
 }
 

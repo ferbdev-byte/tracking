@@ -13,6 +13,8 @@ export interface ParsedTimesheetRow {
   actualWorkDays: number;
   standardWorkDays: number;
   effectiveWorkDays: number;
+  leaveDays: number;
+  leaveHours: number;
   overtimeHours: number;
   dailyHoursSum: number;
   hasStandardWorkDaysInFile: boolean;
@@ -171,6 +173,8 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
   let totalWorkCol = -1;
   let stdWorkCol = -1;
   let overtimeCol = -1;
+  let leaveDaysCol = -1;
+  let leaveHoursCol = -1;
   const dayCols: { day: number; col: number }[] = [];
 
   for (let r = 1; r <= Math.min(25, worksheet.rowCount); r++) {
@@ -214,6 +218,30 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
       stdWorkCol = colNum;
     } else if (norm.includes('TĂNG CA') || norm.includes('TANG CA') || norm.includes('GIỜ TC') || norm === 'TC (H)') {
       overtimeCol = colNum;
+    } else if (
+      norm.includes('NGHỈ (NGÀY)') ||
+      norm.includes('NGHI (NGAY)') ||
+      norm.includes('SỐ NGÀY NGHỈ') ||
+      norm.includes('SO NGAY NGHI') ||
+      norm.includes('NGHỈ PHÉP') ||
+      norm.includes('NGHI PHEP') ||
+      norm.includes('NGHỈ NGÀY') ||
+      norm.includes('NGHI NGAY') ||
+      norm === 'NGHỈ' ||
+      norm === 'NGHI'
+    ) {
+      leaveDaysCol = colNum;
+    } else if (
+      norm.includes('NGHỈ (GIỜ)') ||
+      norm.includes('NGHI (GIO)') ||
+      norm.includes('GIỜ NGHỈ') ||
+      norm.includes('GIO NGHI') ||
+      norm.includes('NGHỈ GIỜ') ||
+      norm.includes('NGHI GIO') ||
+      norm.includes('SỐ GIỜ NGHỈ') ||
+      norm.includes('SO GIO NGHI')
+    ) {
+      leaveHoursCol = colNum;
     } else {
       // Nhận diện cột ngày 01..31 hoặc 1..31
       const dayNum = parseInt(norm, 10);
@@ -417,6 +445,39 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
 
     const effectiveWorkDays = Math.min(actualWorkDays, standardWorkDays);
 
+    // Nghỉ (ngày) & Nghỉ (giờ)
+    // Quy tắc: Nếu file không có cột nghỉ thì tự tính leaveDays = max(0, công chuẩn - công thực tế), leaveHours = leaveDays * 8
+    let leaveDays = 0;
+    let leaveHours = 0;
+
+    if (leaveDaysCol > 0) {
+      const lDaysParsed = parseNumericWithStatus(getRawCellValue(row.getCell(leaveDaysCol)));
+      if (lDaysParsed.isInvalid) {
+        warnings.push(`Ô Nghỉ (ngày) không đọc được giá trị số ('${lDaysParsed.rawText}')`);
+        leaveDays = Math.max(0, Number((standardWorkDays - actualWorkDays).toFixed(2)));
+      } else if (!lDaysParsed.isEmpty) {
+        leaveDays = lDaysParsed.value;
+      } else {
+        leaveDays = Math.max(0, Number((standardWorkDays - actualWorkDays).toFixed(2)));
+      }
+    } else {
+      leaveDays = Math.max(0, Number((standardWorkDays - actualWorkDays).toFixed(2)));
+    }
+
+    if (leaveHoursCol > 0) {
+      const lHoursParsed = parseNumericWithStatus(getRawCellValue(row.getCell(leaveHoursCol)));
+      if (lHoursParsed.isInvalid) {
+        warnings.push(`Ô Nghỉ (giờ) không đọc được giá trị số ('${lHoursParsed.rawText}')`);
+        leaveHours = Number((leaveDays * 8).toFixed(2));
+      } else if (!lHoursParsed.isEmpty) {
+        leaveHours = lHoursParsed.value;
+      } else {
+        leaveHours = Number((leaveDays * 8).toFixed(2));
+      }
+    } else {
+      leaveHours = Number((leaveDays * 8).toFixed(2));
+    }
+
     parsedRows.push({
       rowNumber: r,
       employeeCode: codeStr,
@@ -425,6 +486,8 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
       actualWorkDays,
       standardWorkDays,
       effectiveWorkDays,
+      leaveDays,
+      leaveHours,
       overtimeHours,
       dailyHoursSum,
       hasStandardWorkDaysInFile,

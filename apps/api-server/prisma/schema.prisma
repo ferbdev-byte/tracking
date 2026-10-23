@@ -549,10 +549,12 @@ model PayrollSlip {
   userId           String
   status           PayrollStatus          @default(DRAFT)
 
-  // Thông tin ngày công
+  // Thông tin ngày công & nghỉ
   standardWorkDays Float?
   actualWorkDays   Float?
   overtimeHours    Float?
+  leaveDays        Decimal?               @default(0)
+  leaveHours       Decimal?               @default(0)
 
   // Khoản hiển thị (không tham gia tính toán)
   remainingAdvance BigInt                 @default(0)

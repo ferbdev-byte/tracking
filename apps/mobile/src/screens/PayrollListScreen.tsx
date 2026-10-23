@@ -17,14 +17,12 @@ import {
   Sparkles,
   FileSpreadsheet,
   AlertCircle,
-  Banknote,
   CheckCircle2,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   getMyPayrollSlips,
-  formatVND,
   PayrollSlipSummary,
 } from '../api/payroll';
 import { theme } from '../theme';
@@ -92,11 +90,11 @@ export default function PayrollListScreen({ navigation }: any) {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             <View style={styles.iconCircle}>
-              <Banknote size={20} color="#10B981" />
+              <FileSpreadsheet size={20} color="#0A7EA4" />
             </View>
             <View>
               <Text style={styles.periodName}>
-                Lương tháng {item.month}/{item.year}
+                Bảng công tháng {item.month}/{item.year}
               </Text>
               <Text style={styles.periodSub}>
                 {item.periodName}
@@ -117,10 +115,18 @@ export default function PayrollListScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Net Salary Highlight */}
-        <View style={styles.netSalaryRow}>
-          <Text style={styles.netSalaryLabel}>THỰC NHẬN</Text>
-          <Text style={styles.netSalaryValue}>{formatVND(item.netSalary)}</Text>
+        {/* Effective Work Days Highlight */}
+        <View style={styles.effectiveRow}>
+          <View>
+            <Text style={styles.effectiveLabel}>CÔNG TÍNH</Text>
+            <Text style={styles.effectiveSub}>min(thực tế, chuẩn)</Text>
+          </View>
+          <View style={styles.effectiveValueContainer}>
+            <Text style={styles.effectiveValue}>
+              {item.effectiveWorkDays != null ? item.effectiveWorkDays : '--'}
+            </Text>
+            <Text style={styles.effectiveUnit}>công</Text>
+          </View>
         </View>
 
         {/* Work Metrics Chips */}
@@ -144,18 +150,18 @@ export default function PayrollListScreen({ navigation }: any) {
           <View style={styles.metricDivider} />
 
           <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Công tính lương</Text>
-            <Text style={[styles.metricValue, { color: '#0A7EA4' }]}>
-              {item.effectiveWorkDays != null ? item.effectiveWorkDays : '--'}
+            <Text style={styles.metricLabel}>Nghỉ</Text>
+            <Text style={[styles.metricValue, { color: '#F59E0B' }]}>
+              {item.leaveDays ?? 0}n ({item.leaveHours ?? 0}h)
             </Text>
           </View>
 
           <View style={styles.metricDivider} />
 
           <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Tăng ca (h)</Text>
-            <Text style={styles.metricValue}>
-              {item.overtimeHours != null ? item.overtimeHours : 0}
+            <Text style={styles.metricLabel}>Tăng ca</Text>
+            <Text style={[styles.metricValue, { color: '#10B981' }]}>
+              {item.overtimeHours != null ? `${item.overtimeHours}h` : '0h'}
             </Text>
           </View>
         </View>
@@ -190,7 +196,7 @@ export default function PayrollListScreen({ navigation }: any) {
         >
           <ArrowLeft size={22} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Phiếu lương của tôi</Text>
+        <Text style={styles.headerTitle}>Bảng công của tôi</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -198,13 +204,13 @@ export default function PayrollListScreen({ navigation }: any) {
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color="#0A7EA4" />
-          <Text style={styles.loadingText}>Đang tải phiếu lương...</Text>
+          <Text style={styles.loadingText}>Đang tải bảng công...</Text>
         </View>
       ) : slips.length === 0 ? (
         <View style={styles.emptyContainer}>
           <FieldEmptyState
-            title="Chưa có phiếu lương"
-            description="Khi kỳ lương được phát hành, phiếu lương của bạn sẽ xuất hiện tại đây kèm thông báo chi tiết."
+            title="Chưa có bảng công"
+            description="Khi kỳ công được phát hành, bảng công của bạn sẽ xuất hiện tại đây kèm thông báo chi tiết."
           />
         </View>
       ) : (
@@ -350,9 +356,9 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#10B981',
   },
-  netSalaryRow: {
+  effectiveRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderTopWidth: 1,
@@ -360,16 +366,31 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 12,
   },
-  netSalaryLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.5)',
+  effectiveLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0A7EA4',
     letterSpacing: 0.5,
   },
-  netSalaryValue: {
-    fontSize: 20,
+  effectiveSub: {
+    fontSize: 10,
+    color: 'rgba(255, 255, 255, 0.45)',
+    marginTop: 1,
+  },
+  effectiveValueContainer: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
+  },
+  effectiveValue: {
+    fontSize: 22,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#ffffff',
+  },
+  effectiveUnit: {
+    fontSize: 13,
+    color: 'rgba(255, 255, 255, 0.6)',
+    fontWeight: '600',
   },
   metricsContainer: {
     flexDirection: 'row',

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users, Banknote } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users, Banknote, FileSpreadsheet } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
@@ -245,9 +245,9 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(
-                <Banknote size={20} color="#10B981" />,
-                'Phiếu lương của tôi',
-                'Xem chi tiết thu nhập, công & thực nhận',
+                <FileSpreadsheet size={20} color="#10B981" />,
+                'Bảng công của tôi',
+                'Xem chi tiết ngày công, nghỉ & tăng ca',
                 hasUnreadSlip ? 'MỚI' : undefined,
                 () => {
                   hapticFeedback.touch();

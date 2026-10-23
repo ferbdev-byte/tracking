@@ -75,6 +75,8 @@ export interface ImportTimesheetRowInput {
   standardWorkDays?: number | null;
   actualWorkDays?: number | null;
   overtimeHours?: number | null;
+  leaveDays?: number | null;
+  leaveHours?: number | null;
 }
 
 export interface ImportTimesheetDTO {
@@ -126,6 +128,8 @@ export class PayrollService {
       effectiveWorkDays: workMetrics.effectiveWorkDays,
       overDays: workMetrics.overDays,
       isOverStandard: workMetrics.isOverStandard,
+      leaveDays: slip.leaveDays != null ? Number(slip.leaveDays) : 0,
+      leaveHours: slip.leaveHours != null ? Number(slip.leaveHours) : 0,
       overtimeHours: slip.overtimeHours != null ? Number(slip.overtimeHours) : null,
       remainingAdvance: slip.remainingAdvance != null ? Number(slip.remainingAdvance) : 0,
       totalIncome: slip.totalIncome != null ? Number(slip.totalIncome) : 0,
@@ -619,14 +623,12 @@ export class PayrollService {
   }
 
   /**
-   * Phát kỳ lương: DRAFT -> PUBLISHED
+   * Phát kỳ công: DRAFT -> PUBLISHED
    * Kiểm tra điều kiện:
    * 1. Không phát kỳ rỗng
-   * 2. Chặn nếu có bất kỳ phiếu nào có netSalary < 0
-   * 3. Tính toán lại toàn bộ số liệu từ items
    */
   public async publishPeriod(organizationId: string, periodId: string, publishedById: string) {
-    return this.db.$transaction(async (tx) => {
+    const result = await this.db.$transaction(async (tx) => {
       const period = await tx.payrollPeriod.findFirst({
         where: { id: periodId, organizationId },
         include: {
@@ -640,55 +642,26 @@ export class PayrollService {
       });
 
       if (!period) {
-        throw new Error('Không tìm thấy kỳ lương');
+        throw new Error('Không tìm thấy kỳ công');
       }
 
       if (period.status === 'PUBLISHED') {
-        throw new Error('Kỳ lương này đã được phát hành trước đó');
+        throw new Error('Kỳ công này đã được phát hành trước đó');
       }
 
       if (period.status !== 'DRAFT') {
-        throw new Error('Chỉ có thể phát hành kỳ lương từ trạng thái bản nháp (DRAFT). Nếu đã thu hồi, hãy mở lại bản nháp trước.');
+        throw new Error('Chỉ có thể phát hành kỳ công từ trạng thái bản nháp (DRAFT). Nếu đã thu hồi, hãy mở lại bản nháp trước.');
       }
 
       if (period.slips.length === 0) {
-        throw new Error('Không thể phát hành kỳ lương chưa có phiếu lương nào');
+        throw new Error('Không thể phát hành kỳ công chưa có bảng công của nhân viên nào');
       }
 
-      // Kiểm tra và tính lại toàn bộ thực lãnh từng phiếu
-      const negativeSalarySlips: Array<{ slipId: string; userId: string; fullName: string; netSalary: number }> = [];
-
+      // Cập nhật trạng thái từng phiếu sang PUBLISHED
       for (const slip of period.slips) {
-        let totalIncome = BigInt(0);
-        let totalOther = BigInt(0);
-        let totalDeduction = BigInt(0);
-
-        for (const item of slip.items) {
-          const amt = BigInt(item.amount);
-          if (item.group === 'INCOME') totalIncome += amt;
-          else if (item.group === 'OTHER') totalOther += amt;
-          else if (item.group === 'DEDUCTION') totalDeduction += amt;
-        }
-
-        const netSalary = totalIncome + totalOther - totalDeduction;
-
-        if (netSalary < BigInt(0)) {
-          negativeSalarySlips.push({
-            slipId: slip.id,
-            userId: slip.userId,
-            fullName: slip.user?.fullName || slip.userId,
-            netSalary: Number(netSalary)
-          });
-        }
-
-        // Cập nhật lại các trường tổng và trạng thái của phiếu
         await tx.payrollSlip.update({
           where: { id: slip.id },
           data: {
-            totalIncome,
-            totalOther,
-            totalDeduction,
-            netSalary,
             status: 'PUBLISHED',
             publishedAt: new Date(),
             publishedById
@@ -696,17 +669,7 @@ export class PayrollService {
         });
       }
 
-      // Nếu có phiếu có thực lãnh âm: CHẶN VÀ TỪ CHỐI PHÁT HÀNH
-      if (negativeSalarySlips.length > 0) {
-        const error: any = new Error(
-          `Không thể phát hành: Phát hiện ${negativeSalarySlips.length} phiếu lương có thực lãnh âm (< 0đ)`
-        );
-        error.code = 'NEGATIVE_SALARY_DETECTED';
-        error.details = negativeSalarySlips;
-        throw error;
-      }
-
-      // Cập nhật trạng thái kỳ lương
+      // Cập nhật trạng thái kỳ công
       const now = new Date();
       await tx.payrollPeriod.update({
         where: { id: periodId },
@@ -726,7 +689,7 @@ export class PayrollService {
           fromStatus: period.status,
           toStatus: 'PUBLISHED',
           actorId: publishedById,
-          reason: 'Phát phiếu lương cho nhân viên'
+          reason: 'Phát hành bảng công cho nhân viên'
         }
       });
 
@@ -743,8 +706,8 @@ export class PayrollService {
 
     // 2. Sau khi transaction phát hành thành công: Gửi thông báo cho từng nhân viên có phiếu
     // Ràng buộc: Lỗi gửi push hoặc lỗi thông báo KHÔNG được làm rollback phát hành
-    const notifyTitle = 'Lương đã về';
-    const notifyBody = `Lương tháng ${result.periodMonth}/${result.periodYear} đã về`;
+    const notifyTitle = 'Bảng công đã có';
+    const notifyBody = `Bảng công tháng ${result.periodMonth}/${result.periodYear} đã có`;
 
     (async () => {
       for (const slip of result.slips) {
@@ -757,11 +720,11 @@ export class PayrollService {
             year: result.periodYear
           });
         } catch (pushErr) {
-          console.error(`[payroll] Không thể gửi thông báo phát hành lương tới user ${slip.userId}:`, pushErr);
+          console.error(`[payroll] Không thể gửi thông báo phát hành bảng công tới user ${slip.userId}:`, pushErr);
         }
       }
     })().catch((err) => {
-      console.error('[payroll] Lỗi trong tiến trình gửi thông báo lương:', err);
+      console.error('[payroll] Lỗi trong tiến trình gửi thông báo bảng công:', err);
     });
 
     return {
@@ -935,12 +898,10 @@ export class PayrollService {
         effectiveWorkDays: workMetrics.effectiveWorkDays,
         overDays: workMetrics.overDays,
         isOverStandard: workMetrics.isOverStandard,
+        leaveDays: s.leaveDays != null ? Number(s.leaveDays) : 0,
+        leaveHours: s.leaveHours != null ? Number(s.leaveHours) : 0,
         overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
-        remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
-        totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
-        totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
-        totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
-        netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
+        note: s.note || null,
         status: s.status,
         publishedAt: s.publishedAt
       };
@@ -948,7 +909,8 @@ export class PayrollService {
   }
 
   /**
-   * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH
+   * Nhân viên xem chi tiết 1 bảng công của CHÍNH MÌNH
+   * Không trả trường tiền, chỉ trả thông tin công, nghỉ, tăng ca, ghi chú
    * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về null (Controller trả 404)
    */
   public async getMySlipDetail(organizationId: string, userId: string, slipId: string) {
@@ -971,15 +933,47 @@ export class PayrollService {
             year: true,
             status: true
           }
-        },
-        items: {
-          orderBy: { order: 'asc' }
         }
       }
     });
 
     if (!slip) return null;
-    return this.serializeSlip(slip);
+
+    const workMetrics = calculateEffectiveWorkDays(
+      slip.actualWorkDays,
+      slip.standardWorkDays,
+      slip.period.year,
+      slip.period.month
+    );
+
+    return {
+      id: slip.id,
+      organizationId: slip.organizationId,
+      periodId: slip.periodId,
+      periodName: slip.period.name,
+      month: slip.period.month,
+      year: slip.period.year,
+      status: slip.status,
+      standardWorkDays: workMetrics.standardWorkDays,
+      actualWorkDays: workMetrics.actualWorkDays,
+      effectiveWorkDays: workMetrics.effectiveWorkDays,
+      overDays: workMetrics.overDays,
+      isOverStandard: workMetrics.isOverStandard,
+      leaveDays: slip.leaveDays != null ? Number(slip.leaveDays) : 0,
+      leaveHours: slip.leaveHours != null ? Number(slip.leaveHours) : 0,
+      overtimeHours: slip.overtimeHours != null ? Number(slip.overtimeHours) : null,
+      note: slip.note || null,
+      publishedAt: slip.publishedAt || null,
+      createdAt: slip.createdAt,
+      updatedAt: slip.updatedAt,
+      period: {
+        id: slip.period.id,
+        name: slip.period.name,
+        month: slip.period.month,
+        year: slip.period.year,
+        status: slip.period.status
+      }
+    };
   }
 
   /**
@@ -1113,10 +1107,28 @@ export class PayrollService {
             throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Giờ tăng ca không hợp lệ (0 - 400)`);
           }
         }
+        if (row.leaveDays != null) {
+          const ld = Number(row.leaveDays);
+          if (isNaN(ld) || ld < 0 || ld > 31) {
+            throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Số ngày nghỉ không hợp lệ (0 - 31)`);
+          }
+        }
+        if (row.leaveHours != null) {
+          const lh = Number(row.leaveHours);
+          if (isNaN(lh) || lh < 0 || lh > 400) {
+            throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Số giờ nghỉ không hợp lệ (0 - 400)`);
+          }
+        }
 
         const standardWorkDays = row.standardWorkDays != null ? Number(row.standardWorkDays) : null;
         const actualWorkDays = row.actualWorkDays != null ? Number(row.actualWorkDays) : null;
         const overtimeHours = row.overtimeHours != null ? Number(row.overtimeHours) : null;
+        const leaveDays = row.leaveDays != null
+          ? Number(row.leaveDays)
+          : (standardWorkDays != null && actualWorkDays != null ? Math.max(0, standardWorkDays - actualWorkDays) : 0);
+        const leaveHours = row.leaveHours != null
+          ? Number(row.leaveHours)
+          : (leaveDays * 8);
 
         const existingSlip = await tx.payrollSlip.findUnique({
           where: {
@@ -1128,13 +1140,15 @@ export class PayrollService {
         });
 
         if (existingSlip) {
-          // CHỈ cập nhật 3 trường công, giữ nguyên các khoản tiền khác
+          // CHỈ cập nhật các trường công và nghỉ, giữ nguyên các khoản tiền khác
           await tx.payrollSlip.update({
             where: { id: existingSlip.id },
             data: {
               standardWorkDays,
               actualWorkDays,
-              overtimeHours
+              overtimeHours,
+              leaveDays,
+              leaveHours
             }
           });
         } else {
@@ -1148,6 +1162,8 @@ export class PayrollService {
               standardWorkDays,
               actualWorkDays,
               overtimeHours,
+              leaveDays,
+              leaveHours,
               remainingAdvance: BigInt(0),
               totalIncome: BigInt(0),
               totalOther: BigInt(0),

@@ -11,24 +11,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  Banknote,
   Calendar,
   CheckCircle2,
   Clock,
   FileText,
-  HelpCircle,
   Info,
-  TrendingDown,
-  TrendingUp,
-  User,
+  Coffee,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getMyPayrollSlipDetail,
   markNotificationRead,
-  formatVND,
   PayrollSlipDetail,
-  PayrollItem,
 } from '../api/payroll';
 import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
@@ -44,7 +38,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
   const fetchDetail = async () => {
     if (!slipId) {
-      setError('Thiếu mã phiếu lương');
+      setError('Thiếu mã bảng công');
       setLoading(false);
       return;
     }
@@ -54,7 +48,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
       const data = await getMyPayrollSlipDetail(slipId);
       setSlip(data);
 
-      // Đánh dấu đã xem phiếu mới nhất
+      // Đánh dấu đã xem bảng công mới nhất
       await AsyncStorage.setItem(LAST_SEEN_SLIP_KEY, slipId);
 
       // Nếu mở từ thông báo, đánh dấu thông báo đã đọc
@@ -64,7 +58,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
     } catch (err: any) {
       if (__DEV__) console.warn('[PayrollDetail] Error fetching slip:', err);
       setError(
-        err.response?.data?.error || 'Không thể tải chi tiết phiếu lương'
+        err.response?.data?.error || 'Không thể tải chi tiết bảng công'
       );
     } finally {
       setLoading(false);
@@ -82,10 +76,6 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
     fetchDetail();
   };
 
-  const incomes = slip?.items.filter((i) => i.group === 'INCOME') || [];
-  const deductions = slip?.items.filter((i) => i.group === 'DEDUCTION') || [];
-  const others = slip?.items.filter((i) => i.group === 'OTHER') || [];
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header Bar */}
@@ -100,19 +90,19 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
         >
           <ArrowLeft size={22} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết phiếu lương</Text>
+        <Text style={styles.headerTitle}>Chi tiết bảng công</Text>
         <View style={{ width: 40 }} />
       </View>
 
       {loading ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#0A7EA4" />
-          <Text style={styles.loadingText}>Đang tải chi tiết...</Text>
+          <Text style={styles.loadingText}>Đang tải chi tiết bảng công...</Text>
         </View>
       ) : error || !slip ? (
         <View style={styles.centerContainer}>
           <Info size={40} color="#EF4444" />
-          <Text style={styles.errorTitle}>{error || 'Không tìm thấy phiếu lương'}</Text>
+          <Text style={styles.errorTitle}>{error || 'Không tìm thấy bảng công'}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
             onPress={() => {
@@ -137,12 +127,12 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
             />
           }
         >
-          {/* Hero Card: Net Salary & Period Info */}
+          {/* Hero Card: Effective Work Days & Period Info */}
           <View style={styles.heroCard}>
             <View style={styles.heroHeader}>
               <View>
                 <Text style={styles.heroPeriod}>
-                  Lương tháng {slip.month}/{slip.year}
+                  Bảng công tháng {slip.month}/{slip.year}
                 </Text>
                 <Text style={styles.heroSub}>{slip.periodName}</Text>
               </View>
@@ -154,9 +144,15 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
             <View style={styles.heroDivider} />
 
-            <View style={styles.heroNetContainer}>
-              <Text style={styles.heroNetLabel}>TIỀN LƯƠNG THỰC NHẬN (NET)</Text>
-              <Text style={styles.heroNetValue}>{formatVND(slip.netSalary)}</Text>
+            <View style={styles.heroWorkContainer}>
+              <Text style={styles.heroWorkLabel}>CÔNG TÍNH TRONG THÁNG</Text>
+              <View style={styles.heroWorkValueRow}>
+                <Text style={styles.heroWorkValue}>
+                  {slip.effectiveWorkDays != null ? slip.effectiveWorkDays : '--'}
+                </Text>
+                <Text style={styles.heroWorkUnit}>công</Text>
+              </View>
+              <Text style={styles.heroWorkSub}>min(công thực tế, công chuẩn)</Text>
             </View>
 
             {slip.publishedAt && (
@@ -166,7 +162,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
             )}
           </View>
 
-          {/* Card: Bảng Chấm công & Ngày làm việc */}
+          {/* Card: Thông tin công & Tăng ca */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <Clock size={18} color="#0A7EA4" />
@@ -189,7 +185,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
               </View>
 
               <View style={styles.gridItem}>
-                <Text style={styles.gridLabel}>Công tính lương</Text>
+                <Text style={styles.gridLabel}>Công tính</Text>
                 <Text style={[styles.gridValue, { color: '#0A7EA4' }]}>
                   {slip.effectiveWorkDays != null ? `${slip.effectiveWorkDays} ngày` : '--'}
                 </Text>
@@ -197,7 +193,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
               <View style={styles.gridItem}>
                 <Text style={styles.gridLabel}>Tăng ca</Text>
-                <Text style={styles.gridValue}>
+                <Text style={[styles.gridValue, { color: '#10B981' }]}>
                   {slip.overtimeHours != null ? `${slip.overtimeHours} giờ` : '0 giờ'}
                 </Text>
               </View>
@@ -207,96 +203,41 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
               <View style={styles.noteBox}>
                 <Info size={14} color="#0A7EA4" style={{ marginTop: 2, marginRight: 6 }} />
                 <Text style={styles.noteBoxText}>
-                  Bạn đã hoàn thành đủ công chuẩn. Phần vượt ({slip.overDays} ngày) được ghi nhận và chi trả qua mục tăng ca/thưởng.
+                  Bạn đã hoàn thành đủ công chuẩn. Phần vượt ({slip.overDays} ngày) được ghi nhận vào giờ tăng ca.
                 </Text>
               </View>
             )}
           </View>
 
-          {/* Card: Thu nhập (INCOME) */}
+          {/* Card: Thời gian nghỉ */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <TrendingUp size={18} color="#10B981" />
-              <Text style={styles.sectionTitle}>Các khoản thu nhập</Text>
+              <Coffee size={18} color="#F59E0B" />
+              <Text style={styles.sectionTitle}>Thời gian nghỉ trong tháng</Text>
             </View>
 
-            {incomes.length === 0 ? (
-              <Text style={styles.emptyItemsText}>Chưa có khoản thu nhập nào</Text>
-            ) : (
-              <View style={styles.itemsList}>
-                {incomes.map((item) => (
-                  <View key={item.id} style={styles.itemRow}>
-                    <View style={styles.itemInfo}>
-                      <Text style={styles.itemName}>{item.name}</Text>
-                      {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                    </View>
-                    <Text style={styles.incomeAmount}>+{formatVND(item.amount)}</Text>
-                  </View>
-                ))}
+            <View style={styles.grid2x2}>
+              <View style={styles.gridItem}>
+                <Text style={styles.gridLabel}>Số ngày nghỉ</Text>
+                <Text style={[styles.gridValue, { color: '#F59E0B' }]}>
+                  {slip.leaveDays != null ? `${slip.leaveDays} ngày` : '0 ngày'}
+                </Text>
               </View>
-            )}
 
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Tổng thu nhập</Text>
-              <Text style={styles.totalIncomeValue}>{formatVND(slip.totalIncome)}</Text>
-            </View>
-          </View>
-
-          {/* Card: Các khoản giảm trừ (DEDUCTION) */}
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <TrendingDown size={18} color="#EF4444" />
-              <Text style={styles.sectionTitle}>Các khoản giảm trừ / Khấu trừ</Text>
-            </View>
-
-            {deductions.length === 0 ? (
-              <Text style={styles.emptyItemsText}>Không có khoản giảm trừ nào</Text>
-            ) : (
-              <View style={styles.itemsList}>
-                {deductions.map((item) => (
-                  <View key={item.id} style={styles.itemRow}>
-                    <View style={styles.itemInfo}>
-                      <Text style={styles.itemName}>{item.name}</Text>
-                      {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                    </View>
-                    <Text style={styles.deductionAmount}>-{formatVND(item.amount)}</Text>
-                  </View>
-                ))}
+              <View style={styles.gridItem}>
+                <Text style={styles.gridLabel}>Số giờ nghỉ</Text>
+                <Text style={[styles.gridValue, { color: '#F59E0B' }]}>
+                  {slip.leaveHours != null ? `${slip.leaveHours} giờ` : '0 giờ'}
+                </Text>
               </View>
-            )}
+            </View>
 
-            <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Tổng khấu trừ</Text>
-              <Text style={styles.totalDeductionValue}>{formatVND(slip.totalDeduction)}</Text>
+            <View style={styles.leaveInfoBox}>
+              <Text style={styles.leaveInfoText}>
+                Số ngày và giờ nghỉ theo ghi nhận bảng chấm công trong tháng.
+              </Text>
             </View>
           </View>
-
-          {/* Card: Các khoản khác (OTHER) nếu có */}
-          {others.length > 0 && (
-            <View style={styles.sectionCard}>
-              <View style={styles.sectionHeader}>
-                <HelpCircle size={18} color="#F59E0B" />
-                <Text style={styles.sectionTitle}>Các khoản khác</Text>
-              </View>
-
-              <View style={styles.itemsList}>
-                {others.map((item) => (
-                  <View key={item.id} style={styles.itemRow}>
-                    <View style={styles.itemInfo}>
-                      <Text style={styles.itemName}>{item.name}</Text>
-                      {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                    </View>
-                    <Text style={styles.otherAmount}>+{formatVND(item.amount)}</Text>
-                  </View>
-                ))}
-              </View>
-
-              <View style={styles.totalRow}>
-                <Text style={styles.totalLabel}>Tổng khoản khác</Text>
-                <Text style={styles.totalIncomeValue}>{formatVND(slip.totalOther)}</Text>
-              </View>
-            </View>
-          )}
 
           {/* Card: Ghi chú nếu có */}
           {slip.note && (
@@ -383,10 +324,10 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(24, 24, 27, 0.95)',
     borderRadius: 24,
     borderWidth: 1.2,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: 'rgba(10, 126, 164, 0.35)',
     padding: 20,
     marginBottom: 16,
-    shadowColor: '#10B981',
+    shadowColor: '#0A7EA4',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 16,
@@ -427,22 +368,37 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     marginVertical: 16,
   },
-  heroNetContainer: {
+  heroWorkContainer: {
     alignItems: 'center',
     paddingVertical: 4,
   },
-  heroNetLabel: {
+  heroWorkLabel: {
     fontSize: 11,
     fontWeight: '700',
     color: 'rgba(255, 255, 255, 0.5)',
     letterSpacing: 1,
     marginBottom: 6,
   },
-  heroNetValue: {
-    fontSize: 32,
+  heroWorkValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  heroWorkValue: {
+    fontSize: 36,
     fontWeight: '900',
-    color: '#10B981',
+    color: '#0A7EA4',
     letterSpacing: 0.5,
+  },
+  heroWorkUnit: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.7)',
+  },
+  heroWorkSub: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.45)',
+    marginTop: 4,
   },
   heroDate: {
     fontSize: 11,
@@ -508,75 +464,18 @@ const styles = StyleSheet.create({
     color: '#38BDF8',
     lineHeight: 16,
   },
-  emptyItemsText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.4)',
-    fontStyle: 'italic',
-    paddingVertical: 6,
-  },
-  itemsList: {
-    gap: 10,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  itemInfo: {
-    flex: 1,
-    marginRight: 12,
-  },
-  itemName: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#ffffff',
-  },
-  itemNote: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.45)',
-    marginTop: 2,
-  },
-  incomeAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#10B981',
-  },
-  deductionAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#EF4444',
-  },
-  otherAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#F59E0B',
-  },
-  totalRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  leaveInfoBox: {
+    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.2)',
+    padding: 10,
     marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1.2,
-    borderTopColor: 'rgba(255, 255, 255, 0.1)',
   },
-  totalLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  totalIncomeValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  totalDeductionValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#EF4444',
+  leaveInfoText: {
+    fontSize: 11,
+    color: '#FBBF24',
+    lineHeight: 16,
   },
   noteContent: {
     fontSize: 13,

@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "PayrollSlip" ADD COLUMN "leaveDays" DECIMAL(65,30) DEFAULT 0;
+ALTER TABLE "PayrollSlip" ADD COLUMN "leaveHours" DECIMAL(65,30) DEFAULT 0;
