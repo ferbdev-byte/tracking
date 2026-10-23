@@ -272,18 +272,25 @@ export default function TimesheetImportModal({
     setSubmitError(null);
 
     try {
-      const rowsPayload = parsedData.rows.map((r) => ({
-        employeeCode: r.employeeCode,
-        fullName: r.fullName,
-        standardWorkDays: r.standardWorkDays,
-        actualWorkDays: r.actualWorkDays,
-        overtimeHours: r.overtimeHours
-      }));
+      const matchedOnlyRows = evaluatedRows
+        .filter((r) => r.matchStatus === 'MATCHED')
+        .map((r) => ({
+          employeeCode: r.employeeCode,
+          fullName: r.fullName,
+          standardWorkDays: r.standardWorkDays,
+          actualWorkDays: r.actualWorkDays,
+          overtimeHours: r.overtimeHours
+        }));
 
-      const res = await importTimesheetApi(selectedMonth, selectedYear, rowsPayload);
+      if (matchedOnlyRows.length === 0) {
+        setSubmitError('Không có nhân viên nào có trạng thái "Khớp" để nhập chấm công.');
+        return;
+      }
+
+      const res = await importTimesheetApi(selectedMonth, selectedYear, matchedOnlyRows);
 
       showToast(
-        `Nhập chấm công thành công! Đã cập nhật ${res.matchedCount}/${res.totalRows} nhân viên vào kỳ ${res.periodName}.`,
+        `Nhập chấm công thành công! Đã cập nhật ${res.matchedCount} nhân viên vào kỳ ${res.periodName}.`,
         'success'
       );
 

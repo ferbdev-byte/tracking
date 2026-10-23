@@ -921,32 +921,6 @@ export class PayrollService {
       throw new Error('Tối đa 500 dòng mỗi lần nhập');
     }
 
-    // Validate từng dòng
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      if (!r.employeeCode || typeof r.employeeCode !== 'string' || !r.employeeCode.trim()) {
-        throw new Error(`Dòng ${i + 1}: Thiếu mã nhân viên (employeeCode)`);
-      }
-      if (r.standardWorkDays != null) {
-        const sw = Number(r.standardWorkDays);
-        if (isNaN(sw) || sw < 0 || sw > 31) {
-          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Công chuẩn không hợp lệ (0 - 31)`);
-        }
-      }
-      if (r.actualWorkDays != null) {
-        const aw = Number(r.actualWorkDays);
-        if (isNaN(aw) || aw < 0 || aw > 31) {
-          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Công thực tế không hợp lệ (0 - 31)`);
-        }
-      }
-      if (r.overtimeHours != null) {
-        const ot = Number(r.overtimeHours);
-        if (isNaN(ot) || ot < 0 || ot > 400) {
-          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Giờ tăng ca không hợp lệ (0 - 400)`);
-        }
-      }
-    }
-
     return await this.db.$transaction(async (tx) => {
       // 1. Tìm hoặc tạo kỳ lương
       let period = await tx.payrollPeriod.findUnique({
@@ -1008,7 +982,17 @@ export class PayrollService {
       let matchedCount = 0;
       const unmatchedRows: Array<{ employeeCode: string; fullName?: string; reason: string }> = [];
 
-      for (const row of rows) {
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row.employeeCode || typeof row.employeeCode !== 'string' || !row.employeeCode.trim()) {
+          unmatchedRows.push({
+            employeeCode: row.employeeCode || `Dòng ${i + 1}`,
+            fullName: row.fullName,
+            reason: 'Thiếu mã nhân viên (employeeCode)'
+          });
+          continue;
+        }
+
         const cleanCode = row.employeeCode.trim().toUpperCase();
         const matchedUser = userMap.get(cleanCode);
 
@@ -1019,6 +1003,26 @@ export class PayrollService {
             reason: 'Không tìm thấy tài khoản nhân viên đang hoạt động với mã này'
           });
           continue;
+        }
+
+        // Validate chi tiết CHỈ cho dòng khớp user trong DB
+        if (row.standardWorkDays != null) {
+          const sw = Number(row.standardWorkDays);
+          if (isNaN(sw) || sw < 0 || sw > 31) {
+            throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Công chuẩn không hợp lệ (0 - 31)`);
+          }
+        }
+        if (row.actualWorkDays != null) {
+          const aw = Number(row.actualWorkDays);
+          if (isNaN(aw) || aw < 0 || aw > 62) {
+            throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Công thực tế không hợp lệ (0 - 62)`);
+          }
+        }
+        if (row.overtimeHours != null) {
+          const ot = Number(row.overtimeHours);
+          if (isNaN(ot) || ot < 0 || ot > 400) {
+            throw new Error(`Dòng ${i + 1} (${row.employeeCode}): Giờ tăng ca không hợp lệ (0 - 400)`);
+          }
         }
 
         const standardWorkDays = row.standardWorkDays != null ? Number(row.standardWorkDays) : null;
