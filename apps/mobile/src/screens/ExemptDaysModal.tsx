@@ -144,7 +144,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
             </View>
             <View>
               <Text style={styles.headerTitle}>Ngày nghỉ linh hoạt</Text>
-              <Text style={styles.headerSubtitle}>Tối đa 2 ngày / tháng (Miễn chấm công)</Text>
+              <Text style={styles.headerSubtitle}>Tối đa 2 ngày / tháng</Text>
             </View>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>

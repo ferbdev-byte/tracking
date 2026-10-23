@@ -11,6 +11,7 @@ import AnimatedButton from '../components/AnimatedButton';
 import FieldStatusBadge from '../components/FieldStatusBadge';
 import FieldEmptyState from '../components/FieldEmptyState';
 import { syncAll } from '../services/SyncService';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 
 export default function TasksScreen({ navigation }: any) {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -203,7 +204,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 18,
     paddingTop: 16,
-    paddingBottom: 100,
+    paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 24,
   },
   taskCardWrapper: {
     marginBottom: 14,

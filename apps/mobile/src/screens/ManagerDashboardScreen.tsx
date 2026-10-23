@@ -10,6 +10,7 @@ import { theme } from '../theme';
 import AnimatedButton from '../components/AnimatedButton';
 import FieldEmptyState from '../components/FieldEmptyState';
 import FieldStatusBadge from '../components/FieldStatusBadge';
+import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center'
   },
   
-  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 110 },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 24 },
 
   errorBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: theme.colors.dangerLight,

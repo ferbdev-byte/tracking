@@ -5,22 +5,14 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
-  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BlurView } from 'expo-blur';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
-import { theme } from '../theme';
 import { isReduceMotionEnabled } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
@@ -46,95 +38,65 @@ const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 // Height constant including margin for screens to add bottom padding
-export const CUSTOM_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 92 : 82;
+// Chiều cao thanh điều hướng dưới để các màn hình tính toán paddingBottom
+export const CUSTOM_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
 
-function FloatingTabBar({ state, descriptors, navigation }: any) {
-  const { width } = useWindowDimensions();
-  const reduceMotion = isReduceMotionEnabled();
-
-  const tabCount = state.routes.length;
-  // Tab bar width with 16px margin on each side
-  const barWidth = width - 32;
-  const tabWidth = barWidth / tabCount;
-
-  // Sliding indicator position
-  const indicatorX = useSharedValue(state.index * tabWidth);
-
-  useEffect(() => {
-    if (reduceMotion) {
-      indicatorX.value = state.index * tabWidth;
-    } else {
-      indicatorX.value = withSpring(state.index * tabWidth, {
-        damping: 18,
-        stiffness: 160,
-        mass: 0.8,
-      });
-    }
-  }, [state.index, tabWidth, reduceMotion]);
-
-  const animatedIndicatorStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: indicatorX.value }],
-    width: tabWidth,
-  }));
+function BottomTabBar({ state, descriptors, navigation }: any) {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, 8);
 
   return (
-    <View style={styles.tabBarWrapper} pointerEvents="box-none">
-      <View style={styles.tabBarContainer}>
-        <BlurView intensity={45} tint="dark" style={styles.blurBar}>
-          {/* Animated Sliding Indicator with Glow */}
-          <Animated.View
-            style={[styles.slidingIndicator, animatedIndicatorStyle]}
-            pointerEvents="none"
-          >
-            <View style={styles.indicatorPill} />
-            <View style={styles.indicatorGlow} />
-          </Animated.View>
+    <View
+      style={[
+        styles.tabBarContainer,
+        {
+          paddingBottom: bottomPadding,
+        },
+      ]}
+      accessibilityRole="tablist"
+    >
+      <View style={styles.tabBarInner}>
+        {state.routes.map((route: any, index: number) => {
+          const { options } = descriptors[route.key];
+          const isFocused = state.index === index;
 
-          {/* Tab Items */}
-          {state.routes.map((route: any, index: number) => {
-            const { options } = descriptors[route.key];
-            const isFocused = state.index === index;
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
 
-            const onPress = () => {
-              const event = navigation.emit({
-                type: 'tabPress',
-                target: route.key,
-                canPreventDefault: true,
-              });
+            if (!isFocused && !event.defaultPrevented) {
+              hapticFeedback.selection();
+              navigation.navigate(route.name, route.params);
+            }
+          };
 
-              if (!isFocused && !event.defaultPrevented) {
-                hapticFeedback.selection();
-                navigation.navigate(route.name, route.params);
-              }
-            };
+          let Icon = Home;
+          if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
+          if (route.name === 'TasksTab') Icon = ClipboardList;
+          if (route.name === 'TrackingTab') Icon = MapPin;
+          if (route.name === 'ProfileTab') Icon = User;
 
-            let Icon = Home;
-            if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
-            if (route.name === 'TasksTab') Icon = ClipboardList;
-            if (route.name === 'TrackingTab') Icon = MapPin;
-            if (route.name === 'ProfileTab') Icon = User;
+          const iconColor = isFocused ? '#38BDF8' : 'rgba(255, 255, 255, 0.55)';
+          const textColor = isFocused ? '#38BDF8' : 'rgba(255, 255, 255, 0.55)';
 
-            const iconColor = isFocused
-              ? '#38bdf8'
-              : 'rgba(255, 255, 255, 0.45)';
-            const textColor = isFocused
-              ? '#38bdf8'
-              : 'rgba(255, 255, 255, 0.45)';
-
-            return (
-              <TouchableOpacity
-                key={route.key}
-                onPress={onPress}
-                style={[styles.tabItem, { width: tabWidth }]}
-                activeOpacity={0.8}
-                accessibilityRole="tab"
-                accessibilityLabel={options.title}
-                accessibilityState={{ selected: isFocused }}
-              >
+          return (
+            <TouchableOpacity
+              key={route.key}
+              onPress={onPress}
+              style={styles.tabItem}
+              activeOpacity={0.75}
+              accessibilityRole="tab"
+              accessibilityLabel={options.title}
+              accessibilityState={{ selected: isFocused }}
+            >
+              <View style={[styles.tabContent, isFocused && styles.tabContentActive]}>
                 <Icon
                   color={iconColor}
-                  size={21}
-                  strokeWidth={isFocused ? 2.4 : 1.8}
+                  size={20}
+                  strokeWidth={isFocused ? 2.2 : 1.7}
                 />
                 <Text
                   style={[
@@ -148,10 +110,10 @@ function FloatingTabBar({ state, descriptors, navigation }: any) {
                 >
                   {options.title}
                 </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </BlurView>
+              </View>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -198,7 +160,7 @@ function TabNavigator() {
 
   return (
     <Tab.Navigator
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => <BottomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: 'transparent' },
@@ -280,68 +242,43 @@ export default function AppNavigator({
 const styles = StyleSheet.create({
   appRoot: {
     flex: 1,
-    backgroundColor: '#09090b',
-  },
-  tabBarWrapper: {
-    position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 24 : 14,
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#090A0F',
   },
   tabBarContainer: {
-    marginHorizontal: 16,
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    ...theme.shadows.float,
-    backgroundColor:
-      Platform.OS === 'android'
-        ? 'rgba(18, 18, 24, 0.92)'
-        : 'rgba(18, 18, 24, 0.75)',
+    backgroundColor: '#0E121E',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 16,
   },
-  blurBar: {
+  tabBarInner: {
     flexDirection: 'row',
-    height: 62,
+    height: 54,
     alignItems: 'center',
-    position: 'relative',
     paddingHorizontal: 4,
   },
-  slidingIndicator: {
-    position: 'absolute',
-    top: 6,
-    bottom: 6,
-    left: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  indicatorPill: {
-    width: '84%',
-    height: '100%',
-    borderRadius: 20,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.28)',
-  },
-  indicatorGlow: {
-    position: 'absolute',
-    width: '60%',
-    height: 12,
-    bottom: -2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(56, 189, 248, 0.35)',
-  },
   tabItem: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     height: '100%',
-    zIndex: 2,
+  },
+  tabContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+  },
+  tabContentActive: {
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
   },
   tabText: {
-    fontSize: 10.5,
-    marginTop: 3,
+    fontSize: 10,
+    marginTop: 2,
     letterSpacing: 0.1,
   },
 });

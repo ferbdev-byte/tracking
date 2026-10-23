@@ -211,11 +211,6 @@ export default function ProfileScreen({ navigation }: any) {
                   <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
                     <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
                   </View>
-                  {profile?.attendanceMode === 'EXEMPT' && !profile?.hideAttendanceMode && (
-                    <View style={[styles.idBadge, { backgroundColor: '#F5F3FF', borderColor: '#DDD6FE', borderWidth: 1 }]}>
-                      <Text style={[styles.idBadgeText, { color: '#7C3AED', fontWeight: 'bold' }]}>MIỄN CHẤM CÔNG</Text>
-                    </View>
-                  )}
                 </View>
               </View>
             </View>
@@ -269,7 +264,6 @@ export default function ProfileScreen({ navigation }: any) {
               {renderSettingItem(<Users size={20} color={C.accent} />, 'Đội nhóm', undefined, profile?.teamName || profile?.team?.name || 'Không có')}
               {profile?.hideAttendanceMode || !profile?.attendanceMode ? null : profile?.attendanceMode === 'EXEMPT' ? (
                 <>
-                  {renderSettingItem(<ShieldCheck size={20} color="#7C3AED" />, 'Chế độ chấm công', profile?.attendanceExemptNote || 'Founder duyệt - Ca linh hoạt', 'Miễn chấm công')}
                   {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
                   {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ linh hoạt', 'Tối đa 2 ngày/tháng (chạm để chọn)', undefined, () => setIsExemptDaysModalVisible(true))}
                 </>
