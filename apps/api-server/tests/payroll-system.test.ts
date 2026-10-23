@@ -7,6 +7,24 @@ import { requirePayrollAdmin } from '../src/routes/payroll';
 // =========================================================================
 export const PROD_PROJECT_REF = 'xeetniywuqndwmuprvck';
 
+// Ghi nhận các biến bắt buộc đã có sẵn từ môi trường PowerShell (bỏ lệ thuộc .env hoàn toàn)
+const hasInitialDbUrl = Boolean(process.env.DATABASE_URL && process.env.DATABASE_URL.trim().length > 0);
+const hasInitialDirectUrl = Boolean(process.env.DIRECT_URL && process.env.DIRECT_URL.trim().length > 0);
+const hasInitialDevRef = Boolean(process.env.PAYROLL_DEV_PROJECT_REF && process.env.PAYROLL_DEV_PROJECT_REF.trim().length > 0);
+const hasInitialAllowTest = Boolean(process.env.ALLOW_PAYROLL_TEST === '1');
+
+if (!hasInitialDbUrl || !hasInitialDirectUrl || !hasInitialDevRef || !hasInitialAllowTest) {
+  console.error('\n🚨 ===============================================================');
+  console.error('🚨 [TỪ CHỐI CHẠY] Biến môi trường chưa được cấp trực tiếp từ PowerShell!');
+  console.error('   Bộ test BẮT BUỘC nhận biến trực tiếp từ terminal PowerShell để tránh đọc nhầm .env production:');
+  if (!hasInitialDbUrl) console.error('   - Thiếu $env:DATABASE_URL trong PowerShell');
+  if (!hasInitialDirectUrl) console.error('   - Thiếu $env:DIRECT_URL trong PowerShell');
+  if (!hasInitialDevRef) console.error('   - Thiếu $env:PAYROLL_DEV_PROJECT_REF trong PowerShell');
+  if (!hasInitialAllowTest) console.error('   - Thiếu $env:ALLOW_PAYROLL_TEST="1" trong PowerShell');
+  console.error('===============================================================\n');
+  process.exit(1);
+}
+
 export function extractDatabaseUrlRef(urlStr: string): string | null {
   try {
     const parsed = new URL(urlStr);
