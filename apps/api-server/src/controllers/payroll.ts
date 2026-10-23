@@ -784,15 +784,24 @@ export const getMySalarySlipDetail = async (req: AuthorizedRequest, res: Respons
 // ==========================================
 
 /**
- * GET /api/v1/payroll/admin/salary-profiles
- * Lấy danh sách hồ sơ lương (ACCOUNTANT + SUPER_ADMIN)
+ * GET /api/v1/admin/payroll/salary-profiles
+ * Lấy danh sách nhân viên kèm hồ sơ lương (ACCOUNTANT + SUPER_ADMIN)
+ * Query: ?search=...&missingOnly=true&department=...
  */
 export const getAdminSalaryProfiles = async (req: AuthorizedRequest, res: Response) => {
   setPayrollNoCacheHeaders(res);
   try {
     const authUser = req.authUser!;
-    const profiles = await payrollService.getSalaryProfiles(authUser.organizationId);
-    return res.json({ data: profiles });
+    const search = req.query.search as string | undefined;
+    const missingOnly = req.query.missingOnly === 'true' || req.query.missingOnly === '1';
+    const department = req.query.department as string | undefined;
+
+    const profiles = await payrollService.getSalaryProfiles(authUser.organizationId, {
+      search,
+      missingOnly,
+      department
+    });
+    return res.json({ data: profiles, total: profiles.length });
   } catch (error: any) {
     console.error('[payroll] Error getAdminSalaryProfiles:', error);
     return res.status(500).json({ error: error.message || 'Lỗi máy chủ khi lấy hồ sơ lương' });
@@ -800,17 +809,18 @@ export const getAdminSalaryProfiles = async (req: AuthorizedRequest, res: Respon
 };
 
 /**
- * POST /api/v1/payroll/admin/salary-profiles/import
- * Import hồ sơ lương từ Excel/paste (ACCOUNTANT + SUPER_ADMIN)
- * Body: { rows: [{ employeeCode, baseSalary, positionBonus, responsibilityBonus, note }] }
+ * POST /api/v1/admin/payroll/salary-profiles/import
+ * POST /api/v1/admin/payroll/salary-profiles/bulk-upsert
+ * Bulk upsert hồ sơ lương từ bảng chỉnh trực tiếp hoặc import file (ACCOUNTANT + SUPER_ADMIN)
+ * Body: { rows: [{ userId, employeeCode, baseSalary, positionBonus, responsibilityBonus, note }] }
  */
 export const importAdminSalaryProfiles = async (req: AuthorizedRequest, res: Response) => {
   setPayrollNoCacheHeaders(res);
   try {
     const authUser = req.authUser!;
-    const { rows } = req.body;
-    if (!Array.isArray(rows)) {
-      return res.status(400).json({ error: 'Trường rows phải là mảng' });
+    const rows = Array.isArray(req.body) ? req.body : req.body.rows;
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return res.status(400).json({ error: 'Danh sách hồ sơ lương không được để trống' });
     }
     const result = await payrollService.upsertSalaryProfiles(authUser.organizationId, { rows });
 
@@ -818,13 +828,34 @@ export const importAdminSalaryProfiles = async (req: AuthorizedRequest, res: Res
       req,
       action: 'SALARY_PROFILES_IMPORT',
       resourceType: 'EmployeeSalaryProfile',
-      metadata: { matchedCount: result.matchedCount, unmatchedCount: result.unmatchedCount }
+      metadata: { matchedCount: result.matchedCount, created: result.created, updated: result.updated, skipped: result.skipped }
     });
 
     return res.json({ data: result });
   } catch (error: any) {
     console.error('[payroll] Error importAdminSalaryProfiles:', error);
-    return res.status(400).json({ error: error.message || 'Lỗi khi import hồ sơ lương' });
+    return res.status(400).json({ error: error.message || 'Lỗi khi lưu hồ sơ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/salary-profiles/preview
+ * Preview và validate danh sách dòng import trước khi lưu DB (không ghi DB)
+ * Body: { rows: [{ employeeCode, baseSalary, positionBonus, responsibilityBonus, note }] }
+ */
+export const previewAdminSalaryProfiles = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const rows = Array.isArray(req.body) ? req.body : req.body.rows;
+    if (!Array.isArray(rows)) {
+      return res.status(400).json({ error: 'Trường rows phải là mảng' });
+    }
+    const result = await payrollService.previewSalaryProfiles(authUser.organizationId, rows);
+    return res.json({ data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error previewAdminSalaryProfiles:', error);
+    return res.status(400).json({ error: error.message || 'Lỗi khi kiểm tra dữ liệu import' });
   }
 };
 

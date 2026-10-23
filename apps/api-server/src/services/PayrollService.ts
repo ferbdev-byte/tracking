@@ -141,8 +141,9 @@ export interface ImportTimesheetResult {
   }>;
 }
 
-export interface SalaryProfileInput {
-  userId: string;
+export interface SalaryProfileRowInput {
+  userId?: string;
+  employeeCode?: string;
   baseSalary: number;
   positionBonus?: number;
   responsibilityBonus?: number;
@@ -150,12 +151,42 @@ export interface SalaryProfileInput {
 }
 
 export interface UpsertSalaryProfilesDTO {
+  rows: SalaryProfileRowInput[];
+}
+
+export interface PreviewSalaryProfileRowInput {
+  employeeCode: string;
+  baseSalary?: any;
+  positionBonus?: any;
+  responsibilityBonus?: any;
+  note?: string | null;
+}
+
+export interface PreviewSalaryProfilesResult {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
   rows: Array<{
+    rowNumber: number;
     employeeCode: string;
-    baseSalary: number;
-    positionBonus?: number;
-    responsibilityBonus?: number;
-    note?: string | null;
+    fullName?: string;
+    userId?: string;
+    department?: string | null;
+    position?: string | null;
+    oldValues: {
+      baseSalary: number;
+      positionBonus: number;
+      responsibilityBonus: number;
+      note?: string | null;
+    } | null;
+    newValues: {
+      baseSalary: number;
+      positionBonus: number;
+      responsibilityBonus: number;
+      note?: string | null;
+    };
+    status: 'VALID' | 'EMPLOYEE_NOT_FOUND' | 'INVALID_NUMBER' | 'DUPLICATE_ROW';
+    reason?: string | null;
   }>;
 }
 
@@ -1416,24 +1447,87 @@ export class PayrollService {
   /**
    * Lấy danh sách hồ sơ lương của toàn bộ nhân viên trong tổ chức
    */
-  public async getSalaryProfiles(organizationId: string) {
-    const profiles = await this.db.employeeSalaryProfile.findMany({
-      where: { organizationId },
-      include: {
-        user: {
-          select: {
-            id: true,
-            fullName: true,
-            employeeCode: true,
-            department: true,
-            position: true,
-            avatarUrl: true
-          }
+  /**
+   * Lấy danh sách nhân viên kèm hồ sơ lương hiện tại trong tổ chức (ACCOUNTANT / SUPER_ADMIN)
+   * Trả về toàn bộ nhân viên active, kèm trạng thái hasProfile (true/false)
+   * Hỗ trợ tìm kiếm theo họ tên / mã NV và lọc chưa có hồ sơ
+   */
+  public async getSalaryProfiles(
+    organizationId: string,
+    options?: { search?: string; missingOnly?: boolean; department?: string }
+  ) {
+    const search = options?.search?.trim();
+    const missingOnly = Boolean(options?.missingOnly);
+    const department = options?.department?.trim();
+
+    const whereCondition: any = {
+      organizationId,
+      isActive: true
+    };
+
+    if (search) {
+      whereCondition.OR = [
+        { fullName: { contains: search, mode: 'insensitive' } },
+        { employeeCode: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+
+    if (department) {
+      whereCondition.department = { contains: department, mode: 'insensitive' };
+    }
+
+    const users = await this.db.user.findMany({
+      where: whereCondition,
+      select: {
+        id: true,
+        fullName: true,
+        employeeCode: true,
+        department: true,
+        position: true,
+        avatarUrl: true,
+        salaryProfiles: {
+          where: { organizationId },
+          take: 1
         }
       },
-      orderBy: { createdAt: 'asc' }
+      orderBy: [
+        { employeeCode: 'asc' },
+        { fullName: 'asc' }
+      ]
     });
-    return profiles.map((p) => this.serializeSalaryProfile(p));
+
+    let result = users.map((u) => {
+      const profile = u.salaryProfiles[0] || null;
+      const hasProfile = Boolean(profile);
+      const baseSalary = profile ? Number(profile.baseSalary) : 0;
+      const positionBonus = profile ? Number(profile.positionBonus) : 0;
+      const responsibilityBonus = profile ? Number(profile.responsibilityBonus) : 0;
+      const totalSalary = baseSalary + positionBonus + responsibilityBonus;
+
+      return {
+        id: profile?.id || null,
+        userId: u.id,
+        employeeCode: u.employeeCode || '',
+        fullName: u.fullName || '',
+        department: u.department || null,
+        position: u.position || null,
+        avatarUrl: u.avatarUrl || null,
+        baseSalary,
+        positionBonus,
+        responsibilityBonus,
+        totalSalary,
+        note: profile?.note || null,
+        hasProfile,
+        createdAt: profile?.createdAt || null,
+        updatedAt: profile?.updatedAt || null
+      };
+    });
+
+    if (missingOnly) {
+      result = result.filter((r) => !r.hasProfile);
+    }
+
+    return result;
   }
 
   public serializeSalaryProfile(p: any) {
@@ -1459,69 +1553,329 @@ export class PayrollService {
   }
 
   /**
-   * Upsert nhiều hồ sơ lương theo employeeCode (import từ Excel/paste)
+   * Bulk upsert hồ sơ lương (từ bảng chỉnh trực tiếp hoặc import file Excel)
+   * Nhận mảng { userId hoặc employeeCode, baseSalary, positionBonus, responsibilityBonus, note }
+   * Chạy trong transaction an toàn, kiểm tra multi-tenant chặt chẽ
    */
   public async upsertSalaryProfiles(organizationId: string, dto: UpsertSalaryProfilesDTO) {
     if (!Array.isArray(dto.rows) || dto.rows.length === 0) {
       throw new Error('Danh sách hồ sơ lương không được để trống');
     }
     if (dto.rows.length > 500) {
-      throw new Error('Tối đa 500 dòng mỗi lần import');
+      throw new Error('Tối đa 500 dòng mỗi lần lưu');
     }
 
-    // Lấy toàn bộ nhân viên active có mã nhân viên
-    const activeUsers = await this.db.user.findMany({
-      where: { organizationId, isActive: true, employeeCode: { not: null } },
+    // Lấy tất cả active users trong organization để map nhanh
+    const users = await this.db.user.findMany({
+      where: { organizationId, isActive: true },
       select: { id: true, employeeCode: true, fullName: true }
     });
-    const userMap = new Map<string, { id: string; fullName: string | null }>();
-    for (const u of activeUsers) {
-      if (u.employeeCode) userMap.set(u.employeeCode.trim().toUpperCase(), { id: u.id, fullName: u.fullName });
+
+    const userById = new Map<string, { id: string; employeeCode: string | null; fullName: string | null }>();
+    const userByCode = new Map<string, { id: string; employeeCode: string | null; fullName: string | null }>();
+
+    for (const u of users) {
+      userById.set(u.id, u);
+      if (u.employeeCode) {
+        userByCode.set(u.employeeCode.trim().toUpperCase(), u);
+      }
     }
 
-    const matched: string[] = [];
-    const unmatched: Array<{ employeeCode: string; reason: string }> = [];
+    // Lấy tất cả existing profiles trong organization để đếm created vs updated
+    const existingProfiles = await this.db.employeeSalaryProfile.findMany({
+      where: { organizationId },
+      select: { userId: true }
+    });
+    const existingProfileUserIds = new Set(existingProfiles.map((p) => p.userId));
 
-    for (const row of dto.rows) {
-      if (!row.employeeCode || !row.employeeCode.trim()) {
-        unmatched.push({ employeeCode: row.employeeCode || '(trống)', reason: 'Thiếu mã nhân viên' });
+    const validOperations: Array<{
+      userId: string;
+      baseSalary: bigint;
+      positionBonus: bigint;
+      responsibilityBonus: bigint;
+      note: string | null;
+      isExisting: boolean;
+    }> = [];
+
+    const errors: Array<{ row: any; reason: string }> = [];
+
+    for (let i = 0; i < dto.rows.length; i++) {
+      const row = dto.rows[i];
+      let targetUser: { id: string; employeeCode: string | null; fullName: string | null } | undefined;
+
+      if (row.userId && userById.has(row.userId)) {
+        targetUser = userById.get(row.userId);
+      } else if (row.employeeCode && row.employeeCode.trim()) {
+        targetUser = userByCode.get(row.employeeCode.trim().toUpperCase());
+      }
+
+      if (!targetUser) {
+        errors.push({
+          row,
+          reason: `Không tìm thấy nhân viên đang hoạt động với mã: ${row.employeeCode || row.userId || '(trống)'}`
+        });
         continue;
       }
-      const cleanCode = row.employeeCode.trim().toUpperCase();
-      const user = userMap.get(cleanCode);
-      if (!user) {
-        unmatched.push({ employeeCode: row.employeeCode, reason: 'Không tìm thấy nhân viên đang hoạt động' });
+
+      const baseSalaryNum = Number(row.baseSalary);
+      const positionBonusNum = row.positionBonus != null ? Number(row.positionBonus) : 0;
+      const respBonusNum = row.responsibilityBonus != null ? Number(row.responsibilityBonus) : 0;
+
+      if (isNaN(baseSalaryNum) || baseSalaryNum < 0 || !Number.isFinite(baseSalaryNum)) {
+        errors.push({ row, reason: `Lương cơ bản không hợp lệ: ${row.baseSalary}` });
+        continue;
+      }
+      if (isNaN(positionBonusNum) || positionBonusNum < 0 || !Number.isFinite(positionBonusNum)) {
+        errors.push({ row, reason: `Thưởng công việc không hợp lệ: ${row.positionBonus}` });
+        continue;
+      }
+      if (isNaN(respBonusNum) || respBonusNum < 0 || !Number.isFinite(respBonusNum)) {
+        errors.push({ row, reason: `Lương trách nhiệm không hợp lệ: ${row.responsibilityBonus}` });
         continue;
       }
 
-      const baseSalary = Math.max(0, Math.floor(Number(row.baseSalary) || 0));
-      const positionBonus = Math.max(0, Math.floor(Number(row.positionBonus) || 0));
-      const responsibilityBonus = Math.max(0, Math.floor(Number(row.responsibilityBonus) || 0));
+      const baseSalary = BigInt(Math.floor(baseSalaryNum));
+      const positionBonus = BigInt(Math.floor(positionBonusNum));
+      const responsibilityBonus = BigInt(Math.floor(respBonusNum));
+      const note = row.note?.trim() || null;
 
-      await this.db.employeeSalaryProfile.upsert({
-        where: { organizationId_userId: { organizationId, userId: user.id } },
-        create: {
-          organizationId,
-          userId: user.id,
-          baseSalary: BigInt(baseSalary),
-          positionBonus: BigInt(positionBonus),
-          responsibilityBonus: BigInt(responsibilityBonus),
-          note: row.note?.trim() || null
-        },
-        update: {
-          baseSalary: BigInt(baseSalary),
-          positionBonus: BigInt(positionBonus),
-          responsibilityBonus: BigInt(responsibilityBonus),
-          note: row.note?.trim() || null
+      validOperations.push({
+        userId: targetUser.id,
+        baseSalary,
+        positionBonus,
+        responsibilityBonus,
+        note,
+        isExisting: existingProfileUserIds.has(targetUser.id)
+      });
+    }
+
+    let created = 0;
+    let updated = 0;
+
+    if (validOperations.length > 0) {
+      await this.db.$transaction(async (tx) => {
+        for (const op of validOperations) {
+          await tx.employeeSalaryProfile.upsert({
+            where: { organizationId_userId: { organizationId, userId: op.userId } },
+            create: {
+              organizationId,
+              userId: op.userId,
+              baseSalary: op.baseSalary,
+              positionBonus: op.positionBonus,
+              responsibilityBonus: op.responsibilityBonus,
+              note: op.note
+            },
+            update: {
+              baseSalary: op.baseSalary,
+              positionBonus: op.positionBonus,
+              responsibilityBonus: op.responsibilityBonus,
+              note: op.note
+            }
+          });
+          if (op.isExisting) {
+            updated++;
+          } else {
+            created++;
+          }
         }
       });
-      matched.push(row.employeeCode);
     }
 
     return {
-      matchedCount: matched.length,
-      unmatchedCount: unmatched.length,
-      unmatched
+      created,
+      updated,
+      skipped: errors.length,
+      matchedCount: created + updated,
+      unmatchedCount: errors.length,
+      errors
+    };
+  }
+
+  /**
+   * Preview và validate danh sách dòng import trước khi ghi DB
+   * Kiểm tra trùng lặp (DUPLICATE_ROW), không tìm thấy NV (EMPLOYEE_NOT_FOUND), số tiền không hợp lệ (INVALID_NUMBER)
+   */
+  public async previewSalaryProfiles(
+    organizationId: string,
+    rows: PreviewSalaryProfileRowInput[]
+  ): Promise<PreviewSalaryProfilesResult> {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return { totalRows: 0, validCount: 0, errorCount: 0, rows: [] };
+    }
+
+    const activeUsers = await this.db.user.findMany({
+      where: { organizationId, isActive: true },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        department: true,
+        position: true,
+        salaryProfiles: {
+          where: { organizationId },
+          take: 1
+        }
+      }
+    });
+
+    const userByCode = new Map<string, (typeof activeUsers)[0]>();
+    for (const u of activeUsers) {
+      if (u.employeeCode) {
+        userByCode.set(u.employeeCode.trim().toUpperCase(), u);
+      }
+    }
+
+    const codeCounts = new Map<string, number>();
+    for (const r of rows) {
+      const code = (r.employeeCode || '').trim().toUpperCase();
+      if (code) {
+        codeCounts.set(code, (codeCounts.get(code) || 0) + 1);
+      }
+    }
+
+    const seenCodes = new Set<string>();
+    const resultRows: PreviewSalaryProfilesResult['rows'] = [];
+    let validCount = 0;
+    let errorCount = 0;
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const rowNum = i + 1;
+      const rawCode = (r.employeeCode || '').trim();
+      const cleanCode = rawCode.toUpperCase();
+
+      if (!rawCode) {
+        errorCount++;
+        resultRows.push({
+          rowNumber: rowNum,
+          employeeCode: '(Trống)',
+          oldValues: null,
+          newValues: { baseSalary: 0, positionBonus: 0, responsibilityBonus: 0, note: null },
+          status: 'EMPLOYEE_NOT_FOUND',
+          reason: 'Thiếu mã nhân viên'
+        });
+        continue;
+      }
+
+      // Kiểm tra trùng lặp trong file
+      if (seenCodes.has(cleanCode) || (codeCounts.get(cleanCode) || 0) > 1) {
+        if (seenCodes.has(cleanCode)) {
+          errorCount++;
+          const matchedUser = userByCode.get(cleanCode);
+          resultRows.push({
+            rowNumber: rowNum,
+            employeeCode: rawCode,
+            fullName: matchedUser?.fullName || undefined,
+            userId: matchedUser?.id,
+            department: matchedUser?.department,
+            position: matchedUser?.position,
+            oldValues: matchedUser?.salaryProfiles[0] ? {
+              baseSalary: Number(matchedUser.salaryProfiles[0].baseSalary),
+              positionBonus: Number(matchedUser.salaryProfiles[0].positionBonus),
+              responsibilityBonus: Number(matchedUser.salaryProfiles[0].responsibilityBonus),
+              note: matchedUser.salaryProfiles[0].note
+            } : null,
+            newValues: {
+              baseSalary: Math.max(0, parseFloat(String(r.baseSalary).replace(/[^\d.]/g, '') || '0') || 0),
+              positionBonus: Math.max(0, parseFloat(String(r.positionBonus).replace(/[^\d.]/g, '') || '0') || 0),
+              responsibilityBonus: Math.max(0, parseFloat(String(r.responsibilityBonus).replace(/[^\d.]/g, '') || '0') || 0),
+              note: r.note?.trim() || null
+            },
+            status: 'DUPLICATE_ROW',
+            reason: `Mã nhân viên ${rawCode} bị trùng lặp nhiều dòng trong danh sách import`
+          });
+          continue;
+        }
+        seenCodes.add(cleanCode);
+      }
+
+      const matchedUser = userByCode.get(cleanCode);
+      if (!matchedUser) {
+        errorCount++;
+        resultRows.push({
+          rowNumber: rowNum,
+          employeeCode: rawCode,
+          oldValues: null,
+          newValues: {
+            baseSalary: Math.max(0, parseFloat(String(r.baseSalary).replace(/[^\d.]/g, '') || '0') || 0),
+            positionBonus: Math.max(0, parseFloat(String(r.positionBonus).replace(/[^\d.]/g, '') || '0') || 0),
+            responsibilityBonus: Math.max(0, parseFloat(String(r.responsibilityBonus).replace(/[^\d.]/g, '') || '0') || 0),
+            note: r.note?.trim() || null
+          },
+          status: 'EMPLOYEE_NOT_FOUND',
+          reason: `Không tìm thấy nhân viên "${rawCode}" trong tổ chức`
+        });
+        continue;
+      }
+
+      const parseNum = (val: any) => {
+        if (val === undefined || val === null || val === '') return 0;
+        const cleaned = String(val).replace(/,/g, '').replace(/\.(?=\d{3})/g, '').trim();
+        return Number(cleaned);
+      };
+
+      const baseSalaryNum = parseNum(r.baseSalary);
+      const posBonusNum = parseNum(r.positionBonus);
+      const respBonusNum = parseNum(r.responsibilityBonus);
+
+      if (isNaN(baseSalaryNum) || baseSalaryNum < 0 || isNaN(posBonusNum) || posBonusNum < 0 || isNaN(respBonusNum) || respBonusNum < 0) {
+        errorCount++;
+        resultRows.push({
+          rowNumber: rowNum,
+          employeeCode: rawCode,
+          fullName: matchedUser.fullName || undefined,
+          userId: matchedUser.id,
+          department: matchedUser.department,
+          position: matchedUser.position,
+          oldValues: matchedUser.salaryProfiles[0] ? {
+            baseSalary: Number(matchedUser.salaryProfiles[0].baseSalary),
+            positionBonus: Number(matchedUser.salaryProfiles[0].positionBonus),
+            responsibilityBonus: Number(matchedUser.salaryProfiles[0].responsibilityBonus),
+            note: matchedUser.salaryProfiles[0].note
+          } : null,
+          newValues: {
+            baseSalary: isNaN(baseSalaryNum) ? 0 : baseSalaryNum,
+            positionBonus: isNaN(posBonusNum) ? 0 : posBonusNum,
+            responsibilityBonus: isNaN(respBonusNum) ? 0 : respBonusNum,
+            note: r.note?.trim() || null
+          },
+          status: 'INVALID_NUMBER',
+          reason: 'Số tiền lương hoặc thưởng không hợp lệ (phải là số >= 0)'
+        });
+        continue;
+      }
+
+      const existingProfile = matchedUser.salaryProfiles[0] || null;
+      validCount++;
+      resultRows.push({
+        rowNumber: rowNum,
+        employeeCode: rawCode,
+        fullName: matchedUser.fullName || undefined,
+        userId: matchedUser.id,
+        department: matchedUser.department,
+        position: matchedUser.position,
+        oldValues: existingProfile ? {
+          baseSalary: Number(existingProfile.baseSalary),
+          positionBonus: Number(existingProfile.positionBonus),
+          responsibilityBonus: Number(existingProfile.responsibilityBonus),
+          note: existingProfile.note
+        } : null,
+        newValues: {
+          baseSalary: Math.floor(baseSalaryNum),
+          positionBonus: Math.floor(posBonusNum),
+          responsibilityBonus: Math.floor(respBonusNum),
+          note: r.note?.trim() || null
+        },
+        status: 'VALID',
+        reason: null
+      });
+    }
+
+    return {
+      totalRows: rows.length,
+      validCount,
+      errorCount,
+      rows: resultRows
     };
   }
 

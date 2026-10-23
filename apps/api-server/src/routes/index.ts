@@ -106,11 +106,11 @@ router.get('/notifications/my', getMyNotifications);
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
 
-router.use('/admin', adminRouter);
-
 // Payroll System (Giai đoạn 1: Backend API & Database)
 import payrollRouter, { adminPayrollRouter } from './payroll';
-router.use('/payroll', payrollRouter);
 router.use('/admin/payroll', adminPayrollRouter);
+router.use('/payroll', payrollRouter);
+
+router.use('/admin', adminRouter);
 
 export default router;

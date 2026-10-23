@@ -28,6 +28,7 @@ import {
   getMySalarySlipDetail,
   getAdminSalaryProfiles,
   importAdminSalaryProfiles,
+  previewAdminSalaryProfiles,
   deleteAdminSalaryProfile,
   overrideAdminPayrollItem,
   resetAdminPayrollItemOverride
@@ -112,6 +113,8 @@ adminPayrollRouter.post('/periods/:id/publish-salary', publishAdminSalaryPeriod)
 // Hồ sơ lương nhân viên (ACCOUNTANT + SUPER_ADMIN)
 adminPayrollRouter.get('/salary-profiles', getAdminSalaryProfiles);
 adminPayrollRouter.post('/salary-profiles/import', importAdminSalaryProfiles);
+adminPayrollRouter.post('/salary-profiles/bulk-upsert', importAdminSalaryProfiles);
+adminPayrollRouter.post('/salary-profiles/preview', previewAdminSalaryProfiles);
 adminPayrollRouter.delete('/salary-profiles/:userId', deleteAdminSalaryProfile);
 
 // Chỉnh tay khoản mục trong phiếu lương (ACCOUNTANT + SUPER_ADMIN)

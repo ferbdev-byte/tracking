@@ -553,53 +553,111 @@ export async function publishSalaryPeriodApi(
 // HỒ SƠ LƯƠNG NHÂN VIÊN
 // ==========================================
 
-export interface SalaryProfile {
-  id: string;
-  organizationId: string;
+export interface SalaryProfileEmployee {
+  id: string | null;
   userId: string;
+  employeeCode: string;
+  fullName: string;
+  department: string | null;
+  position: string | null;
+  avatarUrl: string | null;
   baseSalary: number;
   positionBonus: number;
   responsibilityBonus: number;
+  totalSalary: number;
   note: string | null;
-  createdAt: string;
-  updatedAt: string;
-  user?: {
-    id: string;
-    fullName: string | null;
-    employeeCode: string | null;
-    department?: string | null;
-    position?: string | null;
-    avatarUrl?: string | null;
-  };
+  hasProfile: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
-export interface SalaryProfileRow {
-  employeeCode: string;
+export interface BulkUpsertSalaryProfileRow {
+  userId?: string;
+  employeeCode?: string;
   baseSalary: number;
   positionBonus?: number;
   responsibilityBonus?: number;
   note?: string | null;
 }
 
-export interface ImportSalaryProfilesResult {
+export interface BulkUpsertSalaryProfilesResult {
+  created: number;
+  updated: number;
+  skipped: number;
   matchedCount: number;
   unmatchedCount: number;
-  unmatched: Array<{ employeeCode: string; reason: string }>;
+  errors: Array<{ row: any; reason: string }>;
 }
 
-export async function getSalaryProfilesApi(): Promise<{ data: SalaryProfile[] }> {
-  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles`);
-  return handleResponse<{ data: SalaryProfile[] }>(res, 'Không thể lấy danh sách hồ sơ lương');
+export interface PreviewSalaryProfileRow {
+  rowNumber: number;
+  employeeCode: string;
+  fullName?: string;
+  userId?: string;
+  department?: string | null;
+  position?: string | null;
+  oldValues: {
+    baseSalary: number;
+    positionBonus: number;
+    responsibilityBonus: number;
+    note?: string | null;
+  } | null;
+  newValues: {
+    baseSalary: number;
+    positionBonus: number;
+    responsibilityBonus: number;
+    note?: string | null;
+  };
+  status: 'VALID' | 'EMPLOYEE_NOT_FOUND' | 'INVALID_NUMBER' | 'DUPLICATE_ROW';
+  reason?: string | null;
 }
 
-export async function importSalaryProfilesApi(
-  rows: SalaryProfileRow[]
-): Promise<ImportSalaryProfilesResult> {
-  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/import`, {
+export interface PreviewSalaryProfilesResult {
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  rows: PreviewSalaryProfileRow[];
+}
+
+export async function getSalaryProfilesApi(options?: {
+  search?: string;
+  missingOnly?: boolean;
+  department?: string;
+}): Promise<{ data: SalaryProfileEmployee[]; total: number }> {
+  const params = new URLSearchParams();
+  if (options?.search) params.set('search', options.search);
+  if (options?.missingOnly) params.set('missingOnly', 'true');
+  if (options?.department) params.set('department', options.department);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles${query}`);
+  return handleResponse<{ data: SalaryProfileEmployee[]; total: number }>(res, 'Không thể lấy danh sách hồ sơ lương');
+}
+
+export async function bulkUpsertSalaryProfilesApi(
+  rows: BulkUpsertSalaryProfileRow[]
+): Promise<{ data: BulkUpsertSalaryProfilesResult }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/bulk-upsert`, {
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
-  return handleResponse<ImportSalaryProfilesResult>(res, 'Không thể import hồ sơ lương');
+  return handleResponse<{ data: BulkUpsertSalaryProfilesResult }>(res, 'Không thể lưu hồ sơ lương');
+}
+
+export async function previewSalaryProfilesApi(
+  rows: Array<{ employeeCode: string; baseSalary?: any; positionBonus?: any; responsibilityBonus?: any; note?: string | null }>
+): Promise<{ data: PreviewSalaryProfilesResult }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/preview`, {
+    method: 'POST',
+    body: JSON.stringify({ rows }),
+  });
+  return handleResponse<{ data: PreviewSalaryProfilesResult }>(res, 'Không thể kiểm tra dữ liệu import');
+}
+
+export async function importSalaryProfilesApi(
+  rows: BulkUpsertSalaryProfileRow[]
+): Promise<BulkUpsertSalaryProfilesResult> {
+  const res = await bulkUpsertSalaryProfilesApi(rows);
+  return res.data;
 }
 
 export async function deleteSalaryProfileApi(userId: string): Promise<{ data: { success: boolean } }> {
