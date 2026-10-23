@@ -838,240 +838,222 @@ export default function HomeScreen({ navigation }: any) {
             )}
 
             {/* Quick Actions - Staggered Glass Cards */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.quickActions}
-              contentContainerStyle={{ paddingHorizontal: 20 }}
-            >
-              {/* Quick Action: Phiếu lương (Mới) */}
-              <Animated.View
-                style={{
-                  opacity: quickActionAnims[4],
-                  transform: [
-                    {
-                      translateY: quickActionAnims[4].interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-16, 0],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <AnimatedButton
-                  style={[
-                    styles.actionItem,
-                    {
-                      backgroundColor: C.surface,
-                      borderColor: hasUnreadSalary ? "rgba(16, 185, 129, 0.55)" : C.border,
-                      shadowColor: C.shadow,
-                    },
-                  ]}
-                  onPress={() => {
+            {(() => {
+              const actions = [
+                {
+                  id: "salary",
+                  label: "Phiếu lương",
+                  Icon: Banknote,
+                  color: "#10B981",
+                  bgColor: "rgba(16, 185, 129, 0.18)",
+                  borderColor: "rgba(16, 185, 129, 0.35)",
+                  activeBorderColor: hasUnreadSalary ? "rgba(16, 185, 129, 0.55)" : undefined,
+                  hasDot: hasUnreadSalary,
+                  anim: quickActionAnims[4],
+                  onPress: () => {
                     hapticFeedback.touch();
                     navigation.navigate("SalaryList");
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.actionIconBox,
-                      {
-                        backgroundColor: "rgba(16, 185, 129, 0.18)",
-                        borderColor: "rgba(16, 185, 129, 0.35)",
-                        position: "relative",
-                      },
-                    ]}
-                  >
-                    <Banknote size={22} color="#10B981" />
-                    {hasUnreadSalary && <View style={styles.unreadDot} />}
-                  </View>
-                  <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Phiếu lương
-                  </Text>
-                </AnimatedButton>
-              </Animated.View>
-
-              {/* Quick Action: Bảng công */}
-              <Animated.View
-                style={{
-                  opacity: quickActionAnims[3],
-                  transform: [
-                    {
-                      translateY: quickActionAnims[3].interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-16, 0],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <AnimatedButton
-                  style={[
-                    styles.actionItem,
-                    {
-                      backgroundColor: C.surface,
-                      borderColor: hasUnreadPayroll ? "rgba(10, 126, 164, 0.45)" : C.border,
-                      shadowColor: C.shadow,
-                    },
-                  ]}
-                  onPress={() => {
+                  },
+                },
+                {
+                  id: "payroll",
+                  label: "Bảng công",
+                  Icon: FileSpreadsheet,
+                  color: "#0A7EA4",
+                  bgColor: "rgba(10, 126, 164, 0.16)",
+                  borderColor: "rgba(10, 126, 164, 0.3)",
+                  activeBorderColor: hasUnreadPayroll ? "rgba(10, 126, 164, 0.45)" : undefined,
+                  hasDot: hasUnreadPayroll,
+                  anim: quickActionAnims[3],
+                  onPress: () => {
                     hapticFeedback.touch();
                     navigation.navigate("PayrollList");
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.actionIconBox,
-                      {
-                        backgroundColor: "rgba(10, 126, 164, 0.16)",
-                        borderColor: "rgba(10, 126, 164, 0.3)",
-                        position: "relative",
-                      },
-                    ]}
-                  >
-                    <FileSpreadsheet size={22} color="#0A7EA4" />
-                    {hasUnreadPayroll && <View style={styles.unreadDot} />}
-                  </View>
-                  <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Bảng công
-                  </Text>
-                </AnimatedButton>
-              </Animated.View>
-
-              <Animated.View
-                style={{
-                  opacity: quickActionAnims[0],
-                  transform: [
-                    {
-                      translateY: quickActionAnims[0].interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-16, 0],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <AnimatedButton
-                  style={[
-                    styles.actionItem,
-                    {
-                      backgroundColor: C.surface,
-                      borderColor: C.border,
-                      shadowColor: C.shadow,
-                    },
-                  ]}
-                  onPress={() => {
+                  },
+                },
+                {
+                  id: "leave",
+                  label: "Xin phép",
+                  Icon: CalendarDays,
+                  color: C.accent,
+                  bgColor: "rgba(10, 126, 164, 0.16)",
+                  borderColor: "rgba(10, 126, 164, 0.3)",
+                  hasDot: false,
+                  anim: quickActionAnims[0],
+                  onPress: () => {
                     hapticFeedback.touch();
                     navigation.navigate("LeaveScreen");
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.actionIconBox,
-                      {
-                        backgroundColor: "rgba(10, 126, 164, 0.16)",
-                        borderColor: "rgba(10, 126, 164, 0.3)",
-                      },
-                    ]}
-                  >
-                    <CalendarDays size={22} color={C.accent} />
-                  </View>
-                  <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Xin phép
-                  </Text>
-                </AnimatedButton>
-              </Animated.View>
-
-              <Animated.View
-                style={{
-                  opacity: quickActionAnims[1],
-                  transform: [
-                    {
-                      translateY: quickActionAnims[1].interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [-16, 0],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <AnimatedButton
-                  style={[
-                    styles.actionItem,
-                    {
-                      backgroundColor: C.surface,
-                      borderColor: C.border,
-                      shadowColor: C.shadow,
-                    },
-                  ]}
-                  onPress={() => {
+                  },
+                },
+                {
+                  id: "report",
+                  label: "Báo cáo",
+                  Icon: BarChart2,
+                  color: C.success,
+                  bgColor: "rgba(52, 199, 89, 0.16)",
+                  borderColor: "rgba(52, 199, 89, 0.3)",
+                  hasDot: false,
+                  anim: quickActionAnims[1],
+                  onPress: () => {
                     hapticFeedback.touch();
                     navigation.navigate("ReportScreen");
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.actionIconBox,
+                  },
+                },
+                ...(profile?.role !== "EMPLOYEE"
+                  ? [
                       {
-                        backgroundColor: "rgba(52, 199, 89, 0.16)",
-                        borderColor: "rgba(52, 199, 89, 0.3)",
-                      },
-                    ]}
-                  >
-                    <BarChart2 size={22} color={C.success} />
-                  </View>
-                  <Text style={[styles.actionLabel, { color: C.text }]}>
-                    Báo cáo
-                  </Text>
-                </AnimatedButton>
-              </Animated.View>
-
-              {profile?.role !== 'EMPLOYEE' && (
-                <Animated.View
-                  style={{
-                    opacity: quickActionAnims[2],
-                    transform: [
-                      {
-                        translateY: quickActionAnims[2].interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [-16, 0],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <AnimatedButton
-                    style={[
-                      styles.actionItem,
-                      {
-                        backgroundColor: C.surface,
-                        borderColor: C.border,
-                        shadowColor: C.shadow,
-                      },
-                    ]}
-                    onPress={() => {
-                      hapticFeedback.touch();
-                      navigation.navigate("StaffScreen");
-                    }}
-                  >
-                    <View
-                      style={[
-                        styles.actionIconBox,
-                        {
-                          backgroundColor: "rgba(175, 82, 222, 0.16)",
-                          borderColor: "rgba(175, 82, 222, 0.3)",
+                        id: "staff",
+                        label: "Nhân sự",
+                        Icon: FileText,
+                        color: "#BF5AF2",
+                        bgColor: "rgba(175, 82, 222, 0.16)",
+                        borderColor: "rgba(175, 82, 222, 0.3)",
+                        hasDot: false,
+                        anim: quickActionAnims[2],
+                        onPress: () => {
+                          hapticFeedback.touch();
+                          navigation.navigate("StaffScreen");
                         },
-                      ]}
+                      },
+                    ]
+                  : []),
+              ];
+
+              const isScrollable = actions.length > 4;
+              // Nếu > 4 ô: tính chiều rộng mỗi ô sao cho để lộ khoảng nửa ô kế tiếp ở mép phải
+              const scrollItemWidth = Math.max(86, Math.min(94, Math.round((width - 50) / 3.48)));
+
+              if (!isScrollable) {
+                return (
+                  <View style={[styles.quickActionsFixed, { gap: width < 360 ? 6 : 8 }]}>
+                    {actions.map((item) => (
+                      <Animated.View
+                        key={item.id}
+                        style={{
+                          flex: 1,
+                          opacity: item.anim,
+                          transform: [
+                            {
+                              translateY: item.anim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [-16, 0],
+                              }),
+                            },
+                          ],
+                        }}
+                      >
+                        <AnimatedButton
+                          style={[
+                            styles.actionItem,
+                            {
+                              width: "100%",
+                              backgroundColor: C.surface,
+                              borderColor: item.activeBorderColor || C.border,
+                              shadowColor: C.shadow,
+                            },
+                          ]}
+                          onPress={item.onPress}
+                        >
+                          <View
+                            style={[
+                              styles.actionIconBox,
+                              {
+                                backgroundColor: item.bgColor,
+                                borderColor: item.borderColor,
+                              },
+                            ]}
+                          >
+                            <item.Icon size={22} color={item.color} />
+                            {item.hasDot && <View style={styles.unreadDot} />}
+                          </View>
+                          <View style={styles.actionLabelContainer}>
+                            <Text
+                              numberOfLines={2}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.8}
+                              style={[
+                                styles.actionLabel,
+                                {
+                                  color: C.text,
+                                  fontSize: width < 360 ? 11 : 12,
+                                },
+                              ]}
+                            >
+                              {item.label}
+                            </Text>
+                          </View>
+                        </AnimatedButton>
+                      </Animated.View>
+                    ))}
+                  </View>
+                );
+              }
+
+              return (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.quickActionsScroll}
+                  contentContainerStyle={[
+                    styles.quickActionsScrollContent,
+                    { gap: 10, paddingHorizontal: 20 },
+                  ]}
+                >
+                  {actions.map((item) => (
+                    <Animated.View
+                      key={item.id}
+                      style={{
+                        width: scrollItemWidth,
+                        opacity: item.anim,
+                        transform: [
+                          {
+                            translateY: item.anim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [-16, 0],
+                            }),
+                          },
+                        ],
+                      }}
                     >
-                      <FileText size={22} color="#BF5AF2" />
-                    </View>
-                    <Text style={[styles.actionLabel, { color: C.text }]}>
-                      Nhân sự
-                    </Text>
-                  </AnimatedButton>
-                </Animated.View>
-              )}
-            </ScrollView>
+                      <AnimatedButton
+                        style={[
+                          styles.actionItem,
+                          {
+                            width: scrollItemWidth,
+                            backgroundColor: C.surface,
+                            borderColor: item.activeBorderColor || C.border,
+                            shadowColor: C.shadow,
+                          },
+                        ]}
+                        onPress={item.onPress}
+                      >
+                        <View
+                          style={[
+                            styles.actionIconBox,
+                            {
+                              backgroundColor: item.bgColor,
+                              borderColor: item.borderColor,
+                            },
+                          ]}
+                        >
+                          <item.Icon size={22} color={item.color} />
+                          {item.hasDot && <View style={styles.unreadDot} />}
+                        </View>
+                        <View style={styles.actionLabelContainer}>
+                          <Text
+                            numberOfLines={2}
+                            adjustsFontSizeToFit
+                            minimumFontScale={0.8}
+                            style={[styles.actionLabel, { color: C.text }]}
+                          >
+                            {item.label}
+                          </Text>
+                        </View>
+                      </AnimatedButton>
+                    </Animated.View>
+                  ))}
+                </ScrollView>
+              );
+            })()}
 
             {/* Bento Stats Grid - Glass Cards */}
             <View style={styles.bentoGrid}>
@@ -1449,19 +1431,29 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
 
-  quickActions: {
+  quickActionsFixed: {
     flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 20,
+    paddingHorizontal: 20,
+  },
+  quickActionsScroll: {
     marginBottom: 20,
     marginHorizontal: -20,
+  },
+  quickActionsScrollContent: {
+    paddingHorizontal: 20,
+    flexDirection: "row",
+    alignItems: "center",
   },
   actionItem: {
     alignItems: "center",
     justifyContent: "center",
-    padding: 12,
+    paddingTop: 11,
+    paddingBottom: 9,
+    paddingHorizontal: 4,
     borderRadius: 20,
-    width: 92,
-    minHeight: 92,
-    marginRight: 12,
+    height: 104,
     borderWidth: 1,
     elevation: 2,
     shadowOffset: { width: 0, height: 3 },
@@ -1476,8 +1468,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 6,
     borderWidth: 1,
+    position: "relative",
   },
-  actionLabel: { fontSize: 13, fontWeight: "700", textAlign: "center" },
+  actionLabelContainer: {
+    height: 32,
+    justifyContent: "center",
+    alignItems: "center",
+    width: "100%",
+    paddingHorizontal: 2,
+  },
+  actionLabel: {
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: "700",
+    textAlign: "center",
+  },
 
   bentoGrid: { flexDirection: "row", gap: 14 },
   bentoBox: {
