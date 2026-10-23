@@ -95,11 +95,11 @@ export default function SalaryListScreen({ navigation }: any) {
               <Banknote size={20} color="#10B981" />
             </View>
             <View style={styles.headerTextContainer}>
-              <Text style={styles.periodName} numberOfLines={1}>
+              <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
                 Phiếu lương tháng {item.month}/{item.year}
               </Text>
-              <Text style={styles.periodSub} numberOfLines={1}>
-                {item.periodName}
+              <Text style={styles.periodSub} numberOfLines={1} ellipsizeMode="tail">
+                {(item.periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công')}
               </Text>
             </View>
           </View>
@@ -300,6 +300,7 @@ const styles = StyleSheet.create({
   },
   cardHeaderLeft: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -307,6 +308,7 @@ const styles = StyleSheet.create({
   },
   headerTextContainer: {
     flex: 1,
+    minWidth: 0,
   },
   iconCircle: {
     width: 38,

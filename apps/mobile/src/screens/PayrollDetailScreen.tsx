@@ -131,11 +131,11 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           <View style={styles.heroCard}>
             <View style={styles.heroHeader}>
               <View style={styles.heroTitleContainer}>
-                <Text style={styles.heroPeriod} numberOfLines={1}>
+                <Text style={styles.heroPeriod} numberOfLines={1} ellipsizeMode="tail">
                   Bảng công tháng {slip.month}/{slip.year}
                 </Text>
-                <Text style={styles.heroSub} numberOfLines={1}>
-                  {(slip.periodName || '').replace(/bảng lương/gi, 'Bảng công')}
+                <Text style={styles.heroSub} numberOfLines={1} ellipsizeMode="tail">
+                  {(slip.periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công')}
                 </Text>
               </View>
               <View style={styles.statusBadge}>
@@ -343,6 +343,7 @@ const styles = StyleSheet.create({
   },
   heroTitleContainer: {
     flex: 1,
+    minWidth: 0,
     marginRight: 8,
   },
   heroPeriod: {

@@ -186,7 +186,7 @@ export default function PayrollPage() {
           </div>
           <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
           <p className="text-[var(--fp-text-muted)] text-sm mb-6 leading-relaxed">
-            Hệ thống Bảng lương chứa các thông tin tài chính bảo mật và chỉ dành riêng cho tài khoản
+            Hệ thống Bảng công chứa các thông tin bảo mật và chỉ dành riêng cho tài khoản
             <span className="text-[var(--fp-accent)] font-semibold"> Quản trị cấp cao (SUPER_ADMIN)</span>.
           </p>
           <Link

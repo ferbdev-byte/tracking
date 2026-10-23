@@ -440,5 +440,5 @@ export async function importTimesheetApi(
  */
 export function formatPeriodName(name?: string | null): string {
   if (!name) return '';
-  return name.replace(/bảng lương/gi, 'Bảng công');
+  return name.replace(/bảng lương|bang luong/gi, 'Bảng công');
 }

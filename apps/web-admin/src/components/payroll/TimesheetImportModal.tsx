@@ -252,7 +252,7 @@ export default function TimesheetImportModal({
     // Nếu kỳ lương đã tồn tại nhưng không phải DRAFT thì từ chối ngay
     if (targetPeriod && targetPeriod.status !== 'DRAFT') {
       setSubmitError(
-        `Kỳ lương Tháng ${selectedMonth}/${selectedYear} đang ở trạng thái '${targetPeriod.status}'. Chỉ có thể nhập chấm công vào kỳ Bản nháp (DRAFT).`
+        `Kỳ công Tháng ${selectedMonth}/${selectedYear} đang ở trạng thái '${targetPeriod.status}'. Chỉ có thể nhập chấm công vào kỳ Bản nháp (DRAFT).`
       );
       return;
     }
