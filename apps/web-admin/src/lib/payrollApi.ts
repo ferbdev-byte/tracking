@@ -33,6 +33,12 @@ export interface PayrollSlipItem {
   periodId: string;
   userId: string;
   status: PayrollStatus;
+  salaryStatus?: PayrollStatus;
+  salaryPublishedAt?: string | null;
+  salaryPublishedById?: string | null;
+  salaryFileUrl?: string | null;
+  salaryFileType?: string | null;
+  hasSalaryFile?: boolean;
   standardWorkDays: number | null;
   actualWorkDays: number | null;
   overtimeHours: number | null;
@@ -75,6 +81,9 @@ export interface PayrollPeriodSummary {
   month: number;
   year: number;
   status: PayrollStatus;
+  salaryStatus?: PayrollStatus;
+  salaryPublishedAt?: string | null;
+  salaryPublishedById?: string | null;
   note: string | null;
   createdById: string;
   publishedAt: string | null;
@@ -86,6 +95,7 @@ export interface PayrollPeriodSummary {
   slipCount: number;
   creator?: { id: string; fullName: string | null; username: string };
   publisher?: { id: string; fullName: string | null; username: string };
+  salaryPublisher?: { id: string; fullName: string | null; username: string };
   revoker?: { id: string; fullName: string | null; username: string };
 }
 
@@ -441,4 +451,96 @@ export async function importTimesheetApi(
 export function formatPeriodName(name?: string | null): string {
   if (!name) return '';
   return name.replace(/bảng lương|bang luong/gi, 'Bảng công');
+}
+
+export interface UploadSalaryFilesResult {
+  periodId: string;
+  totalFiles: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  matched: Array<{
+    slipId: string;
+    userId: string;
+    employeeCode: string;
+    fullName: string | null;
+    fileName: string;
+    fileType: string;
+    storagePath: string;
+  }>;
+  unmatchedFiles: Array<{
+    fileName: string;
+    fileType: string;
+    tempPath: string;
+  }>;
+}
+
+export interface PublishSalaryPeriodResult {
+  periodId: string;
+  salaryStatus: PayrollStatus;
+  totalSlips: number;
+  readySlips: number;
+  missingSlips: number;
+  notifiedSlips: number;
+  publishedAt: string;
+}
+
+export async function uploadSalaryFilesApi(
+  periodId: string,
+  files: File[]
+): Promise<UploadSalaryFilesResult> {
+  const formData = new FormData();
+  for (const file of files) {
+    formData.append('files', file);
+  }
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/salary-files`, {
+    method: 'POST',
+    body: formData,
+  });
+  return handleResponse<UploadSalaryFilesResult>(res, 'Không thể tải lên file phiếu lương');
+}
+
+export async function assignSalaryFileApi(
+  periodId: string,
+  data: {
+    tempPath: string;
+    fileName: string;
+    fileType: string;
+    userId?: string;
+    slipId?: string;
+  }
+): Promise<{ slip: PayrollSlipItem }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/salary-files/assign`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+  return handleResponse<{ slip: PayrollSlipItem }>(res, 'Không thể gán file phiếu lương');
+}
+
+export async function replaceSalarySlipFileApi(
+  slipId: string,
+  file: File
+): Promise<{ slip: PayrollSlipItem }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/salary-file`, {
+    method: 'POST',
+    body: formData,
+  });
+  return handleResponse<{ slip: PayrollSlipItem }>(res, 'Không thể thay file phiếu lương');
+}
+
+export async function getSalaryFilePreviewUrlApi(
+  slipId: string
+): Promise<{ signedUrl: string; fileType: string; fileName: string }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/salary-file-url`);
+  return handleResponse<{ signedUrl: string; fileType: string; fileName: string }>(res, 'Không thể lấy URL xem trước phiếu lương');
+}
+
+export async function publishSalaryPeriodApi(
+  periodId: string
+): Promise<PublishSalaryPeriodResult> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/publish-salary`, {
+    method: 'POST',
+  });
+  return handleResponse<PublishSalaryPeriodResult>(res, 'Không thể phát hành phiếu lương');
 }

@@ -1,4 +1,5 @@
 import { Router, Response, NextFunction } from 'express';
+import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { AuthorizedRequest } from '../middleware/authorization';
 import {
@@ -17,11 +18,20 @@ import {
   getMyPayrollSlipDetail,
   importTimesheet,
   publishAdminSalaryPeriod,
+  uploadAdminSalaryFiles,
+  assignAdminSalaryFile,
+  replaceAdminSalarySlipFile,
+  getAdminSalaryFileUrl,
   saveAdminSalarySlip,
   saveAdminSalarySlipsBatch,
   getMySalarySlips,
   getMySalarySlipDetail
 } from '../controllers/payroll';
+
+const salaryFileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
+});
 
 /**
  * Middleware phân quyền Quản trị Bảng lương (Deny-by-default)
@@ -74,12 +84,16 @@ adminPayrollRouter.delete('/periods/:id', deleteAdminPeriod);
 adminPayrollRouter.post('/periods/:id/slips', upsertAdminSlip);
 adminPayrollRouter.post('/periods/:id/publish', publishAdminPeriod);
 adminPayrollRouter.post('/periods/:id/publish-salary', publishAdminSalaryPeriod);
+adminPayrollRouter.post('/periods/:id/salary-files', salaryFileUpload.array('files', 100), uploadAdminSalaryFiles);
+adminPayrollRouter.post('/periods/:id/assign-salary-file', assignAdminSalaryFile);
 adminPayrollRouter.post('/periods/:id/salary-slips', saveAdminSalarySlip);
 adminPayrollRouter.post('/periods/:id/salary-slips/batch', saveAdminSalarySlipsBatch);
 adminPayrollRouter.post('/periods/:id/revoke', revokeAdminPeriod);
 adminPayrollRouter.post('/periods/:id/reopen', reopenAdminPeriod);
 
 adminPayrollRouter.get('/slips/:slipId', getAdminSlipDetail);
+adminPayrollRouter.post('/slips/:slipId/salary-file', salaryFileUpload.single('file'), replaceAdminSalarySlipFile);
+adminPayrollRouter.get('/slips/:slipId/salary-file-url', getAdminSalaryFileUrl);
 adminPayrollRouter.delete('/slips/:slipId', deleteAdminSlip);
 adminPayrollRouter.post('/import-timesheet', importTimesheet);
 

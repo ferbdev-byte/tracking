@@ -507,6 +507,147 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
 };
 
 /**
+ * POST /api/v1/admin/payroll/periods/:id/salary-files
+ * Upload 1 hoặc nhiều file phiếu lương (JPG/PNG/PDF, <=5MB) và ghép theo mã NV
+ */
+export const uploadAdminSalaryFiles = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const files = (req.files as Express.Multer.File[]) || (req.file ? [req.file] : []);
+
+    if (!files || files.length === 0) {
+      return res.status(400).json({ error: 'Vui lòng chọn ít nhất 1 file phiếu lương để tải lên' });
+    }
+
+    const result = await payrollService.uploadSalaryFiles(authUser.organizationId, id, authUser.id, files);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_FILES_UPLOAD',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: {
+        periodId: id,
+        totalFiles: result.totalFiles,
+        matchedCount: result.matchedCount,
+        unmatchedCount: result.unmatchedCount
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: `Đã xử lý ${result.totalFiles} file: ghép thành công ${result.matchedCount}, chưa ghép ${result.unmatchedCount}`
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error uploadAdminSalaryFiles:', error);
+    return res.status(400).json({ error: error.message || 'Không thể tải lên file phiếu lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/assign-salary-file
+ * Gán thủ công một file chưa ghép cho nhân viên
+ */
+export const assignAdminSalaryFile = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const result = await payrollService.assignSalaryFile(authUser.organizationId, id, authUser.id, req.body);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_FILE_ASSIGN',
+      resourceType: 'PayrollSlip',
+      resourceId: result.id,
+      metadata: {
+        periodId: id,
+        slipId: result.id,
+        userId: result.userId,
+        fileKey: req.body.fileKey
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: 'Gán file phiếu lương cho nhân viên thành công'
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error assignAdminSalaryFile:', error);
+    return res.status(400).json({ error: error.message || 'Không thể gán file phiếu lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/slips/:slipId/salary-file
+ * Thay thế file phiếu lương cho 1 slip cụ thể
+ */
+export const replaceAdminSalarySlipFile = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId } = req.params;
+    const file = req.file;
+
+    if (!file) {
+      return res.status(400).json({ error: 'Vui lòng chọn 1 file phiếu lương mới' });
+    }
+
+    const result = await payrollService.replaceSalarySlipFile(authUser.organizationId, slipId, authUser.id, file);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_FILE_REPLACE',
+      resourceType: 'PayrollSlip',
+      resourceId: slipId,
+      metadata: {
+        slipId,
+        filename: file.originalname,
+        size: file.size
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: 'Thay file phiếu lương thành công'
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error replaceAdminSalarySlipFile:', error);
+    return res.status(400).json({ error: error.message || 'Không thể thay file phiếu lương' });
+  }
+};
+
+/**
+ * GET /api/v1/admin/payroll/slips/:slipId/salary-file-url
+ * Lấy signed URL xem trước file phiếu lương cho admin
+ */
+export const getAdminSalaryFileUrl = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId } = req.params;
+
+    const result = await payrollService.getSalaryFilePreviewUrl(authUser.organizationId, slipId);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_FILE_PREVIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: slipId,
+      metadata: { slipId }
+    });
+
+    return res.json({ data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error getAdminSalaryFileUrl:', error);
+    return res.status(400).json({ error: error.message || 'Không thể lấy URL xem trước file' });
+  }
+};
+
+/**
  * POST /api/v1/admin/payroll/periods/:id/salary-slips
  * Lưu 1 phiếu lương từ kế toán theo kỳ + mã nhân viên
  */

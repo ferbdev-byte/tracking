@@ -14,18 +14,16 @@ import {
   Calendar,
   ChevronRight,
   Sparkles,
-  Banknote,
   CheckCircle2,
-  TrendingUp,
   Receipt,
+  FileText,
+  FileImage,
 } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
-  formatSalaryCurrency,
-  formatAccountingAmount,
 } from '../api/payroll';
 import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
@@ -78,6 +76,7 @@ export default function SalaryListScreen({ navigation }: any) {
 
   const renderSlipItem = ({ item, index }: { item: SalarySlipSummary; index: number }) => {
     const isNew = index === 0 && lastSeenSlipId !== item.id;
+    const isPdf = item.salaryFileType === 'pdf';
 
     return (
       <TouchableOpacity
@@ -91,8 +90,12 @@ export default function SalaryListScreen({ navigation }: any) {
         {/* Card Header: Tiêu đề + Badge */}
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
-            <View style={styles.iconCircle}>
-              <Banknote size={20} color="#10B981" />
+            <View style={[styles.iconCircle, isPdf ? styles.iconCirclePdf : styles.iconCircleImg]}>
+              {isPdf ? (
+                <FileText size={20} color="#F43F5E" />
+              ) : (
+                <FileImage size={20} color="#0A7EA4" />
+              )}
             </View>
             <View style={styles.headerTextContainer}>
               <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
@@ -117,43 +120,19 @@ export default function SalaryListScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Lương thực lãnh nổi bật */}
-        <View style={styles.netSalaryRow}>
-          <View>
-            <Text style={styles.netSalaryLabel}>LƯƠNG THỰC LÃNH</Text>
-            <Text style={styles.netSalarySub}>Kế toán đã duyệt chi</Text>
-          </View>
-          <View style={styles.netSalaryValueContainer}>
-            <Text style={styles.netSalaryValue}>
-              {formatSalaryCurrency(item.netSalary)}
+        {/* Thông tin file đính kèm */}
+        <View style={styles.fileBox}>
+          <View style={styles.fileInfoText}>
+            <Text style={styles.fileBoxTitle}>
+              {isPdf ? 'Tài liệu PDF phiếu lương' : 'Ảnh phiếu lương'}
+            </Text>
+            <Text style={styles.fileBoxSub}>
+              Đã đính kèm phiếu lương chính thức từ kế toán
             </Text>
           </View>
-        </View>
-
-        {/* 3 Cột tóm tắt tài chính */}
-        <View style={styles.metricsContainer}>
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Tiền lương</Text>
-            <Text style={styles.metricValue}>
-              {formatAccountingAmount(item.totalIncome)}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Khoản khác</Text>
-            <Text style={[styles.metricValue, { color: '#38BDF8' }]}>
-              {formatAccountingAmount(item.totalOther)}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Giảm trừ</Text>
-            <Text style={[styles.metricValue, { color: '#EF4444' }]}>
-              {formatAccountingAmount(item.totalDeduction)}
+          <View style={[styles.fileTag, isPdf ? styles.fileTagPdf : styles.fileTagImg]}>
+            <Text style={[styles.fileTagText, isPdf ? styles.fileTagTextPdf : styles.fileTagTextImg]}>
+              {isPdf ? 'PDF' : 'ẢNH'}
             </Text>
           </View>
         </View>
@@ -166,7 +145,7 @@ export default function SalaryListScreen({ navigation }: any) {
               : `Tháng ${item.month}/${item.year}`}
           </Text>
           <View style={styles.viewDetailLink}>
-            <Text style={styles.viewDetailText}>Xem phiếu kế toán</Text>
+            <Text style={styles.viewDetailText}>Xem phiếu lương</Text>
             <ChevronRight size={14} color="#10B981" />
           </View>
         </View>
@@ -359,66 +338,66 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#10B981',
   },
-  netSalaryRow: {
+  iconCirclePdf: {
+    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+    borderColor: 'rgba(244, 63, 94, 0.25)',
+  },
+  iconCircleImg: {
+    backgroundColor: 'rgba(10, 126, 164, 0.12)',
+    borderColor: 'rgba(10, 126, 164, 0.25)',
+  },
+  fileBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.2)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 12,
   },
-  netSalaryLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 0.8,
-  },
-  netSalarySub: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginTop: 2,
-  },
-  netSalaryValueContainer: {
-    alignItems: 'flex-end',
-  },
-  netSalaryValue: {
-    fontSize: 18,
-    fontWeight: '900',
-    color: '#34D399',
-    letterSpacing: 0.3,
-  },
-  metricsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    marginBottom: 12,
-  },
-  metricItem: {
+  fileInfoText: {
     flex: 1,
-    alignItems: 'center',
+    minWidth: 0,
+    marginRight: 10,
   },
-  metricLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginBottom: 4,
-  },
-  metricValue: {
+  fileBoxTitle: {
     fontSize: 13,
     fontWeight: '700',
     color: '#ffffff',
   },
-  metricDivider: {
-    width: 1,
-    height: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  fileBoxSub: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.5)',
+    marginTop: 2,
+  },
+  fileTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  fileTagPdf: {
+    backgroundColor: 'rgba(244, 63, 94, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.3)',
+  },
+  fileTagImg: {
+    backgroundColor: 'rgba(10, 126, 164, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(10, 126, 164, 0.3)',
+  },
+  fileTagText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  fileTagTextPdf: {
+    color: '#F43F5E',
+  },
+  fileTagTextImg: {
+    color: '#38BDF8',
   },
   cardFooter: {
     flexDirection: 'row',

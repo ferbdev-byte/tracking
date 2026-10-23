@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,30 +7,31 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  Image,
+  Linking,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  Banknote,
   CheckCircle2,
-  Clock,
   Info,
   User,
   ShieldCheck,
-  Calendar,
-  Layers,
-  MinusCircle,
-  PlusCircle,
-  HelpCircle,
+  FileText,
+  FileImage,
+  ExternalLink,
+  ZoomIn,
+  AlertCircle,
+  Clock,
 } from 'lucide-react-native';
 import {
   getMySalarySlipDetail,
   SalarySlipDetail,
-  SalaryItem,
-  formatAccountingAmount,
-  formatSalaryCurrency,
 } from '../api/payroll';
 import { hapticFeedback } from '../utils/haptics';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function SalaryDetailScreen({ route, navigation }: any) {
   const { slipId } = route.params || {};
@@ -39,6 +40,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [imageLoading, setImageLoading] = useState(false);
 
   const fetchDetail = useCallback(async () => {
     if (!slipId) {
@@ -74,18 +76,17 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
     fetchDetail();
   };
 
-  // Phân loại items theo từng nhóm kế toán
-  const incomeItems = useMemo(() => {
-    return (slip?.items || []).filter((it) => it.group === 'INCOME');
-  }, [slip]);
+  const handleOpenExternal = async () => {
+    if (!slip?.salaryFileUrl) return;
+    hapticFeedback.action();
+    try {
+      await Linking.openURL(slip.salaryFileUrl);
+    } catch (err) {
+      if (__DEV__) console.warn('Could not open file URL:', err);
+    }
+  };
 
-  const otherItems = useMemo(() => {
-    return (slip?.items || []).filter((it) => it.group === 'OTHER');
-  }, [slip]);
-
-  const deductionItems = useMemo(() => {
-    return (slip?.items || []).filter((it) => it.group === 'DEDUCTION');
-  }, [slip]);
+  const isPdf = slip?.salaryFileType === 'pdf' || (slip?.salaryFileUrl && slip.salaryFileUrl.toLowerCase().includes('.pdf'));
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -102,7 +103,17 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
           <ArrowLeft size={22} color="#ffffff" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Chi tiết phiếu lương</Text>
-        <View style={{ width: 40 }} />
+        {slip?.salaryFileUrl ? (
+          <TouchableOpacity
+            onPress={handleOpenExternal}
+            style={styles.headerActionBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <ExternalLink size={20} color="#10B981" />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
       </View>
 
       {loading ? (
@@ -112,7 +123,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
         </View>
       ) : error || !slip ? (
         <View style={styles.centerContainer}>
-          <Info size={40} color="#EF4444" />
+          <AlertCircle size={44} color="#EF4444" />
           <Text style={styles.errorTitle}>{error || 'Không tìm thấy phiếu lương'}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -138,7 +149,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             />
           }
         >
-          {/* Hero Banner: Lương thực lãnh nổi bật */}
+          {/* Hero Card: Thông tin kỳ & trạng thái */}
           <View style={styles.heroCard}>
             <View style={styles.heroHeader}>
               <View style={styles.heroTitleContainer}>
@@ -158,224 +169,124 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 
             <View style={styles.heroDivider} />
 
-            <View style={styles.heroSalaryContainer}>
-              <Text style={styles.heroSalaryLabel}>LƯƠNG THỰC LÃNH</Text>
-              <Text style={styles.heroSalaryValue}>
-                {formatSalaryCurrency(slip.netSalary)}
-              </Text>
-              <Text style={styles.heroSalarySub}>Số tiền thực nhận chuyển khoản</Text>
+            <View style={styles.userRow}>
+              <View style={styles.avatarMini}>
+                <User size={16} color="#10B981" />
+              </View>
+              <View style={styles.userTextContainer}>
+                <Text style={styles.userNameText}>
+                  {slip.user?.fullName || 'Nhân viên'}
+                </Text>
+                <Text style={styles.userCodeText}>
+                  {slip.user?.employeeCode ? `Mã NV: ${slip.user.employeeCode}` : ''}
+                  {slip.user?.department ? ` • ${slip.user.department}` : ''}
+                </Text>
+              </View>
             </View>
 
             {slip.salaryPublishedAt && (
-              <Text style={styles.heroDate}>
-                Ngày phát hành: {new Date(slip.salaryPublishedAt).toLocaleDateString('vi-VN')}
-              </Text>
-            )}
-          </View>
-
-          {/* Card Thông tin nhân viên */}
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeader}>
-              <User size={18} color="#10B981" />
-              <Text style={styles.sectionTitle}>Thông tin nhân viên</Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Mã nhân viên</Text>
-              <Text style={styles.infoValueHighlight}>
-                {slip.user?.employeeCode || '--'}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Họ và tên</Text>
-              <Text style={styles.infoValue}>{slip.user?.fullName || '--'}</Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Chức vụ</Text>
-              <Text style={styles.infoValue}>{slip.user?.position || '--'}</Text>
-            </View>
-            {slip.user?.department && (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Phòng ban / Bộ phận</Text>
-                <Text style={styles.infoValue}>{slip.user.department}</Text>
-              </View>
-            )}
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Công chuẩn / Thực tế</Text>
-              <Text style={styles.infoValue}>
-                {slip.standardWorkDays != null ? `${slip.standardWorkDays} ngày` : '--'} / {slip.actualWorkDays != null ? `${slip.actualWorkDays} ngày` : '--'}
-              </Text>
-            </View>
-          </View>
-
-          {/* NHÓM 1: TIỀN LƯƠNG (INCOME) */}
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeaderBetween}>
-              <View style={styles.sectionHeaderTitleRow}>
-                <PlusCircle size={18} color="#10B981" />
-                <Text style={styles.sectionTitle}>I. TIỀN LƯƠNG</Text>
-              </View>
-              <Text style={styles.groupTotalValue}>
-                {formatSalaryCurrency(slip.totalIncome)}
-              </Text>
-            </View>
-
-            {incomeItems.length === 0 ? (
-              <View style={styles.emptyItemsRow}>
-                <Text style={styles.emptyItemsText}>Không có khoản mục nào</Text>
-              </View>
-            ) : (
-              incomeItems.map((item, idx) => (
-                <View
-                  key={item.id || idx}
-                  style={[
-                    styles.itemRow,
-                    idx === incomeItems.length - 1 && styles.itemRowLast,
-                  ]}
-                >
-                  <View style={styles.itemNameContainer}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                  </View>
-                  <Text style={styles.itemAmount}>
-                    {formatAccountingAmount(item.amount)}
-                  </Text>
-                </View>
-              ))
-            )}
-          </View>
-
-          {/* NHÓM 2: CÁC KHOẢN KHÁC (OTHER) */}
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeaderBetween}>
-              <View style={styles.sectionHeaderTitleRow}>
-                <Layers size={18} color="#38BDF8" />
-                <Text style={styles.sectionTitle}>II. CÁC KHOẢN KHÁC</Text>
-              </View>
-              <Text style={[styles.groupTotalValue, { color: '#38BDF8' }]}>
-                {formatSalaryCurrency(slip.totalOther)}
-              </Text>
-            </View>
-
-            {otherItems.length === 0 ? (
-              <View style={styles.emptyItemsRow}>
-                <Text style={styles.emptyItemsText}>Không có khoản mục nào</Text>
-              </View>
-            ) : (
-              otherItems.map((item, idx) => (
-                <View
-                  key={item.id || idx}
-                  style={[
-                    styles.itemRow,
-                    idx === otherItems.length - 1 && styles.itemRowLast,
-                  ]}
-                >
-                  <View style={styles.itemNameContainer}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                  </View>
-                  <Text style={styles.itemAmount}>
-                    {formatAccountingAmount(item.amount)}
-                  </Text>
-                </View>
-              ))
-            )}
-          </View>
-
-          {/* NHÓM 3: CÁC KHOẢN GIẢM TRỪ (DEDUCTION) */}
-          <View style={styles.sectionCard}>
-            <View style={styles.sectionHeaderBetween}>
-              <View style={styles.sectionHeaderTitleRow}>
-                <MinusCircle size={18} color="#EF4444" />
-                <Text style={styles.sectionTitle}>III. CÁC KHOẢN GIẢM TRỪ</Text>
-              </View>
-              <Text style={[styles.groupTotalValue, { color: '#EF4444' }]}>
-                {formatSalaryCurrency(slip.totalDeduction)}
-              </Text>
-            </View>
-
-            {deductionItems.length === 0 ? (
-              <View style={styles.emptyItemsRow}>
-                <Text style={styles.emptyItemsText}>Không có khoản giảm trừ nào</Text>
-              </View>
-            ) : (
-              deductionItems.map((item, idx) => (
-                <View
-                  key={item.id || idx}
-                  style={[
-                    styles.itemRow,
-                    idx === deductionItems.length - 1 && styles.itemRowLast,
-                  ]}
-                >
-                  <View style={styles.itemNameContainer}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    {item.note && <Text style={styles.itemNote}>{item.note}</Text>}
-                  </View>
-                  <Text style={[styles.itemAmount, { color: '#EF4444' }]}>
-                    {formatAccountingAmount(item.amount)}
-                  </Text>
-                </View>
-              ))
-            )}
-
-            {/* Tạm ứng còn lại nếu có */}
-            {slip.remainingAdvance > 0 && (
-              <View style={styles.remainingAdvanceRow}>
-                <Text style={styles.remainingAdvanceLabel}>Tạm ứng còn lại chuyển kỳ sau</Text>
-                <Text style={styles.remainingAdvanceValue}>
-                  {formatSalaryCurrency(slip.remainingAdvance)}
+              <View style={styles.publishDateRow}>
+                <Clock size={12} color="rgba(255, 255, 255, 0.4)" style={{ marginRight: 5 }} />
+                <Text style={styles.publishDateText}>
+                  Phát hành: {new Date(slip.salaryPublishedAt).toLocaleDateString('vi-VN')}
                 </Text>
               </View>
             )}
           </View>
 
-          {/* Bảng tổng kết LƯƠNG THỰC LÃNH */}
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>I. Tiền lương:</Text>
-              <Text style={styles.summaryValue}>{formatSalaryCurrency(slip.totalIncome)}</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>II. Các khoản khác:</Text>
-              <Text style={[styles.summaryValue, { color: '#38BDF8' }]}>
-                + {formatSalaryCurrency(slip.totalOther)}
+          {/* Nội dung File Đính kèm */}
+          {!slip.salaryFileUrl ? (
+            <View style={styles.emptyCard}>
+              <Info size={36} color="#F59E0B" />
+              <Text style={styles.emptyCardTitle}>Chưa có file đính kèm</Text>
+              <Text style={styles.emptyCardDesc}>
+                Phiếu lương của bạn chưa được đính kèm file ảnh hoặc PDF. Vui lòng liên hệ phòng kế toán để được hỗ trợ.
               </Text>
             </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>III. Các khoản giảm trừ:</Text>
-              <Text style={[styles.summaryValue, { color: '#EF4444' }]}>
-                - {formatSalaryCurrency(slip.totalDeduction)}
-              </Text>
-            </View>
-
-            <View style={styles.summaryDivider} />
-
-            <View style={styles.finalNetRow}>
-              <View>
-                <Text style={styles.finalNetLabel}>LƯƠNG THỰC LÃNH</Text>
-                <Text style={styles.finalNetFormula}>I + II - III</Text>
+          ) : isPdf ? (
+            /* Trường hợp file PDF: Thẻ mở PDF với Linking */
+            <View style={styles.pdfCard}>
+              <View style={styles.pdfIconCircle}>
+                <FileText size={42} color="#F43F5E" />
               </View>
-              <Text style={styles.finalNetValue}>
-                {formatSalaryCurrency(slip.netSalary)}
+              <Text style={styles.pdfTitle}>Tài liệu phiếu lương PDF</Text>
+              <Text style={styles.pdfDesc}>
+                Phiếu lương đã được kế toán đóng dấu và lưu trữ dưới định dạng tài liệu bảo mật PDF.
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleOpenExternal}
+                style={styles.openPdfBtn}
+              >
+                <ExternalLink size={18} color="#ffffff" style={{ marginRight: 8 }} />
+                <Text style={styles.openPdfBtnText}>Mở tài liệu PDF</Text>
+              </TouchableOpacity>
+              <Text style={styles.pdfHint}>
+                Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên thiết bị
               </Text>
             </View>
-          </View>
+          ) : (
+            /* Trường hợp file Ảnh: Hiển thị ảnh có hỗ trợ zoom với ScrollView */
+            <View style={styles.imageCard}>
+              <View style={styles.imageCardHeader}>
+                <View style={styles.imageHeaderLeft}>
+                  <FileImage size={18} color="#0A7EA4" />
+                  <Text style={styles.imageCardTitle}>Ảnh phiếu lương</Text>
+                </View>
 
-          {/* Ghi chú nếu có */}
-          {slip.note && (
-            <View style={styles.noteCard}>
-              <View style={styles.noteHeader}>
-                <Info size={16} color="#0A7EA4" />
-                <Text style={styles.noteTitle}>Ghi chú từ kế toán</Text>
+                <TouchableOpacity
+                  onPress={handleOpenExternal}
+                  style={styles.openOriginBtn}
+                >
+                  <ExternalLink size={13} color="#38BDF8" style={{ marginRight: 4 }} />
+                  <Text style={styles.openOriginBtnText}>Mở ảnh gốc</Text>
+                </TouchableOpacity>
               </View>
-              <Text style={styles.noteContent}>{slip.note}</Text>
+
+              <View style={styles.zoomHintBar}>
+                <ZoomIn size={14} color="rgba(255, 255, 255, 0.5)" style={{ marginRight: 6 }} />
+                <Text style={styles.zoomHintText}>
+                  Dùng 2 ngón tay để thu phóng ảnh hoặc cuộn để xem chi tiết
+                </Text>
+              </View>
+
+              {/* ScrollView hỗ trợ Zoom 100% JS thuần */}
+              <View style={styles.imageWrapper}>
+                {imageLoading && (
+                  <View style={styles.imageLoadingOverlay}>
+                    <ActivityIndicator size="small" color="#10B981" />
+                  </View>
+                )}
+                <ScrollView
+                  maximumZoomScale={5}
+                  minimumZoomScale={1}
+                  centerContent={true}
+                  showsHorizontalScrollIndicator={false}
+                  showsVerticalScrollIndicator={false}
+                  style={styles.zoomScrollView}
+                  contentContainerStyle={styles.zoomScrollContent}
+                >
+                  <Image
+                    source={{ uri: slip.salaryFileUrl }}
+                    style={styles.salaryImage}
+                    resizeMode="contain"
+                    onLoadStart={() => setImageLoading(true)}
+                    onLoadEnd={() => setImageLoading(false)}
+                  />
+                </ScrollView>
+              </View>
             </View>
           )}
 
-          <View style={styles.footerInfo}>
-            <ShieldCheck size={14} color="rgba(255, 255, 255, 0.4)" />
-            <Text style={styles.footerText}>
-              Phiếu lương chính thức do bộ phận kế toán cung cấp
+          {/* Ghi chú bảo mật */}
+          <View style={styles.securityCard}>
+            <View style={styles.securityHeader}>
+              <ShieldCheck size={16} color="#10B981" />
+              <Text style={styles.securityTitle}>Thông tin bảo mật</Text>
+            </View>
+            <Text style={styles.securityText}>
+              Phiếu lương là tài liệu bảo mật riêng cho từng nhân viên. Đường dẫn tải file được cấp quyền bảo mật và có hiệu lực trong 10 phút để chống rò rỉ dữ liệu.
             </Text>
           </View>
         </ScrollView>
@@ -407,41 +318,52 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
+  headerActionBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.2)',
+  },
   headerTitle: {
     fontSize: 17,
     fontWeight: '700',
     color: '#ffffff',
-    letterSpacing: 0.3,
   },
   centerContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
+    padding: 24,
   },
   loadingText: {
-    marginTop: 12,
+    marginTop: 14,
     fontSize: 13,
     color: 'rgba(255, 255, 255, 0.6)',
   },
   errorTitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#EF4444',
-    marginTop: 12,
     textAlign: 'center',
+    marginTop: 12,
+    marginBottom: 16,
   },
   retryBtn: {
-    marginTop: 16,
     paddingHorizontal: 20,
     paddingVertical: 10,
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
     borderRadius: 12,
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.3)',
   },
   retryText: {
-    color: '#EF4444',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
+    color: '#EF4444',
   },
   scroll: {
     flex: 1,
@@ -451,17 +373,12 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   heroCard: {
-    backgroundColor: 'rgba(24, 24, 27, 0.95)',
-    borderRadius: 24,
-    borderWidth: 1.2,
-    borderColor: 'rgba(16, 185, 129, 0.35)',
-    padding: 20,
+    backgroundColor: '#121622',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+    padding: 18,
     marginBottom: 16,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 16,
-    elevation: 4,
   },
   heroHeader: {
     flexDirection: 'row',
@@ -475,7 +392,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   heroPeriod: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: '#ffffff',
   },
@@ -489,9 +406,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 10,
   },
   statusText: {
     fontSize: 11,
@@ -501,238 +420,230 @@ const styles = StyleSheet.create({
   heroDivider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    marginVertical: 16,
+    marginVertical: 12,
   },
-  heroSalaryContainer: {
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  heroSalaryLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 1.5,
-  },
-  heroSalaryValue: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#34D399',
-    letterSpacing: 0.5,
-    marginVertical: 6,
-  },
-  heroSalarySub: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.5)',
-  },
-  heroDate: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
-    textAlign: 'center',
-    marginTop: 12,
-  },
-  sectionCard: {
-    backgroundColor: 'rgba(24, 24, 27, 0.85)',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 16,
-    marginBottom: 14,
-  },
-  sectionHeader: {
+  userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    gap: 10,
   },
-  sectionHeaderBetween: {
-    flexDirection: 'row',
+  avatarMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    justifyContent: 'center',
   },
-  sectionHeaderTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  userTextContainer: {
+    flex: 1,
   },
-  sectionTitle: {
+  userNameText: {
     fontSize: 14,
     fontWeight: '700',
     color: '#ffffff',
-    letterSpacing: 0.3,
   },
-  groupTotalValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 7,
-  },
-  infoLabel: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.55)',
-  },
-  infoValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#ffffff',
-  },
-  infoValueHighlight: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#10B981',
-  },
-  itemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
-  },
-  itemRowLast: {
-    borderBottomWidth: 0,
-  },
-  itemNameContainer: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  itemName: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontWeight: '500',
-  },
-  itemNote: {
+  userCodeText: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
-    marginTop: 2,
-  },
-  itemAmount: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  emptyItemsRow: {
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  emptyItemsText: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.4)',
-    fontStyle: 'italic',
-  },
-  remainingAdvanceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 8,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  remainingAdvanceLabel: {
-    fontSize: 12,
-    color: '#F59E0B',
-    fontWeight: '500',
-  },
-  remainingAdvanceValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#F59E0B',
-  },
-  summaryCard: {
-    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-    borderRadius: 20,
-    borderWidth: 1.2,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    padding: 16,
-    marginBottom: 14,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 5,
-  },
-  summaryLabel: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  summaryValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  summaryDivider: {
-    height: 1,
-    backgroundColor: 'rgba(16, 185, 129, 0.25)',
-    marginVertical: 12,
-  },
-  finalNetRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  finalNetLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 0.5,
-  },
-  finalNetFormula: {
-    fontSize: 10,
     color: 'rgba(255, 255, 255, 0.5)',
     marginTop: 1,
+    fontFamily: 'monospace',
   },
-  finalNetValue: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#34D399',
-  },
-  noteCard: {
-    backgroundColor: 'rgba(10, 126, 164, 0.1)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.25)',
-    padding: 14,
-    marginBottom: 14,
-  },
-  noteHeader: {
+  publishDateRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  publishDateText: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.4)',
+  },
+  emptyCard: {
+    backgroundColor: '#12141C',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 28,
+    alignItems: 'center',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  emptyCardTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#ffffff',
+    marginTop: 12,
     marginBottom: 6,
   },
-  noteTitle: {
+  emptyCardDesc: {
     fontSize: 12,
-    fontWeight: '700',
-    color: '#38BDF8',
-  },
-  noteContent: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: 'rgba(255, 255, 255, 0.5)',
+    textAlign: 'center',
     lineHeight: 18,
   },
-  footerInfo: {
+  pdfCard: {
+    backgroundColor: '#12141C',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.25)',
+    padding: 24,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  pdfIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: 'rgba(244, 63, 94, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  pdfTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#ffffff',
+    marginBottom: 6,
+  },
+  pdfDesc: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.5)',
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 20,
+    paddingHorizontal: 12,
+  },
+  openPdfBtn: {
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: 8,
+    backgroundColor: '#E11D48',
+    paddingVertical: 13,
+    borderRadius: 14,
+    shadowColor: '#E11D48',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  openPdfBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  pdfHint: {
+    fontSize: 10.5,
+    color: 'rgba(255, 255, 255, 0.35)',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  imageCard: {
+    backgroundColor: '#12141C',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    overflow: 'hidden',
     marginBottom: 16,
   },
-  footerText: {
+  imageCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+  },
+  imageHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  imageCardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  openOriginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.2)',
+  },
+  openOriginBtnText: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
+    fontWeight: '600',
+    color: '#38BDF8',
+  },
+  zoomHintBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  zoomHintText: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.5)',
+  },
+  imageWrapper: {
+    height: 480,
+    backgroundColor: '#07080B',
+    position: 'relative',
+  },
+  imageLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(7, 8, 11, 0.7)',
+    zIndex: 10,
+  },
+  zoomScrollView: {
+    flex: 1,
+  },
+  zoomScrollContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 480,
+  },
+  salaryImage: {
+    width: SCREEN_WIDTH - 36,
+    height: 460,
+  },
+  securityCard: {
+    backgroundColor: 'rgba(16, 185, 129, 0.05)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.15)',
+    padding: 14,
+  },
+  securityHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  securityTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#10B981',
+  },
+  securityText: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.5)',
+    lineHeight: 16,
   },
 });

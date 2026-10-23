@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
@@ -20,7 +20,13 @@ import {
   Info,
   X,
   FileSpreadsheet,
-  Lock
+  Lock,
+  Paperclip,
+  Eye,
+  Upload,
+  FileImage,
+  Sparkles,
+  RefreshCw
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
 import {
@@ -35,12 +41,16 @@ import {
   PayrollApiError,
   NegativeSalarySlipDetail,
   calculateEffectiveWorkDays,
-  formatPeriodName
+  formatPeriodName,
+  getSalaryFilePreviewUrlApi,
+  replaceSalarySlipFileApi,
+  publishSalaryPeriodApi
 } from '@/lib/payrollApi';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
+import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 
 const emptySubscribe = () => () => {};
 
@@ -91,6 +101,14 @@ export default function PayrollPeriodDetailPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
 
+  // Salary Files & Salary Publish States
+  const [isSalaryUploadModalOpen, setIsSalaryUploadModalOpen] = useState(false);
+  const [isPublishSalaryModalOpen, setIsPublishSalaryModalOpen] = useState(false);
+  const [previewingSlipId, setPreviewingSlipId] = useState<string | null>(null);
+  const [uploadingSlipId, setUploadingSlipId] = useState<string | null>(null);
+  const [targetSlipForReplace, setTargetSlipForReplace] = useState<string | null>(null);
+  const singleFileInputRef = useRef<HTMLInputElement>(null);
+
   // Revoke Modal với input bắt buộc lý do
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
@@ -129,17 +147,93 @@ export default function PayrollPeriodDetailPage() {
 
   // Thống kê tổng quan từ danh sách slips
   const totals = useMemo(() => {
-    if (!period?.slips) return { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0 };
+    if (!period?.slips) return { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0, withFileCount: 0, missingFileCount: 0 };
     return period.slips.reduce(
       (acc, s) => {
         acc.slipCount += 1;
         acc.totalOvertimeHours += Number(s.overtimeHours || 0);
         acc.totalLeaveDays += Number(s.leaveDays || 0);
+        if (s.hasSalaryFile || s.salaryFileUrl) {
+          acc.withFileCount += 1;
+        } else {
+          acc.missingFileCount += 1;
+        }
         return acc;
       },
-      { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0 }
+      { slipCount: 0, totalOvertimeHours: 0, totalLeaveDays: 0, withFileCount: 0, missingFileCount: 0 }
     );
   }, [period?.slips]);
+
+  // Hành động Xem trước file phiếu lương
+  const handlePreviewSalaryFile = async (slipId: string) => {
+    setPreviewingSlipId(slipId);
+    try {
+      const data = await getSalaryFilePreviewUrlApi(slipId);
+      if (data?.signedUrl) {
+        window.open(data.signedUrl, '_blank');
+      } else {
+        showToast('Không lấy được đường dẫn xem trước file', 'error');
+      }
+    } catch (err: any) {
+      showToast(err.message || 'Không thể xem trước file phiếu lương', 'error');
+    } finally {
+      setPreviewingSlipId(null);
+    }
+  };
+
+  // Hành động Thay file / Đính kèm file đơn lẻ
+  const handleTriggerSingleUpload = (slipId: string) => {
+    setTargetSlipForReplace(slipId);
+    if (singleFileInputRef.current) {
+      singleFileInputRef.current.value = '';
+      singleFileInputRef.current.click();
+    }
+  };
+
+  const handleSingleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !targetSlipForReplace) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('File vượt quá kích thước cho phép (tối đa 5MB)', 'error');
+      return;
+    }
+
+    setUploadingSlipId(targetSlipForReplace);
+    try {
+      await replaceSalarySlipFileApi(targetSlipForReplace, file);
+      showToast('Đã cập nhật file phiếu lương cho nhân viên thành công', 'success');
+      await fetchDetail();
+    } catch (err: any) {
+      showToast(err.message || 'Không thể thay file phiếu lương', 'error');
+    } finally {
+      setUploadingSlipId(null);
+      setTargetSlipForReplace(null);
+    }
+  };
+
+  // Hành động Phát hành phiếu lương
+  const handlePublishSalary = async () => {
+    setIsSubmittingAction(true);
+    setActionError(null);
+    try {
+      const res = await publishSalaryPeriodApi(periodId);
+      showToast(
+        `Phát hành phiếu lương thành công! (${res.readySlips} phiếu có file được phát hành, ${res.missingSlips} nhân viên chưa có file)`,
+        'success'
+      );
+      setIsPublishSalaryModalOpen(false);
+      await fetchDetail();
+    } catch (err: any) {
+      setIsPublishSalaryModalOpen(false);
+      setActionError({
+        message: err.message || 'Không thể phát hành phiếu lương',
+        code: err.code
+      });
+    } finally {
+      setIsSubmittingAction(false);
+    }
+  };
 
   // Lọc phiếu theo tìm kiếm
   const filteredSlips = useMemo(() => {
@@ -349,7 +443,30 @@ export default function PayrollPeriodDetailPage() {
 
           {/* Nhóm nút hành động theo trạng thái */}
           <div className="flex items-center gap-3 flex-wrap">
-            {/* 1. Trạng thái DRAFT: Nút Phát hành và Nút Xóa */}
+            {/* Nút Đính kèm phiếu lương */}
+            <button
+              type="button"
+              onClick={() => setIsSalaryUploadModalOpen(true)}
+              disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
+              className="px-3.5 py-2 rounded-xl font-medium text-xs text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Paperclip size={15} />
+              Đính kèm phiếu lương
+            </button>
+
+            {/* Nút Phát hành phiếu lương */}
+            <button
+              type="button"
+              onClick={() => setIsPublishSalaryModalOpen(true)}
+              disabled={isSubmittingAction || (period.slips?.length || 0) === 0 || totals.withFileCount === 0}
+              className="px-3.5 py-2 rounded-xl font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 transition-all shadow-lg flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              title={totals.withFileCount === 0 ? 'Cần đính kèm ít nhất 1 file phiếu lương để phát hành' : ''}
+            >
+              <Sparkles size={15} />
+              Phát hành phiếu lương ({totals.withFileCount}/{totals.slipCount})
+            </button>
+
+            {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa */}
             {period.status === 'DRAFT' && (
               <>
                 <button
@@ -374,7 +491,7 @@ export default function PayrollPeriodDetailPage() {
               </>
             )}
 
-            {/* 2. Trạng thái PUBLISHED: Nút Thu hồi */}
+            {/* 2. Trạng thái PUBLISHED: Nút Thu hồi bảng công */}
             {period.status === 'PUBLISHED' && (
               <button
                 type="button"
@@ -415,7 +532,7 @@ export default function PayrollPeriodDetailPage() {
         )}
 
         {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div
             className="p-5 rounded-2xl relative overflow-hidden"
             style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
@@ -426,6 +543,21 @@ export default function PayrollPeriodDetailPage() {
             <div className="text-2xl font-bold text-white flex items-baseline gap-2">
               {totals.slipCount}
               <span className="text-xs font-normal text-[var(--fp-text-muted)]">nhân sự</span>
+            </div>
+          </div>
+
+          <div
+            className="p-5 rounded-2xl relative overflow-hidden"
+            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
+          >
+            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
+              Phiếu lương đính kèm
+            </div>
+            <div className="text-2xl font-bold text-sky-400 flex items-baseline gap-2">
+              {totals.withFileCount}
+              <span className="text-xs font-normal text-[var(--fp-text-muted)]">
+                / {totals.slipCount} có file
+              </span>
             </div>
           </div>
 
@@ -514,6 +646,7 @@ export default function PayrollPeriodDetailPage() {
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-[11px] font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
                     <th className="p-4">Nhân viên</th>
+                    <th className="p-4">Phiếu lương (File)</th>
                     <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
                       Công chuẩn / Thực (min)
                     </th>
@@ -530,6 +663,7 @@ export default function PayrollPeriodDetailPage() {
                       period.year,
                       period.month
                     );
+                    const hasFile = !!(slip.hasSalaryFile || slip.salaryFileUrl);
                     return (
                       <tr key={slip.id} className="hover:bg-[var(--fp-bg-base)]/40 transition-colors">
                         <td className="p-4">
@@ -543,6 +677,70 @@ export default function PayrollPeriodDetailPage() {
                                 {slip.user?.employeeCode || 'Không có mã'} {slip.user?.department ? `• ${slip.user.department}` : ''}
                               </div>
                             </div>
+                          </div>
+                        </td>
+
+                        {/* Cột Phiếu lương (File đính kèm) */}
+                        <td className="p-4">
+                          <div className="flex items-center gap-2">
+                            {hasFile ? (
+                              <>
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                                    slip.salaryFileType === 'pdf'
+                                      ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                                      : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
+                                  }`}
+                                >
+                                  {slip.salaryFileType === 'pdf' ? <FileText size={13} /> : <FileImage size={13} />}
+                                  {slip.salaryFileType === 'pdf' ? 'PDF' : 'Ảnh'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePreviewSalaryFile(slip.id)}
+                                  disabled={previewingSlipId === slip.id}
+                                  className="p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
+                                  title="Xem trước file phiếu lương"
+                                >
+                                  {previewingSlipId === slip.id ? (
+                                    <RefreshCw size={13} className="animate-spin" />
+                                  ) : (
+                                    <Eye size={13} />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleTriggerSingleUpload(slip.id)}
+                                  disabled={uploadingSlipId === slip.id}
+                                  className="p-1.5 rounded-lg text-slate-300 hover:text-amber-400 bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
+                                  title="Thay file phiếu lương"
+                                >
+                                  {uploadingSlipId === slip.id ? (
+                                    <RefreshCw size={13} className="animate-spin" />
+                                  ) : (
+                                    <Upload size={13} />
+                                  )}
+                                </button>
+                              </>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-[var(--fp-text-muted)] italic">Chưa có file</span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleTriggerSingleUpload(slip.id)}
+                                  disabled={uploadingSlipId === slip.id}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--fp-accent)] hover:text-white bg-[var(--fp-accent)]/10 hover:bg-[var(--fp-accent)]/30 border border-[var(--fp-accent)]/20 transition-colors flex items-center gap-1"
+                                  title="Đính kèm file cho nhân viên này"
+                                >
+                                  {uploadingSlipId === slip.id ? (
+                                    <RefreshCw size={12} className="animate-spin" />
+                                  ) : (
+                                    <Paperclip size={12} />
+                                  )}
+                                  Đính kèm
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </td>
 
@@ -588,13 +786,24 @@ export default function PayrollPeriodDetailPage() {
                         </td>
 
                         <td className="p-4 text-center">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                            slip.status === 'PUBLISHED'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-slate-800 text-slate-300 border border-slate-700'
-                          }`}>
-                            {slip.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'}
-                          </span>
+                          <div className="flex flex-col items-center gap-1">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                              slip.status === 'PUBLISHED'
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : 'bg-slate-800 text-slate-300 border border-slate-700'
+                            }`}>
+                              Công: {slip.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'}
+                            </span>
+                            {hasFile && (
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                                slip.salaryStatus === 'PUBLISHED'
+                                  ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
+                                  : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+                              }`}>
+                                Lương: {slip.salaryStatus === 'PUBLISHED' ? 'Đã phát hành' : 'Chưa phát hành'}
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -797,6 +1006,69 @@ export default function PayrollPeriodDetailPage() {
           onSuccess={() => fetchDetail()}
           initialMonth={period.month}
           initialYear={period.year}
+        />
+
+        {/* Input file ẩn cho thay thế / đính kèm file đơn lẻ */}
+        <input
+          ref={singleFileInputRef}
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.webp"
+          className="hidden"
+          onChange={handleSingleFileChange}
+        />
+
+        {/* Modal Xác nhận Phát hành Phiếu lương */}
+        <ConfirmModal
+          open={isPublishSalaryModalOpen}
+          title="Xác nhận phát hành phiếu lương"
+          message={
+            <div className="space-y-3 text-sm">
+              <p>
+                Sau khi phát hành, những nhân viên đã có file đính kèm trong kỳ{' '}
+                <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ
+                có thể xem trực tiếp phiếu lương dạng file trên ứng dụng di động.
+              </p>
+
+              <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--fp-text-muted)]">Tổng số nhân sự trong kỳ:</span>
+                  <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
+                </div>
+                <div className="flex items-center justify-between text-emerald-400">
+                  <span>Số phiếu đã có file (Sẽ phát hành):</span>
+                  <span className="font-bold">{totals.withFileCount} phiếu</span>
+                </div>
+                <div className="flex items-center justify-between text-amber-400">
+                  <span>Số phiếu thiếu file (Chưa phát hành):</span>
+                  <span className="font-bold">{totals.missingFileCount} nhân sự</span>
+                </div>
+              </div>
+
+              {totals.missingFileCount > 0 && (
+                <p className="text-amber-400/90 text-xs bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+                  ⚠️ {totals.missingFileCount} nhân sự chưa có file đính kèm sẽ không nhận được phiếu lương đợt này. Bạn có thể đính kèm file và phát hành bổ sung sau.
+                </p>
+              )}
+
+              <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+                🔔 Từng nhân viên được phát hành sẽ nhận thông báo: &quot;Lương đã về - Lương tháng {period.month}/{period.year} đã về&quot;.
+              </p>
+            </div>
+          }
+          confirmText={isSubmittingAction ? 'Đang phát hành...' : `Xác nhận phát hành (${totals.withFileCount} phiếu)`}
+          cancelText="Hủy bỏ"
+          onConfirm={handlePublishSalary}
+          onCancel={() => setIsPublishSalaryModalOpen(false)}
+        />
+
+        {/* Modal Tải lên nhiều file phiếu lương */}
+        <SalaryFilesUploadModal
+          open={isSalaryUploadModalOpen}
+          onClose={() => setIsSalaryUploadModalOpen(false)}
+          periodId={periodId}
+          periodName={formatPeriodName(period.name)}
+          slips={period.slips || []}
+          onSuccess={() => fetchDetail()}
         />
       </div>
     </main>

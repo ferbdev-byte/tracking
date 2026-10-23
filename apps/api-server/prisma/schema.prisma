@@ -563,6 +563,10 @@ model PayrollSlip {
   salaryPublishedAt   DateTime?
   salaryPublishedById String?
 
+  // Đính kèm file phiếu lương dạng ảnh/PDF từ kế toán
+  salaryFileUrl       String?
+  salaryFileType      String?
+
   // Thông tin ngày công & nghỉ
   standardWorkDays Float?
   actualWorkDays   Float?

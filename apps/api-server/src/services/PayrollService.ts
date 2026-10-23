@@ -1,6 +1,12 @@
+import path from 'path';
 import { PrismaClient, PayrollStatus, PayrollItemGroup } from '@prisma/client';
 import { prisma } from '../db';
 import { sendPushNotification } from './notification';
+import {
+  uploadSalarySlipBuffer,
+  getSalarySlipSignedUrl,
+  deleteSalarySlipObject
+} from '../utils/storage';
 
 export function calculateEffectiveWorkDays(
   actualWorkDays: number | null | undefined,
@@ -170,6 +176,9 @@ export class PayrollService {
       salaryStatus: slip.salaryStatus || 'DRAFT',
       salaryPublishedAt: slip.salaryPublishedAt || null,
       salaryPublishedById: slip.salaryPublishedById || null,
+      salaryFileUrl: slip.salaryFileUrl || null,
+      salaryFileType: slip.salaryFileType || null,
+      hasSalaryFile: Boolean(slip.salaryFileUrl),
       revokedAt: slip.revokedAt || null,
       revokedById: slip.revokedById || null,
       createdAt: slip.createdAt,
@@ -1239,42 +1248,42 @@ export class PayrollService {
       where: { id: periodId, organizationId },
       include: {
         slips: {
-          select: { id: true, userId: true, salaryStatus: true }
+          select: { id: true, userId: true, salaryStatus: true, salaryFileUrl: true }
         }
       }
     });
 
     if (!period) {
-      throw new Error('Không tìm thấy kỳ lương');
+      throw new Error('Không tìm thấy kỳ công / kỳ lương');
     }
 
-    // Idempotent: Nếu đã phát hành rồi thì báo thành công mà không gửi lại push lặp
-    if (period.salaryStatus === 'PUBLISHED') {
-      return {
-        success: true,
-        alreadyPublished: true,
-        periodId,
-        salaryStatus: 'PUBLISHED',
-        publishedSlipCount: period.slips.filter((s) => s.salaryStatus === 'PUBLISHED').length,
-        message: 'Phiếu lương của kỳ này đã được phát hành trước đó'
-      };
+    const readySlips = period.slips.filter((s) => s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '');
+    const missingSlips = period.slips.filter((s) => !s.salaryFileUrl || s.salaryFileUrl.trim() === '');
+
+    if (readySlips.length === 0) {
+      throw new Error('Chưa có nhân viên nào được đính kèm file phiếu lương để phát hành.');
     }
+
+    // Chỉ phát hành các phiếu có file và CHƯA được phát hành trước đó (idempotent, chống spam push lặp)
+    const slipsToPublish = readySlips.filter((s) => s.salaryStatus !== 'PUBLISHED');
 
     const now = new Date();
 
     // 1. Transaction cập nhật trạng thái phiếu lương
-    const result = await this.db.$transaction(async (tx) => {
-      // Cập nhật trạng thái từng slip sang PUBLISHED
-      await tx.payrollSlip.updateMany({
-        where: { periodId },
-        data: {
-          salaryStatus: 'PUBLISHED',
-          salaryPublishedAt: now,
-          salaryPublishedById: publishedById
-        }
-      });
+    await this.db.$transaction(async (tx) => {
+      if (slipsToPublish.length > 0) {
+        await tx.payrollSlip.updateMany({
+          where: {
+            id: { in: slipsToPublish.map((s) => s.id) }
+          },
+          data: {
+            salaryStatus: 'PUBLISHED',
+            salaryPublishedAt: now,
+            salaryPublishedById: publishedById
+          }
+        });
+      }
 
-      // Cập nhật trạng thái kỳ
       await tx.payrollPeriod.update({
         where: { id: periodId },
         data: {
@@ -1284,40 +1293,32 @@ export class PayrollService {
         }
       });
 
-      // Ghi lịch sử trạng thái
       await tx.payrollStatusHistory.create({
         data: {
           periodId,
           fromStatus: period.salaryStatus,
           toStatus: 'PUBLISHED',
           actorId: publishedById,
-          reason: 'Phát hành phiếu lương cho nhân viên'
+          reason: `Phát hành phiếu lương cho ${slipsToPublish.length} nhân viên (Tổng có file: ${readySlips.length}, Thiếu: ${missingSlips.length})`
         }
       });
-
-      return {
-        periodId,
-        month: period.month,
-        year: period.year,
-        slips: period.slips
-      };
     });
 
     // 2. Gửi thông báo push không đồng bộ sau khi commit thành công
     // Lỗi push tuyệt đối không ảnh hưởng đến kết quả phát hành
     const notifyTitle = 'Lương đã về';
-    const notifyBody = `Lương tháng ${result.month}/${result.year} đã về`;
+    const notifyBody = `Lương tháng ${period.month}/${period.year} đã về`;
 
     (async () => {
-      for (const slip of result.slips) {
+      for (const slip of slipsToPublish) {
         if (!slip.userId) continue;
         try {
           await sendPushNotification(slip.userId, notifyTitle, notifyBody, {
             type: 'SALARY_SLIP',
-            periodId: result.periodId,
+            periodId,
             slipId: slip.id,
-            month: result.month,
-            year: result.year
+            month: period.month,
+            year: period.year
           });
         } catch (pushErr) {
           console.error(`[payroll] Không thể gửi thông báo phiếu lương tới user ${slip.userId}:`, pushErr);
@@ -1329,9 +1330,12 @@ export class PayrollService {
 
     return {
       success: true,
-      periodId: result.periodId,
+      periodId,
       salaryStatus: 'PUBLISHED',
-      publishedSlipCount: result.slips.length
+      publishedSlipCount: readySlips.length,
+      newlyPublishedCount: slipsToPublish.length,
+      missingFileSlipCount: missingSlips.length,
+      alreadyPublished: slipsToPublish.length === 0
     };
   }
 
@@ -1611,12 +1615,283 @@ export class PayrollService {
   }
 
   // ==========================================
+  // ĐÍNH KÈM FILE PHIẾU LƯƠNG TỪ KẾ TOÁN (ADMIN)
+  // ==========================================
+
+  /**
+   * Upload nhiều file phiếu lương (JPG/PNG/PDF) từ kế toán và ghép theo mã nhân viên
+   */
+  public async uploadSalaryFiles(
+    organizationId: string,
+    periodId: string,
+    authUserId: string,
+    files: Express.Multer.File[]
+  ) {
+    if (!files || files.length === 0) {
+      throw new Error('Vui lòng chọn ít nhất 1 file phiếu lương để tải lên');
+    }
+
+    const period = await this.db.payrollPeriod.findFirst({
+      where: { id: periodId, organizationId }
+    });
+    if (!period) {
+      throw new Error('Không tìm thấy kỳ công / kỳ lương');
+    }
+
+    // Lấy toàn bộ nhân viên đang hoạt động trong tổ chức có mã nhân viên
+    const users = await this.db.user.findMany({
+      where: { organizationId, isActive: true },
+      select: {
+        id: true,
+        employeeCode: true,
+        fullName: true,
+        department: true
+      }
+    });
+
+    // Sắp xếp mã nhân viên dài trước để tránh conflict tiền tố (vd NV000025 trước NV02)
+    const sortedUsers = [...users].filter(u => !!u.employeeCode).sort((a, b) => (b.employeeCode!.length - a.employeeCode!.length));
+
+    const matchedResults: Array<{
+      fileIndex: number;
+      filename: string;
+      employeeCode: string;
+      userId: string;
+      fullName: string | null;
+      slipId: string;
+      objectKey: string;
+      mimeType: string;
+    }> = [];
+
+    const unmatchedFiles: Array<{
+      fileIndex: number;
+      fileKey: string;
+      originalName: string;
+      size: number;
+      mimeType: string;
+    }> = [];
+
+    const ALLOWED_MIME_TYPES = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'application/pdf'
+    ];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const rawExt = path.extname(file.originalname).toLowerCase();
+      const mimeType = file.mimetype || (rawExt === '.pdf' ? 'application/pdf' : 'image/jpeg');
+
+      if (!ALLOWED_MIME_TYPES.includes(mimeType) && !['.jpg', '.jpeg', '.png', '.webp', '.pdf'].includes(rawExt)) {
+        throw new Error(`File '${file.originalname}' có định dạng không được hỗ trợ. Chỉ chấp nhận JPG, PNG, WEBP hoặc PDF.`);
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error(`File '${file.originalname}' vượt quá dung lượng tối đa 5MB.`);
+      }
+
+      // Tìm nhân viên khớp trong tên file
+      const originalUpper = file.originalname.toUpperCase();
+      const matchedUser = sortedUsers.find(u => {
+        const codeUpper = u.employeeCode!.toUpperCase();
+        return originalUpper.includes(codeUpper);
+      });
+
+      if (matchedUser) {
+        // Tìm hoặc tạo slip cho nhân viên này trong kỳ
+        let slip = await this.db.payrollSlip.findUnique({
+          where: { periodId_userId: { periodId, userId: matchedUser.id } }
+        });
+
+        if (!slip) {
+          slip = await this.db.payrollSlip.create({
+            data: {
+              organizationId,
+              periodId,
+              userId: matchedUser.id,
+              status: 'DRAFT',
+              salaryStatus: 'DRAFT'
+            }
+          });
+        }
+
+        const cleanExt = rawExt || (mimeType === 'application/pdf' ? '.pdf' : '.jpg');
+        const objectKey = `${organizationId}/${periodId}/${matchedUser.employeeCode || matchedUser.id}_${Date.now()}${cleanExt}`;
+
+        await uploadSalarySlipBuffer(file.buffer, objectKey, mimeType);
+
+        await this.db.payrollSlip.update({
+          where: { id: slip.id },
+          data: {
+            salaryFileUrl: objectKey,
+            salaryFileType: mimeType
+          }
+        });
+
+        matchedResults.push({
+          fileIndex: i,
+          filename: file.originalname,
+          employeeCode: matchedUser.employeeCode!,
+          userId: matchedUser.id,
+          fullName: matchedUser.fullName,
+          slipId: slip.id,
+          objectKey,
+          mimeType
+        });
+      } else {
+        // File chưa ghép được -> upload vào thư mục unassigned để admin có thể gán tay
+        const cleanExt = rawExt || (mimeType === 'application/pdf' ? '.pdf' : '.jpg');
+        const objectKey = `${organizationId}/${periodId}/unassigned/${Date.now()}_${path.basename(file.originalname)}`;
+
+        await uploadSalarySlipBuffer(file.buffer, objectKey, mimeType);
+
+        unmatchedFiles.push({
+          fileIndex: i,
+          fileKey: objectKey,
+          originalName: file.originalname,
+          size: file.size,
+          mimeType
+        });
+      }
+    }
+
+    return {
+      totalFiles: files.length,
+      matchedCount: matchedResults.length,
+      unmatchedCount: unmatchedFiles.length,
+      matchedResults,
+      unmatchedFiles
+    };
+  }
+
+  /**
+   * Gán thủ công một file chưa ghép cho nhân viên
+   */
+  public async assignSalaryFile(
+    organizationId: string,
+    periodId: string,
+    authUserId: string,
+    data: { userId?: string; slipId?: string; fileKey: string; mimeType: string }
+  ) {
+    if (!data.fileKey) {
+      throw new Error('Thiếu đường dẫn file (fileKey)');
+    }
+
+    let slipId = data.slipId;
+    if (!slipId) {
+      if (!data.userId) {
+        throw new Error('Vui lòng chọn nhân viên hoặc phiếu lương cần gán file');
+      }
+      let slip = await this.db.payrollSlip.findUnique({
+        where: { periodId_userId: { periodId, userId: data.userId } }
+      });
+      if (!slip) {
+        slip = await this.db.payrollSlip.create({
+          data: {
+            organizationId,
+            periodId,
+            userId: data.userId,
+            status: 'DRAFT',
+            salaryStatus: 'DRAFT'
+          }
+        });
+      }
+      slipId = slip.id;
+    }
+
+    const updatedSlip = await this.db.payrollSlip.update({
+      where: { id: slipId },
+      data: {
+        salaryFileUrl: data.fileKey,
+        salaryFileType: data.mimeType || 'application/pdf'
+      },
+      include: {
+        user: {
+          select: { id: true, fullName: true, employeeCode: true }
+        }
+      }
+    });
+
+    return updatedSlip;
+  }
+
+  /**
+   * Thay thế file phiếu lương cho 1 slip cụ thể
+   */
+  public async replaceSalarySlipFile(
+    organizationId: string,
+    slipId: string,
+    authUserId: string,
+    file: Express.Multer.File
+  ) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      include: {
+        user: { select: { id: true, employeeCode: true, fullName: true } }
+      }
+    });
+
+    if (!slip) {
+      throw new Error('Không tìm thấy phiếu lương');
+    }
+
+    const rawExt = path.extname(file.originalname).toLowerCase();
+    const mimeType = file.mimetype || (rawExt === '.pdf' ? 'application/pdf' : 'image/jpeg');
+    const cleanExt = rawExt || (mimeType === 'application/pdf' ? '.pdf' : '.jpg');
+    const objectKey = `${organizationId}/${slip.periodId}/${slip.user?.employeeCode || slip.userId}_${Date.now()}${cleanExt}`;
+
+    await uploadSalarySlipBuffer(file.buffer, objectKey, mimeType);
+
+    const updated = await this.db.payrollSlip.update({
+      where: { id: slipId },
+      data: {
+        salaryFileUrl: objectKey,
+        salaryFileType: mimeType
+      },
+      include: {
+        user: {
+          select: { id: true, fullName: true, employeeCode: true }
+        }
+      }
+    });
+
+    return updated;
+  }
+
+  /**
+   * Lấy URL xem trước (signed URL ~10 phút) cho admin
+   */
+  public async getSalaryFilePreviewUrl(organizationId: string, slipId: string) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      select: {
+        id: true,
+        salaryFileUrl: true,
+        salaryFileType: true
+      }
+    });
+
+    if (!slip || !slip.salaryFileUrl) {
+      throw new Error('Phiếu lương này chưa có file đính kèm');
+    }
+
+    const signedUrl = await getSalarySlipSignedUrl(slip.salaryFileUrl, 600);
+    return {
+      url: signedUrl,
+      mimeType: slip.salaryFileType,
+      filename: path.basename(slip.salaryFileUrl)
+    };
+  }
+
+  // ==========================================
   // CÁC PHƯƠNG THỨC CHO NHÂN VIÊN (PHIẾU LƯƠNG)
   // ==========================================
 
   /**
    * Nhân viên lấy danh sách phiếu lương của CHÍNH MÌNH
    * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
+   * Trả signed URL thời hạn ~10 phút
    */
   public async getMySalarySlips(organizationId: string, userId: string) {
     const slips = await this.db.payrollSlip.findMany({
@@ -1643,32 +1918,50 @@ export class PayrollService {
       orderBy: [{ period: { year: 'desc' } }, { period: { month: 'desc' } }]
     });
 
-    return slips.map((s) => ({
-      id: s.id,
-      periodId: s.periodId,
-      periodName: s.period.name,
-      month: s.period.month,
-      year: s.period.year,
-      salaryStatus: s.salaryStatus,
-      salaryPublishedAt: s.salaryPublishedAt,
-      totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
-      totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
-      totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
-      netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
-      remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
-      standardWorkDays: s.standardWorkDays != null ? Number(s.standardWorkDays) : null,
-      actualWorkDays: s.actualWorkDays != null ? Number(s.actualWorkDays) : null,
-      leaveDays: s.leaveDays != null ? Number(s.leaveDays) : 0,
-      leaveHours: s.leaveHours != null ? Number(s.leaveHours) : 0,
-      overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
-      note: s.note || null
-    }));
+    const result = [];
+    for (const s of slips) {
+      let signedUrl: string | null = null;
+      if (s.salaryFileUrl) {
+        try {
+          signedUrl = await getSalarySlipSignedUrl(s.salaryFileUrl, 600);
+        } catch (e) {
+          console.error(`[payroll] Failed to sign salaryFileUrl for slip ${s.id}:`, e);
+        }
+      }
+
+      result.push({
+        id: s.id,
+        periodId: s.periodId,
+        periodName: s.period.name,
+        month: s.period.month,
+        year: s.period.year,
+        salaryStatus: s.salaryStatus,
+        salaryPublishedAt: s.salaryPublishedAt,
+        salaryFileUrl: signedUrl,
+        salaryFileType: s.salaryFileType,
+        hasSalaryFile: Boolean(s.salaryFileUrl),
+        totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
+        totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
+        totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
+        netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
+        remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
+        standardWorkDays: s.standardWorkDays != null ? Number(s.standardWorkDays) : null,
+        actualWorkDays: s.actualWorkDays != null ? Number(s.actualWorkDays) : null,
+        leaveDays: s.leaveDays != null ? Number(s.leaveDays) : 0,
+        leaveHours: s.leaveHours != null ? Number(s.leaveHours) : 0,
+        overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
+        note: s.note || null
+      });
+    }
+
+    return result;
   }
 
   /**
    * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH
    * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
    * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về null (Controller trả 404)
+   * Trả signed URL thời hạn ~10 phút
    */
   public async getMySalarySlipDetail(organizationId: string, userId: string, slipId: string) {
     const slip = await this.db.payrollSlip.findFirst({
@@ -1710,6 +2003,15 @@ export class PayrollService {
 
     if (!slip) return null;
 
+    let signedUrl: string | null = null;
+    if (slip.salaryFileUrl) {
+      try {
+        signedUrl = await getSalarySlipSignedUrl(slip.salaryFileUrl, 600);
+      } catch (e) {
+        console.error(`[payroll] Failed to sign salaryFileUrl for slip ${slip.id}:`, e);
+      }
+    }
+
     const items = (slip.items || []).map((it) => ({
       id: it.id,
       group: it.group,
@@ -1727,6 +2029,9 @@ export class PayrollService {
       year: slip.period.year,
       salaryStatus: slip.salaryStatus,
       salaryPublishedAt: slip.salaryPublishedAt,
+      salaryFileUrl: signedUrl,
+      salaryFileType: slip.salaryFileType,
+      hasSalaryFile: Boolean(slip.salaryFileUrl),
       totalIncome: slip.totalIncome != null ? Number(slip.totalIncome) : 0,
       totalOther: slip.totalOther != null ? Number(slip.totalOther) : 0,
       totalDeduction: slip.totalDeduction != null ? Number(slip.totalDeduction) : 0,

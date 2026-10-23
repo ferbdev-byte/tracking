@@ -118,17 +118,20 @@ export interface SalarySlipSummary {
   year: number;
   salaryStatus: string;
   salaryPublishedAt: string | null;
-  totalIncome: number;
-  totalOther: number;
-  totalDeduction: number;
-  netSalary: number;
-  remainingAdvance: number;
-  standardWorkDays: number | null;
-  actualWorkDays: number | null;
-  leaveDays: number;
-  leaveHours: number;
-  overtimeHours: number | null;
-  note: string | null;
+  salaryFileUrl?: string | null;
+  salaryFileType?: string | null;
+  hasSalaryFile?: boolean;
+  totalIncome?: number;
+  totalOther?: number;
+  totalDeduction?: number;
+  netSalary?: number;
+  remainingAdvance?: number;
+  standardWorkDays?: number | null;
+  actualWorkDays?: number | null;
+  leaveDays?: number;
+  leaveHours?: number;
+  overtimeHours?: number | null;
+  note?: string | null;
 }
 
 export interface SalarySlipDetail extends SalarySlipSummary {
@@ -140,7 +143,7 @@ export interface SalarySlipDetail extends SalarySlipSummary {
     position?: string;
     avatarUrl?: string;
   };
-  items: SalaryItem[];
+  items?: SalaryItem[];
 }
 
 /**
