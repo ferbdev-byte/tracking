@@ -43,7 +43,7 @@ export const CUSTOM_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
 
 function BottomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, 8);
+  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 10 : 6);
 
   return (
     <View
@@ -79,8 +79,8 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
           if (route.name === 'TrackingTab') Icon = MapPin;
           if (route.name === 'ProfileTab') Icon = User;
 
-          const iconColor = isFocused ? '#38BDF8' : 'rgba(255, 255, 255, 0.55)';
-          const textColor = isFocused ? '#38BDF8' : 'rgba(255, 255, 255, 0.55)';
+          const iconColor = isFocused ? '#38BDF8' : '#94A3B8';
+          const textColor = isFocused ? '#38BDF8' : '#94A3B8';
 
           return (
             <TouchableOpacity
@@ -96,14 +96,14 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
                 <Icon
                   color={iconColor}
                   size={20}
-                  strokeWidth={isFocused ? 2.2 : 1.7}
+                  strokeWidth={isFocused ? 2.2 : 1.8}
                 />
                 <Text
                   style={[
                     styles.tabText,
                     {
                       color: textColor,
-                      fontWeight: isFocused ? '700' : '500',
+                      fontWeight: isFocused ? '600' : '500',
                     },
                   ]}
                   numberOfLines={1}
@@ -245,40 +245,41 @@ const styles = StyleSheet.create({
     backgroundColor: '#090A0F',
   },
   tabBarContainer: {
-    backgroundColor: '#0E121E',
+    backgroundColor: '#0D111D',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 5,
+    elevation: 12,
   },
   tabBarInner: {
     flexDirection: 'row',
-    height: 54,
+    height: 52,
     alignItems: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
   tabItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     height: '100%',
+    paddingHorizontal: 1,
   },
   tabContent: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
     paddingHorizontal: 8,
-    borderRadius: 12,
+    borderRadius: 14,
   },
   tabContentActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    backgroundColor: 'rgba(56, 189, 248, 0.12)',
   },
   tabText: {
     fontSize: 10,
     marginTop: 2,
-    letterSpacing: 0.1,
+    letterSpacing: 0,
   },
 });
