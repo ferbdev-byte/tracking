@@ -198,6 +198,51 @@ export const upsertAdminSlip = async (req: AuthorizedRequest, res: Response) => 
 };
 
 /**
+ * POST /api/v1/admin/payroll/import-timesheet
+ * Nhập bảng chấm công từ file Excel (DRAFT)
+ * - Tự tạo kỳ DRAFT nếu chưa có
+ * - Ghi đè 3 trường standardWorkDays, actualWorkDays, overtimeHours cho nhân viên khớp
+ * - Không đụng các khoản tiền
+ */
+export const importTimesheet = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { month, year, rows } = req.body;
+
+    const result = await payrollService.importTimesheet(authUser.organizationId, authUser.id, {
+      month: parseInt(month, 10),
+      year: parseInt(year, 10),
+      rows: rows || []
+    });
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_TIMESHEET_IMPORT',
+      resourceType: 'PayrollPeriod',
+      resourceId: result.periodId,
+      metadata: {
+        periodId: result.periodId,
+        month: result.month,
+        year: result.year,
+        isNewPeriod: result.isNewPeriod,
+        totalRows: result.totalRows,
+        matchedCount: result.matchedCount,
+        unmatchedCount: result.unmatchedCount
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: `Nhập chấm công thành công: ${result.matchedCount}/${result.totalRows} nhân viên được cập nhật`
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error importTimesheet:', error);
+    return res.status(400).json({ error: error.message || 'Không thể nhập bảng chấm công' });
+  }
+};
+
+/**
  * GET /api/v1/admin/payroll/slips/:slipId
  * Xem chi tiết phiếu lương (kèm ghi log PAYROLL_SLIP_VIEW)
  */

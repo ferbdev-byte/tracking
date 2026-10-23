@@ -31,6 +31,36 @@ export interface UpsertSlipDTO {
   items: PayrollItemInput[];
 }
 
+export interface ImportTimesheetRowInput {
+  employeeCode: string;
+  fullName?: string;
+  standardWorkDays?: number | null;
+  actualWorkDays?: number | null;
+  overtimeHours?: number | null;
+}
+
+export interface ImportTimesheetDTO {
+  month: number;
+  year: number;
+  rows: ImportTimesheetRowInput[];
+}
+
+export interface ImportTimesheetResult {
+  periodId: string;
+  periodName: string;
+  month: number;
+  year: number;
+  isNewPeriod: boolean;
+  totalRows: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  unmatchedRows: Array<{
+    employeeCode: string;
+    fullName?: string;
+    reason: string;
+  }>;
+}
+
 export class PayrollService {
   private db: PrismaClient;
 
@@ -861,5 +891,193 @@ export class PayrollService {
 
     if (!slip) return null;
     return this.serializeSlip(slip);
+  }
+
+  /**
+   * Nhập bảng chấm công từ Excel cho kỳ lương
+   * - Tự tạo kỳ DRAFT nếu chưa có
+   * - Khớp nhân viên theo employeeCode trong cùng organizationId và isActive = true
+   * - CHỈ cập nhật 3 trường: standardWorkDays, actualWorkDays, overtimeHours
+   * - Không đụng đến các khoản tiền / items
+   * - Từ chối nếu kỳ lương không ở trạng thái DRAFT
+   */
+  async importTimesheet(
+    organizationId: string,
+    authUserId: string,
+    dto: ImportTimesheetDTO
+  ): Promise<ImportTimesheetResult> {
+    const { month, year, rows } = dto;
+
+    if (!month || month < 1 || month > 12) {
+      throw new Error('Tháng không hợp lệ (phải từ 1 đến 12)');
+    }
+    if (!year || year < 2000 || year > 2100) {
+      throw new Error('Năm không hợp lệ (2000 - 2100)');
+    }
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('Danh sách dòng chấm công không được để trống');
+    }
+    if (rows.length > 500) {
+      throw new Error('Tối đa 500 dòng mỗi lần nhập');
+    }
+
+    // Validate từng dòng
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.employeeCode || typeof r.employeeCode !== 'string' || !r.employeeCode.trim()) {
+        throw new Error(`Dòng ${i + 1}: Thiếu mã nhân viên (employeeCode)`);
+      }
+      if (r.standardWorkDays != null) {
+        const sw = Number(r.standardWorkDays);
+        if (isNaN(sw) || sw < 0 || sw > 31) {
+          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Công chuẩn không hợp lệ (0 - 31)`);
+        }
+      }
+      if (r.actualWorkDays != null) {
+        const aw = Number(r.actualWorkDays);
+        if (isNaN(aw) || aw < 0 || aw > 31) {
+          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Công thực tế không hợp lệ (0 - 31)`);
+        }
+      }
+      if (r.overtimeHours != null) {
+        const ot = Number(r.overtimeHours);
+        if (isNaN(ot) || ot < 0 || ot > 400) {
+          throw new Error(`Dòng ${i + 1} (${r.employeeCode}): Giờ tăng ca không hợp lệ (0 - 400)`);
+        }
+      }
+    }
+
+    return await this.db.$transaction(async (tx) => {
+      // 1. Tìm hoặc tạo kỳ lương
+      let period = await tx.payrollPeriod.findUnique({
+        where: {
+          organizationId_month_year: {
+            organizationId,
+            month,
+            year
+          }
+        }
+      });
+
+      let isNewPeriod = false;
+      if (!period) {
+        period = await tx.payrollPeriod.create({
+          data: {
+            organizationId,
+            month,
+            year,
+            name: `Bảng lương Tháng ${month}/${year}`,
+            status: 'DRAFT',
+            createdById: authUserId
+          }
+        });
+        isNewPeriod = true;
+      } else {
+        if (period.status !== 'DRAFT') {
+          throw new Error(
+            `Kỳ lương Tháng ${month}/${year} hiện đang ở trạng thái '${period.status}', chỉ có thể nhập chấm công khi kỳ lương ở trạng thái Bản nháp (DRAFT)`
+          );
+        }
+      }
+
+      // 2. Lấy danh sách nhân viên active trong organization có employeeCode
+      const activeUsers = await tx.user.findMany({
+        where: {
+          organizationId,
+          isActive: true,
+          employeeCode: { not: null }
+        },
+        select: {
+          id: true,
+          employeeCode: true,
+          fullName: true
+        }
+      });
+
+      const userMap = new Map<string, { id: string; fullName: string | null }>();
+      for (const u of activeUsers) {
+        if (u.employeeCode) {
+          userMap.set(u.employeeCode.trim().toUpperCase(), {
+            id: u.id,
+            fullName: u.fullName
+          });
+        }
+      }
+
+      // 3. Xử lý từng dòng chấm công
+      let matchedCount = 0;
+      const unmatchedRows: Array<{ employeeCode: string; fullName?: string; reason: string }> = [];
+
+      for (const row of rows) {
+        const cleanCode = row.employeeCode.trim().toUpperCase();
+        const matchedUser = userMap.get(cleanCode);
+
+        if (!matchedUser) {
+          unmatchedRows.push({
+            employeeCode: row.employeeCode,
+            fullName: row.fullName,
+            reason: 'Không tìm thấy tài khoản nhân viên đang hoạt động với mã này'
+          });
+          continue;
+        }
+
+        const standardWorkDays = row.standardWorkDays != null ? Number(row.standardWorkDays) : null;
+        const actualWorkDays = row.actualWorkDays != null ? Number(row.actualWorkDays) : null;
+        const overtimeHours = row.overtimeHours != null ? Number(row.overtimeHours) : null;
+
+        const existingSlip = await tx.payrollSlip.findUnique({
+          where: {
+            periodId_userId: {
+              periodId: period.id,
+              userId: matchedUser.id
+            }
+          }
+        });
+
+        if (existingSlip) {
+          // CHỈ cập nhật 3 trường công, giữ nguyên các khoản tiền khác
+          await tx.payrollSlip.update({
+            where: { id: existingSlip.id },
+            data: {
+              standardWorkDays,
+              actualWorkDays,
+              overtimeHours
+            }
+          });
+        } else {
+          // Tạo phiếu DRAFT mới
+          await tx.payrollSlip.create({
+            data: {
+              organizationId,
+              periodId: period.id,
+              userId: matchedUser.id,
+              status: 'DRAFT',
+              standardWorkDays,
+              actualWorkDays,
+              overtimeHours,
+              remainingAdvance: BigInt(0),
+              totalIncome: BigInt(0),
+              totalOther: BigInt(0),
+              totalDeduction: BigInt(0),
+              netSalary: BigInt(0)
+            }
+          });
+        }
+
+        matchedCount++;
+      }
+
+      return {
+        periodId: period.id,
+        periodName: period.name,
+        month: period.month,
+        year: period.year,
+        isNewPeriod,
+        totalRows: rows.length,
+        matchedCount,
+        unmatchedCount: unmatchedRows.length,
+        unmatchedRows
+      };
+    });
   }
 }

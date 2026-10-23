@@ -18,7 +18,8 @@ import {
   User,
   History,
   Info,
-  X
+  X,
+  FileSpreadsheet
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
 import {
@@ -37,6 +38,7 @@ import {
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
+import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 
 const emptySubscribe = () => () => {};
 
@@ -95,6 +97,7 @@ export default function PayrollPeriodDetailPage() {
 
   // Search slip filter
   const [slipSearch, setSlipSearch] = useState('');
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const fetchDetail = async () => {
     if (!isSuperAdmin || !periodId) {
@@ -508,14 +511,16 @@ export default function PayrollPeriodDetailPage() {
                 onChange={(e) => setSlipSearch(e.target.value)}
                 className="px-3 py-1.5 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-xs w-full sm:w-64 focus:outline-none focus:border-[var(--fp-accent)]"
               />
-              <button
-                type="button"
-                disabled
-                title="Tính năng soạn chi tiết phiếu lương sẽ ra mắt ở Giai đoạn 2"
-                className="px-3 py-1.5 bg-slate-800 text-slate-500 rounded-lg text-xs font-medium border border-slate-700 cursor-not-allowed whitespace-nowrap"
-              >
-                + Soạn phiếu (GĐ 2)
-              </button>
+              {period.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 transition-colors border border-emerald-500/30 whitespace-nowrap shadow-sm active:scale-95"
+                >
+                  <FileSpreadsheet size={14} />
+                  Nhập bảng chấm công
+                </button>
+              )}
             </div>
           </div>
 
@@ -809,6 +814,15 @@ export default function PayrollPeriodDetailPage() {
             </div>
           </div>
         )}
+
+        {/* Modal Nhập bảng chấm công */}
+        <TimesheetImportModal
+          open={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSuccess={() => fetchDetail()}
+          initialMonth={period.month}
+          initialYear={period.year}
+        />
       </div>
     </main>
   );

@@ -379,3 +379,39 @@ export function calculateEffectiveWorkDays(
     overDays
   };
 }
+
+export interface ImportTimesheetRowInput {
+  employeeCode: string;
+  fullName?: string;
+  standardWorkDays?: number | null;
+  actualWorkDays?: number | null;
+  overtimeHours?: number | null;
+}
+
+export interface ImportTimesheetResult {
+  periodId: string;
+  periodName: string;
+  month: number;
+  year: number;
+  isNewPeriod: boolean;
+  totalRows: number;
+  matchedCount: number;
+  unmatchedCount: number;
+  unmatchedRows: Array<{
+    employeeCode: string;
+    fullName?: string;
+    reason: string;
+  }>;
+}
+
+export async function importTimesheetApi(
+  month: number,
+  year: number,
+  rows: ImportTimesheetRowInput[]
+): Promise<ImportTimesheetResult> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/import-timesheet`, {
+    method: 'POST',
+    body: JSON.stringify({ month, year, rows })
+  });
+  return handleResponse<ImportTimesheetResult>(res, 'Không thể nhập bảng chấm công');
+}
