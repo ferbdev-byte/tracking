@@ -24,6 +24,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
+  formatVND,
 } from '../api/payroll';
 import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
@@ -77,6 +78,7 @@ export default function SalaryListScreen({ navigation }: any) {
   const renderSlipItem = ({ item, index }: { item: SalarySlipSummary; index: number }) => {
     const isNew = index === 0 && lastSeenSlipId !== item.id;
     const isPdf = item.salaryFileType === 'pdf';
+    const hasFile = Boolean(item.hasSalaryFile ?? item.salaryFileUrl);
 
     return (
       <TouchableOpacity
@@ -90,11 +92,13 @@ export default function SalaryListScreen({ navigation }: any) {
         {/* Card Header: Tiêu đề + Badge */}
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
-            <View style={[styles.iconCircle, isPdf ? styles.iconCirclePdf : styles.iconCircleImg]}>
+            <View style={[styles.iconCircle, isPdf ? styles.iconCirclePdf : hasFile ? styles.iconCircleImg : styles.iconCircleDoc]}>
               {isPdf ? (
                 <FileText size={20} color="#F43F5E" />
-              ) : (
+              ) : hasFile ? (
                 <FileImage size={20} color="#0A7EA4" />
+              ) : (
+                <Receipt size={20} color="#10B981" />
               )}
             </View>
             <View style={styles.headerTextContainer}>
@@ -120,20 +124,29 @@ export default function SalaryListScreen({ navigation }: any) {
           )}
         </View>
 
-        {/* Thông tin file đính kèm */}
-        <View style={styles.fileBox}>
-          <View style={styles.fileInfoText}>
-            <Text style={styles.fileBoxTitle}>
-              {isPdf ? 'Tài liệu PDF phiếu lương' : 'Ảnh phiếu lương'}
-            </Text>
-            <Text style={styles.fileBoxSub}>
-              Đã đính kèm phiếu lương chính thức từ kế toán
-            </Text>
+        {/* Tóm tắt Thực lĩnh & thông tin */}
+        <View style={styles.summaryBox}>
+          <View style={styles.summaryLeft}>
+            <Text style={styles.summaryLabel}>Thực lĩnh</Text>
+            <Text style={styles.summaryAmount}>{formatVND(item.netSalary)}</Text>
           </View>
-          <View style={[styles.fileTag, isPdf ? styles.fileTagPdf : styles.fileTagImg]}>
-            <Text style={[styles.fileTagText, isPdf ? styles.fileTagTextPdf : styles.fileTagTextImg]}>
-              {isPdf ? 'PDF' : 'ẢNH'}
-            </Text>
+          <View style={styles.summaryRight}>
+            {hasFile ? (
+              <View style={[styles.fileTag, isPdf ? styles.fileTagPdf : styles.fileTagImg]}>
+                <Text style={[styles.fileTagText, isPdf ? styles.fileTagTextPdf : styles.fileTagTextImg]}>
+                  {isPdf ? 'TÀI LIỆU PDF' : 'ẢNH GỐC'}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.fileTagDigital}>
+                <Text style={styles.fileTagTextDigital}>ĐIỆN TỬ</Text>
+              </View>
+            )}
+            {item.actualWorkDays != null && (
+              <Text style={styles.workDaysText}>
+                {item.actualWorkDays}{item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công
+              </Text>
+            )}
           </View>
         </View>
 
@@ -145,7 +158,7 @@ export default function SalaryListScreen({ navigation }: any) {
               : `Tháng ${item.month}/${item.year}`}
           </Text>
           <View style={styles.viewDetailLink}>
-            <Text style={styles.viewDetailText}>Xem phiếu lương</Text>
+            <Text style={styles.viewDetailText}>Xem chi tiết</Text>
             <ChevronRight size={14} color="#10B981" />
           </View>
         </View>
@@ -346,7 +359,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10, 126, 164, 0.12)',
     borderColor: 'rgba(10, 126, 164, 0.25)',
   },
-  fileBox: {
+  iconCircleDoc: {
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderColor: 'rgba(16, 185, 129, 0.25)',
+  },
+  summaryBox: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -358,20 +375,28 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     marginBottom: 12,
   },
-  fileInfoText: {
+  summaryLeft: {
     flex: 1,
-    minWidth: 0,
-    marginRight: 10,
   },
-  fileBoxTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  fileBoxSub: {
+  summaryLabel: {
     fontSize: 11,
     color: 'rgba(255, 255, 255, 0.5)',
-    marginTop: 2,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  summaryAmount: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#10B981',
+    letterSpacing: 0.3,
+  },
+  summaryRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  workDaysText: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.45)',
   },
   fileTag: {
     paddingHorizontal: 8,
@@ -389,8 +414,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(10, 126, 164, 0.3)',
   },
+  fileTagDigital: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.3)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
   fileTagText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
   },
   fileTagTextPdf: {
@@ -398,6 +432,11 @@ const styles = StyleSheet.create({
   },
   fileTagTextImg: {
     color: '#38BDF8',
+  },
+  fileTagTextDigital: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#10B981',
   },
   cardFooter: {
     flexDirection: 'row',

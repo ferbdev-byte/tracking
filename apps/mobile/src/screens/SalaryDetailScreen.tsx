@@ -24,10 +24,15 @@ import {
   ZoomIn,
   AlertCircle,
   Clock,
+  Wallet,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react-native';
 import {
   getMySalarySlipDetail,
   SalarySlipDetail,
+  SalaryItem,
+  formatVND,
 } from '../api/payroll';
 import { hapticFeedback } from '../utils/haptics';
 
@@ -41,6 +46,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [imageLoading, setImageLoading] = useState(false);
+  const [showImagePreview, setShowImagePreview] = useState(false);
 
   const fetchDetail = useCallback(async () => {
     if (!slipId) {
@@ -86,7 +92,58 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
     }
   };
 
-  const isPdf = slip?.salaryFileType === 'pdf' || (slip?.salaryFileUrl && slip.salaryFileUrl.toLowerCase().includes('.pdf'));
+  const isPdf =
+    slip?.salaryFileType === 'pdf' ||
+    (slip?.salaryFileUrl && slip.salaryFileUrl.toLowerCase().includes('.pdf'));
+
+  // Nhóm các khoản mục lương theo group
+  const incomeItems = (slip?.items || []).filter((it) => it.group === 'INCOME');
+  const otherItems = (slip?.items || []).filter((it) => it.group === 'OTHER');
+  const deductionItems = (slip?.items || []).filter((it) => it.group === 'DEDUCTION');
+  const hasItems = Boolean(slip?.items && slip.items.length > 0);
+
+  const totalIncome =
+    slip?.totalIncome != null
+      ? slip.totalIncome
+      : incomeItems.reduce((acc, it) => acc + (it.amount || 0), 0);
+  const totalOther =
+    slip?.totalOther != null
+      ? slip.totalOther
+      : otherItems.reduce((acc, it) => acc + (it.amount || 0), 0);
+  const totalDeduction =
+    slip?.totalDeduction != null
+      ? slip.totalDeduction
+      : deductionItems.reduce((acc, it) => acc + (it.amount || 0), 0);
+  const netSalary =
+    slip?.netSalary != null
+      ? slip.netSalary
+      : totalIncome + totalOther - totalDeduction;
+
+  const hasWorkDays =
+    slip?.standardWorkDays != null || slip?.actualWorkDays != null;
+
+  const renderItemRow = (item: SalaryItem, isDeduction = false) => (
+    <View key={item.id} style={styles.itemRow}>
+      <View style={styles.itemLeft}>
+        <Text style={styles.itemName} numberOfLines={2}>
+          {item.name}
+        </Text>
+        {item.note ? (
+          <Text style={styles.itemNote} numberOfLines={2}>
+            {item.note}
+          </Text>
+        ) : null}
+      </View>
+      <Text
+        style={[
+          styles.itemAmount,
+          isDeduction ? styles.deductionAmount : styles.incomeAmount,
+        ]}
+      >
+        {isDeduction ? `-${formatVND(item.amount)}` : formatVND(item.amount)}
+      </Text>
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -149,7 +206,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             />
           }
         >
-          {/* Hero Card: Thông tin kỳ & trạng thái */}
+          {/* 1. HERO CARD: Thông tin kỳ, trạng thái & THỰC LĨNH NỔI BẬT */}
           <View style={styles.heroCard}>
             <View style={styles.heroHeader}>
               <View style={styles.heroTitleContainer}>
@@ -165,6 +222,14 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
                 <CheckCircle2 size={13} color="#10B981" style={{ marginRight: 4 }} />
                 <Text style={styles.statusText}>Đã phát hành</Text>
               </View>
+            </View>
+
+            {/* Số Thực lĩnh nổi bật */}
+            <View style={styles.netSalaryBox}>
+              <Text style={styles.netSalaryLabel}>Thực lĩnh</Text>
+              <Text style={styles.netSalaryAmount} numberOfLines={1} adjustsFontSizeToFit>
+                {formatVND(netSalary)}
+              </Text>
             </View>
 
             <View style={styles.heroDivider} />
@@ -194,99 +259,241 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             )}
           </View>
 
-          {/* Nội dung File Đính kèm */}
-          {!slip.salaryFileUrl ? (
-            <View style={styles.emptyCard}>
-              <Info size={36} color="#F59E0B" />
-              <Text style={styles.emptyCardTitle}>Chưa có file đính kèm</Text>
-              <Text style={styles.emptyCardDesc}>
-                Phiếu lương của bạn chưa được đính kèm file ảnh hoặc PDF. Vui lòng liên hệ phòng kế toán để được hỗ trợ.
-              </Text>
-            </View>
-          ) : isPdf ? (
-            /* Trường hợp file PDF: Thẻ mở PDF với Linking */
-            <View style={styles.pdfCard}>
-              <View style={styles.pdfIconCircle}>
-                <FileText size={42} color="#F43F5E" />
+          {/* 2. THẺ CHI TIẾT CÁC KHOẢN LƯƠNG */}
+          <View style={styles.detailsCard}>
+            <View style={styles.detailsCardHeader}>
+              <View style={styles.detailsHeaderIcon}>
+                <Wallet size={18} color="#10B981" />
               </View>
-              <Text style={styles.pdfTitle}>Tài liệu phiếu lương PDF</Text>
-              <Text style={styles.pdfDesc}>
-                Phiếu lương đã được kế toán đóng dấu và lưu trữ dưới định dạng tài liệu bảo mật PDF.
-              </Text>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleOpenExternal}
-                style={styles.openPdfBtn}
-              >
-                <ExternalLink size={18} color="#ffffff" style={{ marginRight: 8 }} />
-                <Text style={styles.openPdfBtnText}>Mở tài liệu PDF</Text>
-              </TouchableOpacity>
-              <Text style={styles.pdfHint}>
-                Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên thiết bị
-              </Text>
+              <Text style={styles.detailsCardTitle}>Chi tiết các khoản lương</Text>
             </View>
-          ) : (
-            /* Trường hợp file Ảnh: Hiển thị ảnh có hỗ trợ zoom với ScrollView */
-            <View style={styles.imageCard}>
-              <View style={styles.imageCardHeader}>
-                <View style={styles.imageHeaderLeft}>
-                  <FileImage size={18} color="#0A7EA4" />
-                  <Text style={styles.imageCardTitle}>Ảnh phiếu lương</Text>
+
+            {/* Dòng tóm tắt ngày công (ẩn nếu null) */}
+            {hasWorkDays && (
+              <View style={styles.workDaysBox}>
+                <View style={styles.workDaysCol}>
+                  <Text style={styles.workDaysLabel}>Công chuẩn</Text>
+                  <Text style={styles.workDaysVal}>
+                    {slip.standardWorkDays != null ? `${slip.standardWorkDays} công` : '-'}
+                  </Text>
                 </View>
-
-                <TouchableOpacity
-                  onPress={handleOpenExternal}
-                  style={styles.openOriginBtn}
-                >
-                  <ExternalLink size={13} color="#38BDF8" style={{ marginRight: 4 }} />
-                  <Text style={styles.openOriginBtnText}>Mở ảnh gốc</Text>
-                </TouchableOpacity>
+                <View style={styles.workDaysDivider} />
+                <View style={styles.workDaysCol}>
+                  <Text style={styles.workDaysLabel}>Công thực tế</Text>
+                  <Text style={[styles.workDaysVal, { color: '#10B981' }]}>
+                    {slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'}
+                  </Text>
+                </View>
               </View>
+            )}
 
-              <View style={styles.zoomHintBar}>
-                <ZoomIn size={14} color="rgba(255, 255, 255, 0.5)" style={{ marginRight: 6 }} />
-                <Text style={styles.zoomHintText}>
-                  Dùng 2 ngón tay để thu phóng ảnh hoặc cuộn để xem chi tiết
+            {!hasItems ? (
+              /* Trạng thái chưa có khoản mục chi tiết */
+              <View style={styles.emptyItemsBox}>
+                <Info size={22} color="#94A3B8" style={{ marginBottom: 6 }} />
+                <Text style={styles.emptyItemsText}>
+                  Phiếu lương chi tiết đang được kế toán cập nhật
                 </Text>
               </View>
-
-              {/* ScrollView hỗ trợ Zoom 100% JS thuần */}
-              <View style={styles.imageWrapper}>
-                {imageLoading && (
-                  <View style={styles.imageLoadingOverlay}>
-                    <ActivityIndicator size="small" color="#10B981" />
+            ) : (
+              <View style={styles.itemsListContainer}>
+                {/* Nhóm Thu nhập (INCOME) */}
+                {incomeItems.length > 0 && (
+                  <View style={styles.groupSection}>
+                    <Text style={styles.groupSectionTitle}>Các khoản thu nhập</Text>
+                    {incomeItems.map((item) => renderItemRow(item, false))}
                   </View>
                 )}
-                <ScrollView
-                  maximumZoomScale={5}
-                  minimumZoomScale={1}
-                  centerContent={true}
-                  showsHorizontalScrollIndicator={false}
-                  showsVerticalScrollIndicator={false}
-                  style={styles.zoomScrollView}
-                  contentContainerStyle={styles.zoomScrollContent}
-                >
-                  <Image
-                    source={{ uri: slip.salaryFileUrl }}
-                    style={styles.salaryImage}
-                    resizeMode="contain"
-                    onLoadStart={() => setImageLoading(true)}
-                    onLoadEnd={() => setImageLoading(false)}
-                  />
-                </ScrollView>
-              </View>
-            </View>
-          )}
 
-          {/* Ghi chú bảo mật */}
+                {/* Nhóm Các khoản khác (OTHER) */}
+                {otherItems.length > 0 && (
+                  <View style={styles.groupSection}>
+                    <Text style={styles.groupSectionTitle}>Các khoản khác</Text>
+                    {otherItems.map((item) => renderItemRow(item, false))}
+                  </View>
+                )}
+
+                {/* Nhóm Khấu trừ (DEDUCTION) */}
+                {deductionItems.length > 0 && (
+                  <View style={styles.groupSection}>
+                    <Text style={styles.groupSectionTitle}>Các khoản khấu trừ</Text>
+                    {deductionItems.map((item) => renderItemRow(item, true))}
+                  </View>
+                )}
+
+                {/* Tổng kết cuối thẻ */}
+                <View style={styles.summaryBreakdown}>
+                  <View style={styles.summaryRow}>
+                    <Text style={styles.summaryRowLabel}>Tổng thu nhập</Text>
+                    <Text style={styles.summaryRowIncomeVal}>{formatVND(totalIncome)}</Text>
+                  </View>
+
+                  {totalOther > 0 && (
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryRowLabel}>Tổng khoản khác</Text>
+                      <Text style={styles.summaryRowOtherVal}>{formatVND(totalOther)}</Text>
+                    </View>
+                  )}
+
+                  {totalDeduction > 0 && (
+                    <View style={styles.summaryRow}>
+                      <Text style={styles.summaryRowLabel}>Tổng khấu trừ</Text>
+                      <Text style={styles.summaryRowDeductionVal}>
+                        -{formatVND(totalDeduction)}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.netSummaryRow}>
+                    <Text style={styles.netSummaryLabel}>Thực lĩnh</Text>
+                    <Text style={styles.netSummaryAmount}>{formatVND(netSalary)}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
+          </View>
+
+          {/* 3. THẺ PHIẾU LƯƠNG BẢN GỐC (Thu gọn, ẩn hoàn toàn nếu không có file) */}
+          {slip.salaryFileUrl ? (
+            <View style={styles.fileCard}>
+              <View style={styles.fileCardHeader}>
+                <View style={styles.fileCardHeaderLeft}>
+                  <View
+                    style={[
+                      styles.fileIconMini,
+                      isPdf ? styles.fileIconMiniPdf : styles.fileIconMiniImg,
+                    ]}
+                  >
+                    {isPdf ? (
+                      <FileText size={18} color="#F43F5E" />
+                    ) : (
+                      <FileImage size={18} color="#0A7EA4" />
+                    )}
+                  </View>
+                  <View style={styles.fileHeaderTitles}>
+                    <Text style={styles.fileCardTitle}>Phiếu lương bản gốc</Text>
+                    <Text style={styles.fileCardSub}>
+                      {isPdf
+                        ? 'Tài liệu PDF chính thức từ kế toán'
+                        : 'Bản chụp phiếu lương đã ký duyệt'}
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={[
+                    styles.fileFormatTag,
+                    isPdf ? styles.fileFormatTagPdf : styles.fileFormatTagImg,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.fileFormatTagText,
+                      isPdf ? styles.fileFormatTagTextPdf : styles.fileFormatTagTextImg,
+                    ]}
+                  >
+                    {isPdf ? 'PDF' : 'ẢNH'}
+                  </Text>
+                </View>
+              </View>
+
+              {isPdf ? (
+                /* Thao tác mở file PDF */
+                <View style={styles.pdfActionBox}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleOpenExternal}
+                    style={styles.openPdfBtn}
+                  >
+                    <ExternalLink size={16} color="#ffffff" style={{ marginRight: 8 }} />
+                    <Text style={styles.openPdfBtnText}>Xem file PDF</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.fileHintText}>
+                    Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên máy
+                  </Text>
+                </View>
+              ) : (
+                /* Thao tác xem ảnh phiếu lương */
+                <View style={styles.imageActionBox}>
+                  <View style={styles.imageBtnGroup}>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        hapticFeedback.touch();
+                        setShowImagePreview((prev) => !prev);
+                      }}
+                      style={styles.toggleImageBtn}
+                    >
+                      {showImagePreview ? (
+                        <>
+                          <ChevronUp size={16} color="#38BDF8" style={{ marginRight: 6 }} />
+                          <Text style={styles.toggleImageBtnText}>Thu gọn ảnh</Text>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown size={16} color="#38BDF8" style={{ marginRight: 6 }} />
+                          <Text style={styles.toggleImageBtnText}>Xem file ảnh</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={handleOpenExternal}
+                      style={styles.openExternalBtn}
+                    >
+                      <ExternalLink size={14} color="rgba(255, 255, 255, 0.7)" style={{ marginRight: 4 }} />
+                      <Text style={styles.openExternalBtnText}>Mở ảnh gốc</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {showImagePreview && (
+                    <View style={styles.imageViewerContainer}>
+                      <View style={styles.zoomHintBar}>
+                        <ZoomIn size={13} color="rgba(255, 255, 255, 0.5)" style={{ marginRight: 6 }} />
+                        <Text style={styles.zoomHintText}>
+                          Dùng 2 ngón tay để thu phóng ảnh hoặc cuộn để xem
+                        </Text>
+                      </View>
+
+                      <View style={styles.imageWrapper}>
+                        {imageLoading && (
+                          <View style={styles.imageLoadingOverlay}>
+                            <ActivityIndicator size="small" color="#10B981" />
+                          </View>
+                        )}
+                        <ScrollView
+                          maximumZoomScale={5}
+                          minimumZoomScale={1}
+                          centerContent={true}
+                          showsHorizontalScrollIndicator={false}
+                          showsVerticalScrollIndicator={false}
+                          style={styles.zoomScrollView}
+                          contentContainerStyle={styles.zoomScrollContent}
+                        >
+                          <Image
+                            source={{ uri: slip.salaryFileUrl }}
+                            style={styles.salaryImage}
+                            resizeMode="contain"
+                            onLoadStart={() => setImageLoading(true)}
+                            onLoadEnd={() => setImageLoading(false)}
+                          />
+                        </ScrollView>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              )}
+            </View>
+          ) : null}
+
+          {/* 4. GHI CHÚ BẢO MẬT */}
           <View style={styles.securityCard}>
             <View style={styles.securityHeader}>
               <ShieldCheck size={16} color="#10B981" />
               <Text style={styles.securityTitle}>Thông tin bảo mật</Text>
             </View>
             <Text style={styles.securityText}>
-              Phiếu lương là tài liệu bảo mật riêng cho từng nhân viên. Đường dẫn tải file được cấp quyền bảo mật và có hiệu lực trong 10 phút để chống rò rỉ dữ liệu.
+              Phiếu lương là tài liệu bảo mật riêng cho từng nhân viên. Vui lòng không chia sẻ thông tin thu nhập cho người khác để đảm bảo tính an toàn dữ liệu.
             </Text>
           </View>
         </ScrollView>
@@ -372,6 +579,8 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 40,
   },
+
+  /* Hero Card */
   heroCard: {
     backgroundColor: '#121622',
     borderRadius: 20,
@@ -392,7 +601,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   heroPeriod: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '800',
     color: '#ffffff',
   },
@@ -417,6 +626,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#10B981',
   },
+
+  /* Thực lĩnh nổi bật */
+  netSalaryBox: {
+    backgroundColor: 'rgba(16, 185, 129, 0.08)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(16, 185, 129, 0.2)',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  netSalaryLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255, 255, 255, 0.65)',
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  netSalaryAmount: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#10B981',
+    letterSpacing: 0.5,
+  },
+
   heroDivider: {
     height: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
@@ -437,6 +673,7 @@ const styles = StyleSheet.create({
   },
   userTextContainer: {
     flex: 1,
+    minWidth: 0,
   },
   userNameText: {
     fontSize: 14,
@@ -447,7 +684,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: 'rgba(255, 255, 255, 0.5)',
     marginTop: 1,
-    fontFamily: 'monospace',
   },
   publishDateRow: {
     flexDirection: 'row',
@@ -461,62 +697,271 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: 'rgba(255, 255, 255, 0.4)',
   },
-  emptyCard: {
-    backgroundColor: '#12141C',
+
+  /* Chi tiết các khoản lương */
+  detailsCard: {
+    backgroundColor: '#121622',
     borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-    padding: 28,
-    alignItems: 'center',
-    textAlign: 'center',
+    padding: 16,
     marginBottom: 16,
   },
-  emptyCardTitle: {
+  detailsCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  detailsHeaderIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailsCardTitle: {
     fontSize: 15,
     fontWeight: '700',
     color: '#ffffff',
-    marginTop: 12,
-    marginBottom: 6,
   },
-  emptyCardDesc: {
+
+  /* Tóm tắt ngày công */
+  workDaysBox: {
+    flexDirection: 'row',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+    alignItems: 'center',
+  },
+  workDaysCol: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  workDaysDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  workDaysLabel: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.5)',
+    marginBottom: 2,
+  },
+  workDaysVal: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+
+  /* Empty state khi chưa có items */
+  emptyItemsBox: {
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyItemsText: {
     fontSize: 12,
     color: 'rgba(255, 255, 255, 0.5)',
     textAlign: 'center',
-    lineHeight: 18,
   },
-  pdfCard: {
-    backgroundColor: '#12141C',
+
+  /* Danh sách khoản mục */
+  itemsListContainer: {
+    gap: 14,
+  },
+  groupSection: {
+    gap: 8,
+  },
+  groupSectionTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.45)',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
+    gap: 10,
+  },
+  itemLeft: {
+    flex: 1,
+    minWidth: 0,
+  },
+  itemName: {
+    fontSize: 13.5,
+    color: '#ffffff',
+    fontWeight: '500',
+  },
+  itemNote: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.4)',
+    marginTop: 2,
+  },
+  itemAmount: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    flexShrink: 0,
+    textAlign: 'right',
+  },
+  incomeAmount: {
+    color: '#10B981',
+  },
+  deductionAmount: {
+    color: '#EF4444',
+  },
+
+  /* Tổng kết cuối thẻ chi tiết */
+  summaryBreakdown: {
+    marginTop: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 6,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  summaryRowLabel: {
+    fontSize: 12.5,
+    color: 'rgba(255, 255, 255, 0.65)',
+  },
+  summaryRowIncomeVal: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#10B981',
+  },
+  summaryRowOtherVal: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#ffffff',
+  },
+  summaryRowDeductionVal: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  netSummaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  netSummaryLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#ffffff',
+  },
+  netSummaryAmount: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#10B981',
+  },
+
+  /* Thẻ File bản gốc (thu gọn) */
+  fileCard: {
+    backgroundColor: '#121622',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.25)',
-    padding: 24,
-    alignItems: 'center',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 16,
     marginBottom: 16,
   },
-  pdfIconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
+  fileCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  fileCardHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  fileIconMini: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fileIconMiniPdf: {
     backgroundColor: 'rgba(244, 63, 94, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(244, 63, 94, 0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
   },
-  pdfTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+  fileIconMiniImg: {
+    backgroundColor: 'rgba(10, 126, 164, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(10, 126, 164, 0.25)',
+  },
+  fileHeaderTitles: {
+    flex: 1,
+    minWidth: 0,
+  },
+  fileCardTitle: {
+    fontSize: 14,
+    fontWeight: '700',
     color: '#ffffff',
-    marginBottom: 6,
   },
-  pdfDesc: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.5)',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 20,
-    paddingHorizontal: 12,
+  fileCardSub: {
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.45)',
+    marginTop: 1,
+  },
+  fileFormatTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    flexShrink: 0,
+  },
+  fileFormatTagPdf: {
+    backgroundColor: 'rgba(244, 63, 94, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 63, 94, 0.3)',
+  },
+  fileFormatTagImg: {
+    backgroundColor: 'rgba(10, 126, 164, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(10, 126, 164, 0.3)',
+  },
+  fileFormatTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  fileFormatTagTextPdf: {
+    color: '#F43F5E',
+  },
+  fileFormatTagTextImg: {
+    color: '#38BDF8',
+  },
+
+  pdfActionBox: {
+    marginTop: 14,
+    alignItems: 'center',
   },
   openPdfBtn: {
     width: '100%',
@@ -524,83 +969,84 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#E11D48',
-    paddingVertical: 13,
-    borderRadius: 14,
-    shadowColor: '#E11D48',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 3,
+    paddingVertical: 12,
+    borderRadius: 12,
   },
   openPdfBtnText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#ffffff',
   },
-  pdfHint: {
-    fontSize: 10.5,
+  fileHintText: {
+    fontSize: 11,
     color: 'rgba(255, 255, 255, 0.35)',
-    marginTop: 10,
+    marginTop: 8,
     textAlign: 'center',
   },
-  imageCard: {
-    backgroundColor: '#12141C',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    overflow: 'hidden',
-    marginBottom: 16,
+
+  imageActionBox: {
+    marginTop: 12,
   },
-  imageCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-  },
-  imageHeaderLeft: {
+  imageBtnGroup: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  imageCardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  openOriginBtn: {
+  toggleImageBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    justifyContent: 'center',
     backgroundColor: 'rgba(56, 189, 248, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.2)',
+    borderColor: 'rgba(56, 189, 248, 0.25)',
+    paddingVertical: 10,
+    borderRadius: 12,
   },
-  openOriginBtnText: {
-    fontSize: 11,
+  toggleImageBtnText: {
+    fontSize: 13,
     fontWeight: '600',
     color: '#38BDF8',
+  },
+  openExternalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  openExternalBtnText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.8)',
+  },
+
+  imageViewerContainer: {
+    marginTop: 12,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   zoomHintBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
+    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
   },
   zoomHintText: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: 'rgba(255, 255, 255, 0.5)',
   },
   imageWrapper: {
-    height: 480,
+    height: 420,
     backgroundColor: '#07080B',
     position: 'relative',
   },
@@ -617,12 +1063,14 @@ const styles = StyleSheet.create({
   zoomScrollContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 480,
+    minHeight: 420,
   },
   salaryImage: {
-    width: SCREEN_WIDTH - 36,
-    height: 460,
+    width: SCREEN_WIDTH - 64,
+    height: 400,
   },
+
+  /* Thông tin bảo mật */
   securityCard: {
     backgroundColor: 'rgba(16, 185, 129, 0.05)',
     borderRadius: 16,
