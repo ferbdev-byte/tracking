@@ -31,7 +31,8 @@ import {
   PayrollStatus,
   formatVND,
   PayrollApiError,
-  NegativeSalarySlipDetail
+  NegativeSalarySlipDetail,
+  calculateEffectiveWorkDays
 } from '@/lib/payrollApi';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
@@ -534,7 +535,9 @@ export default function PayrollPeriodDetailPage() {
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-[11px] font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
                     <th className="p-4">Nhân viên</th>
-                    <th className="p-4 text-center">Công chuẩn / Thực</th>
+                    <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
+                      Công chuẩn / Thực (min)
+                    </th>
                     <th className="p-4 text-center">Tăng ca (h)</th>
                     <th className="p-4 text-right">Tổng thu nhập</th>
                     <th className="p-4 text-right">Tổng khấu trừ</th>
@@ -545,6 +548,12 @@ export default function PayrollPeriodDetailPage() {
                 <tbody className="divide-y divide-[var(--fp-border)] text-sm">
                   {filteredSlips.map((slip) => {
                     const isNegative = slip.netSalary < 0;
+                    const workMetrics = calculateEffectiveWorkDays(
+                      slip.actualWorkDays,
+                      slip.standardWorkDays,
+                      period.year,
+                      period.month
+                    );
                     return (
                       <tr key={slip.id} className="hover:bg-[var(--fp-bg-base)]/40 transition-colors">
                         <td className="p-4">
@@ -561,8 +570,31 @@ export default function PayrollPeriodDetailPage() {
                           </div>
                         </td>
 
-                        <td className="p-4 text-center text-xs text-slate-300">
-                          {slip.standardWorkDays ?? '-'} / <span className="font-semibold text-white">{slip.actualWorkDays ?? '-'}</span>
+                        <td className="p-4 text-center text-xs">
+                          <div className="flex flex-col items-center justify-center gap-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-300 font-mono" title={`Công chuẩn: ${workMetrics.standardWorkDays} công`}>
+                                {workMetrics.standardWorkDays}
+                              </span>
+                              <span className="text-slate-600">/</span>
+                              <span className="font-semibold text-white font-mono" title={`Công thực tế từ file: ${workMetrics.actualWorkDays ?? '-'}`}>
+                                {workMetrics.actualWorkDays ?? '-'}
+                              </span>
+                              {workMetrics.isOverStandard && (
+                                <span
+                                  className="inline-flex items-center text-sky-400 hover:text-sky-300 transition-colors cursor-help"
+                                  title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính lương: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
+                                >
+                                  <Info size={13} />
+                                </span>
+                              )}
+                            </div>
+                            {workMetrics.actualWorkDays != null && (
+                              <span className="text-[10px] text-[var(--fp-text-muted)] font-mono">
+                                Tính: <strong className="text-emerald-400 font-semibold">{workMetrics.effectiveWorkDays}</strong> công
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="p-4 text-center text-xs text-slate-300">

@@ -314,3 +314,68 @@ export async function deletePayrollSlip(slipId: string): Promise<{ id: string }>
   });
   return handleResponse<{ id: string }>(res, 'Không thể xóa phiếu lương');
 }
+
+/**
+ * Tính công chuẩn mặc định theo số ngày trong tháng trừ 2
+ * - Tháng 31 ngày: 29 công
+ * - Tháng 30 ngày: 28 công
+ * - Tháng 2 năm thường (28 ngày): 26 công
+ * - Tháng 2 năm nhuận (29 ngày): 27 công
+ */
+export function getDefaultStandardWorkDays(year: number, month: number): number {
+  if (!year || !month) return 26;
+  const daysInMonth = new Date(year, month, 0).getDate();
+  return Math.max(1, daysInMonth - 2);
+}
+
+export interface EffectiveWorkDaysResult {
+  standardWorkDays: number;
+  actualWorkDays: number | null;
+  effectiveWorkDays: number | null;
+  isOverStandard: boolean;
+  overDays: number;
+}
+
+/**
+ * Quy tắc tính ngày công:
+ * 1. Công chuẩn mặc định = số ngày trong tháng - 2 (nếu phiếu hoặc file không có cột Công chuẩn).
+ * 2. Khi hiển thị/tính lương: ngày công tính lương = min(actualWorkDays, standardWorkDays).
+ * 3. actualWorkDays lưu đúng nguyên vẹn trong DB, chỉ cắt lúc tính/hiển thị.
+ * 4. Cảnh báo "công thực tế > công chuẩn" chỉ mang tính thông tin (phần vượt chi trả qua tăng ca).
+ */
+export function calculateEffectiveWorkDays(
+  actualWorkDays: number | null | undefined,
+  standardWorkDays: number | null | undefined,
+  year?: number,
+  month?: number
+): EffectiveWorkDaysResult {
+  const std = (standardWorkDays != null && !isNaN(Number(standardWorkDays)))
+    ? Number(standardWorkDays)
+    : (year && month ? getDefaultStandardWorkDays(year, month) : 26);
+
+  const act = (actualWorkDays != null && !isNaN(Number(actualWorkDays)))
+    ? Number(actualWorkDays)
+    : null;
+
+  if (act == null) {
+    return {
+      standardWorkDays: std,
+      actualWorkDays: null,
+      effectiveWorkDays: null,
+      isOverStandard: false,
+      overDays: 0
+    };
+  }
+
+  const effective = Math.min(act, std);
+  const isOver = act > std;
+  const overDays = isOver ? Number((act - std).toFixed(2)) : 0;
+
+  return {
+    standardWorkDays: std,
+    actualWorkDays: act,
+    effectiveWorkDays: effective,
+    isOverStandard: isOver,
+    overDays
+  };
+}
