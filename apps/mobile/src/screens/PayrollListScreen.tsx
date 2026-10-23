@@ -92,12 +92,12 @@ export default function PayrollListScreen({ navigation }: any) {
             <View style={styles.iconCircle}>
               <FileSpreadsheet size={20} color="#0A7EA4" />
             </View>
-            <View>
-              <Text style={styles.periodName}>
+            <View style={styles.headerTextContainer}>
+              <Text style={styles.periodName} numberOfLines={1}>
                 Bảng công tháng {item.month}/{item.year}
               </Text>
-              <Text style={styles.periodSub}>
-                {item.periodName}
+              <Text style={styles.periodSub} numberOfLines={1}>
+                {(item.periodName || '').replace(/bảng lương/gi, 'Bảng công')}
               </Text>
             </View>
           </View>
@@ -152,7 +152,7 @@ export default function PayrollListScreen({ navigation }: any) {
           <View style={styles.metricItem}>
             <Text style={styles.metricLabel}>Nghỉ</Text>
             <Text style={[styles.metricValue, { color: '#F59E0B' }]}>
-              {item.leaveDays ?? 0}n ({item.leaveHours ?? 0}h)
+              {item.leaveDays ?? 0} ngày ({item.leaveHours ?? 0}h)
             </Text>
           </View>
 
@@ -305,17 +305,22 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   cardHeaderLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    marginRight: 8,
+  },
+  headerTextContainer: {
+    flex: 1,
   },
   iconCircle: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: 'rgba(10, 126, 164, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.25)',
+    borderColor: 'rgba(10, 126, 164, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -330,6 +335,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   newBadge: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EF4444',
@@ -344,6 +350,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   statusBadge: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(16, 185, 129, 0.12)',

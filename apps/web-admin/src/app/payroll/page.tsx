@@ -26,7 +26,8 @@ import {
   PayrollPeriodSummary,
   PayrollStatus,
   formatVND,
-  PayrollApiError
+  PayrollApiError,
+  formatPeriodName
 } from '@/lib/payrollApi';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
@@ -160,7 +161,7 @@ export default function PayrollPage() {
         year: createYear,
         note: createNote.trim() || undefined
       });
-      showToast(`Đã tạo kỳ công "${created.name}" thành công`, 'success');
+      showToast(`Đã tạo kỳ công "${formatPeriodName(created.name)}" thành công`, 'success');
       setIsCreateModalOpen(false);
       setCreateNote('');
       fetchPeriods();
@@ -409,7 +410,7 @@ export default function PayrollPage() {
                         <td className="p-4">
                           <div className="font-semibold text-white group-hover:text-[var(--fp-accent)] transition-colors flex items-center gap-2">
                             <FileText size={16} className="text-[var(--fp-accent)]" />
-                            {period.name}
+                            {formatPeriodName(period.name)}
                           </div>
                           {period.note && (
                             <div className="text-xs text-[var(--fp-text-muted)] mt-0.5 line-clamp-1">

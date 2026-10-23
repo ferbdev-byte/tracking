@@ -130,11 +130,13 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           {/* Hero Card: Effective Work Days & Period Info */}
           <View style={styles.heroCard}>
             <View style={styles.heroHeader}>
-              <View>
-                <Text style={styles.heroPeriod}>
+              <View style={styles.heroTitleContainer}>
+                <Text style={styles.heroPeriod} numberOfLines={1}>
                   Bảng công tháng {slip.month}/{slip.year}
                 </Text>
-                <Text style={styles.heroSub}>{slip.periodName}</Text>
+                <Text style={styles.heroSub} numberOfLines={1}>
+                  {(slip.periodName || '').replace(/bảng lương/gi, 'Bảng công')}
+                </Text>
               </View>
               <View style={styles.statusBadge}>
                 <CheckCircle2 size={13} color="#10B981" style={{ marginRight: 4 }} />
@@ -336,7 +338,12 @@ const styles = StyleSheet.create({
   heroHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    gap: 8,
+  },
+  heroTitleContainer: {
+    flex: 1,
+    marginRight: 8,
   },
   heroPeriod: {
     fontSize: 18,
@@ -349,6 +356,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statusBadge: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(16, 185, 129, 0.15)',

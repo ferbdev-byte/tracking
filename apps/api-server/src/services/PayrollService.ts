@@ -1023,7 +1023,7 @@ export class PayrollService {
             organizationId,
             month,
             year,
-            name: `Bảng lương Tháng ${month}/${year}`,
+            name: `Bảng công Tháng ${month}/${year}`,
             status: 'DRAFT',
             createdById: authUserId
           }
@@ -1032,7 +1032,7 @@ export class PayrollService {
       } else {
         if (period.status !== 'DRAFT') {
           throw new Error(
-            `Kỳ lương Tháng ${month}/${year} hiện đang ở trạng thái '${period.status}', chỉ có thể nhập chấm công khi kỳ lương ở trạng thái Bản nháp (DRAFT)`
+            `Kỳ công Tháng ${month}/${year} hiện đang ở trạng thái '${period.status}', chỉ có thể nhập chấm công khi kỳ công ở trạng thái Bản nháp (DRAFT)`
           );
         }
       }

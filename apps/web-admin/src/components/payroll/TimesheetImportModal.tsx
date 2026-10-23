@@ -22,7 +22,8 @@ import {
   getPayrollPeriods,
   PayrollPeriodSummary,
   getDefaultStandardWorkDays,
-  PayrollApiError
+  PayrollApiError,
+  formatPeriodName
 } from '@/lib/payrollApi';
 import { authFetch } from '@/lib/auth';
 import ConfirmModal from '@/components/ConfirmModal';
@@ -492,14 +493,14 @@ export default function TimesheetImportModal({
                   <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2.5">
                     <AlertTriangle size={16} className="shrink-0 text-amber-400" />
                     <div>
-                      Kỳ công <strong className="text-white">{targetPeriod.name}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-white">cập nhật các trường Công chuẩn, Công thực tế, Nghỉ, Tăng ca</strong> cho nhân viên khớp.
+                      Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod.name)}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-white">cập nhật các trường Công chuẩn, Công thực tế, Nghỉ, Tăng ca</strong> cho nhân viên khớp.
                     </div>
                   </div>
                 ) : (
                   <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2.5">
                     <AlertCircle size={16} className="shrink-0 text-red-400" />
                     <div>
-                      Kỳ công <strong className="text-white">{targetPeriod.name}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
+                      Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod.name)}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
                     </div>
                   </div>
                 )}
@@ -769,7 +770,7 @@ export default function TimesheetImportModal({
         message={
           <div className="space-y-2 text-xs text-slate-300">
             <p>
-              Kỳ công <strong className="text-white">{targetPeriod?.name}</strong> đã có sẵn <strong className="text-amber-400">{targetPeriod?.slipCount} bảng công</strong>.
+              Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod?.name)}</strong> đã có sẵn <strong className="text-amber-400">{targetPeriod?.slipCount} bảng công</strong>.
             </p>
             <p className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20 text-amber-300">
               ⚠️ Hành động này sẽ cập nhật lại <strong className="text-white">các trường: Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca</strong> cho <strong className="text-white">{summaryStats.matched} nhân viên</strong> có trong file.

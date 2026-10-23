@@ -434,3 +434,11 @@ export async function importTimesheetApi(
   });
   return handleResponse<ImportTimesheetResult>(res, 'Không thể nhập bảng chấm công');
 }
+
+/**
+ * Chuẩn hóa tên kỳ ở tầng hiển thị: thay "Bảng lương" -> "Bảng công"
+ */
+export function formatPeriodName(name?: string | null): string {
+  if (!name) return '';
+  return name.replace(/bảng lương/gi, 'Bảng công');
+}

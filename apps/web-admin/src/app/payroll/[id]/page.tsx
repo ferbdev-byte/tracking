@@ -34,7 +34,8 @@ import {
   formatVND,
   PayrollApiError,
   NegativeSalarySlipDetail,
-  calculateEffectiveWorkDays
+  calculateEffectiveWorkDays,
+  formatPeriodName
 } from '@/lib/payrollApi';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
@@ -331,7 +332,7 @@ export default function PayrollPeriodDetailPage() {
               <span className="p-2 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
                 <FileText size={24} />
               </span>
-              {period.name}
+              {formatPeriodName(period.name)}
             </h1>
             <p className="text-[var(--fp-text-muted)] mt-1 text-sm flex items-center gap-3 flex-wrap">
               <span>Tháng {period.month}/{period.year}</span>
@@ -664,7 +665,7 @@ export default function PayrollPeriodDetailPage() {
             <div className="space-y-3 text-sm">
               <p>
                 Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} nhân viên</strong> trong
-                kỳ <strong className="text-[var(--fp-accent)]">{period.name}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
+                kỳ <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
               </p>
 
               {/* Tóm tắt thông tin phát hành: số nhân viên */}
@@ -692,7 +693,7 @@ export default function PayrollPeriodDetailPage() {
           title="Xác nhận xóa kỳ công"
           message={
             <div className="space-y-2 text-sm text-red-300">
-              <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{period.name}</strong>?</p>
+              <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{formatPeriodName(period.name)}</strong>?</p>
               <p className="text-xs">
                 Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
               </p>
