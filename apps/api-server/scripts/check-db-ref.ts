@@ -26,13 +26,33 @@ export function extractDatabaseUrlRef(urlStr: string): string | null {
 export function extractDirectUrlRef(urlStr: string): string | null {
   try {
     const parsed = new URL(urlStr);
-    // Host dạng db.<ref>.supabase.co
+
+    // Cổng 6543 tuyệt đối không được dùng cho DIRECT_URL
+    if (parsed.port === '6543') {
+      return null;
+    }
+
+    // Dạng (a): Host direct db.<ref>.supabase.co
     if (parsed.hostname.startsWith('db.') && parsed.hostname.endsWith('.supabase.co')) {
       const parts = parsed.hostname.split('.');
       if (parts.length >= 3 && parts[0] === 'db' && parts[1] && parts[1].trim().length > 0) {
         return parts[1].trim();
       }
     }
+
+    // Dạng (b): Session pooler: host *.pooler.supabase.com, cổng 5432, username postgres.<ref>
+    if (parsed.hostname.endsWith('.pooler.supabase.com') || parsed.hostname === 'pooler.supabase.com') {
+      if (parsed.port !== '5432' && parsed.port !== '') {
+        return null;
+      }
+      if (parsed.username && parsed.username.includes('.')) {
+        const parts = parsed.username.split('.');
+        if (parts[0] === 'postgres' && parts[1] && parts[1].trim().length > 0) {
+          return parts[1].trim();
+        }
+      }
+    }
+
     return null;
   } catch {
     return null;
@@ -74,7 +94,7 @@ function checkDatabaseRefs() {
     if (!dbUrl) console.warn('   - Thiếu DATABASE_URL');
     if (!directUrl) console.warn('   - Thiếu DIRECT_URL');
     if (dbUrl && !dbRef) console.warn('   - Không bóc tách được ref từ DATABASE_URL (yêu cầu username dạng postgres.<ref>)');
-    if (directUrl && !directRef) console.warn('   - Không bóc tách được ref từ DIRECT_URL (yêu cầu host dạng db.<ref>.supabase.co)');
+    if (directUrl && !directRef) console.warn('   - Không bóc tách được ref từ DIRECT_URL (yêu cầu host dạng db.<ref>.supabase.co hoặc session pooler *.pooler.supabase.com:5432; cấm dùng cổng 6543)');
     console.warn('   Vui lòng kiểm tra lại cấu hình chuỗi kết nối trong môi trường.\n');
     process.exit(1);
   }

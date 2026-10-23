@@ -25,13 +25,33 @@ export function extractDatabaseUrlRef(urlStr: string): string | null {
 export function extractDirectUrlRef(urlStr: string): string | null {
   try {
     const parsed = new URL(urlStr);
-    // Yêu cầu bắt buộc: host dạng db.<ref>.supabase.co
+
+    // Cổng 6543 tuyệt đối không được dùng cho DIRECT_URL
+    if (parsed.port === '6543') {
+      return null;
+    }
+
+    // Dạng (a): Host direct db.<ref>.supabase.co
     if (parsed.hostname.startsWith('db.') && parsed.hostname.endsWith('.supabase.co')) {
       const parts = parsed.hostname.split('.');
       if (parts.length >= 3 && parts[0] === 'db' && parts[1] && parts[1].trim().length > 0) {
         return parts[1].trim();
       }
     }
+
+    // Dạng (b): Session pooler: host *.pooler.supabase.com, cổng 5432, username postgres.<ref>
+    if (parsed.hostname.endsWith('.pooler.supabase.com') || parsed.hostname === 'pooler.supabase.com') {
+      if (parsed.port !== '5432' && parsed.port !== '') {
+        return null;
+      }
+      if (parsed.username && parsed.username.includes('.')) {
+        const parts = parsed.username.split('.');
+        if (parts[0] === 'postgres' && parts[1] && parts[1].trim().length > 0) {
+          return parts[1].trim();
+        }
+      }
+    }
+
     return null;
   } catch {
     return null;
@@ -62,7 +82,7 @@ export function verifyDatabaseSafety() {
   }
 
   if (!directUrl) {
-    console.error('❌ [TỪ CHỐI] Thiếu biến môi trường DIRECT_URL (bắt buộc kết nối trực tiếp db.<ref>.supabase.co).\n');
+    console.error('❌ [TỪ CHỐI] Thiếu biến môi trường DIRECT_URL (bắt buộc kết nối trực tiếp db.<ref>.supabase.co hoặc session pooler *.pooler.supabase.com:5432).\n');
     process.exit(1);
   }
 
@@ -79,7 +99,7 @@ export function verifyDatabaseSafety() {
     process.exit(1);
   }
   if (!directRef) {
-    console.error('🚨 [TỪ CHỐI] Không bóc tách được Project Ref từ DIRECT_URL (yêu cầu host dạng db.<ref>.supabase.co).\n');
+    console.error('🚨 [TỪ CHỐI] Không bóc tách được Project Ref từ DIRECT_URL (yêu cầu host dạng db.<ref>.supabase.co hoặc session pooler *.pooler.supabase.com:5432; cấm dùng cổng 6543).\n');
     process.exit(1);
   }
 
