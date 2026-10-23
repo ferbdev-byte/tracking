@@ -14,7 +14,8 @@ import {
   revokeAdminPeriod,
   reopenAdminPeriod,
   getMyPayrollSlips,
-  getMyPayrollSlipDetail
+  getMyPayrollSlipDetail,
+  importTimesheet
 } from '../controllers/payroll';
 
 /**
@@ -72,6 +73,7 @@ adminPayrollRouter.post('/periods/:id/reopen', reopenAdminPeriod);
 
 adminPayrollRouter.get('/slips/:slipId', getAdminSlipDetail);
 adminPayrollRouter.delete('/slips/:slipId', deleteAdminSlip);
+adminPayrollRouter.post('/import-timesheet', importTimesheet);
 
 // ==========================================
 // MAIN ROUTER (CHO CẢ MOBILE VÀ ALIAS ADMIN)

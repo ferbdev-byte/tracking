@@ -30,6 +30,7 @@ import {
 } from '@/lib/payrollApi';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
+import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 
 const emptySubscribe = () => () => {};
 
@@ -82,6 +83,9 @@ export default function PayrollPage() {
   const [createNote, setCreateNote] = useState<string>('');
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+
+  // Modal Nhập bảng chấm công
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Cập nhật tên kỳ lương tự động khi đổi tháng/năm trong modal
   const handleMonthYearChange = (m: number, y: number) => {
@@ -213,7 +217,16 @@ export default function PayrollPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsImportModalOpen(true)}
+              className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95 bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/30"
+            >
+              <FileSpreadsheet size={18} />
+              Nhập bảng chấm công
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -557,6 +570,16 @@ export default function PayrollPage() {
             </div>
           </div>
         )}
+
+        {/* Modal Nhập bảng chấm công từ Excel */}
+        <TimesheetImportModal
+          open={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSuccess={(periodId) => {
+            fetchPeriods();
+            router.push(`/payroll/${periodId}`);
+          }}
+        />
       </div>
     </main>
   );

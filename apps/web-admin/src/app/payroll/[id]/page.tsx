@@ -18,7 +18,8 @@ import {
   User,
   History,
   Info,
-  X
+  X,
+  FileSpreadsheet
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
 import {
@@ -31,11 +32,13 @@ import {
   PayrollStatus,
   formatVND,
   PayrollApiError,
-  NegativeSalarySlipDetail
+  NegativeSalarySlipDetail,
+  calculateEffectiveWorkDays
 } from '@/lib/payrollApi';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
+import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 
 const emptySubscribe = () => () => {};
 
@@ -94,6 +97,7 @@ export default function PayrollPeriodDetailPage() {
 
   // Search slip filter
   const [slipSearch, setSlipSearch] = useState('');
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const fetchDetail = async () => {
     if (!isSuperAdmin || !periodId) {
@@ -507,14 +511,16 @@ export default function PayrollPeriodDetailPage() {
                 onChange={(e) => setSlipSearch(e.target.value)}
                 className="px-3 py-1.5 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-xs w-full sm:w-64 focus:outline-none focus:border-[var(--fp-accent)]"
               />
-              <button
-                type="button"
-                disabled
-                title="Tính năng soạn chi tiết phiếu lương sẽ ra mắt ở Giai đoạn 2"
-                className="px-3 py-1.5 bg-slate-800 text-slate-500 rounded-lg text-xs font-medium border border-slate-700 cursor-not-allowed whitespace-nowrap"
-              >
-                + Soạn phiếu (GĐ 2)
-              </button>
+              {period.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 transition-colors border border-emerald-500/30 whitespace-nowrap shadow-sm active:scale-95"
+                >
+                  <FileSpreadsheet size={14} />
+                  Nhập bảng chấm công
+                </button>
+              )}
             </div>
           </div>
 
@@ -534,7 +540,9 @@ export default function PayrollPeriodDetailPage() {
                 <thead>
                   <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-[11px] font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
                     <th className="p-4">Nhân viên</th>
-                    <th className="p-4 text-center">Công chuẩn / Thực</th>
+                    <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
+                      Công chuẩn / Thực (min)
+                    </th>
                     <th className="p-4 text-center">Tăng ca (h)</th>
                     <th className="p-4 text-right">Tổng thu nhập</th>
                     <th className="p-4 text-right">Tổng khấu trừ</th>
@@ -545,6 +553,12 @@ export default function PayrollPeriodDetailPage() {
                 <tbody className="divide-y divide-[var(--fp-border)] text-sm">
                   {filteredSlips.map((slip) => {
                     const isNegative = slip.netSalary < 0;
+                    const workMetrics = calculateEffectiveWorkDays(
+                      slip.actualWorkDays,
+                      slip.standardWorkDays,
+                      period.year,
+                      period.month
+                    );
                     return (
                       <tr key={slip.id} className="hover:bg-[var(--fp-bg-base)]/40 transition-colors">
                         <td className="p-4">
@@ -561,8 +575,31 @@ export default function PayrollPeriodDetailPage() {
                           </div>
                         </td>
 
-                        <td className="p-4 text-center text-xs text-slate-300">
-                          {slip.standardWorkDays ?? '-'} / <span className="font-semibold text-white">{slip.actualWorkDays ?? '-'}</span>
+                        <td className="p-4 text-center text-xs">
+                          <div className="flex flex-col items-center justify-center gap-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-slate-300 font-mono" title={`Công chuẩn: ${workMetrics.standardWorkDays} công`}>
+                                {workMetrics.standardWorkDays}
+                              </span>
+                              <span className="text-slate-600">/</span>
+                              <span className="font-semibold text-white font-mono" title={`Công thực tế từ file: ${workMetrics.actualWorkDays ?? '-'}`}>
+                                {workMetrics.actualWorkDays ?? '-'}
+                              </span>
+                              {workMetrics.isOverStandard && (
+                                <span
+                                  className="inline-flex items-center text-sky-400 hover:text-sky-300 transition-colors cursor-help"
+                                  title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính lương: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
+                                >
+                                  <Info size={13} />
+                                </span>
+                              )}
+                            </div>
+                            {workMetrics.actualWorkDays != null && (
+                              <span className="text-[10px] text-[var(--fp-text-muted)] font-mono">
+                                Tính: <strong className="text-emerald-400 font-semibold">{workMetrics.effectiveWorkDays}</strong> công
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="p-4 text-center text-xs text-slate-300">
@@ -777,6 +814,15 @@ export default function PayrollPeriodDetailPage() {
             </div>
           </div>
         )}
+
+        {/* Modal Nhập bảng chấm công */}
+        <TimesheetImportModal
+          open={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          onSuccess={() => fetchDetail()}
+          initialMonth={period.month}
+          initialYear={period.year}
+        />
       </div>
     </main>
   );
