@@ -1,0 +1,427 @@
+import { Response } from 'express';
+import { AuthorizedRequest } from '../middleware/authorization';
+import { PayrollService } from '../services/PayrollService';
+import { logAuditEvent } from '../utils/auditLogger';
+
+const payrollService = new PayrollService();
+
+/**
+ * Gắn header cấm tuyệt đối bộ nhớ đệm (Cache-Control: no-store)
+ * Đảm bảo dữ liệu lương nhạy cảm không bị lưu trên browser, proxy hoặc shared cache
+ */
+export const setPayrollNoCacheHeaders = (res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+};
+
+// ==========================================
+// CÁC HANDLER CHO ADMIN (SUPER_ADMIN ONLY)
+// ==========================================
+
+/**
+ * GET /api/v1/admin/payroll/periods
+ * Lấy danh sách kỳ lương trong tổ chức
+ */
+export const getAdminPeriods = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const year = req.query.year ? parseInt(req.query.year as string, 10) : undefined;
+    const status = req.query.status as any;
+
+    const periods = await payrollService.getPeriods(authUser.organizationId, { year, status });
+    return res.json({ data: periods });
+  } catch (error: any) {
+    console.error('[payroll] Error getAdminPeriods:', error);
+    return res.status(500).json({ error: error.message || 'Lỗi máy chủ khi lấy danh sách kỳ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods
+ * Tạo mới 1 kỳ lương (DRAFT)
+ */
+export const createAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { month, year, name, note } = req.body;
+
+    const period = await payrollService.createPeriod(authUser.organizationId, authUser.id, {
+      month: parseInt(month, 10),
+      year: parseInt(year, 10),
+      name,
+      note
+    });
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_CREATE',
+      resourceType: 'PayrollPeriod',
+      resourceId: period.id,
+      metadata: {
+        periodId: period.id,
+        month: period.month,
+        year: period.year,
+        name: period.name
+      }
+    });
+
+    return res.status(201).json({ data: period, message: 'Tạo kỳ lương thành công' });
+  } catch (error: any) {
+    console.error('[payroll] Error createAdminPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể tạo kỳ lương' });
+  }
+};
+
+/**
+ * GET /api/v1/admin/payroll/periods/:id
+ * Xem chi tiết kỳ lương & danh sách phiếu lương trong kỳ
+ */
+export const getAdminPeriodDetail = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const period = await payrollService.getPeriodById(authUser.organizationId, id);
+    if (!period) {
+      return res.status(404).json({ error: 'Không tìm thấy kỳ lương' });
+    }
+
+    return res.json({ data: period });
+  } catch (error: any) {
+    console.error('[payroll] Error getAdminPeriodDetail:', error);
+    return res.status(500).json({ error: error.message || 'Lỗi máy chủ khi lấy chi tiết kỳ lương' });
+  }
+};
+
+/**
+ * PUT /api/v1/admin/payroll/periods/:id
+ * Sửa thông tin kỳ lương (chỉ khi DRAFT)
+ */
+export const updateAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { name, note } = req.body;
+
+    const period = await payrollService.updatePeriod(authUser.organizationId, id, { name, note });
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_UPDATE',
+      resourceType: 'PayrollPeriod',
+      resourceId: period.id,
+      metadata: { periodId: period.id, name: period.name }
+    });
+
+    return res.json({ data: period, message: 'Cập nhật kỳ lương thành công' });
+  } catch (error: any) {
+    console.error('[payroll] Error updateAdminPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể cập nhật kỳ lương' });
+  }
+};
+
+/**
+ * DELETE /api/v1/admin/payroll/periods/:id
+ * Xóa kỳ lương (chỉ khi DRAFT)
+ */
+export const deleteAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const result = await payrollService.deletePeriod(authUser.organizationId, id);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_DELETE',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: { deletedPeriodId: id }
+    });
+
+    return res.json({ message: 'Xóa kỳ lương thành công', data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error deleteAdminPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể xóa kỳ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/slips
+ * Thêm hoặc cập nhật phiếu lương cho một nhân viên trong kỳ (DRAFT)
+ */
+export const upsertAdminSlip = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id: periodId } = req.params;
+    const { userId, standardWorkDays, actualWorkDays, overtimeHours, remainingAdvance, note, items } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'Mã người dùng (userId) không được để trống' });
+    }
+
+    const slip = await payrollService.upsertSlip(authUser.organizationId, periodId, {
+      userId,
+      standardWorkDays,
+      actualWorkDays,
+      overtimeHours,
+      remainingAdvance,
+      note,
+      items: items || []
+    });
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SLIP_UPSERT',
+      resourceType: 'PayrollSlip',
+      resourceId: slip.id,
+      metadata: {
+        slipId: slip.id,
+        periodId,
+        targetUserId: userId,
+        itemCount: Array.isArray(items) ? items.length : 0
+      }
+    });
+
+    return res.json({ data: slip, message: 'Lưu phiếu lương nhân viên thành công' });
+  } catch (error: any) {
+    console.error('[payroll] Error upsertAdminSlip:', error);
+    return res.status(400).json({ error: error.message || 'Không thể lưu phiếu lương' });
+  }
+};
+
+/**
+ * GET /api/v1/admin/payroll/slips/:slipId
+ * Xem chi tiết phiếu lương (kèm ghi log PAYROLL_SLIP_VIEW)
+ */
+export const getAdminSlipDetail = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId } = req.params;
+
+    const slip = await payrollService.getSlipById(authUser.organizationId, slipId);
+    if (!slip) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu lương' });
+    }
+
+    // Ghi audit log khi Admin xem chi tiết phiếu lương
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SLIP_VIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: slip.id,
+      metadata: {
+        slipId: slip.id,
+        periodId: slip.periodId,
+        targetUserId: slip.userId
+      }
+    });
+
+    return res.json({ data: slip });
+  } catch (error: any) {
+    console.error('[payroll] Error getAdminSlipDetail:', error);
+    return res.status(500).json({ error: error.message || 'Lỗi máy chủ khi lấy chi tiết phiếu lương' });
+  }
+};
+
+/**
+ * DELETE /api/v1/admin/payroll/slips/:slipId
+ * Xóa 1 phiếu lương khỏi kỳ (chỉ khi DRAFT)
+ */
+export const deleteAdminSlip = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId } = req.params;
+
+    const result = await payrollService.deleteSlip(authUser.organizationId, slipId);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SLIP_DELETE',
+      resourceType: 'PayrollSlip',
+      resourceId: slipId,
+      metadata: { deletedSlipId: slipId }
+    });
+
+    return res.json({ message: 'Xóa phiếu lương thành công', data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error deleteAdminSlip:', error);
+    return res.status(400).json({ error: error.message || 'Không thể xóa phiếu lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/publish
+ * Phát hành kỳ lương (DRAFT -> PUBLISHED)
+ * Chặn nếu rỗng hoặc có phiếu có netSalary < 0
+ */
+export const publishAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const result = await payrollService.publishPeriod(authUser.organizationId, id, authUser.id);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_PUBLISH',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: {
+        periodId: id,
+        publishedSlipCount: result.publishedSlipCount
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: `Đã phát hành kỳ lương thành công (${result.publishedSlipCount} phiếu lương)`
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error publishAdminPeriod:', error);
+    if (error.code === 'NEGATIVE_SALARY_DETECTED') {
+      return res.status(400).json({
+        error: error.message,
+        code: error.code,
+        details: error.details
+      });
+    }
+    return res.status(400).json({ error: error.message || 'Không thể phát hành kỳ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/revoke
+ * Thu hồi kỳ lương (PUBLISHED -> REVOKED)
+ * Bắt buộc truyền `reason`
+ */
+export const revokeAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    if (!reason || typeof reason !== 'string' || reason.trim().length < 3) {
+      return res.status(400).json({ error: 'Lý do thu hồi là bắt buộc (tối thiểu 3 ký tự)' });
+    }
+
+    const result = await payrollService.revokePeriod(authUser.organizationId, id, authUser.id, reason);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_REVOKE',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: {
+        periodId: id,
+        reason: result.reason
+      }
+    });
+
+    return res.json({ data: result, message: 'Thu hồi kỳ lương thành công' });
+  } catch (error: any) {
+    console.error('[payroll] Error revokeAdminPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể thu hồi kỳ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/reopen
+ * Mở lại kỳ lương thành bản nháp (REVOKED -> DRAFT)
+ */
+export const reopenAdminPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    const result = await payrollService.reopenPeriod(authUser.organizationId, id, authUser.id, reason);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_REOPEN',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: { periodId: id }
+    });
+
+    return res.json({ data: result, message: 'Đã mở lại kỳ lương thành bản nháp để chỉnh sửa' });
+  } catch (error: any) {
+    console.error('[payroll] Error reopenAdminPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể mở lại kỳ lương' });
+  }
+};
+
+// ==========================================
+// CÁC HANDLER CHO NHÂN VIÊN (MOBILE APP)
+// ==========================================
+
+/**
+ * GET /api/v1/payroll/my-slips
+ * Nhân viên xem danh sách phiếu lương của CHÍNH MÌNH (chỉ khi PUBLISHED)
+ */
+export const getMyPayrollSlips = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const slips = await payrollService.getMySlips(authUser.organizationId, authUser.id);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_MY_SLIPS_VIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: null,
+      metadata: { slipCount: slips.length }
+    });
+
+    return res.json({ data: slips });
+  } catch (error: any) {
+    console.error('[payroll] Error getMyPayrollSlips:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi lấy danh sách phiếu lương' });
+  }
+};
+
+/**
+ * GET /api/v1/payroll/my-slips/:id
+ * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH (chỉ khi PUBLISHED)
+ * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về đúng 404 Not Found
+ */
+export const getMyPayrollSlipDetail = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const slip = await payrollService.getMySlipDetail(authUser.organizationId, authUser.id, id);
+
+    if (!slip) {
+      // 404 Not Found để không để lộ sự tồn tại của phiếu người khác hoặc phiếu nháp
+      return res.status(404).json({ error: 'Không tìm thấy phiếu lương' });
+    }
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_MY_SLIP_DETAIL_VIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: slip.id,
+      metadata: { slipId: slip.id, periodId: slip.periodId }
+    });
+
+    return res.json({ data: slip });
+  } catch (error: any) {
+    console.error('[payroll] Error getMyPayrollSlipDetail:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi lấy chi tiết phiếu lương' });
+  }
+};

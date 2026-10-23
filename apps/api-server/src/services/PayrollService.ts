@@ -1,0 +1,865 @@
+import { PrismaClient, PayrollStatus, PayrollItemGroup } from '@prisma/client';
+import { prisma } from '../db';
+
+export interface CreatePeriodDTO {
+  month: number;
+  year: number;
+  name: string;
+  note?: string;
+}
+
+export interface UpdatePeriodDTO {
+  name?: string;
+  note?: string;
+}
+
+export interface PayrollItemInput {
+  group: 'INCOME' | 'OTHER' | 'DEDUCTION';
+  name: string;
+  amount: number | bigint;
+  order?: number;
+  note?: string;
+}
+
+export interface UpsertSlipDTO {
+  userId: string;
+  standardWorkDays?: number | null;
+  actualWorkDays?: number | null;
+  overtimeHours?: number | null;
+  remainingAdvance?: number | bigint | null;
+  note?: string | null;
+  items: PayrollItemInput[];
+}
+
+export class PayrollService {
+  private db: PrismaClient;
+
+  constructor(dbClient?: PrismaClient) {
+    this.db = dbClient || prisma;
+  }
+
+  /**
+   * Chuyển đổi dữ liệu phiếu lương chứa BigInt sang Number an toàn để trả JSON API
+   */
+  public serializeSlip(slip: any): any {
+    if (!slip) return null;
+    return {
+      id: slip.id,
+      organizationId: slip.organizationId,
+      periodId: slip.periodId,
+      userId: slip.userId,
+      status: slip.status,
+      standardWorkDays: slip.standardWorkDays != null ? Number(slip.standardWorkDays) : null,
+      actualWorkDays: slip.actualWorkDays != null ? Number(slip.actualWorkDays) : null,
+      overtimeHours: slip.overtimeHours != null ? Number(slip.overtimeHours) : null,
+      remainingAdvance: slip.remainingAdvance != null ? Number(slip.remainingAdvance) : 0,
+      totalIncome: slip.totalIncome != null ? Number(slip.totalIncome) : 0,
+      totalOther: slip.totalOther != null ? Number(slip.totalOther) : 0,
+      totalDeduction: slip.totalDeduction != null ? Number(slip.totalDeduction) : 0,
+      netSalary: slip.netSalary != null ? Number(slip.netSalary) : 0,
+      note: slip.note || null,
+      publishedAt: slip.publishedAt || null,
+      publishedById: slip.publishedById || null,
+      revokedAt: slip.revokedAt || null,
+      revokedById: slip.revokedById || null,
+      createdAt: slip.createdAt,
+      updatedAt: slip.updatedAt,
+      user: slip.user
+        ? {
+            id: slip.user.id,
+            fullName: slip.user.fullName,
+            employeeCode: slip.user.employeeCode,
+            department: slip.user.department,
+            position: slip.user.position,
+            avatarUrl: slip.user.avatarUrl
+          }
+        : undefined,
+      period: slip.period
+        ? {
+            id: slip.period.id,
+            name: slip.period.name,
+            month: slip.period.month,
+            year: slip.period.year,
+            status: slip.period.status
+          }
+        : undefined,
+      items: Array.isArray(slip.items)
+        ? slip.items.map((item: any) => ({
+            id: item.id,
+            slipId: item.slipId,
+            group: item.group,
+            name: item.name,
+            amount: item.amount != null ? Number(item.amount) : 0,
+            order: item.order != null ? Number(item.order) : 0,
+            note: item.note || null,
+            createdAt: item.createdAt,
+            updatedAt: item.updatedAt
+          }))
+        : []
+    };
+  }
+
+  /**
+   * Chuyển đổi dữ liệu kỳ lương sang format chuẩn
+   */
+  public serializePeriod(period: any): any {
+    if (!period) return null;
+    return {
+      id: period.id,
+      organizationId: period.organizationId,
+      name: period.name,
+      month: period.month,
+      year: period.year,
+      status: period.status,
+      note: period.note || null,
+      createdById: period.createdById,
+      publishedAt: period.publishedAt || null,
+      publishedById: period.publishedById || null,
+      revokedAt: period.revokedAt || null,
+      revokedById: period.revokedById || null,
+      createdAt: period.createdAt,
+      updatedAt: period.updatedAt,
+      creator: period.creator
+        ? {
+            id: period.creator.id,
+            fullName: period.creator.fullName,
+            username: period.creator.username
+          }
+        : undefined,
+      publisher: period.publisher
+        ? {
+            id: period.publisher.id,
+            fullName: period.publisher.fullName,
+            username: period.publisher.username
+          }
+        : undefined,
+      revoker: period.revoker
+        ? {
+            id: period.revoker.id,
+            fullName: period.revoker.fullName,
+            username: period.revoker.username
+          }
+        : undefined,
+      slipCount: period._count?.slips ?? (period.slips ? period.slips.length : 0),
+      slips: Array.isArray(period.slips) ? period.slips.map((s: any) => this.serializeSlip(s)) : undefined,
+      statusHistories: Array.isArray(period.statusHistories)
+        ? period.statusHistories.map((h: any) => ({
+            id: h.id,
+            fromStatus: h.fromStatus,
+            toStatus: h.toStatus,
+            actorId: h.actorId,
+            reason: h.reason,
+            createdAt: h.createdAt,
+            actor: h.actor
+              ? {
+                  id: h.actor.id,
+                  fullName: h.actor.fullName,
+                  username: h.actor.username
+                }
+              : undefined
+          }))
+        : undefined
+    };
+  }
+
+  /**
+   * Tính toán tổng các nhóm và thực lãnh từ danh sách items
+   */
+  public calculateTotals(items: PayrollItemInput[]): {
+    totalIncome: bigint;
+    totalOther: bigint;
+    totalDeduction: bigint;
+    netSalary: bigint;
+  } {
+    let totalIncome = BigInt(0);
+    let totalOther = BigInt(0);
+    let totalDeduction = BigInt(0);
+
+    for (const item of items) {
+      const amt = BigInt(Math.floor(Number(item.amount)));
+      if (amt < BigInt(0)) {
+        throw new Error(`Số tiền của khoản '${item.name}' không được âm`);
+      }
+
+      if (item.group === 'INCOME') {
+        totalIncome += amt;
+      } else if (item.group === 'OTHER') {
+        totalOther += amt;
+      } else if (item.group === 'DEDUCTION') {
+        totalDeduction += amt;
+      } else {
+        throw new Error(`Nhóm khoản mục '${item.group}' không hợp lệ`);
+      }
+    }
+
+    const netSalary = totalIncome + totalOther - totalDeduction;
+
+    return {
+      totalIncome,
+      totalOther,
+      totalDeduction,
+      netSalary
+    };
+  }
+
+  // ==========================================
+  // CÁC PHƯƠNG THỨC CHO ADMIN (SUPER_ADMIN)
+  // ==========================================
+
+  public async getPeriods(organizationId: string, filter?: { year?: number; status?: PayrollStatus }) {
+    const where: any = { organizationId };
+    if (filter?.year) where.year = filter.year;
+    if (filter?.status) where.status = filter.status;
+
+    const periods = await this.db.payrollPeriod.findMany({
+      where,
+      orderBy: [{ year: 'desc' }, { month: 'desc' }],
+      include: {
+        creator: { select: { id: true, fullName: true, username: true } },
+        publisher: { select: { id: true, fullName: true, username: true } },
+        revoker: { select: { id: true, fullName: true, username: true } },
+        _count: { select: { slips: true } }
+      }
+    });
+
+    return periods.map((p) => this.serializePeriod(p));
+  }
+
+  public async getPeriodById(organizationId: string, periodId: string) {
+    const period = await this.db.payrollPeriod.findFirst({
+      where: { id: periodId, organizationId },
+      include: {
+        creator: { select: { id: true, fullName: true, username: true } },
+        publisher: { select: { id: true, fullName: true, username: true } },
+        revoker: { select: { id: true, fullName: true, username: true } },
+        statusHistories: {
+          orderBy: { createdAt: 'desc' },
+          include: { actor: { select: { id: true, fullName: true, username: true } } }
+        },
+        slips: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                fullName: true,
+                employeeCode: true,
+                department: true,
+                position: true,
+                avatarUrl: true
+              }
+            },
+            items: { orderBy: { order: 'asc' } }
+          },
+          orderBy: { createdAt: 'asc' }
+        }
+      }
+    });
+
+    if (!period) return null;
+    return this.serializePeriod(period);
+  }
+
+  public async createPeriod(organizationId: string, createdById: string, data: CreatePeriodDTO) {
+    if (!data.month || data.month < 1 || data.month > 12) {
+      throw new Error('Tháng không hợp lệ (phải từ 1 đến 12)');
+    }
+    if (!data.year || data.year < 2000 || data.year > 2100) {
+      throw new Error('Năm không hợp lệ');
+    }
+    if (!data.name || data.name.trim().length === 0) {
+      throw new Error('Tên kỳ lương không được để trống');
+    }
+
+    const existing = await this.db.payrollPeriod.findUnique({
+      where: {
+        organizationId_month_year: {
+          organizationId,
+          month: data.month,
+          year: data.year
+        }
+      }
+    });
+
+    if (existing) {
+      throw new Error(`Kỳ lương tháng ${data.month}/${data.year} đã tồn tại trong tổ chức`);
+    }
+
+    const period = await this.db.payrollPeriod.create({
+      data: {
+        organizationId,
+        createdById,
+        month: data.month,
+        year: data.year,
+        name: data.name.trim(),
+        note: data.note?.trim() || null,
+        status: 'DRAFT'
+      },
+      include: {
+        creator: { select: { id: true, fullName: true, username: true } }
+      }
+    });
+
+    return this.serializePeriod(period);
+  }
+
+  public async updatePeriod(organizationId: string, periodId: string, data: UpdatePeriodDTO) {
+    const period = await this.db.payrollPeriod.findFirst({
+      where: { id: periodId, organizationId }
+    });
+
+    if (!period) {
+      throw new Error('Không tìm thấy kỳ lương');
+    }
+
+    if (period.status !== 'DRAFT') {
+      throw new Error('Chỉ có thể chỉnh sửa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
+    }
+
+    const updated = await this.db.payrollPeriod.update({
+      where: { id: periodId },
+      data: {
+        name: data.name ? data.name.trim() : undefined,
+        note: data.note !== undefined ? (data.note ? data.note.trim() : null) : undefined
+      }
+    });
+
+    return this.serializePeriod(updated);
+  }
+
+  public async deletePeriod(organizationId: string, periodId: string) {
+    const period = await this.db.payrollPeriod.findFirst({
+      where: { id: periodId, organizationId }
+    });
+
+    if (!period) {
+      throw new Error('Không tìm thấy kỳ lương');
+    }
+
+    if (period.status !== 'DRAFT') {
+      throw new Error('Chỉ có thể xóa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
+    }
+
+    await this.db.payrollPeriod.delete({
+      where: { id: periodId }
+    });
+
+    return { success: true, deletedPeriodId: periodId };
+  }
+
+  public async upsertSlip(organizationId: string, periodId: string, data: UpsertSlipDTO) {
+    const period = await this.db.payrollPeriod.findFirst({
+      where: { id: periodId, organizationId }
+    });
+
+    if (!period) {
+      throw new Error('Không tìm thấy kỳ lương');
+    }
+
+    if (period.status !== 'DRAFT') {
+      throw new Error('Chỉ có thể thêm hoặc sửa phiếu lương khi kỳ lương ở trạng thái bản nháp (DRAFT)');
+    }
+
+    // Kiểm tra nhân viên nhận phiếu
+    const targetUser = await this.db.user.findFirst({
+      where: {
+        id: data.userId,
+        organizationId,
+        isActive: true
+      }
+    });
+
+    if (!targetUser) {
+      throw new Error('Nhân viên không tồn tại, không thuộc cùng tổ chức hoặc đã bị vô hiệu hóa');
+    }
+
+    // Validate danh sách items
+    if (!Array.isArray(data.items)) {
+      throw new Error('Danh sách khoản mục (items) không hợp lệ');
+    }
+
+    if (data.items.length > 50) {
+      throw new Error('Số lượng khoản mục không được vượt quá 50 dòng/phiếu');
+    }
+
+    for (const it of data.items) {
+      if (!it.name || it.name.trim().length === 0 || it.name.trim().length > 100) {
+        throw new Error('Tên khoản mục phải từ 1 đến 100 ký tự');
+      }
+      const numAmount = Number(it.amount);
+      if (isNaN(numAmount) || !Number.isInteger(numAmount) || numAmount < 0) {
+        throw new Error(`Số tiền '${it.name}' phải là số nguyên không âm (>= 0)`);
+      }
+      if (!['INCOME', 'OTHER', 'DEDUCTION'].includes(it.group)) {
+        throw new Error(`Nhóm khoản mục '${it.group}' không hợp lệ (chỉ chấp nhận INCOME, OTHER, DEDUCTION)`);
+      }
+    }
+
+    // Server tính toán tổng các nhóm và thực lãnh
+    const totals = this.calculateTotals(data.items);
+
+    const remainingAdvanceBigInt =
+      data.remainingAdvance != null ? BigInt(Math.max(0, Math.floor(Number(data.remainingAdvance)))) : BigInt(0);
+
+    // Lưu vào database trong transaction để đảm bảo atomic
+    const slip = await this.db.$transaction(async (tx) => {
+      // Tìm xem đã có phiếu của nhân viên trong kỳ chưa
+      const existingSlip = await tx.payrollSlip.findUnique({
+        where: {
+          periodId_userId: {
+            periodId,
+            userId: data.userId
+          }
+        }
+      });
+
+      let currentSlipId: string;
+
+      if (existingSlip) {
+        currentSlipId = existingSlip.id;
+        // Xóa sạch items cũ rồi tạo lại
+        await tx.payrollItem.deleteMany({
+          where: { slipId: currentSlipId }
+        });
+
+        await tx.payrollSlip.update({
+          where: { id: currentSlipId },
+          data: {
+            standardWorkDays: data.standardWorkDays != null ? Number(data.standardWorkDays) : null,
+            actualWorkDays: data.actualWorkDays != null ? Number(data.actualWorkDays) : null,
+            overtimeHours: data.overtimeHours != null ? Number(data.overtimeHours) : null,
+            remainingAdvance: remainingAdvanceBigInt,
+            totalIncome: totals.totalIncome,
+            totalOther: totals.totalOther,
+            totalDeduction: totals.totalDeduction,
+            netSalary: totals.netSalary,
+            note: data.note ? data.note.trim() : null
+          }
+        });
+      } else {
+        const created = await tx.payrollSlip.create({
+          data: {
+            organizationId,
+            periodId,
+            userId: data.userId,
+            status: 'DRAFT',
+            standardWorkDays: data.standardWorkDays != null ? Number(data.standardWorkDays) : null,
+            actualWorkDays: data.actualWorkDays != null ? Number(data.actualWorkDays) : null,
+            overtimeHours: data.overtimeHours != null ? Number(data.overtimeHours) : null,
+            remainingAdvance: remainingAdvanceBigInt,
+            totalIncome: totals.totalIncome,
+            totalOther: totals.totalOther,
+            totalDeduction: totals.totalDeduction,
+            netSalary: totals.netSalary,
+            note: data.note ? data.note.trim() : null
+          }
+        });
+        currentSlipId = created.id;
+      }
+
+      // Tạo các items mới
+      if (data.items.length > 0) {
+        await tx.payrollItem.createMany({
+          data: data.items.map((it, idx) => ({
+            slipId: currentSlipId,
+            group: it.group as PayrollItemGroup,
+            name: it.name.trim(),
+            amount: BigInt(Math.floor(Number(it.amount))),
+            order: it.order != null ? it.order : idx,
+            note: it.note ? it.note.trim() : null
+          }))
+        });
+      }
+
+      return tx.payrollSlip.findUnique({
+        where: { id: currentSlipId },
+        include: {
+          user: {
+            select: {
+              id: true,
+              fullName: true,
+              employeeCode: true,
+              department: true,
+              position: true,
+              avatarUrl: true
+            }
+          },
+          items: { orderBy: { order: 'asc' } }
+        }
+      });
+    });
+
+    return this.serializeSlip(slip);
+  }
+
+  public async getSlipById(organizationId: string, slipId: string) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            employeeCode: true,
+            department: true,
+            position: true,
+            avatarUrl: true
+          }
+        },
+        period: {
+          select: {
+            id: true,
+            name: true,
+            month: true,
+            year: true,
+            status: true
+          }
+        },
+        items: { orderBy: { order: 'asc' } }
+      }
+    });
+
+    if (!slip) return null;
+    return this.serializeSlip(slip);
+  }
+
+  public async deleteSlip(organizationId: string, slipId: string) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      include: { period: true }
+    });
+
+    if (!slip) {
+      throw new Error('Không tìm thấy phiếu lương');
+    }
+
+    if (slip.period.status !== 'DRAFT') {
+      throw new Error('Chỉ có thể xóa phiếu lương khi kỳ lương ở trạng thái bản nháp (DRAFT)');
+    }
+
+    await this.db.payrollSlip.delete({
+      where: { id: slipId }
+    });
+
+    return { success: true, deletedSlipId: slipId };
+  }
+
+  /**
+   * Phát kỳ lương: DRAFT -> PUBLISHED
+   * Kiểm tra điều kiện:
+   * 1. Không phát kỳ rỗng
+   * 2. Chặn nếu có bất kỳ phiếu nào có netSalary < 0
+   * 3. Tính toán lại toàn bộ số liệu từ items
+   */
+  public async publishPeriod(organizationId: string, periodId: string, publishedById: string) {
+    return this.db.$transaction(async (tx) => {
+      const period = await tx.payrollPeriod.findFirst({
+        where: { id: periodId, organizationId },
+        include: {
+          slips: {
+            include: {
+              items: true,
+              user: { select: { id: true, fullName: true, employeeCode: true } }
+            }
+          }
+        }
+      });
+
+      if (!period) {
+        throw new Error('Không tìm thấy kỳ lương');
+      }
+
+      if (period.status === 'PUBLISHED') {
+        throw new Error('Kỳ lương này đã được phát hành trước đó');
+      }
+
+      if (period.status !== 'DRAFT') {
+        throw new Error('Chỉ có thể phát hành kỳ lương từ trạng thái bản nháp (DRAFT). Nếu đã thu hồi, hãy mở lại bản nháp trước.');
+      }
+
+      if (period.slips.length === 0) {
+        throw new Error('Không thể phát hành kỳ lương chưa có phiếu lương nào');
+      }
+
+      // Kiểm tra và tính lại toàn bộ thực lãnh từng phiếu
+      const negativeSalarySlips: Array<{ slipId: string; userId: string; fullName: string; netSalary: number }> = [];
+
+      for (const slip of period.slips) {
+        let totalIncome = BigInt(0);
+        let totalOther = BigInt(0);
+        let totalDeduction = BigInt(0);
+
+        for (const item of slip.items) {
+          const amt = BigInt(item.amount);
+          if (item.group === 'INCOME') totalIncome += amt;
+          else if (item.group === 'OTHER') totalOther += amt;
+          else if (item.group === 'DEDUCTION') totalDeduction += amt;
+        }
+
+        const netSalary = totalIncome + totalOther - totalDeduction;
+
+        if (netSalary < BigInt(0)) {
+          negativeSalarySlips.push({
+            slipId: slip.id,
+            userId: slip.userId,
+            fullName: slip.user?.fullName || slip.userId,
+            netSalary: Number(netSalary)
+          });
+        }
+
+        // Cập nhật lại các trường tổng và trạng thái của phiếu
+        await tx.payrollSlip.update({
+          where: { id: slip.id },
+          data: {
+            totalIncome,
+            totalOther,
+            totalDeduction,
+            netSalary,
+            status: 'PUBLISHED',
+            publishedAt: new Date(),
+            publishedById
+          }
+        });
+      }
+
+      // Nếu có phiếu có thực lãnh âm: CHẶN VÀ TỪ CHỐI PHÁT HÀNH
+      if (negativeSalarySlips.length > 0) {
+        const error: any = new Error(
+          `Không thể phát hành: Phát hiện ${negativeSalarySlips.length} phiếu lương có thực lãnh âm (< 0đ)`
+        );
+        error.code = 'NEGATIVE_SALARY_DETECTED';
+        error.details = negativeSalarySlips;
+        throw error;
+      }
+
+      // Cập nhật trạng thái kỳ lương
+      const now = new Date();
+      await tx.payrollPeriod.update({
+        where: { id: periodId },
+        data: {
+          status: 'PUBLISHED',
+          publishedAt: now,
+          publishedById,
+          revokedAt: null,
+          revokedById: null
+        }
+      });
+
+      // Lưu lịch sử trạng thái
+      await tx.payrollStatusHistory.create({
+        data: {
+          periodId,
+          fromStatus: period.status,
+          toStatus: 'PUBLISHED',
+          actorId: publishedById,
+          reason: 'Phát phiếu lương cho nhân viên'
+        }
+      });
+
+      return {
+        success: true,
+        periodId,
+        status: 'PUBLISHED',
+        publishedSlipCount: period.slips.length
+      };
+    });
+  }
+
+  /**
+   * Thu hồi kỳ lương: PUBLISHED -> REVOKED
+   * Bắt buộc có lý do (reason)
+   */
+  public async revokePeriod(organizationId: string, periodId: string, revokedById: string, reason: string) {
+    if (!reason || reason.trim().length < 3 || reason.trim().length > 500) {
+      throw new Error('Lý do thu hồi là bắt buộc và phải có độ dài từ 3 đến 500 ký tự');
+    }
+
+    return this.db.$transaction(async (tx) => {
+      const period = await tx.payrollPeriod.findFirst({
+        where: { id: periodId, organizationId }
+      });
+
+      if (!period) {
+        throw new Error('Không tìm thấy kỳ lương');
+      }
+
+      if (period.status !== 'PUBLISHED') {
+        throw new Error('Chỉ có thể thu hồi kỳ lương đang ở trạng thái đã phát hành (PUBLISHED)');
+      }
+
+      const now = new Date();
+
+      // Cập nhật kỳ lương
+      await tx.payrollPeriod.update({
+        where: { id: periodId },
+        data: {
+          status: 'REVOKED',
+          revokedAt: now,
+          revokedById
+        }
+      });
+
+      // Cập nhật toàn bộ phiếu con sang REVOKED
+      await tx.payrollSlip.updateMany({
+        where: { periodId },
+        data: {
+          status: 'REVOKED',
+          revokedAt: now,
+          revokedById
+        }
+      });
+
+      // Ghi lịch sử trạng thái kèm lý do
+      await tx.payrollStatusHistory.create({
+        data: {
+          periodId,
+          fromStatus: 'PUBLISHED',
+          toStatus: 'REVOKED',
+          actorId: revokedById,
+          reason: reason.trim()
+        }
+      });
+
+      return {
+        success: true,
+        periodId,
+        status: 'REVOKED',
+        reason: reason.trim()
+      };
+    });
+  }
+
+  /**
+   * Mở lại kỳ lương thành bản nháp: REVOKED -> DRAFT
+   */
+  public async reopenPeriod(organizationId: string, periodId: string, actorId: string, reason?: string) {
+    return this.db.$transaction(async (tx) => {
+      const period = await tx.payrollPeriod.findFirst({
+        where: { id: periodId, organizationId }
+      });
+
+      if (!period) {
+        throw new Error('Không tìm thấy kỳ lương');
+      }
+
+      if (period.status !== 'REVOKED') {
+        throw new Error('Chỉ có thể mở lại bản nháp đối với kỳ lương đang ở trạng thái đã thu hồi (REVOKED)');
+      }
+
+      await tx.payrollPeriod.update({
+        where: { id: periodId },
+        data: {
+          status: 'DRAFT'
+        }
+      });
+
+      await tx.payrollSlip.updateMany({
+        where: { periodId },
+        data: {
+          status: 'DRAFT'
+        }
+      });
+
+      await tx.payrollStatusHistory.create({
+        data: {
+          periodId,
+          fromStatus: 'REVOKED',
+          toStatus: 'DRAFT',
+          actorId,
+          reason: reason ? reason.trim() : 'Mở lại bản nháp để điều chỉnh số liệu'
+        }
+      });
+
+      return {
+        success: true,
+        periodId,
+        status: 'DRAFT'
+      };
+    });
+  }
+
+  // ==========================================
+  // CÁC PHƯƠNG THỨC CHO NHÂN VIÊN (MOBILE)
+  // ==========================================
+
+  /**
+   * Nhân viên lấy danh sách phiếu lương của CHÍNH MÌNH
+   * CHỈ trả về khi slip.status = 'PUBLISHED' VÀ period.status = 'PUBLISHED'
+   */
+  public async getMySlips(organizationId: string, userId: string) {
+    const slips = await this.db.payrollSlip.findMany({
+      where: {
+        organizationId,
+        userId,
+        status: 'PUBLISHED',
+        period: {
+          status: 'PUBLISHED'
+        }
+      },
+      include: {
+        period: {
+          select: {
+            id: true,
+            name: true,
+            month: true,
+            year: true,
+            status: true
+          }
+        }
+      },
+      orderBy: [{ period: { year: 'desc' } }, { period: { month: 'desc' } }]
+    });
+
+    return slips.map((s) => ({
+      id: s.id,
+      periodId: s.periodId,
+      periodName: s.period.name,
+      month: s.period.month,
+      year: s.period.year,
+      standardWorkDays: s.standardWorkDays != null ? Number(s.standardWorkDays) : null,
+      actualWorkDays: s.actualWorkDays != null ? Number(s.actualWorkDays) : null,
+      overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
+      remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
+      totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
+      totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
+      totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
+      netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
+      status: s.status,
+      publishedAt: s.publishedAt
+    }));
+  }
+
+  /**
+   * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH
+   * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về null (Controller trả 404)
+   */
+  public async getMySlipDetail(organizationId: string, userId: string, slipId: string) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: {
+        id: slipId,
+        userId,
+        organizationId,
+        status: 'PUBLISHED',
+        period: {
+          status: 'PUBLISHED'
+        }
+      },
+      include: {
+        period: {
+          select: {
+            id: true,
+            name: true,
+            month: true,
+            year: true,
+            status: true
+          }
+        },
+        items: {
+          orderBy: { order: 'asc' }
+        }
+      }
+    });
+
+    if (!slip) return null;
+    return this.serializeSlip(slip);
+  }
+}
