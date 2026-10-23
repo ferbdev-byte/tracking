@@ -18,6 +18,7 @@ import {
   ChevronLeft,
   User as UserIcon,
   LogOut,
+  Banknote,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
@@ -43,6 +44,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
   { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+  { name: 'Bảng lương', href: '/payroll', icon: Banknote, roles: ['SUPER_ADMIN'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
