@@ -17,6 +17,8 @@ import {
   Easing,
   Modal,
   DeviceEventEmitter,
+  TouchableOpacity,
+  Linking,
 } from "react-native";
 import {
   SafeAreaView,
@@ -34,6 +36,7 @@ import {
   ShieldCheck,
   MapPin,
   Clock,
+  Zap,
 } from "lucide-react-native";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
@@ -125,6 +128,7 @@ export default function TrackingScreen({ navigation }: any) {
   >("unknown");
   const [isOnline, setIsOnline] = useState(true);
   const [elapsedTime, setElapsedTime] = useState("00:00:00");
+  const [showBatteryHint, setShowBatteryHint] = useState(false);
 
   const locationWatchRef = useRef<Location.LocationSubscription | null>(null);
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -186,6 +190,27 @@ export default function TrackingScreen({ navigation }: any) {
     return () => clearInterval(interval);
   }, []);
 
+  // Check one-off battery optimization hint on Android
+  useEffect(() => {
+    if (Platform.OS === "android") {
+      AsyncStorage.getItem("@battery_hint_dismissed").then((val) => {
+        if (val !== "1") {
+          setShowBatteryHint(true);
+        }
+      });
+    }
+  }, []);
+
+  const handleDismissBatteryHint = async () => {
+    setShowBatteryHint(false);
+    await AsyncStorage.setItem("@battery_hint_dismissed", "1");
+  };
+
+  const handleOpenBatterySettings = async () => {
+    await handleDismissBatteryHint();
+    Linking.openSettings();
+  };
+
   const updateElapsedTime = async () => {
     const startTimeStr = await AsyncStorage.getItem(ATTENDANCE_START_TIME_KEY);
     if (startTimeStr) {
@@ -242,10 +267,15 @@ export default function TrackingScreen({ navigation }: any) {
       getAuthToken().then(async (token) => {
         if (!token) return;
         try {
-          await axios.get(`${API_URL}/api/v1/auth/me`, {
+          const meRes = await axios.get(`${API_URL}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
             timeout: 5000,
           });
+          if (meRes.data?.user) {
+            const freshUser = { ...(parsedUser || {}), ...meRes.data.user };
+            await AsyncStorage.setItem("user", JSON.stringify(freshUser));
+            setUser(freshUser);
+          }
         } catch (e: any) {
           if (e.response?.status === 401) {
             const { handleUnauthorized } =
@@ -268,6 +298,21 @@ export default function TrackingScreen({ navigation }: any) {
             await import("../services/LocationQueue");
           await initCheckinDatabase();
           await initLocationDatabase();
+
+          // Kiểm tra và khởi động lại background tracking cho user có cờ allowTrackingWithoutShift
+          const currentUser = userRef.current;
+          if (currentUser?.allowTrackingWithoutShift && shiftStatus !== "ACTIVE") {
+            const policyNow = getTrackingPolicy(Date.now());
+            if (policyNow === "ALLOWED") {
+              const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
+              if (bgStatus === "granted") {
+                connectSocket();
+                await startBackgroundTracking().catch(() => {});
+              }
+            } else {
+              await stopBackgroundTracking().catch(() => {});
+            }
+          }
         } catch (e) {}
       }
     };
@@ -370,6 +415,32 @@ export default function TrackingScreen({ navigation }: any) {
             .catch(console.error);
         }
       });
+    } else if (user?.allowTrackingWithoutShift) {
+      // User được bật cờ allowTrackingWithoutShift: tự chạy background tracking trong khung giờ cho phép
+      const runShiftlessTracking = async () => {
+        const policyNow = getTrackingPolicy(Date.now());
+        if (policyNow === "ALLOWED") {
+          const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
+          if (bgStatus === "granted") {
+            connectSocket();
+            await startBackgroundTracking().catch((err) =>
+              console.warn("[TrackingScreen] Shiftless tracking start failed:", err),
+            );
+            startSyncInterval(user.id);
+          }
+        } else {
+          await stopBackgroundTracking().catch(() => {});
+        }
+      };
+
+      runShiftlessTracking();
+
+      unsubscribeNetInfo = NetInfo.addEventListener((state) => {
+        setIsOnline(!!state.isConnected);
+        if (state.isConnected) {
+          syncAll(user.id).catch(console.error);
+        }
+      });
     }
 
     return () => {
@@ -381,7 +452,7 @@ export default function TrackingScreen({ navigation }: any) {
       if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       if (unsubscribeNetInfo) unsubscribeNetInfo();
     };
-  }, [shiftStatus, user?.id]);
+  }, [shiftStatus, user?.id, user?.allowTrackingWithoutShift]);
 
   const startForegroundWatch = async () => {
     // Check permission directly from API, not from stale state
@@ -573,13 +644,36 @@ export default function TrackingScreen({ navigation }: any) {
       Alert.alert(
         "Cần quyền vị trí",
         "Vui lòng cấp quyền Vị trí cho ứng dụng.",
+        [
+          { text: "Để sau", style: "cancel" },
+          { text: "Mở cài đặt", onPress: () => Linking.openSettings() },
+        ]
       );
       return false;
     }
     setLocationPermission("foreground");
-    const { status: bgStatus } =
-      await Location.requestBackgroundPermissionsAsync();
-    if (bgStatus === "granted") setLocationPermission("always");
+
+    let { status: bgStatus } =
+      await Location.getBackgroundPermissionsAsync();
+    if (bgStatus !== "granted") {
+      const res = await Location.requestBackgroundPermissionsAsync();
+      bgStatus = res.status;
+    }
+
+    if (bgStatus !== "granted") {
+      setLocationPermission("foreground");
+      Alert.alert(
+        "Cần quyền 'Luôn cho phép'",
+        "Để gửi vị trí khi thoát app, hãy chọn Luôn cho phép trong Cài đặt ứng dụng.",
+        [
+          { text: "Để sau", style: "cancel" },
+          { text: "Mở cài đặt", onPress: () => Linking.openSettings() },
+        ]
+      );
+      return false;
+    }
+
+    setLocationPermission("always");
 
     if (Platform.OS === "android" && Platform.Version >= 33) {
       await PermissionsAndroid.request(
@@ -1446,6 +1540,31 @@ export default function TrackingScreen({ navigation }: any) {
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
+          {showBatteryHint && (
+            <View style={[styles.batteryHintCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+              <View style={styles.batteryHintHeader}>
+                <View style={[styles.batteryHintIconBox, { backgroundColor: C.accentLight }]}>
+                  <Zap size={15} color={C.accent} />
+                </View>
+                <Text style={[styles.batteryHintTitle, { color: C.text }]}>Mẹo duy trì GPS khi khóa máy</Text>
+                <TouchableOpacity onPress={handleDismissBatteryHint} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <X size={15} color={C.subText} />
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.batteryHintText, { color: C.subText }]}>
+                Để vị trí không bị ngắt khi app chạy nền hoặc tắt màn hình, hãy chuyển chế độ Pin của ứng dụng sang <Text style={{ fontWeight: "700", color: C.text }}>Không giới hạn (Không tối ưu)</Text> trong Cài đặt máy.
+              </Text>
+              <View style={styles.batteryHintActions}>
+                <TouchableOpacity style={[styles.batteryHintButton, { backgroundColor: C.accent }]} onPress={handleOpenBatterySettings}>
+                  <Text style={styles.batteryHintButtonText}>Mở Cài đặt</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.batteryHintDismissBtn} onPress={handleDismissBatteryHint}>
+                  <Text style={[styles.batteryHintDismissText, { color: C.subText }]}>Đã hiểu</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
           {shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED" ? (
             <View style={[styles.noShiftView, { paddingBottom: bottomOffsetWithTabBar + 24 }]}>
               {/* Friendly Shift Info Dashboard */}
@@ -1500,8 +1619,9 @@ export default function TrackingScreen({ navigation }: any) {
                 </View>
 
                 <Text style={[styles.privacySubtitle, { color: C.subText }]}>
-                  Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi
-                  nhận trong ca làm việc.
+                  {user?.allowTrackingWithoutShift
+                    ? "Hệ thống tự động theo dõi vị trí trong khung giờ làm việc (08:00 - 17:30)."
+                    : "Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc."}
                 </Text>
               </View>
 
@@ -2532,4 +2652,59 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   successText: { fontSize: 24, fontWeight: "800", color: "#F8FAFC", textAlign: "center", paddingHorizontal: 20 },
+  batteryHintCard: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+  },
+  batteryHintHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  batteryHintIconBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
+  },
+  batteryHintTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  batteryHintText: {
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 10,
+  },
+  batteryHintActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  batteryHintButton: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  batteryHintButtonText: {
+    color: "#FFFFFF",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  batteryHintDismissBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  batteryHintDismissText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
 });

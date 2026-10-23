@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles } from '../controllers/admin/accounts.controller';
+import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles, updateTrackingWithoutShift } from '../controllers/admin/accounts.controller';
 import { cleanOldData } from '../controllers/admin/maintenance.controller';
 import { getDashboard, getDailyReconciliation, getTimesheetRange, getPeriodReportSummary } from '../controllers/admin/timesheet-reports.controller';
 import { getEmployees, getEmployeeHistory, getEmployeeRoute, getEmployeeLocationsPaginated } from '../controllers/admin/tracking-history.controller';
@@ -71,6 +71,7 @@ router.put('/accounts/:id/status', requirePermission('users.manage'), updateAcco
 router.put('/accounts/:id/reset-password', requirePermission('users.manage'), resetPassword);
 router.delete('/accounts/:id', requirePermission('users.manage'), deleteAccount);
 router.put('/accounts/:id/profile', requirePermission('users.manage'), updateProfile);
+router.put('/accounts/:id/tracking-without-shift', requirePermission('users.manage'), updateTrackingWithoutShift);
 router.post('/accounts/:id/avatar', upload.single('avatar'), requirePermission('users.manage'), uploadAvatarController);
 
 // Exempt Days Off (Admin view/edit for exempt users)

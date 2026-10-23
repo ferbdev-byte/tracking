@@ -76,7 +76,8 @@ export const loadAuthContext = async (req: AuthorizedRequest, res: Response, nex
       role: user.rbacRole ? user.rbacRole.name : user.role, // The code of the role, e.g. 'ADMIN', 'MANAGER', 'EMPLOYEE', 'SUPER_ADMIN'
       departmentId: user.departmentId,
       teamId: user.teamId,
-      sessionsRevokedAt: user.sessionsRevokedAt || null
+      sessionsRevokedAt: user.sessionsRevokedAt || null,
+      allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
     };
 
     // Cache only valid, active user context

@@ -81,7 +81,8 @@ export const login = async (req: Request, res: Response) => {
       teamName: user.team?.name || null,
       attendanceMode: user.attendanceMode || 'NORMAL',
       attendanceExemptNote: user.attendanceExemptNote || null,
-      hideAttendanceMode: user.hideAttendanceMode
+      hideAttendanceMode: user.hideAttendanceMode,
+      allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
     });
 
     res.json({
@@ -134,7 +135,8 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       teamName: user.team?.name || null,
       attendanceMode: user.attendanceMode || 'NORMAL',
       attendanceExemptNote: user.attendanceExemptNote || null,
-      hideAttendanceMode: user.hideAttendanceMode
+      hideAttendanceMode: user.hideAttendanceMode,
+      allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
     });
 
     res.json({ 

@@ -55,7 +55,8 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
         avatarUrl: true,
         attendanceMode: true,
         attendanceExemptNote: true,
-        hideAttendanceMode: true
+        hideAttendanceMode: true,
+        allowTrackingWithoutShift: true
       },
       orderBy: { createdAt: 'desc' }
     });
@@ -326,7 +327,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
     const { id } = req.params;
-    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId, attendanceMode, attendanceExemptNote } = req.body;
+    const { fullName, employeeCode, phone, email, position, department, departmentId, teamId, role, roleId, attendanceMode, attendanceExemptNote, allowTrackingWithoutShift } = req.body;
 
     const canManage = await authService.canAccessResource(authUser, 'users.manage', 'User', id);
     if (!canManage) {
@@ -336,6 +337,11 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id, organizationId: authUser.organizationId } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Chỉ SUPER_ADMIN mới được đổi cờ theo dõi ngoài ca
+    if (allowTrackingWithoutShift !== undefined && authUser.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Chỉ SUPER_ADMIN mới có quyền thay đổi cờ theo dõi vị trí không cần ca' });
     }
 
     // 8. Chặn tự sửa chế độ chấm công
@@ -396,9 +402,10 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         ...(role !== undefined && { role }),
         ...(roleId !== undefined && { roleId: roleId || null }),
         ...(attendanceMode !== undefined && { attendanceMode }),
-        ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null })
+        ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null }),
+        ...(allowTrackingWithoutShift !== undefined && { allowTrackingWithoutShift: Boolean(allowTrackingWithoutShift) })
       },
-      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideAttendanceMode: true }
+      select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideAttendanceMode: true, allowTrackingWithoutShift: true }
     });
     invalidateAuthUserCache(id);
 
@@ -483,3 +490,58 @@ export const uploadAvatarController = async (req: AuthorizedRequest, res: Respon
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
 };
+
+export const updateTrackingWithoutShift = async (req: AuthorizedRequest, res: Response) => {
+  try {
+    const authUser = req.authUser!;
+    if (authUser.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ error: 'Chỉ SUPER_ADMIN mới có quyền thay đổi cờ theo dõi vị trí không cần ca' });
+    }
+
+    const { id } = req.params;
+    const { allowTrackingWithoutShift } = req.body;
+
+    if (typeof allowTrackingWithoutShift !== 'boolean') {
+      return res.status(400).json({ error: 'allowTrackingWithoutShift phải là giá trị boolean' });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id, organizationId: authUser.organizationId }
+    });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id },
+      data: { allowTrackingWithoutShift },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        allowTrackingWithoutShift: true
+      }
+    });
+
+    invalidateAuthUserCache(id);
+
+    logAuditEvent({
+      req,
+      action: 'USER_TRACKING_WITHOUT_SHIFT_CHANGE',
+      resourceType: 'User',
+      resourceId: id,
+      metadata: {
+        actor: { id: authUser.id, username: authUser.username || '' },
+        targetUserId: id,
+        targetUsername: existing.username,
+        allowTrackingWithoutShift
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+};
+

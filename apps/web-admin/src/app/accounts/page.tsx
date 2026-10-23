@@ -36,6 +36,7 @@ interface Account {
   teamId?: string | null;
   avatarUrl?: string;
   hideAttendanceMode?: boolean;
+  allowTrackingWithoutShift?: boolean;
 }
 
 export default function AccountManagement() {
@@ -235,6 +236,30 @@ export default function AccountManagement() {
       showToast(`Đã kích hoạt lại tài khoản @${username}`, 'success', 'Thành công');
     } catch (err: any) {
       showToast(err.message, 'error', 'Lỗi trạng thái');
+    }
+  };
+
+  const handleToggleTrackingWithoutShift = async (id: string, currentVal: boolean, username: string) => {
+    try {
+      const nextVal = !currentVal;
+      const res = await authFetch(`${API_URL}/api/v1/admin/accounts/${id}/tracking-without-shift`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ allowTrackingWithoutShift: nextVal }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Lỗi khi cập nhật quyền theo dõi ngoài ca');
+      }
+      invalidateOperationalCache(ACCOUNTS_URL);
+      setAccounts(accounts.map((a) => (a.id === id ? { ...a, allowTrackingWithoutShift: nextVal } : a)));
+      showToast(
+        `Đã ${nextVal ? 'bật' : 'tắt'} quyền theo dõi ngoài ca cho @${username}`,
+        'success',
+        'Thành công'
+      );
+    } catch (err: any) {
+      showToast(err.message, 'error', 'Lỗi phân quyền');
     }
   };
 
@@ -498,6 +523,9 @@ export default function AccountManagement() {
                     <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Tài khoản</th>
                     <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Phòng ban / Đội ngũ</th>
                     <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Vai trò</th>
+                    {userInfo?.role === 'SUPER_ADMIN' && (
+                      <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">GPS Ngoài ca</th>
+                    )}
                     <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Trạng thái</th>
                     <th className="px-5 py-3 whitespace-nowrap bg-[var(--fp-bg-panel)]">Ngày tạo</th>
                     <th className="px-5 py-3 text-right whitespace-nowrap bg-[var(--fp-bg-panel)]">Thao tác</th>
@@ -570,6 +598,25 @@ export default function AccountManagement() {
                         )}
                       </td>
 
+                      {/* GPS Ngoài ca (chỉ SUPER_ADMIN) */}
+                      {userInfo?.role === 'SUPER_ADMIN' && (
+                        <td className="px-5 py-2.5">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTrackingWithoutShift(acc.id, !!acc.allowTrackingWithoutShift, acc.username)}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold transition-all border ${
+                              acc.allowTrackingWithoutShift
+                                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20'
+                                : 'text-[var(--fp-text-muted)] bg-[var(--fp-bg-elevated)] border-[var(--fp-border)] hover:bg-[var(--fp-bg-panel)]'
+                            }`}
+                            title="Bật/Tắt theo dõi vị trí khi không có ca chấm công (trong khung giờ cho phép)"
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${acc.allowTrackingWithoutShift ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                            {acc.allowTrackingWithoutShift ? 'BẬT' : 'TẮT'}
+                          </button>
+                        </td>
+                      )}
+
                       {/* Status */}
                       <td className="px-5 py-2.5">
                         {acc.isActive ? (
@@ -630,7 +677,7 @@ export default function AccountManagement() {
                   ))}
                   {filteredAccounts.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-5 py-16 text-center bg-[var(--fp-bg-panel)]">
+                      <td colSpan={userInfo?.role === 'SUPER_ADMIN' ? 7 : 6} className="px-5 py-16 text-center bg-[var(--fp-bg-panel)]">
                         <div className="w-10 h-10 bg-[var(--fp-bg-card)] rounded-full flex items-center justify-center mx-auto mb-3">
                           <Search className="w-5 h-5 text-[var(--fp-text-muted)]" />
                         </div>

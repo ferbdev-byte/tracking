@@ -18,23 +18,51 @@ interface LocationData {
   trackingStatusLabel?: string;
   isLocationStale?: boolean;
   department?: string | null;
+  allowTrackingWithoutShift?: boolean;
+}
+
+export function formatLastKnownTime(timeStr?: string | null): string {
+  if (!timeStr) return 'Chưa có dữ liệu';
+  const date = new Date(timeStr);
+  if (isNaN(date.getTime())) return 'Chưa có dữ liệu';
+
+  const now = new Date();
+  const isSameDay =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hours = pad(date.getHours());
+  const minutes = pad(date.getMinutes());
+
+  if (isSameDay) {
+    return `Vị trí cuối lúc ${hours}:${minutes}`;
+  } else {
+    const day = pad(date.getDate());
+    const month = pad(date.getMonth() + 1);
+    const year = date.getFullYear();
+    return `Vị trí cuối lúc ${day}/${month}/${year} ${hours}:${minutes}`;
+  }
 }
 
 function getStatusBorderColor(trackingStatus?: string, isStale?: boolean) {
-  if (isStale) return '#f59e0b'; // amber-500 for stale/last known
   if (trackingStatus === 'LIVE') return '#22c55e'; // green-500
-  if (trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') return '#eab308'; // yellow-500
-  return '#94a3b8'; // slate-400
+  if (trackingStatus === 'BACKGROUND') return '#eab308'; // yellow-500
+  if (isStale || trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') return '#f59e0b'; // amber-500
+  return '#94a3b8'; // slate-400 (Mất kết nối / OFFLINE)
 }
 
 function createEmployeeIcon(marker: LocationData, isSelected?: boolean) {
   const initial = marker.userName ? marker.userName.substring(0, 2).toUpperCase() : marker.userId.substring(0, 2).toUpperCase();
   const color = getStatusBorderColor(marker.trackingStatus, marker.isLocationStale);
   
-  // Status-based CSS pulse ring class (Live xanh, Stale vàng, Offline xám/đỏ)
-  const pulseClass = marker.isLocationStale || marker.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT'
-    ? 'leaflet-marker-pulse-stale'
-    : (marker.trackingStatus === 'LIVE' ? 'leaflet-marker-pulse-live' : 'leaflet-marker-pulse-offline');
+  // Status-based CSS pulse ring class (Live xanh, Background/Stale vàng, Offline xám)
+  const pulseClass = marker.trackingStatus === 'LIVE'
+    ? 'leaflet-marker-pulse-live'
+    : (marker.trackingStatus === 'BACKGROUND' || marker.isLocationStale || marker.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT'
+      ? 'leaflet-marker-pulse-stale'
+      : 'leaflet-marker-pulse-offline');
 
   const selectedHtml = isSelected
     ? `<div class="absolute -inset-2.5 rounded-full border-[3px] border-blue-500 animate-pulse shadow-[0_0_15px_rgba(59,130,246,0.6)] z-0"></div>`
@@ -176,26 +204,34 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
             display: 'inline-flex', alignItems: 'center', gap: 5,
             padding: '3px 9px', borderRadius: 20, marginBottom: 10,
             fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
-            ...(marker.isLocationStale
-              ? { background: 'rgba(245,158,11,0.2)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.4)' }
-              : marker.trackingStatus === 'LIVE'
-                ? { background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)' }
-                : { background: 'rgba(255,255,255,0.06)', color: 'rgba(240,244,255,0.5)', border: '1px solid rgba(255,255,255,0.1)' }
+            ...(marker.trackingStatus === 'LIVE'
+              ? { background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)' }
+              : marker.trackingStatus === 'BACKGROUND'
+                ? { background: 'rgba(234,179,8,0.15)', color: '#facc15', border: '1px solid rgba(234,179,8,0.35)' }
+                : marker.isLocationStale
+                  ? { background: 'rgba(245,158,11,0.2)', color: '#fbbf24', border: '1px solid rgba(245,158,11,0.4)' }
+                  : { background: 'rgba(148,163,184,0.15)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.35)' }
             )
           }}>
             <span style={{
               width: 5, height: 5, borderRadius: '50%', flexShrink: 0,
-              background: marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#22c55e' : '#94a3b8',
+              background: marker.trackingStatus === 'LIVE'
+                ? '#22c55e'
+                : marker.trackingStatus === 'BACKGROUND'
+                  ? '#eab308'
+                  : marker.isLocationStale
+                    ? '#f59e0b'
+                    : '#94a3b8',
             }} />
-            {marker.trackingStatusLabel || (marker.trackingStatus === 'LIVE' ? 'Realtime' : 'Offline')}
+            {marker.trackingStatusLabel || (marker.trackingStatus === 'LIVE' ? 'Trực tuyến' : marker.trackingStatus === 'BACKGROUND' ? 'Chạy nền' : 'Mất kết nối')}
           </div>
 
           {/* Metadata */}
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'rgba(240,244,255,0.75)' }}>
-              <span>Cập nhật</span>
+              <span>Thời gian</span>
               <span style={{ color: '#ffffff', fontWeight: 700 }}>
-                {new Date(marker.deviceTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {formatLastKnownTime(marker.deviceTime)}
               </span>
             </div>
             {marker.accuracy != null && (

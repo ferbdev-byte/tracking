@@ -307,7 +307,11 @@ export default function DashboardPage() {
         if (!matchesUnifiedFilter(emp || m, selectedTrackingFilter, now)) return false;
       }
       if (selectedStatusFilter !== 'ALL') {
-        if (selectedStatusFilter === 'WORKING' && m.status !== 'WORKING') return false;
+        if (selectedStatusFilter === 'WORKING') {
+          const isWorkingStatus = m.status === 'WORKING' || m.status === 'BACKGROUND' || m.status === 'ONLINE';
+          const empIsWorking = emp?.shift?.status === 'WORKING' || Boolean(emp?.allowTrackingWithoutShift) || Boolean(m.allowTrackingWithoutShift);
+          if (!isWorkingStatus && !empIsWorking) return false;
+        }
         if (selectedStatusFilter === 'ENDED' && m.status !== 'ENDED') return false;
         if (selectedStatusFilter === 'OFFLINE') {
           const unified = getUnifiedEmployeeStatus(emp || m, now);
@@ -447,9 +451,9 @@ export default function DashboardPage() {
     if (selectedStatusFilter !== 'ALL') {
       const statusLabel =
         selectedStatusFilter === 'WORKING'
-          ? 'Đang vào ca'
+          ? 'Đang hoạt động / Trong ca'
           : selectedStatusFilter === 'OFFLINE'
-          ? 'Ngoại tuyến'
+          ? 'Mất kết nối'
           : selectedStatusFilter === 'ATTENTION'
           ? 'Cần chú ý'
           : selectedStatusFilter;
@@ -687,9 +691,9 @@ export default function DashboardPage() {
                   title="Lọc theo trạng thái"
                 >
                   <option value="ALL">⚡ Tất cả trạng thái</option>
-                  <option value="WORKING">🟢 Đang làm việc</option>
+                  <option value="WORKING">🟢 Đang hoạt động / Trong ca</option>
                   <option value="ENDED">⚪ Đã kết thúc ca</option>
-                  <option value="OFFLINE">⚫ Mất tín hiệu</option>
+                  <option value="OFFLINE">⚫ Mất kết nối</option>
                   <option value="ATTENTION">⚠️ Cần chú ý</option>
                 </select>
               </div>

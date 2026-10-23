@@ -54,6 +54,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             attendanceMode: true,
             attendanceExemptNote: true,
             hideAttendanceMode: true,
+            allowTrackingWithoutShift: true,
             rbacRole: { select: { id: true, name: true } },
             orgDepartment: { select: { id: true, name: true } },
             team: { select: { id: true, name: true } }
@@ -214,6 +215,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         attendanceMode: emp.attendanceMode,
         attendanceExemptNote: emp.attendanceExemptNote,
         hideAttendanceMode: emp.hideAttendanceMode,
+        allowTrackingWithoutShift: emp.allowTrackingWithoutShift ?? false,
         status: statusResult.status,
         statusReason: statusResult.reason,
         trackingStatus: detailedTracking.trackingStatus,
@@ -221,7 +223,9 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         isLocationStale: detailedTracking.isStale,
         secondsSinceLastGps: detailedTracking.secondsSinceLastGps,
         shift: {
-          status: activeAttendance ? (activeAttendance.endTime ? 'ENDED' : 'WORKING') : 'NOT_STARTED',
+          status: activeAttendance
+            ? (activeAttendance.endTime ? 'ENDED' : 'WORKING')
+            : (emp.allowTrackingWithoutShift ? 'WORKING' : 'NOT_STARTED'),
           startTime: activeAttendance?.startTime || null,
           endTime: activeAttendance?.endTime || null,
           attendanceStartTimeMs: activeAttendance ? activeAttendance.startTime.getTime() : null,

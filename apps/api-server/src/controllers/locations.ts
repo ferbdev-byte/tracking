@@ -77,13 +77,19 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       const locTime = new Date(loc.deviceTime).getTime();
       let isValid = false;
 
-      for (const att of relevantAttendances) {
-        const startTime = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-        const endTime = att.endTime ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS : Infinity;
+      // 1. Chỉ chấp nhận ngoài ca khi user có cờ allowTrackingWithoutShift = true VÀ nằm trong khung giờ cho phép
+      if (authUser.allowTrackingWithoutShift && getTrackingPolicy(loc.deviceTime) === 'ALLOWED') {
+        isValid = true;
+      } else {
+        // 2. Mọi trường hợp khác bắt buộc phải thuộc ca chấm công hợp lệ
+        for (const att of relevantAttendances) {
+          const startTime = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
+          const endTime = att.endTime ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS : Infinity;
 
-        if (locTime >= startTime && locTime <= endTime) {
-          isValid = true;
-          break;
+          if (locTime >= startTime && locTime <= endTime) {
+            isValid = true;
+            break;
+          }
         }
       }
 

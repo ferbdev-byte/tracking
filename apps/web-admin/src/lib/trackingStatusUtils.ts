@@ -56,12 +56,13 @@ export function getUnifiedEmployeeStatus(
     deviceTime?: string | null;
     lastSeen?: string | null;
     lastKnownLocation?: { timestamp?: string; isStale?: boolean } | null;
+    allowTrackingWithoutShift?: boolean;
   },
   nowMs: number = Date.now()
 ): UnifiedStatusResult {
 
   const shiftStatus = emp.shift?.status || (emp.status === 'WORKING' ? 'WORKING' : 'NOT_STARTED');
-  const isWorking = shiftStatus === 'WORKING';
+  const isWorking = shiftStatus === 'WORKING' || Boolean(emp.allowTrackingWithoutShift);
 
   // Xác định thời gian GPS cuối cùng
   const gpsTimeStr =
@@ -114,6 +115,19 @@ export function getUnifiedEmployeeStatus(
 
   const effectiveSec = secondsSinceGps ?? 999999;
 
+  // Nếu app đang chạy nền và có tín hiệu trong vòng 5 phút
+  if ((emp.status === 'BACKGROUND' || emp.trackingStatus === 'BACKGROUND') && effectiveSec <= 300) {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'BACKGROUND',
+      statusLabel: 'Chạy nền',
+      badgeClass: 'badge-recent',
+      dotColor: '#eab308',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
+
   if (effectiveSec <= 60) {
     return {
       category: 'LIVE',
@@ -162,11 +176,11 @@ export function getUnifiedEmployeeStatus(
     };
   }
 
-  // Quá 15 phút không có tín hiệu khi đang trong ca
+  // Quá 15 phút hoặc mất tín hiệu
   return {
     category: 'OFFLINE',
     trackingStatus: 'OFFLINE',
-    statusLabel: 'Mất tín hiệu',
+    statusLabel: 'Mất kết nối',
     badgeClass: 'badge-offline',
     dotColor: 'var(--fp-offline)',
     isWorking: true,

@@ -28,6 +28,7 @@ export interface LocationData {
   socketDisconnectedAt?: number | null;
   // true when background GPS is still alive after socket disconnect
   isBackgroundActive?: boolean;
+  allowTrackingWithoutShift?: boolean;
 }
 
 export interface EmployeeDetail {
@@ -49,6 +50,7 @@ export interface EmployeeDetail {
   attendanceMode?: string;
   attendanceExemptNote?: string | null;
   hideAttendanceMode?: boolean;
+  allowTrackingWithoutShift?: boolean;
   status: string;
   statusReason?: string;
   trackingStatus: string;
@@ -139,7 +141,7 @@ export function useRealtimeTracking() {
     const initialMarkers: Record<string, LocationData> = {};
     cachedEmployees.forEach(emp => {
       const loc = emp.lastKnownLocation || emp.checkinLocation || emp.lastLocation;
-      if (loc && loc.latitude && loc.longitude && emp.shift?.status === 'WORKING') {
+      if (loc && loc.latitude && loc.longitude && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
         initialMarkers[emp.id] = {
           userId: emp.id,
           userName: emp.fullName || emp.name || emp.username || emp.id,
@@ -154,7 +156,8 @@ export function useRealtimeTracking() {
           trackingStatusLabel: emp.trackingStatusLabel,
           isLocationStale: emp.isLocationStale,
           department: emp.department,
-          team: emp.team
+          team: emp.team,
+          allowTrackingWithoutShift: emp.allowTrackingWithoutShift
         };
       }
     });
@@ -214,6 +217,7 @@ export function useRealtimeTracking() {
           ...prevMarker,
           status: "OFFLINE",
           trackingStatus: "OFFLINE",
+          trackingStatusLabel: "Mất kết nối",
           isLocationStale: true,
           isBackgroundActive: false,
           socketDisconnectedAt: null,
@@ -221,7 +225,13 @@ export function useRealtimeTracking() {
       };
     });
     setEmployees((prev) => prev.map(emp =>
-      emp.id === userId ? { ...emp, status: "OFFLINE" } : emp
+      emp.id === userId ? {
+        ...emp,
+        status: "OFFLINE",
+        trackingStatus: "OFFLINE",
+        trackingStatusLabel: "Mất kết nối",
+        isLocationStale: true
+      } : emp
     ));
   };
 
@@ -278,7 +288,7 @@ export function useRealtimeTracking() {
       const initialMarkers: Record<string, LocationData> = {};
       empData.forEach((emp) => {
         const loc = emp.lastKnownLocation || emp.lastLocation;
-        if (loc && loc.latitude != null && loc.longitude != null && emp.shift?.status === 'WORKING') {
+        if (loc && loc.latitude != null && loc.longitude != null && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
           initialMarkers[emp.id] = {
             userId: emp.id,
             userName: emp.name,
@@ -293,7 +303,8 @@ export function useRealtimeTracking() {
             trackingStatusLabel: emp.trackingStatusLabel,
             isLocationStale: emp.isLocationStale,
             department: emp.department,
-            team: emp.team
+            team: emp.team,
+            allowTrackingWithoutShift: emp.allowTrackingWithoutShift
           };
         }
       });
@@ -303,9 +314,14 @@ export function useRealtimeTracking() {
         const merged = { ...initialMarkers };
         for (const [id, oldMarker] of Object.entries(prev)) {
           const newMarker = merged[id];
-          // Only preserve realtime socket state if employee is still WORKING.
-          // If user ended shift, initialMarkers won't have their id → do NOT inject stale marker back.
-          if (!newMarker) continue;
+          if (!newMarker) {
+            // Giữ lại oldMarker khi mất kết nối / socket rớt hoặc user có cờ allowTrackingWithoutShift
+            const emp = empData.find(e => e.id === id);
+            if (emp?.allowTrackingWithoutShift || oldMarker.allowTrackingWithoutShift || emp?.shift?.status === 'WORKING') {
+              merged[id] = oldMarker;
+            }
+            continue;
+          }
           if (oldMarker && oldMarker.deviceTime && newMarker.deviceTime) {
             if (new Date(oldMarker.deviceTime).getTime() > new Date(newMarker.deviceTime).getTime()) {
               merged[id] = oldMarker;
@@ -427,6 +443,7 @@ export function useRealtimeTracking() {
             trackingStatus: 'LIVE',
             trackingStatusLabel: 'Trực tuyến',
             isLocationStale: false,
+            allowTrackingWithoutShift: data.allowTrackingWithoutShift ?? prevData?.allowTrackingWithoutShift,
           },
         };
       });
@@ -590,10 +607,25 @@ export function useRealtimeTracking() {
         setMarkers((prev) => {
           const prevMarker = prev[data.userId];
           if (!prevMarker) return prev;
-          return { ...prev, [data.userId]: { ...prevMarker, socketDisconnectedAt: disconnectedAt, isBackgroundActive: false } };
+          return {
+            ...prev,
+            [data.userId]: {
+              ...prevMarker,
+              status: "BACKGROUND",
+              trackingStatus: "BACKGROUND",
+              trackingStatusLabel: "Chạy nền",
+              socketDisconnectedAt: disconnectedAt,
+              isBackgroundActive: true
+            }
+          };
         });
         setEmployees((prev) => prev.map(emp =>
-          emp.id === data.userId ? { ...emp, status: "BACKGROUND" } : emp
+          emp.id === data.userId ? {
+            ...emp,
+            status: "BACKGROUND",
+            trackingStatus: "BACKGROUND",
+            trackingStatusLabel: "Chạy nền"
+          } : emp
         ));
         if (offlineTimers.current[data.userId]) clearTimeout(offlineTimers.current[data.userId]);
         offlineTimers.current[data.userId] = setTimeout(() => {
@@ -678,8 +710,11 @@ export function useRealtimeTracking() {
         }));
         setMarkers(prev => {
           const newMarkers = { ...prev };
-          // PRIVACY ENFORCEMENT: Remove live location marker when shift ends
-          delete newMarkers[data.userId];
+          const emp = employees.find(e => e.id === data.userId);
+          // PRIVACY ENFORCEMENT: Remove live location marker when shift ends UNLESS allowTrackingWithoutShift is true
+          if (!emp?.allowTrackingWithoutShift && !prev[data.userId]?.allowTrackingWithoutShift) {
+            delete newMarkers[data.userId];
+          }
           return newMarkers;
         });
       }

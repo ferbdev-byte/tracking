@@ -167,7 +167,8 @@ export class SocketService {
         roleId: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.roleId!,
         role: user.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : user.rbacRole!.name,
         departmentId: user.departmentId,
-        teamId: user.teamId
+        teamId: user.teamId,
+        allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
       };
 
       (socket as any).authUser = authUser;

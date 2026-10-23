@@ -11,6 +11,7 @@ export interface AuthUser {
   departmentId?: string | null;
   teamId?: string | null;
   sessionsRevokedAt?: Date | null;
+  allowTrackingWithoutShift?: boolean;
 }
 
 export class AuthorizationService {
