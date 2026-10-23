@@ -138,31 +138,46 @@ async function handleResponse<T>(res: Response, defaultErrorMsg: string): Promis
     return (json.data !== undefined ? json.data : json) as T;
   }
 
-  let errorMessage = defaultErrorMsg;
+  let errorMessage: string | undefined;
   let errorCode: string | undefined;
   let errorDetails: any;
 
   try {
-    const errorJson = await res.json();
-    if (errorJson && typeof errorJson.error === 'string') {
-      errorMessage = errorJson.error;
-    } else if (errorJson && typeof errorJson.message === 'string') {
-      errorMessage = errorJson.message;
-    }
-    if (errorJson?.code) {
-      errorCode = errorJson.code;
-    }
-    if (errorJson?.details) {
-      errorDetails = errorJson.details;
+    const text = await res.text();
+    try {
+      const errorJson = JSON.parse(text);
+      if (errorJson && typeof errorJson.error === 'string') {
+        errorMessage = errorJson.error;
+      } else if (errorJson && typeof errorJson.message === 'string') {
+        errorMessage = errorJson.message;
+      }
+      if (errorJson?.code) {
+        errorCode = errorJson.code;
+      }
+      if (errorJson?.details) {
+        errorDetails = errorJson.details;
+      }
+    } catch {
+      // Không phải JSON: strip HTML tag, nếu ngắn (<300 ký tự) dùng làm message
+      const cleanText = text.replace(/<[^>]*>?/gm, '').trim();
+      if (cleanText && cleanText.length < 300) {
+        errorMessage = cleanText;
+      }
     }
   } catch {
-    // Giữ thông báo mặc định nếu không parse được JSON
+    // Không đọc được body
   }
 
-  if (res.status === 403) {
-    errorMessage = errorMessage || 'Bạn không có quyền thực hiện thao tác này (Chỉ SUPER_ADMIN).';
-  } else if (res.status === 404) {
-    errorMessage = errorMessage || 'Không tìm thấy dữ liệu kỳ lương hoặc phiếu lương yêu cầu.';
+  if (!errorMessage) {
+    if (res.status === 404) {
+      errorMessage = 'Endpoint chưa tồn tại trên server (HTTP 404). Backend API có thể chưa cập nhật route import-timesheet.';
+    } else if (res.status === 403) {
+      errorMessage = 'Bạn không có quyền thực hiện thao tác này (Chỉ SUPER_ADMIN).';
+    } else if (res.status >= 500) {
+      errorMessage = `Máy chủ gặp lỗi nội bộ (HTTP ${res.status}).`;
+    } else {
+      errorMessage = `${defaultErrorMsg} (HTTP ${res.status})`;
+    }
   }
 
   throw new PayrollApiError(res.status, errorMessage, errorCode, errorDetails);
