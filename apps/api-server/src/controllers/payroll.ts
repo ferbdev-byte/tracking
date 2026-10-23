@@ -779,3 +779,132 @@ export const getMySalarySlipDetail = async (req: AuthorizedRequest, res: Respons
   }
 };
 
+// ==========================================
+// HỒ SƠ LƯƠNG NHÂN VIÊN (ACCOUNTANT / SUPER_ADMIN)
+// ==========================================
+
+/**
+ * GET /api/v1/payroll/admin/salary-profiles
+ * Lấy danh sách hồ sơ lương (ACCOUNTANT + SUPER_ADMIN)
+ */
+export const getAdminSalaryProfiles = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const profiles = await payrollService.getSalaryProfiles(authUser.organizationId);
+    return res.json({ data: profiles });
+  } catch (error: any) {
+    console.error('[payroll] Error getAdminSalaryProfiles:', error);
+    return res.status(500).json({ error: error.message || 'Lỗi máy chủ khi lấy hồ sơ lương' });
+  }
+};
+
+/**
+ * POST /api/v1/payroll/admin/salary-profiles/import
+ * Import hồ sơ lương từ Excel/paste (ACCOUNTANT + SUPER_ADMIN)
+ * Body: { rows: [{ employeeCode, baseSalary, positionBonus, responsibilityBonus, note }] }
+ */
+export const importAdminSalaryProfiles = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { rows } = req.body;
+    if (!Array.isArray(rows)) {
+      return res.status(400).json({ error: 'Trường rows phải là mảng' });
+    }
+    const result = await payrollService.upsertSalaryProfiles(authUser.organizationId, { rows });
+
+    logAuditEvent({
+      req,
+      action: 'SALARY_PROFILES_IMPORT',
+      resourceType: 'EmployeeSalaryProfile',
+      metadata: { matchedCount: result.matchedCount, unmatchedCount: result.unmatchedCount }
+    });
+
+    return res.json({ data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error importAdminSalaryProfiles:', error);
+    return res.status(400).json({ error: error.message || 'Lỗi khi import hồ sơ lương' });
+  }
+};
+
+/**
+ * DELETE /api/v1/payroll/admin/salary-profiles/:userId
+ * Xóa hồ sơ lương của 1 nhân viên
+ */
+export const deleteAdminSalaryProfile = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { userId } = req.params;
+    const result = await payrollService.deleteSalaryProfile(authUser.organizationId, userId);
+    return res.json({ data: result });
+  } catch (error: any) {
+    console.error('[payroll] Error deleteAdminSalaryProfile:', error);
+    return res.status(404).json({ error: error.message || 'Không tìm thấy hồ sơ lương' });
+  }
+};
+
+/**
+ * PATCH /api/v1/payroll/admin/slips/:slipId/items/:itemId/override
+ * Kế toán chỉnh tay 1 khoản (đánh dấu isManualOverride)
+ * Body: { amount: number, overrideNote?: string }
+ */
+export const overrideAdminPayrollItem = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId, itemId } = req.params;
+    const { amount, overrideNote } = req.body;
+
+    if (amount == null || isNaN(Number(amount))) {
+      return res.status(400).json({ error: 'Trường amount (số tiền) là bắt buộc' });
+    }
+
+    const slip = await payrollService.overridePayrollItem(authUser.organizationId, slipId, {
+      itemId,
+      amount: Number(amount),
+      overrideNote
+    });
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_ITEM_MANUAL_OVERRIDE',
+      resourceType: 'PayrollItem',
+      resourceId: itemId,
+      metadata: { slipId, itemId, amount, overrideNote }
+    });
+
+    return res.json({ data: slip });
+  } catch (error: any) {
+    console.error('[payroll] Error overrideAdminPayrollItem:', error);
+    return res.status(400).json({ error: error.message || 'Lỗi khi chỉnh tay khoản mục' });
+  }
+};
+
+/**
+ * DELETE /api/v1/payroll/admin/slips/:slipId/items/:itemId/override
+ * Reset khoản đã chỉnh tay về giá trị tự động
+ */
+export const resetAdminPayrollItemOverride = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { slipId, itemId } = req.params;
+
+    const slip = await payrollService.resetPayrollItemOverride(authUser.organizationId, slipId, itemId);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_ITEM_OVERRIDE_RESET',
+      resourceType: 'PayrollItem',
+      resourceId: itemId,
+      metadata: { slipId, itemId }
+    });
+
+    return res.json({ data: slip });
+  } catch (error: any) {
+    console.error('[payroll] Error resetAdminPayrollItemOverride:', error);
+    return res.status(400).json({ error: error.message || 'Lỗi khi reset khoản mục' });
+  }
+};

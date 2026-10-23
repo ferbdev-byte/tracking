@@ -32,7 +32,7 @@ export function isAuthenticated(): boolean {
     const payloadBase64 = token.split('.')[1];
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
-    if (decoded.role !== 'ADMIN' && decoded.role !== 'IT' && decoded.role !== 'SUPER_ADMIN') return false;
+    if (!['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(decoded.role)) return false;
     
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;
@@ -41,6 +41,15 @@ export function isAuthenticated(): boolean {
   } catch (e) {
     return false;
   }
+}
+
+/**
+ * Kiểm tra quyền xem / sửa hồ sơ lương và phiếu lương.
+ * Chỉ ACCOUNTANT và SUPER_ADMIN được truy cập.
+ */
+export function canViewPayroll(role?: string | null): boolean {
+  if (!role) return false;
+  return role === 'SUPER_ADMIN' || role === 'ACCOUNTANT';
 }
 
 export function getUserInfo(): { username: string; role: string; } | null {

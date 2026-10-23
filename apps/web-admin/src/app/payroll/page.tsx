@@ -29,9 +29,11 @@ import {
   PayrollApiError,
   formatPeriodName
 } from '@/lib/payrollApi';
+import { canViewPayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
+import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 
 const emptySubscribe = () => () => {};
 
@@ -65,6 +67,7 @@ export default function PayrollPage() {
 
   const userInfo = isHydrated ? getUserInfo() : null;
   const isSuperAdmin = userInfo?.role === 'SUPER_ADMIN';
+  const isAccountantOrAdmin = isHydrated ? canViewPayroll(userInfo?.role) : false;
 
   const currentYear = new Date().getFullYear();
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
@@ -88,6 +91,9 @@ export default function PayrollPage() {
   // Modal Nhập bảng chấm công
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
+  // Modal Import hồ sơ lương (ACCOUNTANT / SUPER_ADMIN)
+  const [isSalaryProfileModalOpen, setIsSalaryProfileModalOpen] = useState(false);
+
   // Cập nhật tên kỳ công tự động khi đổi tháng/năm trong modal
   const handleMonthYearChange = (m: number, y: number) => {
     setCreateMonth(m);
@@ -96,7 +102,7 @@ export default function PayrollPage() {
   };
 
   const fetchPeriods = async () => {
-    if (!isSuperAdmin) {
+    if (!isAccountantOrAdmin) {
       setLoading(false);
       return;
     }
@@ -117,12 +123,12 @@ export default function PayrollPage() {
   };
 
   useEffect(() => {
-    if (isHydrated && isSuperAdmin) {
+    if (isHydrated && isAccountantOrAdmin) {
       fetchPeriods();
-    } else if (isHydrated && !isSuperAdmin) {
+    } else if (isHydrated && !isAccountantOrAdmin) {
       setLoading(false);
     }
-  }, [isHydrated, isSuperAdmin, filterYear, filterStatus]);
+  }, [isHydrated, isAccountantOrAdmin, filterYear, filterStatus]);
 
   const filteredPeriods = useMemo(() => {
     return periods.filter((p) => {
@@ -173,8 +179,8 @@ export default function PayrollPage() {
     }
   };
 
-  // 1. Chặn người dùng nếu không phải SUPER_ADMIN
-  if (isHydrated && !isSuperAdmin) {
+  // 1. Chặn người dùng nếu không phải ACCOUNTANT hoặc SUPER_ADMIN
+  if (isHydrated && !isAccountantOrAdmin) {
     return (
       <main className="flex-1 flex flex-col items-center justify-center p-6 text-center" style={{ background: 'var(--fp-bg-base)' }}>
         <div
@@ -187,7 +193,7 @@ export default function PayrollPage() {
           <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
           <p className="text-[var(--fp-text-muted)] text-sm mb-6 leading-relaxed">
             Hệ thống Bảng công chứa các thông tin bảo mật và chỉ dành riêng cho tài khoản
-            <span className="text-[var(--fp-accent)] font-semibold"> Quản trị cấp cao (SUPER_ADMIN)</span>.
+            <span className="text-[var(--fp-accent)] font-semibold"> Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN)</span>.
           </p>
           <Link
             href="/"
@@ -219,28 +225,45 @@ export default function PayrollPage() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
+            {/* Nút import hồ sơ lương - ACCOUNTANT + SUPER_ADMIN */}
             <button
               type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95 bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/30"
+              onClick={() => setIsSalaryProfileModalOpen(true)}
+              className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95"
+              style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}
             >
-              <FileSpreadsheet size={18} />
-              Nhập bảng chấm công
+              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-3-3v6M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9z" />
+              </svg>
+              Hồ sơ lương
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                const now = new Date();
-                handleMonthYearChange(now.getMonth() + 1, now.getFullYear());
-                setIsCreateModalOpen(true);
-              }}
-              className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95"
-              style={{ background: 'var(--fp-accent)' }}
-            >
-              <Plus size={18} />
-              Tạo kỳ công mới
-            </button>
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95 bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/30"
+              >
+                <FileSpreadsheet size={18} />
+                Nhập bảng chấm công
+              </button>
+            )}
+
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  const now = new Date();
+                  handleMonthYearChange(now.getMonth() + 1, now.getFullYear());
+                  setIsCreateModalOpen(true);
+                }}
+                className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95"
+                style={{ background: 'var(--fp-accent)' }}
+              >
+                <Plus size={18} />
+                Tạo kỳ công mới
+              </button>
+            )}
           </div>
         </div>
 
@@ -581,6 +604,17 @@ export default function PayrollPage() {
             router.push(`/payroll/${periodId}`);
           }}
         />
+
+        {/* Modal Nhập hồ sơ lương từ Excel / Dán bảng */}
+        {isSalaryProfileModalOpen && (
+          <SalaryProfileImportModal
+            onClose={() => setIsSalaryProfileModalOpen(false)}
+            onSuccess={() => {
+              setIsSalaryProfileModalOpen(false);
+              fetchPeriods();
+            }}
+          />
+        )}
       </div>
     </main>
   );

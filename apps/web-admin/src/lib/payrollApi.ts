@@ -23,6 +23,8 @@ export interface PayrollItemDetail {
   amount: number;
   order: number;
   note: string | null;
+  isManualOverride?: boolean;
+  overrideNote?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -39,6 +41,8 @@ export interface PayrollSlipItem {
   salaryFileUrl?: string | null;
   salaryFileType?: string | null;
   hasSalaryFile?: boolean;
+  hasSalaryProfile?: boolean;
+  autoCalculatedAt?: string | null;
   standardWorkDays: number | null;
   actualWorkDays: number | null;
   overtimeHours: number | null;
@@ -543,4 +547,87 @@ export async function publishSalaryPeriodApi(
     method: 'POST',
   });
   return handleResponse<PublishSalaryPeriodResult>(res, 'Không thể phát hành phiếu lương');
+}
+
+// ==========================================
+// HỒ SƠ LƯƠNG NHÂN VIÊN
+// ==========================================
+
+export interface SalaryProfile {
+  id: string;
+  organizationId: string;
+  userId: string;
+  baseSalary: number;
+  positionBonus: number;
+  responsibilityBonus: number;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: {
+    id: string;
+    fullName: string | null;
+    employeeCode: string | null;
+    department?: string | null;
+    position?: string | null;
+    avatarUrl?: string | null;
+  };
+}
+
+export interface SalaryProfileRow {
+  employeeCode: string;
+  baseSalary: number;
+  positionBonus?: number;
+  responsibilityBonus?: number;
+  note?: string | null;
+}
+
+export interface ImportSalaryProfilesResult {
+  matchedCount: number;
+  unmatchedCount: number;
+  unmatched: Array<{ employeeCode: string; reason: string }>;
+}
+
+export async function getSalaryProfilesApi(): Promise<{ data: SalaryProfile[] }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles`);
+  return handleResponse<{ data: SalaryProfile[] }>(res, 'Không thể lấy danh sách hồ sơ lương');
+}
+
+export async function importSalaryProfilesApi(
+  rows: SalaryProfileRow[]
+): Promise<ImportSalaryProfilesResult> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/import`, {
+    method: 'POST',
+    body: JSON.stringify({ rows }),
+  });
+  return handleResponse<ImportSalaryProfilesResult>(res, 'Không thể import hồ sơ lương');
+}
+
+export async function deleteSalaryProfileApi(userId: string): Promise<{ data: { success: boolean } }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/${userId}`, {
+    method: 'DELETE',
+  });
+  return handleResponse<{ data: { success: boolean } }>(res, 'Không thể xóa hồ sơ lương');
+}
+
+export async function overridePayrollItemApi(
+  slipId: string,
+  itemId: string,
+  amount: number,
+  overrideNote?: string
+): Promise<{ data: PayrollSlipItem }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/items/${itemId}/override`, {
+    method: 'PATCH',
+    body: JSON.stringify({ amount, overrideNote }),
+  });
+  return handleResponse<{ data: PayrollSlipItem }>(res, 'Không thể chỉnh sửa khoản mục');
+}
+
+export async function resetPayrollItemOverrideApi(
+  slipId: string,
+  itemId: string
+): Promise<{ data: PayrollSlipItem }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/items/${itemId}/override`, {
+    method: 'DELETE',
+  });
+  return handleResponse<{ data: PayrollSlipItem }>(res, 'Không thể reset khoản mục');
 }

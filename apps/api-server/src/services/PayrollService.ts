@@ -128,11 +128,41 @@ export interface ImportTimesheetResult {
   totalRows: number;
   matchedCount: number;
   unmatchedCount: number;
+  autoCalculatedCount: number;
+  missingProfileCount: number;
   unmatchedRows: Array<{
     employeeCode: string;
     fullName?: string;
     reason: string;
   }>;
+  missingProfileRows: Array<{
+    employeeCode: string;
+    fullName?: string;
+  }>;
+}
+
+export interface SalaryProfileInput {
+  userId: string;
+  baseSalary: number;
+  positionBonus?: number;
+  responsibilityBonus?: number;
+  note?: string | null;
+}
+
+export interface UpsertSalaryProfilesDTO {
+  rows: Array<{
+    employeeCode: string;
+    baseSalary: number;
+    positionBonus?: number;
+    responsibilityBonus?: number;
+    note?: string | null;
+  }>;
+}
+
+export interface ManualOverrideItemDTO {
+  itemId: string;
+  amount: number;
+  overrideNote?: string;
 }
 
 export class PayrollService {
@@ -140,6 +170,63 @@ export class PayrollService {
 
   constructor(dbClient?: PrismaClient) {
     this.db = dbClient || prisma;
+  }
+
+  /**
+   * Tính các khoản lương tự động từ hồ sơ lương + ngày công.
+   * TIỀN LƯƠNG = (lương cơ bản + thưởng công việc + lương trách nhiệm) × min(công thực tế, công chuẩn) / công chuẩn
+   * Làm tròn VND cho từng khoản, tổng nhóm khớp chính xác 100% với tổng làm tròn.
+   */
+  public static calculateAutoSalaryItems(
+    profile: {
+      baseSalary: bigint | number;
+      positionBonus: bigint | number;
+      responsibilityBonus: bigint | number;
+    },
+    standardWorkDays: number,
+    actualWorkDays: number
+  ): Array<{ group: 'INCOME'; name: string; amount: bigint; order: number }> {
+    if (!standardWorkDays || standardWorkDays <= 0) return [];
+    const effectiveDays = Math.min(actualWorkDays, standardWorkDays);
+    const baseSalary = Number(profile.baseSalary);
+    const jobBonus = Number(profile.positionBonus);
+    const respSalary = Number(profile.responsibilityBonus);
+
+    const totalNominal = baseSalary + jobBonus + respSalary;
+    const targetTotalIncome = Math.round((totalNominal / standardWorkDays) * effectiveDays);
+
+    const rawItems: Array<{ name: string; nominal: number; order: number }> = [];
+    if (baseSalary > 0 || (jobBonus === 0 && respSalary === 0)) {
+      rawItems.push({ name: 'Lương cơ bản', nominal: baseSalary, order: 0 });
+    }
+    if (jobBonus > 0) {
+      rawItems.push({ name: 'Thưởng công việc', nominal: jobBonus, order: 1 });
+    }
+    if (respSalary > 0) {
+      rawItems.push({ name: 'Lương trách nhiệm', nominal: respSalary, order: 2 });
+    }
+
+    const autoItems: Array<{ group: 'INCOME'; name: string; amount: bigint; order: number }> = [];
+    let allocatedSum = 0;
+    for (let idx = 0; idx < rawItems.length; idx++) {
+      const it = rawItems[idx];
+      const isLast = idx === rawItems.length - 1;
+      let amount: number;
+      if (isLast) {
+        amount = Math.max(0, targetTotalIncome - allocatedSum);
+      } else {
+        amount = Math.round((it.nominal / standardWorkDays) * effectiveDays);
+        allocatedSum += amount;
+      }
+      autoItems.push({
+        group: 'INCOME',
+        name: it.name,
+        amount: BigInt(amount),
+        order: it.order
+      });
+    }
+
+    return autoItems;
   }
 
   /**
@@ -211,10 +298,14 @@ export class PayrollService {
             amount: item.amount != null ? Number(item.amount) : 0,
             order: item.order != null ? Number(item.order) : 0,
             note: item.note || null,
+            isManualOverride: item.isManualOverride ?? false,
+            overrideNote: item.overrideNote || null,
             createdAt: item.createdAt,
             updatedAt: item.updatedAt
           }))
-        : []
+        : [],
+      hasSalaryProfile: slip.hasSalaryProfile ?? false,
+      autoCalculatedAt: slip.autoCalculatedAt || null
     };
   }
 
@@ -1106,7 +1197,9 @@ export class PayrollService {
 
       // 3. Xử lý từng dòng chấm công
       let matchedCount = 0;
+      let autoCalculatedCount = 0;
       const unmatchedRows: Array<{ employeeCode: string; fullName?: string; reason: string }> = [];
+      const missingProfileRows: Array<{ employeeCode: string; fullName?: string }> = [];
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -1179,43 +1272,123 @@ export class PayrollService {
               periodId: period.id,
               userId: matchedUser.id
             }
-          }
+          },
+          include: { items: true }
         });
 
-        if (existingSlip) {
-          // CHỈ cập nhật các trường công và nghỉ, giữ nguyên các khoản tiền khác
-          await tx.payrollSlip.update({
-            where: { id: existingSlip.id },
-            data: {
-              standardWorkDays,
-              actualWorkDays,
-              overtimeHours,
-              leaveDays,
-              leaveHours
-            }
-          });
-        } else {
-          // Tạo phiếu DRAFT mới
-          await tx.payrollSlip.create({
-            data: {
-              organizationId,
-              periodId: period.id,
-              userId: matchedUser.id,
-              status: 'DRAFT',
-              standardWorkDays,
-              actualWorkDays,
-              overtimeHours,
-              leaveDays,
-              leaveHours,
-              remainingAdvance: BigInt(0),
-              totalIncome: BigInt(0),
-              totalOther: BigInt(0),
-              totalDeduction: BigInt(0),
-              netSalary: BigInt(0)
-            }
+        // Lấy hồ sơ lương để tự tính
+        const salaryProfile = await tx.employeeSalaryProfile.findUnique({
+          where: { organizationId_userId: { organizationId, userId: matchedUser.id } }
+        });
+
+        const hasProfile = salaryProfile != null;
+        if (!hasProfile) {
+          missingProfileRows.push({
+            employeeCode: row.employeeCode,
+            fullName: row.fullName || matchedUser.fullName || undefined
           });
         }
 
+        // Tính items tự động từ hồ sơ lương + bảng công theo công thức chuẩn:
+        // TIỀN LƯƠNG = (lương cơ bản + thưởng công việc + lương trách nhiệm) × min(công thực tế, công chuẩn) / công chuẩn
+        let autoItems: Array<{ group: 'INCOME' | 'OTHER' | 'DEDUCTION'; name: string; amount: bigint; order: number }> = [];
+
+        if (hasProfile && standardWorkDays != null && actualWorkDays != null && standardWorkDays > 0) {
+          autoItems = PayrollService.calculateAutoSalaryItems(
+            salaryProfile!,
+            standardWorkDays,
+            actualWorkDays
+          );
+        }
+
+        // Tính tổng từ items
+        const calcTotals = (items: Array<{ group: string; amount: bigint }>) => {
+          let inc = BigInt(0), oth = BigInt(0), ded = BigInt(0);
+          for (const it of items) {
+            if (it.group === 'INCOME') inc += it.amount;
+            else if (it.group === 'OTHER') oth += it.amount;
+            else if (it.group === 'DEDUCTION') ded += it.amount;
+          }
+          return { totalIncome: inc, totalOther: oth, totalDeduction: ded, netSalary: inc + oth - ded };
+        };
+
+        if (existingSlip) {
+          // Bảo vệ khoản đã chỉnh tay: chỉ xóa items KHÔNG phải manual override
+          const manualItems = (existingSlip.items as any[]).filter((it) => it.isManualOverride);
+          const autoItemIds = (existingSlip.items as any[]).filter((it) => !it.isManualOverride).map((it) => it.id);
+          if (autoItemIds.length > 0) {
+            await tx.payrollItem.deleteMany({ where: { id: { in: autoItemIds } } });
+          }
+
+          // Chuẩn hóa tên khoản mục để chống trùng lặp cả với tên cũ (ví dụ Phụ cấp chức vụ -> Thưởng công việc)
+          const normalizeName = (nameStr: string) => {
+            const lower = nameStr.trim().toLowerCase();
+            if (lower === 'phụ cấp chức vụ') return 'thưởng công việc';
+            if (lower === 'phụ cấp trách nhiệm') return 'lương trách nhiệm';
+            return lower;
+          };
+
+          // Lọc bỏ các autoItems có tên đã bị chỉnh tay (để giữ nguyên giá trị đã chỉnh tay, không tạo đúp)
+          const manualItemNames = new Set(manualItems.map((it: any) => normalizeName(it.name)));
+          const itemsToCreate = autoItems.filter((it) => !manualItemNames.has(normalizeName(it.name)));
+
+          // Merge manual + new auto để tính totals
+          const allForCalc = [
+            ...manualItems.map((it: any) => ({
+              group: it.group,
+              amount: typeof it.amount === 'bigint' ? it.amount : BigInt(Number(it.amount))
+            })),
+            ...itemsToCreate
+          ];
+          const totals = calcTotals(allForCalc);
+          await tx.payrollSlip.update({
+            where: { id: existingSlip.id },
+            data: {
+              standardWorkDays, actualWorkDays, overtimeHours, leaveDays, leaveHours,
+              hasSalaryProfile: hasProfile,
+              autoCalculatedAt: hasProfile ? new Date() : undefined,
+              ...(hasProfile ? totals : {})
+            }
+          });
+          if (itemsToCreate.length > 0) {
+            await tx.payrollItem.createMany({
+              data: itemsToCreate.map((it, idx) => ({
+                slipId: existingSlip.id,
+                group: it.group as PayrollItemGroup,
+                name: it.name,
+                amount: it.amount,
+                order: it.order ?? (manualItems.length + idx),
+                isManualOverride: false
+              }))
+            });
+          }
+        } else {
+          // Tạo phiếu DRAFT mới
+          const totals = calcTotals(autoItems);
+          const newSlip = await tx.payrollSlip.create({
+            data: {
+              organizationId, periodId: period.id, userId: matchedUser.id, status: 'DRAFT',
+              standardWorkDays, actualWorkDays, overtimeHours, leaveDays, leaveHours,
+              remainingAdvance: BigInt(0),
+              ...totals,
+              hasSalaryProfile: hasProfile,
+              autoCalculatedAt: hasProfile ? new Date() : null
+            }
+          });
+          if (autoItems.length > 0) {
+            await tx.payrollItem.createMany({
+              data: autoItems.map((it, idx) => ({
+                slipId: newSlip.id,
+                group: it.group as PayrollItemGroup,
+                name: it.name, amount: it.amount,
+                order: it.order ?? idx,
+                isManualOverride: false
+              }))
+            });
+          }
+        }
+
+        if (hasProfile) autoCalculatedCount++;
         matchedCount++;
       }
 
@@ -1228,9 +1401,265 @@ export class PayrollService {
         totalRows: rows.length,
         matchedCount,
         unmatchedCount: unmatchedRows.length,
-        unmatchedRows
+        autoCalculatedCount,
+        missingProfileCount: missingProfileRows.length,
+        unmatchedRows,
+        missingProfileRows
       };
     });
+  }
+
+  // ==========================================
+  // HỒ SƠ LƯƠNG NHÂN VIÊN (ACCOUNTANT / SUPER_ADMIN)
+  // ==========================================
+
+  /**
+   * Lấy danh sách hồ sơ lương của toàn bộ nhân viên trong tổ chức
+   */
+  public async getSalaryProfiles(organizationId: string) {
+    const profiles = await this.db.employeeSalaryProfile.findMany({
+      where: { organizationId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullName: true,
+            employeeCode: true,
+            department: true,
+            position: true,
+            avatarUrl: true
+          }
+        }
+      },
+      orderBy: { createdAt: 'asc' }
+    });
+    return profiles.map((p) => this.serializeSalaryProfile(p));
+  }
+
+  public serializeSalaryProfile(p: any) {
+    return {
+      id: p.id,
+      organizationId: p.organizationId,
+      userId: p.userId,
+      baseSalary: Number(p.baseSalary),
+      positionBonus: Number(p.positionBonus),
+      responsibilityBonus: Number(p.responsibilityBonus),
+      note: p.note || null,
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+      user: p.user ? {
+        id: p.user.id,
+        fullName: p.user.fullName,
+        employeeCode: p.user.employeeCode,
+        department: p.user.department,
+        position: p.user.position,
+        avatarUrl: p.user.avatarUrl
+      } : undefined
+    };
+  }
+
+  /**
+   * Upsert nhiều hồ sơ lương theo employeeCode (import từ Excel/paste)
+   */
+  public async upsertSalaryProfiles(organizationId: string, dto: UpsertSalaryProfilesDTO) {
+    if (!Array.isArray(dto.rows) || dto.rows.length === 0) {
+      throw new Error('Danh sách hồ sơ lương không được để trống');
+    }
+    if (dto.rows.length > 500) {
+      throw new Error('Tối đa 500 dòng mỗi lần import');
+    }
+
+    // Lấy toàn bộ nhân viên active có mã nhân viên
+    const activeUsers = await this.db.user.findMany({
+      where: { organizationId, isActive: true, employeeCode: { not: null } },
+      select: { id: true, employeeCode: true, fullName: true }
+    });
+    const userMap = new Map<string, { id: string; fullName: string | null }>();
+    for (const u of activeUsers) {
+      if (u.employeeCode) userMap.set(u.employeeCode.trim().toUpperCase(), { id: u.id, fullName: u.fullName });
+    }
+
+    const matched: string[] = [];
+    const unmatched: Array<{ employeeCode: string; reason: string }> = [];
+
+    for (const row of dto.rows) {
+      if (!row.employeeCode || !row.employeeCode.trim()) {
+        unmatched.push({ employeeCode: row.employeeCode || '(trống)', reason: 'Thiếu mã nhân viên' });
+        continue;
+      }
+      const cleanCode = row.employeeCode.trim().toUpperCase();
+      const user = userMap.get(cleanCode);
+      if (!user) {
+        unmatched.push({ employeeCode: row.employeeCode, reason: 'Không tìm thấy nhân viên đang hoạt động' });
+        continue;
+      }
+
+      const baseSalary = Math.max(0, Math.floor(Number(row.baseSalary) || 0));
+      const positionBonus = Math.max(0, Math.floor(Number(row.positionBonus) || 0));
+      const responsibilityBonus = Math.max(0, Math.floor(Number(row.responsibilityBonus) || 0));
+
+      await this.db.employeeSalaryProfile.upsert({
+        where: { organizationId_userId: { organizationId, userId: user.id } },
+        create: {
+          organizationId,
+          userId: user.id,
+          baseSalary: BigInt(baseSalary),
+          positionBonus: BigInt(positionBonus),
+          responsibilityBonus: BigInt(responsibilityBonus),
+          note: row.note?.trim() || null
+        },
+        update: {
+          baseSalary: BigInt(baseSalary),
+          positionBonus: BigInt(positionBonus),
+          responsibilityBonus: BigInt(responsibilityBonus),
+          note: row.note?.trim() || null
+        }
+      });
+      matched.push(row.employeeCode);
+    }
+
+    return {
+      matchedCount: matched.length,
+      unmatchedCount: unmatched.length,
+      unmatched
+    };
+  }
+
+  /**
+   * Xóa hồ sơ lương của một nhân viên
+   */
+  public async deleteSalaryProfile(organizationId: string, userId: string) {
+    const profile = await this.db.employeeSalaryProfile.findUnique({
+      where: { organizationId_userId: { organizationId, userId } }
+    });
+    if (!profile) throw new Error('Không tìm thấy hồ sơ lương của nhân viên này');
+    await this.db.employeeSalaryProfile.delete({
+      where: { organizationId_userId: { organizationId, userId } }
+    });
+    return { success: true };
+  }
+
+  /**
+   * Kế toán chỉnh tay 1 khoản trong phiếu lương (đánh dấu isManualOverride)
+   * - Phiếu phải ở trạng thái DRAFT
+   * - Sau khi override: cập nhật lại tổng tiền
+   */
+  public async overridePayrollItem(
+    organizationId: string,
+    slipId: string,
+    dto: ManualOverrideItemDTO
+  ) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      include: { items: true, period: true }
+    });
+    if (!slip) throw new Error('Không tìm thấy phiếu lương');
+    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa khoản mục khi phiếu ở trạng thái DRAFT');
+
+    const item = (slip.items as any[]).find((it) => it.id === dto.itemId);
+    if (!item) throw new Error('Không tìm thấy khoản mục trong phiếu lương này');
+
+    const newAmount = Math.max(0, Math.floor(Number(dto.amount)));
+    if (isNaN(newAmount)) throw new Error('Số tiền không hợp lệ');
+
+    await this.db.payrollItem.update({
+      where: { id: dto.itemId },
+      data: {
+        amount: BigInt(newAmount),
+        isManualOverride: true,
+        overrideNote: dto.overrideNote?.trim() || null
+      }
+    });
+
+    // Tính lại totals
+    const updatedItems = (slip.items as any[]).map((it) =>
+      it.id === dto.itemId
+        ? { ...it, amount: BigInt(newAmount) }
+        : { ...it, amount: typeof it.amount === 'bigint' ? it.amount : BigInt(Number(it.amount)) }
+    );
+    let totalIncome = BigInt(0), totalOther = BigInt(0), totalDeduction = BigInt(0);
+    for (const it of updatedItems) {
+      if (it.group === 'INCOME') totalIncome += it.amount;
+      else if (it.group === 'OTHER') totalOther += it.amount;
+      else if (it.group === 'DEDUCTION') totalDeduction += it.amount;
+    }
+    const netSalary = totalIncome + totalOther - totalDeduction;
+
+    const updated = await this.db.payrollSlip.update({
+      where: { id: slipId },
+      data: { totalIncome, totalOther, totalDeduction, netSalary },
+      include: { items: { orderBy: { order: 'asc' } }, period: true, user: { select: { id: true, fullName: true, employeeCode: true, department: true, position: true, avatarUrl: true } } }
+    });
+    return this.serializeSlip(updated);
+  }
+
+  /**
+   * Reset khoản đã chỉnh tay về giá trị auto (từ hồ sơ lương)
+   * Xóa flag isManualOverride và tính lại
+   */
+  public async resetPayrollItemOverride(
+    organizationId: string,
+    slipId: string,
+    itemId: string
+  ) {
+    const slip = await this.db.payrollSlip.findFirst({
+      where: { id: slipId, organizationId },
+      include: { items: true, period: true, user: { select: { id: true } } }
+    });
+    if (!slip) throw new Error('Không tìm thấy phiếu lương');
+    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể reset khoản khi phiếu ở trạng thái DRAFT');
+
+    const item = (slip.items as any[]).find((it) => it.id === itemId);
+    if (!item || !item.isManualOverride) throw new Error('Khoản mục không phải manual override hoặc không tồn tại');
+
+    // Lấy hồ sơ lương để tính lại giá trị gốc
+    const profile = await this.db.employeeSalaryProfile.findUnique({
+      where: { organizationId_userId: { organizationId, userId: (slip as any).userId } }
+    });
+    if (!profile) throw new Error('Không tìm thấy hồ sơ lương để reset về giá trị tự động');
+
+    const period = slip.period as any;
+    const stdDays = (slip as any).standardWorkDays;
+    const actDays = (slip as any).actualWorkDays;
+    let autoAmount = BigInt(0);
+
+    if (stdDays && actDays && stdDays > 0) {
+      const autoList = PayrollService.calculateAutoSalaryItems(profile, stdDays, actDays);
+      const matched = autoList.find(
+        (a) =>
+          a.name.toLowerCase() === item.name.toLowerCase() ||
+          (a.name === 'Thưởng công việc' && item.name === 'Phụ cấp chức vụ') ||
+          (a.name === 'Lương trách nhiệm' && item.name === 'Phụ cấp trách nhiệm')
+      );
+      if (matched) {
+        autoAmount = matched.amount;
+      }
+    }
+
+    await this.db.payrollItem.update({
+      where: { id: itemId },
+      data: { amount: autoAmount, isManualOverride: false, overrideNote: null }
+    });
+
+    // Tính lại totals
+    const updatedItems = (slip.items as any[]).map((it) =>
+      it.id === itemId
+        ? { ...it, amount: autoAmount }
+        : { ...it, amount: typeof it.amount === 'bigint' ? it.amount : BigInt(Number(it.amount)) }
+    );
+    let totalIncome = BigInt(0), totalOther = BigInt(0), totalDeduction = BigInt(0);
+    for (const it of updatedItems) {
+      if (it.group === 'INCOME') totalIncome += it.amount;
+      else if (it.group === 'OTHER') totalOther += it.amount;
+      else if (it.group === 'DEDUCTION') totalDeduction += it.amount;
+    }
+
+    const updated = await this.db.payrollSlip.update({
+      where: { id: slipId },
+      data: { totalIncome, totalOther, totalDeduction, netSalary: totalIncome + totalOther - totalDeduction },
+      include: { items: { orderBy: { order: 'asc' } }, period: true, user: { select: { id: true, fullName: true, employeeCode: true, department: true, position: true, avatarUrl: true } } }
+    });
+    return this.serializeSlip(updated);
   }
 
   // ==========================================
@@ -1248,7 +1677,14 @@ export class PayrollService {
       where: { id: periodId, organizationId },
       include: {
         slips: {
-          select: { id: true, userId: true, salaryStatus: true, salaryFileUrl: true }
+          select: {
+            id: true,
+            userId: true,
+            salaryStatus: true,
+            salaryFileUrl: true,
+            hasSalaryProfile: true,
+            _count: { select: { items: true } }
+          }
         }
       }
     });
@@ -1257,14 +1693,23 @@ export class PayrollService {
       throw new Error('Không tìm thấy kỳ công / kỳ lương');
     }
 
-    const readySlips = period.slips.filter((s) => s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '');
-    const missingSlips = period.slips.filter((s) => !s.salaryFileUrl || s.salaryFileUrl.trim() === '');
+    // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
+    const readySlips = period.slips.filter((s) => {
+      const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
+      const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
+      return hasFile || hasCalculation;
+    });
+    const missingSlips = period.slips.filter((s) => {
+      const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
+      const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
+      return !hasFile && !hasCalculation;
+    });
 
     if (readySlips.length === 0) {
-      throw new Error('Chưa có nhân viên nào được đính kèm file phiếu lương để phát hành.');
+      throw new Error('Chưa có nhân viên nào có hồ sơ lương/khoản tính toán hoặc file đính kèm để phát hành.');
     }
 
-    // Chỉ phát hành các phiếu có file và CHƯA được phát hành trước đó (idempotent, chống spam push lặp)
+    // Chỉ phát hành các phiếu sẵn sàng và CHƯA được phát hành trước đó (idempotent, chống spam push lặp)
     const slipsToPublish = readySlips.filter((s) => s.salaryStatus !== 'PUBLISHED');
 
     const now = new Date();

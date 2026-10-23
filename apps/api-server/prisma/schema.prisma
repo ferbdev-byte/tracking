@@ -33,6 +33,7 @@ model Organization {
   exemptDaysOff        ExemptDayOff[]
   payrollPeriods       PayrollPeriod[]
   payrollSlips         PayrollSlip[]
+  salaryProfiles       EmployeeSalaryProfile[]
   
   createdAt     DateTime     @default(now())
 }
@@ -180,6 +181,7 @@ model User {
   revokedPayrollPeriods   PayrollPeriod[]   @relation("PayrollPeriodRevoker")
   publishedSalaryPeriods  PayrollPeriod[]   @relation("PayrollPeriodSalaryPublisher")
   payrollSlips          PayrollSlip[]         @relation("UserPayrollSlips")
+  salaryProfiles        EmployeeSalaryProfile[]
   publishedPayrollSlips PayrollSlip[]         @relation("PayrollSlipPublisher")
   revokedPayrollSlips   PayrollSlip[]         @relation("PayrollSlipRevoker")
   publishedSalarySlips  PayrollSlip[]         @relation("PayrollSlipSalaryPublisher")
@@ -585,6 +587,10 @@ model PayrollSlip {
 
   note             String?
 
+  // Tự tính phiếu lương từ hồ sơ lương + bảng công
+  autoCalculatedAt DateTime?
+  hasSalaryProfile Boolean @default(false)
+
   publishedAt      DateTime?
   publishedById    String?
   revokedAt        DateTime?
@@ -609,13 +615,16 @@ model PayrollSlip {
 }
 
 model PayrollItem {
-  id        String           @id @default(uuid())
-  slipId    String
-  group     PayrollItemGroup
-  name      String
-  amount    BigInt
-  order     Int              @default(0)
-  note      String?
+  id               String           @id @default(uuid())
+  slipId           String
+  group            PayrollItemGroup
+  name             String
+  amount           BigInt
+  order            Int              @default(0)
+  note             String?
+  // Khoản đã chỉnh tay: import lại bảng công KHÔNG được ghi đè
+  isManualOverride Boolean          @default(false)
+  overrideNote     String?
 
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
@@ -623,6 +632,27 @@ model PayrollItem {
   slip      PayrollSlip      @relation(fields: [slipId], references: [id], onDelete: Cascade)
 
   @@index([slipId, group, order])
+}
+
+// Hồ sơ lương nhân viên (dùng để tự tính phiếu lương)
+model EmployeeSalaryProfile {
+  id                   String       @id @default(uuid())
+  organizationId       String
+  userId               String
+  baseSalary           BigInt       @default(0)
+  positionBonus        BigInt       @default(0)
+  responsibilityBonus  BigInt       @default(0)
+  note                 String?
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+  @@index([userId])
 }
 
 model PayrollStatusHistory {
