@@ -102,4 +102,9 @@ router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
 router.use('/admin', adminRouter);
 
+// Payroll System (Giai đoạn 1: Backend API & Database)
+import payrollRouter, { adminPayrollRouter } from './payroll';
+router.use('/payroll', payrollRouter);
+router.use('/admin/payroll', adminPayrollRouter);
+
 export default router;

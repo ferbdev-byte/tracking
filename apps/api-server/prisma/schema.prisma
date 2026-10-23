@@ -31,6 +31,8 @@ model Organization {
   weeklyAvailabilities WeeklyAvailability[]
   workShifts           WorkShift[]
   exemptDaysOff        ExemptDayOff[]
+  payrollPeriods       PayrollPeriod[]
+  payrollSlips         PayrollSlip[]
   
   createdAt     DateTime     @default(now())
 }
@@ -173,6 +175,13 @@ model User {
   workShifts           WorkShift[]
   exemptDaysOff        ExemptDayOff[]        @relation("UserExemptDays")
   createdExemptDaysOff ExemptDayOff[]        @relation("CreatedExemptDays")
+  createdPayrollPeriods PayrollPeriod[]     @relation("PayrollPeriodCreator")
+  publishedPayrollPeriods PayrollPeriod[]   @relation("PayrollPeriodPublisher")
+  revokedPayrollPeriods   PayrollPeriod[]   @relation("PayrollPeriodRevoker")
+  payrollSlips          PayrollSlip[]         @relation("UserPayrollSlips")
+  publishedPayrollSlips PayrollSlip[]         @relation("PayrollSlipPublisher")
+  revokedPayrollSlips   PayrollSlip[]         @relation("PayrollSlipRevoker")
+  payrollStatusHistories PayrollStatusHistory[] @relation("PayrollHistoryActor")
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -486,3 +495,125 @@ model ExemptDayOff {
   @@index([organizationId, userId])
   @@index([userId, date])
 }
+
+// ==========================================
+// TÍNH NĂNG PHIẾU LƯƠNG (PAYROLL SYSTEM)
+// ==========================================
+
+enum PayrollStatus {
+  DRAFT
+  PUBLISHED
+  REVOKED
+}
+
+enum PayrollItemGroup {
+  INCOME
+  OTHER
+  DEDUCTION
+}
+
+model PayrollPeriod {
+  id              String                 @id @default(uuid())
+  organizationId  String
+  name            String
+  month           Int
+  year            Int
+  status          PayrollStatus          @default(DRAFT)
+  note            String?
+
+  createdById     String
+  publishedAt     DateTime?
+  publishedById   String?
+  revokedAt       DateTime?
+  revokedById     String?
+
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  organization    Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creator         User                   @relation("PayrollPeriodCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  publisher       User?                  @relation("PayrollPeriodPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  revoker         User?                  @relation("PayrollPeriodRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  slips           PayrollSlip[]
+  statusHistories PayrollStatusHistory[]
+
+  @@unique([organizationId, month, year])
+  @@index([organizationId, status])
+  @@index([organizationId, year, month])
+}
+
+model PayrollSlip {
+  id               String                 @id @default(uuid())
+  organizationId   String
+  periodId         String
+  userId           String
+  status           PayrollStatus          @default(DRAFT)
+
+  // Thông tin ngày công
+  standardWorkDays Float?
+  actualWorkDays   Float?
+  overtimeHours    Float?
+
+  // Khoản hiển thị (không tham gia tính toán)
+  remainingAdvance BigInt                 @default(0)
+
+  // Các tổng số tiền (SERVER TỰ ĐỘNG TÍNH TOÁN)
+  totalIncome      BigInt                 @default(0)
+  totalOther       BigInt                 @default(0)
+  totalDeduction   BigInt                 @default(0)
+  netSalary        BigInt                 @default(0)
+
+  note             String?
+
+  publishedAt      DateTime?
+  publishedById    String?
+  revokedAt        DateTime?
+  revokedById      String?
+
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+
+  organization     Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  period           PayrollPeriod          @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  user             User                   @relation("UserPayrollSlips", fields: [userId], references: [id], onDelete: Restrict)
+  publisher        User?                  @relation("PayrollSlipPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
+  revoker          User?                  @relation("PayrollSlipRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  items            PayrollItem[]
+
+  @@unique([periodId, userId])
+  @@index([organizationId, userId, status])
+  @@index([periodId, status])
+}
+
+model PayrollItem {
+  id        String           @id @default(uuid())
+  slipId    String
+  group     PayrollItemGroup
+  name      String
+  amount    BigInt
+  order     Int              @default(0)
+  note      String?
+
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  slip      PayrollSlip      @relation(fields: [slipId], references: [id], onDelete: Cascade)
+
+  @@index([slipId, group, order])
+}
+
+model PayrollStatusHistory {
+  id         String        @id @default(uuid())
+  periodId   String
+  fromStatus PayrollStatus
+  toStatus   PayrollStatus
+  actorId    String
+  reason     String?
+  createdAt  DateTime      @default(now())
+
+  period     PayrollPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  actor      User          @relation("PayrollHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([periodId, createdAt])
+}
+
