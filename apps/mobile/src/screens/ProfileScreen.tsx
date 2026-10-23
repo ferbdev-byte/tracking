@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users } from 'lucide-react-native';
+import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users, Banknote } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
+import { getMyPayrollSlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
@@ -26,9 +27,24 @@ export default function ProfileScreen({ navigation }: any) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
+  const [hasUnreadSlip, setHasUnreadSlip] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
+
+  const checkPayrollUnread = async () => {
+    try {
+      const [slips, lastSeenId] = await Promise.all([
+        getMyPayrollSlips().catch(() => []),
+        AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
+      ]);
+      if (Array.isArray(slips) && slips.length > 0) {
+        setHasUnreadSlip(slips[0].id !== lastSeenId);
+      } else {
+        setHasUnreadSlip(false);
+      }
+    } catch (e) {}
+  };
 
   const reloadProfile = async () => {
     try {
@@ -42,10 +58,17 @@ export default function ProfileScreen({ navigation }: any) {
         const serverUser = res.data?.user || res.data;
         const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser };
         setProfile(newData);
-          await AsyncStorage.setItem('user', JSON.stringify(newData));
+        await AsyncStorage.setItem('user', JSON.stringify(newData));
       }
     } catch (e) {}
+    checkPayrollUnread();
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      checkPayrollUnread();
+    }, [])
+  );
 
   useEffect(() => {
     Animated.parallel([
@@ -221,6 +244,16 @@ export default function ProfileScreen({ navigation }: any) {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+              {renderSettingItem(
+                <Banknote size={20} color="#10B981" />,
+                'Phiếu lương của tôi',
+                'Xem chi tiết thu nhập, công & thực nhận',
+                hasUnreadSlip ? 'MỚI' : undefined,
+                () => {
+                  hapticFeedback.touch();
+                  navigation.navigate('PayrollList');
+                }
+              )}
               {renderSettingItem(<Building2 size={20} color={C.accent} />, 'Phòng ban', undefined, profile?.department || profile?.departmentName || 'Chưa thiết lập')}
               {renderSettingItem(<Briefcase size={20} color={C.accent} />, 'Chức vụ', undefined, profile?.position || 'Chưa thiết lập')}
               {renderSettingItem(<Users size={20} color={C.accent} />, 'Đội nhóm', undefined, profile?.teamName || profile?.team?.name || 'Không có')}

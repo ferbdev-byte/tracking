@@ -37,6 +37,8 @@ import TaskDetailScreen from '../screens/TaskDetailScreen';
 import LeaveScreen from '../screens/LeaveScreen';
 import ReportScreen from '../screens/ReportScreen';
 import StaffScreen from '../screens/StaffScreen';
+import PayrollListScreen from '../screens/PayrollListScreen';
+import PayrollDetailScreen from '../screens/PayrollDetailScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -264,6 +266,8 @@ export default function AppNavigator({
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
         <Stack.Screen name="ReportScreen" component={ReportScreen} />
         <Stack.Screen name="StaffScreen" component={StaffScreen} />
+        <Stack.Screen name="PayrollList" component={PayrollListScreen} />
+        <Stack.Screen name="PayrollDetail" component={PayrollDetailScreen} />
       </Stack.Navigator>
     </View>
   );

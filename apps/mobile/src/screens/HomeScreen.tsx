@@ -31,7 +31,10 @@ import {
   BarChart2,
   FileText,
   Sparkles,
+  Banknote,
+  Bell,
 } from "lucide-react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import NetInfo from "@react-native-community/netinfo";
@@ -39,6 +42,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
+import {
+  getMyPayrollSlips,
+  getMyNotifications,
+  markNotificationRead,
+} from "../api/payroll";
 import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import Skeleton from "../components/ui/Skeleton";
@@ -65,6 +73,10 @@ export default function HomeScreen({ navigation }: any) {
   // Check-in transition state: 'idle' | 'processing' | 'success'
   const [checkinStage, setCheckinStage] = useState<'idle' | 'processing' | 'success'>('idle');
 
+  // Payroll alerts and unread status
+  const [hasUnreadPayroll, setHasUnreadPayroll] = useState(false);
+  const [payrollNotification, setPayrollNotification] = useState<any>(null);
+
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(24)).current;
@@ -76,6 +88,7 @@ export default function HomeScreen({ navigation }: any) {
 
   // Stagger animations for Quick Actions (FadeInDown)
   const quickActionAnims = useRef([
+    new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
@@ -271,6 +284,38 @@ export default function HomeScreen({ navigation }: any) {
       }
     }
   }, [updateElapsedTime]);
+
+  const checkPayrollAlerts = useCallback(async () => {
+    try {
+      const [slips, notifs, lastSeenId] = await Promise.all([
+        getMyPayrollSlips().catch(() => []),
+        getMyNotifications().catch(() => []),
+        AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
+      ]);
+
+      if (isMounted.current) {
+        if (Array.isArray(slips) && slips.length > 0) {
+          setHasUnreadPayroll(slips[0].id !== lastSeenId);
+        } else {
+          setHasUnreadPayroll(false);
+        }
+
+        if (Array.isArray(notifs)) {
+          const unreadPayroll = notifs.find(
+            (n: any) => n.type === 'PAYROLL' && !n.isRead
+          );
+          setPayrollNotification(unreadPayroll || null);
+        }
+      }
+    } catch (e) {}
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+      checkPayrollAlerts();
+    }, [loadData, checkPayrollAlerts])
+  );
 
   const handleCheckinPress = () => {
     if (isActive) {
@@ -706,6 +751,35 @@ export default function HomeScreen({ navigation }: any) {
               </View>
             </Animated.View>
 
+            {/* Banner Thông báo Lương đã về (Chạm mở thẳng chi tiết) */}
+            {payrollNotification && (
+              <TouchableOpacity
+                activeOpacity={0.88}
+                style={styles.payrollAlertBanner}
+                onPress={() => {
+                  hapticFeedback.action();
+                  const notifId = payrollNotification.id;
+                  markNotificationRead(notifId).catch(() => {});
+                  setPayrollNotification(null);
+                  navigation.navigate("PayrollList");
+                }}
+              >
+                <View style={styles.payrollAlertIcon}>
+                  <Banknote size={22} color="#10B981" />
+                </View>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                    <Text style={styles.payrollAlertTitle}>{payrollNotification.title}</Text>
+                    <View style={styles.payrollAlertBadge}>
+                      <Text style={styles.payrollAlertBadgeText}>MỚI</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.payrollAlertBody}>{payrollNotification.body}</Text>
+                </View>
+                <ChevronRight size={18} color="#10B981" />
+              </TouchableOpacity>
+            )}
+
             {/* Quick Actions - Staggered Glass Cards */}
             <ScrollView
               horizontal
@@ -713,6 +787,53 @@ export default function HomeScreen({ navigation }: any) {
               style={styles.quickActions}
               contentContainerStyle={{ paddingHorizontal: 20 }}
             >
+              {/* Quick Action: Phiếu lương (Luôn xuất hiện đầu hoặc cạnh Xin phép) */}
+              <Animated.View
+                style={{
+                  opacity: quickActionAnims[3],
+                  transform: [
+                    {
+                      translateY: quickActionAnims[3].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-16, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AnimatedButton
+                  style={[
+                    styles.actionItem,
+                    {
+                      backgroundColor: C.surface,
+                      borderColor: hasUnreadPayroll ? "rgba(16, 185, 129, 0.45)" : C.border,
+                      shadowColor: C.shadow,
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.touch();
+                    navigation.navigate("PayrollList");
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.actionIconBox,
+                      {
+                        backgroundColor: "rgba(16, 185, 129, 0.16)",
+                        borderColor: "rgba(16, 185, 129, 0.3)",
+                        position: "relative",
+                      },
+                    ]}
+                  >
+                    <Banknote size={22} color="#10B981" />
+                    {hasUnreadPayroll && <View style={styles.unreadDot} />}
+                  </View>
+                  <Text style={[styles.actionLabel, { color: C.text }]}>
+                    Phiếu lương
+                  </Text>
+                </AnimatedButton>
+              </Animated.View>
+
               <Animated.View
                 style={{
                   opacity: quickActionAnims[0],
@@ -1328,4 +1449,56 @@ const styles = StyleSheet.create({
   progressPercent: { fontSize: 13, fontWeight: "800" },
   progressTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 4 },
+
+  payrollAlertBanner: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+    backgroundColor: "rgba(16, 185, 129, 0.12)",
+    borderRadius: 18,
+    borderWidth: 1.2,
+    borderColor: "rgba(16, 185, 129, 0.35)",
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  payrollAlertIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "rgba(16, 185, 129, 0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  payrollAlertTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#ffffff",
+  },
+  payrollAlertBadge: {
+    backgroundColor: "#EF4444",
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  payrollAlertBadgeText: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "#ffffff",
+  },
+  payrollAlertBody: {
+    fontSize: 12,
+    color: "rgba(255, 255, 255, 0.75)",
+  },
+  unreadDot: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: "#EF4444",
+    borderWidth: 1.5,
+    borderColor: "#18181b",
+  },
 });

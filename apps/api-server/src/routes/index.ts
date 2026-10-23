@@ -100,6 +100,12 @@ router.get('/exempt-days/my', getMyExemptDays);
 router.post('/exempt-days/my', createMyExemptDay);
 router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
+// In-App Notifications
+import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../controllers/notifications';
+router.get('/notifications/my', getMyNotifications);
+router.put('/notifications/:id/read', markNotificationAsRead);
+router.post('/notifications/read-all', markAllNotificationsAsRead);
+
 router.use('/admin', adminRouter);
 
 // Payroll System (Giai đoạn 1: Backend API & Database)

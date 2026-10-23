@@ -19,7 +19,8 @@ import {
   History,
   Info,
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Lock
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
 import {
@@ -138,6 +139,12 @@ export default function PayrollPeriodDetailPage() {
       },
       { slipCount: 0, totalIncome: 0, totalDeduction: 0, netSalary: 0 }
     );
+  }, [period?.slips]);
+
+  // Danh sách các phiếu có thực nhận = 0 đ (dùng để cảnh báo khi phát hành)
+  const zeroSalarySlips = useMemo(() => {
+    if (!period?.slips) return [];
+    return period.slips.filter((s) => Number(s.netSalary || 0) === 0);
   }, [period?.slips]);
 
   // Lọc phiếu theo tìm kiếm
@@ -511,7 +518,7 @@ export default function PayrollPeriodDetailPage() {
                 onChange={(e) => setSlipSearch(e.target.value)}
                 className="px-3 py-1.5 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-xs w-full sm:w-64 focus:outline-none focus:border-[var(--fp-accent)]"
               />
-              {period.status === 'DRAFT' && (
+              {period.status === 'DRAFT' ? (
                 <button
                   type="button"
                   onClick={() => setIsImportModalOpen(true)}
@@ -520,6 +527,14 @@ export default function PayrollPeriodDetailPage() {
                   <FileSpreadsheet size={14} />
                   Nhập bảng chấm công
                 </button>
+              ) : (
+                <span
+                  title="Kỳ lương đã phát hành/thu hồi, việc nhập chấm công đã bị khóa."
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center gap-1.5 whitespace-nowrap select-none"
+                >
+                  <Lock size={13} className="text-amber-400" />
+                  Đã khóa chấm công
+                </span>
               )}
             </div>
           </div>
@@ -696,17 +711,45 @@ export default function PayrollPeriodDetailPage() {
           open={isPublishModalOpen}
           title="Xác nhận phát hành bảng lương"
           message={
-            <div className="space-y-2 text-sm">
+            <div className="space-y-3 text-sm">
               <p>
-                Sau khi phát hành, toàn bộ <strong className="text-white">{period.slips?.length || 0} phiếu lương</strong> trong
+                Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} phiếu lương</strong> trong
                 kỳ <strong className="text-[var(--fp-accent)]">{period.name}</strong> sẽ được công khai.
               </p>
-              <p className="text-amber-400/90 text-xs bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
-                🔔 Nhân viên thuộc tổ chức sẽ có thể xem chi tiết tiền lương của mình ngay trên ứng dụng di động.
+
+              {/* Tóm tắt thông tin phát hành: số phiếu và tổng thực nhận */}
+              <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--fp-text-muted)]">Tổng số phiếu lương:</span>
+                  <span className="font-semibold text-white">{totals.slipCount} phiếu</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-[var(--fp-border)]">
+                  <span className="text-[var(--fp-text-muted)]">Tổng thực nhận (Net):</span>
+                  <span className="text-sm font-bold text-[var(--fp-accent)]">{formatVND(totals.netSalary)}</span>
+                </div>
+              </div>
+
+              {/* Cảnh báo màu vàng nếu có phiếu thực nhận = 0 đ */}
+              {zeroSalarySlips.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2.5">
+                  <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-400" />
+                  <div className="space-y-0.5">
+                    <div className="font-semibold text-amber-200">
+                      Có {zeroSalarySlips.length} phiếu thực nhận 0 đ
+                    </div>
+                    <div className="text-amber-300/80">
+                      Hệ thống vẫn cho phép phát hành nếu những nhân viên này không phát sinh lương trong kỳ.
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+                🔔 Từng nhân viên có phiếu sẽ nhận thông báo &quot;Lương tháng {period.month}/{period.year} đã về&quot; và có thể xem chi tiết phiếu lương trên app di động.
               </p>
             </div>
           }
-          confirmText={isSubmittingAction ? 'Đang phát hành...' : 'Phát hành ngay'}
+          confirmText={isSubmittingAction ? 'Đang phát hành...' : 'Xác nhận phát hành'}
           cancelText="Hủy bỏ"
           onConfirm={handlePublish}
           onCancel={() => setIsPublishModalOpen(false)}

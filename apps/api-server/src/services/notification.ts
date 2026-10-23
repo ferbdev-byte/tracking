@@ -17,7 +17,7 @@ export async function sendPushNotification(userId: string, title: string, body: 
       data: {
         userId,
         organizationId: user.organizationId,
-        type: 'SYSTEM',
+        type: (typeof data?.type === 'string' && data.type) ? data.type : 'SYSTEM',
         title,
         body,
         isRead: false

@@ -1,5 +1,43 @@
 import { PrismaClient, PayrollStatus, PayrollItemGroup } from '@prisma/client';
 import { prisma } from '../db';
+import { sendPushNotification } from './notification';
+
+export function calculateEffectiveWorkDays(
+  actualWorkDays: number | null | undefined,
+  standardWorkDays: number | null | undefined,
+  year?: number,
+  month?: number
+) {
+  const std = (standardWorkDays != null && !isNaN(Number(standardWorkDays)))
+    ? Number(standardWorkDays)
+    : (year && month ? new Date(year, month, 0).getDate() - 2 : 26);
+
+  const act = (actualWorkDays != null && !isNaN(Number(actualWorkDays)))
+    ? Number(actualWorkDays)
+    : null;
+
+  if (act == null) {
+    return {
+      standardWorkDays: std,
+      actualWorkDays: null,
+      effectiveWorkDays: null,
+      isOverStandard: false,
+      overDays: 0
+    };
+  }
+
+  const effective = Math.min(act, std);
+  const isOver = act > std;
+  const overDays = isOver ? Number((act - std).toFixed(2)) : 0;
+
+  return {
+    standardWorkDays: std,
+    actualWorkDays: act,
+    effectiveWorkDays: effective,
+    isOverStandard: isOver,
+    overDays
+  };
+}
 
 export interface CreatePeriodDTO {
   month: number;
@@ -73,14 +111,21 @@ export class PayrollService {
    */
   public serializeSlip(slip: any): any {
     if (!slip) return null;
+    const year = slip.period?.year;
+    const month = slip.period?.month;
+    const workMetrics = calculateEffectiveWorkDays(slip.actualWorkDays, slip.standardWorkDays, year, month);
+
     return {
       id: slip.id,
       organizationId: slip.organizationId,
       periodId: slip.periodId,
       userId: slip.userId,
       status: slip.status,
-      standardWorkDays: slip.standardWorkDays != null ? Number(slip.standardWorkDays) : null,
-      actualWorkDays: slip.actualWorkDays != null ? Number(slip.actualWorkDays) : null,
+      standardWorkDays: workMetrics.standardWorkDays,
+      actualWorkDays: workMetrics.actualWorkDays,
+      effectiveWorkDays: workMetrics.effectiveWorkDays,
+      overDays: workMetrics.overDays,
+      isOverStandard: workMetrics.isOverStandard,
       overtimeHours: slip.overtimeHours != null ? Number(slip.overtimeHours) : null,
       remainingAdvance: slip.remainingAdvance != null ? Number(slip.remainingAdvance) : 0,
       totalIncome: slip.totalIncome != null ? Number(slip.totalIncome) : 0,
@@ -689,9 +734,42 @@ export class PayrollService {
         success: true,
         periodId,
         status: 'PUBLISHED',
-        publishedSlipCount: period.slips.length
+        periodMonth: period.month,
+        periodYear: period.year,
+        publishedSlipCount: period.slips.length,
+        slips: period.slips.map((s) => ({ id: s.id, userId: s.userId }))
       };
     });
+
+    // 2. Sau khi transaction phát hành thành công: Gửi thông báo cho từng nhân viên có phiếu
+    // Ràng buộc: Lỗi gửi push hoặc lỗi thông báo KHÔNG được làm rollback phát hành
+    const notifyTitle = 'Lương đã về';
+    const notifyBody = `Lương tháng ${result.periodMonth}/${result.periodYear} đã về`;
+
+    (async () => {
+      for (const slip of result.slips) {
+        try {
+          await sendPushNotification(slip.userId, notifyTitle, notifyBody, {
+            type: 'PAYROLL',
+            periodId: result.periodId,
+            slipId: slip.id,
+            month: result.periodMonth,
+            year: result.periodYear
+          });
+        } catch (pushErr) {
+          console.error(`[payroll] Không thể gửi thông báo phát hành lương tới user ${slip.userId}:`, pushErr);
+        }
+      }
+    })().catch((err) => {
+      console.error('[payroll] Lỗi trong tiến trình gửi thông báo lương:', err);
+    });
+
+    return {
+      success: true,
+      periodId: result.periodId,
+      status: 'PUBLISHED',
+      publishedSlipCount: result.publishedSlipCount
+    };
   }
 
   /**
@@ -839,23 +917,34 @@ export class PayrollService {
       orderBy: [{ period: { year: 'desc' } }, { period: { month: 'desc' } }]
     });
 
-    return slips.map((s) => ({
-      id: s.id,
-      periodId: s.periodId,
-      periodName: s.period.name,
-      month: s.period.month,
-      year: s.period.year,
-      standardWorkDays: s.standardWorkDays != null ? Number(s.standardWorkDays) : null,
-      actualWorkDays: s.actualWorkDays != null ? Number(s.actualWorkDays) : null,
-      overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
-      remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
-      totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
-      totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
-      totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
-      netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
-      status: s.status,
-      publishedAt: s.publishedAt
-    }));
+    return slips.map((s) => {
+      const workMetrics = calculateEffectiveWorkDays(
+        s.actualWorkDays,
+        s.standardWorkDays,
+        s.period.year,
+        s.period.month
+      );
+      return {
+        id: s.id,
+        periodId: s.periodId,
+        periodName: s.period.name,
+        month: s.period.month,
+        year: s.period.year,
+        standardWorkDays: workMetrics.standardWorkDays,
+        actualWorkDays: workMetrics.actualWorkDays,
+        effectiveWorkDays: workMetrics.effectiveWorkDays,
+        overDays: workMetrics.overDays,
+        isOverStandard: workMetrics.isOverStandard,
+        overtimeHours: s.overtimeHours != null ? Number(s.overtimeHours) : null,
+        remainingAdvance: s.remainingAdvance != null ? Number(s.remainingAdvance) : 0,
+        totalIncome: s.totalIncome != null ? Number(s.totalIncome) : 0,
+        totalOther: s.totalOther != null ? Number(s.totalOther) : 0,
+        totalDeduction: s.totalDeduction != null ? Number(s.totalDeduction) : 0,
+        netSalary: s.netSalary != null ? Number(s.netSalary) : 0,
+        status: s.status,
+        publishedAt: s.publishedAt
+      };
+    });
   }
 
   /**
