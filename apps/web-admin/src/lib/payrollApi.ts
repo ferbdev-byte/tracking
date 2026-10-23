@@ -1,0 +1,316 @@
+import { authFetch } from './auth';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
+export type PayrollStatus = 'DRAFT' | 'PUBLISHED' | 'REVOKED';
+export type PayrollItemGroup = 'INCOME' | 'OTHER' | 'DEDUCTION';
+
+export interface PayrollUser {
+  id: string;
+  fullName: string | null;
+  employeeCode: string | null;
+  department?: string | null;
+  position?: string | null;
+  avatarUrl?: string | null;
+  username?: string;
+}
+
+export interface PayrollItemDetail {
+  id: string;
+  slipId: string;
+  group: PayrollItemGroup;
+  name: string;
+  amount: number;
+  order: number;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PayrollSlipItem {
+  id: string;
+  organizationId: string;
+  periodId: string;
+  userId: string;
+  status: PayrollStatus;
+  standardWorkDays: number | null;
+  actualWorkDays: number | null;
+  overtimeHours: number | null;
+  remainingAdvance: number;
+  totalIncome: number;
+  totalOther: number;
+  totalDeduction: number;
+  netSalary: number;
+  note: string | null;
+  publishedAt: string | null;
+  publishedById: string | null;
+  revokedAt: string | null;
+  revokedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: PayrollUser;
+  items?: PayrollItemDetail[];
+}
+
+export interface PayrollStatusHistoryItem {
+  id: string;
+  fromStatus: PayrollStatus;
+  toStatus: PayrollStatus;
+  actorId: string;
+  reason: string | null;
+  createdAt: string;
+  actor?: {
+    id: string;
+    fullName: string | null;
+    username: string;
+  };
+}
+
+export interface PayrollPeriodSummary {
+  id: string;
+  organizationId: string;
+  name: string;
+  month: number;
+  year: number;
+  status: PayrollStatus;
+  note: string | null;
+  createdById: string;
+  publishedAt: string | null;
+  publishedById: string | null;
+  revokedAt: string | null;
+  revokedById: string | null;
+  createdAt: string;
+  updatedAt: string;
+  slipCount: number;
+  creator?: { id: string; fullName: string | null; username: string };
+  publisher?: { id: string; fullName: string | null; username: string };
+  revoker?: { id: string; fullName: string | null; username: string };
+}
+
+export interface PayrollPeriodDetail extends PayrollPeriodSummary {
+  slips: PayrollSlipItem[];
+  statusHistories?: PayrollStatusHistoryItem[];
+}
+
+export interface NegativeSalarySlipDetail {
+  slipId: string;
+  userId: string;
+  employeeCode: string;
+  fullName: string;
+  netSalary: number;
+}
+
+export class PayrollApiError extends Error {
+  status: number;
+  code?: string;
+  details?: any;
+  isForbidden: boolean;
+  isConflict: boolean;
+  isNotFound: boolean;
+  isBadRequest: boolean;
+
+  constructor(status: number, message: string, code?: string, details?: any) {
+    super(message);
+    this.name = 'PayrollApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.isForbidden = status === 403;
+    this.isConflict = status === 409;
+    this.isNotFound = status === 404;
+    this.isBadRequest = status === 400;
+  }
+}
+
+/**
+ * Định dạng tiền tệ VND với dấu chấm ngăn cách hàng nghìn và hậu tố đ
+ * Ví dụ: 15000000 -> 15.000.000 đ, -500000 -> -500.000 đ
+ */
+export function formatVND(amount: number | null | undefined): string {
+  if (amount == null || isNaN(Number(amount))) return '0 đ';
+  const val = Math.round(Number(amount));
+  return val.toLocaleString('vi-VN').replace(/,/g, '.') + ' đ';
+}
+
+async function handleResponse<T>(res: Response, defaultErrorMsg: string): Promise<T> {
+  if (res.ok) {
+    const json = await res.json();
+    return (json.data !== undefined ? json.data : json) as T;
+  }
+
+  let errorMessage = defaultErrorMsg;
+  let errorCode: string | undefined;
+  let errorDetails: any;
+
+  try {
+    const errorJson = await res.json();
+    if (errorJson && typeof errorJson.error === 'string') {
+      errorMessage = errorJson.error;
+    } else if (errorJson && typeof errorJson.message === 'string') {
+      errorMessage = errorJson.message;
+    }
+    if (errorJson?.code) {
+      errorCode = errorJson.code;
+    }
+    if (errorJson?.details) {
+      errorDetails = errorJson.details;
+    }
+  } catch {
+    // Giữ thông báo mặc định nếu không parse được JSON
+  }
+
+  if (res.status === 403) {
+    errorMessage = errorMessage || 'Bạn không có quyền thực hiện thao tác này (Chỉ SUPER_ADMIN).';
+  } else if (res.status === 404) {
+    errorMessage = errorMessage || 'Không tìm thấy dữ liệu kỳ lương hoặc phiếu lương yêu cầu.';
+  }
+
+  throw new PayrollApiError(res.status, errorMessage, errorCode, errorDetails);
+}
+
+// ==========================================
+// CÁC HÀM GỌI API CHO QUẢN TRỊ BẢNG LƯƠNG
+// ==========================================
+
+export async function getPayrollPeriods(filter?: {
+  year?: number;
+  status?: PayrollStatus | 'ALL';
+}): Promise<PayrollPeriodSummary[]> {
+  const params = new URLSearchParams();
+  if (filter?.year) params.append('year', String(filter.year));
+  if (filter?.status && filter.status !== 'ALL') params.append('status', filter.status);
+
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods${query}`);
+  return handleResponse<PayrollPeriodSummary[]>(res, 'Không thể tải danh sách kỳ lương');
+}
+
+export async function createPayrollPeriod(data: {
+  month: number;
+  year: number;
+  name: string;
+  note?: string;
+}): Promise<PayrollPeriodSummary> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  return handleResponse<PayrollPeriodSummary>(res, 'Không thể khởi tạo kỳ lương');
+}
+
+export async function getPayrollPeriodDetail(id: string): Promise<PayrollPeriodDetail> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}`);
+  return handleResponse<PayrollPeriodDetail>(res, 'Không thể tải chi tiết kỳ lương');
+}
+
+export async function updatePayrollPeriod(
+  id: string,
+  data: { name?: string; note?: string }
+): Promise<PayrollPeriodSummary> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data)
+  });
+  return handleResponse<PayrollPeriodSummary>(res, 'Không thể cập nhật kỳ lương');
+}
+
+export async function deletePayrollPeriod(id: string): Promise<{ id: string }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}`, {
+    method: 'DELETE'
+  });
+  return handleResponse<{ id: string }>(res, 'Không thể xóa kỳ lương');
+}
+
+export async function publishPayrollPeriod(id: string): Promise<{
+  periodId: string;
+  status: PayrollStatus;
+  publishedSlipCount: number;
+  publishedAt: string;
+}> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}/publish`, {
+    method: 'POST'
+  });
+  return handleResponse<{
+    periodId: string;
+    status: PayrollStatus;
+    publishedSlipCount: number;
+    publishedAt: string;
+  }>(res, 'Không thể phát hành kỳ lương');
+}
+
+export async function revokePayrollPeriod(
+  id: string,
+  reason: string
+): Promise<{
+  periodId: string;
+  status: PayrollStatus;
+  reason: string;
+  revokedAt: string;
+}> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}/revoke`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  return handleResponse<{
+    periodId: string;
+    status: PayrollStatus;
+    reason: string;
+    revokedAt: string;
+  }>(res, 'Không thể thu hồi kỳ lương');
+}
+
+export async function reopenPayrollPeriod(
+  id: string,
+  reason?: string
+): Promise<{
+  periodId: string;
+  status: PayrollStatus;
+  reopenedAt: string;
+}> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${id}/reopen`, {
+    method: 'POST',
+    body: JSON.stringify({ reason })
+  });
+  return handleResponse<{
+    periodId: string;
+    status: PayrollStatus;
+    reopenedAt: string;
+  }>(res, 'Không thể mở lại kỳ lương');
+}
+
+export async function upsertPayrollSlip(
+  periodId: string,
+  data: {
+    userId: string;
+    standardWorkDays?: number | null;
+    actualWorkDays?: number | null;
+    overtimeHours?: number | null;
+    remainingAdvance?: number | null;
+    note?: string | null;
+    items?: Array<{
+      group: PayrollItemGroup;
+      name: string;
+      amount: number;
+      order?: number;
+      note?: string;
+    }>;
+  }
+): Promise<PayrollSlipItem> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/slips`, {
+    method: 'POST',
+    body: JSON.stringify(data)
+  });
+  return handleResponse<PayrollSlipItem>(res, 'Không thể lưu phiếu lương nhân viên');
+}
+
+export async function getPayrollSlipDetail(slipId: string): Promise<PayrollSlipItem> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}`);
+  return handleResponse<PayrollSlipItem>(res, 'Không thể tải chi tiết phiếu lương');
+}
+
+export async function deletePayrollSlip(slipId: string): Promise<{ id: string }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}`, {
+    method: 'DELETE'
+  });
+  return handleResponse<{ id: string }>(res, 'Không thể xóa phiếu lương');
+}
