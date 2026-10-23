@@ -15,7 +15,12 @@ import {
   reopenAdminPeriod,
   getMyPayrollSlips,
   getMyPayrollSlipDetail,
-  importTimesheet
+  importTimesheet,
+  publishAdminSalaryPeriod,
+  saveAdminSalarySlip,
+  saveAdminSalarySlipsBatch,
+  getMySalarySlips,
+  getMySalarySlipDetail
 } from '../controllers/payroll';
 
 /**
@@ -68,6 +73,9 @@ adminPayrollRouter.delete('/periods/:id', deleteAdminPeriod);
 
 adminPayrollRouter.post('/periods/:id/slips', upsertAdminSlip);
 adminPayrollRouter.post('/periods/:id/publish', publishAdminPeriod);
+adminPayrollRouter.post('/periods/:id/publish-salary', publishAdminSalaryPeriod);
+adminPayrollRouter.post('/periods/:id/salary-slips', saveAdminSalarySlip);
+adminPayrollRouter.post('/periods/:id/salary-slips/batch', saveAdminSalarySlipsBatch);
 adminPayrollRouter.post('/periods/:id/revoke', revokeAdminPeriod);
 adminPayrollRouter.post('/periods/:id/reopen', reopenAdminPeriod);
 
@@ -80,9 +88,13 @@ adminPayrollRouter.post('/import-timesheet', importTimesheet);
 // ==========================================
 const mainPayrollRouter = Router();
 
-// Endpoints cho nhân viên (Mobile)
+// Endpoints bảng công cho nhân viên (Mobile)
 mainPayrollRouter.get('/my-slips', employeePayrollLimiter, getMyPayrollSlips);
 mainPayrollRouter.get('/my-slips/:id', employeePayrollLimiter, getMyPayrollSlipDetail);
+
+// Endpoints phiếu lương kế toán cho nhân viên (Mobile)
+mainPayrollRouter.get('/my-salary-slips', employeePayrollLimiter, getMySalarySlips);
+mainPayrollRouter.get('/my-salary-slips/:id', employeePayrollLimiter, getMySalarySlipDetail);
 
 // Hỗ trợ alias /payroll/admin/...
 mainPayrollRouter.use('/admin', adminPayrollRouter);

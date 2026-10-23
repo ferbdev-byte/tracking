@@ -178,9 +178,11 @@ model User {
   createdPayrollPeriods PayrollPeriod[]     @relation("PayrollPeriodCreator")
   publishedPayrollPeriods PayrollPeriod[]   @relation("PayrollPeriodPublisher")
   revokedPayrollPeriods   PayrollPeriod[]   @relation("PayrollPeriodRevoker")
+  publishedSalaryPeriods  PayrollPeriod[]   @relation("PayrollPeriodSalaryPublisher")
   payrollSlips          PayrollSlip[]         @relation("UserPayrollSlips")
   publishedPayrollSlips PayrollSlip[]         @relation("PayrollSlipPublisher")
   revokedPayrollSlips   PayrollSlip[]         @relation("PayrollSlipRevoker")
+  publishedSalarySlips  PayrollSlip[]         @relation("PayrollSlipSalaryPublisher")
   payrollStatusHistories PayrollStatusHistory[] @relation("PayrollHistoryActor")
 
   @@unique([id, organizationId])
@@ -527,6 +529,11 @@ model PayrollPeriod {
   revokedAt       DateTime?
   revokedById     String?
 
+  // Phát hành phiếu lương độc lập với bảng công
+  salaryStatus        PayrollStatus          @default(DRAFT)
+  salaryPublishedAt   DateTime?
+  salaryPublishedById String?
+
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt
 
@@ -534,11 +541,13 @@ model PayrollPeriod {
   creator         User                   @relation("PayrollPeriodCreator", fields: [createdById], references: [id], onDelete: Restrict)
   publisher       User?                  @relation("PayrollPeriodPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
   revoker         User?                  @relation("PayrollPeriodRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  salaryPublisher User?                  @relation("PayrollPeriodSalaryPublisher", fields: [salaryPublishedById], references: [id], onDelete: SetNull)
   slips           PayrollSlip[]
   statusHistories PayrollStatusHistory[]
 
   @@unique([organizationId, month, year])
   @@index([organizationId, status])
+  @@index([organizationId, salaryStatus])
   @@index([organizationId, year, month])
 }
 
@@ -548,6 +557,11 @@ model PayrollSlip {
   periodId         String
   userId           String
   status           PayrollStatus          @default(DRAFT)
+
+  // Phát hành phiếu lương độc lập với bảng công
+  salaryStatus        PayrollStatus          @default(DRAFT)
+  salaryPublishedAt   DateTime?
+  salaryPublishedById String?
 
   // Thông tin ngày công & nghỉ
   standardWorkDays Float?
@@ -580,11 +594,14 @@ model PayrollSlip {
   user             User                   @relation("UserPayrollSlips", fields: [userId], references: [id], onDelete: Restrict)
   publisher        User?                  @relation("PayrollSlipPublisher", fields: [publishedById], references: [id], onDelete: SetNull)
   revoker          User?                  @relation("PayrollSlipRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  salaryPublisher  User?                  @relation("PayrollSlipSalaryPublisher", fields: [salaryPublishedById], references: [id], onDelete: SetNull)
   items            PayrollItem[]
 
   @@unique([periodId, userId])
   @@index([organizationId, userId, status])
+  @@index([organizationId, userId, salaryStatus])
   @@index([periodId, status])
+  @@index([periodId, salaryStatus])
 }
 
 model PayrollItem {

@@ -45,6 +45,7 @@ import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import {
   getMyPayrollSlips,
+  getMySalarySlips,
   getMyNotifications,
   markNotificationRead,
 } from "../api/payroll";
@@ -74,9 +75,11 @@ export default function HomeScreen({ navigation }: any) {
   // Check-in transition state: 'idle' | 'processing' | 'success'
   const [checkinStage, setCheckinStage] = useState<'idle' | 'processing' | 'success'>('idle');
 
-  // Payroll alerts and unread status
+  // Payroll & Salary alerts and unread status
   const [hasUnreadPayroll, setHasUnreadPayroll] = useState(false);
   const [payrollNotification, setPayrollNotification] = useState<any>(null);
+  const [hasUnreadSalary, setHasUnreadSalary] = useState(false);
+  const [salaryNotification, setSalaryNotification] = useState<any>(null);
 
   // Animations
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -89,6 +92,7 @@ export default function HomeScreen({ navigation }: any) {
 
   // Stagger animations for Quick Actions (FadeInDown)
   const quickActionAnims = useRef([
+    new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
     new Animated.Value(0),
@@ -288,10 +292,12 @@ export default function HomeScreen({ navigation }: any) {
 
   const checkPayrollAlerts = useCallback(async () => {
     try {
-      const [slips, notifs, lastSeenId] = await Promise.all([
+      const [slips, salarySlips, notifs, lastSeenId, lastSeenSalaryId] = await Promise.all([
         getMyPayrollSlips().catch(() => []),
+        getMySalarySlips().catch(() => []),
         getMyNotifications().catch(() => []),
         AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
+        AsyncStorage.getItem('last_seen_salary_slip_id').catch(() => null),
       ]);
 
       if (isMounted.current) {
@@ -301,7 +307,18 @@ export default function HomeScreen({ navigation }: any) {
           setHasUnreadPayroll(false);
         }
 
+        if (Array.isArray(salarySlips) && salarySlips.length > 0) {
+          setHasUnreadSalary(salarySlips[0].id !== lastSeenSalaryId);
+        } else {
+          setHasUnreadSalary(false);
+        }
+
         if (Array.isArray(notifs)) {
+          const unreadSalary = notifs.find(
+            (n: any) => n.type === 'SALARY_SLIP' && !n.isRead
+          );
+          setSalaryNotification(unreadSalary || null);
+
           const unreadPayroll = notifs.find(
             (n: any) => n.type === 'PAYROLL' && !n.isRead
           );
@@ -752,6 +769,40 @@ export default function HomeScreen({ navigation }: any) {
               </View>
             </Animated.View>
 
+            {/* Banner Thông báo Lương đã về (Chạm mở thẳng chi tiết) */}
+            {salaryNotification && (
+              <TouchableOpacity
+                activeOpacity={0.88}
+                style={[styles.payrollAlertBanner, { borderColor: 'rgba(16, 185, 129, 0.4)', backgroundColor: 'rgba(16, 185, 129, 0.12)' }]}
+                onPress={() => {
+                  hapticFeedback.action();
+                  const notifId = salaryNotification.id;
+                  markNotificationRead(notifId).catch(() => {});
+                  const slipId = salaryNotification.data?.slipId || salaryNotification.slipId;
+                  setSalaryNotification(null);
+                  if (slipId) {
+                    navigation.navigate("SalaryDetail", { slipId, notificationId: notifId });
+                  } else {
+                    navigation.navigate("SalaryList");
+                  }
+                }}
+              >
+                <View style={[styles.payrollAlertIcon, { backgroundColor: 'rgba(16, 185, 129, 0.2)' }]}>
+                  <Banknote size={22} color="#10B981" />
+                </View>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                    <Text style={styles.payrollAlertTitle}>{salaryNotification.title}</Text>
+                    <View style={styles.payrollAlertBadge}>
+                      <Text style={styles.payrollAlertBadgeText}>MỚI</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.payrollAlertBody}>{salaryNotification.body}</Text>
+                </View>
+                <ChevronRight size={18} color="#10B981" />
+              </TouchableOpacity>
+            )}
+
             {/* Banner Thông báo Bảng công đã có (Chạm mở thẳng chi tiết) */}
             {payrollNotification && (
               <TouchableOpacity
@@ -771,7 +822,7 @@ export default function HomeScreen({ navigation }: any) {
                 }}
               >
                 <View style={styles.payrollAlertIcon}>
-                  <FileSpreadsheet size={22} color="#10B981" />
+                  <FileSpreadsheet size={22} color="#0A7EA4" />
                 </View>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
@@ -782,7 +833,7 @@ export default function HomeScreen({ navigation }: any) {
                   </View>
                   <Text style={styles.payrollAlertBody}>{payrollNotification.body}</Text>
                 </View>
-                <ChevronRight size={18} color="#10B981" />
+                <ChevronRight size={18} color="#0A7EA4" />
               </TouchableOpacity>
             )}
 
@@ -793,6 +844,53 @@ export default function HomeScreen({ navigation }: any) {
               style={styles.quickActions}
               contentContainerStyle={{ paddingHorizontal: 20 }}
             >
+              {/* Quick Action: Phiếu lương (Mới) */}
+              <Animated.View
+                style={{
+                  opacity: quickActionAnims[4],
+                  transform: [
+                    {
+                      translateY: quickActionAnims[4].interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-16, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <AnimatedButton
+                  style={[
+                    styles.actionItem,
+                    {
+                      backgroundColor: C.surface,
+                      borderColor: hasUnreadSalary ? "rgba(16, 185, 129, 0.55)" : C.border,
+                      shadowColor: C.shadow,
+                    },
+                  ]}
+                  onPress={() => {
+                    hapticFeedback.touch();
+                    navigation.navigate("SalaryList");
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.actionIconBox,
+                      {
+                        backgroundColor: "rgba(16, 185, 129, 0.18)",
+                        borderColor: "rgba(16, 185, 129, 0.35)",
+                        position: "relative",
+                      },
+                    ]}
+                  >
+                    <Banknote size={22} color="#10B981" />
+                    {hasUnreadSalary && <View style={styles.unreadDot} />}
+                  </View>
+                  <Text style={[styles.actionLabel, { color: C.text }]}>
+                    Phiếu lương
+                  </Text>
+                </AnimatedButton>
+              </Animated.View>
+
               {/* Quick Action: Bảng công */}
               <Animated.View
                 style={{
@@ -812,7 +910,7 @@ export default function HomeScreen({ navigation }: any) {
                     styles.actionItem,
                     {
                       backgroundColor: C.surface,
-                      borderColor: hasUnreadPayroll ? "rgba(16, 185, 129, 0.45)" : C.border,
+                      borderColor: hasUnreadPayroll ? "rgba(10, 126, 164, 0.45)" : C.border,
                       shadowColor: C.shadow,
                     },
                   ]}
@@ -825,13 +923,13 @@ export default function HomeScreen({ navigation }: any) {
                     style={[
                       styles.actionIconBox,
                       {
-                        backgroundColor: "rgba(16, 185, 129, 0.16)",
-                        borderColor: "rgba(16, 185, 129, 0.3)",
+                        backgroundColor: "rgba(10, 126, 164, 0.16)",
+                        borderColor: "rgba(10, 126, 164, 0.3)",
                         position: "relative",
                       },
                     ]}
                   >
-                    <FileSpreadsheet size={22} color="#10B981" />
+                    <FileSpreadsheet size={22} color="#0A7EA4" />
                     {hasUnreadPayroll && <View style={styles.unreadDot} />}
                   </View>
                   <Text style={[styles.actionLabel, { color: C.text }]}>

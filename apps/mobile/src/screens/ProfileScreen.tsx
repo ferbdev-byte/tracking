@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
-import { getMyPayrollSlips } from '../api/payroll';
+import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import { theme } from '../theme';
@@ -28,21 +28,21 @@ export default function ProfileScreen({ navigation }: any) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [hasUnreadSlip, setHasUnreadSlip] = useState(false);
+  const [hasUnreadSalarySlip, setHasUnreadSalarySlip] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(20)).current;
 
   const checkPayrollUnread = async () => {
     try {
-      const [slips, lastSeenId] = await Promise.all([
+      const [slips, salarySlips, lastSeenId, lastSeenSalaryId] = await Promise.all([
         getMyPayrollSlips().catch(() => []),
+        getMySalarySlips().catch(() => []),
         AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
+        AsyncStorage.getItem('last_seen_salary_slip_id').catch(() => null),
       ]);
-      if (Array.isArray(slips) && slips.length > 0) {
-        setHasUnreadSlip(slips[0].id !== lastSeenId);
-      } else {
-        setHasUnreadSlip(false);
-      }
+      setHasUnreadSlip(Array.isArray(slips) && slips.length > 0 && slips[0].id !== lastSeenId);
+      setHasUnreadSalarySlip(Array.isArray(salarySlips) && salarySlips.length > 0 && salarySlips[0].id !== lastSeenSalaryId);
     } catch (e) {}
   };
 
@@ -245,7 +245,17 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(
-                <FileSpreadsheet size={20} color="#10B981" />,
+                <Banknote size={20} color="#10B981" />,
+                'Phiếu lương của tôi',
+                'Xem chi tiết phiếu lương hàng tháng từ kế toán',
+                hasUnreadSalarySlip ? 'MỚI' : undefined,
+                () => {
+                  hapticFeedback.touch();
+                  navigation.navigate('SalaryList');
+                }
+              )}
+              {renderSettingItem(
+                <FileSpreadsheet size={20} color="#0A7EA4" />,
                 'Bảng công của tôi',
                 'Xem chi tiết ngày công, nghỉ & tăng ca',
                 hasUnreadSlip ? 'MỚI' : undefined,

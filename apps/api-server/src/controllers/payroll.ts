@@ -463,3 +463,178 @@ export const getMyPayrollSlipDetail = async (req: AuthorizedRequest, res: Respon
     return res.status(500).json({ error: 'Lỗi máy chủ khi lấy chi tiết phiếu lương' });
   }
 };
+
+// ==========================================
+// CÁC HANDLER CHO PHIẾU LƯƠNG KẾ TOÁN (SALARY SLIPS)
+// ==========================================
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/publish-salary
+ * Phát hành phiếu lương độc lập với phát hành bảng công (SUPER_ADMIN only)
+ * Idempotent, không gửi push lặp
+ */
+export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const result = await payrollService.publishSalaryPeriod(authUser.organizationId, id, authUser.id);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_PUBLISH_SALARY',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: {
+        periodId: id,
+        salaryStatus: 'PUBLISHED',
+        publishedSlipCount: result.publishedSlipCount,
+        alreadyPublished: (result as any).alreadyPublished || false
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: (result as any).alreadyPublished
+        ? 'Phiếu lương của kỳ này đã được phát hành trước đó'
+        : 'Phát hành phiếu lương thành công cho nhân viên'
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error publishAdminSalaryPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể phát hành phiếu lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/salary-slips
+ * Lưu 1 phiếu lương từ kế toán theo kỳ + mã nhân viên
+ */
+export const saveAdminSalarySlip = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const result = await payrollService.saveSalarySlip(authUser.organizationId, id, authUser.id, req.body);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_SLIP_SAVE',
+      resourceType: 'PayrollSlip',
+      resourceId: result.slip.id,
+      metadata: {
+        periodId: id,
+        employeeCode: req.body.employeeCode,
+        warningsCount: result.warnings.length
+      }
+    });
+
+    return res.json({
+      data: result.slip,
+      warnings: result.warnings,
+      message: 'Lưu phiếu lương thành công'
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error saveAdminSalarySlip:', error);
+    return res.status(400).json({ error: error.message || 'Không thể lưu phiếu lương' });
+  }
+};
+
+/**
+ * POST /api/v1/admin/payroll/periods/:id/salary-slips/batch
+ * Lưu hàng loạt phiếu lương theo mảng dữ liệu kế toán
+ */
+export const saveAdminSalarySlipsBatch = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const slips = Array.isArray(req.body) ? req.body : req.body.slips;
+
+    if (!Array.isArray(slips)) {
+      return res.status(400).json({ error: 'Dữ liệu slips phải là mảng các phiếu lương' });
+    }
+
+    const result = await payrollService.saveSalarySlipsBatch(authUser.organizationId, id, authUser.id, slips);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_SALARY_SLIPS_BATCH_SAVE',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: {
+        periodId: id,
+        total: result.total,
+        successCount: result.successCount,
+        failedCount: result.failedCount
+      }
+    });
+
+    return res.json({
+      data: result,
+      message: `Đã xử lý ${result.successCount}/${result.total} phiếu lương`
+    });
+  } catch (error: any) {
+    console.error('[payroll] Error saveAdminSalarySlipsBatch:', error);
+    return res.status(400).json({ error: error.message || 'Không thể lưu danh sách phiếu lương' });
+  }
+};
+
+/**
+ * GET /api/v1/payroll/my-salary-slips
+ * Nhân viên xem danh sách PHIẾU LƯƠNG của CHÍNH MÌNH (chỉ khi salaryStatus = PUBLISHED)
+ */
+export const getMySalarySlips = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const slips = await payrollService.getMySalarySlips(authUser.organizationId, authUser.id);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_MY_SALARY_SLIPS_VIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: null,
+      metadata: { slipCount: slips.length }
+    });
+
+    return res.json({ data: slips });
+  } catch (error: any) {
+    console.error('[payroll] Error getMySalarySlips:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi lấy danh sách phiếu lương' });
+  }
+};
+
+/**
+ * GET /api/v1/payroll/my-salary-slips/:id
+ * Nhân viên xem chi tiết 1 PHIẾU LƯƠNG của CHÍNH MÌNH (chỉ khi salaryStatus = PUBLISHED)
+ * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về đúng 404 Not Found
+ */
+export const getMySalarySlipDetail = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+
+    const slip = await payrollService.getMySalarySlipDetail(authUser.organizationId, authUser.id, id);
+
+    if (!slip) {
+      return res.status(404).json({ error: 'Không tìm thấy phiếu lương' });
+    }
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_MY_SALARY_SLIP_DETAIL_VIEW',
+      resourceType: 'PayrollSlip',
+      resourceId: slip.id,
+      metadata: { slipId: slip.id, periodId: slip.periodId }
+    });
+
+    return res.json({ data: slip });
+  } catch (error: any) {
+    console.error('[payroll] Error getMySalarySlipDetail:', error);
+    return res.status(500).json({ error: 'Lỗi máy chủ khi lấy chi tiết phiếu lương' });
+  }
+};
+

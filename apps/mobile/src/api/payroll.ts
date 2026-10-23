@@ -96,3 +96,86 @@ export async function markNotificationRead(id: string): Promise<void> {
     }
   );
 }
+
+// ==========================================
+// API & TYPES CHO PHIẾU LƯƠNG KẾ TOÁN (SALARY SLIPS)
+// ==========================================
+
+export interface SalaryItem {
+  id: string;
+  group: 'INCOME' | 'OTHER' | 'DEDUCTION';
+  name: string;
+  amount: number;
+  order: number;
+  note: string | null;
+}
+
+export interface SalarySlipSummary {
+  id: string;
+  periodId: string;
+  periodName: string;
+  month: number;
+  year: number;
+  salaryStatus: string;
+  salaryPublishedAt: string | null;
+  totalIncome: number;
+  totalOther: number;
+  totalDeduction: number;
+  netSalary: number;
+  remainingAdvance: number;
+  standardWorkDays: number | null;
+  actualWorkDays: number | null;
+  leaveDays: number;
+  leaveHours: number;
+  overtimeHours: number | null;
+  note: string | null;
+}
+
+export interface SalarySlipDetail extends SalarySlipSummary {
+  user?: {
+    id: string;
+    fullName: string;
+    employeeCode?: string;
+    department?: string;
+    position?: string;
+    avatarUrl?: string;
+  };
+  items: SalaryItem[];
+}
+
+/**
+ * Định dạng tiền cho phiếu lương kế toán:
+ * Tiền dạng 1.234.567 đ
+ * Khoản mục = 0 hiển thị "-"
+ */
+export function formatAccountingAmount(amount: number | null | undefined): string {
+  if (amount == null || isNaN(amount) || amount === 0) return '-';
+  return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
+}
+
+/**
+ * Định dạng tiền tổng / thực lãnh nổi bật
+ */
+export function formatSalaryCurrency(amount: number | null | undefined): string {
+  if (amount == null || isNaN(amount)) return '0 đ';
+  return `${Math.round(amount).toLocaleString('vi-VN')} đ`;
+}
+
+export async function getMySalarySlips(): Promise<SalarySlipSummary[]> {
+  const token = await getAuthToken();
+  const res = await axios.get(`${API_URL}/api/v1/payroll/my-salary-slips`, {
+    headers: { Authorization: `Bearer ${token}` },
+    timeout: 15000,
+  });
+  return res.data?.data || [];
+}
+
+export async function getMySalarySlipDetail(slipId: string): Promise<SalarySlipDetail> {
+  const token = await getAuthToken();
+  const res = await axios.get(`${API_URL}/api/v1/payroll/my-salary-slips/${slipId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    timeout: 15000,
+  });
+  return res.data?.data;
+}
+
