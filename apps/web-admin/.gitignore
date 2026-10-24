@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated maplibre worker
+public/maplibre-gl-worker.mjs
+public/maplibre-gl-worker.mjs.map

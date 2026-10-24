@@ -3,12 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/copy-maplibre-worker.js",
     "dev": "next dev",
-    "prebuild": "npm run build --workspace=@tracking/shared-types",
+    "prebuild": "node scripts/copy-maplibre-worker.js && npm run build --workspace=@tracking/shared-types",
     "build": "next build",
     "start": "next start -H 0.0.0.0",
     "lint": "eslint",
-    "test": "npx tsx tests/organization-ui-logic.test.ts && npx tsx tests/operational-cache-real.test.ts && npx tsx tests/tracking-status-time.test.ts && npx tsx tests/siderail-layout.test.ts && npx tsx tests/bottom-tab-bar.test.ts"
+    "test": "npx tsx tests/organization-ui-logic.test.ts && npx tsx tests/operational-cache-real.test.ts && npx tsx tests/tracking-status-time.test.ts && npx tsx tests/siderail-layout.test.ts && npx tsx tests/bottom-tab-bar.test.ts && npx tsx tests/geo-utils.test.ts",
+    "postinstall": "node scripts/copy-maplibre-worker.js"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -29,6 +31,7 @@
     "leaflet-draw": "^1.0.4",
     "lightningcss": "^1.32.0",
     "lucide-react": "^1.47.0",
+    "maplibre-gl": "^6.15.0",
     "motion": "13.4.6",
     "next": "16.3.6",
     "postprocessing": "6.39.5",
@@ -43,6 +46,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

@@ -440,7 +440,8 @@ export default function LeavesPage() {
           <div className="py-12" style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '12px' }}>
             {searchQuery || filterStatus !== 'ALL' ? (
               <EmptyState3D
-                enable3D={false}
+                illustration="/illustrations/SpaceCrate-Metal-H-L-Stone100.svg"
+                illustrationHeight={140}
                 icon={<CalendarDays size={26} />}
                 title="Không tìm thấy đơn xin phép phù hợp"
                 description="Không có kết quả nào khớp với bộ lọc hoặc từ khóa tìm kiếm đã chọn."
@@ -459,7 +460,8 @@ export default function LeavesPage() {
               />
             ) : (
               <EmptyState3D
-                enable3D={false}
+                illustration="/illustrations/SpaceCrate-Metal-H-L-Stone100.svg"
+                illustrationHeight={140}
                 icon={<CalendarDays size={26} />}
                 title="Chưa có đơn xin phép nào"
                 description="Hiện chưa có nhân viên nào gửi yêu cầu xin nghỉ phép trong hệ thống."

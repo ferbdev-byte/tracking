@@ -11,10 +11,15 @@ import { io, Socket } from 'socket.io-client';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 const CheckinPhotoModal = dynamic(() => import('../../../components/CheckinPhotoModal'), { ssr: false });
 
-// Dynamically import map to avoid SSR issues
+// Dynamically import maps to avoid SSR issues
 const HistoryMap = dynamic(() => import('../../../components/HistoryMap'), { 
   ssr: false, 
   loading: () => <div className="w-full h-full bg-slate-100 animate-pulse flex items-center justify-center text-slate-400">Loading Map...</div> 
+});
+
+const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRoute'), { 
+  ssr: false, 
+  loading: () => <div className="w-full h-full bg-slate-100 dark:bg-slate-900 animate-pulse flex items-center justify-center text-slate-400">Loading MapLibre...</div> 
 });
 
 import { calculateGpsDistance } from '../../../lib/distance';
@@ -35,6 +40,47 @@ export default function EmployeeDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
+
+  // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
+  const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
+
+  useEffect(() => {
+    // 1. Query parameter ?map=maplibre | leaflet (always synchronizes to localStorage so ?map=leaflet can reset)
+    const queryMap = searchParams.get('map')?.toLowerCase();
+    if (queryMap === 'maplibre' || queryMap === 'leaflet') {
+      setMapEngine(queryMap);
+      try {
+        localStorage.setItem('fp_map_engine', queryMap);
+      } catch {}
+      return;
+    }
+
+    // 2. localStorage
+    try {
+      const storedEngine = localStorage.getItem('fp_map_engine')?.toLowerCase();
+      if (storedEngine === 'maplibre' || storedEngine === 'leaflet') {
+        setMapEngine(storedEngine);
+        return;
+      }
+    } catch {}
+
+    // 3. NEXT_PUBLIC_MAP_ENGINE (build-time environment variable)
+    const envEngine = process.env.NEXT_PUBLIC_MAP_ENGINE?.toLowerCase();
+    if (envEngine === 'maplibre' || envEngine === 'leaflet') {
+      setMapEngine(envEngine);
+      return;
+    }
+
+    // 4. Default: leaflet
+    setMapEngine('leaflet');
+  }, [searchParams]);
+
+  const handleSwitchMapEngine = (target: 'leaflet' | 'maplibre') => {
+    setMapEngine(target);
+    try {
+      localStorage.setItem('fp_map_engine', target);
+    } catch {}
+  };
 
   // GPS Route Replay State
   const [routePoints, setRoutePoints] = useState<[number, number, number, number | null, number | null][]>([]);
@@ -323,17 +369,32 @@ export default function EmployeeDetailPage() {
     <div className="h-full w-full relative bg-slate-100">
       {/* Background Edge-to-Edge Map */}
       <div className="absolute inset-0 z-0">
-        <HistoryMap 
-          locations={locations || []} 
-          checkins={checkins || []} 
-          focusedPoint={focusedPoint}
-          onFitRouteRequest={fitRouteRequest}
-          routePoints={routePoints}
-          routeLoading={routeLoading}
-          routeError={routeError}
-          routeMeta={routeMeta}
-          selectedDate={date}
-        />
+        {mapEngine === 'maplibre' ? (
+          <MapLibreRoute 
+            locations={locations || []} 
+            checkins={checkins || []} 
+            focusedPoint={focusedPoint}
+            onFitRouteRequest={fitRouteRequest}
+            routePoints={routePoints}
+            routeLoading={routeLoading}
+            routeError={routeError}
+            routeMeta={routeMeta}
+            selectedDate={date}
+            onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
+          />
+        ) : (
+          <HistoryMap 
+            locations={locations || []} 
+            checkins={checkins || []} 
+            focusedPoint={focusedPoint}
+            onFitRouteRequest={fitRouteRequest}
+            routePoints={routePoints}
+            routeLoading={routeLoading}
+            routeError={routeError}
+            routeMeta={routeMeta}
+            selectedDate={date}
+          />
+        )}
         
         {/* Empty Map State Overlay */}
         {validLocations.length === 0 && checkins.length === 0 && routePoints.length === 0 && !loading && !routeLoading && !error && !routeError && (
@@ -394,11 +455,41 @@ export default function EmployeeDetailPage() {
           </div>
           
           <div className="flex flex-col gap-4">
-            <div className="flex items-center">
+            <div className="flex items-center justify-between gap-2">
               <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${getStatusColor(employeeInfo?.status)}`}>
                 <span className={`w-2 h-2 rounded-full ${getStatusDot(employeeInfo?.status)}`}></span>
                 {getStatusLabel(employeeInfo?.status)}
               </span>
+
+              {/* Map Engine Toggle (Only visible in dev mode or when explicit ?map= param is present) */}
+              {(Boolean(searchParams.get('map')) || process.env.NODE_ENV !== 'production') && (
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMapEngine('leaflet')}
+                    className={`px-2 py-1 rounded-lg transition-all ${
+                      mapEngine === 'leaflet'
+                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                    title="Bản đồ Leaflet tiêu chuẩn"
+                  >
+                    Leaflet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMapEngine('maplibre')}
+                    className={`px-2 py-1 rounded-lg transition-all ${
+                      mapEngine === 'maplibre'
+                        ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                    title="Bản đồ MapLibre GL (Thử nghiệm)"
+                  >
+                    MapLibre
+                  </button>
+                </div>
+              )}
             </div>
             
             <div className="flex items-center bg-slate-50 border border-slate-100 rounded-xl p-1.5">
