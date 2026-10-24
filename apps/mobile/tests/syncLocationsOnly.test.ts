@@ -189,6 +189,8 @@ const {
   getCurrentSyncRunId,
   checkAndResetSyncWatchdog,
   __setCurrentSyncRunIdForTest,
+  touchSyncHeartbeat,
+  getLastSyncHeartbeatAt,
 } = require('../src/services/SyncService');
 
 async function runTests() {
@@ -562,6 +564,26 @@ async function runTests() {
   }
   __setSyncingForTest(false);
   console.log('✅ Case 15: Watchdog reset runId protection: Stale sync run finishing late cannot release active lock of new sync run');
+
+  // Case 15b: Stale run calling touchSyncHeartbeat with stale runId does NOT delay watchdog for new run
+  const nowCase15b = Date.now();
+  __setCurrentSyncRunIdForTest(20);
+  __setSyncingForTest(true, nowCase15b - 50000, nowCase15b - 50000, 20);
+
+  // Stale run with runId=19 calls touchSyncHeartbeat
+  touchSyncHeartbeat(19);
+
+  // Heartbeat of new run should NOT be refreshed
+  if (getLastSyncHeartbeatAt() > nowCase15b - 45000) {
+    throw new Error('Case 15b failed: Stale touchSyncHeartbeat updated heartbeat of new run!');
+  }
+
+  // Watchdog correctly triggers idle reset because stale touch was ignored
+  const didResetIdleCase15b = checkAndResetSyncWatchdog();
+  if (!didResetIdleCase15b || getIsSyncing() !== false) {
+    throw new Error('Case 15b failed: Watchdog should forcibly reset stuck new run despite stale heartbeat');
+  }
+  console.log('✅ Case 15b: Stale run calling touchSyncHeartbeat does NOT delay watchdog of new run');
 
   // Case 16: Anti-starvation: 150 old retryable points in backoff do not block new valid points
   mockLocations = [];

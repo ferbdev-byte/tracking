@@ -541,7 +541,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       try {
         await syncAttendances(userId, 10000);
       } catch {}
-      touchSyncHeartbeat();
+      touchSyncHeartbeat(runId);
       if (await hasPendingStartAttendance(userId)) {
         logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
         return;
@@ -858,9 +858,14 @@ export const SYNC_WATCHDOG_MAX_TIMEOUT_MS = 120000;  // 120 seconds hard ceiling
 /**
  * Update the heartbeat timestamp for an ongoing sync operation.
  * Must be called after each major phase or network request finishes.
+ * Only touches heartbeat if runId matches currentSyncRunId, preventing stale calls from delaying watchdog.
  */
-export const touchSyncHeartbeat = () => {
+export const touchSyncHeartbeat = (runId?: number) => {
   if (isSyncing) {
+    if (typeof runId === 'number' && runId !== currentSyncRunId) {
+      logSyncDiag(`[SYNC_HEARTBEAT] Stale heartbeat from runId=${runId} ignored (current=${currentSyncRunId})`);
+      return;
+    }
     lastSyncHeartbeatAt = Date.now();
   }
 };
@@ -947,23 +952,23 @@ export const syncAll = async (userId: string, force = false) => {
   try {
     // Phase 1: Sync START attendance events only
     await syncAttendances(userId); // internally sorted by deviceTime ASC, so STARTs come first
-    touchSyncHeartbeat();
+    touchSyncHeartbeat(runId);
 
     // Phase 2: Sync Check-ins
     await syncCheckins(userId);
-    touchSyncHeartbeat();
+    touchSyncHeartbeat(runId);
 
     // Phase 3: Sync Tasks
     await syncTaskUpdates(userId);
-    touchSyncHeartbeat();
+    touchSyncHeartbeat(runId);
 
     // Phase 4: Sync remaining attendance events (END)
     await syncAttendances(userId);
-    touchSyncHeartbeat();
+    touchSyncHeartbeat(runId);
 
     // Phase 5: Sync locations (non-blocking for business logic)
     await syncLocations(userId);
-    touchSyncHeartbeat();
+    touchSyncHeartbeat(runId);
 
     console.log('[SYNC] success');
   } catch (error: any) {
