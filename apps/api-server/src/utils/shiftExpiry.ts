@@ -1,12 +1,15 @@
 import { prisma } from '../db';
 import { socketService } from '../services/SocketService';
+import { AttendanceStatus } from '@prisma/client';
 
 export interface ExpiredShiftCandidate {
   id: string;
   userId: string;
-  organizationId?: string;
+  organizationId?: string | null;
   startTime: Date;
   endTime?: Date | null;
+  status?: AttendanceStatus | string | null;
+  overtimeStart?: Date | null;
   user?: {
     fullName?: string | null;
     username?: string | null;
@@ -30,10 +33,50 @@ export function getShiftAutoEndCutoff(startTime: Date): Date {
 }
 
 /**
- * Kiểm tra xem ca làm việc đã vượt quá mốc 17:30 (giờ VN) của ngày bắt đầu hay chưa.
- * Lưu ý: Ca bắt đầu tại hoặc sau 17:30 của chính ngày đó sẽ KHÔNG tính là hết hạn (dành cho tăng ca/sau giờ).
+ * Tính mốc kết thúc tự động tối đa cho ca tăng ca (mặc định 22:00:00 UTC+7 ngày bắt đầu ca).
+ * Cấu hình qua env OVERTIME_MAX_CUTOFF_HOUR (default: 22).
  */
-export function isShiftExpired(startTime: Date, now: Date = new Date()): boolean {
+export function getShiftOvertimeCutoff(startTime: Date): Date {
+  const cutoffHour = parseInt(process.env.OVERTIME_MAX_CUTOFF_HOUR || '22', 10);
+  const hourStr = String(cutoffHour).padStart(2, '0');
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const dateStr = formatter.format(startTime);
+  return new Date(`${dateStr}T${hourStr}:00:00.000+07:00`);
+}
+
+/**
+ * Kiểm tra xem thời điểm hiện tại có nằm trong cửa sổ đăng ký tăng ca hay không.
+ * Cửa sổ: 17:00:00 đến 17:29:59 (giờ UTC+7) của ngày bắt đầu ca.
+ * Cấu hình qua env OVERTIME_START_WINDOW_MIN (mặc định: 30 phút trước 17:30).
+ */
+export function isWithinOvertimeWindow(now: Date = new Date(), shiftStartTime: Date = new Date()): boolean {
+  const cutoff1730 = getShiftAutoEndCutoff(shiftStartTime);
+  const windowMinutes = parseInt(process.env.OVERTIME_START_WINDOW_MIN || '30', 10);
+  const windowStart = new Date(cutoff1730.getTime() - windowMinutes * 60 * 1000);
+
+  return now.getTime() >= windowStart.getTime() && now.getTime() < cutoff1730.getTime();
+}
+
+/**
+ * Kiểm tra xem ca làm việc đã vượt quá mốc hết hạn tự động hay chưa.
+ * - Ca thường (ACTIVE / ON_BREAK): Hết hạn lúc 17:30:00 (nếu startTime < 17:30).
+ * - Ca tăng ca (OVERTIME): Hết hạn lúc 22:00:00.
+ */
+export function isShiftExpired(
+  startTime: Date, 
+  now: Date = new Date(), 
+  status?: AttendanceStatus | string | null
+): boolean {
+  if (status === 'OVERTIME') {
+    const otCutoff = getShiftOvertimeCutoff(startTime);
+    return now.getTime() >= otCutoff.getTime();
+  }
+
   const cutoffTime = getShiftAutoEndCutoff(startTime);
   if (startTime.getTime() >= cutoffTime.getTime()) {
     return false;
@@ -41,52 +84,101 @@ export function isShiftExpired(startTime: Date, now: Date = new Date()): boolean
   return now.getTime() >= cutoffTime.getTime();
 }
 
+export interface CloseShiftParams {
+  attendanceId: string;
+  endTime: Date;
+  endEventId?: string | null;
+  endLatitude?: number | null;
+  endLongitude?: number | null;
+  endAccuracy?: number | null;
+}
+
 /**
- * Hàm dùng chung đóng ca đã hết hạn lúc 17:30:00 ngày bắt đầu.
- * - Idempotent: Dùng updateMany với điều kiện { id, endTime: null }.
+ * HÀM DUY NHẤT ĐÓNG CA TRONG TRANSACTION
+ * Dùng cho: endShift (người dùng bấm), closeExpiredShift (tự động khi truy vấn), và autoCheckoutJob (cron).
+ * Đảm bảo bất biến: endTime != null <=> status == 'ENDED'
+ * Tự động đóng tất cả các AttendanceBreak còn mở (endTime == null) bằng chính endTime của ca.
+ */
+export async function closeShiftInTransaction(params: CloseShiftParams): Promise<boolean> {
+  return await prisma.$transaction(async (tx) => {
+    // 1. Đóng mọi break còn đang mở của ca này
+    await tx.attendanceBreak.updateMany({
+      where: {
+        attendanceId: params.attendanceId,
+        endTime: null,
+      },
+      data: {
+        endTime: params.endTime,
+      },
+    });
+
+    // 2. Cập nhật Attendance: endTime, status = ENDED, toạ độ kết thúc
+    const updateResult = await tx.attendance.updateMany({
+      where: {
+        id: params.attendanceId,
+        endTime: null,
+      },
+      data: {
+        endTime: params.endTime,
+        status: 'ENDED',
+        endEventId: params.endEventId || undefined,
+        endLatitude: params.endLatitude ?? null,
+        endLongitude: params.endLongitude ?? null,
+        endAccuracy: params.endAccuracy ?? null,
+      },
+    });
+
+    return updateResult.count > 0;
+  });
+}
+
+/**
+ * Hàm dùng chung đóng ca đã hết hạn tự động lúc 17:30:00 (hoặc 22:00:00 đối với ca OVERTIME).
+ * - Idempotent: Sử dụng closeShiftInTransaction.
  * - endLatitude/Longitude/Accuracy = null.
- * - Ca có startTime >= 17:30 ngày bắt đầu được giữ nguyên (dành cho ca mở sau giờ/tăng ca).
+ * - Ca có startTime >= 17:30 ngày bắt đầu không thuộc OT được giữ nguyên.
  * - Phát socket END_SHIFT tới Admin scope nếu ca vừa được đóng.
  */
 export async function closeExpiredShift(
   attendance: ExpiredShiftCandidate,
   now: Date = new Date()
 ): Promise<{ closed: boolean; cutoffTime: Date }> {
-  const cutoffTime = getShiftAutoEndCutoff(attendance.startTime);
-
-  // Nếu ca đã có endTime hoặc chưa đến mốc 17:30 ngày bắt đầu thì không làm gì
+  // Nếu ca đã có endTime thì không làm gì
   if (attendance.endTime !== null && attendance.endTime !== undefined) {
+    const normalCutoff = getShiftAutoEndCutoff(attendance.startTime);
+    return { closed: false, cutoffTime: normalCutoff };
+  }
+
+  const isOvertime = attendance.status === 'OVERTIME' || !!attendance.overtimeStart;
+  const cutoffTime = isOvertime 
+    ? getShiftOvertimeCutoff(attendance.startTime)
+    : getShiftAutoEndCutoff(attendance.startTime);
+
+  // Ca thường có startTime >= 17:30 của ngày bắt đầu: không bị đóng cưỡng chế bởi mốc 17:30
+  if (!isOvertime && attendance.startTime.getTime() >= cutoffTime.getTime()) {
     return { closed: false, cutoffTime };
   }
 
-  // Ca có startTime >= 17:30 của ngày bắt đầu: không bị đóng cưỡng chế
-  if (attendance.startTime.getTime() >= cutoffTime.getTime()) {
-    return { closed: false, cutoffTime };
-  }
-
+  // Chưa đến mốc hết hạn
   if (now.getTime() < cutoffTime.getTime()) {
     return { closed: false, cutoffTime };
   }
 
-  // Idempotent database update: chỉ cập nhật nếu endTime vẫn đang là null
-  const updateResult = await prisma.attendance.updateMany({
-    where: {
-      id: attendance.id,
-      endTime: null,
-    },
-    data: {
-      endTime: cutoffTime,
-      endLatitude: null,
-      endLongitude: null,
-      endAccuracy: null,
-    },
+  // Thực hiện đóng ca qua transaction nguyên tử
+  const wasClosed = await closeShiftInTransaction({
+    attendanceId: attendance.id,
+    endTime: cutoffTime,
+    endLatitude: null,
+    endLongitude: null,
+    endAccuracy: null,
   });
 
-  // Luôn cập nhật lại in-memory object để caller biết endTime đã được xác lập
+  // Luôn cập nhật lại in-memory object để caller biết ca đã kết thúc
   attendance.endTime = cutoffTime;
+  attendance.status = 'ENDED';
 
-  if (updateResult.count > 0) {
-    // Thu thập đủ thông tin để phát socket tới admin
+  if (wasClosed) {
+    // Thu thập thông tin phát socket tới admin
     let orgId = attendance.organizationId;
     let userName = attendance.user?.fullName || attendance.user?.username;
     let deptId = attendance.user?.departmentId;
@@ -135,3 +227,4 @@ export async function closeExpiredShift(
 
   return { closed: false, cutoffTime };
 }
+

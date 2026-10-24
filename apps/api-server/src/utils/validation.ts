@@ -60,6 +60,17 @@ export const attendanceSchema = gpsSchema.extend({
   deviceTime: timeSchema.optional(), // Can default to Date.now() if missing
 });
 
+export const breakStartSchema = z.object({
+  reason: z.string().max(255).optional().nullable(),
+  latitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-90).max(90).nullable().optional()),
+  longitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-180).max(180).nullable().optional()),
+});
+
+export const breakEndSchema = z.object({
+  latitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-90).max(90).nullable().optional()),
+  longitude: z.preprocess((val) => (val === '' || val === null || val === undefined ? null : Number(val)), z.number().min(-180).max(180).nullable().optional()),
+});
+
 export const cleanOldDataSchema = z.object({
   days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(90, 'Dữ liệu phải lưu trữ ít nhất 90 ngày').max(3650, 'Days must be less than 3650')),
 });

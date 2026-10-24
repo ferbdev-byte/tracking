@@ -6,7 +6,7 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { closeExpiredShift } from '../utils/shiftExpiry';
+import { closeExpiredShift, getShiftAutoEndCutoff } from '../utils/shiftExpiry';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -47,10 +47,13 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
           { endTime: null },
           { endTime: { gte: new Date(minTime.getTime() - LOCATION_TIME_TOLERANCE_MS) } }
         ]
+      },
+      include: {
+        breaks: true,
       }
     });
 
-    // Quét và đóng các ca mở đã quá mốc 17:30 (giờ VN) ngày bắt đầu
+    // Quét và đóng các ca mở đã quá mốc hết hạn (17:30 ca thường hoặc 22:00 tăng ca)
     const now = new Date();
     for (const att of relevantAttendances) {
       if (att.endTime === null) {
@@ -59,57 +62,93 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     }
 
     const intentionallySkippedEventIds: string[] = [];
+    const validLocations: typeof locations = [];
 
-    const timeFilteredLocations = locations.filter(loc => {
+    // Duyệt và thẩm định theo deviceTime của TỪNG điểm
+    for (const loc of locations) {
+      // 1. Toạ độ (0,0) -> bỏ qua
       if (Math.abs(loc.latitude) < 1e-6 && Math.abs(loc.longitude) < 1e-6) {
         if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        return false;
+        continue;
       }
-      if (getTrackingPolicy(loc.deviceTime) !== 'ALLOWED') {
-        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        return false;
-      }
-      return true;
-    });
 
-    if (timeFilteredLocations.length === 0) {
-      console.warn(`[Tracking Privacy] Ignored GPS batch for user ${authUser.id} (All ${locations.length} locations out of policy or (0,0))`);
-      return res.status(201).json({
-        success: true,
-        count: 0,
-        acceptedEventIds: intentionallySkippedEventIds,
-      });
-    }
-
-    const validLocations = [];
-    for (const loc of timeFilteredLocations) {
       const locTime = new Date(loc.deviceTime).getTime();
+
+      // 2. Điểm nằm trong một AttendanceBreak thì bỏ (intentionallySkippedEventIds, HTTP 200, không lưu)
+      let isInsideBreak = false;
+      for (const att of relevantAttendances) {
+        if (att.breaks && att.breaks.length > 0) {
+          for (const brk of att.breaks) {
+            const breakStart = new Date(brk.startTime).getTime();
+            const breakEnd = brk.endTime ? new Date(brk.endTime).getTime() : now.getTime();
+            if (locTime >= breakStart && locTime <= breakEnd) {
+              isInsideBreak = true;
+              break;
+            }
+          }
+        }
+        if (isInsideBreak) break;
+      }
+
+      if (isInsideBreak) {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        continue;
+      }
+
+      // 3. Kiểm tra tính hợp lệ của điểm theo ca
       let isValid = false;
 
-      // 1. Chỉ chấp nhận ngoài ca khi user có cờ allowTrackingWithoutShift = true VÀ nằm trong khung giờ cho phép
+      // 3a. User có quyền tracking không cần ca và trong giờ cho phép
       if (authUser.allowTrackingWithoutShift && getTrackingPolicy(loc.deviceTime) === 'ALLOWED') {
         isValid = true;
       } else {
-        // 2. Mọi trường hợp khác bắt buộc phải thuộc ca chấm công hợp lệ
+        // 3b. Kiểm tra xem điểm có thuộc ca nào không
         for (const att of relevantAttendances) {
-          const startTime = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-          const endTime = att.endTime ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS : Infinity;
+          const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
+          const shiftEnd = att.endTime 
+            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS 
+            : Infinity;
 
-          if (locTime >= startTime && locTime <= endTime) {
-            isValid = true;
-            break;
+          // Điểm ngoài break và trong cửa sổ ca (giữ quy tắc start-5ph..end+5ph) thì nhận, kể cả khi ca đã ENDED
+          if (locTime >= shiftStart && locTime <= shiftEnd) {
+            const cutoff1730 = getShiftAutoEndCutoff(att.startTime).getTime();
+
+            // Điểm sau 17:30 chỉ nhận nếu nằm trong [overtimeStart, endTime+5ph]
+            if (locTime > cutoff1730) {
+              if (att.overtimeStart) {
+                const otStart = att.overtimeStart.getTime() - LOCATION_TIME_TOLERANCE_MS;
+                if (locTime >= otStart) {
+                  isValid = true;
+                  break;
+                }
+              }
+            } else {
+              // Điểm <= 17:30: nhận nếu không vi phạm chính sách trước giờ làm (<08:00) hoặc nghỉ trưa (11:30-13:00)
+              const policy = getTrackingPolicy(loc.deviceTime);
+              if (policy === 'ALLOWED') {
+                isValid = true;
+                break;
+              }
+            }
           }
         }
       }
 
       if (isValid) {
         validLocations.push(loc);
+      } else {
+        // Điểm không hợp lệ ngoài ca: đưa vào intentionallySkippedEventIds để client xóa hàng đợi, không trả 403
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
       }
     }
 
     if (validLocations.length === 0) {
-      console.warn(`[Tracking Privacy] Rejected GPS batch for user ${authUser.id} (All ${timeFilteredLocations.length} locations outside attendance intervals)`);
-      return res.status(403).json({ error: 'Locations not within any valid attendance session.' });
+      console.warn(`[Tracking Privacy] No valid locations to insert for user ${authUser.id} (All ${locations.length} locations outside valid attendance sessions or during breaks)`);
+      return res.status(200).json({
+        success: true,
+        count: 0,
+        acceptedEventIds: intentionallySkippedEventIds,
+      });
     }
 
     const data = validLocations.map(loc => ({
