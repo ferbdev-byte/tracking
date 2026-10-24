@@ -473,6 +473,46 @@ async function runTests() {
   }
   console.log('✅ Case 11: syncAll and START attendance are NOT blocked by location 409 cooldown');
 
+  // Case 12: Sync running for 60s with active heartbeat is NOT reset by watchdog
+  const now = Date.now();
+  // Started 60s ago, but heartbeat was updated 10s ago
+  __setSyncingForTest(true, now - 60000, now - 10000);
+  if (getIsSyncing() !== true) {
+    throw new Error('Case 12 failed: 60s sync with fresh heartbeat should NOT be reset by watchdog');
+  }
+  console.log('✅ Case 12: Sync running for 60s with active heartbeat is NOT reset');
+
+  // Case 13: Sync idle for 50s without heartbeat (>45s) IS forcibly reset by watchdog
+  __setSyncingForTest(true, now - 50000, now - 50000);
+  if (getIsSyncing() !== false) {
+    throw new Error('Case 13 failed: Sync idle for 50s without heartbeat should be reset');
+  }
+  console.log('✅ Case 13: Sync idle for 50s without heartbeat is forcibly reset by watchdog');
+
+  // Case 14: syncAll and syncLocationsOnly do not run concurrently when isSyncing is held
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  __setSyncingForTest(true, Date.now(), Date.now()); // Simulating an in-flight sync
+
+  await syncLocationsOnly('user1');
+  if (networkCalls.length !== 0) {
+    throw new Error('Case 14 failed: syncLocationsOnly should be dropped when isSyncing=true');
+  }
+
+  await syncAll('user1');
+  if (networkCalls.length !== 0) {
+    throw new Error('Case 14 failed: syncAll should be dropped when isSyncing=true');
+  }
+  __setSyncingForTest(false);
+  console.log('✅ Case 14: syncAll and syncLocationsOnly do not run concurrently (mutex protected)');
+
+  // Case 15: 120s hard ceiling reached even with heartbeat -> forcibly reset
+  __setSyncingForTest(true, now - 121000, now - 5000);
+  if (getIsSyncing() !== false) {
+    throw new Error('Case 15 failed: Sync exceeding 120s hard ceiling should be forcibly reset');
+  }
+  console.log('✅ Case 15: Sync exceeding 120s hard ceiling is forcibly reset');
+
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }
 

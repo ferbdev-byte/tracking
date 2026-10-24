@@ -509,24 +509,6 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
     return;
   }
 
-  // Try to flush pending START attendance first before sending background locations
-  if (await hasPendingStartAttendance(userId)) {
-    logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
-    try {
-      await syncAttendances(userId, 10000);
-    } catch {}
-    if (await hasPendingStartAttendance(userId)) {
-      logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
-      return;
-    }
-  }
-
-  if (Date.now() < locationRetryCooldownUntil) {
-    const remainingMs = locationRetryCooldownUntil - Date.now();
-    logSyncDiag(`[SYNC_SKIP] BG sync: location sending in 409 cooldown (${remainingMs}ms remaining)`);
-    return;
-  }
-
   const authConfig = await getAuthHeaders(10000);
   if (!authConfig) {
     logSyncDiag('[SYNC_SKIP] no auth headers (user not logged in)', true);
@@ -535,9 +517,29 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
 
   isSyncing = true;
   syncStartedAt = Date.now();
+  lastSyncHeartbeatAt = Date.now();
   lastBackgroundSyncTime = Date.now();
 
   try {
+    // Try to flush pending START attendance first before sending background locations
+    if (await hasPendingStartAttendance(userId)) {
+      logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
+      try {
+        await syncAttendances(userId, 10000);
+      } catch {}
+      touchSyncHeartbeat();
+      if (await hasPendingStartAttendance(userId)) {
+        logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
+        return;
+      }
+    }
+
+    if (Date.now() < locationRetryCooldownUntil) {
+      const remainingMs = locationRetryCooldownUntil - Date.now();
+      logSyncDiag(`[SYNC_SKIP] BG sync: location sending in 409 cooldown (${remainingMs}ms remaining)`);
+      return;
+    }
+
     const BATCH_LIMIT = 100;
     const chunk = locations.slice(0, BATCH_LIMIT);
     const payload = chunk.map((loc: any) => ({
@@ -823,16 +825,45 @@ export const syncCheckins = async (userId: string) => {
 
 let isSyncing = false;
 let syncStartedAt = 0;
-export const SYNC_WATCHDOG_TIMEOUT_MS = 20000; // 20 seconds
+let lastSyncHeartbeatAt = 0;
 
-/** Check and forcibly reset isSyncing if it has been held longer than 20 seconds */
+export const SYNC_WATCHDOG_IDLE_TIMEOUT_MS = 45000; // 45 seconds without heartbeat (idle stuck)
+export const SYNC_WATCHDOG_MAX_TIMEOUT_MS = 120000;  // 120 seconds hard ceiling for an active sync run
+
+/**
+ * Update the heartbeat timestamp for an ongoing sync operation.
+ * Must be called after each major phase or network request finishes.
+ */
+export const touchSyncHeartbeat = () => {
+  if (isSyncing) {
+    lastSyncHeartbeatAt = Date.now();
+  }
+};
+
+/** 
+ * Check and forcibly reset isSyncing if:
+ * 1. No heartbeat has been touched for > 45 seconds (idle stuck).
+ * 2. Total active duration exceeds 120 seconds (hard ceiling).
+ */
 export const checkAndResetSyncWatchdog = (): boolean => {
-  if (isSyncing && syncStartedAt > 0 && Date.now() - syncStartedAt > SYNC_WATCHDOG_TIMEOUT_MS) {
-    const elapsed = Date.now() - syncStartedAt;
-    logSyncDiag(`[SYNC_WATCHDOG] isSyncing was stuck for ${elapsed}ms (>20s), forcibly resetting`, true);
-    isSyncing = false;
-    syncStartedAt = 0;
-    return true;
+  if (isSyncing && syncStartedAt > 0) {
+    const now = Date.now();
+    const idleElapsed = now - (lastSyncHeartbeatAt || syncStartedAt);
+    const totalElapsed = now - syncStartedAt;
+
+    const isIdleStuck = idleElapsed > SYNC_WATCHDOG_IDLE_TIMEOUT_MS;
+    const isHardLimitExceeded = totalElapsed > SYNC_WATCHDOG_MAX_TIMEOUT_MS;
+
+    if (isIdleStuck || isHardLimitExceeded) {
+      const reason = isHardLimitExceeded
+        ? `hard ceiling reached (${totalElapsed}ms > 120s)`
+        : `idle without heartbeat (${idleElapsed}ms > 45s)`;
+      logSyncDiag(`[SYNC_WATCHDOG] isSyncing was stuck: ${reason}, forcibly resetting`, true);
+      isSyncing = false;
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+      return true;
+    }
   }
   return false;
 };
@@ -844,11 +875,17 @@ export const getIsSyncing = () => {
 };
 
 export const getSyncStartedAt = () => syncStartedAt;
+export const getLastSyncHeartbeatAt = () => lastSyncHeartbeatAt;
 
-/** For testing purposes to simulate a hung sync */
-export const __setSyncingForTest = (val: boolean, startedAt: number = Date.now()) => {
+/** For testing purposes to simulate a hung sync or test heartbeat transitions */
+export const __setSyncingForTest = (
+  val: boolean, 
+  startedAt: number = Date.now(),
+  heartbeatAt: number = Date.now()
+) => {
   isSyncing = val;
   syncStartedAt = val ? startedAt : 0;
+  lastSyncHeartbeatAt = val ? heartbeatAt : 0;
 };
 
 /**
@@ -873,22 +910,28 @@ export const syncAll = async (userId: string, force = false) => {
 
   isSyncing = true;
   syncStartedAt = Date.now();
+  lastSyncHeartbeatAt = Date.now();
   console.log('[SYNC] started');
   try {
     // Phase 1: Sync START attendance events only
     await syncAttendances(userId); // internally sorted by deviceTime ASC, so STARTs come first
+    touchSyncHeartbeat();
 
     // Phase 2: Sync Check-ins
     await syncCheckins(userId);
+    touchSyncHeartbeat();
 
     // Phase 3: Sync Tasks
     await syncTaskUpdates(userId);
+    touchSyncHeartbeat();
 
     // Phase 4: Sync remaining attendance events (END)
     await syncAttendances(userId);
+    touchSyncHeartbeat();
 
     // Phase 5: Sync locations (non-blocking for business logic)
     await syncLocations(userId);
+    touchSyncHeartbeat();
 
     console.log('[SYNC] success');
   } catch (error: any) {
@@ -897,5 +940,6 @@ export const syncAll = async (userId: string, force = false) => {
   } finally {
     isSyncing = false;
     syncStartedAt = 0;
+    lastSyncHeartbeatAt = 0;
   }
 };
