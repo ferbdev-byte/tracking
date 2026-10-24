@@ -88,7 +88,7 @@ export default function TasksScreen({ navigation }: any) {
       <AnimatedButton 
         key={task.id} 
         style={styles.taskCardWrapper}
-        onPress={() => navigation.navigate('TaskDetail', { task })}
+        onPress={() => navigation.navigate('TaskDetail', { task, userId })}
         accessibilityRole="button"
         accessibilityLabel={`Nhiệm vụ: ${task.name}`}
       >

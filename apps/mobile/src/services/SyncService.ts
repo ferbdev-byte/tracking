@@ -502,7 +502,7 @@ export const syncAll = async (userId: string, force = false) => {
     await syncCheckins(userId);
 
     // Phase 3: Sync Tasks
-    await syncTaskUpdates();
+    await syncTaskUpdates(userId);
 
     // Phase 4: Sync remaining attendance events (END)
     await syncAttendances(userId);

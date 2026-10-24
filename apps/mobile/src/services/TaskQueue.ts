@@ -57,26 +57,74 @@ export const initTaskQueue = async () => {
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS task_updates (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      userId TEXT,
       type TEXT NOT NULL,
       targetId TEXT NOT NULL,
       status TEXT NOT NULL,
       timestamp TEXT NOT NULL
     );
   `);
+
+  try {
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(task_updates)');
+    if (!cols.some(c => c.name.toLowerCase() === 'userid')) {
+      await db.execAsync('ALTER TABLE task_updates ADD COLUMN userId TEXT;');
+    }
+  } catch (err) {
+    console.warn('[TaskQueue Migration] Error checking/adding userId to task_updates:', err);
+  }
 };
 
-export const queueTaskUpdate = async (type: 'TASK' | 'POINT', targetId: string, status: string) => {
+export const queueTaskUpdate = async (
+  type: 'TASK' | 'POINT',
+  targetId: string,
+  status: string,
+  userId?: string | null
+) => {
   if (!db) await initTaskQueue();
+  let currentUserId = userId;
+  if (!currentUserId) {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        const parsed = JSON.parse(userData);
+        currentUserId = parsed?.id || null;
+      }
+    } catch {}
+  }
   const timestamp = new Date().toISOString();
   await db!.runAsync(
-    `INSERT INTO task_updates (type, targetId, status, timestamp) VALUES (?, ?, ?, ?)`,
-    type, targetId, status, timestamp
+    `INSERT INTO task_updates (userId, type, targetId, status, timestamp) VALUES (?, ?, ?, ?, ?)`,
+    currentUserId || null,
+    type,
+    targetId,
+    status,
+    timestamp
   );
 };
 
-export const syncTaskUpdates = async (): Promise<void> => {
+export const syncTaskUpdates = async (currentUserId?: string | null): Promise<void> => {
+  let userId = currentUserId;
+  if (!userId) {
+    try {
+      const userData = await AsyncStorage.getItem('user');
+      if (userData) {
+        const parsed = JSON.parse(userData);
+        userId = parsed?.id || null;
+      }
+    } catch {}
+  }
+
+  if (!userId) {
+    console.log('[TaskQueue] No userId provided or available in storage, skipping sync.');
+    return;
+  }
+
   if (!db) await initTaskQueue();
-  const updates = await db!.getAllAsync<{ id: number; type: string; targetId: string; status: string }>('SELECT * FROM task_updates ORDER BY id ASC');
+  const updates = await db!.getAllAsync<{ id: number; userId: string | null; type: string; targetId: string; status: string }>(
+    'SELECT * FROM task_updates WHERE userId = ? ORDER BY id ASC',
+    userId
+  );
   if (updates.length === 0) return;
 
   const token = await getAuthToken();

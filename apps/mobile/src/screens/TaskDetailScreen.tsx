@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme';
@@ -11,12 +12,26 @@ import FieldStatusBadge from '../components/FieldStatusBadge';
 
 export default function TaskDetailScreen({ route, navigation }: any) {
   const [task, setTask] = useState<Task>(route.params.task);
+  const [userId, setUserId] = useState<string | null>(route.params?.userId || null);
+
+  useEffect(() => {
+    if (!userId) {
+      AsyncStorage.getItem('user').then(u => {
+        if (u) {
+          try {
+            const parsed = JSON.parse(u);
+            if (parsed?.id) setUserId(parsed.id);
+          } catch {}
+        }
+      }).catch(() => {});
+    }
+  }, [userId]);
 
   const handleUpdateTaskStatus = async (newStatus: string) => {
     try {
-      await queueTaskUpdate('TASK', task.id, newStatus);
+      await queueTaskUpdate('TASK', task.id, newStatus, userId);
       setTask({ ...task, status: newStatus });
-      syncTaskUpdates().catch(() => {});
+      syncTaskUpdates(userId).catch(() => {});
     } catch (e) {
       Alert.alert('Lỗi', 'Không thể cập nhật trạng thái');
     }
@@ -24,10 +39,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
   const handleUpdatePointStatus = async (pointId: string, newStatus: string) => {
     try {
-      await queueTaskUpdate('POINT', pointId, newStatus);
+      await queueTaskUpdate('POINT', pointId, newStatus, userId);
       const newPoints = task.points.map(p => p.id === pointId ? { ...p, status: newStatus } : p);
       setTask({ ...task, points: newPoints });
-      syncTaskUpdates().catch(() => {});
+      syncTaskUpdates(userId).catch(() => {});
     } catch (e) {
       Alert.alert('Lỗi', 'Không thể cập nhật điểm đến');
     }
