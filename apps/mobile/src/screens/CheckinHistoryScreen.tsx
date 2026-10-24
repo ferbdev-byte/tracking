@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, MapPin, Cloud } from 'lucide-react-native';
+import { Calendar, MapPin } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAllCheckins } from '../services/CheckinQueue';
 import { theme } from '../theme';
@@ -106,11 +106,6 @@ export default function CheckinHistoryScreen({ navigation }: any) {
                               <Text style={styles.watermarkText}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                             </View>
                           </View>
-                        ) : item.synced === 1 ? (
-                          <View style={styles.cloudStoredBadge}>
-                            <Cloud size={14} color={theme.colors.textSecondary} />
-                            <Text style={styles.cloudStoredText}>Ảnh đã được lưu trên máy chủ</Text>
-                          </View>
                         ) : null}
                         <View style={styles.timelineStatusRow}>
                           <FieldStatusBadge
@@ -172,23 +167,6 @@ const styles = StyleSheet.create({
   },
   watermarkText: { ...theme.typography.mono, color: '#FFFFFF', fontSize: 10, textAlign: 'right' },
   
-  cloudStoredBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.surfaceHover || '#F1F5F9',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  cloudStoredText: {
-    fontSize: 12,
-    color: theme.colors.textSecondary,
-    fontWeight: '500',
-  },
 
   timelineStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
 });

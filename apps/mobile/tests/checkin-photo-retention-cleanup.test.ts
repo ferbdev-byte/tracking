@@ -145,6 +145,12 @@ async function runTests() {
   const unsyncedRow = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-unsynced-pending'").get();
   assert(unsyncedRow.imageUri === 'file:///path/to/unsynced.jpg', 'imageUri của ảnh chưa sync vẫn nguyên vẹn');
 
+  console.log('\n📋 NHÓM 2: Giao diện CheckinHistoryScreen khi không có ảnh');
+  const screenContent = fs.readFileSync(path.resolve(__dirname, '../src/screens/CheckinHistoryScreen.tsx'), 'utf8');
+  assert(!screenContent.includes('Ảnh đã được lưu trên máy chủ'), 'CheckinHistoryScreen không chứa huy hiệu "Ảnh đã được lưu trên máy chủ"');
+  assert(!screenContent.includes('cloudStoredBadge'), 'CheckinHistoryScreen không còn style cloudStoredBadge');
+  assert(screenContent.includes('{item.imageUri && !failedImages[item.id] ? ('), 'Chỉ render ảnh khi imageUri có giá trị và load thành công');
+
   console.log('\n====================================================');
   console.log(`🏁 KẾT QUẢ KIỂM THỬ B4: ${passed} PASS, ${failed} FAIL`);
   console.log('====================================================');
