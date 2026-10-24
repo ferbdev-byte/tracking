@@ -3,9 +3,10 @@
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, Circle, Polygon, Tooltip } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
 import RouteReplayControl from './RouteReplayControl';
+import { isValidLatitude, isValidLongitude, Geofence } from '../lib/geoUtils';
 
 // Modern Check-in Icon
 const checkinIcon = L.divIcon({
@@ -246,6 +247,35 @@ export default function HistoryMap(props: HistoryMapProps) {
   const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
   const [fitRouteTrigger, setFitRouteTrigger] = useState(0);
 
+  // Robust parsing of read-only geofences (supports both Polygon and Circle)
+  const parsedGeofences = useMemo(() => {
+    return (geofences || []).filter(gf => gf && gf.isActive !== false).map(gf => {
+      let positions: [number, number][] = [];
+      if (gf.polygon) {
+        let rawCoords = gf.polygon;
+        if (rawCoords.coordinates && Array.isArray(rawCoords.coordinates[0])) {
+          rawCoords = rawCoords.coordinates[0];
+        }
+        if (Array.isArray(rawCoords)) {
+          positions = rawCoords.map((pt: any) => {
+            if (!Array.isArray(pt) || pt.length < 2) return null;
+            const [a, b] = pt;
+            if (isValidLatitude(a) && isValidLongitude(b)) return [a, b] as [number, number];
+            if (isValidLongitude(a) && isValidLatitude(b)) return [b, a] as [number, number];
+            return null;
+          }).filter((p): p is [number, number] => p !== null);
+        }
+      }
+      return {
+        id: gf.id,
+        name: gf.name || 'Vùng địa lý',
+        positions,
+        center: (gf.centerLat != null && gf.centerLng != null) ? [gf.centerLat, gf.centerLng] as [number, number] : null,
+        radius: gf.radius || null,
+      };
+    }).filter(g => g.positions.length >= 3 || (g.center && g.radius));
+  }, [geofences]);
+
   // Reset index when routePoints change (new date or user selected)
   useEffect(() => {
     setCurrentIndex(0);
@@ -343,18 +373,50 @@ export default function HistoryMap(props: HistoryMapProps) {
           </Popup>
         </Marker>
 
-        {/* Geofences Layer if available */}
-        {geofences && geofences.map((gf: any) => {
-          if (!gf.polygon || !Array.isArray(gf.polygon)) return null;
-          return (
-            <Polygon
-              key={`gf-${gf.id}`}
-              positions={gf.polygon}
-              pathOptions={{ color: '#3b82f6', weight: 2, fillOpacity: 0.1, dashArray: '4, 4' }}
-            >
-              <Tooltip sticky>{gf.name || 'Geofence'}</Tooltip>
-            </Polygon>
-          );
+        {/* Read-only Geofences Layer */}
+        {parsedGeofences.map(gf => {
+          if (gf.positions.length >= 3) {
+            return (
+              <Polygon
+                key={`gf-${gf.id}`}
+                positions={gf.positions}
+                pathOptions={{
+                  color: '#3b82f6',
+                  weight: 2,
+                  opacity: 0.8,
+                  fillColor: '#3b82f6',
+                  fillOpacity: 0.15,
+                  dashArray: '5, 5',
+                }}
+              >
+                <Tooltip sticky>
+                  <span className="font-bold text-xs">{gf.name}</span>
+                </Tooltip>
+              </Polygon>
+            );
+          }
+          if (gf.center && gf.radius) {
+            return (
+              <Circle
+                key={`gf-${gf.id}`}
+                center={gf.center}
+                radius={gf.radius}
+                pathOptions={{
+                  color: '#3b82f6',
+                  weight: 2,
+                  opacity: 0.8,
+                  fillColor: '#3b82f6',
+                  fillOpacity: 0.15,
+                  dashArray: '5, 5',
+                }}
+              >
+                <Tooltip sticky>
+                  <span className="font-bold text-xs">{gf.name}</span>
+                </Tooltip>
+              </Circle>
+            );
+          }
+          return null;
         })}
 
         {/* Checkin Markers */}

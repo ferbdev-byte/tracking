@@ -49,7 +49,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     const handleAuthChange = () => {
       const currentToken = getToken();
       if (currentToken) {
-        if (socketInstance.connected || socketInstance.active || (socketInstance as any).connecting) {
+        if (socketInstance.connected || socketInstance.active) {
           socketInstance.disconnect();
         }
         socketInstance.auth = { token: currentToken };

@@ -24,6 +24,8 @@ const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRout
 
 import { calculateGpsDistance } from '../../../lib/distance';
 import { getDepartments, getTeams, Department, Team } from '../../../lib/organizationApi';
+import { operationalFetch, peekOperationalCache } from '../../../lib/operationalCache';
+import { Geofence } from '../../../lib/geoUtils';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 import { getTodayDateStringGMT7, addDaysToDateString } from '../../../lib/dateUtils';
@@ -81,6 +83,20 @@ export default function EmployeeDetailPage() {
       localStorage.setItem('fp_map_engine', target);
     } catch {}
   };
+
+  // Geofences read-only state (cached operationalFetch matching Dashboard)
+  const geofencesUrl = `${API_URL}/api/v1/admin/geofences`;
+  const [geofences, setGeofences] = useState<Geofence[]>(() => {
+    return peekOperationalCache<Geofence[]>(geofencesUrl, 120_000) || [];
+  });
+
+  useEffect(() => {
+    operationalFetch(geofencesUrl)
+      .then((res: any) => {
+        if (Array.isArray(res)) setGeofences(res);
+      })
+      .catch(() => {});
+  }, [geofencesUrl]);
 
   // GPS Route Replay State
   const [routePoints, setRoutePoints] = useState<[number, number, number, number | null, number | null][]>([]);
@@ -373,6 +389,7 @@ export default function EmployeeDetailPage() {
           <MapLibreRoute 
             locations={locations || []} 
             checkins={checkins || []} 
+            geofences={geofences}
             focusedPoint={focusedPoint}
             onFitRouteRequest={fitRouteRequest}
             routePoints={routePoints}
@@ -386,6 +403,7 @@ export default function EmployeeDetailPage() {
           <HistoryMap 
             locations={locations || []} 
             checkins={checkins || []} 
+            geofences={geofences}
             focusedPoint={focusedPoint}
             onFitRouteRequest={fitRouteRequest}
             routePoints={routePoints}
