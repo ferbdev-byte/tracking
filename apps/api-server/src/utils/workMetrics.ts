@@ -145,11 +145,12 @@ export function calcExemptOvertime(
 export function calculateDayWorkMetrics(params: {
   shiftStart?: Date | string | null;
   shiftEnd?: Date | string | null;
+  status?: string | null;
   dateStr: string;
   todayStr?: string;
   now?: Date;
 }): DayWorkMetricsResult {
-  const { shiftStart, shiftEnd, dateStr } = params;
+  const { shiftStart, shiftEnd, status, dateStr } = params;
   const now = params.now || new Date();
   const todayStr = params.todayStr || getTodayDateStringGMT7();
 
@@ -208,7 +209,10 @@ export function calculateDayWorkMetrics(params: {
   } else {
     // No end time
     const currentVnMinutes = (now.getUTCHours() + 7) * 60 + now.getUTCMinutes();
-    if (dateStr < todayStr || (dateStr === todayStr && currentVnMinutes > 1050)) {
+    const isOvertime = status === 'OVERTIME';
+    const cutoffMin = isOvertime ? 1320 : 1050; // 22:00 if OVERTIME, otherwise 17:30
+
+    if (dateStr < todayStr || (dateStr === todayStr && currentVnMinutes > cutoffMin)) {
       isForgotEndShift = true;
     }
     const maxEstimateMin = Math.min(1050, Math.max(startMin, currentVnMinutes));
@@ -219,6 +223,10 @@ export function calculateDayWorkMetrics(params: {
     const aEnd = Math.min(maxEstimateMin, 1050);
     const afternoonMin = Math.max(0, aEnd - aStart);
     dayWorkHours = (morningMin + afternoonMin) / 60;
+
+    if (isOvertime && currentVnMinutes > 1050) {
+      dayOvertimeHours = (Math.min(currentVnMinutes, 1320) - Math.max(startMin, 1050)) / 60;
+    }
   }
 
   dayWorkHours = Math.round(dayWorkHours * 100) / 100;

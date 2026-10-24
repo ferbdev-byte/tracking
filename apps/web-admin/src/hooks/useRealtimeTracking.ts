@@ -58,7 +58,7 @@ export interface EmployeeDetail {
   isLocationStale: boolean;
   secondsSinceLastGps: number | null;
   shift: {
-    status: 'WORKING' | 'ENDED' | 'NOT_STARTED';
+    status: 'WORKING' | 'ENDED' | 'NOT_STARTED' | 'ACTIVE' | 'ON_BREAK' | 'OVERTIME' | string;
     startTime: string | null;
     endTime: string | null;
     attendanceStartTimeMs: number | null;

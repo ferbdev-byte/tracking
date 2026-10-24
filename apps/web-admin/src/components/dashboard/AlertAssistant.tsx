@@ -176,7 +176,12 @@ export const AlertAssistant = memo(function AlertAssistant({
       const chk = latestCheckinMap.get(emp.id);
 
       const unifiedStatus = getUnifiedEmployeeStatus(emp, nowMs);
-      const isWorking = shift.status === 'WORKING' || unifiedStatus.isWorking;
+      const isWorking =
+        shift.status === 'WORKING' ||
+        shift.status === 'ACTIVE' ||
+        shift.status === 'ON_BREAK' ||
+        shift.status === 'OVERTIME' ||
+        unifiedStatus.isWorking;
       if (isWorking) {
         workingCount++;
       }
@@ -195,7 +200,7 @@ export const AlertAssistant = memo(function AlertAssistant({
       }
 
       // QUY TẮC 1: Chưa vào ca sau 08:15 (và chưa có đơn nghỉ phép đã duyệt)
-      if (isAfter0815 && shift.status === 'NOT_STARTED' && !approvedLeaveUserIds.has(emp.id)) {
+      if (isAfter0815 && (shift.status === 'NOT_STARTED' || !shift.status) && !approvedLeaveUserIds.has(emp.id)) {
         resultAlerts.push({
           id: `absent_${emp.id}`,
           userId: emp.id,
@@ -210,7 +215,8 @@ export const AlertAssistant = memo(function AlertAssistant({
       }
 
       // QUY TẮC 2: Đang trong ca nhưng mất tín hiệu/heartbeat quá N phút (Dùng chung hàm trạng thái thống nhất)
-      if (isWorking) {
+      // Bỏ qua nhân viên đang tạm rời ca (ON_BREAK) vì họ chủ động tạm dừng GPS
+      if (isWorking && shift.status !== 'ON_BREAK') {
         const isStaleSignal =
           unifiedStatus.category === 'STALE' ||
           unifiedStatus.category === 'OFFLINE' ||
@@ -256,22 +262,28 @@ export const AlertAssistant = memo(function AlertAssistant({
       }
 
       // QUY TẮC 4: Quá 17:30 mà ca thường chưa kết thúc (quên kết thúc ca)
+      // Ca đang tăng ca (OVERTIME) được phép làm đến 22:00, không bị cảnh báo quên kết thúc ca sau 17:30
+      const isShiftOvertime = shift.status === 'OVERTIME';
+      const isPastOvertimeLimit = currentDayMinutes >= 22 * 60; // 22:00 (1320 phút)
       if (isAfter1730 && isWorking) {
         const sDate = shift.startTime ? new Date(shift.startTime) : null;
         const sMin = sDate ? ((sDate.getUTCHours() + 7) % 24) * 60 + sDate.getUTCMinutes() : 0;
-        // Nếu ca bắt đầu trước 17:30 mà giờ vẫn chưa kết thúc ca
-        if (sMin < SHIFT_END_LIMIT_MINUTES) {
-          resultAlerts.push({
-            id: `forgot_end_${emp.id}`,
-            userId: emp.id,
-            userName: empName,
-            userCode: empCode,
-            department: emp.department,
-            reason: 'Quá 17:30 chưa kết thúc ca (nghi quên kết thúc ca)',
-            severity: 'HIGH',
-            type: 'FORGOT_END_SHIFT',
-            actionType: 'EMPLOYEE',
-          });
+        if (!isShiftOvertime || isPastOvertimeLimit) {
+          if (sMin < SHIFT_END_LIMIT_MINUTES) {
+            resultAlerts.push({
+              id: `forgot_end_${emp.id}`,
+              userId: emp.id,
+              userName: empName,
+              userCode: empCode,
+              department: emp.department,
+              reason: isShiftOvertime
+                ? 'Quá 22:00 chưa kết thúc ca tăng ca (nghi quên kết thúc ca)'
+                : 'Quá 17:30 chưa kết thúc ca (nghi quên kết thúc ca)',
+              severity: 'HIGH',
+              type: 'FORGOT_END_SHIFT',
+              actionType: 'EMPLOYEE',
+            });
+          }
         }
       }
 
