@@ -36,11 +36,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
     socketInstance.on('connect', () => {
       setIsConnected(true);
-      console.log('[SocketProvider] Socket connected via', socketInstance.io.engine.transport.name);
-    });
-
-    socketInstance.io.engine.on('upgrade', (transport) => {
-      console.log('[SocketProvider] Transport upgraded to', transport.name);
+      const transportName = socketInstance.io?.engine?.transport?.name || 'unknown';
+      console.log('[SocketProvider] Socket connected via', transportName);
     });
 
     socketInstance.on('disconnect', () => {
@@ -48,7 +45,28 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       console.log('[SocketProvider] Socket disconnected');
     });
 
+    // Listen to auth events to connect/disconnect socket dynamically
+    const handleAuthChange = () => {
+      const currentToken = getToken();
+      if (currentToken) {
+        if (socketInstance.connected || socketInstance.active || (socketInstance as any).connecting) {
+          socketInstance.disconnect();
+        }
+        socketInstance.auth = { token: currentToken };
+        socketInstance.connect();
+      } else {
+        socketInstance.disconnect();
+        setIsConnected(false);
+      }
+    };
+
+    window.addEventListener('auth-account-changed', handleAuthChange);
+    window.addEventListener('auth-logout', handleAuthChange);
+
     return () => {
+      window.removeEventListener('auth-account-changed', handleAuthChange);
+      window.removeEventListener('auth-logout', handleAuthChange);
+      socketInstance.removeAllListeners();
       socketInstance.disconnect();
     };
   }, []);

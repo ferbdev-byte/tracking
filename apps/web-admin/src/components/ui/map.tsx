@@ -2718,6 +2718,7 @@ export {
   MapArc,
   MapGeoJSON,
   MapClusterLayer,
+  useMarkerContext,
 };
 
 export type {
