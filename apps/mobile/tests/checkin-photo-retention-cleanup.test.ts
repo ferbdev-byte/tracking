@@ -151,6 +151,28 @@ async function runTests() {
   assert(!screenContent.includes('cloudStoredBadge'), 'CheckinHistoryScreen không còn style cloudStoredBadge');
   assert(screenContent.includes('{item.imageUri && !failedImages[item.id] ? ('), 'Chỉ render ảnh khi imageUri có giá trị và load thành công');
 
+  console.log('\n📋 NHÓM 3: Kiểm tra điểm vị trí 409 có firstErrorAt không bị cleanOldData xóa hoặc cách ly');
+  // Điểm 409 đang backoff có firstErrorAt cũ (3 ngày trước) nhưng synced = 0
+  currentDb.prepare(`
+    INSERT INTO locations (eventId, userId, latitude, longitude, deviceTime, synced, firstErrorAt, nextRetryAt)
+    VALUES ('loc-409-backoff', 'userA', 10.5, 106.5, datetime('now', '-3 days'), 0, datetime('now', '-3 days'), datetime('now', '+5 minutes'))
+  `).run();
+
+  // Điểm đã sync > 7 ngày (phải bị xóa theo chính sách retention)
+  currentDb.prepare(`
+    INSERT INTO locations (eventId, userId, latitude, longitude, deviceTime, synced)
+    VALUES ('loc-synced-old', 'userA', 10.5, 106.5, datetime('now', '-8 days'), 1)
+  `).run();
+
+  await cleanOldData();
+
+  const loc409 = currentDb.prepare("SELECT * FROM locations WHERE eventId = 'loc-409-backoff'").get();
+  assert(loc409 !== undefined, 'Điểm vị trí 409 backoff có firstErrorAt KHÔNG bị cleanOldData xóa');
+  assert(loc409.synced === 0, 'Điểm vị trí 409 backoff vẫn giữ synced = 0 (không bị cách ly thành -1)');
+
+  const locOldSynced = currentDb.prepare("SELECT * FROM locations WHERE eventId = 'loc-synced-old'").get();
+  assert(locOldSynced === undefined, 'Điểm vị trí đã sync > 7 ngày bị xóa theo đúng chính sách retention');
+
   console.log('\n====================================================');
   console.log(`🏁 KẾT QUẢ KIỂM THỬ B4: ${passed} PASS, ${failed} FAIL`);
   console.log('====================================================');
