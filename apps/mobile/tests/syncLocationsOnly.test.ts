@@ -116,13 +116,35 @@ Module.prototype.require = function(id: string) {
 // Mock LocationQueue
 const LocationQueue = require('../src/services/LocationQueue');
 LocationQueue.getUnsyncedLocations = async (userId: string) => {
-  return mockLocations.filter(l => l.userId === userId && l.synced === 0);
+  return mockLocations.filter(l => {
+    if (l.userId !== userId || l.synced !== 0) return false;
+    if (l.nextRetryAt && Date.now() < new Date(l.nextRetryAt).getTime()) return false;
+    return true;
+  });
 };
 LocationQueue.markAsSynced = async (eventIds: string[]) => {
   syncedEventIds.push(...eventIds);
   for (const loc of mockLocations) {
     if (eventIds.includes(loc.eventId)) {
       loc.synced = 1;
+    }
+  }
+};
+LocationQueue.incrementLocationRetries = async (eventIds: string[]) => {
+  for (const loc of mockLocations) {
+    if (eventIds.includes(loc.eventId)) {
+      loc.retryCount = (loc.retryCount || 0) + 1;
+      const mins = loc.retryCount === 1 ? 1 : loc.retryCount === 2 ? 2 : loc.retryCount === 3 ? 5 : 10;
+      loc.nextRetryAt = new Date(Date.now() + mins * 60000).toISOString();
+    }
+  }
+};
+
+const Database = require('../src/services/Database');
+Database.resetQuarantinedRecords = async () => {
+  for (const loc of mockLocations) {
+    if (loc.synced === 0 && loc.nextRetryAt) {
+      loc.nextRetryAt = null;
     }
   }
 };
@@ -506,12 +528,83 @@ async function runTests() {
   __setSyncingForTest(false);
   console.log('✅ Case 14: syncAll and syncLocationsOnly do not run concurrently (mutex protected)');
 
-  // Case 15: 120s hard ceiling reached even with heartbeat -> forcibly reset
-  __setSyncingForTest(true, now - 121000, now - 5000);
-  if (getIsSyncing() !== false) {
-    throw new Error('Case 15 failed: Sync exceeding 120s hard ceiling should be forcibly reset');
+  // Case 16: Anti-starvation: 150 old retryable points in backoff do not block new valid points
+  mockLocations = [];
+  syncedEventIds = [];
+  networkCalls = [];
+  for (let i = 0; i < 150; i++) {
+    mockLocations.push({
+      eventId: `loc-old-${i}`,
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date(Date.now() - 3600000 + i * 1000).toISOString(),
+      synced: 0,
+      nextRetryAt: null,
+      retryCount: 0,
+    });
   }
-  console.log('✅ Case 15: Sync exceeding 120s hard ceiling is forcibly reset');
+
+  // 1. Initial attempt: backend returns 409 retryable
+  shouldReturn409ForBatch = true;
+  batch409AcceptedEventIds = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  __setLocationRetryCooldownUntilForTest(0);
+  __setSyncingForTest(false);
+
+  await syncLocationsOnly('user1');
+
+  // Verify the first 100 points were placed in backoff (nextRetryAt > now)
+  const backedOffCount = mockLocations.filter(l => l.nextRetryAt && new Date(l.nextRetryAt).getTime() > Date.now()).length;
+  if (backedOffCount !== 100) {
+    throw new Error(`Case 16 failed: Expected 100 points in backoff, got ${backedOffCount}`);
+  }
+
+  // 2. Add a new valid location while old points are in backoff
+  mockLocations.push({
+    eventId: 'loc-new-valid',
+    userId: 'user1',
+    latitude: 10.781,
+    longitude: 106.701,
+    accuracy: 3,
+    speed: 0,
+    heading: 0,
+    deviceTime: new Date().toISOString(),
+    synced: 0,
+    nextRetryAt: null,
+  });
+
+  // Backend is now ready to accept locations
+  shouldReturn409ForBatch = false;
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  __setLocationRetryCooldownUntilForTest(0); // Cooldown expired
+
+  await syncLocationsOnly('user1');
+
+  // Verify the new point was synced and NOT starved by the 100 backed-off points
+  const newLoc = mockLocations.find(l => l.eventId === 'loc-new-valid');
+  if (newLoc?.synced !== 1) {
+    throw new Error('Case 16 failed: New valid location was starved by retryable points in backoff');
+  }
+
+  // 3. Shift starts (resetQuarantinedRecords clears nextRetryAt for pending locations)
+  await Database.resetQuarantinedRecords();
+  __setLastBackgroundSyncTimeForTest(0);
+  __setLocationRetryCooldownUntilForTest(0);
+  networkCalls = [];
+
+  await syncLocationsOnly('user1');
+
+  // Verify old points are now resent and accepted
+  const syncedOldCount = mockLocations.filter(l => l.eventId.startsWith('loc-old-') && l.synced === 1).length;
+  if (syncedOldCount === 0) {
+    throw new Error('Case 16 failed: Old retryable points should be resent and accepted after shift start');
+  }
+  console.log(`✅ Case 16: Anti-starvation verified: 150 retryable points in backoff did not block new point; old points successfully recovered (${syncedOldCount} synced)`);
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }

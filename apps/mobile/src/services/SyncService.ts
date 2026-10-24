@@ -401,6 +401,12 @@ export const syncLocations = async (userId: string) => {
           if (accepted.length > 0) {
             await markAsSynced(accepted);
           }
+          const retryableEventIds = chunk
+            .map((loc: any) => loc.eventId)
+            .filter((id: string) => !accepted.includes(id));
+          if (retryableEventIds.length > 0) {
+            await incrementLocationRetries(retryableEventIds);
+          }
           try {
             await recordDiagnosticSync({
               isSyncing,
@@ -621,6 +627,12 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
           : [];
         if (accepted.length > 0) {
           await markAsSynced(accepted);
+        }
+        const retryableEventIds = chunk
+          .map((loc: any) => loc.eventId)
+          .filter((id: string) => !accepted.includes(id));
+        if (retryableEventIds.length > 0) {
+          await incrementLocationRetries(retryableEventIds);
         }
         try {
           await recordDiagnosticSync({

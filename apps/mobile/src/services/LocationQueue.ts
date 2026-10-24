@@ -49,7 +49,12 @@ export const incrementLocationRetries = async (eventIds: string[]) => {
       SET 
         retryCount = COALESCE(retryCount, 0) + 1,
         firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
-        nextRetryAt = datetime('now', '+' || min(1 << min(COALESCE(retryCount, 0), 8), 5) || ' minutes')
+        nextRetryAt = CASE 
+          WHEN COALESCE(retryCount, 0) = 0 THEN datetime('now', '+1 minutes')
+          WHEN COALESCE(retryCount, 0) = 1 THEN datetime('now', '+2 minutes')
+          WHEN COALESCE(retryCount, 0) = 2 THEN datetime('now', '+5 minutes')
+          ELSE datetime('now', '+10 minutes')
+        END
       WHERE eventId IN (${placeholders})
     `, chunk);
   }
