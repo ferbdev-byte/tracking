@@ -116,3 +116,268 @@ export function getPointNameForCoordinates(
   if (match) return match.name;
   return 'Ngoài điểm';
 }
+
+// ============================================================================
+// Coordinate conversion and validation utilities for MapLibre GL & Leaflet
+// Standard convention:
+// - Leaflet: [latitude, longitude]
+// - MapLibre / GeoJSON: [longitude, latitude]
+// ============================================================================
+
+export type LatLngTuple = [number, number]; // [latitude, longitude]
+export type LngLatTuple = [number, number]; // [longitude, latitude]
+export type LngLatBounds = [[number, number], [number, number]]; // [[minLng, minLat], [maxLng, maxLat]]
+
+/**
+ * Validates whether a value is a finite number
+ */
+function isFiniteNumber(val: unknown): val is number {
+  return typeof val === 'number' && Number.isFinite(val) && !Number.isNaN(val);
+}
+
+/**
+ * Validates whether a latitude is within the physical earth bounds [-90, 90]
+ */
+export function isValidLatitude(lat: number): boolean {
+  return isFiniteNumber(lat) && lat >= -90 && lat <= 90;
+}
+
+/**
+ * Validates whether a longitude is within the physical earth bounds [-180, 180]
+ */
+export function isValidLongitude(lng: number): boolean {
+  return isFiniteNumber(lng) && lng >= -180 && lng <= 180;
+}
+
+/**
+ * Converts a Leaflet-style [latitude, longitude] coordinate pair into a MapLibre/GeoJSON-style [longitude, latitude].
+ * Returns null if the input is invalid, null/undefined, contains NaN/Infinity, or exceeds physical earth bounds.
+ *
+ * @param latLng [latitude, longitude] pair
+ * @returns [longitude, latitude] tuple or null if invalid
+ */
+export function toLngLat(
+  latLng: [number | null | undefined, number | null | undefined] | null | undefined
+): LngLatTuple | null {
+  if (!latLng || !Array.isArray(latLng) || latLng.length < 2) {
+    return null;
+  }
+
+  const [lat, lng] = latLng;
+
+  if (!isFiniteNumber(lat) || !isFiniteNumber(lng)) {
+    return null;
+  }
+
+  // Validate bounds
+  if (!isValidLatitude(lat) || !isValidLongitude(lng)) {
+    return null;
+  }
+
+  return [lng, lat];
+}
+
+/**
+ * Converts a MapLibre-style [longitude, latitude] back into a Leaflet-style [latitude, longitude].
+ */
+export function toLatLng(
+  lngLat: [number | null | undefined, number | null | undefined] | null | undefined
+): LatLngTuple | null {
+  if (!lngLat || !Array.isArray(lngLat) || lngLat.length < 2) {
+    return null;
+  }
+
+  const [lng, lat] = lngLat;
+
+  if (!isFiniteNumber(lat) || !isFiniteNumber(lng)) {
+    return null;
+  }
+
+  if (!isValidLatitude(lat) || !isValidLongitude(lng)) {
+    return null;
+  }
+
+  return [lat, lng];
+}
+
+/**
+ * Calculates a bounding box [[minLng, minLat], [maxLng, maxLat]] from an array of [lng, lat] coordinates.
+ * Returns null if there are no valid coordinates.
+ */
+export function calculateLngLatBounds(
+  coordinates: LngLatTuple[]
+): LngLatBounds | null {
+  if (!coordinates || coordinates.length === 0) {
+    return null;
+  }
+
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let validCount = 0;
+
+  for (const [lng, lat] of coordinates) {
+    if (isFiniteNumber(lng) && isFiniteNumber(lat) && isValidLongitude(lng) && isValidLatitude(lat)) {
+      if (lng < minLng) minLng = lng;
+      if (lng > maxLng) maxLng = lng;
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      validCount++;
+    }
+  }
+
+  if (validCount === 0) {
+    return null;
+  }
+
+  return [
+    [minLng, minLat],
+    [maxLng, maxLat],
+  ];
+}
+
+/**
+ * Calculates cumulative distance array along an array of [longitude, latitude] coordinates.
+ * Uses the exact equirectangular formula matching MapRoute.measureRoute in map.tsx.
+ * Handles: empty, single point, identical points (standing still), and invalid numbers.
+ *
+ * @param coordinates Array of [lng, lat] tuples
+ * @returns { cumulative: number[], total: number }
+ */
+export function calculateCumulativeDistances(
+  coordinates: (LngLatTuple | null | undefined)[] | null | undefined
+): { cumulative: number[]; total: number } {
+  if (!coordinates || !Array.isArray(coordinates) || coordinates.length === 0) {
+    return { cumulative: [], total: 0 };
+  }
+
+  const cumulative: number[] = [];
+  let total = 0;
+  let lastValid: LngLatTuple | null = null;
+
+  for (let i = 0; i < coordinates.length; i++) {
+    const pt = coordinates[i];
+    const isValid =
+      pt &&
+      Array.isArray(pt) &&
+      pt.length >= 2 &&
+      isValidLongitude(pt[0]) &&
+      isValidLatitude(pt[1]);
+
+    if (!isValid) {
+      cumulative.push(total);
+      continue;
+    }
+
+    if (lastValid !== null) {
+      const [lng1, lat1] = lastValid;
+      const [lng2, lat2] = pt;
+      const midLat = ((lat1 + lat2) / 2) * (Math.PI / 180);
+      const dist = Math.hypot((lng2 - lng1) * Math.cos(midLat), lat2 - lat1);
+      total += dist;
+    }
+
+    cumulative.push(total);
+    lastValid = pt as LngLatTuple;
+  }
+
+  return { cumulative, total };
+}
+
+/**
+ * Converts a segment vertex index into a distance-based fraction [0, 1] along the route.
+ * Handles edge cases: total === 0 (standing still/identical points), out of bounds index, empty coordinates.
+ *
+ * @param index Current route vertex index
+ * @param cumulative Array of cumulative distances from calculateCumulativeDistances
+ * @param total Total distance of the route
+ * @returns Fraction strictly clamped between 0 and 1
+ */
+export function indexToDistanceFraction(
+  index: number,
+  cumulative: number[],
+  total: number
+): number {
+  if (!cumulative || cumulative.length === 0 || total <= 0) {
+    return 0;
+  }
+  if (!Number.isFinite(index) || index <= 0) {
+    return 0;
+  }
+  if (index >= cumulative.length - 1) {
+    return 1;
+  }
+
+  const dist = cumulative[index];
+  if (!Number.isFinite(dist) || dist <= 0) {
+    return 0;
+  }
+
+  const fraction = dist / total;
+  return Math.min(1, Math.max(0, fraction));
+}
+
+/**
+ * Converts internal Geofence definitions (polygons) into standard GeoJSON FeatureCollection
+ * for rendering with MapGeoJSON in MapLibre GL.
+ */
+export function geofencesToGeoJson(
+  geofences: Geofence[] | null | undefined
+): GeoJSON.FeatureCollection {
+  if (!geofences || !Array.isArray(geofences) || geofences.length === 0) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  const features: GeoJSON.Feature[] = [];
+
+  for (const gf of geofences) {
+    if (gf.isActive === false) continue;
+
+    if (gf.polygon) {
+      let rawCoords: any = gf.polygon;
+      if (rawCoords.coordinates && Array.isArray(rawCoords.coordinates[0])) {
+        rawCoords = rawCoords.coordinates[0];
+      }
+
+      if (Array.isArray(rawCoords) && rawCoords.length >= 3) {
+        const ring: [number, number][] = [];
+        for (const pt of rawCoords) {
+          if (!pt || !Array.isArray(pt) || pt.length < 2) continue;
+          const [a, b] = pt;
+          if (isValidLatitude(a) && isValidLongitude(b)) {
+            ring.push([b, a]); // [lat, lng] -> [lng, lat]
+          } else if (isValidLongitude(a) && isValidLatitude(b)) {
+            ring.push([a, b]);
+          }
+        }
+
+        if (ring.length >= 3) {
+          const first = ring[0];
+          const last = ring[ring.length - 1];
+          if (first[0] !== last[0] || first[1] !== last[1]) {
+            ring.push([first[0], first[1]]);
+          }
+
+          features.push({
+            type: 'Feature',
+            id: gf.id,
+            properties: {
+              id: gf.id,
+              name: gf.name || 'Geofence',
+              description: gf.description || '',
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [ring],
+            },
+          });
+        }
+      }
+    }
+  }
+
+  return { type: 'FeatureCollection', features };
+}
+
+
