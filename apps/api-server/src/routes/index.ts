@@ -15,7 +15,12 @@ import { authenticate } from '../middleware/auth';
 import { loadAuthContext, requirePermission } from '../middleware/authorization';
 import { checkinUploadLimiter } from '../middleware/apiSecurity';
 
+import devRouter from './dev';
+import { devToolsEnabled } from '../middleware/requireDeveloper';
+
 const router = Router();
+router.use(['/admin/system/health', '/admin/system/overview', '/admin/sessions/active'], devToolsEnabled);
+router.use('/dev', devRouter);
 
 const upload = multer({ 
   storage: multer.memoryStorage(),

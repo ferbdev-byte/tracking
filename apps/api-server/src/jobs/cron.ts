@@ -1,3 +1,4 @@
+import { deleteExpiredDevSnapshots } from '../controllers/dev';
 import cron from 'node-cron';
 import { prisma } from '../db';
 import { closeExpiredShift } from '../utils/shiftExpiry';
@@ -160,6 +161,9 @@ export const runLocationRetentionJob = async (): Promise<{ deletedCount: number;
 
 // Cài đặt Cron Job chạy định kỳ
 export const setupCronJobs = () => {
+  cron.schedule('15 * * * *', () => {
+    deleteExpiredDevSnapshots().catch(() => console.error('[DEV] Snapshot retention failed'));
+  }, { timezone: 'Asia/Ho_Chi_Minh' });
   // Chạy mỗi phút để kiểm tra và đóng các ca quá hạn 17:30 (Asia/Ho_Chi_Minh)
   cron.schedule('* * * * *', autoCheckoutJob, {
     timezone: "Asia/Ho_Chi_Minh"
