@@ -273,31 +273,59 @@ model Checkin {
   @@index([organizationId, deviceTime])
 }
 
+enum AttendanceStatus {
+  ACTIVE
+  ON_BREAK
+  OVERTIME
+  ENDED
+}
+
 model Attendance {
-  id              String    @id @default(uuid())
+  id              String           @id @default(uuid())
   userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  startEventId    String?   @unique
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          AttendanceStatus @default(ACTIVE)
+  overtimeStart   DateTime?
+  startEventId    String?          @unique
   startTime       DateTime
   startLatitude   Float
   startLongitude  Float
   startAccuracy   Float?
-  endEventId      String?   @unique
+  endEventId      String?          @unique
   endTime         DateTime?
   endLatitude     Float?
   endLongitude    Float?
   endAccuracy     Float?
-  serverTimestamp DateTime  @default(now())
+  serverTimestamp DateTime         @default(now())
   lastHeartbeatAt DateTime?
 
   // [NEW]
   organizationId  String
-  organization    Organization @relation(fields: [organizationId], references: [id])
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+  breaks          AttendanceBreak[]
 
   @@index([userId, startTime])
   @@index([organizationId, startTime])
   @@index([userId, endTime, startTime])
   @@index([organizationId, endTime, startTime])
+  @@index([userId, status])
+  @@index([organizationId, status])
+}
+
+model AttendanceBreak {
+  id             String      @id @default(uuid())
+  attendanceId   String
+  attendance     Attendance  @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  startTime      DateTime
+  endTime        DateTime?
+  reason         String?
+  startLatitude  Float?
+  startLongitude Float?
+  endLatitude    Float?
+  endLongitude   Float?
+  createdAt      DateTime    @default(now())
+
+  @@index([attendanceId, startTime])
 }
 
 // [NEW]
