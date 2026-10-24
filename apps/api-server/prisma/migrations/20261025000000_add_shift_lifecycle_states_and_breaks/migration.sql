@@ -18,10 +18,6 @@ CREATE TABLE "AttendanceBreak" (
     "startTime" TIMESTAMP(3) NOT NULL,
     "endTime" TIMESTAMP(3),
     "reason" TEXT,
-    "startLatitude" DOUBLE PRECISION,
-    "startLongitude" DOUBLE PRECISION,
-    "endLatitude" DOUBLE PRECISION,
-    "endLongitude" DOUBLE PRECISION,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "AttendanceBreak_pkey" PRIMARY KEY ("id")

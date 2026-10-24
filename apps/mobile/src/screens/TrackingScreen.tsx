@@ -1108,13 +1108,10 @@ export default function TrackingScreen({ navigation }: any) {
     setIsBreakLoading(true);
     try {
       const token = await getAuthToken();
-      let loc = currentLocation;
       const res = await axios.post(
         `${API_URL}/api/v1/attendance/break/start`,
         {
           reason: "Tạm rời ca",
-          latitude: loc?.latitude ?? null,
-          longitude: loc?.longitude ?? null,
         },
         { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
       );
@@ -1149,13 +1146,9 @@ export default function TrackingScreen({ navigation }: any) {
     setIsBreakLoading(true);
     try {
       const token = await getAuthToken();
-      let loc = currentLocation;
       const res = await axios.post(
         `${API_URL}/api/v1/attendance/break/end`,
-        {
-          latitude: loc?.latitude ?? null,
-          longitude: loc?.longitude ?? null,
-        },
+        {},
         { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
       );
 

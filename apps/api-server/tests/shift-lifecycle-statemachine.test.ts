@@ -128,27 +128,22 @@ async function runShiftLifecycleTests() {
   // ----------------------------------------------------
   // NHÓM 4: KIỂM CHỨNG SCHEMA TẠM RỜI CA (BREAK)
   // ----------------------------------------------------
-  console.log('\n📋 NHÓM 4: Zod Validation cho Break Start & Break End');
+  console.log('\n📋 NHÓM 4: Zod Validation cho Break Start & Break End (Không lưu toạ độ)');
   const validStartBreak = breakStartSchema.safeParse({
     reason: 'Đi ăn trưa',
-    latitude: 10.7769,
-    longitude: 106.7009
   });
-  assert(validStartBreak.success, '4.1 breakStartSchema chấp nhận toạ độ và lý do hợp lệ');
+  assert(validStartBreak.success, '4.1 breakStartSchema chấp nhận lý do hợp lệ');
 
   const emptyStartBreak = breakStartSchema.safeParse({});
-  assert(emptyStartBreak.success, '4.2 breakStartSchema cho phép toạ độ và lý do null/undefined (hỗ trợ GPS yếu)');
+  assert(emptyStartBreak.success, '4.2 breakStartSchema cho phép không truyền lý do (empty object)');
 
-  const invalidStartBreak = breakStartSchema.safeParse({
-    latitude: 195 // Out of range
+  const tooLongReasonBreak = breakStartSchema.safeParse({
+    reason: 'a'.repeat(300), // > 255
   });
-  assert(!invalidStartBreak.success, '4.3 breakStartSchema từ chối vĩ độ không hợp lệ');
+  assert(!tooLongReasonBreak.success, '4.3 breakStartSchema từ chối lý do vượt quá 255 ký tự');
 
-  const validEndBreak = breakEndSchema.safeParse({
-    latitude: 10.7769,
-    longitude: 106.7009
-  });
-  assert(validEndBreak.success, '4.4 breakEndSchema chấp nhận toạ độ hợp lệ');
+  const validEndBreak = breakEndSchema.safeParse({});
+  assert(validEndBreak.success, '4.4 breakEndSchema chấp nhận body rỗng khi tiếp tục làm việc');
 
   // ----------------------------------------------------
   // NHÓM 5: THẨM ĐỊNH GPS /location/batch THEO DEVICE_TIME

@@ -266,7 +266,7 @@ export const startBreak = async (req: AuthorizedRequest, res: Response) => {
       });
     }
 
-    const { reason, latitude, longitude } = validationResult.data;
+    const { reason } = validationResult.data;
 
     // Tìm ca mở hiện tại
     const shift = await prisma.attendance.findFirst({
@@ -305,8 +305,6 @@ export const startBreak = async (req: AuthorizedRequest, res: Response) => {
           attendanceId: shift.id,
           startTime: now,
           reason: reason || null,
-          startLatitude: latitude ?? null,
-          startLongitude: longitude ?? null,
         },
       });
 
@@ -371,8 +369,6 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
       });
     }
 
-    const { latitude, longitude } = validationResult.data;
-
     // Tìm ca mở hiện tại
     const shift = await prisma.attendance.findFirst({
       where: { userId: authUser.id, endTime: null },
@@ -410,8 +406,6 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
         where: { id: activeBreak.id },
         data: {
           endTime: now,
-          endLatitude: latitude ?? null,
-          endLongitude: longitude ?? null,
         },
       });
 

@@ -313,17 +313,13 @@ model Attendance {
 }
 
 model AttendanceBreak {
-  id             String      @id @default(uuid())
-  attendanceId   String
-  attendance     Attendance  @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
-  startTime      DateTime
-  endTime        DateTime?
-  reason         String?
-  startLatitude  Float?
-  startLongitude Float?
-  endLatitude    Float?
-  endLongitude   Float?
-  createdAt      DateTime    @default(now())
+  id           String     @id @default(uuid())
+  attendanceId String
+  attendance   Attendance @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  startTime    DateTime
+  endTime      DateTime?
+  reason       String?
+  createdAt    DateTime   @default(now())
 
   @@index([attendanceId, startTime])
 }
