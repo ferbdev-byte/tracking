@@ -7,6 +7,9 @@ let syncedEventIds: string[] = [];
 let shouldFailStart = false;
 let startFailStatus = 500;
 
+let shouldReturn409ForBatch = false;
+let batch409AcceptedEventIds: string[] = [];
+
 Module.prototype.require = function(id: string) {
   if (id === '@react-native-async-storage/async-storage') {
     return {
@@ -85,6 +88,22 @@ Module.prototype.require = function(id: string) {
           }
           return { status: 201, data: { success: true } };
         }
+        if (url.includes('/api/v1/location/batch')) {
+          if (shouldReturn409ForBatch) {
+            const err: any = new Error('Request failed with status code 409');
+            err.response = {
+              status: 409,
+              data: {
+                success: false,
+                error: 'NO_ACTIVE_SHIFT',
+                message: 'No active attendance shift found for user',
+                retryable: true,
+                acceptedEventIds: batch409AcceptedEventIds,
+              }
+            };
+            throw err;
+          }
+        }
         return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId) } };
       },
       put: async () => ({ status: 200, data: {} }),
@@ -136,7 +155,12 @@ AttendanceQueue.markAttendancesAsFailed = async (eventIds: string[], reason: str
 const {
   syncLocationsOnly,
   syncLocations,
+  syncAll,
   getIsSyncing,
+  getNextAllowedSyncTime,
+  __setNextAllowedSyncTimeForTest,
+  getLocationRetryCooldownUntil,
+  __setLocationRetryCooldownUntilForTest,
   __setLastBackgroundSyncTimeForTest,
   __setSyncingForTest,
 } = require('../src/services/SyncService');
@@ -357,6 +381,97 @@ async function runTests() {
     throw new Error('Case 8 failed: Foreground syncLocations should skip when START is pending');
   }
   console.log('✅ Case 8: Foreground syncLocations skips when attendance START is pending');
+
+  // Case 9: 409 retryable response with break points in acceptedEventIds
+  mockAttendances = []; // No pending START
+  mockLocations = [
+    {
+      eventId: 'loc-inside-break-accepted',
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+    {
+      eventId: 'loc-retryable-no-shift',
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  networkCalls = [];
+  syncedEventIds = [];
+  shouldReturn409ForBatch = true;
+  batch409AcceptedEventIds = ['loc-inside-break-accepted'];
+  __setLastBackgroundSyncTimeForTest(0);
+  __setLocationRetryCooldownUntilForTest(0);
+  __setNextAllowedSyncTimeForTest(0);
+
+  await syncLocationsOnly('user1');
+
+  // Verify break point is marked synced=1
+  const breakLoc = mockLocations.find(l => l.eventId === 'loc-inside-break-accepted');
+  const retryLoc = mockLocations.find(l => l.eventId === 'loc-retryable-no-shift');
+  if (breakLoc?.synced !== 1) {
+    throw new Error('Case 9 failed: Break point in acceptedEventIds should be marked synced=1');
+  }
+  if (retryLoc?.synced !== 0) {
+    throw new Error('Case 9 failed: Retryable point without shift should remain synced=0');
+  }
+  // Verify nextAllowedSyncTime was NOT changed (no global syncAll backoff)
+  if (getNextAllowedSyncTime() !== 0) {
+    throw new Error('Case 9 failed: 409 should NOT change global nextAllowedSyncTime');
+  }
+  // Verify location cooldown was set
+  const cooldownUntil = getLocationRetryCooldownUntil();
+  if (cooldownUntil <= Date.now()) {
+    throw new Error('Case 9 failed: 409 should set locationRetryCooldownUntil to future (+30s)');
+  }
+  console.log('✅ Case 9: 409 marks break point synced=1, leaves retryable at synced=0, and isolates global backoff');
+
+  // Case 10: Location cooldown blocks subsequent location sending
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+  await syncLocationsOnly('user1');
+  if (networkCalls.length !== 0) {
+    throw new Error('Case 10 failed: Location cooldown should block sending locations');
+  }
+  console.log('✅ Case 10: Location cooldown actively blocks sending locations within 30s');
+
+  // Case 11: 409 cooldown does NOT block syncAll / START attendance
+  networkCalls = [];
+  mockAttendances = [
+    {
+      eventId: 'att-start-while-loc-cooldown',
+      userId: 'user1',
+      type: 'START',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  shouldFailStart = false;
+  await syncAll('user1');
+  const startCallsCase11 = networkCalls.filter(c => c.url.includes('/api/v1/attendance/start'));
+  if (startCallsCase11.length === 0) {
+    throw new Error('Case 11 failed: syncAll should NOT be blocked by 409 location cooldown');
+  }
+  const attStartCase11 = mockAttendances.find(a => a.eventId === 'att-start-while-loc-cooldown');
+  if (attStartCase11?.synced !== 1) {
+    throw new Error('Case 11 failed: START attendance should be synced successfully during location cooldown');
+  }
+  console.log('✅ Case 11: syncAll and START attendance are NOT blocked by location 409 cooldown');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }

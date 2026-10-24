@@ -58,8 +58,19 @@ axios.interceptors.response.use(
 const BASE_SYNC_INTERVAL_MS = 5000; // 5s: optimal balance for near real-time checkin without network strain
 let currentBackoffMs = BASE_SYNC_INTERVAL_MS;
 let nextAllowedSyncTime = 0;
+export const getNextAllowedSyncTime = () => nextAllowedSyncTime;
+export const __setNextAllowedSyncTimeForTest = (val: number) => {
+  nextAllowedSyncTime = val;
+};
 let syncTimerRef: ReturnType<typeof setTimeout> | null = null;
 let isSyncLoopRunning = false;
+
+let locationRetryCooldownUntil = 0;
+export const LOCATION_RETRYABLE_COOLDOWN_MS = 30000; // 30s cooldown strictly for location sending on 409
+export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
+export const __setLocationRetryCooldownUntilForTest = (time: number) => {
+  locationRetryCooldownUntil = time;
+};
 
 /**
  * Handle HTTP 429 Rate Limiting or network failure with exponential backoff:
@@ -286,6 +297,12 @@ export const syncLocations = async (userId: string) => {
       return;
     }
 
+    if (Date.now() < locationRetryCooldownUntil) {
+      const remainingMs = locationRetryCooldownUntil - Date.now();
+      logSyncDiag(`[SYNC_SKIP] Location sending in 409 cooldown (${remainingMs}ms remaining)`);
+      return;
+    }
+
     const authConfig = await getAuthHeaders();
     if (!authConfig) {
       console.warn('[LOCATION SYNC] No auth headers, skipping sync.');
@@ -324,6 +341,7 @@ export const syncLocations = async (userId: string) => {
 
         if (response.status === 200 || response.status === 201) {
           resetSyncBackoff();
+          locationRetryCooldownUntil = 0;
           const accepted = Array.isArray(response.data?.acceptedEventIds)
             ? response.data.acceptedEventIds.filter(Boolean)
             : chunk.map((loc: any) => loc.eventId);
@@ -373,8 +391,9 @@ export const syncLocations = async (userId: string) => {
         }
 
         if (error?.response?.status === 409 && error.response.data?.retryable) {
-          applySyncBackoff(error);
-          logSyncDiag(`[SYNC_RETRYABLE] status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue`, false);
+          // B3: 409 retryable does NOT trigger global applySyncBackoff, isolating it from syncAll/START
+          locationRetryCooldownUntil = Date.now() + LOCATION_RETRYABLE_COOLDOWN_MS;
+          logSyncDiag(`[SYNC_RETRYABLE] status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue with 30s location cooldown`, false);
           console.warn(`[LOCATION SYNC 409] Backend reported shift not active yet. Retaining ${chunk.length} locations in queue.`);
           const accepted = Array.isArray(error.response.data?.acceptedEventIds)
             ? error.response.data.acceptedEventIds.filter(Boolean)
@@ -386,7 +405,7 @@ export const syncLocations = async (userId: string) => {
             await recordDiagnosticSync({
               isSyncing,
               unsyncedCount: locations.length - accepted.length,
-              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
               result: 'FAILED',
               error: { status: 409, message: 'Retryable: shift not active yet' },
             });
@@ -502,6 +521,12 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
     }
   }
 
+  if (Date.now() < locationRetryCooldownUntil) {
+    const remainingMs = locationRetryCooldownUntil - Date.now();
+    logSyncDiag(`[SYNC_SKIP] BG sync: location sending in 409 cooldown (${remainingMs}ms remaining)`);
+    return;
+  }
+
   const authConfig = await getAuthHeaders(10000);
   if (!authConfig) {
     logSyncDiag('[SYNC_SKIP] no auth headers (user not logged in)', true);
@@ -537,6 +562,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
 
       if (response.status === 200 || response.status === 201) {
         resetSyncBackoff();
+        locationRetryCooldownUntil = 0;
         const accepted = Array.isArray(response.data?.acceptedEventIds)
           ? response.data.acceptedEventIds.filter(Boolean)
           : chunk.map((loc: any) => loc.eventId);
@@ -586,8 +612,8 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
       }
 
       if (error?.response?.status === 409 && error.response.data?.retryable) {
-        applySyncBackoff(error);
-        logSyncDiag(`[SYNC_RETRYABLE] BG sync status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue`, false);
+        locationRetryCooldownUntil = Date.now() + LOCATION_RETRYABLE_COOLDOWN_MS;
+        logSyncDiag(`[SYNC_RETRYABLE] BG sync status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue with 30s location cooldown`, false);
         const accepted = Array.isArray(error.response.data?.acceptedEventIds)
           ? error.response.data.acceptedEventIds.filter(Boolean)
           : [];
@@ -598,7 +624,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
           await recordDiagnosticSync({
             isSyncing: false,
             unsyncedCount: locations.length - accepted.length,
-            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
             result: 'FAILED',
             error: { status: 409, message: 'Retryable: shift not active yet' },
           });
