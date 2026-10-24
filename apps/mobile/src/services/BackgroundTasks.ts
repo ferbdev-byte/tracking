@@ -87,16 +87,35 @@ try {
   const currentAppState = AppState.currentState;
   const droppedPoints: Array<{ reason: string; timestamp: string; accuracy?: number | null }> = [];
 
+  // Đọc trạng thái ca hiện tại để áp dụng chính sách tracking
+  let shiftStatus: string | null = null;
+  try {
+    shiftStatus = await AsyncStorage.getItem('attendance_shift_status');
+  } catch {}
+
+  // Nếu đang tạm rời ca (ON_BREAK), không ghi toạ độ vào SQLite
+  if (shiftStatus === 'ON_BREAK') {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (shift-on-break)`);
+    for (const loc of locations) {
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=SHIFT_ON_BREAK ts=${isoTime}`);
+      droppedPoints.push({ reason: 'SHIFT_ON_BREAK', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+    await recordDiagnosticTaskRun({ received, valid: 0, inserted: 0, dropped: droppedPoints });
+    return;
+  }
+
   const latestLoc = locations[locations.length - 1];
-  if (getTrackingPolicy(latestLoc.timestamp) === 'AFTER_WORK') {
-    console.log('[BACKGROUND GPS] Outside working hours (after 17:30), forcibly stopping GPS tracking.');
+  const latestPolicy = getTrackingPolicy(latestLoc.timestamp, shiftStatus || undefined);
+  if (latestPolicy === 'AFTER_WORK') {
+    console.log('[BACKGROUND GPS] Outside working hours / past cutoff, forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
   }
 
   // Check policy for each location and log dropped points
   const validLocations: Location.LocationObject[] = [];
   for (const loc of locations) {
-    const policy = getTrackingPolicy(loc.timestamp);
+    const policy = getTrackingPolicy(loc.timestamp, shiftStatus || undefined);
     if (policy === 'ALLOWED') {
       validLocations.push(loc);
     } else {

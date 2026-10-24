@@ -211,16 +211,34 @@ export default function HomeScreen({ navigation }: any) {
       const startMs = parseInt(startTimeStr, 10);
       let nowMs = Date.now();
 
+      const savedStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
+      const isOvertime = savedStatus === "OVERTIME";
+
       const vnStartMs = startMs + 25200000; // UTC+7
       const vnDayStartMs = vnStartMs - (vnStartMs % 86400000);
-      const vn1730Ms = vnDayStartMs + (17.5 * 3600000);
-      const capMs = vn1730Ms - 25200000;
+      const cutoffHours = isOvertime ? 22 : 17.5;
+      const vnCutoffMs = vnDayStartMs + (cutoffHours * 3600000);
+      const capMs = vnCutoffMs - 25200000;
 
       if (nowMs > capMs) {
         nowMs = capMs;
       }
 
-      let diffMs = nowMs - startMs;
+      // Trừ đi thời gian của các khoảng tạm rời ca (breaks)
+      let breakDurationMs = 0;
+      try {
+        const breaksStr = await AsyncStorage.getItem("attendance_shift_breaks");
+        if (breaksStr) {
+          const list = JSON.parse(breaksStr);
+          for (const b of list) {
+            const bStart = new Date(b.startTime).getTime();
+            const bEnd = b.endTime ? new Date(b.endTime).getTime() : nowMs;
+            breakDurationMs += Math.max(0, bEnd - bStart);
+          }
+        }
+      } catch {}
+
+      let diffMs = nowMs - startMs - breakDurationMs;
       if (diffMs < 0) diffMs = 0;
       const h = Math.floor(diffMs / 3600000);
       const m = Math.floor((diffMs % 3600000) / 60000);
@@ -278,7 +296,7 @@ export default function HomeScreen({ navigation }: any) {
           setQueueCount(locs.length + chks.length + atts.length);
       }
 
-      if (savedStatus === "ACTIVE" && isMounted.current) {
+      if ((savedStatus === "ACTIVE" || savedStatus === "ON_BREAK" || savedStatus === "OVERTIME") && isMounted.current) {
         await updateElapsedTime();
       }
     } catch (e) {
@@ -388,7 +406,7 @@ export default function HomeScreen({ navigation }: any) {
     };
   }, [loadData, navigation]);
 
-  const isActive = shiftStatus === "ACTIVE";
+  const isActive = shiftStatus === "ACTIVE" || shiftStatus === "ON_BREAK" || shiftStatus === "OVERTIME";
 
   // Palette - Dark Tech Glassmorphism
   const C = {
@@ -633,18 +651,50 @@ export default function HomeScreen({ navigation }: any) {
               <View style={styles.heroContent}>
                 <View>
                   <View style={styles.heroBadgeRow}>
-                    <Sparkles size={13} color={isActive ? C.success : C.accent} />
+                    <Sparkles
+                      size={13}
+                      color={
+                        shiftStatus === "ON_BREAK"
+                          ? C.warning
+                          : shiftStatus === "OVERTIME"
+                          ? "#c084fc"
+                          : isActive
+                          ? C.success
+                          : C.accent
+                      }
+                    />
                     <Text
                       style={[
                         styles.heroSub,
-                        { color: isActive ? C.success : C.accent },
+                        {
+                          color:
+                            shiftStatus === "ON_BREAK"
+                              ? C.warning
+                              : shiftStatus === "OVERTIME"
+                              ? "#c084fc"
+                              : isActive
+                              ? C.success
+                              : C.accent,
+                        },
                       ]}
                     >
-                      {isActive ? "TRẠNG THÁI CA LÀM" : "SẴN SÀNG LÀM VIỆC"}
+                      {shiftStatus === "ON_BREAK"
+                        ? "TẠM RỜI CA"
+                        : shiftStatus === "OVERTIME"
+                        ? "ĐANG TĂNG CA"
+                        : isActive
+                        ? "TRẠNG THÁI CA LÀM"
+                        : "SẴN SÀNG LÀM VIỆC"}
                     </Text>
                   </View>
                   <Text style={[styles.heroTitle, { color: C.text }]}>
-                    {isActive ? "Đang hoạt động" : "Chưa vào ca"}
+                    {shiftStatus === "ON_BREAK"
+                      ? "Đang tạm rời ca"
+                      : shiftStatus === "OVERTIME"
+                      ? "Đang làm việc tăng ca"
+                      : isActive
+                      ? "Đang hoạt động"
+                      : "Chưa vào ca"}
                   </Text>
                 </View>
                 <View
