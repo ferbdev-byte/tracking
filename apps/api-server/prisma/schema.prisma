@@ -23,6 +23,7 @@ model Organization {
   activities    Activity[]
   notifications Notification[]
   auditLogs     AuditLog[]
+  devSnapshots  DevDiagnosticSnapshot[]
   tasks         Task[]
   geofences     Geofence[]
   settings      SystemSetting[]
@@ -85,6 +86,20 @@ model Role {
   organization   Organization? @relation(fields: [organizationId], references: [id])
   users          User[]
   permissions    RolePermission[]
+}
+
+// Diagnostics are separate from GPS queues and contain no coordinates or names.
+model DevDiagnosticSnapshot {
+  id             String       @id @default(uuid())
+  organizationId String
+  actorUserId    String
+  deviceId       String
+  receivedAt     DateTime     @default(now())
+  payload        Json
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, deviceId, receivedAt, id])
+  @@index([receivedAt])
 }
 
 // [NEW]
