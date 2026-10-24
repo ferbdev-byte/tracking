@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import Database from 'better-sqlite3';
 
-const ASYNC_STORAGE_FILE = path.join(__dirname, 'mock_async_storage_403.json');
+const ASYNC_STORAGE_FILE = path.join(os.tmpdir(), 'mock_async_storage_403.json');
 const DB_FILE = path.join(__dirname, 'tracking_403.db');
 
 let asyncStorageData: Record<string, string> = {};
