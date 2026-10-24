@@ -39,7 +39,6 @@ import {
   Zap,
 } from "lucide-react-native";
 import * as Location from "expo-location";
-import * as TaskManager from "expo-task-manager";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import uuid from "react-native-uuid";
@@ -75,7 +74,6 @@ import {
 import {
   startBackgroundTracking,
   stopBackgroundTracking,
-  LOCATION_TRACKING_TASK,
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
@@ -83,6 +81,7 @@ import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
+import DiagnosticModal from "../components/DiagnosticModal";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
 
@@ -162,6 +161,25 @@ export default function TrackingScreen({ navigation }: any) {
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
+
+  // Hidden Diagnostic Modal State (chạm 5 lần vào huy hiệu)
+  const [isDiagModalVisible, setIsDiagModalVisible] = useState(false);
+  const diagTapCountRef = useRef(0);
+  const diagTapTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleDiagBadgePress = () => {
+    diagTapCountRef.current += 1;
+    if (diagTapTimerRef.current) clearTimeout(diagTapTimerRef.current);
+    if (diagTapCountRef.current >= 5) {
+      diagTapCountRef.current = 0;
+      hapticFeedback.action();
+      setIsDiagModalVisible(true);
+    } else {
+      diagTapTimerRef.current = setTimeout(() => {
+        diagTapCountRef.current = 0;
+      }, 2000);
+    }
+  };
 
   useEffect(() => {
     if (isReduceMotionEnabled()) {
@@ -470,17 +488,6 @@ export default function TrackingScreen({ navigation }: any) {
       return;
     }
 
-    const isBackgroundTrackingActive = async (): Promise<boolean> => {
-      try {
-        const isStarted = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => false);
-        if (!isStarted) return false;
-        const isRegistered = await TaskManager.isTaskRegisteredAsync(LOCATION_TRACKING_TASK).catch(() => false);
-        return isStarted && isRegistered;
-      } catch {
-        return false;
-      }
-    };
-
     try {
       // Reset Kalman filter at the start of each watch session
       fgKalman.reset();
@@ -518,19 +525,16 @@ export default function TrackingScreen({ navigation }: any) {
         });
         const currentUser = userRef.current;
         if (currentUser) {
-          const isBgRunning = await isBackgroundTrackingActive();
-          if (!isBgRunning) {
-            await insertLocation(
-              uuid.v4() as string,
-              currentUser.id,
-              smoothed.latitude,
-              smoothed.longitude,
-              acc,
-              initialLoc.coords.speed ?? 0,
-              initialLoc.coords.heading ?? 0,
-              new Date().toISOString(),
-            );
-          }
+          await insertLocation(
+            uuid.v4() as string,
+            currentUser.id,
+            smoothed.latitude,
+            smoothed.longitude,
+            acc,
+            initialLoc.coords.speed ?? 0,
+            initialLoc.coords.heading ?? 0,
+            new Date().toISOString(),
+          );
         }
         // Emit initial position immediately
         emitLocationUpdate(
@@ -566,29 +570,26 @@ export default function TrackingScreen({ navigation }: any) {
           }
           const smoothed = { latitude, longitude }; // Bypass Kalman
 
-          // Update UI marker (always keep UI fresh)
+          // Update UI marker
           setCurrentLocation({
             latitude: smoothed.latitude,
             longitude: smoothed.longitude,
             accuracy: acc,
           });
 
-          // Persist to SQLite queue only if background tracking is not running to avoid duplicates
+          // Persist to SQLite queue (ensures offline data is never lost)
           const currentUser = userRef.current;
           if (currentUser) {
-            const isBgRunning = await isBackgroundTrackingActive();
-            if (!isBgRunning) {
-              await insertLocation(
-                uuid.v4() as string,
-                currentUser.id,
-                smoothed.latitude,
-                smoothed.longitude,
-                acc,
-                speed ?? 0,
-                heading ?? 0,
-                new Date().toISOString(),
-              );
-            }
+            await insertLocation(
+              uuid.v4() as string,
+              currentUser.id,
+              smoothed.latitude,
+              smoothed.longitude,
+              acc,
+              speed ?? 0,
+              heading ?? 0,
+              new Date().toISOString(),
+            );
           }
 
           // Smart socket emit: only send if moved at least 2m from last emission
@@ -1559,6 +1560,30 @@ export default function TrackingScreen({ navigation }: any) {
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
+          {/* Diagnostic Mode Indicator for OTA verification (Chạm 5 lần để mở bảng chẩn đoán ẩn) */}
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleDiagBadgePress}
+            style={{
+              backgroundColor: '#FEF3C7',
+              paddingVertical: 6,
+              paddingHorizontal: 12,
+              borderRadius: 8,
+              marginHorizontal: 16,
+              marginTop: 8,
+              marginBottom: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: '#F59E0B',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309', letterSpacing: 0.5 }}>
+              ⚡ DIAGNOSTIC ACTIVE (v1.0.2-diag)
+            </Text>
+          </TouchableOpacity>
+
           {showBatteryHint && (
             <View style={[styles.batteryHintCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               <View style={styles.batteryHintHeader}>
@@ -2129,6 +2154,10 @@ export default function TrackingScreen({ navigation }: any) {
         )}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
+      <DiagnosticModal
+        visible={isDiagModalVisible}
+        onClose={() => setIsDiagModalVisible(false)}
+      />
     </>
   );
 }
