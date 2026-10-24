@@ -1,3 +1,4 @@
+import { resetDeveloperAccess } from './DeveloperAccessState';
 import { getUnsyncedLocations, markAsSynced, markAsFailed, applyLocationRetryableBackoff } from './LocationQueue';
 import { getUnsyncedCheckins, markCheckinsAsSynced, markCheckinsAsFailed, incrementCheckinRetries } from './CheckinQueue';
 import {
@@ -12,7 +13,7 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EventEmitter } from 'eventemitter3';
 import { cleanOldData, resetQuarantinedRecords } from './Database';
-import { appendDiagnosticLog, recordDiagnosticSync } from './DiagnosticHelper';
+import { clearDiagnosticData, appendDiagnosticLog, recordDiagnosticSync } from './DiagnosticHelper';
 
 const logSyncDiag = (msg: string, isError = false) => {
   if (isError) {
@@ -168,6 +169,7 @@ import { disconnectSocket } from './SocketClient';
  * Preserves SQLite queues to avoid data loss.
  */
 export const logout = async () => {
+  resetDeveloperAccess();
   try {
     // 1. Stop all background tasks and connections
     await stopBackgroundTracking();
@@ -182,6 +184,7 @@ export const logout = async () => {
   await removeAuthToken();
   await AsyncStorage.removeItem('user');
   await AsyncStorage.removeItem('attendance_shift_status');
+  await clearDiagnosticData();
 
   // 4. Emit event to reset navigation and stop any active components
   authEvents.emit('unauthorized');

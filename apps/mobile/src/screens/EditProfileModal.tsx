@@ -1,3 +1,4 @@
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -65,15 +66,17 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         profileData.avatarUrl = avatarUrl;
       }
 
+      const authGeneration = getDeveloperGeneration();
       const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, profileData, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
+      if (authGeneration !== getDeveloperGeneration()) return;
       // Step 2: Persist to AsyncStorage immediately after profile save
       const currentUserStr = await AsyncStorage.getItem('user');
       const currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
       const serverUser = updateRes.data?.user ?? {};
-      let newUser = { ...currentUser, ...serverUser };
+      let newUser = { ...currentUser, ...serverUser, isDeveloper: false };
       await AsyncStorage.setItem('user', JSON.stringify(newUser));
 
       // Step 3: Upload avatar if a new one was selected
@@ -96,6 +99,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           if (uploadRes.status >= 200 && uploadRes.status < 300) {
             const uploadData = JSON.parse(uploadRes.body);
             if (uploadData?.avatarUrl) {
+              if (authGeneration !== getDeveloperGeneration()) return;
               const updatedUser = {
                 ...newUser,
                 avatarUrl: uploadData.avatarUrl,

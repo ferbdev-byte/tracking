@@ -37,6 +37,7 @@ export interface GpsDiagnosticSummary {
   lastValid: number;
   lastInserted: number;
   lastDropped: DroppedPointInfo[];
+  lastDroppedCounts?: Record<string, number>;
   lastSyncAt: string | null;
   lastSyncResult: 'SUCCESS' | 'FAILED' | null;
   lastSyncError: any;
@@ -173,6 +174,7 @@ export const recordDiagnosticTaskRun = async (info: TaskRunInfo): Promise<void> 
       lastReceived: info.received,
       lastValid: info.valid,
       lastInserted: info.inserted,
+      lastDroppedCounts: info.dropped.reduce<Record<string, number>>((counts, point) => { counts[point.reason] = (counts[point.reason] || 0) + 1; return counts; }, {}),
       lastDropped: info.dropped.slice(-20), // Giữ tối đa 20 điểm bị bỏ gần nhất
       unsyncedCount: counts.unsyncedCount,
       quarantinedCount: counts.quarantinedCount,

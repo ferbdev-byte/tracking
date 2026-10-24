@@ -1,3 +1,6 @@
+import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
+import { logout } from '../services/SyncService';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +9,7 @@ import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell,
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
-import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
+import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
@@ -18,6 +21,7 @@ import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 export default function ProfileScreen({ navigation }: any) {
+  const isDeveloper = useDeveloperAccess();
   const [profile, setProfile] = useState<any>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
@@ -47,6 +51,7 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const reloadProfile = async () => {
+    const authGeneration = getDeveloperGeneration();
     try {
       const data = await AsyncStorage.getItem('user');
       if (data) setProfile(JSON.parse(data));
@@ -56,7 +61,8 @@ export default function ProfileScreen({ navigation }: any) {
           headers: { Authorization: `Bearer ${token}` }
         });
         const serverUser = res.data?.user || res.data;
-        const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser };
+        if (authGeneration !== getDeveloperGeneration()) return;
+        const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser, isDeveloper: serverUser.isDeveloper === true };
         setProfile(newData);
         await AsyncStorage.setItem('user', JSON.stringify(newData));
       }
@@ -125,8 +131,7 @@ export default function ProfileScreen({ navigation }: any) {
       { text: 'Hủy', style: 'cancel' },
       { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
         hapticFeedback.action();
-        await AsyncStorage.removeItem('user');
-        await removeAuthToken();
+        await logout();
         await AsyncStorage.removeItem('remember_me');
         navigation.dispatch(
           CommonActions.reset({
@@ -295,11 +300,11 @@ export default function ProfileScreen({ navigation }: any) {
           </View>
 
           {/* Updates Debug Info */}
-          <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
+          {isDeveloper && <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
             <Text style={{ fontSize: 11, color: C.subText, letterSpacing: 0.3 }}>
               OTA: {Updates.updateId ? Updates.updateId.substring(0, 8) : 'embedded'} | Runtime: {Updates.runtimeVersion || 'N/A'}
             </Text>
-          </View>
+          </View>}
           
         </Animated.View>
       </ScrollView>

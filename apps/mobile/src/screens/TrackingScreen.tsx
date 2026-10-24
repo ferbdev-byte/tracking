@@ -1,3 +1,5 @@
+import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -122,6 +124,7 @@ export default function TrackingScreen({ navigation }: any) {
     longitude: number;
     accuracy: number;
   } | null>(null);
+  const isDeveloper = useDeveloperAccess();
   const [user, setUser] = useState<any>(null);
 
   const [shiftStatus, setShiftStatus] = useState<ShiftStatus>("NO_SHIFT");
@@ -176,7 +179,16 @@ export default function TrackingScreen({ navigation }: any) {
   const diagTapCountRef = useRef(0);
   const diagTapTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  useEffect(() => {
+    if (!isDeveloper) {
+      setIsDiagModalVisible(false);
+      diagTapCountRef.current = 0;
+      if (diagTapTimerRef.current) clearTimeout(diagTapTimerRef.current);
+    }
+  }, [isDeveloper]);
+
   const handleDiagBadgePress = () => {
+    if (!isDeveloper) return;
     diagTapCountRef.current += 1;
     if (diagTapTimerRef.current) clearTimeout(diagTapTimerRef.current);
     if (diagTapCountRef.current >= 5) {
@@ -288,6 +300,7 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const checkExistingShift = async () => {
+    const authGeneration = getDeveloperGeneration();
     const t0 = Date.now();
     if (__DEV__) console.log(`[PERF][${t0}] TrackingScreen checkExistingShift started`);
     try {
@@ -361,7 +374,8 @@ export default function TrackingScreen({ navigation }: any) {
             timeout: 5000,
           });
           if (meRes.data?.user) {
-            const freshUser = { ...(parsedUser || {}), ...meRes.data.user };
+            if (authGeneration !== getDeveloperGeneration()) return;
+            const freshUser = { ...(parsedUser || {}), ...meRes.data.user, isDeveloper: meRes.data.user.isDeveloper === true };
             await AsyncStorage.setItem("user", JSON.stringify(freshUser));
             setUser(freshUser);
           }
@@ -1781,7 +1795,7 @@ export default function TrackingScreen({ navigation }: any) {
           showsVerticalScrollIndicator={false}
         >
           {/* Diagnostic Mode Indicator for OTA verification (Chạm 5 lần để mở bảng chẩn đoán ẩn) */}
-          <TouchableOpacity
+          {isDeveloper && <TouchableOpacity
             activeOpacity={0.7}
             onPress={handleDiagBadgePress}
             style={{
@@ -1800,9 +1814,9 @@ export default function TrackingScreen({ navigation }: any) {
             }}
           >
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309', letterSpacing: 0.5 }}>
-              ⚡ DIAGNOSTIC ACTIVE (v1.0.2-diag)
+              ⚡ DIAGNOSTIC ACTIVE
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity>}
 
           {showBatteryHint && (
             <View style={[styles.batteryHintCard, { backgroundColor: C.surface, borderColor: C.border }]}>
@@ -2482,10 +2496,10 @@ export default function TrackingScreen({ navigation }: any) {
         )}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
-      <DiagnosticModal
+      {isDeveloper && <DiagnosticModal
         visible={isDiagModalVisible}
         onClose={() => setIsDiagModalVisible(false)}
-      />
+      />}
     </>
   );
 }

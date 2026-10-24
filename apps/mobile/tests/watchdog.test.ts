@@ -79,10 +79,10 @@ const {
   getIsSyncing,
   checkAndResetSyncWatchdog,
   __setSyncingForTest,
-  SYNC_WATCHDOG_TIMEOUT_MS,
+  SYNC_WATCHDOG_IDLE_TIMEOUT_MS,
 } = require('../src/services/SyncService');
 
-console.log('=== TEST: isSyncing Watchdog (20s) ===');
+console.log('=== TEST: isSyncing Watchdog (45s) ===');
 
 // 1. Initial state
 if (getIsSyncing() !== false) {
@@ -93,12 +93,12 @@ console.log('✅ Initial isSyncing is false');
 // 2. Set isSyncing with recent timestamp (e.g. 5s ago)
 __setSyncingForTest(true, Date.now() - 5000);
 if (getIsSyncing() !== true) {
-  throw new Error('isSyncing within 20s should remain true');
+  throw new Error('isSyncing within 45s should remain true');
 }
-console.log('✅ isSyncing within 20s remains true');
+console.log('✅ isSyncing within 45s remains true');
 
-// 3. Set isSyncing with expired timestamp (> 20s ago, e.g. 21s)
-__setSyncingForTest(true, Date.now() - 21000);
+// 3. Set isSyncing with expired timestamp (> 45s ago, e.g. 46s)
+__setSyncingForTest(true, Date.now() - 46000, Date.now() - 46000);
 const wasReset = checkAndResetSyncWatchdog();
 if (!wasReset) {
   throw new Error('Watchdog should detect expired isSyncing');
@@ -106,13 +106,15 @@ if (!wasReset) {
 if (getIsSyncing() !== false) {
   throw new Error('isSyncing should be reset to false after watchdog triggers');
 }
-console.log('✅ Watchdog successfully resets isSyncing stuck > 20s to false');
+console.log('✅ Watchdog successfully resets isSyncing stuck > 45s to false');
 
 // 4. getIsSyncing automatically calls watchdog
-__setSyncingForTest(true, Date.now() - 25000);
+__setSyncingForTest(true, Date.now() - 50000, Date.now() - 50000);
 if (getIsSyncing() !== false) {
   throw new Error('getIsSyncing should automatically reset stuck sync');
 }
 console.log('✅ getIsSyncing() automatically triggers watchdog reset');
 
+__setSyncingForTest(true, Date.now() - 121000, Date.now());
+if (!checkAndResetSyncWatchdog()) throw new Error('Hard ceiling must reset even with a fresh heartbeat');
 console.log('=== ALL WATCHDOG TESTS PASSED ===');

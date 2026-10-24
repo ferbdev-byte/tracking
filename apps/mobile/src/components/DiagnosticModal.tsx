@@ -1,3 +1,6 @@
+import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
+import { getDeveloperAccess } from '../services/DeveloperAccessState';
+import { sendDeveloperSnapshot } from '../services/DeveloperSnapshots';
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
@@ -31,6 +34,7 @@ interface DiagnosticModalProps {
 }
 
 export default function DiagnosticModal({ visible, onClose }: DiagnosticModalProps) {
+  const isDeveloper = useDeveloperAccess();
   const [loading, setLoading] = useState<boolean>(true);
   const [summary, setSummary] = useState<GpsDiagnosticSummary | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
@@ -46,6 +50,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
   const [appStateVal, setAppStateVal] = useState<string>(AppState.currentState);
 
   const loadData = async () => {
+    if (!getDeveloperAccess()) return;
     try {
       setLoading(true);
       const [diagSummary, diagLogs, dbCounts, bgActive, oldestPending] = await Promise.all([
@@ -63,6 +68,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
       setIsBgActive(bgActive);
       setOldestPendingTime(oldestPending);
       setAppStateVal(AppState.currentState);
+      void sendDeveloperSnapshot();
     } catch (err) {
       console.warn('[DiagnosticModal] Failed to load diag data:', err);
     } finally {
@@ -71,12 +77,14 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
   };
 
   useEffect(() => {
-    if (visible) {
-      loadData();
-    }
-  }, [visible]);
+    if (!visible || !isDeveloper) return;
+    void loadData();
+    const interval = setInterval(() => { void loadData(); }, 60000);
+    return () => clearInterval(interval);
+  }, [visible, isDeveloper]);
 
   const handleCopy = async () => {
+    if (!getDeveloperAccess()) return;
     try {
       const recentLogs = logs.slice(-50);
       const report = [
@@ -94,10 +102,10 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
         `Bị cách ly (synced = -1): ${counts.quarantined}`,
         '',
         '--- LAST GPS DIAGNOSTIC ---',
-        JSON.stringify(summary, null, 2),
+        JSON.stringify({ lastTaskRunAt: summary?.lastTaskRunAt, lastSyncAt: summary?.lastSyncAt, lastSyncResult: summary?.lastSyncResult }, null, 2),
         '',
         `--- RECENT LOGS (${recentLogs.length} / tổng ${logs.length} dòng) ---`,
-        recentLogs.join('\n'),
+        '[Raw logs omitted]',
       ].join('\n');
 
       await Share.share({
@@ -110,12 +118,14 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
   };
 
   const handleClear = () => {
+    if (!getDeveloperAccess()) return;
     Alert.alert('Xóa nhật ký chẩn đoán', 'Bạn có chắc chắn muốn xóa toàn bộ log chẩn đoán?', [
       { text: 'Hủy', style: 'cancel' },
       {
         text: 'Xóa',
         style: 'destructive',
         onPress: async () => {
+          if (!getDeveloperAccess()) return;
           await clearDiagnosticData();
           await loadData();
         },
@@ -123,6 +133,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
     ]);
   };
 
+  if (!isDeveloper) return null;
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <SafeAreaView style={styles.container}>
@@ -130,7 +141,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
         <View style={styles.header}>
           <View>
             <Text style={styles.headerTitle}>Chẩn đoán Vị trí & Dịch vụ Nền</Text>
-            <Text style={styles.headerSubtitle}>v1.0.2-diag (Realtime Inspection)</Text>
+            <Text style={styles.headerSubtitle}>Dev · Realtime Inspection</Text>
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity style={styles.iconButton} onPress={loadData} disabled={loading}>
