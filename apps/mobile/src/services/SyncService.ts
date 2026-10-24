@@ -362,6 +362,28 @@ export const syncLocations = async (userId: string) => {
           return; // Stop immediately to respect rate limit
         }
 
+        if (error?.response?.status === 409 && error.response.data?.retryable) {
+          applySyncBackoff(error);
+          logSyncDiag(`[SYNC_RETRYABLE] status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue`, false);
+          console.warn(`[LOCATION SYNC 409] Backend reported shift not active yet. Retaining ${chunk.length} locations in queue.`);
+          const accepted = Array.isArray(error.response.data?.acceptedEventIds)
+            ? error.response.data.acceptedEventIds.filter(Boolean)
+            : [];
+          if (accepted.length > 0) {
+            await markAsSynced(accepted);
+          }
+          try {
+            await recordDiagnosticSync({
+              isSyncing,
+              unsyncedCount: locations.length - accepted.length,
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: 409, message: 'Retryable: shift not active yet' },
+            });
+          } catch {}
+          return;
+        }
+
         if (error?.response && [400, 403, 422].includes(error.response.status)) {
           const msg = error.response.data?.error || error.response.data?.message || 'unknown';
           if (error.response.status === 403 && String(msg).includes('attendance')) {
@@ -536,6 +558,27 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
             backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
             result: 'FAILED',
             error: { status: 429, message: 'Rate limited' },
+          });
+        } catch {}
+        return; // Stop immediately to respect rate limit
+      }
+
+      if (error?.response?.status === 409 && error.response.data?.retryable) {
+        applySyncBackoff(error);
+        logSyncDiag(`[SYNC_RETRYABLE] BG sync status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue`, false);
+        const accepted = Array.isArray(error.response.data?.acceptedEventIds)
+          ? error.response.data.acceptedEventIds.filter(Boolean)
+          : [];
+        if (accepted.length > 0) {
+          await markAsSynced(accepted);
+        }
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length - accepted.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: 409, message: 'Retryable: shift not active yet' },
           });
         } catch {}
         return;
