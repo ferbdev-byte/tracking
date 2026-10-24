@@ -260,6 +260,7 @@ export const cleanOldData = async () => {
       LIMIT ${BATCH_SIZE}
     `);
 
+    const deletedPhotoIds: number[] = [];
     for (const chk of syncedWithPhotos) {
       if (chk.imageUri) {
         try {
@@ -267,10 +268,16 @@ export const cleanOldData = async () => {
           if (fileInfo.exists) {
             await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
           }
+          deletedPhotoIds.push(chk.id);
         } catch (e) {
           console.warn('[SQLite Cleanup] Error deleting synced checkin image:', chk.imageUri, e);
         }
       }
+    }
+
+    if (deletedPhotoIds.length > 0) {
+      const placeholders = deletedPhotoIds.map(() => '?').join(',');
+      await db.runAsync(`UPDATE checkins SET imageUri = NULL WHERE id IN (${placeholders})`, deletedPhotoIds);
     }
 
     while (true) {
@@ -324,6 +331,7 @@ export const purgeSyncedCheckinPhotos = async (): Promise<void> => {
       LIMIT 100
     `);
 
+    const purgedIds: number[] = [];
     for (const chk of syncedPhotos) {
       if (chk.imageUri) {
         try {
@@ -331,10 +339,16 @@ export const purgeSyncedCheckinPhotos = async (): Promise<void> => {
           if (info.exists) {
             await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
           }
+          purgedIds.push(chk.id);
         } catch (e) {
           console.warn('[DataHygiene] Could not remove synced photo:', chk.imageUri, e);
         }
       }
+    }
+
+    if (purgedIds.length > 0) {
+      const placeholders = purgedIds.map(() => '?').join(',');
+      await db.runAsync(`UPDATE checkins SET imageUri = NULL WHERE id IN (${placeholders})`, purgedIds);
     }
   } catch (err) {
     console.error('[DataHygiene] Failed to purge synced checkin photos:', err);

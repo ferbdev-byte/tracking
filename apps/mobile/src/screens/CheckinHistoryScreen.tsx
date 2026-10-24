@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, MapPin } from 'lucide-react-native';
+import { Calendar, MapPin, Cloud } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAllCheckins } from '../services/CheckinQueue';
 import { theme } from '../theme';
@@ -12,6 +12,7 @@ import FieldStatusBadge from '../components/FieldStatusBadge';
 export default function CheckinHistoryScreen({ navigation }: any) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     loadHistory();
@@ -92,15 +93,25 @@ export default function CheckinHistoryScreen({ navigation }: any) {
                           <Text style={styles.timelineLocation}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                         </View>
 
-                        {item.imageUri && (
+                        {item.imageUri && !failedImages[item.id] ? (
                           <View style={styles.watermarkWrapper}>
-                            <Image source={{ uri: item.imageUri }} style={styles.timelineImage} resizeMode="cover" />
+                            <Image 
+                              source={{ uri: item.imageUri }} 
+                              style={styles.timelineImage} 
+                              resizeMode="cover"
+                              onError={() => setFailedImages(prev => ({ ...prev, [item.id]: true }))}
+                            />
                             <View style={styles.watermarkOverlay}>
                               <Text style={styles.watermarkText}>{timeStr}</Text>
                               <Text style={styles.watermarkText}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                             </View>
                           </View>
-                        )}
+                        ) : item.synced === 1 ? (
+                          <View style={styles.cloudStoredBadge}>
+                            <Cloud size={14} color={theme.colors.textSecondary} />
+                            <Text style={styles.cloudStoredText}>Ảnh đã được lưu trên máy chủ</Text>
+                          </View>
+                        ) : null}
                         <View style={styles.timelineStatusRow}>
                           <FieldStatusBadge
                             variant={syncVariant}
@@ -161,5 +172,23 @@ const styles = StyleSheet.create({
   },
   watermarkText: { ...theme.typography.mono, color: '#FFFFFF', fontSize: 10, textAlign: 'right' },
   
+  cloudStoredBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.surfaceHighlight || '#F1F5F9',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  cloudStoredText: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    fontWeight: '500',
+  },
+
   timelineStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
 });
