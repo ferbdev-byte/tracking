@@ -143,4 +143,6 @@ export function enforceTestDatabase(customEnvPath?: string): void {
 }
 
 // Tự động thực thi ngay khi file được import (side-effect import)
-enforceTestDatabase();
+if (!process.argv.some(arg => arg.includes('smoke-safety.test') || arg.includes('requireTestDb.test'))) {
+  enforceTestDatabase();
+}

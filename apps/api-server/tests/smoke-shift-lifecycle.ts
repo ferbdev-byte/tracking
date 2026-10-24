@@ -6,6 +6,8 @@ import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { startShift, endShift, startBreak, endBreak, startOvertime } from '../src/controllers/attendance';
 import { processLocationBatch } from '../src/controllers/locations';
 
+import { prepareMigrateChildEnv, verifyTestDatabaseSafety } from './helpers/migrateSafety';
+
 // Helper tạo mock req, res cho Express controller
 function createMockReqRes(body: any, user: any) {
   let statusCode = 200;
@@ -38,11 +40,16 @@ async function runSmokeTest() {
   // 1. Kiểm tra an toàn guard trước khi ghi
   assertTestDbStillActive();
 
-  // 2. Chạy migration trên test DB localhost
-  console.log('📦 [1/8] Deploying Prisma migrations on TEST_DATABASE_URL...');
+  // 2. Chạy migration trên test DB localhost sau khi thẩm tra tên DB thực tế là fieldpulse_test
+  const testDbUrl = process.env.TEST_DATABASE_URL!;
+  console.log('🔍 [1/8] Verifying test database safety and identity via PostgreSQL connection...');
+  await verifyTestDatabaseSafety(testDbUrl);
+
+  console.log('📦 [1/8] Deploying Prisma migrations on TEST_DATABASE_URL with isolated child env...');
+  const childEnv = prepareMigrateChildEnv(testDbUrl);
   execSync('npx prisma migrate deploy', {
     stdio: 'inherit',
-    env: { ...process.env, DATABASE_URL: process.env.TEST_DATABASE_URL },
+    env: childEnv,
   });
 
   const runSuffix = Date.now().toString().slice(-6);
