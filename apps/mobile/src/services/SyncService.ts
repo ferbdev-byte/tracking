@@ -135,7 +135,7 @@ import { getAuthToken, removeAuthToken } from './TokenStorage';
  * Build axios config with Authorization header.
  * Returns null if no token is found (not logged in yet).
  */
-const getAuthHeaders = async (timeoutMs: number = 15000): Promise<{ headers: Record<string, string>, timeout: number } | null> => {
+const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Record<string, string>, timeout: number } | null> => {
   const token = await getAuthToken();
   if (!token) return null;
   return { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' }, timeout: timeoutMs };
@@ -419,7 +419,7 @@ export const syncCheckins = async (userId: string) => {
     const checkins: any[] = await getUnsyncedCheckins(userId);
     if (checkins.length === 0) return;
 
-    const authConfig = await getAuthHeaders(60000);
+    const authConfig = await getAuthHeaders(10000);
     if (!authConfig) return;
 
     const checkinsWithPhoto = checkins.filter(c => c.imageUri);
@@ -507,7 +507,7 @@ export const syncCheckins = async (userId: string) => {
               ...authConfig.headers,
               'Content-Type': 'multipart/form-data',
             },
-            timeout: 60000
+            timeout: 10000
           }
         );
 

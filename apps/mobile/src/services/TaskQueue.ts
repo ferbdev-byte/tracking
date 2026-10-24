@@ -132,14 +132,14 @@ export const syncTaskUpdates = async (currentUserId?: string | null): Promise<vo
 
   for (const update of updates) {
     try {
+      const reqConfig = {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 10000,
+      };
       if (update.type === 'TASK') {
-        await axios.put(`${API_URL}/api/v1/tasks/${update.targetId}/status`, { status: update.status }, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await axios.put(`${API_URL}/api/v1/tasks/${update.targetId}/status`, { status: update.status }, reqConfig);
       } else if (update.type === 'POINT') {
-        await axios.put(`${API_URL}/api/v1/tasks/points/${update.targetId}/status`, { status: update.status }, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await axios.put(`${API_URL}/api/v1/tasks/points/${update.targetId}/status`, { status: update.status }, reqConfig);
       }
       await db!.runAsync('DELETE FROM task_updates WHERE id = ?', update.id);
     } catch (e: any) {
