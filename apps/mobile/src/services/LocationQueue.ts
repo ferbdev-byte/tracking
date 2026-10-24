@@ -64,7 +64,26 @@ export const applyLocationRetryableBackoff = async (eventIds: string[]) => {
   }
 };
 
-export const incrementLocationRetries = applyLocationRetryableBackoff;
+export const incrementLocationRetries = async (eventIds: string[]) => {
+  const db = await initDatabase();
+  for (let i = 0; i < eventIds.length; i += 500) {
+    const chunk = eventIds.slice(i, i + 500);
+    const placeholders = chunk.map(() => '?').join(',');
+    await db.runAsync(`
+      UPDATE locations 
+      SET 
+        retryCount = COALESCE(retryCount, 0) + 1,
+        firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
+        nextRetryAt = CASE 
+          WHEN COALESCE(retryCount, 0) = 0 THEN datetime('now', '+1 minutes')
+          WHEN COALESCE(retryCount, 0) = 1 THEN datetime('now', '+2 minutes')
+          WHEN COALESCE(retryCount, 0) = 2 THEN datetime('now', '+5 minutes')
+          ELSE datetime('now', '+10 minutes')
+        END
+      WHERE eventId IN (${placeholders})
+    `, chunk);
+  }
+};
 
 export const markAsFailed = async (eventIds: string[], reason: string = 'UNKNOWN') => {
   const db = await initDatabase();
