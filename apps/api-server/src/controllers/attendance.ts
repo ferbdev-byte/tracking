@@ -4,6 +4,7 @@ import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { attendanceSchema } from '../utils/validation';
 import { isLateStart } from '../utils/trackingPolicy';
+import { closeExpiredShift } from '../utils/shiftExpiry';
 
 export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -16,10 +17,16 @@ export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => 
     const openShift = await prisma.attendance.findFirst({
       where: { userId: authUser.id, endTime: null, startTime: { gte: sixteenHoursAgo } },
       orderBy: { startTime: 'desc' },
-      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } } },
+      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true, departmentId: true, teamId: true } } },
     });
 
     if (!openShift) {
+      return res.status(200).json({ success: true, data: null });
+    }
+
+    // Nếu ca đã vượt mốc 17:30 (giờ VN) của ngày bắt đầu, tự động đóng ca
+    const closeResult = await closeExpiredShift(openShift, new Date());
+    if (closeResult.closed || openShift.endTime !== null) {
       return res.status(200).json({ success: true, data: null });
     }
 
@@ -67,11 +74,15 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     const existingOpenShift = await prisma.attendance.findFirst({
       where: { userId, endTime: null, startTime: { gte: sixteenHoursAgo } },
       orderBy: { startTime: 'desc' },
-      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } } },
+      include: { user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true, departmentId: true, teamId: true } } },
     });
     if (existingOpenShift) {
-      const isLate = existingOpenShift.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(existingOpenShift.startTime);
-      return res.status(200).json({ success: true, data: { ...existingOpenShift, isLate }, message: 'Shift already active' });
+      const closeResult = await closeExpiredShift(existingOpenShift, new Date());
+      if (!closeResult.closed && existingOpenShift.endTime === null) {
+        const isLate = existingOpenShift.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(existingOpenShift.startTime);
+        return res.status(200).json({ success: true, data: { ...existingOpenShift, isLate }, message: 'Shift already active' });
+      }
+      // Nếu ca cũ đã hết hạn và vừa được đóng lúc 17:30, cho phép tiếp tục tạo ca mới
     }
 
     const attendance = await prisma.attendance.create({

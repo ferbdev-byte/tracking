@@ -6,6 +6,7 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { closeExpiredShift } from '../utils/shiftExpiry';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -48,6 +49,14 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         ]
       }
     });
+
+    // Quét và đóng các ca mở đã quá mốc 17:30 (giờ VN) ngày bắt đầu
+    const now = new Date();
+    for (const att of relevantAttendances) {
+      if (att.endTime === null) {
+        await closeExpiredShift(att, now);
+      }
+    }
 
     const intentionallySkippedEventIds: string[] = [];
 
