@@ -837,7 +837,7 @@ export default function HomeScreen({ navigation }: any) {
               </TouchableOpacity>
             )}
 
-            {/* Quick Actions - Staggered Glass Cards */}
+            {/* Quick Actions - 4-Column Grid */}
             {(() => {
               const actions = [
                 {
@@ -847,7 +847,6 @@ export default function HomeScreen({ navigation }: any) {
                   color: "#10B981",
                   bgColor: "rgba(16, 185, 129, 0.18)",
                   borderColor: "rgba(16, 185, 129, 0.35)",
-                  activeBorderColor: hasUnreadSalary ? "rgba(16, 185, 129, 0.55)" : undefined,
                   hasDot: hasUnreadSalary,
                   anim: quickActionAnims[4],
                   onPress: () => {
@@ -862,7 +861,6 @@ export default function HomeScreen({ navigation }: any) {
                   color: "#0A7EA4",
                   bgColor: "rgba(10, 126, 164, 0.16)",
                   borderColor: "rgba(10, 126, 164, 0.3)",
-                  activeBorderColor: hasUnreadPayroll ? "rgba(10, 126, 164, 0.45)" : undefined,
                   hasDot: hasUnreadPayroll,
                   anim: quickActionAnims[3],
                   onPress: () => {
@@ -918,18 +916,14 @@ export default function HomeScreen({ navigation }: any) {
                   : []),
               ];
 
-              const isScrollable = actions.length > 4;
-              // Nếu > 4 ô: tính chiều rộng mỗi ô sao cho để lộ khoảng nửa ô kế tiếp ở mép phải
-              const scrollItemWidth = Math.max(86, Math.min(94, Math.round((width - 50) / 3.48)));
-
-              if (!isScrollable) {
-                return (
-                  <View style={[styles.quickActionsFixed, { gap: width < 360 ? 6 : 8 }]}>
-                    {actions.map((item) => (
-                      <Animated.View
-                        key={item.id}
-                        style={{
-                          flex: 1,
+              return (
+                <View style={styles.quickActionsGrid}>
+                  {actions.map((item) => (
+                    <Animated.View
+                      key={item.id}
+                      style={[
+                        styles.quickActionCol,
+                        {
                           opacity: item.anim,
                           transform: [
                             {
@@ -939,119 +933,39 @@ export default function HomeScreen({ navigation }: any) {
                               }),
                             },
                           ],
-                        }}
-                      >
-                        <AnimatedButton
-                          style={[
-                            styles.actionItem,
-                            {
-                              width: "100%",
-                              backgroundColor: C.surface,
-                              borderColor: item.activeBorderColor || C.border,
-                              shadowColor: C.shadow,
-                            },
-                          ]}
-                          onPress={item.onPress}
-                        >
-                          <View
-                            style={[
-                              styles.actionIconBox,
-                              {
-                                backgroundColor: item.bgColor,
-                                borderColor: item.borderColor,
-                              },
-                            ]}
-                          >
-                            <item.Icon size={22} color={item.color} />
-                            {item.hasDot && <View style={styles.unreadDot} />}
-                          </View>
-                          <View style={styles.actionLabelContainer}>
-                            <Text
-                              numberOfLines={2}
-                              adjustsFontSizeToFit
-                              minimumFontScale={0.8}
-                              style={[
-                                styles.actionLabel,
-                                {
-                                  color: C.text,
-                                  fontSize: width < 360 ? 11 : 12,
-                                },
-                              ]}
-                            >
-                              {item.label}
-                            </Text>
-                          </View>
-                        </AnimatedButton>
-                      </Animated.View>
-                    ))}
-                  </View>
-                );
-              }
-
-              return (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.quickActionsScroll}
-                  contentContainerStyle={[
-                    styles.quickActionsScrollContent,
-                    { gap: 10, paddingHorizontal: 20 },
-                  ]}
-                >
-                  {actions.map((item) => (
-                    <Animated.View
-                      key={item.id}
-                      style={{
-                        width: scrollItemWidth,
-                        opacity: item.anim,
-                        transform: [
-                          {
-                            translateY: item.anim.interpolate({
-                              inputRange: [0, 1],
-                              outputRange: [-16, 0],
-                            }),
-                          },
-                        ],
-                      }}
+                        },
+                      ]}
                     >
                       <AnimatedButton
-                        style={[
-                          styles.actionItem,
-                          {
-                            width: scrollItemWidth,
-                            backgroundColor: C.surface,
-                            borderColor: item.activeBorderColor || C.border,
-                            shadowColor: C.shadow,
-                          },
-                        ]}
+                        style={styles.quickActionButton}
                         onPress={item.onPress}
+                        accessibilityRole="button"
+                        accessibilityLabel={item.label}
                       >
                         <View
                           style={[
-                            styles.actionIconBox,
+                            styles.quickActionIconBox,
                             {
                               backgroundColor: item.bgColor,
                               borderColor: item.borderColor,
                             },
                           ]}
                         >
-                          <item.Icon size={22} color={item.color} />
+                          <item.Icon size={24} color={item.color} />
                           {item.hasDot && <View style={styles.unreadDot} />}
                         </View>
-                        <View style={styles.actionLabelContainer}>
-                          <Text
-                            numberOfLines={2}
-                            adjustsFontSizeToFit
-                            minimumFontScale={0.8}
-                            style={[styles.actionLabel, { color: C.text }]}
-                          >
-                            {item.label}
-                          </Text>
-                        </View>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
+                          style={[styles.quickActionLabel, { color: C.text }]}
+                        >
+                          {item.label}
+                        </Text>
                       </AnimatedButton>
                     </Animated.View>
                   ))}
-                </ScrollView>
+                </View>
               );
             })()}
 
@@ -1431,57 +1345,41 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
 
-  quickActionsFixed: {
+  quickActionsGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    marginBottom: 16,
+    marginHorizontal: -4,
+  },
+  quickActionCol: {
+    width: "25%",
     alignItems: "center",
-    marginBottom: 20,
-    paddingHorizontal: 20,
+    marginBottom: 12,
+    paddingHorizontal: 2,
   },
-  quickActionsScroll: {
-    marginBottom: 20,
-    marginHorizontal: -20,
-  },
-  quickActionsScrollContent: {
-    paddingHorizontal: 20,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  actionItem: {
+  quickActionButton: {
+    width: "100%",
+    minHeight: 56,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 11,
-    paddingBottom: 9,
-    paddingHorizontal: 4,
-    borderRadius: 20,
-    height: 104,
-    borderWidth: 1,
-    elevation: 2,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
+    paddingVertical: 4,
   },
-  actionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  quickActionIconBox: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 6,
     borderWidth: 1,
     position: "relative",
   },
-  actionLabelContainer: {
-    height: 32,
-    justifyContent: "center",
-    alignItems: "center",
-    width: "100%",
-    paddingHorizontal: 2,
-  },
-  actionLabel: {
+  quickActionLabel: {
     fontSize: 12,
     lineHeight: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     textAlign: "center",
+    width: "100%",
   },
 
   bentoGrid: { flexDirection: "row", gap: 14 },
