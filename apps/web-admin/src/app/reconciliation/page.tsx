@@ -9,6 +9,7 @@ import TimesheetExportModal from '../../components/TimesheetExportModal';
 import TiltCard from '../../components/ui/TiltCard';
 import { useGSAP, animateTableRows } from '../../lib/motion';
 import { useRef } from 'react';
+import { EmptyState } from '../../components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -323,11 +324,26 @@ export default function ReconciliationPage() {
                   Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
                 ) : filteredData.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-5 py-16 text-center border-b border-[var(--fp-border)] text-[var(--fp-text-muted)] text-[11px] font-bold uppercase tracking-widest">
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-3 bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]">
-                        <Search size={20} aria-hidden="true" />
-                      </div>
-                      Không tìm thấy dữ liệu
+                    <td colSpan={5} className="px-5 py-12 text-center border-b border-[var(--fp-border)]">
+                      <EmptyState
+                        illustration="/illustrations/SpaceCrate-Metal-H-L-Stone100.svg"
+                        illustrationHeight={140}
+                        title="Không có dữ liệu đối soát"
+                        description={searchQuery || statusFilter !== 'ALL' 
+                          ? "Không tìm thấy nhân viên nào khớp với bộ lọc hiện tại."
+                          : "Chưa có dữ liệu hoạt động làm việc hoặc check-in trong ngày đã chọn."}
+                        action={
+                          (searchQuery || statusFilter !== 'ALL') ? (
+                            <button
+                              type="button"
+                              onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
+                              className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--fp-accent-orange,#fa5d19)] text-white hover:opacity-90 transition-opacity"
+                            >
+                              Xóa bộ lọc
+                            </button>
+                          ) : undefined
+                        }
+                      />
                     </td>
                   </tr>
                 ) : filteredData.map((row) => {

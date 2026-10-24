@@ -24,6 +24,7 @@ import AuditLogDetailDrawer, {
 import { LucianAuditTableSkeleton } from '@/components/ui/LucianBloomSkeleton';
 import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';
 import { LucianCustomSelect } from '@/components/ui/LucianCustomSelect';
+import { EmptyState } from '@/components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -521,12 +522,23 @@ export default function AuditLogPage() {
                 <LucianAuditTableSkeleton rows={6} />
               ) : logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="p-0">
-                    <LucianEmptySearchState
+                  <td colSpan={6} className="py-12 px-4">
+                    <EmptyState
+                      illustration="/illustrations/ControlPanelScreen-Metal-V-L-Stone200.svg"
+                      illustrationHeight={150}
                       title="Không tìm thấy nhật ký thao tác"
                       description="Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn."
-                      suggestions={auditFilterSuggestions}
-                      onResetAll={handleResetFilters}
+                      action={
+                        (selectedAction !== 'ALL' || selectedActorId !== 'ALL' || datePreset !== '7days') ? (
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--fp-accent-orange,#fa5d19)] text-white hover:opacity-90 transition-opacity"
+                          >
+                            Xóa tất cả bộ lọc
+                          </button>
+                        ) : undefined
+                      }
                     />
                   </td>
                 </tr>

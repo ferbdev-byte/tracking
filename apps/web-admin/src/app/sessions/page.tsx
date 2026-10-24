@@ -19,6 +19,7 @@ import {
   Shield,
   Briefcase
 } from 'lucide-react';
+import { EmptyState } from '@/components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -416,31 +417,31 @@ export default function SessionsPage() {
           </div>
         ) : filteredSessions.length === 0 ? (
           /* Empty State */
-          <div className="p-12 text-center rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col items-center justify-center my-6">
-            <div className="w-14 h-14 rounded-2xl bg-[var(--fp-border)]/30 flex items-center justify-center text-[var(--fp-text-muted)] mb-3">
-              <Users size={28} />
-            </div>
-            <h3 className="text-sm font-semibold text-[var(--fp-text-primary)]">
-              {searchQuery || statusFilter !== 'ALL'
+          <div className="p-8 text-center rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex flex-col items-center justify-center my-6">
+            <EmptyState
+              illustration="/illustrations/SpaceCrate-Metal-H-L-Stone100.svg"
+              illustrationHeight={140}
+              title={searchQuery || statusFilter !== 'ALL'
                 ? 'Không tìm thấy người dùng phù hợp'
                 : 'Chưa có phiên làm việc nào'}
-            </h3>
-            <p className="text-xs text-[var(--fp-text-muted)] max-w-sm mt-1">
-              {searchQuery || statusFilter !== 'ALL'
+              description={searchQuery || statusFilter !== 'ALL'
                 ? 'Thử thay đổi từ khóa tìm kiếm hoặc bỏ bớt bộ lọc để hiển thị kết quả.'
                 : 'Danh sách các tài khoản trong tổ chức sẽ xuất hiện tại đây.'}
-            </p>
-            {(searchQuery || statusFilter !== 'ALL') && (
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setStatusFilter('ALL');
-                }}
-                className="mt-4 px-3.5 py-1.5 rounded-xl text-xs font-medium border border-[var(--fp-border)] bg-[var(--fp-bg-main)] hover:bg-[var(--fp-border)]/50 transition-all text-[var(--fp-text-primary)]"
-              >
-                Đặt lại bộ lọc
-              </button>
-            )}
+              action={
+                (searchQuery || statusFilter !== 'ALL') ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('ALL');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--fp-accent-orange,#fa5d19)] text-white hover:opacity-90 transition-opacity"
+                  >
+                    Đặt lại bộ lọc
+                  </button>
+                ) : undefined
+              }
+            />
           </div>
         ) : (
           /* Sessions Table / Cards */

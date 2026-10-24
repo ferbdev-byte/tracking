@@ -5,7 +5,7 @@ import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
 import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
-import EmptyState3D from '@/components/ui/EmptyState3D';
+import { EmptyState } from '@/components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -116,99 +116,105 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="flex flex-col md:flex-row h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
-      
-      {/* Sidebar - User List */}
-      <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
-        <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <ImageIcon className="text-[var(--fp-accent)]" size={20} />
-            Thư viện ảnh hôm nay
-          </h2>
-          <p className="text-sm text-[var(--fp-text-muted)] mt-1">Chọn nhân viên để xem ảnh</p>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-2">
-          {employees.map(emp => {
-            const isSelected = selectedUser?.id === emp.id;
-            return (
-              <button
-                key={emp.id}
-                onClick={() => setSelectedUser(emp)}
-                className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all text-left mb-1 ${
-                  isSelected 
-                    ? 'bg-[var(--fp-bg-hover)] ring-1 ring-[var(--fp-border-strong)]' 
-                    : 'hover:bg-[var(--fp-bg-hover)]'
-                }`}
-              >
-                <div className="w-10 h-10 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center justify-center shrink-0 relative overflow-hidden">
-                  {emp.avatarUrl ? (
-                    <Image src={emp.avatarUrl.startsWith('http') ? emp.avatarUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${emp.avatarUrl}`} alt={emp.name} fill className="object-cover" sizes="40px" />
-                  ) : (
-                    <User size={18} className="text-[var(--fp-text-muted)]" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className={`text-[15px] font-bold truncate ${isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-primary)]'}`}>
-                    {emp.name}
-                  </h3>
-                  <p className="text-xs text-[var(--fp-text-muted)] truncate">{emp.department || 'Không phòng ban'}</p>
-                </div>
-                <ChevronRight size={16} className={isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-muted)]'} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main Content - Gallery */}
-      <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
-        {!selectedUser ? (
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <EmptyState3D
-              enable3D={false}
-              icon={<Camera size={26} />}
-              title="Chọn một nhân viên ở danh sách bên trái"
-              description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in."
-            />
+    <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
+      <div className="flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
+        {/* Sidebar - User List */}
+        <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
+          <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <ImageIcon className="text-[var(--fp-accent)]" size={20} />
+              Thư viện ảnh hôm nay
+            </h2>
+            <p className="text-sm text-[var(--fp-text-muted)] mt-1">Chọn nhân viên để xem ảnh</p>
           </div>
-        ) : (
-          <>
-            {/* Gallery Header */}
-            <div className="p-4 md:p-6 border-b border-[var(--fp-border)] shrink-0 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setSelectedUser(null)}
-                  className="md:hidden w-8 h-8 flex items-center justify-center shrink-0 rounded-lg hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] transition-colors -ml-2"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-                </button>
-                <div>
-                  <h2 className="text-xl font-bold">{selectedUser.name}</h2>
-                  <p className="text-sm text-[var(--fp-text-muted)] flex items-center gap-2 mt-1">
-                    <Calendar size={14} /> Ngày hôm nay
-                  </p>
-                </div>
-              </div>
-              <div className="px-3 py-1 rounded-full bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-sm font-medium">
-                {userPhotos.length} ảnh
-              </div>
-            </div>
 
-            {/* Photos Grid */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-6">
-              {loadingPhotos ? (
-                <div className="flex justify-center items-center h-32">
-                  <Loader2 className="w-6 h-6 animate-spin text-[var(--fp-text-muted)]" />
+          <div className="flex-1 overflow-y-auto p-2">
+            {employees.map(emp => {
+              const isSelected = selectedUser?.id === emp.id;
+              return (
+                <button
+                  key={emp.id}
+                  onClick={() => setSelectedUser(emp)}
+                  className={`w-full flex items-center gap-3 p-3 rounded-xl transition-all text-left mb-1 ${
+                    isSelected 
+                      ? 'bg-[var(--fp-bg-hover)] ring-1 ring-[var(--fp-border-strong)]' 
+                      : 'hover:bg-[var(--fp-bg-hover)]'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center justify-center shrink-0 relative overflow-hidden">
+                    {emp.avatarUrl ? (
+                      <Image src={emp.avatarUrl.startsWith('http') ? emp.avatarUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${emp.avatarUrl}`} alt={emp.name} fill className="object-cover" sizes="40px" />
+                    ) : (
+                      <User size={18} className="text-[var(--fp-text-muted)]" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className={`text-[15px] font-bold truncate ${isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-primary)]'}`}>
+                      {emp.name}
+                    </h3>
+                    <p className="text-xs text-[var(--fp-text-muted)] truncate">{emp.department || 'Không phòng ban'}</p>
+                  </div>
+                  <ChevronRight size={16} className={isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-muted)]'} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Main Content - Gallery */}
+        <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
+          {!selectedUser ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6">
+              <EmptyState
+                illustration="/illustrations/DeskChairFront-Textile-V-M-Slate500.svg"
+                illustrationHeight={150}
+                icon={<Camera size={26} />}
+                title="Chọn một nhân viên ở danh sách bên trái"
+                description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in thực địa."
+              />
+            </div>
+          ) : (
+            <>
+              {/* Gallery Header */}
+              <div className="p-4 md:p-6 border-b border-[var(--fp-border)] shrink-0 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setSelectedUser(null)}
+                    className="md:hidden w-8 h-8 flex items-center justify-center shrink-0 rounded-lg hover:bg-[var(--fp-bg-hover)] text-[var(--fp-text-secondary)] transition-colors -ml-2"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                  </button>
+                  <div>
+                    <h2 className="text-xl font-bold">{selectedUser.name}</h2>
+                    <p className="text-sm text-[var(--fp-text-muted)] flex items-center gap-2 mt-1">
+                      <Calendar size={14} /> Ngày hôm nay
+                    </p>
+                  </div>
                 </div>
-              ) : userPhotos.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-48 text-[var(--fp-text-muted)]">
-                  <ImageIcon size={32} className="opacity-30 mb-3" />
-                  <p>Nhân viên này chưa chụp ảnh nào trong hôm nay</p>
+                <div className="px-3 py-1 rounded-full bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-sm font-medium">
+                  {userPhotos.length} ảnh
                 </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                  {userPhotos.map((photo, idx) => (
+              </div>
+
+              {/* Photos Grid */}
+              <div className="flex-1 overflow-y-auto p-4 md:p-6">
+                {loadingPhotos ? (
+                  <div className="flex justify-center items-center h-32">
+                    <Loader2 className="w-6 h-6 animate-spin text-[var(--fp-text-muted)]" />
+                  </div>
+                ) : userPhotos.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-64">
+                    <EmptyState
+                      illustration="/illustrations/HologramMonitor-Metal-V-L-Stone300.svg"
+                      illustrationHeight={140}
+                      icon={<ImageIcon size={22} />}
+                      title="Chưa có ảnh chụp hôm nay"
+                      description="Nhân viên này chưa thực hiện lượt check-in kèm ảnh nào trong ngày hôm nay."
+                    />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {userPhotos.map((photo, idx) => (
                     <div 
                       key={photo.id}
                       onClick={() => openImage(photo)}
@@ -232,6 +238,7 @@ export default function GalleryPage() {
             </div>
           </>
         )}
+        </div>
       </div>
 
       {/* Lucian Field Attendance 3-Factor Proof Modal (187) */}
