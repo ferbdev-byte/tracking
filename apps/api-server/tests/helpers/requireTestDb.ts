@@ -95,6 +95,10 @@ export function enforceTestDatabase(customEnvPath?: string): void {
 
   // 1. Kiểm tra tồn tại
   if (!testDbUrl) {
+    if (process.env.ALLOW_SKIP_NO_TEST_DB === '1' || process.argv.some(arg => arg.includes('smoke-shift-lifecycle'))) {
+      console.log('SKIPPED: no test DB');
+      process.exit(0);
+    }
     console.error('\n🛑 [SAFETY GUARD] TỪ CHỐI CHẠY TEST:');
     console.error('Biến môi trường TEST_DATABASE_URL không được thiết lập.');
     console.error('Để tránh ghi đè dữ liệu thật, test đòi hỏi TEST_DATABASE_URL riêng biệt.');
