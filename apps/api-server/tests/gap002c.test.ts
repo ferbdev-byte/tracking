@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import { io } from 'socket.io-client';
@@ -22,6 +23,7 @@ async function runTest() {
   }
 
   try {
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Org A ${postfix}` } });
     const orgB = await prisma.organization.create({ data: { name: `Org B ${postfix}` } });
 

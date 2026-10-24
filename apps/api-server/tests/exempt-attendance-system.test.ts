@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { 
   getExemptStandardWorkDays, 
@@ -150,6 +151,7 @@ async function runTests() {
   console.log('\n📋 NHÓM 7: Kiểm tra bảng ExemptDayOff và giới hạn 2 ngày/tháng');
   if (user) {
     // Dọn dẹp dữ liệu test cũ nếu có
+    assertTestDbStillActive();
     await prisma.exemptDayOff.deleteMany({
       where: {
         userId: user.id,

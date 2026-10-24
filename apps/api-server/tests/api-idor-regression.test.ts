@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -28,6 +29,7 @@ async function runRegression() {
   try {
     console.log("Creating Org A...");
     // 1. Setup Organizations
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Test Org A ${postfix}` } });
     console.log("Org A created.");
     orgAId = orgA.id;

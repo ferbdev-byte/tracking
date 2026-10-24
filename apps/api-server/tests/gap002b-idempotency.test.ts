@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -42,6 +43,7 @@ async function runTest() {
   try {
     fs.writeFileSync(testJpgPath, Buffer.alloc(1024, 'a'));
 
+    assertTestDbStillActive();
     orgA = await prisma.organization.create({ data: { name: `Org A GAP002B ${postfix}` } });
     const roleA = await prisma.role.create({ data: { name: `EMPLOYEE`, isSystem: true, organizationId: orgA.id } });
 

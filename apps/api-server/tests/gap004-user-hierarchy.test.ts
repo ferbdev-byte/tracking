@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -58,6 +59,7 @@ async function runUserHierarchyTests() {
     await ensureServerRunning();
 
     console.log("Setting up Orgs...");
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Test Org A ${postfix}` } });
     const orgB = await prisma.organization.create({ data: { name: `Test Org B ${postfix}` } });
     

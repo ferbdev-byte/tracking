@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { AuthorizationService, AuthUser } from '../src/services/AuthorizationService';
 
@@ -27,6 +28,7 @@ async function runTests() {
     const authService = new AuthorizationService(prisma);
     
     // Setup Org A
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Org A ${postfix}` } });
     orgAId = orgA.id;
     const deptA1 = await prisma.department.create({ data: { name: 'Dept A1', organizationId: orgA.id } });

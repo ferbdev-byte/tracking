@@ -1,4 +1,5 @@
 import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 /**
  * GAP-001 Offline Queue Ownership Test
  *
@@ -65,6 +66,7 @@ async function runTest() {
 
   try {
     // Setup
+    assertTestDbStillActive();
     orgA = await prisma.organization.create({ data: { name: `OrgA QueueOwn ${postfix}` } });
     orgB = await prisma.organization.create({ data: { name: `OrgB QueueOwn ${postfix}` } });
 
