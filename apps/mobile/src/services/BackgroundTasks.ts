@@ -19,13 +19,19 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, AppState } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
-import { syncAll } from './SyncService';
+import { syncAll, syncLocationsOnly } from './SyncService';
 import { LocationKalmanFilter } from './LocationKalmanFilter';
 import { ensureMigrated } from './StorageMigration';
+import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
+
+const logBgDiag = (msg: string) => {
+  console.log(msg);
+  appendDiagnosticLog(msg).catch(() => {});
+};
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -77,14 +83,34 @@ try {
 
   if (!locations || locations.length === 0) return;
 
+  const received = locations.length;
+  const currentAppState = AppState.currentState;
+  const droppedPoints: Array<{ reason: string; timestamp: string; accuracy?: number | null }> = [];
+
   const latestLoc = locations[locations.length - 1];
   if (getTrackingPolicy(latestLoc.timestamp) === 'AFTER_WORK') {
     console.log('[BACKGROUND GPS] Outside working hours (after 17:30), forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
   }
 
-  const validLocations = locations.filter(loc => getTrackingPolicy(loc.timestamp) === 'ALLOWED');
+  // Check policy for each location and log dropped points
+  const validLocations: Location.LocationObject[] = [];
+  for (const loc of locations) {
+    const policy = getTrackingPolicy(loc.timestamp);
+    if (policy === 'ALLOWED') {
+      validLocations.push(loc);
+    } else {
+      const reason = `POLICY_${policy}`;
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=${reason} ts=${isoTime}`);
+      droppedPoints.push({ reason, timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+  }
+
   if (validLocations.length === 0) {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (policy-dropped)`);
+    logBgDiag(`[BG_DIAG] received=${received}, valid=0, inserted=0`);
+    await recordDiagnosticTaskRun({ received, valid: 0, inserted: 0, dropped: droppedPoints });
     return;
   }
 
@@ -102,6 +128,14 @@ try {
 
   if (!userId) {
     console.warn('[BACKGROUND GPS] No userId found — skipping insert. User may not be logged in.');
+    for (const loc of validLocations) {
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=NO_USER_ID ts=${isoTime}`);
+      droppedPoints.push({ reason: 'NO_USER_ID', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no-user)`);
+    logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=0`);
+    await recordDiagnosticTaskRun({ received, valid: validLocations.length, inserted: 0, dropped: droppedPoints });
     return;
   }
 
@@ -112,18 +146,29 @@ try {
       dbInitialized = true;
     } catch (dbError) {
       console.error('[BACKGROUND GPS] DB init error:', dbError);
+      for (const loc of validLocations) {
+        const isoTime = new Date(loc.timestamp).toISOString();
+        logBgDiag(`[BG_DROP] reason=DB_ERROR ts=${isoTime}`);
+        droppedPoints.push({ reason: 'DB_ERROR', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+      }
+      logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=0`);
+      await recordDiagnosticTaskRun({ received, valid: validLocations.length, inserted: 0, dropped: droppedPoints });
       return;
     }
   }
 
+  let insertedCount = 0;
   for (const loc of validLocations) {
     try {
       const { latitude, longitude } = loc.coords;
       const accuracy = loc.coords.accuracy ?? 50;
+      const isoTime = new Date(loc.timestamp).toISOString();
 
       // Skip readings with very poor accuracy (same logic as Google Maps)
       if (accuracy > 500) {
+        logBgDiag(`[BG_DROP] reason=LOW_ACCURACY acc=${accuracy}m ts=${isoTime}`);
         console.log(`[BACKGROUND GPS] Skipping low-accuracy point: acc=${accuracy}m`);
+        droppedPoints.push({ reason: 'LOW_ACCURACY', timestamp: isoTime, accuracy });
         continue;
       }
 
@@ -136,7 +181,6 @@ try {
       const smoothed = bgKalman.process(latitude, longitude, accuracy);
 
       const eventId = uuid.v4() as string;
-      const isoTime = new Date(loc.timestamp).toISOString();
       console.log(
         `[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) ` +
         `smoothed=(${smoothed.latitude.toFixed(6)},${smoothed.longitude.toFixed(6)}) ` +
@@ -153,20 +197,40 @@ try {
         loc.coords.heading ?? 0,
         isoTime
       );
+      insertedCount++;
     } catch (insertError) {
       console.error('[BACKGROUND GPS] Failed to insert location:', insertError);
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=DB_ERROR ts=${isoTime}`);
+      droppedPoints.push({ reason: 'DB_ERROR', timestamp: isoTime, accuracy: loc.coords?.accuracy });
     }
   }
 
-  // Phase 8.4: Trigger best-effort background sync
-  // Uses syncAll which has an internal isSyncing mutex to prevent concurrent foreground/background syncs
+  logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=${insertedCount}`);
+  try {
+    await recordDiagnosticTaskRun({
+      received,
+      valid: validLocations.length,
+      inserted: insertedCount,
+      dropped: droppedPoints,
+    });
+  } catch (diagErr) {
+    console.warn('[BACKGROUND GPS] Failed to record diagnostic summary:', diagErr);
+  }
+
+  // Phase 8.4: Trigger lightweight background location sync
+  // Uses syncLocationsOnly which directly pushes synced=0 points with 10s throttle and bypasses heavy 5-phase syncAll
   if (userId) {
     try {
-      console.log('[BACKGROUND GPS] Triggering syncAll...');
-      await syncAll(userId);
-    } catch (syncError) {
+      console.log('[BACKGROUND GPS] Triggering syncLocationsOnly...');
+      logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true`);
+      await syncLocationsOnly(userId);
+    } catch (syncError: any) {
       console.error('[BACKGROUND GPS] Background sync failed:', syncError);
+      logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true, error=${syncError?.message || syncError}`);
     }
+  } else {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no userId)`);
   }
 });
 } catch (defineError) {

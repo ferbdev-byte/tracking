@@ -414,6 +414,183 @@ export const syncLocations = async (userId: string) => {
   }
 };
 
+let lastBackgroundSyncTime = 0;
+export const BG_SYNC_MIN_INTERVAL_MS = 10000; // minimum 10s between background sync attempts
+
+/** For testing purposes to simulate background sync throttle */
+export const __setLastBackgroundSyncTimeForTest = (t: number) => {
+  lastBackgroundSyncTime = t;
+};
+
+/**
+ * Lightweight, direct background sync:
+ * - Only reads unsynced locations (synced = 0)
+ * - Sends exactly one POST /location/batch request
+ * - Bypasses global backoff, but enforces a 10s minimum interval between background syncs
+ * - Only sends if there are pending synced = 0 locations
+ * - Logs all branches to diagnostic buffer ([SYNC_DIAG], [SYNC_SKIP], [SYNC_ERROR])
+ */
+export const syncLocationsOnly = async (userId: string): Promise<void> => {
+  const now = Date.now();
+  const elapsedSinceLast = now - lastBackgroundSyncTime;
+  if (elapsedSinceLast < BG_SYNC_MIN_INTERVAL_MS) {
+    logSyncDiag(`[SYNC_SKIP] background sync throttled (${BG_SYNC_MIN_INTERVAL_MS - elapsedSinceLast}ms remaining)`);
+    return;
+  }
+
+  checkAndResetSyncWatchdog();
+
+  if (isSyncing) {
+    logSyncDiag('[SYNC_SKIP] isSyncing=true (dropped background sync)');
+    return;
+  }
+
+  let locations: any[] = [];
+  try {
+    locations = await getUnsyncedLocations(userId);
+  } catch (dbErr: any) {
+    logSyncDiag(`[SYNC_ERROR] BG sync db read failed: ${dbErr?.message || dbErr}`, true);
+    return;
+  }
+
+  if (!locations || locations.length === 0) {
+    logSyncDiag('[SYNC_SKIP] no pending locations (synced=0 is empty)');
+    return;
+  }
+
+  const authConfig = await getAuthHeaders(10000);
+  if (!authConfig) {
+    logSyncDiag('[SYNC_SKIP] no auth headers (user not logged in)', true);
+    return;
+  }
+
+  isSyncing = true;
+  syncStartedAt = Date.now();
+  lastBackgroundSyncTime = Date.now();
+
+  try {
+    const BATCH_LIMIT = 100;
+    const chunk = locations.slice(0, BATCH_LIMIT);
+    const payload = chunk.map((loc: any) => ({
+      eventId: loc.eventId,
+      userId,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracy: loc.accuracy,
+      speed: loc.speed,
+      heading: loc.heading,
+      deviceTime: loc.deviceTime,
+    }));
+
+    logSyncDiag(`[SYNC_DIAG] BG sync sending ${payload.length} location(s) to /location/batch`);
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/api/v1/location/batch`,
+        { locations: payload },
+        authConfig
+      );
+
+      if (response.status === 200 || response.status === 201) {
+        resetSyncBackoff();
+        const accepted = Array.isArray(response.data?.acceptedEventIds)
+          ? response.data.acceptedEventIds.filter(Boolean)
+          : chunk.map((loc: any) => loc.eventId);
+        if (accepted.length > 0) {
+          await markAsSynced(accepted);
+        }
+        logSyncDiag(`[SYNC_DIAG] BG sync 200 accepted=${accepted.length}/${chunk.length}`);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: Math.max(0, locations.length - accepted.length),
+            backoffRemainingMs: 0,
+            result: 'SUCCESS',
+            error: null,
+          });
+        } catch {}
+      }
+    } catch (error: any) {
+      if (error?.response?.status === 401) {
+        logSyncDiag('[SYNC_ERROR] BG sync status=401 message="Unauthorized"', true);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: 401, message: 'Unauthorized' },
+          });
+        } catch {}
+        await handleUnauthorized(error);
+        return;
+      }
+
+      if (error?.response?.status === 429) {
+        applySyncBackoff(error);
+        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: 429, message: 'Rate limited' },
+          });
+        } catch {}
+        return;
+      }
+
+      if (error?.response && [400, 403, 422].includes(error.response.status)) {
+        const msg = error.response.data?.error || error.response.data?.message || 'unknown';
+        if (error.response.status === 403 && String(msg).includes('attendance')) {
+          logSyncDiag(`[SYNC_ERROR] BG sync status=403 message="${msg}" → QUARANTINE OUT_OF_SHIFT count=${chunk.length}`, true);
+          await markAsFailed(chunk.map((loc: any) => loc.eventId), 'OUT_OF_SHIFT');
+          try {
+            await recordDiagnosticSync({
+              isSyncing: false,
+              unsyncedCount: Math.max(0, locations.length - chunk.length),
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: 403, message: msg, quarantinedCount: chunk.length, reason: 'OUT_OF_SHIFT' },
+            });
+          } catch {}
+        } else {
+          logSyncDiag(`[SYNC_ERROR] BG sync status=${error.response.status} message="${msg}" → quarantine ${chunk.length} locations`, true);
+          await markAsFailed(chunk.map((loc: any) => loc.eventId), 'HTTP_' + error.response.status);
+          try {
+            await recordDiagnosticSync({
+              isSyncing: false,
+              unsyncedCount: Math.max(0, locations.length - chunk.length),
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: error.response.status, message: msg, quarantinedCount: chunk.length, reason: 'HTTP_' + error.response.status },
+            });
+          } catch {}
+        }
+        return;
+      }
+
+      applySyncBackoff(error);
+      logSyncDiag(`[SYNC_ERROR] BG sync status=NETWORK_ERROR message="${error.message}"`, true);
+      try {
+        await recordDiagnosticSync({
+          isSyncing: false,
+          unsyncedCount: locations.length,
+          backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+          result: 'FAILED',
+          error: { status: error.response?.status || 0, message: error.message },
+        });
+      } catch {}
+    }
+  } catch (error: any) {
+    logSyncDiag(`[SYNC_ERROR] BG sync unexpected error: ${error?.message || error}`, true);
+  } finally {
+    isSyncing = false;
+    syncStartedAt = 0;
+  }
+};
+
 export const syncCheckins = async (userId: string) => {
   try {
     const checkins: any[] = await getUnsyncedCheckins(userId);
