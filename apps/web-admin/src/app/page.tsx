@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { Search, X, Users, MapPin, Filter, RefreshCw, Activity } from 'lucide-react';
@@ -56,6 +57,22 @@ const MapComponent = dynamic(() => import('../components/Map'), {
       />
       <span style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
         Loading Map…
+      </span>
+    </div>
+  ),
+});
+
+// Dynamic import — MapLibre Dashboard (client-only)
+const MapLibreDashboard = dynamic(() => import('../components/map/MapLibreDashboard'), {
+  ssr: false,
+  loading: () => (
+    <div className="map-loading">
+      <div
+        className="w-10 h-10 rounded-lg animate-fp-spin-slow"
+        style={{ border: '2px solid var(--fp-border-strong)', borderTopColor: 'var(--fp-accent)' }}
+      />
+      <span style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        Loading MapLibre…
       </span>
     </div>
   ),
@@ -138,6 +155,55 @@ export default function DashboardPage() {
   } = useRealtimeTracking();
 
   const [now, setNow] = useState(() => Date.now());
+  const searchParams = useSearchParams();
+
+  // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
+  const [mapEngine, setMapEngine] = useState<'leaflet' | 'maplibre'>('leaflet');
+
+  useEffect(() => {
+    // 1. Query parameter ?map=maplibre | leaflet (always synchronizes to localStorage so ?map=leaflet can reset)
+    const queryMap = searchParams?.get('map')?.toLowerCase();
+    if (queryMap === 'maplibre' || queryMap === 'leaflet') {
+      setMapEngine(queryMap);
+      try {
+        localStorage.setItem('fp_map_engine', queryMap);
+      } catch {}
+      return;
+    }
+
+    // 2. localStorage
+    try {
+      const storedEngine = localStorage.getItem('fp_map_engine')?.toLowerCase();
+      if (storedEngine === 'maplibre' || storedEngine === 'leaflet') {
+        setMapEngine(storedEngine);
+        return;
+      }
+    } catch {}
+
+    // 3. NEXT_PUBLIC_MAP_ENGINE (build-time environment variable)
+    const envEngine = process.env.NEXT_PUBLIC_MAP_ENGINE?.toLowerCase();
+    if (envEngine === 'maplibre' || envEngine === 'leaflet') {
+      setMapEngine(envEngine);
+      return;
+    }
+
+    // 4. Default: leaflet
+    setMapEngine('leaflet');
+  }, [searchParams]);
+
+  const handleSwitchMapEngine = useCallback((target: 'leaflet' | 'maplibre') => {
+    setMapEngine(target);
+    try {
+      localStorage.setItem('fp_map_engine', target);
+    } catch {}
+  }, []);
+
+  const showEngineSwitcher = useMemo(() => {
+    const hasQuery = Boolean(searchParams?.get('map'));
+    const isDev = process.env.NODE_ENV !== 'production';
+    return hasQuery || isDev;
+  }, [searchParams]);
+
   const [selectedCheckinId, setSelectedCheckinId]   = useState<string | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
   const [mobileListOpen, setMobileListOpen]         = useState(false);
@@ -560,6 +626,42 @@ export default function DashboardPage() {
               />
             </div>
             <div className="flex items-center justify-end shrink-0 self-center gap-2">
+              {/* Feature flag engine toggle (Leaflet vs MapLibre) - Chỉ hiện khi có ?map= hoặc môi trường DEV */}
+              {showEngineSwitcher && (
+                <div
+                  className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[11px] shrink-0 shadow-sm"
+                  role="group"
+                  aria-label="Chọn engine bản đồ"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMapEngine('leaflet')}
+                    aria-pressed={mapEngine === 'leaflet'}
+                    title="Bản đồ mặc định (Leaflet)"
+                    className={`px-2 py-0.5 rounded-lg font-semibold text-[11px] transition-all ${
+                      mapEngine === 'leaflet'
+                        ? 'bg-[var(--fp-accent)] text-white shadow-xs'
+                        : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                    }`}
+                  >
+                    Leaflet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchMapEngine('maplibre')}
+                    aria-pressed={mapEngine === 'maplibre'}
+                    title="Bản đồ Vector (MapLibre Beta)"
+                    className={`px-2 py-0.5 rounded-lg font-semibold text-[11px] transition-all ${
+                      mapEngine === 'maplibre'
+                        ? 'bg-[var(--fp-accent)] text-white shadow-xs'
+                        : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
+                    }`}
+                  >
+                    MapLibre
+                  </button>
+                </div>
+              )}
+
               {/* Nút bật/tắt Panel Hoạt động */}
               <button
                 type="button"
@@ -607,13 +709,24 @@ export default function DashboardPage() {
         >
           {/* Main Map (Center on Desktop, Top on Mobile) */}
           <div className="order-1 lg:order-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[380px] sm:h-[460px] lg:h-full min-h-[300px] lg:min-h-0 shrink-0">
-            <MapComponent
-              markers={markers}
-              checkins={checkins}
-              geofences={geofences}
-              isInitialLoading={isInitialLoading}
-              selectedEmployeeId={selectedEmployee?.id}
-            />
+            {mapEngine === 'maplibre' ? (
+              <MapLibreDashboard
+                markers={markers}
+                checkins={checkins}
+                geofences={geofences}
+                isInitialLoading={isInitialLoading}
+                selectedEmployeeId={selectedEmployee?.id}
+                onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
+              />
+            ) : (
+              <MapComponent
+                markers={markers}
+                checkins={checkins}
+                geofences={geofences}
+                isInitialLoading={isInitialLoading}
+                selectedEmployeeId={selectedEmployee?.id}
+              />
+            )}
           </div>
 
           {/* Employee List / Location Groups (Left Sidebar on Desktop, Middle on Mobile) */}
