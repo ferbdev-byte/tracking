@@ -72,6 +72,12 @@ export const __setLocationRetryCooldownUntilForTest = (time: number) => {
   locationRetryCooldownUntil = time;
 };
 
+let currentSyncRunId = 0;
+export const getCurrentSyncRunId = () => currentSyncRunId;
+export const __setCurrentSyncRunIdForTest = (val: number) => {
+  currentSyncRunId = val;
+};
+
 /**
  * Handle HTTP 429 Rate Limiting or network failure with exponential backoff:
  * 5s -> 15s -> 60s (capped at 60s).
@@ -522,6 +528,8 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
   }
 
   isSyncing = true;
+  currentSyncRunId++;
+  const runId = currentSyncRunId;
   syncStartedAt = Date.now();
   lastSyncHeartbeatAt = Date.now();
   lastBackgroundSyncTime = Date.now();
@@ -691,8 +699,13 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
   } catch (error: any) {
     logSyncDiag(`[SYNC_ERROR] BG sync unexpected error: ${error?.message || error}`, true);
   } finally {
-    isSyncing = false;
-    syncStartedAt = 0;
+    if (currentSyncRunId === runId) {
+      isSyncing = false;
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+    } else {
+      logSyncDiag(`[SYNC_LOCK] Stale syncLocationsOnly runId=${runId} completed; active lock preserved for runId=${currentSyncRunId}`);
+    }
   }
 };
 
@@ -872,6 +885,7 @@ export const checkAndResetSyncWatchdog = (): boolean => {
         : `idle without heartbeat (${idleElapsed}ms > 45s)`;
       logSyncDiag(`[SYNC_WATCHDOG] isSyncing was stuck: ${reason}, forcibly resetting`, true);
       isSyncing = false;
+      currentSyncRunId++; // invalidate previous run ownership
       syncStartedAt = 0;
       lastSyncHeartbeatAt = 0;
       return true;
@@ -893,11 +907,15 @@ export const getLastSyncHeartbeatAt = () => lastSyncHeartbeatAt;
 export const __setSyncingForTest = (
   val: boolean, 
   startedAt: number = Date.now(),
-  heartbeatAt: number = Date.now()
+  heartbeatAt: number = Date.now(),
+  runId?: number
 ) => {
   isSyncing = val;
   syncStartedAt = val ? startedAt : 0;
   lastSyncHeartbeatAt = val ? heartbeatAt : 0;
+  if (typeof runId === 'number') {
+    currentSyncRunId = runId;
+  }
 };
 
 /**
@@ -921,9 +939,11 @@ export const syncAll = async (userId: string, force = false) => {
   }
 
   isSyncing = true;
+  currentSyncRunId++;
+  const runId = currentSyncRunId;
   syncStartedAt = Date.now();
   lastSyncHeartbeatAt = Date.now();
-  console.log('[SYNC] started');
+  console.log(`[SYNC] started (runId=${runId})`);
   try {
     // Phase 1: Sync START attendance events only
     await syncAttendances(userId); // internally sorted by deviceTime ASC, so STARTs come first
@@ -950,8 +970,12 @@ export const syncAll = async (userId: string, force = false) => {
     console.log('[SYNC] failed reason=', error?.message || error);
     applySyncBackoff(error);
   } finally {
-    isSyncing = false;
-    syncStartedAt = 0;
-    lastSyncHeartbeatAt = 0;
+    if (currentSyncRunId === runId) {
+      isSyncing = false;
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+    } else {
+      console.warn(`[SYNC] Stale syncAll runId=${runId} completed; active lock preserved for runId=${currentSyncRunId}`);
+    }
   }
 };

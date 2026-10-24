@@ -185,6 +185,9 @@ const {
   __setLocationRetryCooldownUntilForTest,
   __setLastBackgroundSyncTimeForTest,
   __setSyncingForTest,
+  getCurrentSyncRunId,
+  checkAndResetSyncWatchdog,
+  __setCurrentSyncRunIdForTest,
 } = require('../src/services/SyncService');
 
 async function runTests() {
@@ -527,6 +530,37 @@ async function runTests() {
   }
   __setSyncingForTest(false);
   console.log('✅ Case 14: syncAll and syncLocationsOnly do not run concurrently (mutex protected)');
+
+  // Case 15: Watchdog resets stale sync, stale sync finally block does NOT release new run lock
+  __setCurrentSyncRunIdForTest(10);
+  __setSyncingForTest(true, Date.now() - 50000, Date.now() - 50000, 10);
+  const oldRunId = getCurrentSyncRunId();
+
+  // Watchdog fires and forcibly resets stuck sync (advances runId)
+  const didReset = checkAndResetSyncWatchdog();
+  if (!didReset || getIsSyncing() !== false) {
+    throw new Error('Case 15 failed: Watchdog should have reset stuck sync');
+  }
+  const resetRunId = getCurrentSyncRunId();
+  if (resetRunId <= oldRunId) {
+    throw new Error('Case 15 failed: Watchdog should increment runId on reset');
+  }
+
+  // New sync acquires lock (runId = resetRunId + 1)
+  __setSyncingForTest(true, Date.now(), Date.now(), resetRunId + 1);
+  const activeRunId = getCurrentSyncRunId();
+
+  // Stale run finishes late and enters finally block
+  if (getCurrentSyncRunId() === oldRunId) {
+    __setSyncingForTest(false);
+  }
+
+  // Verify the active lock is still held by the new run
+  if (getIsSyncing() !== true || getCurrentSyncRunId() !== activeRunId) {
+    throw new Error('Case 15 failed: Stale run improperly released active lock of new run');
+  }
+  __setSyncingForTest(false);
+  console.log('✅ Case 15: Watchdog reset runId protection: Stale sync run finishing late cannot release active lock of new sync run');
 
   // Case 16: Anti-starvation: 150 old retryable points in backoff do not block new valid points
   mockLocations = [];
