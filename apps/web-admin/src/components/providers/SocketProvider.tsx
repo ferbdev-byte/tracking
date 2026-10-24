@@ -38,11 +38,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setIsConnected(true);
       const transportName = socketInstance.io?.engine?.transport?.name || 'unknown';
       console.log('[SocketProvider] Socket connected via', transportName);
-
-      // Listen to upgrade safely once engine is initialized
-      socketInstance.io?.engine?.on('upgrade', (transport: any) => {
-        console.log('[SocketProvider] Transport upgraded to', transport.name);
-      });
     });
 
     socketInstance.on('disconnect', () => {
@@ -54,10 +49,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     const handleAuthChange = () => {
       const currentToken = getToken();
       if (currentToken) {
-        socketInstance.auth = { token: currentToken };
-        if (!socketInstance.connected) {
-          socketInstance.connect();
+        if (socketInstance.connected || socketInstance.active || (socketInstance as any).connecting) {
+          socketInstance.disconnect();
         }
+        socketInstance.auth = { token: currentToken };
+        socketInstance.connect();
       } else {
         socketInstance.disconnect();
         setIsConnected(false);
@@ -70,6 +66,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     return () => {
       window.removeEventListener('auth-account-changed', handleAuthChange);
       window.removeEventListener('auth-logout', handleAuthChange);
+      socketInstance.removeAllListeners();
       socketInstance.disconnect();
     };
   }, []);
