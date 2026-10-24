@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: theme.colors.surfaceHighlight || '#F1F5F9',
+    backgroundColor: theme.colors.surfaceHover || '#F1F5F9',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
