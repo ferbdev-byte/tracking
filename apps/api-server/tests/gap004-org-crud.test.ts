@@ -1,3 +1,4 @@
+import './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';

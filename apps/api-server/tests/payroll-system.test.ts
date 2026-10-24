@@ -1,3 +1,4 @@
+import './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { PayrollService, PayrollItemInput } from '../src/services/PayrollService';
 import { requirePayrollAdmin } from '../src/routes/payroll';

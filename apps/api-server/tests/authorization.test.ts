@@ -1,3 +1,4 @@
+import './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { AuthorizationService, AuthUser } from '../src/services/AuthorizationService';
 

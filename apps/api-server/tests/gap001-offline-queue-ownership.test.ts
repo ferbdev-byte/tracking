@@ -1,3 +1,4 @@
+import './helpers/requireTestDb';
 /**
  * GAP-001 Offline Queue Ownership Test
  *
