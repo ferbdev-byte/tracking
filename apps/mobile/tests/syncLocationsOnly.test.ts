@@ -467,11 +467,44 @@ async function runTests() {
   console.log('✅ Case 9: 409 marks break point synced=1, leaves retryable at synced=0, and isolates global backoff');
 
   // Case 10: Location cooldown blocks subsequent location sending
+  // Bổ sung điểm retryable MỚI (chưa có backoff) để đảm bảo không bị skip vì 'no pending locations'
+  mockLocations.push({
+    eventId: 'loc-new-during-cooldown',
+    userId: 'user1',
+    latitude: 10.78,
+    longitude: 106.70,
+    accuracy: 5,
+    speed: 0,
+    heading: 0,
+    deviceTime: new Date().toISOString(),
+    synced: 0,
+    nextRetryAt: null,
+  });
+
   networkCalls = [];
   __setLastBackgroundSyncTimeForTest(0);
-  await syncLocationsOnly('user1');
+
+  const originalConsoleLog = console.log;
+  let cooldownBranchEntered = false;
+  console.log = (...args: any[]) => {
+    const msg = args.join(' ');
+    if (msg.includes('location sending in 409 cooldown')) {
+      cooldownBranchEntered = true;
+    }
+    originalConsoleLog(...args);
+  };
+
+  try {
+    await syncLocationsOnly('user1');
+  } finally {
+    console.log = originalConsoleLog;
+  }
+
   if (networkCalls.length !== 0) {
     throw new Error('Case 10 failed: Location cooldown should block sending locations');
+  }
+  if (!cooldownBranchEntered) {
+    throw new Error('Case 10 failed: Expected to enter 409 cooldown branch, but did not');
   }
   console.log('✅ Case 10: Location cooldown actively blocks sending locations within 30s');
 
