@@ -39,7 +39,12 @@ export const markAsSynced = async (eventIds: string[]) => {
   }
 };
 
-export const incrementLocationRetries = async (eventIds: string[]) => {
+/**
+ * Backoff purely for 409 retryable locations (waiting for shift to start).
+ * Does NOT increment network retryCount, completely preventing premature MAX_RETRIES quarantine.
+ * Backoff progression: 1m -> 2m -> 5m -> max 10m based on elapsed duration since firstErrorAt.
+ */
+export const applyLocationRetryableBackoff = async (eventIds: string[]) => {
   const db = await initDatabase();
   for (let i = 0; i < eventIds.length; i += 500) {
     const chunk = eventIds.slice(i, i + 500);
@@ -47,18 +52,19 @@ export const incrementLocationRetries = async (eventIds: string[]) => {
     await db.runAsync(`
       UPDATE locations 
       SET 
-        retryCount = COALESCE(retryCount, 0) + 1,
         firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
         nextRetryAt = CASE 
-          WHEN COALESCE(retryCount, 0) = 0 THEN datetime('now', '+1 minutes')
-          WHEN COALESCE(retryCount, 0) = 1 THEN datetime('now', '+2 minutes')
-          WHEN COALESCE(retryCount, 0) = 2 THEN datetime('now', '+5 minutes')
+          WHEN firstErrorAt IS NULL OR (strftime('%s', 'now') - strftime('%s', firstErrorAt)) < 60 THEN datetime('now', '+1 minutes')
+          WHEN (strftime('%s', 'now') - strftime('%s', firstErrorAt)) < 180 THEN datetime('now', '+2 minutes')
+          WHEN (strftime('%s', 'now') - strftime('%s', firstErrorAt)) < 480 THEN datetime('now', '+5 minutes')
           ELSE datetime('now', '+10 minutes')
         END
       WHERE eventId IN (${placeholders})
     `, chunk);
   }
 };
+
+export const incrementLocationRetries = applyLocationRetryableBackoff;
 
 export const markAsFailed = async (eventIds: string[], reason: string = 'UNKNOWN') => {
   const db = await initDatabase();

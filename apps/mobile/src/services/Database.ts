@@ -368,7 +368,7 @@ export const resetQuarantinedRecords = async () => {
       UPDATE attendances SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
 
       -- Release retryable locations from backoff immediately upon shift start
-      UPDATE locations SET nextRetryAt = NULL WHERE synced = 0 AND nextRetryAt IS NOT NULL;
+      UPDATE locations SET nextRetryAt = NULL, firstErrorAt = NULL WHERE synced = 0 AND nextRetryAt IS NOT NULL;
     `);
     console.log('[SQLite Cleanup] Reset quarantined (OUT_OF_SHIFT and MAX_RETRIES) records back to synced = 0.');
   } catch (error) {

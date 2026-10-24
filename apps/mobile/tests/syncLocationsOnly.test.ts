@@ -130,15 +130,16 @@ LocationQueue.markAsSynced = async (eventIds: string[]) => {
     }
   }
 };
-LocationQueue.incrementLocationRetries = async (eventIds: string[]) => {
+LocationQueue.applyLocationRetryableBackoff = async (eventIds: string[]) => {
   for (const loc of mockLocations) {
     if (eventIds.includes(loc.eventId)) {
-      loc.retryCount = (loc.retryCount || 0) + 1;
-      const mins = loc.retryCount === 1 ? 1 : loc.retryCount === 2 ? 2 : loc.retryCount === 3 ? 5 : 10;
+      loc.firstErrorAt = loc.firstErrorAt || new Date().toISOString();
+      const mins = 1;
       loc.nextRetryAt = new Date(Date.now() + mins * 60000).toISOString();
     }
   }
 };
+LocationQueue.incrementLocationRetries = LocationQueue.applyLocationRetryableBackoff;
 
 const Database = require('../src/services/Database');
 Database.resetQuarantinedRecords = async () => {
@@ -595,6 +596,16 @@ async function runTests() {
   const backedOffCount = mockLocations.filter(l => l.nextRetryAt && new Date(l.nextRetryAt).getTime() > Date.now()).length;
   if (backedOffCount !== 100) {
     throw new Error(`Case 16 failed: Expected 100 points in backoff, got ${backedOffCount}`);
+  }
+
+  // Verify retryCount was NOT touched for 409 backoff, preventing false MAX_RETRIES quarantine
+  const nonZeroRetry = mockLocations.filter(l => (l.retryCount || 0) > 0).length;
+  if (nonZeroRetry > 0) {
+    throw new Error('Case 16 failed: 409 retryable backoff should NOT increment retryCount');
+  }
+  const quarantined = mockLocations.filter(l => l.synced === -1).length;
+  if (quarantined > 0) {
+    throw new Error('Case 16 failed: 409 retryable should NOT quarantine locations (synced must remain 0)');
   }
 
   // 2. Add a new valid location while old points are in backoff

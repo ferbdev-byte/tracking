@@ -1,4 +1,4 @@
-import { getUnsyncedLocations, markAsSynced, markAsFailed, incrementLocationRetries } from './LocationQueue';
+import { getUnsyncedLocations, markAsSynced, markAsFailed, applyLocationRetryableBackoff } from './LocationQueue';
 import { getUnsyncedCheckins, markCheckinsAsSynced, markCheckinsAsFailed, incrementCheckinRetries } from './CheckinQueue';
 import {
   getUnsyncedAttendances,
@@ -640,7 +640,7 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
           .map((loc: any) => loc.eventId)
           .filter((id: string) => !accepted.includes(id));
         if (retryableEventIds.length > 0) {
-          await incrementLocationRetries(retryableEventIds);
+          await applyLocationRetryableBackoff(retryableEventIds);
         }
         try {
           await recordDiagnosticSync({
