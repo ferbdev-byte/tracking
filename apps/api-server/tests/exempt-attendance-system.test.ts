@@ -7,7 +7,25 @@ import {
 } from '../src/utils/workMetrics';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
-const prisma = new PrismaClient();
+// SAFETY GUARD: Ngăn chặn tuyệt đối việc chạy test hoặc mutate trên production database
+const testDbUrl = process.env.TEST_DATABASE_URL;
+const prodDbUrl = process.env.DATABASE_URL;
+
+if (!testDbUrl || testDbUrl === prodDbUrl) {
+  console.error('\n🛑 [SAFETY_GUARD] TỪ CHỐI CHẠY TEST:');
+  console.error('Test exempt-attendance-system.test.ts đòi hỏi database thử nghiệm biệt lập (TEST_DATABASE_URL).');
+  console.error('Không tìm thấy TEST_DATABASE_URL hoặc TEST_DATABASE_URL đang trùng với DATABASE_URL.');
+  console.error('Để bảo vệ dữ liệu sản xuất, tiến trình dừng lại ngay lập tức.\n');
+  process.exit(1);
+}
+
+const prisma = new PrismaClient({
+  datasources: {
+    db: {
+      url: testDbUrl,
+    },
+  },
+});
 
 async function runTests() {
   console.log('====================================================');
