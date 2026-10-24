@@ -253,6 +253,159 @@ async function runTests() {
   );
   console.log('✅ PASS: Điểm ngoài ca đã đóng được báo accepted để client xóa queue (HTTP 200, count 0)');
 
+  // ----------------------------------------------------
+  // TEST 5: Điểm 3 ngày tuổi (cũ hơn 36h) không thuộc ca nào -> báo accepted và bỏ (không trả 409 mãi)
+  // ----------------------------------------------------
+  console.log('\n--- TEST 5: Điểm 3 ngày tuổi không thuộc ca nào ---');
+  mockAttendances = []; // Không có ca
+  insertedLocations = [];
+
+  const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+  const oldPoint = {
+    eventId: 'evt-old-point-3days',
+    userId: testUserId,
+    latitude: 10.762622,
+    longitude: 106.660172,
+    deviceTime: threeDaysAgo,
+    accuracy: 10,
+  };
+
+  const { req: req5, res: res5, getStatusCode: getCode5, getResponseData: getData5 } =
+    createMockReqRes({ locations: [oldPoint] }, authUser);
+
+  await processLocationBatch(req5, res5);
+
+  const status5 = getCode5();
+  const data5 = getData5();
+
+  assert.strictEqual(status5, 200, 'Điểm cũ > 36h không thuộc ca phải trả HTTP 200 để dọn queue');
+  assert.strictEqual(data5?.count, 0, 'Không lưu điểm quá cũ vào DB');
+  assert.ok(
+    data5?.acceptedEventIds?.includes('evt-old-point-3days'),
+    'Điểm quá cũ PHẢI được đưa vào acceptedEventIds để client xóa queue, không 409 lặp lại'
+  );
+  console.log('✅ PASS: Điểm 3 ngày tuổi được báo accepted (HTTP 200, count 0) để client xóa queue');
+
+  // ----------------------------------------------------
+  // TEST 6: Lô hỗn hợp: 1 điểm hợp lệ trong ca + 1 điểm retryable (chưa có ca)
+  // ----------------------------------------------------
+  console.log('\n--- TEST 6: Lô hỗn hợp (1 điểm hợp lệ + 1 điểm retryable) ---');
+  mockAttendances = [
+    {
+      id: 'att-shift-001',
+      userId: testUserId,
+      organizationId: testOrgId,
+      startTime: t0800,
+      endTime: t1730,
+      status: 'ENDED',
+      overtimeStart: null,
+      breaks: [],
+    },
+  ];
+  insertedLocations = [];
+
+  const validPoint = {
+    eventId: 'evt-valid-in-shift',
+    userId: testUserId,
+    latitude: 10.762622,
+    longitude: 106.660172,
+    deviceTime: new Date(new Date(t0800).getTime() + 60 * 60 * 1000).toISOString(), // 09:00 VN
+    accuracy: 10,
+  };
+
+  const futureRetryablePoint = {
+    eventId: 'evt-retryable-tomorrow',
+    userId: testUserId,
+    latitude: 10.762622,
+    longitude: 106.660172,
+    deviceTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1h ago, no shift
+    accuracy: 10,
+  };
+
+  const { req: req6, res: res6, getStatusCode: getCode6, getResponseData: getData6 } =
+    createMockReqRes({ locations: [validPoint, futureRetryablePoint] }, authUser);
+
+  await processLocationBatch(req6, res6);
+
+  const status6 = getCode6();
+  const data6 = getData6();
+
+  assert.strictEqual(status6, 201, 'Lô hỗn hợp có điểm hợp lệ phải trả HTTP 201');
+  assert.strictEqual(data6?.count, 1, 'Số lượng chèn vào DB phải là 1');
+  assert.strictEqual(insertedLocations.length, 1);
+  assert.strictEqual(insertedLocations[0].eventId, 'evt-valid-in-shift');
+  assert.ok(
+    data6?.acceptedEventIds?.includes('evt-valid-in-shift'),
+    'acceptedEventIds phải chứa điểm hợp lệ'
+  );
+  assert.ok(
+    !data6?.acceptedEventIds?.includes('evt-retryable-tomorrow'),
+    'Điểm retryable KHÔNG được nằm trong acceptedEventIds để client giữ lại retry'
+  );
+  console.log('✅ PASS: Lô hỗn hợp: Điểm hợp lệ được nhận (201), điểm retryable được giữ lại');
+
+  // ----------------------------------------------------
+  // TEST 7: Lô toàn retryable có lẫn điểm trong break -> 409 body kèm ID điểm break trong acceptedEventIds
+  // ----------------------------------------------------
+  console.log('\n--- TEST 7: Lô toàn retryable có lẫn điểm trong break ---');
+  mockAttendances = [
+    {
+      id: 'att-shift-001',
+      userId: testUserId,
+      organizationId: testOrgId,
+      startTime: t0800,
+      endTime: t1730,
+      status: 'ENDED',
+      overtimeStart: null,
+      breaks: [
+        {
+          id: 'brk-001',
+          startTime: t1000,
+          endTime: t1030,
+        },
+      ],
+    },
+  ];
+  insertedLocations = [];
+
+  const breakPoint = {
+    eventId: 'evt-inside-break-777',
+    userId: testUserId,
+    latitude: 10.762622,
+    longitude: 106.660172,
+    deviceTime: t1015, // 10:15 VN (trong break)
+    accuracy: 10,
+  };
+
+  const retryPoint = {
+    eventId: 'evt-retry-outside-today',
+    userId: testUserId,
+    latitude: 10.762622,
+    longitude: 106.660172,
+    deviceTime: new Date(Date.now() - 30 * 60 * 1000).toISOString(), // 30 mins ago, no shift
+    accuracy: 10,
+  };
+
+  const { req: req7, res: res7, getStatusCode: getCode7, getResponseData: getData7 } =
+    createMockReqRes({ locations: [breakPoint, retryPoint] }, authUser);
+
+  await processLocationBatch(req7, res7);
+
+  const status7 = getCode7();
+  const data7 = getData7();
+
+  assert.strictEqual(status7, 409, 'Lô toàn retryable (không có điểm hợp lệ chèn DB) phải trả HTTP 409');
+  assert.strictEqual(data7?.retryable, true);
+  assert.ok(
+    data7?.acceptedEventIds?.includes('evt-inside-break-777'),
+    'Điểm trong break PHẢI nằm trong acceptedEventIds của response 409 để client xóa queue'
+  );
+  assert.ok(
+    !data7?.acceptedEventIds?.includes('evt-retry-outside-today'),
+    'Điểm retryable KHÔNG nằm trong acceptedEventIds'
+  );
+  console.log('✅ PASS: Lô 409 retryable kèm đúng ID điểm break trong acceptedEventIds');
+
   console.log('\n====================================================');
   console.log('🎉 TẤT CẢ CÁC TEST LOCATION BATCH RETRY ĐÃ PASS 100%!');
   console.log('====================================================\n');

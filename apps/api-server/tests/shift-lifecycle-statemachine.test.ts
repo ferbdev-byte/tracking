@@ -88,9 +88,9 @@ async function runShiftLifecycleTests() {
   console.log('\n📋 NHÓM 3: Bất biến endTime != null <=> status == ENDED & đóng break mở');
 
   // Mock Prisma transaction để kiểm chứng logic closeShiftInTransaction
-  let updatedBreakEndTime: Date | null = null;
-  let updatedShiftEndTime: Date | null = null;
-  let updatedShiftStatus: string | null = null;
+  let updatedBreakEndTime: any = null;
+  let updatedShiftEndTime: any = null;
+  let updatedShiftStatus: any = null;
 
   const originalTransaction = prisma.$transaction;
   (prisma as any).$transaction = async (cb: any) => {
@@ -175,7 +175,7 @@ async function runShiftLifecycleTests() {
 
   const TOLERANCE_MS = 5 * 60 * 1000;
 
-  function evaluatePoint(pointTime: Date, shift: typeof mockShift): 'ACCEPT' | 'SKIP_BREAK' | 'SKIP_OUTSIDE' {
+  function evaluatePoint(pointTime: Date, shift: any): 'ACCEPT' | 'SKIP_BREAK' | 'SKIP_OUTSIDE' {
     const t = pointTime.getTime();
 
     // 1. Kiểm tra rơi vào break

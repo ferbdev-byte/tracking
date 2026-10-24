@@ -38,6 +38,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     const maxTime = new Date(Math.max(...timestamps));
 
     const LOCATION_TIME_TOLERANCE_MS = 5 * 60 * 1000; // 5 minutes tolerance
+    const maxAgeHours = parseInt(process.env.LOCATION_MAX_AGE_HOURS || '36', 10);
+    const LOCATION_MAX_AGE_MS = (isNaN(maxAgeHours) ? 36 : maxAgeHours) * 60 * 60 * 1000;
 
     const relevantAttendances = await prisma.attendance.findMany({
       where: {
@@ -45,7 +47,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         startTime: { lte: new Date(maxTime.getTime() + LOCATION_TIME_TOLERANCE_MS) },
         OR: [
           { endTime: null },
-          { endTime: { gte: new Date(minTime.getTime() - 24 * 60 * 60 * 1000) } }
+          { endTime: { gte: new Date(minTime.getTime() - LOCATION_MAX_AGE_MS) } }
         ]
       },
       include: {
@@ -140,37 +142,43 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       if (isValid) {
         validLocations.push(loc);
       } else {
-        // Điểm không hợp lệ: Chỉ điểm trong break hoặc ngoài cửa sổ của một ca ĐÃ ĐÓNG mới được báo accepted
-        let isOutOfClosedShift = false;
-        for (const att of relevantAttendances) {
-          if (att.endTime !== null) {
-            const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-            const shiftEnd = att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS;
-            // Cùng ngày theo UTC+7
-            const t1 = locTime + 7 * 3600 * 1000;
-            const t2 = att.startTime.getTime() + 7 * 3600 * 1000;
-            const sameDay = Math.floor(t1 / 86400000) === Math.floor(t2 / 86400000);
-            if (sameDay) {
-              if (locTime < shiftStart || locTime > shiftEnd) {
-                isOutOfClosedShift = true;
-                break;
-              }
-              // Hoặc rơi vào khoảng giữa ca đã đóng nhưng bị policy từ chối (nghỉ trưa 11:30-13:00)
-              const policy = getTrackingPolicy(loc.deviceTime);
-              if (policy !== 'ALLOWED') {
-                isOutOfClosedShift = true;
-                break;
+        // Điểm cũ hơn LOCATION_MAX_AGE_HOURS (36h) mà không thuộc ca nào: báo accepted và bỏ, không trả 409
+        const isTooOld = locTime < (now.getTime() - LOCATION_MAX_AGE_MS);
+        if (isTooOld) {
+          if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        } else {
+          // Điểm không hợp lệ: Chỉ điểm trong break hoặc ngoài cửa sổ của một ca ĐÃ ĐÓNG mới được báo accepted
+          let isOutOfClosedShift = false;
+          for (const att of relevantAttendances) {
+            if (att.endTime !== null) {
+              const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
+              const shiftEnd = att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS;
+              // Cùng ngày theo UTC+7
+              const t1 = locTime + 7 * 3600 * 1000;
+              const t2 = att.startTime.getTime() + 7 * 3600 * 1000;
+              const sameDay = Math.floor(t1 / 86400000) === Math.floor(t2 / 86400000);
+              if (sameDay) {
+                if (locTime < shiftStart || locTime > shiftEnd) {
+                  isOutOfClosedShift = true;
+                  break;
+                }
+                // Hoặc rơi vào khoảng giữa ca đã đóng nhưng bị policy từ chối (nghỉ trưa 11:30-13:00)
+                const policy = getTrackingPolicy(loc.deviceTime);
+                if (policy !== 'ALLOWED') {
+                  isOutOfClosedShift = true;
+                  break;
+                }
               }
             }
           }
-        }
 
-        if (isOutOfClosedShift) {
-          // Điểm ngoài ca của một ca ĐÃ ĐÓNG: vứt bỏ vĩnh viễn, báo accepted để client xóa queue
-          if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        } else {
-          // Không có ca nào của user hoặc ca chưa được tạo: KHÔNG đưa vào accepted, giữ để retry
-          retryablePointsCount++;
+          if (isOutOfClosedShift) {
+            // Điểm ngoài ca của một ca ĐÃ ĐÓNG: vứt bỏ vĩnh viễn, báo accepted để client xóa queue
+            if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+          } else {
+            // Không có ca nào của user hoặc ca chưa được tạo: KHÔNG đưa vào accepted, giữ để retry
+            retryablePointsCount++;
+          }
         }
       }
     }
