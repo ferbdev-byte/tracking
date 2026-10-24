@@ -1,5 +1,7 @@
 import { spawnSync } from 'child_process';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
 
 console.log('====================================================');
 console.log('🧪 BẮT ĐẦU KIỂM THỬ SAFETY GUARD: requireTestDb');
@@ -20,7 +22,7 @@ function assert(condition: boolean, testName: string, detail?: string) {
 
 const helperPath = path.resolve(__dirname, 'helpers/requireTestDb.ts');
 
-function runWithEnv(env: Record<string, string | undefined>): { status: number | null; output: string } {
+function runWithEnv(env: Record<string, string | undefined>, customCwd?: string): { status: number | null; output: string } {
   const customEnv = { ...process.env, ...env };
   // Xóa các biến nếu truyền undefined
   for (const k of Object.keys(env)) {
@@ -34,6 +36,7 @@ function runWithEnv(env: Record<string, string | undefined>): { status: number |
     ['ts-node', '--transpile-only', helperPath],
     {
       env: customEnv,
+      cwd: customCwd || process.cwd(),
       shell: true,
       encoding: 'utf8'
     }
@@ -121,6 +124,68 @@ const res7 = runWithEnv({
   ALLOW_REMOTE_TEST_DB: '1'
 });
 assert(res7.status === 0, 'Chấp nhận remote test DB khi có cờ cho phép', `Status: ${res7.status}, Output: ${res7.output}`);
+
+// ----------------------------------------------------
+// TEST 8: Đọc DATABASE_URL từ file .env giả ở thư mục tạm khi process.env chưa có
+// ----------------------------------------------------
+console.log('\n📋 NHÓM 8: Kiểm tra đọc DATABASE_URL từ file .env giả ở thư mục tạm');
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'require_test_db_'));
+const tempEnvFile = path.join(tempDir, '.env');
+fs.writeFileSync(tempEnvFile, 'DATABASE_URL=postgresql://user:pass@localhost:5432/secret_prod_db\n');
+
+// Test 8.1: TEST_DATABASE_URL trùng với giá trị trong .env giả -> Phải phát hiện trùng và thoát 1
+const res8 = runWithEnv({
+  TEST_DATABASE_URL: 'postgresql://user:pass@localhost:5432/secret_prod_db',
+  DATABASE_URL: undefined, // Chưa nạp vào process.env
+  TEST_PROD_ENV_FILE_PATH: tempEnvFile,
+}, tempDir);
+assert(res8.status === 1, 'Phát hiện trùng DATABASE_URL được đọc ngầm từ file .env');
+assert(res8.output.includes('trùng cơ sở dữ liệu chính'), 'Cảnh báo trùng khớp với DB trong .env');
+assert(!res8.output.includes('secret_prod_db') || res8.output.includes('localhost:5432/secret_prod_db'), 'Bảo vệ giá trị');
+
+// Dọn dẹp thư mục tạm
+try {
+  fs.unlinkSync(tempEnvFile);
+  fs.rmdirSync(tempDir);
+} catch {}
+
+// ----------------------------------------------------
+// TEST 9: Kiểm tra assertTestDbStillActive() khi DATABASE_URL bị ghi đè
+// ----------------------------------------------------
+console.log('\n📋 NHÓM 9: Kiểm tra assertTestDbStillActive phát hiện ghi đè');
+process.env.TEST_DATABASE_URL = 'postgresql://test:test@localhost:5433/valid_test_db';
+process.env.DATABASE_URL = 'postgresql://prod:prod@localhost:5432/main_prod_db';
+const { assertTestDbStillActive } = require('./helpers/requireTestDb');
+
+const originalDbUrl = process.env.DATABASE_URL;
+const originalTestUrl = process.env.TEST_DATABASE_URL;
+
+try {
+  process.env.TEST_DATABASE_URL = 'postgresql://test:test@localhost:5433/valid_test_db';
+  process.env.DATABASE_URL = 'postgresql://attacker:hacked@localhost:5432/pwned';
+
+  const origExit = process.exit;
+  let exitCode = 0;
+  let caughtExit = false;
+  (process as any).exit = (code: number) => {
+    exitCode = code;
+    caughtExit = true;
+    throw new Error('SAFETY_GUARD_EXIT_' + code);
+  };
+
+  try {
+    assertTestDbStillActive();
+  } catch (err: any) {
+    // Expected exit call
+  } finally {
+    process.exit = origExit;
+  }
+
+  assert(caughtExit && exitCode === 1, 'assertTestDbStillActive phát hiện DATABASE_URL bị ghi đè và thoát status = 1');
+} finally {
+  if (originalDbUrl !== undefined) process.env.DATABASE_URL = originalDbUrl;
+  if (originalTestUrl !== undefined) process.env.TEST_DATABASE_URL = originalTestUrl;
+}
 
 console.log('\n====================================================');
 console.log(`🏁 KẾT QUẢ KIỂM THỬ: ${passed} PASS, ${failed} FAIL`);

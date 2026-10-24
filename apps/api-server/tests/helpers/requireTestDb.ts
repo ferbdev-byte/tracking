@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 /**
  * Test Safety Guardrail: requireTestDb
  *
@@ -10,7 +13,9 @@
  * 3. Chuẩn hóa endpoint gồm 3 yếu tố: host (127.0.0.1/localhost), port (mặc định 5432), database (mặc định postgres).
  *    Chỉ từ chối khi CẢ BA yếu tố đều trùng với DATABASE_URL.
  *    Nếu khác port (vd 5433 vs 5432) hoặc khác database (vd fieldpulse_test vs dev) thì HOÀN TOÀN HỢP LỆ.
- * 4. Gán đè và khóa process.env.DATABASE_URL = TEST_DATABASE_URL trước khi bất kỳ module nào import src/db.
+ * 4. Đọc DATABASE_URL từ file .env nếu process.env.DATABASE_URL chưa có (KHÔNG in giá trị) để đảm bảo so sánh trùng hoạt động.
+ * 5. Gán process.env.DATABASE_URL = TEST_DATABASE_URL.
+ * 6. Cung cấp assertTestDbStillActive() để kiểm tra DATABASE_URL === TEST_DATABASE_URL trước mỗi thao tác ghi.
  */
 
 export interface NormalizedDbEndpoint {
@@ -37,9 +42,56 @@ export function parseAndNormalizeDbUrl(urlStr?: string): NormalizedDbEndpoint | 
   }
 }
 
-export function enforceTestDatabase(): void {
+/**
+ * Đọc DATABASE_URL từ file .env nếu process.env chưa có.
+ * TUYỆT ĐỐI KHÔNG IN GIÁ TRỊ RA LOG để tuân thủ quy tắc bảo mật.
+ */
+export function readProdDbUrlFromEnvFile(customEnvPath?: string): string | undefined {
+  const candidatePaths = [
+    customEnvPath,
+    process.env.TEST_PROD_ENV_FILE_PATH,
+    process.env.ENV_FILE_PATH,
+    path.resolve(process.cwd(), '.env'),
+    path.resolve(__dirname, '../../.env'),
+    path.resolve(__dirname, '../../../../.env'),
+  ].filter(Boolean) as string[];
+
+  for (const envPath of candidatePaths) {
+    try {
+      if (fs.existsSync(envPath)) {
+        const content = fs.readFileSync(envPath, 'utf8');
+        const match = content.match(/^DATABASE_URL\s*=\s*["']?(.*?)["']?\s*$/m);
+        if (match && match[1]) {
+          return match[1].trim();
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi đọc file, không throw
+    }
+  }
+  return undefined;
+}
+
+export function assertTestDbStillActive(): void {
+  const currentDbUrl = process.env.DATABASE_URL?.trim();
   const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
-  const prodDbUrl = process.env.DATABASE_URL?.trim();
+  if (!testDbUrl || currentDbUrl !== testDbUrl) {
+    console.error('\n🛑 [SAFETY GUARD] VI PHẠM AN TOÀN DATABASE:');
+    console.error('DATABASE_URL hiện tại không khớp với TEST_DATABASE_URL.');
+    console.error('Có thể DATABASE_URL đã bị ghi đè sau khi guard khởi chạy.');
+    console.error('Tiến trình bị hủy bỏ ngay lập tức để bảo vệ dữ liệu.\n');
+    process.exit(1);
+  }
+}
+
+export function enforceTestDatabase(customEnvPath?: string): void {
+  const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
+  let prodDbUrl = process.env.DATABASE_URL?.trim();
+
+  // Đọc từ file .env nếu chưa có trong process.env
+  if (!prodDbUrl) {
+    prodDbUrl = readProdDbUrlFromEnvFile(customEnvPath);
+  }
 
   // 1. Kiểm tra tồn tại
   if (!testDbUrl) {
@@ -81,15 +133,9 @@ export function enforceTestDatabase(): void {
     }
   }
 
-  // 4. Override và khóa process.env.DATABASE_URL để các singleton (src/db) đọc đúng test DB và không bị dotenv ghi đè
+  // 4. Override process.env.DATABASE_URL để các singleton (src/db) đọc đúng test DB
   process.env.DATABASE_URL = testDbUrl;
-  try {
-    Object.defineProperty(process.env, 'DATABASE_URL', {
-      value: testDbUrl,
-      writable: false,
-      configurable: true,
-    });
-  } catch {}
+  assertTestDbStillActive();
 }
 
 // Tự động thực thi ngay khi file được import (side-effect import)
