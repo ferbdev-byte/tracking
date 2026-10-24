@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { authFetch, getUserInfo } from '@/lib/auth';
+import { getUserInfo } from '@/lib/auth';
+import { devFetch as authFetch } from '@/components/providers/DeveloperAccessProvider';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import {
   Activity,

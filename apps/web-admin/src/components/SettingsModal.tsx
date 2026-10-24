@@ -1,4 +1,5 @@
 'use client';
+import { useDeveloperAccess, devFetch } from './providers/DeveloperAccessProvider';
 
 import { X, Globe, Map, Shield, Server, Bell, Save, Trash2, LogOut, Activity, Database, CheckCircle, AlertCircle, Clock, RefreshCw } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -61,6 +62,7 @@ interface SystemHealthData {
 }
 
 export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const isDeveloper = useDeveloperAccess();
   const [activeTab, setActiveTab] = useState('general');
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<Record<string, any>>({
@@ -81,7 +83,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     try {
       setHealthLoading(true);
       setHealthError(null);
-      const res = await authFetch(`${API_URL}/api/v1/admin/system/health`);
+      const res = await devFetch(`${API_URL}/api/v1/admin/system/health`);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -133,14 +135,14 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
 
   // Initial fetch when opening system tab
   useEffect(() => {
-    if (activeTab === 'system' && open) {
+    if (activeTab === 'system' && open && isDeveloper) {
       fetchHealthMetrics();
     }
-  }, [activeTab, open, fetchHealthMetrics]);
+  }, [activeTab, open, isDeveloper, fetchHealthMetrics]);
 
   // Periodic poll with Page Visibility (chỉ poll khi modal mở và đang xem tab system)
   useVisibilityInterval(fetchHealthMetrics, 10000, {
-    enabled: open && activeTab === 'system',
+    enabled: open && activeTab === 'system' && isDeveloper,
   });
 
   if (!open || !mounted) return null;
@@ -235,7 +237,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                 { id: 'notifications', label: 'Thông báo', icon: <Bell size={16} /> },
                 { id: 'security', label: 'Bảo mật & Phiên', icon: <Shield size={16} /> },
                 { id: 'system', label: 'Máy chủ', icon: <Server size={16} /> },
-              ].map((tab) => (
+              ].filter(tab => tab.id !== 'system' || isDeveloper).map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
@@ -442,7 +444,7 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
             )}
 
             {/* TAB: SYSTEM / SERVER */}
-            {activeTab === 'system' && (
+            {isDeveloper && activeTab === 'system' && (
               <div className="space-y-6 animate-fp-fade-up">
                 <div className="flex items-center justify-between">
                   <div>

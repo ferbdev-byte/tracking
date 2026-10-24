@@ -1,3 +1,4 @@
+import { DeveloperAccessProvider } from '../components/providers/DeveloperAccessProvider';
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -45,9 +46,9 @@ export default function RootLayout({
         <ToastProvider>
           <UndoSnackbarProvider>
             <SocketProvider>
-              <AppShell>
+              <DeveloperAccessProvider><AppShell>
                 {children}
-              </AppShell>
+              </AppShell></DeveloperAccessProvider>
             </SocketProvider>
           </UndoSnackbarProvider>
         </ToastProvider>

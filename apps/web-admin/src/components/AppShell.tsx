@@ -1,4 +1,5 @@
 'use client';
+import DeveloperRouteBoundary from './DeveloperRouteBoundary';
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
@@ -50,7 +51,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Public routes (login page): render without any shell
   if (isPublic) {
-    return <>{children}</>;
+    return <><DeveloperRouteBoundary>{children}</DeveloperRouteBoundary></>;
   }
 
   // Private routes: show loading until auth is confirmed
@@ -103,7 +104,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           key={pathname}
           className="flex-1 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 animate-fp-warp flex flex-col min-h-0"
         >
-          {children}
+          <DeveloperRouteBoundary>{children}</DeveloperRouteBoundary>
         </div>
       </main>
       <LucianBottomTabBar />
