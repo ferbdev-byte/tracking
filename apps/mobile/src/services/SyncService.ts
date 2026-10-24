@@ -411,7 +411,7 @@ export const syncLocations = async (userId: string) => {
             .map((loc: any) => loc.eventId)
             .filter((id: string) => !accepted.includes(id));
           if (retryableEventIds.length > 0) {
-            await incrementLocationRetries(retryableEventIds);
+            await applyLocationRetryableBackoff(retryableEventIds);
           }
           try {
             await recordDiagnosticSync({
