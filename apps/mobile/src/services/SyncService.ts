@@ -5,6 +5,7 @@ import {
   markAttendancesAsSynced,
   markAttendancesAsFailed,
   incrementAttendanceRetries,
+  hasPendingStartAttendance,
 } from './AttendanceQueue';
 import { syncTaskUpdates } from './TaskQueue';
 import axios from 'axios';
@@ -185,12 +186,12 @@ export const handleUnauthorized = async (error?: any) => {
   await logout();
 };
 
-export const syncAttendances = async (userId: string) => {
+export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
   try {
     const events: any[] = await getUnsyncedAttendances(userId);
     if (events.length === 0) return;
 
-    const authConfig = await getAuthHeaders();
+    const authConfig = await getAuthHeaders(timeoutMs);
     if (!authConfig) return; // Not logged in, skip silently
 
     // Process in chronological order (already ordered by deviceTime ASC)
@@ -212,7 +213,10 @@ export const syncAttendances = async (userId: string) => {
             accuracy: evt.accuracy,
             deviceTime: evt.deviceTime,
           },
-          authConfig
+          {
+            ...authConfig,
+            timeout: timeoutMs,
+          }
         );
 
         // 200 = already processed (dedup), 201 = newly created
@@ -234,7 +238,7 @@ export const syncAttendances = async (userId: string) => {
           await incrementAttendanceRetries([evt.eventId]);
           return; // Stop current batch to respect rate-limit
         }
-        if (status && [400, 403, 422].includes(status)) {
+        if (status && [400, 403, 404, 409, 422].includes(status)) {
           console.error(`[ATTENDANCE SYNC ${status}] Quarantining event ${evt.eventId}`);
           await markAttendancesAsFailed([evt.eventId], 'HTTP_' + status);
           continue;
@@ -273,6 +277,12 @@ export const syncLocations = async (userId: string) => {
           error: null,
         });
       } catch {}
+      return;
+    }
+
+    // Do not send locations if attendance START is still pending sync
+    if (await hasPendingStartAttendance(userId)) {
+      logSyncDiag('[SYNC_SKIP] Skip location sync: pending attendance START not synced yet');
       return;
     }
 
@@ -478,6 +488,18 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
   if (!locations || locations.length === 0) {
     logSyncDiag('[SYNC_SKIP] no pending locations (synced=0 is empty)');
     return;
+  }
+
+  // Try to flush pending START attendance first before sending background locations
+  if (await hasPendingStartAttendance(userId)) {
+    logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
+    try {
+      await syncAttendances(userId, 10000);
+    } catch {}
+    if (await hasPendingStartAttendance(userId)) {
+      logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
+      return;
+    }
   }
 
   const authConfig = await getAuthHeaders(10000);

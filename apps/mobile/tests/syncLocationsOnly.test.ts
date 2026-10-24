@@ -4,6 +4,8 @@ const originalRequire = Module.prototype.require;
 let mockLocations: any[] = [];
 let networkCalls: any[] = [];
 let syncedEventIds: string[] = [];
+let shouldFailStart = false;
+let startFailStatus = 500;
 
 Module.prototype.require = function(id: string) {
   if (id === '@react-native-async-storage/async-storage') {
@@ -69,11 +71,20 @@ Module.prototype.require = function(id: string) {
       NativeModules: { RNCNetInfo: {} },
     };
   }
+
   if (id === 'axios') {
     return {
       interceptors: { request: { use: () => 0 }, response: { use: () => 0 } },
       post: async (url: string, data: any, config: any) => {
         networkCalls.push({ url, data, config });
+        if (url.includes('/api/v1/attendance/start')) {
+          if (shouldFailStart) {
+            const err: any = new Error('Start failed');
+            err.response = { status: startFailStatus, data: { message: 'Start failed', error: 'Forbidden' } };
+            throw err;
+          }
+          return { status: 201, data: { success: true } };
+        }
         return { status: 200, data: { accepted: data.locations?.length, acceptedEventIds: data.locations?.map((l: any) => l.eventId) } };
       },
       put: async () => ({ status: 200, data: {} }),
@@ -97,8 +108,34 @@ LocationQueue.markAsSynced = async (eventIds: string[]) => {
   }
 };
 
+// Mock AttendanceQueue
+let mockAttendances: any[] = [];
+const AttendanceQueue = require('../src/services/AttendanceQueue');
+AttendanceQueue.getUnsyncedAttendances = async (userId: string) => {
+  return mockAttendances.filter(a => a.userId === userId && a.synced === 0);
+};
+AttendanceQueue.hasPendingStartAttendance = async (userId: string) => {
+  return mockAttendances.some(a => a.userId === userId && a.synced === 0 && a.type === 'START');
+};
+AttendanceQueue.markAttendancesAsSynced = async (eventIds: string[]) => {
+  for (const att of mockAttendances) {
+    if (eventIds.includes(att.eventId)) {
+      att.synced = 1;
+    }
+  }
+};
+AttendanceQueue.markAttendancesAsFailed = async (eventIds: string[], reason: string) => {
+  for (const att of mockAttendances) {
+    if (eventIds.includes(att.eventId)) {
+      att.synced = -1;
+      att.quarantineReason = reason;
+    }
+  }
+};
+
 const {
   syncLocationsOnly,
+  syncLocations,
   getIsSyncing,
   __setLastBackgroundSyncTimeForTest,
   __setSyncingForTest,
@@ -185,6 +222,141 @@ async function runTests() {
     throw new Error('Case 4 failed: evt-2 was not marked as synced');
   }
   console.log('✅ Case 4: Allows sync after 10s throttle expires');
+
+  // Case 5: When attendance START is pending (synced=0) and network push fails -> skip locations
+  mockLocations = [
+    {
+      eventId: 'loc-with-pending-start',
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  mockAttendances = [
+    {
+      eventId: 'att-start-1',
+      userId: 'user1',
+      type: 'START',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  networkCalls = [];
+  shouldFailStart = true;
+  startFailStatus = 500;
+  __setLastBackgroundSyncTimeForTest(0);
+
+  await syncLocationsOnly('user1');
+  const locBatchCallsCase5 = networkCalls.filter(c => c.url.includes('/api/v1/location/batch'));
+  if (locBatchCallsCase5.length > 0) {
+    throw new Error('Case 5 failed: Should not send locations when START attendance failed to sync');
+  }
+  if (mockLocations[0].synced !== 0) {
+    throw new Error('Case 5 failed: Location should remain synced=0');
+  }
+  console.log('✅ Case 5: Background sync skips sending locations when pending START fails to sync');
+
+  // Case 6: When attendance START push succeeds -> flushes START then sends locations
+  networkCalls = [];
+  shouldFailStart = false;
+  __setLastBackgroundSyncTimeForTest(0);
+
+  await syncLocationsOnly('user1');
+  const startCallsCase6 = networkCalls.filter(c => c.url.includes('/api/v1/attendance/start'));
+  const locBatchCallsCase6 = networkCalls.filter(c => c.url.includes('/api/v1/location/batch'));
+  if (startCallsCase6.length === 0) {
+    throw new Error('Case 6 failed: Expected START attendance to be pushed before locations');
+  }
+  if (locBatchCallsCase6.length === 0) {
+    throw new Error('Case 6 failed: Expected locations to be pushed after START succeeds');
+  }
+  if (mockLocations[0].synced !== 1) {
+    throw new Error('Case 6 failed: Location should be marked synced=1 after push');
+  }
+  console.log('✅ Case 6: Successfully flushes pending START before sending locations');
+
+  // Case 7: When START is permanently failed / quarantined (synced=-1) -> does NOT block location sync
+  mockLocations = [
+    {
+      eventId: 'loc-with-quarantined-start',
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  mockAttendances = [
+    {
+      eventId: 'att-start-quarantined',
+      userId: 'user1',
+      type: 'START',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      deviceTime: new Date().toISOString(),
+      synced: -1, // Quarantined
+      quarantineReason: 'HTTP_403',
+    },
+  ];
+  networkCalls = [];
+  __setLastBackgroundSyncTimeForTest(0);
+
+  await syncLocationsOnly('user1');
+  const locBatchCallsCase7 = networkCalls.filter(c => c.url.includes('/api/v1/location/batch'));
+  if (locBatchCallsCase7.length === 0) {
+    throw new Error('Case 7 failed: Quarantined START should NOT block location sync');
+  }
+  if (mockLocations[0].synced !== 1) {
+    throw new Error('Case 7 failed: Location should be marked synced=1');
+  }
+  console.log('✅ Case 7: Quarantined START (synced=-1) does NOT block location sync');
+
+  // Case 8: Foreground syncLocations skips sending when START is pending
+  mockLocations = [
+    {
+      eventId: 'loc-foreground-pending-start',
+      userId: 'user1',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      speed: 0,
+      heading: 0,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  mockAttendances = [
+    {
+      eventId: 'att-start-fg',
+      userId: 'user1',
+      type: 'START',
+      latitude: 10.78,
+      longitude: 106.70,
+      accuracy: 5,
+      deviceTime: new Date().toISOString(),
+      synced: 0,
+    },
+  ];
+  networkCalls = [];
+
+  await syncLocations('user1');
+  const locBatchCallsCase8 = networkCalls.filter(c => c.url.includes('/api/v1/location/batch'));
+  if (locBatchCallsCase8.length > 0) {
+    throw new Error('Case 8 failed: Foreground syncLocations should skip when START is pending');
+  }
+  console.log('✅ Case 8: Foreground syncLocations skips when attendance START is pending');
 
   console.log('=== ALL syncLocationsOnly TESTS PASSED ===');
 }
