@@ -39,6 +39,7 @@ import {
   Zap,
 } from "lucide-react-native";
 import * as Location from "expo-location";
+import * as TaskManager from "expo-task-manager";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import uuid from "react-native-uuid";
@@ -74,6 +75,7 @@ import {
 import {
   startBackgroundTracking,
   stopBackgroundTracking,
+  LOCATION_TRACKING_TASK,
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
 import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
@@ -468,6 +470,17 @@ export default function TrackingScreen({ navigation }: any) {
       return;
     }
 
+    const isBackgroundTrackingActive = async (): Promise<boolean> => {
+      try {
+        const isStarted = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => false);
+        if (!isStarted) return false;
+        const isRegistered = await TaskManager.isTaskRegisteredAsync(LOCATION_TRACKING_TASK).catch(() => false);
+        return isStarted && isRegistered;
+      } catch {
+        return false;
+      }
+    };
+
     try {
       // Reset Kalman filter at the start of each watch session
       fgKalman.reset();
@@ -505,16 +518,19 @@ export default function TrackingScreen({ navigation }: any) {
         });
         const currentUser = userRef.current;
         if (currentUser) {
-          await insertLocation(
-            uuid.v4() as string,
-            currentUser.id,
-            smoothed.latitude,
-            smoothed.longitude,
-            acc,
-            initialLoc.coords.speed ?? 0,
-            initialLoc.coords.heading ?? 0,
-            new Date().toISOString(),
-          );
+          const isBgRunning = await isBackgroundTrackingActive();
+          if (!isBgRunning) {
+            await insertLocation(
+              uuid.v4() as string,
+              currentUser.id,
+              smoothed.latitude,
+              smoothed.longitude,
+              acc,
+              initialLoc.coords.speed ?? 0,
+              initialLoc.coords.heading ?? 0,
+              new Date().toISOString(),
+            );
+          }
         }
         // Emit initial position immediately
         emitLocationUpdate(
@@ -550,26 +566,29 @@ export default function TrackingScreen({ navigation }: any) {
           }
           const smoothed = { latitude, longitude }; // Bypass Kalman
 
-          // Update UI marker
+          // Update UI marker (always keep UI fresh)
           setCurrentLocation({
             latitude: smoothed.latitude,
             longitude: smoothed.longitude,
             accuracy: acc,
           });
 
-          // Persist to SQLite queue (ensures offline data is never lost)
+          // Persist to SQLite queue only if background tracking is not running to avoid duplicates
           const currentUser = userRef.current;
           if (currentUser) {
-            await insertLocation(
-              uuid.v4() as string,
-              currentUser.id,
-              smoothed.latitude,
-              smoothed.longitude,
-              acc,
-              speed ?? 0,
-              heading ?? 0,
-              new Date().toISOString(),
-            );
+            const isBgRunning = await isBackgroundTrackingActive();
+            if (!isBgRunning) {
+              await insertLocation(
+                uuid.v4() as string,
+                currentUser.id,
+                smoothed.latitude,
+                smoothed.longitude,
+                acc,
+                speed ?? 0,
+                heading ?? 0,
+                new Date().toISOString(),
+              );
+            }
           }
 
           // Smart socket emit: only send if moved at least 2m from last emission

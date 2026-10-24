@@ -142,9 +142,25 @@ export const syncTaskUpdates = async (currentUserId?: string | null): Promise<vo
         });
       }
       await db!.runAsync('DELETE FROM task_updates WHERE id = ?', update.id);
-    } catch (e) {
-      console.error(`Failed to sync task update ${update.id}`, e);
-      break; // Stop syncing on first error
+    } catch (e: any) {
+      const status = e?.response?.status;
+      // 1. Lỗi mạng, 5xx, hoặc 401 (hết hạn token): giữ item và dừng hàng đợi
+      if (!status || status >= 500 || status === 401) {
+        console.warn(`[TaskQueue] Network/Server/Auth error (${status || 'NETWORK'}), keeping item ${update.id} and stopping sync:`, e?.message);
+        break;
+      }
+
+      // 2. Lỗi 400, 403, 404, 409: Lỗi client vĩnh viễn (bad request, task không tồn tại, forbidden, conflict trạng thái)
+      // Xóa item này để tránh Head-of-Line Blocking và tiếp tục xử lý các item phía sau trong hàng đợi
+      if ([400, 403, 404, 409].includes(status)) {
+        console.error(`[TaskQueue] Permanent client error HTTP ${status} for update ${update.id}, deleting to unblock queue:`, e?.response?.data || e?.message);
+        await db!.runAsync('DELETE FROM task_updates WHERE id = ?', update.id);
+        continue;
+      }
+
+      // Đối với các lỗi HTTP client khác chưa phân loại: giữ item và dừng
+      console.warn(`[TaskQueue] Unexpected HTTP ${status} for update ${update.id}, stopping sync:`, e?.message);
+      break;
     }
   }
 };
