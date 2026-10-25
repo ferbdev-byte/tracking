@@ -50,9 +50,9 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
 
     const validationResult = attendanceSchema.safeParse(req.body);
     if (!validationResult.success) {
-      return res.status(400).json({ 
-        error: 'Invalid input data', 
-        details: validationResult.error.errors 
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
       });
     }
 
@@ -110,7 +110,7 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     });
 
     socketService.emitToAuthorizedScope(
-      'new_activity', 
+      'new_activity',
       {
         id: attendance.id + '_start',
         userId: attendance.userId,
@@ -159,9 +159,9 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
 
     const validationResult = attendanceSchema.safeParse(req.body);
     if (!validationResult.success) {
-      return res.status(400).json({ 
-        error: 'Invalid input data', 
-        details: validationResult.error.errors 
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
       });
     }
 
@@ -223,7 +223,7 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
 
     if (updatedAttendance) {
       socketService.emitToAuthorizedScope(
-        'new_activity', 
+        'new_activity',
         {
           id: updatedAttendance.id + '_end',
           userId: updatedAttendance.userId,
@@ -533,4 +533,3 @@ export const startOvertime = async (req: AuthorizedRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to start overtime' });
   }
 };
-

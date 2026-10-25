@@ -68,8 +68,8 @@ export function isWithinOvertimeWindow(now: Date = new Date(), shiftStartTime: D
  * - Ca tăng ca (OVERTIME): Hết hạn lúc 22:00:00.
  */
 export function isShiftExpired(
-  startTime: Date, 
-  now: Date = new Date(), 
+  startTime: Date,
+  now: Date = new Date(),
   status?: AttendanceStatus | string | null
 ): boolean {
   if (status === 'OVERTIME') {
@@ -150,7 +150,7 @@ export async function closeExpiredShift(
   }
 
   const isOvertime = attendance.status === 'OVERTIME' || !!attendance.overtimeStart;
-  const cutoffTime = isOvertime 
+  const cutoffTime = isOvertime
     ? getShiftOvertimeCutoff(attendance.startTime)
     : getShiftAutoEndCutoff(attendance.startTime);
 
@@ -227,4 +227,3 @@ export async function closeExpiredShift(
 
   return { closed: false, cutoffTime };
 }
-

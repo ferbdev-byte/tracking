@@ -1,7 +1,7 @@
-import { 
-  getShiftAutoEndCutoff, 
-  getShiftOvertimeCutoff, 
-  isWithinOvertimeWindow, 
+import {
+  getShiftAutoEndCutoff,
+  getShiftOvertimeCutoff,
+  isWithinOvertimeWindow,
   isShiftExpired,
   closeShiftInTransaction,
   closeExpiredShift,

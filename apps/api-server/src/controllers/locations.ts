@@ -109,8 +109,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         // 3b. Kiểm tra xem điểm có thuộc ca nào không
         for (const att of relevantAttendances) {
           const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-          const shiftEnd = att.endTime 
-            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS 
+          const shiftEnd = att.endTime
+            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS
             : Infinity;
 
           // Điểm ngoài break và trong cửa sổ ca (giữ quy tắc start-5ph..end+5ph) thì nhận, kể cả khi ca đã ENDED
@@ -221,13 +221,13 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       const geofences = await prisma.geofence.findMany({
         where: { organizationId: authUser.organizationId, isActive: true }
       });
-      
+
       if (geofences.length > 0) {
         // If they have active geofences, we check if the LATEST point is inside ANY of them
         // In a strict implementation, we'd check every point, but checking the latest is enough for realtime alert
         const latestPoint = validLocations[validLocations.length - 1];
         let isInsideAny = false;
-        
+
         for (const fence of geofences) {
           if (fence.polygon) {
             const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
@@ -237,7 +237,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
             }
           }
         }
-        
+
         if (!isInsideAny) {
           // Trigger violation alert via Socket!
           socketService.emitToAuthorizedScope(
