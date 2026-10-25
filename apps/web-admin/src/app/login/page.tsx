@@ -40,7 +40,7 @@ export default function LoginPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isErrorFlash, setIsErrorFlash] = useState(false);
   const [cardShake, setCardShake] = useState(false);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const mousePosRef = useRef({ x: 0, y: 0 });
 
   const formRef = useRef<HTMLFormElement>(null);
   const { tier } = useGfxQuality();
@@ -71,10 +71,9 @@ export default function LoginPage() {
   // Mouse move parallax tracking
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const { clientX, clientY, currentTarget } = e;
-    const { width, height } = currentTarget.getBoundingClientRect();
-    const x = (clientX / width) * 2 - 1;
-    const y = -(clientY / height) * 2 + 1;
-    setMousePos({ x, y });
+    const { left, top, width, height } = currentTarget.getBoundingClientRect();
+    mousePosRef.current.x = ((clientX - left) / Math.max(1, width)) * 2 - 1;
+    mousePosRef.current.y = -((clientY - top) / Math.max(1, height)) * 2 + 1;
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -145,7 +144,7 @@ export default function LoginPage() {
           isPasswordFocused={isPasswordFocused}
           isSuccess={isSuccess}
           isError={isErrorFlash}
-          mousePos={mousePos}
+          mousePosRef={mousePosRef}
         />
       </div>
 
@@ -205,7 +204,7 @@ export default function LoginPage() {
               isPasswordFocused={isPasswordFocused}
               isSuccess={isSuccess}
               isError={isErrorFlash}
-              mousePos={mousePos}
+              mousePosRef={mousePosRef}
             />
             <h1
               className="text-2xl font-black tracking-tight"

@@ -10,7 +10,7 @@ interface AnimatedLogoProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
   className?: string;
 }
 
@@ -18,7 +18,7 @@ export default function AnimatedLogo({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePos = { x: 0, y: 0 },
+  mousePosRef = { current: { x: 0, y: 0 } },
   className = '',
 }: AnimatedLogoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -225,19 +225,28 @@ export default function AnimatedLogo({
   useEffect(() => {
     if (!canTilt || !rotXToRef.current || !rotYToRef.current) return;
 
-    // Max 12deg tilt
-    const targetRotX = -mousePos.y * 12;
-    const targetRotY = mousePos.x * 12;
+    let previousX = NaN;
+    let previousY = NaN;
+    const updateTilt = () => {
+      if (document.hidden || (mousePosRef.current.x === previousX && mousePosRef.current.y === previousY)) return;
+      previousX = mousePosRef.current.x;
+      previousY = mousePosRef.current.y;
+      // Max 12deg tilt
+      const targetRotX = -mousePosRef.current.y * 12;
+      const targetRotY = mousePosRef.current.x * 12;
 
-    rotXToRef.current(targetRotX);
-    rotYToRef.current(targetRotY);
+      rotXToRef.current?.(targetRotX);
+      rotYToRef.current?.(targetRotY);
 
-    // Subtle opposite translation on icon for parallax depth
-    if (iconXToRef.current && iconYToRef.current) {
-      iconXToRef.current(-mousePos.x * 3.5);
-      iconYToRef.current(-mousePos.y * 3.5);
-    }
-  }, [mousePos, canTilt]);
+      // Subtle opposite translation on icon for parallax depth
+      if (iconXToRef.current && iconYToRef.current) {
+        iconXToRef.current(-mousePosRef.current.x * 3.5);
+        iconYToRef.current(-mousePosRef.current.y * 3.5);
+      }
+    };
+    gsap.ticker.add(updateTilt);
+    return () => gsap.ticker.remove(updateTilt);
+  }, [mousePosRef, canTilt]);
 
   // 3. Interactive state responses (Hover, Password focus, Success, Error)
   useEffect(() => {

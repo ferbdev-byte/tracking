@@ -8,15 +8,15 @@ interface CommandCenterGlobeCanvasProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
   className?: string;
 }
 
-export default function CommandCenterGlobeCanvas({
+export default React.memo(function CommandCenterGlobeCanvas({
   isPasswordFocused,
   isSuccess,
   isError,
-  mousePos,
+  mousePosRef,
   className = '',
 }: CommandCenterGlobeCanvasProps) {
   return (
@@ -30,9 +30,9 @@ export default function CommandCenterGlobeCanvas({
           isPasswordFocused={isPasswordFocused}
           isSuccess={isSuccess}
           isError={isError}
-          mousePos={mousePos}
+          mousePosRef={mousePosRef}
         />
       </SceneCanvas>
     </div>
   );
-}
+});

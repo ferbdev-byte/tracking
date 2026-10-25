@@ -9,7 +9,7 @@ interface CommandCenterGlobeProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
 }
 
 // Generate Fibonacci sphere points
@@ -47,7 +47,7 @@ export default function CommandCenterGlobe({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePos = { x: 0, y: 0 },
+  mousePosRef = { current: { x: 0, y: 0 } },
 }: CommandCenterGlobeProps) {
   const { tier } = useGfxQuality();
   const globeGroupRef = useRef<THREE.Group>(null);
@@ -134,7 +134,7 @@ export default function CommandCenterGlobe({
     return {
       employeePoints: pos,
       employeeColors: colors,
-      arcPointsList: arcs,
+      arcPointsList: arcs.map(points => new Float32Array(points.flatMap(point => [point.x, point.y, point.z]))),
       hqPos: hq,
     };
   }, [radius, isLowTier]);
@@ -173,15 +173,15 @@ export default function CommandCenterGlobe({
       globeGroupRef.current.rotation.y += delta * baseSpeed;
 
       // Parallax smooth interpolation
-      const targetRotX = mousePos.y * 0.25;
+      const targetRotX = mousePosRef.current.y * 0.25;
       globeGroupRef.current.rotation.x = THREE.MathUtils.lerp(
         globeGroupRef.current.rotation.x,
         targetRotX,
         0.05
       );
 
-      const targetPosX = globeBaseX + mousePos.x * 0.15;
-      const targetPosY = mousePos.y * 0.12;
+      const targetPosX = globeBaseX + mousePosRef.current.x * 0.15;
+      const targetPosY = mousePosRef.current.y * 0.12;
 
       // Error shake
       if (errorShake.current > 0) {
@@ -305,11 +305,13 @@ export default function CommandCenterGlobe({
         {/* Arcs connecting nodes */}
         <group ref={arcsGroupRef}>
           {arcPointsList.map((pts, idx) => {
-            const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
             const isRedError = isError && idx % 2 === 0;
             const ThreeLine = 'line' as any;
             return (
-              <ThreeLine key={idx} geometry={lineGeo}>
+              <ThreeLine key={idx}>
+                <bufferGeometry>
+                  <bufferAttribute attach="attributes-position" args={[pts, 3]} />
+                </bufferGeometry>
                 <lineBasicMaterial
                   color={isRedError ? '#ef4444' : '#fa5d19'}
                   transparent
