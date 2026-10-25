@@ -20,6 +20,7 @@ import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
 
 // Screens
+import TermsGate from '../components/TermsGate';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import TrackingScreen from '../screens/TrackingScreen';
@@ -220,6 +221,10 @@ function TabNavigator() {
   );
 }
 
+function ConsentedTabs() {
+  return <TermsGate><TabNavigator /></TermsGate>;
+}
+
 export default function AppNavigator({
   initialRouteName = 'Login',
 }: {
@@ -246,7 +251,7 @@ export default function AppNavigator({
         }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="MainTabs" component={TabNavigator} />
+        <Stack.Screen name="MainTabs" component={ConsentedTabs} />
         <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
         <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
