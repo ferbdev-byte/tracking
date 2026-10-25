@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { getTerms, acceptTerms } from '../controllers/terms';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassword } from '../controllers/auth';
@@ -68,6 +69,8 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 router.use(authenticate);
 router.use(loadAuthContext);
 
+router.get('/auth/terms', getTerms);
+router.post('/auth/terms/accept', acceptTerms);
 router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
