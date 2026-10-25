@@ -22,6 +22,8 @@ export default function Header() {
   const profileRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+  const pageTitles: Record<string, string> = { '/': 'Tổng quan vận hành', '/gallery': 'Thư viện thực địa', '/reconciliation': 'Đối soát ca làm', '/reports': 'Báo cáo', '/accounts': 'Tài khoản', '/organization': 'Tổ chức', '/leaves': 'Đơn xin phép', '/help': 'Trung tâm hướng dẫn', '/dev': 'Không gian kỹ thuật', '/system-health': 'Sức khỏe hệ thống', '/sessions': 'Phiên đăng nhập', '/audit-log': 'Nhật ký hoạt động', '/payroll': 'Bảng công' };
+  const pageTitle = pageTitles[pathname] || 'Không gian làm việc';
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -41,7 +43,7 @@ export default function Header() {
   }, { scope: profileRef, dependencies: [isProfileOpen] });
 
   return (
-    <header className="sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 sm:px-6 h-16 shrink-0 flex items-center justify-between">
+    <header className="fp-workspace-header sticky top-0 z-[4000] border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/80 px-4 sm:px-6 h-16 shrink-0 flex items-center justify-between">
       {/* Left / Breadcrumb area */}
       <div className="flex items-center gap-2 shrink min-w-0">
         {pathname !== '/' && (
@@ -53,10 +55,9 @@ export default function Header() {
             <Home size={18} strokeWidth={2.5} />
           </button>
         )}
-        <div className="px-2 py-1 rounded-md bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] text-[11px] sm:text-[13px] font-mono font-medium flex items-center whitespace-nowrap overflow-hidden text-ellipsis">
-          <span className="hidden sm:inline">BẢNG ĐIỀU KHIỂN</span>
-          <span className="hidden sm:inline mx-2">/</span>
-          <span>TRỰC TUYẾN</span>
+        <div className="fp-header-location">
+          <span className="fp-eyebrow">FIELDPULSE <span className="fp-header-divider">/</span> WORKSPACE</span>
+          <span className="fp-header-title">{pageTitle}</span>
         </div>
       </div>
 

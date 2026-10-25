@@ -129,9 +129,10 @@ export default function LoginPage() {
   return (
     <div
       onMouseMove={handleMouseMove}
-      className="flex-1 w-full min-h-screen flex items-center justify-center relative overflow-hidden select-none"
+      className="fp-login flex-1 w-full min-h-screen flex items-center justify-center relative overflow-hidden select-none"
       style={{ background: 'var(--fp-bg-base)' }}
     >
+      <div className="fp-login-masthead"><span>FIELDPULSE <b>®</b></span><span>CONNECTIONS THAT MOVE WORK.</span></div>
       {/* 3D WebGL Background / Side Display: Fullscreen, no horizontal canvas clipping */}
       <div
         className="absolute inset-0 w-full h-full pointer-events-none z-0"
@@ -187,7 +188,7 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-[1550px] mx-auto px-6 sm:px-10 lg:pl-16 xl:pl-20 lg:pr-12 flex items-center justify-between">
         {/* Left Side: Login Card */}
         <div
-          className={`relative w-full max-w-md mx-auto lg:mx-0 backdrop-blur-2xl transition-transform duration-300 ${
+          className={`fp-login-card relative w-full max-w-md mx-auto lg:mx-0 backdrop-blur-2xl transition-transform duration-300 ${
             cardShake ? 'animate-fp-shake' : ''
           }`}
           style={{
@@ -239,6 +240,7 @@ export default function LoginPage() {
             </p>
           </div>
 
+          <div className="fp-login-welcome"><span className="fp-eyebrow">KHÔNG GIAN ĐIỀU HÀNH</span><h2>Sẵn sàng<br />kết nối đội ngũ<span>?</span></h2><p>Đăng nhập để bắt đầu ngày làm việc của bạn.</p></div>
           <form ref={formRef} onSubmit={handleLogin} className="space-y-4" noValidate>
             {/* Username */}
             <div className="login-form-stagger">
@@ -380,7 +382,7 @@ export default function LoginPage() {
         </div>
 
         {/* Right Side: Mission status readout (Desktop only) */}
-        <div className="hidden lg:flex flex-col items-end gap-3 text-right max-w-xs pointer-events-none">
+        <div className="fp-login-readout hidden lg:flex flex-col items-end gap-3 text-right max-w-xs pointer-events-none">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/60 border border-zinc-800 backdrop-blur-md">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             <ScrambleText

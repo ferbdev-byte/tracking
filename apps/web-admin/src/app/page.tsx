@@ -587,6 +587,10 @@ export default function DashboardPage() {
 
   return (
     <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
+      <div className="fp-mission-heading">
+        <div><span className="fp-eyebrow">OPERATIONS / 01</span><h1>Nhịp làm việc.<br className="sm:hidden" /> Trong tầm mắt.</h1><p>Theo dõi đội ngũ, ca làm và hoạt động thực địa.</p></div>
+        <div className="fp-mission-summary"><span className="fp-signal-dot" /><span><strong>{countLive}</strong> GPS trực tuyến</span><span className="fp-summary-divider" /><span><strong>{countCheckedIn}</strong> đang vào ca</span></div>
+      </div>
       {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 104px khi mở) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}

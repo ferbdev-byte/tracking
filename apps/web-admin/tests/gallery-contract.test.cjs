@@ -17,6 +17,12 @@ async function scenario(wrapped) {
   render(); await flush(); let tree = render();
   const select = nodes(tree).find(node => node.type === 'button' && text(node).includes('Synthetic IT'));
   assert.ok(select, 'gallery must show employees from the actual array API response');
+  const search = nodes(tree).find(node => node.type === 'input' && node.props.type === 'search');
+  assert.ok(search, 'album search must be accessible');
+  search.props.onChange({target: {value: 'no matching employee'}});
+  assert.ok(!nodes(render()).some(node => node.type === 'button' && text(node).includes('Synthetic IT')));
+  search.props.onChange({target: {value: 'synthetic'}});
+  render();
   select.props.onClick(); render(); await flush(); tree = render();
   assert.ok(text(tree).includes('1 ảnh'), 'a stored check-in photo must be listed; entries without photos are excluded');
   const card = nodes(tree).find(node => node.type === 'div' && node.props.onClick && node.props.className?.includes('group cursor-pointer'));

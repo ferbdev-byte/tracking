@@ -27,6 +27,7 @@ interface Checkin {
 }
 
 export default function GalleryPage() {
+  const [search, setSearch] = useState('');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);
@@ -116,20 +117,22 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
-      <div className="flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
+    <div className="fp-gallery flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-[var(--fp-bg-base)]">
+      <section className="fp-gallery-heading"><div><span className="fp-eyebrow">FIELD ARCHIVE / 02</span><h1>Khoảnh khắc thực địa<span>.</span></h1><p>Ảnh check-in hôm nay, được sắp xếp theo từng thành viên.</p></div><div className="fp-archive-mark" aria-hidden="true"><Camera size={30} /><span>F / P</span></div></section>
+      <div className="fp-gallery-body flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
         {/* Sidebar - User List */}
-        <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
+        <div className={`fp-album-list w-full md:w-[280px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
           <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
             <h2 className="text-lg font-bold flex items-center gap-2">
               <ImageIcon className="text-[var(--fp-accent)]" size={20} />
               Thư viện ảnh hôm nay
             </h2>
-            <p className="text-sm text-[var(--fp-text-muted)] mt-1">Chọn nhân viên để xem ảnh</p>
+            <p className="text-sm text-[var(--fp-text-muted)] mt-1">{employees.length} thành viên trong danh sách</p>
+            <input aria-label="Tìm thành viên trong thư viện" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm tên thành viên…" className="fp-gallery-search" />
           </div>
 
           <div className="flex-1 overflow-y-auto p-2">
-            {employees.map(emp => {
+            {employees.filter(emp => emp.name.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi'))).map(emp => {
               const isSelected = selectedUser?.id === emp.id;
               return (
                 <button
@@ -164,12 +167,12 @@ export default function GalleryPage() {
         {/* Main Content - Gallery */}
         <div className={`flex-1 flex-col h-full overflow-hidden bg-[var(--fp-bg-base)] ${selectedUser ? 'flex' : 'hidden md:flex'}`}>
           {!selectedUser ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-6">
+            <div className="fp-archive-empty flex-1 flex flex-col items-center justify-center p-6">
+              <div className="fp-archive-orbit" aria-hidden="true"><div /><Camera size={44} strokeWidth={1.2} /><span>FIELD ARCHIVE</span></div>
               <EmptyState
-                illustration="/illustrations/DeskChairFront-Textile-V-M-Slate500.svg"
-                illustrationHeight={150}
+                enable3D={false}
                 icon={<Camera size={26} />}
-                title="Chọn một nhân viên ở danh sách bên trái"
+                title="Mỗi ca làm, một dấu ấn."
                 description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in thực địa."
               />
             </div>
@@ -218,7 +221,11 @@ export default function GalleryPage() {
                     <div 
                       key={photo.id}
                       onClick={() => openImage(photo)}
-                      className="group cursor-pointer rounded-xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] overflow-hidden transition-all hover:ring-2 hover:ring-[var(--fp-accent)] hover:shadow-[var(--fp-shadow-md)]"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Mở ảnh check-in lúc ${new Date(photo.deviceTime).toLocaleTimeString('vi-VN')}`}
+                      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void openImage(photo); } }}
+                      className="fp-proof-card group cursor-pointer rounded-xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] overflow-hidden transition-all hover:ring-2 hover:ring-[var(--fp-accent)] hover:shadow-[var(--fp-shadow-md)]"
                     >
                       {/* Fake preview thumbnail (using icon for now until signed URL is loaded) */}
                       <div className="aspect-[3/4] bg-[var(--fp-bg-base)] flex items-center justify-center relative overflow-hidden">

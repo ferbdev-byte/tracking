@@ -79,7 +79,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div
       ref={shellRef}
       onMouseMove={handleMouseMove}
-      className="flex flex-col md:flex-row w-full h-full overflow-hidden relative"
+      className="fp-workspace flex flex-col md:flex-row w-full h-full overflow-hidden relative"
       style={{ background: 'var(--fp-bg-base)' }}
     >
       {/* Ambient Mouse Follower Light (Disabled on Low/Off tier) */}

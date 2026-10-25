@@ -191,12 +191,13 @@ export function LucianSideRail() {
           <div className="u040-logo-box">
             <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="u040-logo-img" />
           </div>
-          <span className="u040-brand-title">{BRANDING.name}</span>
+          <span className="u040-brand-title">{BRANDING.name}<small className="fp-brand-caption">FIELD OPERATIONS</small></span>
         </Link>
       </div>
 
       {/* Navigation List */}
       <nav className="u040-nav-list" ref={navListRef} role="navigation">
+        <span className="fp-nav-caption" aria-hidden="true">KHÔNG GIAN LÀM VIỆC</span>
         {visibleNavItems.map((item) => {
           const IconComponent = item.icon;
           const isActive = pathname === item.href;
@@ -214,7 +215,7 @@ export function LucianSideRail() {
               {isActive && (
                 <motion.div
                   layoutId="sidebar-active-pill"
-                  className="absolute inset-0 rounded-xl bg-[var(--fp-accent)] shadow-[0_2px_12px_var(--fp-accent-glow)] z-0"
+                  className="fp-nav-active absolute inset-0 rounded-xl z-0"
                   transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                 />
               )}
