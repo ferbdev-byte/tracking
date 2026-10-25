@@ -254,7 +254,7 @@ export default function PayrollPeriodDetailPage() {
     try {
       const res = await publishSalaryPeriodApi(periodId);
       showToast(
-        `Phát hành phiếu lương thành công! (${res.readySlips} phiếu có file được phát hành, ${res.missingSlips} nhân viên chưa có file)`,
+        `Phát hành phiếu lương thành công! (${res.readySlips} phiếu sẵn sàng được phát hành, ${res.missingSlips} nhân viên chưa đủ dữ liệu)`,
         'success'
       );
       setIsPublishSalaryModalOpen(false);
@@ -505,12 +505,12 @@ export default function PayrollPeriodDetailPage() {
             <button
               type="button"
               onClick={() => setIsPublishSalaryModalOpen(true)}
-              disabled={isSubmittingAction || (period.slips?.length || 0) === 0 || totals.readySalaryCount === 0}
+              disabled={isSubmittingAction || period.salaryStatus === 'PUBLISHED' || (period.slips?.length || 0) === 0 || totals.readySalaryCount === 0}
               className="px-3.5 py-2 rounded-xl font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 transition-all shadow-lg flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
               title={totals.readySalaryCount === 0 ? 'Cần ít nhất 1 nhân viên có hồ sơ lương hoặc file đính kèm để phát hành' : ''}
             >
               <Sparkles size={15} />
-              Phát hành phiếu lương ({totals.readySalaryCount}/{totals.slipCount})
+              {period.salaryStatus === 'PUBLISHED' ? 'Đã phát hành phiếu lương' : `Phát hành phiếu lương (${totals.readySalaryCount}/${totals.slipCount})`}
             </button>
 
             {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
