@@ -1,3 +1,4 @@
+import { isDeveloper } from '../utils/developerAccess';
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
@@ -299,6 +300,10 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
           where.actorUserId = { notIn: itUserIds };
         }
       }
+    }
+
+    if (!isDeveloper(authUser)) {
+      where.AND = [{ action: { not: { startsWith: 'DEV_' } } }];
     }
 
     // 1 DB READ: Single query using [organizationId, timestamp] index + stable cursor on id

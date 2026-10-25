@@ -1,3 +1,5 @@
+import { auditDevRead } from './dev';
+import { getLastLocationRetentionRun } from '../jobs/cron';
 import { Response } from 'express';
 import os from 'os';
 import { prisma } from '../db';
@@ -167,6 +169,15 @@ export const getSystemOverview = async (req: AuthorizedRequest, res: Response) =
     // 6. In-Memory Request Metrics & Errors
     const metricsReport = getRequestMetrics();
 
+    const latencyRows = await prisma.location.findMany({
+      where: { organizationId: authUser.organizationId, deviceTime: { gte: new Date(Date.now() - 86400000) } },
+      orderBy: { deviceTime: 'desc' }, take: 1000, select: { deviceTime: true, serverTime: true }
+    });
+    const delays = latencyRows.map(row => row.serverTime.getTime() - row.deviceTime.getTime()).filter(ms => ms >= 0).sort((a, b) => a - b);
+    const locationLatency = { sampleCount: delays.length, clockSkewCount: latencyRows.length - delays.length,
+      p50Ms: delays.length ? delays[Math.ceil(delays.length * 0.5) - 1] : null,
+      p95Ms: delays.length ? delays[Math.ceil(delays.length * 0.95) - 1] : null, windowHours: 24, sampleLimit: 1000 };
+
     // 7. Assemble Complete Overview Payload (Strictly whitelist fields, never leak secrets)
     const overviewData = {
       serverTime: new Date().toISOString(),
@@ -176,6 +187,7 @@ export const getSystemOverview = async (req: AuthorizedRequest, res: Response) =
       nodeEnv: process.env.NODE_ENV || 'development',
       commitHash: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || 'development',
       memory,
+      locationLatency,
       database: databaseProbe,
       tableEstimates: estimatedRows,
       socket: socketStats,
@@ -188,10 +200,12 @@ export const getSystemOverview = async (req: AuthorizedRequest, res: Response) =
       recent5xxErrors: metricsReport.recentErrors,
       cron: {
         lastAutoCheckout: getLastAutoCheckoutRun(),
-        scheduledTime: '17:30 (Asia/Ho_Chi_Minh)'
+        lastLocationRetention: getLastLocationRetentionRun(),
+        scheduledTime: 'every minute (Asia/Ho_Chi_Minh)'
       }
     };
 
+    await auditDevRead(req, 'DevOverview');
     res.json(overviewData);
   } catch (error) {
     console.error('[systemOverview] Error generating system overview:', error);

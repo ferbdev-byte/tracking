@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import jwt from 'jsonwebtoken';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { devBodyParser, devToolsEnabled } from './middleware/requireDeveloper';
 // Example of importing from shared types
 import { User, LocationPayload } from '@tracking/shared-types';
 import routes from './routes';
@@ -69,6 +70,7 @@ app.use(helmet({
 app.use(cors(corsOptions));
 
 // 3. JSON parser with payload limits
+app.use('/api/v1/dev', devToolsEnabled, devBodyParser);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
