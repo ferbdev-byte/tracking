@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 16,
+    elevation: 3,
   },
   handle: { 
     width: 40, 
@@ -251,7 +251,7 @@ const styles = StyleSheet.create({
   primaryBtnText: { 
     fontSize: 16, 
     fontWeight: '800', 
-    color: '#fff' 
+    color: '#0E1119'
   },
   secondaryBtn: { 
     height: 48, 

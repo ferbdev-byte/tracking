@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
+  Animated,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -13,11 +14,13 @@ import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
-import { isReduceMotionEnabled } from '../theme/motion';
+import { theme, motionSpec } from '../theme';
+import { isReduceMotionEnabled, useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
 
 // Screens
+import TermsGate from '../components/TermsGate';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
 import TrackingScreen from '../screens/TrackingScreen';
@@ -41,8 +44,27 @@ const Tab = createBottomTabNavigator();
 // Chiều cao thanh điều hướng dưới để các màn hình tính toán paddingBottom
 export const CUSTOM_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
 
+function TabContent({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  const reduceMotion = useReduceMotion();
+  const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
+    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, useNativeDriver: true });
+    animation.start(); return () => animation.stop();
+  }, [focused, progress, reduceMotion]);
+  return <Animated.View style={[styles.tabContent, focused && styles.tabContentActive, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }] }]}>{children}</Animated.View>;
+}
+
 function BottomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const [barWidth, setBarWidth] = useState(0);
+  const selection = useRef(new Animated.Value(state.index)).current;
+  useEffect(() => {
+    if (reduceMotion) { selection.setValue(state.index); return; }
+    const animation = Animated.spring(selection, { toValue: state.index, useNativeDriver: true, speed: 18, bounciness: 4, isInteraction: false });
+    animation.start(); return () => animation.stop();
+  }, [state.index, selection, reduceMotion]);
   const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 10 : 6);
 
   return (
@@ -55,7 +77,8 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
       ]}
       accessibilityRole="tablist"
     >
-      <View style={styles.tabBarInner}>
+      <View style={styles.tabBarInner} onLayout={event => setBarWidth(event.nativeEvent.layout.width)}>
+        {barWidth > 0 && <Animated.View pointerEvents="none" style={[styles.tabHighlight, { width: (barWidth - 12) / state.routes.length, transform: [{ translateX: selection.interpolate({ inputRange: [0, state.routes.length - 1], outputRange: [0, (barWidth - 12) * (state.routes.length - 1) / state.routes.length] }) }] }]} />}
         {state.routes.map((route: any, index: number) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -79,8 +102,8 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
           if (route.name === 'TrackingTab') Icon = MapPin;
           if (route.name === 'ProfileTab') Icon = User;
 
-          const iconColor = isFocused ? '#38BDF8' : '#94A3B8';
-          const textColor = isFocused ? '#38BDF8' : '#94A3B8';
+          const iconColor = isFocused ? theme.colors.primary : theme.colors.textTertiary;
+          const textColor = iconColor;
 
           return (
             <TouchableOpacity
@@ -92,7 +115,7 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
               accessibilityLabel={options.title}
               accessibilityState={{ selected: isFocused }}
             >
-              <View style={[styles.tabContent, isFocused && styles.tabContentActive]}>
+              <TabContent focused={isFocused}>
                 <Icon
                   color={iconColor}
                   size={20}
@@ -110,7 +133,7 @@ function BottomTabBar({ state, descriptors, navigation }: any) {
                 >
                   {options.title}
                 </Text>
-              </View>
+              </TabContent>
             </TouchableOpacity>
           );
         })}
@@ -176,26 +199,30 @@ function TabNavigator() {
         <Tab.Screen
           name="HomeTab"
           component={HomeScreen}
-          options={{ title: 'Tổng quan' }}
+          options={{ title: 'Trang chủ' }}
         />
       )}
       <Tab.Screen
-        name="TasksTab"
-        component={TasksScreen}
-        options={{ title: 'Nhiệm vụ' }}
-      />
-      <Tab.Screen
         name="TrackingTab"
         component={TrackingScreen}
-        options={{ title: 'Hiện trường' }}
+        options={{ title: 'Ca làm' }}
+      />
+      <Tab.Screen
+        name="TasksTab"
+        component={TasksScreen}
+        options={{ title: 'Công việc' }}
       />
       <Tab.Screen
         name="ProfileTab"
         component={ProfileScreen}
-        options={{ title: 'Hồ sơ' }}
+        options={{ title: 'Cá nhân' }}
       />
     </Tab.Navigator>
   );
+}
+
+function ConsentedTabs() {
+  return <TermsGate><TabNavigator /></TermsGate>;
 }
 
 export default function AppNavigator({
@@ -203,11 +230,11 @@ export default function AppNavigator({
 }: {
   initialRouteName?: 'Login' | 'MainTabs';
 }) {
-  const reduceMotion = isReduceMotionEnabled();
+  const reduceMotion = useReduceMotion();
 
   return (
     <View style={styles.appRoot}>
-      {/* ONE single shared lightweight Skia Particle Background for all screens */}
+      {/* Shared decoration never controls location or shift state. */}
       <AppBackground />
 
       <Stack.Navigator
@@ -224,7 +251,7 @@ export default function AppNavigator({
         }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="MainTabs" component={TabNavigator} />
+        <Stack.Screen name="MainTabs" component={ConsentedTabs} />
         <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
         <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
@@ -242,23 +269,28 @@ export default function AppNavigator({
 const styles = StyleSheet.create({
   appRoot: {
     flex: 1,
-    backgroundColor: '#090A0F',
+    backgroundColor: '#0E1119',
   },
   tabBarContainer: {
-    backgroundColor: '#0D111D',
+    marginHorizontal: 16,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 22,
+    backgroundColor: '#1A2030',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255, 255, 255, 0.08)',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.25,
     shadowRadius: 5,
-    elevation: 12,
+    elevation: 3,
   },
   tabBarInner: {
     flexDirection: 'row',
-    height: 52,
+    height: 56,
     alignItems: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 6,
   },
   tabItem: {
     flex: 1,
@@ -270,15 +302,17 @@ const styles = StyleSheet.create({
   tabContent: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    minHeight: 48,
+    paddingVertical: 6,
     paddingHorizontal: 8,
     borderRadius: 14,
   },
   tabContentActive: {
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
+    backgroundColor: 'transparent',
   },
+  tabHighlight: { position: 'absolute', left: 6, top: 4, height: 48, borderRadius: 20, backgroundColor: theme.colors.primaryGlow, borderWidth: 1, borderColor: 'rgba(255, 152, 106, 0.12)' },
   tabText: {
-    fontSize: 10,
+    fontSize: 11,
     marginTop: 2,
     letterSpacing: 0,
   },

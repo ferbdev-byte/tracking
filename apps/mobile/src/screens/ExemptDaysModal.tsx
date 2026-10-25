@@ -176,7 +176,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
                 <Text style={styles.quotaLabel}>Hạn mức tháng:</Text>
                 <Text style={styles.quotaValue}>{data.usedCount} / 2 ngày đã chọn</Text>
               </View>
-              <View style={[styles.quotaBadge, { backgroundColor: data.remainingCount === 0 ? '#10B981' : '#7C3AED' }]}>
+              <View style={[styles.quotaBadge, { backgroundColor: data.remainingCount === 0 ? '#52D6A0' : '#7C3AED' }]}>
                 <Text style={styles.quotaBadgeText}>
                   {data.remainingCount === 0 ? 'Đã đủ hạn mức' : `Còn lại ${data.remainingCount} ngày`}
                 </Text>
@@ -215,7 +215,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
                         disabled={actionLoading}
                         style={styles.deleteBtn}
                       >
-                        <Trash2 size={16} color="#EF4444" />
+                        <Trash2 size={16} color="#FF7C8A" />
                       </TouchableOpacity>
                     </View>
                   ))
@@ -289,7 +289,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
                         value={note}
                         onChangeText={setNote}
                         placeholder="Ghi chú ngày nghỉ (tùy chọn)"
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor="#ABB4CB"
                         style={styles.input}
                       />
                       <TouchableOpacity
@@ -321,7 +321,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#242C40',
   },
   header: {
     flexDirection: 'row',
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#1A2030',
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -347,19 +347,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 16,
+    fontSize: 22,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#F5F6FB',
   },
   headerSubtitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
     marginTop: 1,
   },
   closeBtn: {
     padding: 6,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#141925',
   },
   content: {
     flex: 1,
@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#1A2030',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -382,7 +382,7 @@ const styles = StyleSheet.create({
   navBtn: {
     padding: 8,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#141925',
   },
   monthCenter: {
     alignItems: 'center',
@@ -390,11 +390,11 @@ const styles = StyleSheet.create({
   monthText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0F172A',
+    color: '#F5F6FB',
   },
   workDaysText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
     marginTop: 2,
   },
   quotaBanner: {
@@ -437,11 +437,11 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 10,
     fontSize: 12,
-    color: '#64748B',
+    color: '#8291A8',
   },
   section: {
     marginBottom: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#1A2030',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#8291A8',
     letterSpacing: 0.8,
     marginBottom: 10,
   },
@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#ABB4CB',
     fontStyle: 'italic',
   },
   declaredItem: {
@@ -478,7 +478,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   dayBadge: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#FF986A',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
@@ -492,12 +492,12 @@ const styles = StyleSheet.create({
   },
   declaredNote: {
     fontSize: 12,
-    color: '#1E293B',
+    color: '#242C40',
     marginBottom: 3,
   },
   declaredCreator: {
     fontSize: 10,
-    color: '#64748B',
+    color: '#8291A8',
   },
   deleteBtn: {
     padding: 8,
@@ -519,7 +519,7 @@ const styles = StyleSheet.create({
   },
   fallbackDesc: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
     marginBottom: 8,
   },
   fallbackItem: {
@@ -546,7 +546,7 @@ const styles = StyleSheet.create({
   },
   gridInstruction: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
     marginBottom: 10,
   },
   daysGrid: {
@@ -558,15 +558,15 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#141925',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   dayCellDeclared: {
-    backgroundColor: '#DDD6FE',
-    borderColor: '#C4B5FD',
+    backgroundColor: '#2C2529',
+    borderColor: '#FA5D19',
     opacity: 0.6,
   },
   dayCellFallback: {
@@ -574,19 +574,19 @@ const styles = StyleSheet.create({
     borderColor: '#FDE68A',
   },
   dayCellSelected: {
-    backgroundColor: '#7C3AED',
-    borderColor: '#6D28D9',
+    backgroundColor: '#FF986A',
+    borderColor: '#FA5D19',
   },
   dayCellText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#ABB4CB',
   },
   dayCellTextDeclared: {
-    color: '#5B21B6',
+    color: '#FFB78A',
   },
   dayCellTextSelected: {
-    color: '#FFFFFF',
+    color: '#0E1119',
   },
   formContainer: {
     marginTop: 14,
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   },
   selectedDayLabel: {
     fontSize: 12,
-    color: '#475569',
+    color: '#ABB4CB',
     marginBottom: 8,
   },
   selectedDayHighlight: {
@@ -604,18 +604,18 @@ const styles = StyleSheet.create({
     color: '#7C3AED',
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#242C40',
     borderWidth: 1,
     borderColor: '#E2E8F0',
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 12,
-    color: '#0F172A',
+    color: '#F5F6FB',
     marginBottom: 10,
   },
   confirmBtn: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#FF986A',
     paddingVertical: 11,
     borderRadius: 8,
     alignItems: 'center',

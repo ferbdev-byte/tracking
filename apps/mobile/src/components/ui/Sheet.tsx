@@ -15,6 +15,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
+import AnimatedButton from '../AnimatedButton';
+import { X } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -131,6 +133,7 @@ export default function Sheet({
 
         {/* Sheet Content */}
         <Animated.View
+          accessibilityViewIsModal
           style={[
             styles.sheetContainer,
             {
@@ -148,6 +151,7 @@ export default function Sheet({
           {title ? (
             <View style={styles.header}>
               <Text style={styles.headerTitle}>{title}</Text>
+              <AnimatedButton onPress={handleClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Đóng bảng chi tiết"><X size={22} color={theme.colors.textPrimary} /></AnimatedButton>
             </View>
           ) : null}
 
@@ -193,15 +197,21 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.divider,
   },
   headerTitle: {
+    flex: 1,
     ...theme.typography.h3,
     color: theme.colors.textPrimary,
   },
+  closeButton: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surfaceElevated },
   body: {
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.md,

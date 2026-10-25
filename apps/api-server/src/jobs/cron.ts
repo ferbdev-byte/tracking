@@ -1,5 +1,7 @@
+import { deleteExpiredDevSnapshots } from '../controllers/dev';
 import cron from 'node-cron';
 import { prisma } from '../db';
+import { closeExpiredShift } from '../utils/shiftExpiry';
 
 export interface AutoCheckoutRunInfo {
   timestamp: string;
@@ -12,21 +14,29 @@ let lastAutoCheckoutRun: AutoCheckoutRunInfo | null = null;
 
 export const getLastAutoCheckoutRun = (): AutoCheckoutRunInfo | null => lastAutoCheckoutRun;
 
-// Hàm xử lý tự động checkout
+// Hàm xử lý tự động checkout các ca làm việc đã hết hạn 17:30
 export const autoCheckoutJob = async () => {
   const startTime = new Date().toISOString();
   try {
-    console.log('[CRON] Running auto-checkout job at 17:30...');
-    
+    const now = new Date();
     // Tìm các ca làm việc đang mở (chưa có endTime)
     const openAttendances = await prisma.attendance.findMany({
       where: {
         endTime: null
+      },
+      include: {
+        user: {
+          select: {
+            fullName: true,
+            username: true,
+            departmentId: true,
+            teamId: true
+          }
+        }
       }
     });
 
     if (openAttendances.length === 0) {
-      console.log('[CRON] No open shifts found. Everything is clean.');
       lastAutoCheckoutRun = {
         timestamp: startTime,
         updatedCount: 0,
@@ -35,25 +45,21 @@ export const autoCheckoutJob = async () => {
       return;
     }
 
-    const now = new Date();
-
-    // Cập nhật endTime cho toàn bộ ca làm việc đang mở
-    const result = await prisma.attendance.updateMany({
-      where: {
-        endTime: null
-      },
-      data: {
-        endTime: now,
-        endLatitude: 0, // Giá trị mặc định (System Force Checkout)
-        endLongitude: 0,
-        endAccuracy: 0,
+    let closedCount = 0;
+    for (const att of openAttendances) {
+      const res = await closeExpiredShift(att, now);
+      if (res.closed) {
+        closedCount++;
       }
-    });
+    }
 
-    console.log(`[CRON] Successfully auto-checked out ${result.count} users.`);
+    if (closedCount > 0) {
+      console.log(`[CRON] Successfully auto-closed ${closedCount} expired shift(s).`);
+    }
+
     lastAutoCheckoutRun = {
       timestamp: startTime,
-      updatedCount: result.count,
+      updatedCount: closedCount,
       status: 'success'
     };
   } catch (error: any) {
@@ -155,12 +161,19 @@ export const runLocationRetentionJob = async (): Promise<{ deletedCount: number;
 
 // Cài đặt Cron Job chạy định kỳ
 export const setupCronJobs = () => {
-  // Cú pháp cron: Phút Giờ Ngày Tháng Ngày_trong_tuần
-  // '30 17 * * *' -> 17:30 mỗi ngày
-  cron.schedule('30 17 * * *', autoCheckoutJob, {
-    timezone: "Asia/Ho_Chi_Minh" // Đảm bảo đúng múi giờ VN
+  cron.schedule('15 * * * *', () => {
+    deleteExpiredDevSnapshots().catch(() => console.error('[DEV] Snapshot retention failed'));
+  }, { timezone: 'Asia/Ho_Chi_Minh' });
+  // Chạy mỗi phút để kiểm tra và đóng các ca quá hạn 17:30 (Asia/Ho_Chi_Minh)
+  cron.schedule('* * * * *', autoCheckoutJob, {
+    timezone: "Asia/Ho_Chi_Minh"
   });
-  console.log('[CRON] Auto-checkout job scheduled for 17:30 daily (Asia/Ho_Chi_Minh).');
+  console.log('[CRON] Auto-checkout job scheduled every minute (Asia/Ho_Chi_Minh).');
+
+  // Quét bù ngay khi server khởi động (Startup sweep)
+  autoCheckoutJob().catch(err => {
+    console.error('[CRON] Startup auto-checkout sweep failed:', err);
+  });
 
   // Location retention: 03:00 daily (Asia/Ho_Chi_Minh)
   cron.schedule('0 3 * * *', runLocationRetentionJob, {

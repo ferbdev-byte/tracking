@@ -3,6 +3,7 @@ import { Request, Response, NextFunction } from 'express';
 interface RouteStat {
   routePattern: string;
   totalRequests: number;
+  errors4xx: number;
   errors5xx: number;
   latencies: number[];
   latencyIndex: number;
@@ -19,6 +20,7 @@ export interface ServerErrorEntry {
 export interface RouteMetricSummary {
   routePattern: string;
   totalRequests: number;
+  errors4xx: number;
   errors5xx: number;
   p50: number;
   p95: number;
@@ -79,11 +81,13 @@ function getOrCreateRouteStat(routePattern: string): RouteStat {
   let stat = routeStatsMap.get(routePattern);
   if (!stat) {
     if (routeStatsMap.size >= MAX_ROUTES) {
-      return getOrCreateRouteStat('other');
+      if (routePattern !== 'other') return getOrCreateRouteStat('other');
+      routeStatsMap.delete(routeStatsMap.keys().next().value!);
     }
     stat = {
       routePattern,
       totalRequests: 0,
+      errors4xx: 0,
       errors5xx: 0,
       latencies: [],
       latencyIndex: 0
@@ -122,6 +126,8 @@ export function metricsMiddleware(req: Request, res: Response, next: NextFunctio
         stat.latencies[stat.latencyIndex] = durationMs;
         stat.latencyIndex = (stat.latencyIndex + 1) % RING_BUFFER_SIZE;
       }
+
+      if (res.statusCode >= 400 && res.statusCode < 500) stat.errors4xx++;
 
       // Record 5xx errors
       if (res.statusCode >= 500) {
@@ -178,6 +184,7 @@ export function getRequestMetrics(): SystemMetricsReport {
     routes.push({
       routePattern: stat.routePattern,
       totalRequests: stat.totalRequests,
+      errors4xx: stat.errors4xx,
       errors5xx: stat.errors5xx,
       p50: calculatePercentile(stat.latencies, 50),
       p95: calculatePercentile(stat.latencies, 95)

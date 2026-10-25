@@ -29,7 +29,7 @@ export const darkTheme = {
 };
 
 export function getTheme(mode: 'light' | 'dark' = 'light') {
-  return mode === 'dark' ? darkTheme : theme;
+  return mode === 'dark' ? darkTheme : { ...theme, colors: lightColors };
 }
 
 export function useAppTheme() {
@@ -43,3 +43,5 @@ export * from './radius';
 export * from './typography';
 export * from './shadows';
 export * from './motion';
+
+export * from './designTokens';

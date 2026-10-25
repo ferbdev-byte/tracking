@@ -1,6 +1,6 @@
 // Design Tokens - Motion Durations, Easings, and Accessibility helpers
-import { AccessibilityInfo, Easing, Animated } from 'react-native';
-import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Easing } from 'react-native';
+import { useSyncExternalStore } from 'react';
 
 export const motion = {
   durations: {
@@ -26,33 +26,39 @@ export const motion = {
   },
 } as const;
 
-let reduceMotionCache = false;
+// Fail closed until the OS preference is known.
+let reduceMotionCache = true;
+let receivedMotionEvent = false;
+const motionListeners = new Set<() => void>();
+
+function updateMotionPreference(enabled: boolean) {
+  if (reduceMotionCache === enabled) return;
+  reduceMotionCache = enabled;
+  motionListeners.forEach(listener => listener());
+}
+
+function subscribeMotion(listener: () => void) {
+  motionListeners.add(listener);
+  return () => { motionListeners.delete(listener); };
+}
 
 // Check OS reduce motion setting
 AccessibilityInfo.isReduceMotionEnabled()
   .then((enabled) => {
-    reduceMotionCache = enabled;
+    // An OS event can arrive before the initial async query returns.
+    if (!receivedMotionEvent) updateMotionPreference(enabled);
   })
   .catch(() => {});
 
 AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
-  reduceMotionCache = enabled;
+  receivedMotionEvent = true;
+  updateMotionPreference(enabled);
 });
 
 export const isReduceMotionEnabled = () => reduceMotionCache;
 
 export function useReduceMotion(): boolean {
-  const [reduceMotion, setReduceMotion] = useState(reduceMotionCache);
-
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    return () => {
-      subscription?.remove?.();
-    };
-  }, []);
-
-  return reduceMotion;
+  return useSyncExternalStore(subscribeMotion, isReduceMotionEnabled, () => true);
 }
 
 /**

@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
@@ -5,6 +7,7 @@ const prisma = new PrismaClient();
 const authService = new AuthorizationService(prisma);
 
 async function runSecurityTests() {
+  assertTestDbStillActive();
   console.log('====================================================');
   console.log('🔒 KIỂM THỬ BẢO MẬT & GUARDRAILS CHO CHẾ ĐỘ EXEMPT');
   console.log('====================================================\n');

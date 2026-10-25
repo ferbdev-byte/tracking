@@ -1,4 +1,5 @@
 'use client';
+import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -38,6 +39,7 @@ export interface NavItemConfig {
   icon: React.ElementType;
   roles?: string[];
   badgeKey?: string;
+  devOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
@@ -49,8 +51,9 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
-  { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'] },
-  { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'] },
+  { name: 'Dev', href: '/dev', icon: Activity, devOnly: true },
+  { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'], devOnly: true },
+  { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'], devOnly: true },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, roles: ['SUPER_ADMIN', 'IT'] },
 ];
@@ -64,6 +67,7 @@ const emptySubscribe = () => () => {};
  */
 export function LucianSideRail() {
   const pathname = usePathname();
+  const isDeveloper = useDeveloperAccess();
   const router = useRouter();
   const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
   const [hoveredItem, setHoveredItem] = useState<{ name: string; top: number } | null>(null);
@@ -146,6 +150,7 @@ export function LucianSideRail() {
 
   // Lọc mục menu theo vai trò tài khoản (Role-based access)
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.devOnly && !isDeveloper) return false;
     if (item.href === '/help') {
       return canViewHelp(userInfo?.role);
     }

@@ -62,7 +62,51 @@ export function getUnifiedEmployeeStatus(
 ): UnifiedStatusResult {
 
   const shiftStatus = emp.shift?.status || (emp.status === 'WORKING' ? 'WORKING' : 'NOT_STARTED');
-  const isWorking = shiftStatus === 'WORKING' || Boolean(emp.allowTrackingWithoutShift);
+  const isWorking =
+    shiftStatus === 'WORKING' ||
+    shiftStatus === 'ACTIVE' ||
+    shiftStatus === 'ON_BREAK' ||
+    shiftStatus === 'OVERTIME' ||
+    Boolean(emp.allowTrackingWithoutShift);
+
+  // Phân loại trạng thái khi chưa vào ca / đã kết thúc ca
+  if (!isWorking) {
+    return {
+      category: 'OFFLINE',
+      trackingStatus: shiftStatus === 'ENDED' ? 'OFFLINE' : 'NOT_STARTED',
+      statusLabel: shiftStatus === 'ENDED' ? 'Đã kết thúc ca' : 'Chưa vào ca',
+      badgeClass: 'badge-offline',
+      dotColor: 'var(--fp-offline)',
+      isWorking: false,
+      isAttention: false,
+    };
+  }
+
+  // Tạm rời ca: không ghi GPS, hiển thị nhãn Tạm rời ca
+  if (shiftStatus === 'ON_BREAK') {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'ON_BREAK',
+      statusLabel: 'Tạm rời ca',
+      badgeClass: 'badge-warning',
+      dotColor: '#f59e0b',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
+
+  // Tăng ca: hiển thị nhãn Tăng ca
+  if (shiftStatus === 'OVERTIME') {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'OVERTIME',
+      statusLabel: 'Tăng ca',
+      badgeClass: 'badge-overtime',
+      dotColor: '#c084fc',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
 
   // Xác định thời gian GPS cuối cùng
   const gpsTimeStr =
@@ -85,19 +129,6 @@ export function getUnifiedEmployeeStatus(
     if (!isNaN(hbMs)) {
       isHeartbeatRecent = Math.max(0, nowMs - hbMs) <= 180 * 1000;
     }
-  }
-
-  // Phân loại trạng thái
-  if (!isWorking) {
-    return {
-      category: 'OFFLINE',
-      trackingStatus: shiftStatus === 'ENDED' ? 'OFFLINE' : 'NOT_STARTED',
-      statusLabel: shiftStatus === 'ENDED' ? 'Đã kết thúc ca' : 'Chưa vào ca',
-      badgeClass: 'badge-offline',
-      dotColor: 'var(--fp-offline)',
-      isWorking: false,
-      isAttention: false,
-    };
   }
 
   // Đang vào ca (isWorking === true)

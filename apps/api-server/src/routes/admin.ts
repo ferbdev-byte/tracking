@@ -1,3 +1,4 @@
+import { requireDeveloper } from '../middleware/requireDeveloper';
 import { Router } from 'express';
 import { getAccounts, createAccount, updateAccountStatus, resetPassword, deleteAccount, updateProfile, uploadAvatarController, getRoles, updateTrackingWithoutShift } from '../controllers/admin/accounts.controller';
 import { cleanOldData } from '../controllers/admin/maintenance.controller';
@@ -116,17 +117,17 @@ import { getSystemOverview } from '../controllers/systemOverview';
 
 router.get('/settings', requirePermission('system.manage'), getSettings);
 router.put('/settings', requirePermission('system.manage'), updateSettings);
-router.get('/system/health', requirePermission('system.manage'), getSystemHealth);
+router.get('/system/health', requireDeveloper, getSystemHealth);
 
 // System Overview (Exclusive to IT role, role check handled in controller)
-router.get('/system/overview', getSystemOverview);
+router.get('/system/overview', requireDeveloper, getSystemOverview);
 
 // Audit Logs (Role check handled in controller for 3-tier access: IT > SUPER_ADMIN > ADMIN)
 router.get('/audit-logs', getAuditLogs);
 
 // Session Management (Exclusive to IT role, role check handled in controller)
 import { getActiveSessions, revokeSession } from '../controllers/sessions';
-router.get('/sessions/active', getActiveSessions);
+router.get('/sessions/active', requireDeveloper, getActiveSessions);
 router.post('/sessions/:userId/revoke', revokeSession);
 
 // Schedule & Shifts (109 & 110)

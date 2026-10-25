@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import ScreenReveal from '../components/ui/ScreenReveal';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../theme';
@@ -11,12 +13,26 @@ import FieldStatusBadge from '../components/FieldStatusBadge';
 
 export default function TaskDetailScreen({ route, navigation }: any) {
   const [task, setTask] = useState<Task>(route.params.task);
+  const [userId, setUserId] = useState<string | null>(route.params?.userId || null);
+
+  useEffect(() => {
+    if (!userId) {
+      AsyncStorage.getItem('user').then(u => {
+        if (u) {
+          try {
+            const parsed = JSON.parse(u);
+            if (parsed?.id) setUserId(parsed.id);
+          } catch {}
+        }
+      }).catch(() => {});
+    }
+  }, [userId]);
 
   const handleUpdateTaskStatus = async (newStatus: string) => {
     try {
-      await queueTaskUpdate('TASK', task.id, newStatus);
+      await queueTaskUpdate('TASK', task.id, newStatus, userId);
       setTask({ ...task, status: newStatus });
-      syncTaskUpdates().catch(() => {});
+      syncTaskUpdates(userId).catch(() => {});
     } catch (e) {
       Alert.alert('Lỗi', 'Không thể cập nhật trạng thái');
     }
@@ -24,10 +40,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
 
   const handleUpdatePointStatus = async (pointId: string, newStatus: string) => {
     try {
-      await queueTaskUpdate('POINT', pointId, newStatus);
+      await queueTaskUpdate('POINT', pointId, newStatus, userId);
       const newPoints = task.points.map(p => p.id === pointId ? { ...p, status: newStatus } : p);
       setTask({ ...task, points: newPoints });
-      syncTaskUpdates().catch(() => {});
+      syncTaskUpdates(userId).catch(() => {});
     } catch (e) {
       Alert.alert('Lỗi', 'Không thể cập nhật điểm đến');
     }
@@ -40,7 +56,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
         <View style={styles.timelineCol}>
           {isCompleted ? (
             <View style={styles.iconCircleCompleted}>
-              <CheckCircle2 size={20} color="#FFFFFF" strokeWidth={2.4} />
+              <CheckCircle2 size={20} color={theme.colors.textInverted} strokeWidth={2.4} />
             </View>
           ) : (
             <View style={styles.iconCirclePending}>
@@ -83,7 +99,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader 
         title="Chi tiết công việc"
         subtitle={task.name}
@@ -112,7 +128,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                   style={[styles.actionBtn, theme.shadows.float]}
                 >
-                  <Play size={18} color="#FFFFFF" fill="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Play size={18} color={theme.colors.textInverted} fill="#FFFFFF" style={{ marginRight: 8 }} />
                   <Text style={styles.actionBtnText}>BẮT ĐẦU LÀM</Text>
                 </LinearGradient>
               </AnimatedButton>
@@ -129,7 +145,7 @@ export default function TaskDetailScreen({ route, navigation }: any) {
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                   style={[styles.actionBtn, { ...theme.shadows.soft }]}
                 >
-                  <Check size={20} color="#FFFFFF" strokeWidth={2.4} style={{ marginRight: 8 }} />
+                  <Check size={20} color={theme.colors.textInverted} strokeWidth={2.4} style={{ marginRight: 8 }} />
                   <Text style={styles.actionBtnText}>HOÀN THÀNH VIỆC</Text>
                 </LinearGradient>
               </AnimatedButton>
@@ -142,13 +158,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           {task.points?.sort((a, b) => a.order - b.order).map(renderPoint)}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 100 },
+  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
   infoCard: {
     backgroundColor: theme.colors.surface,
     padding: 20,
@@ -192,7 +208,7 @@ const styles = StyleSheet.create({
   actionBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: theme.colors.textInverted,
     letterSpacing: 0.5,
   },
   sectionTitle: {
@@ -268,7 +284,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: theme.colors.primaryGlow,
     borderWidth: 1,
-    borderColor: 'rgba(2, 132, 199, 0.3)',
+    borderColor: 'rgba(255, 130, 72, 0.3)',
     paddingVertical: 7,
     paddingHorizontal: 14,
     borderRadius: theme.radius.full,

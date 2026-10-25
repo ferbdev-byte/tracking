@@ -1,3 +1,7 @@
+import DiagnosticModal from '../components/DiagnosticModal';
+import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
+import { logout } from '../services/SyncService';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +10,7 @@ import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell,
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
-import { getAuthToken, removeAuthToken } from '../services/TokenStorage';
+import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
@@ -14,10 +18,14 @@ import { theme } from '../theme';
 import Sheet from '../components/ui/Sheet';
 import Button from '../components/ui/Button';
 import * as Updates from 'expo-updates';
+import Constants from 'expo-constants';
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 export default function ProfileScreen({ navigation }: any) {
+  const isDeveloper = useDeveloperAccess();
+  const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
+  useEffect(() => { if (!isDeveloper) setDeveloperToolsVisible(false); }, [isDeveloper]);
   const [profile, setProfile] = useState<any>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
@@ -47,6 +55,7 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const reloadProfile = async () => {
+    const authGeneration = getDeveloperGeneration();
     try {
       const data = await AsyncStorage.getItem('user');
       if (data) setProfile(JSON.parse(data));
@@ -56,7 +65,8 @@ export default function ProfileScreen({ navigation }: any) {
           headers: { Authorization: `Bearer ${token}` }
         });
         const serverUser = res.data?.user || res.data;
-        const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser };
+        if (authGeneration !== getDeveloperGeneration()) return;
+        const newData = { ...(data ? JSON.parse(data) : {}), ...serverUser, isDeveloper: serverUser.isDeveloper === true };
         setProfile(newData);
         await AsyncStorage.setItem('user', JSON.stringify(newData));
       }
@@ -125,8 +135,7 @@ export default function ProfileScreen({ navigation }: any) {
       { text: 'Hủy', style: 'cancel' },
       { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
         hapticFeedback.action();
-        await AsyncStorage.removeItem('user');
-        await removeAuthToken();
+        await logout();
         await AsyncStorage.removeItem('remember_me');
         navigation.dispatch(
           CommonActions.reset({
@@ -140,13 +149,13 @@ export default function ProfileScreen({ navigation }: any) {
 
   const C = {
     bg: 'transparent',
-    surface: 'rgba(24, 24, 27, 0.78)',
+    surface: '#1A2030',
     text: theme.colors.textPrimary,
     subText: theme.colors.textSecondary,
     border: 'rgba(255, 255, 255, 0.12)',
     borderStrong: 'rgba(255, 255, 255, 0.22)',
     accent: theme.colors.primary,
-    accentLight: 'rgba(10, 126, 164, 0.18)',
+    accentLight: 'rgba(255, 130, 72, 0.18)',
     danger: theme.colors.danger,
     dangerLight: 'rgba(255, 69, 58, 0.18)',
     shadow: '#000000'
@@ -240,7 +249,7 @@ export default function ProfileScreen({ navigation }: any) {
             <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(
-                <Banknote size={20} color="#10B981" />,
+                <Banknote size={20} color="#52D6A0" />,
                 'Phiếu lương của tôi',
                 'Xem chi tiết phiếu lương hàng tháng từ kế toán',
                 hasUnreadSalarySlip ? 'MỚI' : undefined,
@@ -250,7 +259,7 @@ export default function ProfileScreen({ navigation }: any) {
                 }
               )}
               {renderSettingItem(
-                <FileSpreadsheet size={20} color="#0A7EA4" />,
+                <FileSpreadsheet size={20} color="#FF986A" />,
                 'Bảng công của tôi',
                 'Xem chi tiết ngày công, nghỉ & tăng ca',
                 hasUnreadSlip ? 'MỚI' : undefined,
@@ -283,9 +292,11 @@ export default function ProfileScreen({ navigation }: any) {
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               {renderSettingItem(<Bell size={20} color={C.text} />, 'Thông báo đẩy', undefined, 'Bật')}
               {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
-              {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, 'v2.0.1')}
+              {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, Constants.expoConfig?.version || 'Không xác định')}
             </View>
           </View>
+
+          {isDeveloper && <View style={styles.section}><Text style={[styles.sectionTitle, { color: C.subText }]}>DÀNH RIÊNG CHO IT</Text><View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>{renderSettingItem(<Settings size={20} color={C.accent} />, 'Phòng kỹ thuật', 'Thông số hệ thống · kiểm tra API, DB và JS', undefined, () => setDeveloperToolsVisible(true))}</View></View>}
 
           {/* Logout Section */}
           <View style={[styles.section, { marginTop: 12 }]}>
@@ -295,15 +306,16 @@ export default function ProfileScreen({ navigation }: any) {
           </View>
 
           {/* Updates Debug Info */}
-          <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
+          {isDeveloper && <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
             <Text style={{ fontSize: 11, color: C.subText, letterSpacing: 0.3 }}>
               OTA: {Updates.updateId ? Updates.updateId.substring(0, 8) : 'embedded'} | Runtime: {Updates.runtimeVersion || 'N/A'}
             </Text>
-          </View>
+          </View>}
           
         </Animated.View>
       </ScrollView>
 
+      {isDeveloper && developerToolsVisible && <DiagnosticModal visible={developerToolsVisible} onClose={() => setDeveloperToolsVisible(false)} />}
       {/* Edit Profile Modal */}
       {isEditModalVisible && (
         <EditProfileModal
@@ -380,21 +392,21 @@ export default function ProfileScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
-  screenTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
+  screenTitle: { fontSize: 28, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
   
-  profileCard: { borderRadius: 20, padding: 20, marginBottom: 24, borderWidth: 1, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 },
+  profileCard: { borderRadius: 26, padding: 20, marginBottom: 24, borderWidth: 1, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 },
   profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   avatarBig: { width: 72, height: 72, borderRadius: 36, justifyContent: 'center', alignItems: 'center' },
   avatarTextBig: { fontSize: 28, fontWeight: '800' },
   profileInfo: { flex: 1 },
-  profileName: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  profileName: { fontSize: 23, lineHeight: 29, fontWeight: '700', marginBottom: 4 },
   profileRole: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
   idBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   idBadgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   
   section: { marginBottom: 20 },
   sectionTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, marginBottom: 10, marginLeft: 4 },
-  sectionCard: { borderRadius: 18, overflow: 'hidden', borderWidth: 1 },
+  sectionCard: { borderRadius: 26, overflow: 'hidden', borderWidth: 1 },
   
   settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, minHeight: 56, borderBottomWidth: 1 },
   settingItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
@@ -408,12 +420,12 @@ const styles = StyleSheet.create({
   modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 24 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1 },
   modalTitle: { fontSize: 18, fontWeight: '700' },
-  closeBtn: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  closeBtn: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
   inputGroup: { marginBottom: 16 },
   inputLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8 },
   input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, minHeight: 50 },
   saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 15, borderRadius: 14, marginTop: 12, minHeight: 52, gap: 8 },
-  saveBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700', letterSpacing: 0.3 }
+  saveBtnText: { color: '#0E1119', fontSize: 15, fontWeight: '700', letterSpacing: 0.3 }
 });
 
 

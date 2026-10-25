@@ -5,7 +5,7 @@ import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassw
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
-import { startShift, endShift, getCurrentShift } from '../controllers/attendance';
+import { startShift, endShift, getCurrentShift, startBreak, endBreak, startOvertime } from '../controllers/attendance';
 import { processHeartbeat } from '../controllers/tracking';
 import { createLeave, getLeaves, updateLeaveStatus, cancelLeave, bulkUpdateLeaveStatus } from '../controllers/leave';
 import { createDailyReport, getDailyReports } from '../controllers/report';
@@ -15,7 +15,12 @@ import { authenticate } from '../middleware/auth';
 import { loadAuthContext, requirePermission } from '../middleware/authorization';
 import { checkinUploadLimiter } from '../middleware/apiSecurity';
 
+import devRouter from './dev';
+import { devToolsEnabled } from '../middleware/requireDeveloper';
+
 const router = Router();
+router.use(['/admin/system/health', '/admin/system/overview', '/admin/sessions/active'], devToolsEnabled);
+router.use('/dev', devRouter);
 
 const upload = multer({ 
   storage: multer.memoryStorage(),
@@ -81,6 +86,9 @@ router.post('/checkins/batch', requirePermission('checkin.create'), processCheck
 router.get('/attendance/current', getCurrentShift);
 router.post('/attendance/start', startShift);
 router.post('/attendance/end', endShift);
+router.post('/attendance/break/start', startBreak);
+router.post('/attendance/break/end', endBreak);
+router.post('/attendance/overtime/start', startOvertime);
 router.post('/tracking/heartbeat', processHeartbeat);
 
 // Leave Requests

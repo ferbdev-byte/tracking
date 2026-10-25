@@ -1,3 +1,4 @@
+import { auditDevRead } from './dev';
 import { Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db';
@@ -32,6 +33,7 @@ export const getActiveSessions = async (req: AuthorizedRequest, res: Response) =
     }
 
     // 1st DB Roundtrip: Get up to 200 active users in the same organization (clean fields, no sensitive hashes/tokens)
+    await auditDevRead(req, 'DevSessions');
     const users = await prisma.user.findMany({
       where: {
         organizationId: authUser.organizationId,

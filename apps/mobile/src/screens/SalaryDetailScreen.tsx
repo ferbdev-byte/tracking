@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -146,7 +147,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
   );
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -166,7 +167,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             style={styles.headerActionBtn}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <ExternalLink size={20} color="#10B981" />
+            <ExternalLink size={20} color="#52D6A0" />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
@@ -175,12 +176,12 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#10B981" />
+          <ActivityIndicator size="large" color="#52D6A0" />
           <Text style={styles.loadingText}>Đang tải chi tiết phiếu lương...</Text>
         </View>
       ) : error || !slip ? (
         <View style={styles.centerContainer}>
-          <AlertCircle size={44} color="#EF4444" />
+          <AlertCircle size={44} color="#FF7C8A" />
           <Text style={styles.errorTitle}>{error || 'Không tìm thấy phiếu lương'}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -201,8 +202,8 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#10B981"
-              colors={['#10B981']}
+              tintColor="#52D6A0"
+              colors={['#52D6A0']}
             />
           }
         >
@@ -219,7 +220,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
               </View>
 
               <View style={styles.statusBadge}>
-                <CheckCircle2 size={13} color="#10B981" style={{ marginRight: 4 }} />
+                <CheckCircle2 size={13} color="#52D6A0" style={{ marginRight: 4 }} />
                 <Text style={styles.statusText}>Đã phát hành</Text>
               </View>
             </View>
@@ -236,7 +237,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
 
             <View style={styles.userRow}>
               <View style={styles.avatarMini}>
-                <User size={16} color="#10B981" />
+                <User size={16} color="#52D6A0" />
               </View>
               <View style={styles.userTextContainer}>
                 <Text style={styles.userNameText}>
@@ -263,7 +264,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
           <View style={styles.detailsCard}>
             <View style={styles.detailsCardHeader}>
               <View style={styles.detailsHeaderIcon}>
-                <Wallet size={18} color="#10B981" />
+                <Wallet size={18} color="#52D6A0" />
               </View>
               <Text style={styles.detailsCardTitle}>Chi tiết các khoản lương</Text>
             </View>
@@ -280,7 +281,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
                 <View style={styles.workDaysDivider} />
                 <View style={styles.workDaysCol}>
                   <Text style={styles.workDaysLabel}>Công thực tế</Text>
-                  <Text style={[styles.workDaysVal, { color: '#10B981' }]}>
+                  <Text style={[styles.workDaysVal, { color: '#52D6A0' }]}>
                     {slip.actualWorkDays != null ? `${slip.actualWorkDays} công` : '-'}
                   </Text>
                 </View>
@@ -290,7 +291,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
             {!hasItems ? (
               /* Trạng thái chưa có khoản mục chi tiết */
               <View style={styles.emptyItemsBox}>
-                <Info size={22} color="#94A3B8" style={{ marginBottom: 6 }} />
+                <Info size={22} color="#ABB4CB" style={{ marginBottom: 6 }} />
                 <Text style={styles.emptyItemsText}>
                   Phiếu lương chi tiết đang được kế toán cập nhật
                 </Text>
@@ -367,7 +368,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
                     {isPdf ? (
                       <FileText size={18} color="#F43F5E" />
                     ) : (
-                      <FileImage size={18} color="#0A7EA4" />
+                      <FileImage size={18} color="#FF986A" />
                     )}
                   </View>
                   <View style={styles.fileHeaderTitles}>
@@ -425,12 +426,12 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
                     >
                       {showImagePreview ? (
                         <>
-                          <ChevronUp size={16} color="#38BDF8" style={{ marginRight: 6 }} />
+                          <ChevronUp size={16} color="#FF986A" style={{ marginRight: 6 }} />
                           <Text style={styles.toggleImageBtnText}>Thu gọn ảnh</Text>
                         </>
                       ) : (
                         <>
-                          <ChevronDown size={16} color="#38BDF8" style={{ marginRight: 6 }} />
+                          <ChevronDown size={16} color="#FF986A" style={{ marginRight: 6 }} />
                           <Text style={styles.toggleImageBtnText}>Xem file ảnh</Text>
                         </>
                       )}
@@ -458,7 +459,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
                       <View style={styles.imageWrapper}>
                         {imageLoading && (
                           <View style={styles.imageLoadingOverlay}>
-                            <ActivityIndicator size="small" color="#10B981" />
+                            <ActivityIndicator size="small" color="#52D6A0" />
                           </View>
                         )}
                         <ScrollView
@@ -489,7 +490,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
           {/* 4. GHI CHÚ BẢO MẬT */}
           <View style={styles.securityCard}>
             <View style={styles.securityHeader}>
-              <ShieldCheck size={16} color="#10B981" />
+              <ShieldCheck size={16} color="#52D6A0" />
               <Text style={styles.securityTitle}>Thông tin bảo mật</Text>
             </View>
             <Text style={styles.securityText}>
@@ -498,17 +499,17 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
           </View>
         </ScrollView>
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#090A0F',
+    backgroundColor: '#0E1119',
   },
   header: {
-    height: 52,
+    height: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -518,8 +519,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(9, 10, 15, 0.95)',
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
@@ -536,7 +537,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(16, 185, 129, 0.2)',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '700',
     color: '#ffffff',
   },
@@ -554,7 +555,7 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#EF4444',
+    color: '#FF7C8A',
     textAlign: 'center',
     marginTop: 12,
     marginBottom: 16,
@@ -570,7 +571,7 @@ const styles = StyleSheet.create({
   retryText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#EF4444',
+    color: '#FF7C8A',
   },
   scroll: {
     flex: 1,
@@ -583,7 +584,7 @@ const styles = StyleSheet.create({
   /* Hero Card */
   heroCard: {
     backgroundColor: '#121622',
-    borderRadius: 20,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.25)',
     padding: 18,
@@ -624,7 +625,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#52D6A0',
   },
 
   /* Thực lĩnh nổi bật */
@@ -648,8 +649,8 @@ const styles = StyleSheet.create({
   },
   netSalaryAmount: {
     fontSize: 28,
-    fontWeight: '900',
-    color: '#10B981',
+    fontWeight: '700',
+    color: '#52D6A0',
     letterSpacing: 0.5,
   },
 
@@ -701,7 +702,7 @@ const styles = StyleSheet.create({
   /* Chi tiết các khoản lương */
   detailsCard: {
     backgroundColor: '#121622',
-    borderRadius: 20,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 16,
@@ -820,10 +821,10 @@ const styles = StyleSheet.create({
     textAlign: 'right',
   },
   incomeAmount: {
-    color: '#10B981',
+    color: '#52D6A0',
   },
   deductionAmount: {
-    color: '#EF4444',
+    color: '#FF7C8A',
   },
 
   /* Tổng kết cuối thẻ chi tiết */
@@ -847,7 +848,7 @@ const styles = StyleSheet.create({
   summaryRowIncomeVal: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   summaryRowOtherVal: {
     fontSize: 13,
@@ -857,7 +858,7 @@ const styles = StyleSheet.create({
   summaryRowDeductionVal: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#EF4444',
+    color: '#FF7C8A',
   },
   netSummaryRow: {
     flexDirection: 'row',
@@ -875,14 +876,14 @@ const styles = StyleSheet.create({
   },
   netSummaryAmount: {
     fontSize: 18,
-    fontWeight: '900',
-    color: '#10B981',
+    fontWeight: '700',
+    color: '#52D6A0',
   },
 
   /* Thẻ File bản gốc (thu gọn) */
   fileCard: {
     backgroundColor: '#121622',
-    borderRadius: 20,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 16,
@@ -914,9 +915,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(244, 63, 94, 0.25)',
   },
   fileIconMiniImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.12)',
+    backgroundColor: 'rgba(255, 130, 72, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.25)',
+    borderColor: 'rgba(255, 130, 72, 0.25)',
   },
   fileHeaderTitles: {
     flex: 1,
@@ -944,9 +945,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(244, 63, 94, 0.3)',
   },
   fileFormatTagImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.15)',
+    backgroundColor: 'rgba(255, 130, 72, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.3)',
+    borderColor: 'rgba(255, 130, 72, 0.3)',
   },
   fileFormatTagText: {
     fontSize: 10,
@@ -956,7 +957,7 @@ const styles = StyleSheet.create({
     color: '#F43F5E',
   },
   fileFormatTagTextImg: {
-    color: '#38BDF8',
+    color: '#FF986A',
   },
 
   pdfActionBox: {
@@ -997,16 +998,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(56, 189, 248, 0.1)',
+    backgroundColor: 'rgba(255, 130, 72, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(56, 189, 248, 0.25)',
+    borderColor: 'rgba(255, 130, 72, 0.25)',
     paddingVertical: 10,
     borderRadius: 12,
   },
   toggleImageBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#38BDF8',
+    color: '#FF986A',
   },
   openExternalBtn: {
     flexDirection: 'row',
@@ -1073,7 +1074,7 @@ const styles = StyleSheet.create({
   /* Thông tin bảo mật */
   securityCard: {
     backgroundColor: 'rgba(16, 185, 129, 0.05)',
-    borderRadius: 16,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: 'rgba(16, 185, 129, 0.15)',
     padding: 14,
@@ -1087,7 +1088,7 @@ const styles = StyleSheet.create({
   securityTitle: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   securityText: {
     fontSize: 11,

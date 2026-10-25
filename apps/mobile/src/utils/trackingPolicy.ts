@@ -2,7 +2,7 @@
 
 export type TrackingPolicy = 'ALLOWED' | 'BEFORE_WORK' | 'LUNCH_BREAK' | 'AFTER_WORK';
 
-export function getTrackingPolicy(input: string | number | Date): TrackingPolicy {
+export function getTrackingPolicy(input: string | number | Date, shiftStatus?: string): TrackingPolicy {
   const d = new Date(input);
   if (isNaN(d.getTime())) return 'ALLOWED';
 
@@ -17,6 +17,13 @@ export function getTrackingPolicy(input: string | number | Date): TrackingPolicy
   
   if (timeInSeconds < 28800) return 'BEFORE_WORK'; // < 08:00
   if (timeInSeconds >= 41400 && timeInSeconds < 46800) return 'LUNCH_BREAK'; // 11:30 - 13:00
+
+  // Nếu ca đang ở trạng thái tăng ca (OVERTIME), cho phép theo dõi đến 22:00
+  if (shiftStatus === 'OVERTIME') {
+    if (timeInSeconds >= 79200) return 'AFTER_WORK'; // >= 22:00
+    return 'ALLOWED';
+  }
+
   if (timeInSeconds >= 63000) return 'AFTER_WORK'; // >= 17:30
   
   return 'ALLOWED';

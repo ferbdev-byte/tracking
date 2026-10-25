@@ -1,4 +1,5 @@
 'use client';
+import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
@@ -58,6 +59,7 @@ const emptySubscribe = () => () => {};
  */
 export function LucianCommandPalette() {
   const router = useRouter();
+  const isDeveloper = useDeveloperAccess();
   const { showToast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -183,13 +185,15 @@ export function LucianCommandPalette() {
       { id: 'nav-org', title: 'Tổ chức', subtitle: 'Cơ cấu phòng ban và đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'nav-accounts', title: 'Tài khoản', subtitle: 'Quản trị danh sách tài khoản nhân sự', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
-      { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', href: '/system-health', icon: Activity, roles: ['IT'] },
-      { id: 'nav-sessions', title: 'Phiên đăng nhập', subtitle: 'Theo dõi phiên truy cập bảo mật', href: '/sessions', icon: ShieldAlert, roles: ['IT'] },
+      { id: 'nav-dev', title: 'Dev', subtitle: 'Chẩn đoán thiết bị và hệ thống', href: '/dev', icon: Activity, devOnly: true },
+      { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', href: '/system-health', icon: Activity, roles: ['IT'], devOnly: true },
+      { id: 'nav-sessions', title: 'Phiên đăng nhập', subtitle: 'Theo dõi phiên truy cập bảo mật', href: '/sessions', icon: ShieldAlert, roles: ['IT'], devOnly: true },
       { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', href: '/gallery', icon: ImageIcon },
       { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', href: '/help', roles: ['SUPER_ADMIN', 'IT'], icon: BookOpen },
     ];
 
     for (const c of navConfigs) {
+      if (c.devOnly && !isDeveloper) continue;
       if (c.href === '/help' && !canViewHelp(userInfo?.role)) continue;
       if (c.roles && (!userInfo || !c.roles.includes(userInfo.role))) continue;
 
@@ -273,7 +277,7 @@ export function LucianCommandPalette() {
     });
 
     return items;
-  }, [userInfo, employees, router, handleToggleTheme, handleRefreshData, handleOpenNotifications, handleLogout]);
+  }, [isDeveloper, userInfo, employees, router, handleToggleTheme, handleRefreshData, handleOpenNotifications, handleLogout]);
 
   // Lọc theo từ khóa tìm kiếm
   const filteredCommands = useMemo(() => {

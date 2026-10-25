@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { createServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
 import { io as Client, Socket as ClientSocket } from 'socket.io-client';
@@ -57,6 +59,7 @@ const waitForEvent = (socket: ClientSocket, event: string, timeout = 1000): Prom
 
       console.log('2. Setup Database Data...');
       const ts = Date.now();
+      assertTestDbStillActive();
       orgA = await prisma.organization.create({ data: { name: `Org A ${ts}` } });
       orgB = await prisma.organization.create({ data: { name: `Org B ${ts}` } });
 

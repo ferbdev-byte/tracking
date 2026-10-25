@@ -1,3 +1,4 @@
+import { auditDevRead } from './dev';
 import { Response } from 'express';
 import os from 'os';
 import { prisma } from '../db';
@@ -73,6 +74,7 @@ export const getSystemHealth = async (req: AuthorizedRequest, res: Response) => 
       }
     };
 
+    await auditDevRead(req, 'DevHealth');
     res.json(healthData);
   } catch (error) {
     console.error('Error fetching system health:', error);

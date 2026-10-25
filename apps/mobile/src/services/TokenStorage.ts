@@ -1,3 +1,4 @@
+import { resetDeveloperAccess } from './DeveloperAccessState';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Key valid format: letters, numbers, '.', '-', '_'
@@ -90,6 +91,7 @@ export async function getAuthToken(): Promise<string | null> {
  * - Never throws. Returns true or null on failure.
  */
 export async function setAuthToken(token: string): Promise<boolean | null> {
+  resetDeveloperAccess();
   try {
     const SecureStore = await getSecureStore();
 
@@ -120,6 +122,7 @@ export async function setAuthToken(token: string): Promise<boolean | null> {
  * Never throws. Returns true or null on failure.
  */
 export async function removeAuthToken(): Promise<boolean | null> {
+  resetDeveloperAccess();
   try {
     const SecureStore = await getSecureStore();
     if (SecureStore) {

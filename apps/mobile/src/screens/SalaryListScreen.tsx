@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -96,9 +97,9 @@ export default function SalaryListScreen({ navigation }: any) {
               {isPdf ? (
                 <FileText size={20} color="#F43F5E" />
               ) : hasFile ? (
-                <FileImage size={20} color="#0A7EA4" />
+                <FileImage size={20} color="#FF986A" />
               ) : (
-                <Receipt size={20} color="#10B981" />
+                <Receipt size={20} color="#52D6A0" />
               )}
             </View>
             <View style={styles.headerTextContainer}>
@@ -118,7 +119,7 @@ export default function SalaryListScreen({ navigation }: any) {
             </View>
           ) : (
             <View style={styles.statusBadge}>
-              <CheckCircle2 size={12} color="#10B981" style={{ marginRight: 3 }} />
+              <CheckCircle2 size={12} color="#52D6A0" style={{ marginRight: 3 }} />
               <Text style={styles.statusText}>Đã phát hành</Text>
             </View>
           )}
@@ -159,7 +160,7 @@ export default function SalaryListScreen({ navigation }: any) {
           </Text>
           <View style={styles.viewDetailLink}>
             <Text style={styles.viewDetailText}>Xem chi tiết</Text>
-            <ChevronRight size={14} color="#10B981" />
+            <ChevronRight size={14} color="#52D6A0" />
           </View>
         </View>
       </TouchableOpacity>
@@ -167,7 +168,7 @@ export default function SalaryListScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -187,13 +188,13 @@ export default function SalaryListScreen({ navigation }: any) {
       {/* Main Content */}
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#10B981" />
+          <ActivityIndicator size="large" color="#52D6A0" />
           <Text style={styles.loadingText}>Đang tải danh sách phiếu lương...</Text>
         </View>
       ) : slips.length === 0 ? (
         <View style={styles.emptyContainer}>
           <FieldEmptyState
-            icon={<Receipt size={32} color="#10B981" />}
+            icon={<Receipt size={32} color="#52D6A0" />}
             title="Chưa có phiếu lương"
             description="Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành."
           />
@@ -209,23 +210,23 @@ export default function SalaryListScreen({ navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#10B981"
-              colors={['#10B981']}
+              tintColor="#52D6A0"
+              colors={['#52D6A0']}
             />
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#090A0F',
+    backgroundColor: '#0E1119',
   },
   header: {
-    height: 52,
+    height: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -235,15 +236,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(9, 10, 15, 0.95)',
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '700',
     color: '#ffffff',
     letterSpacing: 0.3,
@@ -268,8 +269,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.85)',
-    borderRadius: 20,
+    backgroundColor: '#1A2030',
+    borderRadius: 26,
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     padding: 16,
@@ -326,7 +327,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EF4444',
+    backgroundColor: '#FF986A',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   newBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#ffffff',
+    color: '#0E1119',
     letterSpacing: 0.5,
   },
   statusBadge: {
@@ -349,15 +350,15 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   iconCirclePdf: {
     backgroundColor: 'rgba(244, 63, 94, 0.12)',
     borderColor: 'rgba(244, 63, 94, 0.25)',
   },
   iconCircleImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.12)',
-    borderColor: 'rgba(10, 126, 164, 0.25)',
+    backgroundColor: 'rgba(255, 130, 72, 0.12)',
+    borderColor: 'rgba(255, 130, 72, 0.25)',
   },
   iconCircleDoc: {
     backgroundColor: 'rgba(16, 185, 129, 0.12)',
@@ -387,7 +388,7 @@ const styles = StyleSheet.create({
   summaryAmount: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#52D6A0',
     letterSpacing: 0.3,
   },
   summaryRight: {
@@ -410,9 +411,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(244, 63, 94, 0.3)',
   },
   fileTagImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.15)',
+    backgroundColor: 'rgba(255, 130, 72, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.3)',
+    borderColor: 'rgba(255, 130, 72, 0.3)',
   },
   fileTagDigital: {
     backgroundColor: 'rgba(16, 185, 129, 0.15)',
@@ -431,12 +432,12 @@ const styles = StyleSheet.create({
     color: '#F43F5E',
   },
   fileTagTextImg: {
-    color: '#38BDF8',
+    color: '#FF986A',
   },
   fileTagTextDigital: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -456,6 +457,6 @@ const styles = StyleSheet.create({
   viewDetailText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#10B981',
+    color: '#52D6A0',
   },
 });

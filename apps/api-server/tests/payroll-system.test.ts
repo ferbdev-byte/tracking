@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { PayrollService, PayrollItemInput } from '../src/services/PayrollService';
 import { requirePayrollAdmin } from '../src/routes/payroll';
@@ -197,6 +199,7 @@ async function runPayrollTests() {
     // -------------------------------------------------------------
     // KHỞI TẠO DỮ LIỆU GIẢ CHO TEST TRÊN DB DEV
     // -------------------------------------------------------------
+    assertTestDbStillActive();
     await prisma.organization.createMany({
       data: [
         { id: orgId, name: 'Tổ chức Kiểm thử Payroll' },

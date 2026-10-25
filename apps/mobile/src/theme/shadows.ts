@@ -30,25 +30,25 @@ export const shadows = {
     elevation: 4,
   },
   float: {
-    shadowColor: '#0284c7',
+    shadowColor: '#FF8248',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 3,
   },
   accent: {
     shadowColor: '#fa5d19',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.20,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 3,
   },
   danger: {
     shadowColor: '#dc2626',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
-    elevation: 5,
+    elevation: 3,
   },
 } as const;
 

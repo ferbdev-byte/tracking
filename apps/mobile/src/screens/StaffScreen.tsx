@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl, Image, Linking, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -139,7 +140,7 @@ export default function StaffScreen({ navigation }: any) {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Danh bạ nhân sự"
         onBack={() => {
@@ -188,7 +189,7 @@ export default function StaffScreen({ navigation }: any) {
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
   searchContainer: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.12)',
   },
@@ -224,9 +225,9 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 26,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -241,8 +242,8 @@ const styles = StyleSheet.create({
   avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.2)' },
   avatarPlaceholder: {
     width: 50, height: 50, borderRadius: 25,
-    backgroundColor: 'rgba(10, 126, 164, 0.18)',
-    borderWidth: 1, borderColor: 'rgba(10, 126, 164, 0.3)',
+    backgroundColor: 'rgba(255, 130, 72, 0.18)',
+    borderWidth: 1, borderColor: 'rgba(255, 130, 72, 0.3)',
     alignItems: 'center', justifyContent: 'center'
   },
   
@@ -255,9 +256,9 @@ const styles = StyleSheet.create({
   phoneButton: {
     width: 48, height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(10, 126, 164, 0.18)',
+    backgroundColor: 'rgba(255, 130, 72, 0.18)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.35)',
+    borderColor: 'rgba(255, 130, 72, 0.35)',
     alignItems: 'center', justifyContent: 'center',
     marginLeft: 8
   },

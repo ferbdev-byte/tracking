@@ -1,3 +1,5 @@
+import { clearDiagnosticData } from '../services/DiagnosticHelper';
+import { applyDeveloperUser, getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
@@ -91,12 +93,16 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
       const tStorage = Date.now();
       await setAuthToken(token);
+      const authGeneration = getDeveloperGeneration();
+      await clearDiagnosticData();
       await Promise.all([
-        AsyncStorage.setItem('user', JSON.stringify(user)),
+        AsyncStorage.setItem('user', JSON.stringify({ ...user, isDeveloper: user.isDeveloper === true })),
         AsyncStorage.setItem('remember_me', rememberMe ? 'true' : 'false'),
       ]);
       if (__DEV__) console.log(`[PERF][${Date.now()}] AsyncStorage saved in ${Date.now() - tStorage}ms`);
 
+      if (authGeneration !== getDeveloperGeneration() || await getAuthToken() !== token) return;
+      applyDeveloperUser(user, authGeneration);
       connectSocket()?.catch?.(() => {});
 
       // Success animation trigger
@@ -174,15 +180,15 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: 'transparent',
   },
   safeArea: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 22,
-    justifyContent: 'center',
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    justifyContent: 'flex-start',
+    paddingVertical: 18,
   },
 });

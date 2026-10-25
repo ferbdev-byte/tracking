@@ -65,3 +65,13 @@ export const markAttendancesAsSynced = async (eventIds: string[]) => {
     await db.runAsync(`UPDATE attendances SET synced = 1 WHERE eventId IN (${placeholders})`, chunk);
   }
 };
+
+export const hasPendingStartAttendance = async (userId: string): Promise<boolean> => {
+  const db = await initDatabase();
+  const row: any = await db.getFirstAsync(
+    `SELECT COUNT(*) as count FROM attendances WHERE synced = 0 AND userId = ? AND type = 'START'`,
+    userId
+  );
+  return (row?.count ?? 0) > 0;
+};
+

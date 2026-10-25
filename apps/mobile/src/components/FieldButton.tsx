@@ -51,7 +51,7 @@ export default function FieldButton({
       case 'xl':
         return theme.touchTarget.largeButtonHeight; // 60px
       case 'md':
-        return 44;
+        return theme.touchTarget.minHeight;
       default:
         return theme.touchTarget.buttonHeight; // 52px
     }
@@ -60,11 +60,11 @@ export default function FieldButton({
   const getGradientColors = (): readonly [string, string] => {
     switch (variant) {
       case 'success':
-        return [theme.colors.success, theme.colors.successDark];
+        return [theme.colors.success, theme.colors.success];
       case 'danger':
-        return [theme.colors.danger, theme.colors.dangerDark];
+        return [theme.colors.danger, theme.colors.danger];
       case 'warning':
-        return [theme.colors.warning, theme.colors.warningDark];
+        return [theme.colors.warning, theme.colors.warning];
       default:
         return [theme.colors.primary, theme.colors.primaryDark];
     }

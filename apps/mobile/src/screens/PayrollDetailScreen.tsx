@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -77,7 +78,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -96,12 +97,12 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#0A7EA4" />
+          <ActivityIndicator size="large" color="#FF986A" />
           <Text style={styles.loadingText}>Đang tải chi tiết bảng công...</Text>
         </View>
       ) : error || !slip ? (
         <View style={styles.centerContainer}>
-          <Info size={40} color="#EF4444" />
+          <Info size={40} color="#FF7C8A" />
           <Text style={styles.errorTitle}>{error || 'Không tìm thấy bảng công'}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
@@ -122,7 +123,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#0A7EA4"
+              tintColor="#FF986A"
               colors={['#0A7EA4']}
             />
           }
@@ -139,7 +140,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
                 </Text>
               </View>
               <View style={styles.statusBadge}>
-                <CheckCircle2 size={13} color="#10B981" style={{ marginRight: 4 }} />
+                <CheckCircle2 size={13} color="#52D6A0" style={{ marginRight: 4 }} />
                 <Text style={styles.statusText}>Đã phát hành</Text>
               </View>
             </View>
@@ -167,7 +168,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           {/* Card: Thông tin công & Tăng ca */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Clock size={18} color="#0A7EA4" />
+              <Clock size={18} color="#FF986A" />
               <Text style={styles.sectionTitle}>Thông tin công & Giờ làm</Text>
             </View>
 
@@ -195,7 +196,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
               <View style={styles.gridItem}>
                 <Text style={styles.gridLabel}>Tăng ca</Text>
-                <Text style={[styles.gridValue, { color: '#10B981' }]}>
+                <Text style={[styles.gridValue, { color: '#52D6A0' }]}>
                   {slip.overtimeHours != null ? `${slip.overtimeHours} giờ` : '0 giờ'}
                 </Text>
               </View>
@@ -203,7 +204,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
 
             {slip.isOverStandard && (
               <View style={styles.noteBox}>
-                <Info size={14} color="#0A7EA4" style={{ marginTop: 2, marginRight: 6 }} />
+                <Info size={14} color="#FF986A" style={{ marginTop: 2, marginRight: 6 }} />
                 <Text style={styles.noteBoxText}>
                   Bạn đã hoàn thành đủ công chuẩn. Phần vượt ({slip.overDays} ngày) được ghi nhận vào giờ tăng ca.
                 </Text>
@@ -214,21 +215,21 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           {/* Card: Thời gian nghỉ */}
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
-              <Coffee size={18} color="#F59E0B" />
+              <Coffee size={18} color="#F4C46A" />
               <Text style={styles.sectionTitle}>Thời gian nghỉ trong tháng</Text>
             </View>
 
             <View style={styles.grid2x2}>
               <View style={styles.gridItem}>
                 <Text style={styles.gridLabel}>Số ngày nghỉ</Text>
-                <Text style={[styles.gridValue, { color: '#F59E0B' }]}>
+                <Text style={[styles.gridValue, { color: '#F4C46A' }]}>
                   {slip.leaveDays != null ? `${slip.leaveDays} ngày` : '0 ngày'}
                 </Text>
               </View>
 
               <View style={styles.gridItem}>
                 <Text style={styles.gridLabel}>Số giờ nghỉ</Text>
-                <Text style={[styles.gridValue, { color: '#F59E0B' }]}>
+                <Text style={[styles.gridValue, { color: '#F4C46A' }]}>
                   {slip.leaveHours != null ? `${slip.leaveHours} giờ` : '0 giờ'}
                 </Text>
               </View>
@@ -245,7 +246,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           {slip.note && (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeader}>
-                <FileText size={18} color="#A1A1AA" />
+                <FileText size={18} color="#ABB4CB" />
                 <Text style={styles.sectionTitle}>Ghi chú từ quản trị</Text>
               </View>
               <Text style={styles.noteContent}>{slip.note}</Text>
@@ -253,14 +254,14 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: '#0E1119',
   },
   header: {
     flexDirection: 'row',
@@ -272,15 +273,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '700',
     color: '#ffffff',
     letterSpacing: 0.3,
@@ -299,7 +300,7 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#EF4444',
+    color: '#FF7C8A',
     marginTop: 12,
     textAlign: 'center',
   },
@@ -311,7 +312,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   retryText: {
-    color: '#EF4444',
+    color: '#FF7C8A',
     fontSize: 14,
     fontWeight: '600',
   },
@@ -323,10 +324,10 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   heroCard: {
-    backgroundColor: 'rgba(24, 24, 27, 0.95)',
-    borderRadius: 24,
+    backgroundColor: '#1A2030',
+    borderRadius: 26,
     borderWidth: 1.2,
-    borderColor: 'rgba(10, 126, 164, 0.35)',
+    borderColor: 'rgba(255, 130, 72, 0.35)',
     padding: 20,
     marginBottom: 16,
     shadowColor: '#0A7EA4',
@@ -370,7 +371,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   heroDivider: {
     height: 1,
@@ -395,7 +396,7 @@ const styles = StyleSheet.create({
   },
   heroWorkValue: {
     fontSize: 36,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0A7EA4',
     letterSpacing: 0.5,
   },
@@ -416,8 +417,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   sectionCard: {
-    backgroundColor: 'rgba(24, 24, 27, 0.85)',
-    borderRadius: 20,
+    backgroundColor: '#1A2030',
+    borderRadius: 26,
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.08)',
     padding: 16,
@@ -460,17 +461,17 @@ const styles = StyleSheet.create({
   noteBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: 'rgba(10, 126, 164, 0.1)',
+    backgroundColor: 'rgba(255, 130, 72, 0.1)',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.25)',
+    borderColor: 'rgba(255, 130, 72, 0.25)',
     padding: 10,
     marginTop: 12,
   },
   noteBoxText: {
     flex: 1,
     fontSize: 11,
-    color: '#38BDF8',
+    color: '#FF986A',
     lineHeight: 16,
   },
   leaveInfoBox: {
