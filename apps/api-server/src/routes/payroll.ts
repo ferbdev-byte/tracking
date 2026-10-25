@@ -1,4 +1,5 @@
 import { Router, Response, NextFunction } from 'express';
+import { payrollRun } from '../controllers/payrollRun';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { AuthorizedRequest } from '../middleware/authorization';
@@ -104,6 +105,7 @@ adminPayrollRouter.use(requirePayrollOrAccountant);
 // --- Các route cho cả ACCOUNTANT và SUPER_ADMIN ---
 adminPayrollRouter.get('/periods', getAdminPeriods);
 adminPayrollRouter.get('/periods/:id', getAdminPeriodDetail);
+adminPayrollRouter.post('/periods/:id/prepare-salary', payrollRun);
 adminPayrollRouter.get('/slips/:slipId', getAdminSlipDetail);
 adminPayrollRouter.get('/slips/:slipId/salary-file-url', getAdminSalaryFileUrl);
 
