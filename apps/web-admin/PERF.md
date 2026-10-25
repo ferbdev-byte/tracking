@@ -20,7 +20,7 @@ The new engine retains a session-only adaptive ceiling, falls back further if tw
 
 | Attempt | Verdict | Reason |
 |---|---|---|
-| Retain adaptive tier + one shared monitor | kept | Reproducible callback reduction and effective fallback; regression test passes |
+| Retain adaptive tier + one shared monitor | reverted after rollout | Controlled fixture improves, but user reports global lag unchanged; not proven to be the bottleneck |
 | Change GPS processing, permissions or add DB cache/indexes | not attempted | No evidence links these to the reported global interaction lag |
 
 ## Regression protection
@@ -30,3 +30,5 @@ WebPerformance uses Next.js useReportWebVitals with a stable callback. Browser c
 
 ## Limits
 No Chrome DevTools trace tool is connected, and the accessible production browser is not signed into the dashboard. These controlled results do not prove an INP, FPS or Core Web Vitals improvement on the user's hardware. Validate after rollout with the app graphics setting Auto and actual navigation/typing/map interactions. Global mouse-follow repaint and login mouse-move rerenders remain hypotheses; no unmeasured changes were kept for them. GPS, queues, shift rules, auth and database are untouched by this performance fix.
+
+User field feedback after 4908ec7: still lagging as before. Revert the graphics-controller experiment; retain measurements and add working production diagnostics. The initial console.info diagnostics were stripped by next.config compiler.removeConsole; console.warn is preserved. Do not call the synthetic callback improvement a user-facing performance gain.

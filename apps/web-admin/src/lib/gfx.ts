@@ -18,8 +18,7 @@ export interface GfxState {
 const STORAGE_KEY = 'fieldpulse_gfx_setting';
 let cachedSupported: boolean | null = null;
 let currentSetting: GfxSetting = 'auto';
-let adaptiveTier: GfxTier | null = null;
-const tiers: GfxTier[] = ['high', 'medium', 'low', 'off'];
+let currentTier: GfxTier = 'high';
 const listeners = new Set<(state: GfxState) => void>();
 
 /**
@@ -59,7 +58,7 @@ export function estimateHardwareTier(): 'high' | 'medium' | 'low' {
   if (typeof window === 'undefined') return 'high';
 
   const concurrency = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  const memory = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4 : 4;
+  const memory = typeof navigator !== 'undefined' ? (navigator as any).deviceMemory || 4 : 4;
 
   if (concurrency >= 8 && memory >= 8) {
     return 'high';
@@ -91,7 +90,6 @@ export function getStoredGfxSetting(): GfxSetting {
  */
 export function setGfxSetting(setting: GfxSetting): void {
   currentSetting = setting;
-  adaptiveTier = null;
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY, setting);
@@ -100,7 +98,6 @@ export function setGfxSetting(setting: GfxSetting): void {
     }
   }
   recomputeState();
-  restartWatchdog();
 }
 
 /**
@@ -115,8 +112,7 @@ function resolveTier(setting: GfxSetting): GfxTier {
   if (setting === 'low') return 'low';
   
   // 'auto'
-  const hardwareTier = estimateHardwareTier();
-  return adaptiveTier ? tiers[Math.max(tiers.indexOf(hardwareTier), tiers.indexOf(adaptiveTier))] : hardwareTier;
+  return estimateHardwareTier();
 }
 
 /**
@@ -150,7 +146,7 @@ export function getGfxState(): GfxState {
   }
 
   currentSetting = getStoredGfxSetting();
-  const currentTier = resolveTier(currentSetting);
+  currentTier = resolveTier(currentSetting);
 
   return {
     setting: currentSetting,
@@ -182,59 +178,42 @@ export function subscribeGfx(listener: (state: GfxState) => void): () => void {
   };
 }
 
-// One monitor per page; the adaptive ceiling survives subsequent state reads.
-const watchdogConsumers = new Set<{ onDegrade?: (tier: GfxTier) => void }>();
-let watchdogRaf: number | null = null;
+/**
+ * Hệ thống tự động giám sát FPS trong 2 giây đầu
+ * Nếu FPS thực tế < 40 trong 2s đầu, tự động hạ bậc chất lượng xuống
+ */
+export function createFpsWatchdog(onDegrade?: (newTier: GfxTier) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
 
-function stopWatchdog(): void {
-  if (watchdogRaf !== null) cancelAnimationFrame(watchdogRaf);
-  watchdogRaf = null;
-}
-
-function restartWatchdog(): void {
-  stopWatchdog();
-  if (typeof window === 'undefined' || watchdogConsumers.size === 0 || document.hidden) return;
-  const state = getGfxState();
-  if (state.setting !== 'auto' || state.tier === 'off') return;
   let frames = 0;
   let startTime = performance.now();
+  let rafId: number | null = null;
+  let active = true;
+
   const loop = () => {
-    watchdogRaf = null;
-    if (document.hidden || watchdogConsumers.size === 0) return;
+    if (!active) return;
     frames++;
     const now = performance.now();
     const elapsed = now - startTime;
-    if (elapsed >= 2000) {
-      const state = getGfxState();
-      if (state.setting !== 'auto' || state.tier === 'off') return;
-      if ((frames * 1000) / elapsed < 40) {
-        adaptiveTier = tiers[Math.min(tiers.indexOf(state.tier) + 1, tiers.length - 1)];
-        recomputeState();
-        console.info('[PERF] graphics downgrade', { fps: Math.round((frames * 1000) / elapsed), tier: adaptiveTier });
-        for (const consumer of watchdogConsumers) consumer.onDegrade?.(adaptiveTier);
-        if (adaptiveTier === 'off') return;
-      }
-      frames = 0;
-      startTime = now;
-    }
-    watchdogRaf = requestAnimationFrame(loop);
-  };
-  watchdogRaf = requestAnimationFrame(loop);
-}
 
-export function createFpsWatchdog(onDegrade?: (newTier: GfxTier) => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  const consumer = { onDegrade };
-  watchdogConsumers.add(consumer);
-  if (watchdogConsumers.size === 1) {
-    document.addEventListener('visibilitychange', restartWatchdog);
-    restartWatchdog();
-  }
-  return () => {
-    watchdogConsumers.delete(consumer);
-    if (watchdogConsumers.size === 0) {
-      stopWatchdog();
-      document.removeEventListener('visibilitychange', restartWatchdog);
+    if (elapsed >= 2000) {
+      const avgFps = (frames * 1000) / elapsed;
+      if (avgFps < 40 && currentTier !== 'low' && currentTier !== 'off') {
+        const nextTier = currentTier === 'high' ? 'medium' : 'low';
+        currentTier = nextTier;
+        recomputeState();
+        if (onDegrade) onDegrade(nextTier);
+      }
+      return; // Chỉ đo trong 2 giây đầu
     }
+
+    rafId = requestAnimationFrame(loop);
+  };
+
+  rafId = requestAnimationFrame(loop);
+
+  return () => {
+    active = false;
+    if (rafId) cancelAnimationFrame(rafId);
   };
 }
