@@ -30,3 +30,7 @@ CREATE INDEX "AttendanceBreak_attendanceId_startTime_idx" ON "AttendanceBreak"("
 
 -- AddForeignKey
 ALTER TABLE "AttendanceBreak" ADD CONSTRAINT "AttendanceBreak_attendanceId_fkey" FOREIGN KEY ("attendanceId") REFERENCES "Attendance"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Break records are accessed only through the authorized server API.
+ALTER TABLE "AttendanceBreak" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "AttendanceBreak" FROM anon, authenticated;
