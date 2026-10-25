@@ -59,7 +59,7 @@ export function estimateHardwareTier(): 'high' | 'medium' | 'low' {
   if (typeof window === 'undefined') return 'high';
 
   const concurrency = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  const memory = typeof navigator !== 'undefined' ? (navigator as any).deviceMemory || 4 : 4;
+  const memory = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 4 : 4;
 
   if (concurrency >= 8 && memory >= 8) {
     return 'high';
