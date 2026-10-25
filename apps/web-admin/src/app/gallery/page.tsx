@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight, X, Loader2 } from 'lucide-react';
+import { Camera, Image as ImageIcon, User, Calendar, Clock, ChevronRight, Loader2 } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
 import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
@@ -67,7 +67,7 @@ export default function GalleryPage() {
         const data = await res.json();
         
         // Filter only checkins with images
-        const checkinsWithPhotos = (data.checkins || []).filter((chk: any) => chk.imageUrl);
+        const checkinsWithPhotos = (data.checkins || []).filter((chk: Checkin) => chk.imageUrl);
         setUserPhotos(checkinsWithPhotos);
       } catch (error) {
         console.error('Failed to load photos:', error);
@@ -217,7 +217,7 @@ export default function GalleryPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    {userPhotos.map((photo, idx) => (
+                    {userPhotos.map((photo) => (
                     <div 
                       key={photo.id}
                       onClick={() => openImage(photo)}

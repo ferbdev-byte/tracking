@@ -22,7 +22,7 @@
 .fp-workspace .u040-nav-label { font-size: 12px; letter-spacing: .01em; }
 .fp-nav-active { background: linear-gradient(100deg, #fa5d1924, #fa5d1908); border: 1px solid #fa5d1940; box-shadow: inset 3px 0 #fa7d41; }
 .fp-workspace .u040-footer { margin: 8px 10px 14px; border: 1px solid #26303c; border-radius: 14px; background: #161e28; }
-.fp-workspace-header { height: 72px; background: #0c1016; }
+.fp-workspace-header { height: 64px; background: #0c1016; }
 .fp-header-location { display: flex; flex-direction: column; gap: 4px; }
 .fp-header-location .fp-eyebrow { color: #8d9bad; font-size: 8px; letter-spacing: .13em; }
 .fp-header-divider { color: #fa7d41; padding: 0 6px; }
