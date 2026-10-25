@@ -630,7 +630,10 @@ export async function getSalaryProfilesApi(options?: {
   if (options?.department) params.set('department', options.department);
   const query = params.toString() ? `?${params.toString()}` : '';
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles${query}`);
-  return handleResponse<{ data: SalaryProfileEmployee[]; total: number }>(res, 'Không thể lấy danh sách hồ sơ lương');
+  const result = await handleResponse<SalaryProfileEmployee[] | { data: SalaryProfileEmployee[]; total?: number }>(res, 'Không thể lấy danh sách hồ sơ lương');
+  if (Array.isArray(result)) return { data: result, total: result.length };
+  if (!result || !Array.isArray(result.data)) throw new Error('Dữ liệu danh sách hồ sơ lương không hợp lệ. Vui lòng thử tải lại.');
+  return { data: result.data, total: result.total ?? result.data.length };
 }
 
 export async function bulkUpsertSalaryProfilesApi(

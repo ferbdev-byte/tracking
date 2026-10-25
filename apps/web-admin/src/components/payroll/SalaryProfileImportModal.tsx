@@ -143,6 +143,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
   // Danh sách nhân viên từ Backend
   const [employees, setEmployees] = useState<SalaryProfileEmployee[]>([]);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState('');
 
   // Bộ lọc
   const [searchQuery, setSearchQuery] = useState('');
@@ -174,11 +175,13 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
   // Tải danh sách hồ sơ từ backend
   const fetchProfiles = async () => {
     setLoading(true);
+    setProfileError('');
     try {
       const res = await getSalaryProfilesApi();
       setEmployees(res.data || []);
       setEditedRows({});
     } catch (err: any) {
+      setProfileError(err.message || 'Không thể tải danh sách hồ sơ lương');
       showToast(err.message || 'Không thể tải danh sách hồ sơ lương', 'error');
     } finally {
       setLoading(false);
@@ -543,7 +546,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                 )}
               </div>
               <p className="text-xs text-white/50">
-                Chỉnh sửa trực tiếp hoặc import từ Excel cho bảng lương & phiếu lương
+                Kế toán thiết lập mức lương một lần, cập nhật khi có thay đổi; không cần nhập lại mỗi kỳ.
               </p>
             </div>
           </div>
@@ -702,7 +705,8 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                     ) : filteredEmployees.length === 0 ? (
                       <tr>
                         <td colSpan={9} className="py-12 text-center text-white/40">
-                          Không tìm thấy nhân viên nào phù hợp bộ lọc
+                          {profileError || (employees.length === 0 ? 'Chưa có nhân viên để thiết lập. Quản trị hệ thống cần chuẩn bị tài khoản và mã nhân viên; kế toán sẽ nhập mức lương tại đây.' : 'Không có nhân viên khớp bộ lọc. Hãy xóa từ khóa hoặc tắt bộ lọc hồ sơ.')}
+                          {profileError && <button type="button" onClick={fetchProfiles} className="block mx-auto mt-3 text-purple-300 underline">Thử tải lại danh sách</button>}
                         </td>
                       </tr>
                     ) : (

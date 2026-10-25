@@ -11,7 +11,7 @@ const nodes=t=>!t?[]:Array.isArray(t)?t.flatMap(nodes):typeof t!=='object'?[]:[t
 const button=(tree,label)=>nodes(tree).find(n=>n.type==='button'&&text(n).includes(label));const flush=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  render();await flush();let tree=render();assert.equal(requests[0].mode,'preview');assert.equal(button(tree,'Lưu 1').props.disabled,true);
- const input=nodes(tree).find(n=>n.props?.['aria-label']==='Tiền tăng ca Synthetic employee');input.props.onChange({target:{value:'150000'}});tree=render();assert.equal(button(tree,'Lưu 1').props.disabled,true);
+ const input=nodes(tree).find(n=>n.props?.['aria-label']==='Tiền tăng ca Synthetic employee');input.props.onChange({target:{value:'150.000'}});tree=render();assert.equal(button(tree,'Lưu 1').props.disabled,true);
  const refresh=button(tree,'Cập nhật xem trước');await refresh.props.onClick();await flush();tree=render();assert.equal(requests.at(-1).adjustments[0].overtime,150000);assert.equal(button(tree,'Lưu 1').props.disabled,true);
  const confirm=nodes(tree).find(n=>n.type==='input'&&n.props.type==='checkbox');confirm.props.onChange({target:{checked:true}});tree=render();assert.equal(button(tree,'Lưu 1').props.disabled,false);
  button(tree,'Lưu 1').props.onClick();await flush();assert.equal(requests.at(-1).mode,'save');assert.equal(requests.at(-1).confirm,true);assert.equal(requests.at(-1).revision,'b'.repeat(64));assert.equal(saved,1);assert.equal(closed,1);
