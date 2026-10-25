@@ -35,6 +35,7 @@ interface TimesheetImportModalProps {
   open: boolean;
   onClose: () => void;
   onSuccess: (periodId: string) => void;
+  standardWorkDays?: number;
   initialMonth?: number;
   initialYear?: number;
 }
@@ -50,6 +51,7 @@ export default function TimesheetImportModal({
   open,
   onClose,
   onSuccess,
+  standardWorkDays,
   initialMonth,
   initialYear
 }: TimesheetImportModalProps) {
@@ -152,7 +154,7 @@ export default function TimesheetImportModal({
     setAckDuplicateOverwrite(false);
 
     try {
-      const result = await parseTimesheetFile(file);
+      const result = await parseTimesheetFile(file, standardWorkDays ? { standardWorkDays } : undefined);
       setSelectedFile(file);
       setParsedData(result);
       setSelectedMonth(result.month);
@@ -326,7 +328,7 @@ export default function TimesheetImportModal({
                 Nhập bảng chấm công từ Excel
               </h2>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                Đọc dữ liệu chấm công từ file .xlsx để cập nhật ngày công và giờ tăng ca cho kỳ lương
+                Đọc Excel → đối soát mã nhân viên → xem trước → xác nhận lưu. {standardWorkDays ? `Áp dụng chuẩn ${standardWorkDays} công; giờ tăng ca lấy riêng từ file.` : 'Giữ công chuẩn theo file.'}
               </p>
             </div>
           </div>
@@ -696,7 +698,7 @@ export default function TimesheetImportModal({
               {/* Ghi chú chân bảng */}
               <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between flex-wrap gap-2 pt-1">
                 <div>
-                  * Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-slate-300">Số ngày trong tháng - 2</strong>.
+                  {standardWorkDays ? <>Công chuẩn áp dụng: <strong className="text-slate-300">{standardWorkDays} công</strong>, không đổi theo số ngày trong tháng.</> : <>* Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-slate-300">Số ngày trong tháng - 2</strong>.</>}
                 </div>
                 <div>
                   Backend sẽ tự động kiểm tra lại tính hợp lệ của từng nhân viên trước khi ghi vào cơ sở dữ liệu.
