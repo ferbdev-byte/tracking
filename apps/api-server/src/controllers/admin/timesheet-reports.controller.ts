@@ -263,7 +263,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 
       if (detailed.trackingStatus === 'LIVE') liveCount++;
       else if (detailed.trackingStatus === 'RECENT') recentCount++;
-      else if (detailed.trackingStatus === 'STALE') staleCount++;
+      else if (detailed.trackingStatus === 'STALE' || detailed.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') staleCount++;
       else if (detailed.trackingStatus === 'OFFLINE') offlineTrackingCount++;
       else if (detailed.trackingStatus === 'NOT_TRACKING') notTrackingCount++;
       else notStartedCount++;
