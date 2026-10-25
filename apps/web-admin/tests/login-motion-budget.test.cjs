@@ -25,3 +25,31 @@ assert.equal(updates, 0, 'pointer animation must not rerender the login form');
 const scene = fs.readFileSync(path.join(__dirname, '../src/components/three/scenes/CommandCenterGlobe.tsx'), 'utf8');
 assert.ok(!scene.includes('new THREE.BufferGeometry()'), 'arc geometries must use managed stable buffers');
 console.log('PASS: pointer render budget and managed arc buffers');
+// Exercise the actual logo effect: pointer remains live without React rendering.
+const ticker = new Set(), calls = [], effects = [];
+const pointer = {current: {x: 0, y: 0}};
+const logoReact = {useState: () => [false, () => {}], useRef: () => ({current: value => calls.push(value)}), useEffect(fn, deps) { if (deps?.[0] === pointer) effects.push(fn); }};
+const logoMod = {exports: {}};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/components/login/AnimatedLogo.tsx'), 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX}}).outputText, {
+ module: logoMod, exports: logoMod.exports, document: {hidden: false}, require(id) {
+  if (id === 'react') return logoReact;
+  if (id === 'react/jsx-runtime') return require(id);
+  if (id === 'gsap') return {__esModule: true, default: {ticker: {add: fn => ticker.add(fn), remove: fn => ticker.delete(fn)}}};
+  if (id.endsWith('useGfxQuality')) return {useGfxQuality: () => ({tier: 'high'})};
+  if (id.endsWith('useReducedMotion')) return {useReducedMotion: () => false};
+  return new Proxy(noop, {get: () => noop});
+ }
+});
+logoMod.exports.default({mousePosRef: pointer});
+assert.equal(effects.length, 1);
+const cleanup = effects[0]();
+assert.equal(ticker.size, 1);
+for (const fn of ticker) fn();
+assert.equal(calls.length, 4);
+for (const fn of ticker) fn();
+assert.equal(calls.length, 4, 'idle pointer must not restart tilt tweens');
+pointer.current = {x: .5, y: -.25};
+for (const fn of ticker) fn();
+assert.deepEqual(calls.slice(-4), [3, 6, -1.75, .875]);
+cleanup(); assert.equal(ticker.size, 0, 'unmount must remove the animation listener');
+console.log('PASS: live logo tilt, idle coalescing and ticker cleanup');
