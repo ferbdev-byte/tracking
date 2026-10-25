@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -245,7 +246,7 @@ export default function LeaveScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -378,7 +379,7 @@ export default function LeaveScreen({ navigation }: any) {
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -392,7 +393,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
   },
   backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   title: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary },
@@ -472,13 +473,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
+  submitText: { color: '#0E1119', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   
   list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     padding: 16,
-    borderRadius: 20,
+    borderRadius: 26,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',

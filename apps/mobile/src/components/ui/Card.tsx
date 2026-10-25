@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   },
   // Dark Glass Cards (WCAG AA compliant contrast, tech 1px highlight border)
   surface: {
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     borderColor: 'rgba(255, 255, 255, 0.12)',
     ...theme.shadows.card,
   },
@@ -129,17 +129,17 @@ const styles = StyleSheet.create({
     ...theme.shadows.float,
   },
   elevated: {
-    backgroundColor: 'rgba(39, 39, 42, 0.85)',
+    backgroundColor: '#242C40',
     borderColor: 'rgba(255, 255, 255, 0.18)',
     ...theme.shadows.elevated,
   },
   outlined: {
-    backgroundColor: 'rgba(24, 24, 27, 0.50)',
+    backgroundColor: '#1A2030',
     borderColor: theme.colors.primary,
     borderWidth: 1.2,
   },
   subtle: {
-    backgroundColor: 'rgba(24, 24, 27, 0.60)',
+    backgroundColor: '#1A2030',
     borderColor: 'rgba(255, 255, 255, 0.08)',
   },
 });

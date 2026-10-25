@@ -172,5 +172,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     minHeight: 52,
   },
-  submitBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  submitBtnText: { ...theme.typography.h3, color: '#0E1119', fontSize: 15, fontWeight: '700' },
 });

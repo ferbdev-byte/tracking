@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -78,7 +79,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Giám sát đội ngũ</Text>
         <AnimatedButton
@@ -157,7 +158,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                       />
                     ) : (
                       <LinearGradient 
-                        colors={[theme.colors.primary, '#0369a1']}
+                        colors={[theme.colors.primary, '#C94F1C']}
                         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
                         style={styles.avatar}
                       >
@@ -192,7 +193,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
           })}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1, borderBottomColor: theme.colors.border,
   },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: theme.colors.textPrimary },
+  headerTitle: { fontSize: 22, fontWeight: '800', color: theme.colors.textPrimary },
   refreshButton: { 
     width: 40, height: 40, backgroundColor: theme.colors.background, 
     borderRadius: 20, borderWidth: 1, borderColor: theme.colors.borderStrong,
@@ -226,7 +227,7 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     width: '48%', backgroundColor: theme.colors.surface,
-    padding: 16, borderRadius: 16,
+    padding: 16, borderRadius: 26,
     borderWidth: 1, borderColor: theme.colors.border,
     ...theme.shadows.card
   },
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
   employeeList: { gap: 12 },
   empCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 18,
+    borderRadius: 26,
     borderWidth: 1, borderColor: theme.colors.border,
     padding: 16,
     ...theme.shadows.card

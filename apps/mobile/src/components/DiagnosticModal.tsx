@@ -1,6 +1,7 @@
+import DeveloperLab from './DeveloperLab';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperAccess } from '../services/DeveloperAccessState';
-import { sendDeveloperSnapshot } from '../services/DeveloperSnapshots';
 import React, { useState, useEffect } from 'react';
 import {
   Modal,
@@ -53,22 +54,22 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
     if (!getDeveloperAccess()) return;
     try {
       setLoading(true);
-      const [diagSummary, diagLogs, dbCounts, bgActive, oldestPending] = await Promise.all([
+      const [diagSummary, diagLogs, dbCounts, bgActive, oldestPending, shiftStatus] = await Promise.all([
         getGpsDiagnostic(),
         getDiagnosticLogs(),
         getGpsDatabaseFullCounts(),
         isBackgroundTrackingRunning().catch(() => false),
         getOldestPendingTimestamp(),
+        AsyncStorage.getItem('attendance_shift_status'),
       ]);
       setSummary(diagSummary);
       setLogs(diagLogs);
       setCounts(dbCounts);
       setIsSyncingVal(getIsSyncing());
-      setPolicyVal(getTrackingPolicy(Date.now()));
+      setPolicyVal(getTrackingPolicy(Date.now(), shiftStatus || undefined));
       setIsBgActive(bgActive);
       setOldestPendingTime(oldestPending);
       setAppStateVal(AppState.currentState);
-      void sendDeveloperSnapshot();
     } catch (err) {
       console.warn('[DiagnosticModal] Failed to load diag data:', err);
     } finally {
@@ -139,13 +140,13 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
       <SafeAreaView style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.headerTitle}>Chẩn đoán Vị trí & Dịch vụ Nền</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.headerTitle}>Thông số & kiểm tra kỹ thuật</Text>
             <Text style={styles.headerSubtitle}>Dev · Realtime Inspection</Text>
           </View>
           <View style={styles.headerActions}>
             <TouchableOpacity style={styles.iconButton} onPress={loadData} disabled={loading}>
-              <RefreshCw size={18} color="#94A3B8" />
+              <RefreshCw size={18} color="#ABB4CB" />
             </TouchableOpacity>
             <TouchableOpacity style={styles.iconButton} onPress={onClose}>
               <X size={20} color="#F8FAFC" />
@@ -155,11 +156,12 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 
         {loading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color="#38BDF8" />
+            <ActivityIndicator size="large" color="#FF986A" />
             <Text style={styles.loadingText}>Đang đọc dữ liệu chẩn đoán...</Text>
           </View>
         ) : (
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+            <DeveloperLab />
             {/* Quick Status Cards */}
             <View style={styles.card}>
               <Text style={styles.cardHeader}>1. TRẠNG THÁI HỆ THỐNG HIỆN TẠI</Text>
@@ -209,11 +211,11 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
                   <Text style={styles.counterLabel}>Chờ gửi (0)</Text>
                 </View>
                 <View style={styles.counterBox}>
-                  <Text style={[styles.counterValue, { color: '#22C55E' }]}>{counts.synced}</Text>
+                  <Text style={[styles.counterValue, { color: '#52D6A0' }]}>{counts.synced}</Text>
                   <Text style={styles.counterLabel}>Đã gửi (1)</Text>
                 </View>
                 <View style={styles.counterBox}>
-                  <Text style={[styles.counterValue, { color: '#EF4444' }]}>{counts.quarantined}</Text>
+                  <Text style={[styles.counterValue, { color: '#FF7C8A' }]}>{counts.quarantined}</Text>
                   <Text style={styles.counterLabel}>Cách ly (-1)</Text>
                 </View>
               </View>
@@ -249,7 +251,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
                 Thời gian: <Text style={styles.textWhite}>{summary?.lastSyncAt ? new Date(summary.lastSyncAt).toLocaleTimeString('vi-VN') : 'Chưa có'}</Text>
               </Text>
               <Text style={styles.textSmall}>
-                Kết quả: <Text style={[styles.textWhite, summary?.lastSyncResult === 'SUCCESS' ? { color: '#22C55E' } : { color: '#EF4444' }]}>
+                Kết quả: <Text style={[styles.textWhite, summary?.lastSyncResult === 'SUCCESS' ? { color: '#52D6A0' } : { color: '#FF7C8A' }]}>
                   {summary?.lastSyncResult ?? 'N/A'}
                 </Text>
               </Text>
@@ -284,12 +286,12 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
         {/* Footer Actions */}
         <View style={styles.footer}>
           <TouchableOpacity style={[styles.actionBtn, styles.copyBtn]} onPress={handleCopy}>
-            <Copy size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Copy size={16} color="#0E1119" style={{ marginRight: 6 }} />
             <Text style={styles.actionBtnText}>Sao chép / Chia sẻ</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.actionBtn, styles.clearBtn]} onPress={handleClear}>
-            <Trash2 size={16} color="#EF4444" style={{ marginRight: 6 }} />
-            <Text style={[styles.actionBtnText, { color: '#EF4444' }]}>Xóa log</Text>
+            <Trash2 size={16} color="#FF7C8A" style={{ marginRight: 6 }} />
+            <Text style={[styles.actionBtnText, { color: '#FF7C8A' }]}>Xóa log</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -300,7 +302,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141925',
   },
   header: {
     flexDirection: 'row',
@@ -309,7 +311,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#242C40',
   },
   headerTitle: {
     fontSize: 16,
@@ -318,7 +320,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 11,
-    color: '#38BDF8',
+    color: '#FF986A',
     fontWeight: '600',
   },
   headerActions: {
@@ -329,7 +331,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#242C40',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -340,7 +342,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    color: '#94A3B8',
+    color: '#ABB4CB',
     fontSize: 13,
   },
   scroll: {
@@ -351,7 +353,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#242C40',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
@@ -360,7 +362,7 @@ const styles = StyleSheet.create({
   cardHeader: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#38BDF8',
+    color: '#FF986A',
     letterSpacing: 0.5,
     marginBottom: 8,
   },
@@ -372,7 +374,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#ABB4CB',
     fontWeight: '500',
   },
   badge: {
@@ -401,7 +403,7 @@ const styles = StyleSheet.create({
   },
   counterBox: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141925',
     borderRadius: 8,
     padding: 10,
     alignItems: 'center',
@@ -415,13 +417,13 @@ const styles = StyleSheet.create({
   },
   counterLabel: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#ABB4CB',
     marginTop: 2,
     fontWeight: '600',
   },
   textSmall: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#ABB4CB',
     marginVertical: 2,
   },
   textWhite: {
@@ -430,7 +432,7 @@ const styles = StyleSheet.create({
   },
   textMuted: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
   },
   droppedList: {
     marginTop: 6,
@@ -445,11 +447,11 @@ const styles = StyleSheet.create({
   },
   errorBox: {
     marginTop: 6,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#141925',
     padding: 8,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: '#FF7C8A',
   },
   errorText: {
     fontSize: 11,
@@ -462,7 +464,7 @@ const styles = StyleSheet.create({
     padding: 10,
     maxHeight: 250,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: '#242C40',
   },
   logLine: {
     fontSize: 10.5,
@@ -472,7 +474,7 @@ const styles = StyleSheet.create({
   },
   emptyLogText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#8291A8',
     fontStyle: 'italic',
   },
   footer: {
@@ -480,28 +482,28 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 14,
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
-    backgroundColor: '#0F172A',
+    borderTopColor: '#242C40',
+    backgroundColor: '#141925',
   },
   actionBtn: {
     flex: 1,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    height: 44,
+    minHeight: 48,
     borderRadius: 8,
   },
   copyBtn: {
-    backgroundColor: '#0284C7',
+    backgroundColor: '#FA5D19',
   },
   clearBtn: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#242C40',
     borderWidth: 1,
     borderColor: '#334155',
   },
   actionBtnText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#0E1119',
   },
 });

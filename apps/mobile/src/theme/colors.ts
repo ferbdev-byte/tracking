@@ -1,3 +1,4 @@
+import { palette } from './designTokens';
 // Design Tokens - Color Palette aligned with web-admin & enterprise field needs
 
 export const lightColors = {
@@ -62,66 +63,6 @@ export const lightColors = {
   skeletonHighlight: '#f8fafc',
 };
 
-export const darkColors: typeof lightColors = {
-  // Base Backgrounds (Deep dark zinc aesthetic matching web-admin)
-  background: '#09090b', // zinc-950
-  backgroundSubtle: '#18181b', // zinc-900
-  surface: '#18181b', // zinc-900
-  surfaceElevated: '#27272a', // zinc-800
-  surfaceCard: '#18181b',
-  surfaceHover: 'rgba(255, 255, 255, 0.06)',
-
-  // Brand Accents
-  primary: '#38bdf8', // sky-400 for dark mode clarity
-  primaryLight: '#7dd3fc',
-  primaryDark: '#0284c7',
-  primaryGlow: 'rgba(56, 189, 248, 0.22)',
-
-  // Heat Accent (Aligned with web-admin)
-  accent: '#fa5d19',
-  accentHover: '#ea580c',
-  accentGlow: 'rgba(250, 93, 25, 0.30)',
-  accentSubtle: 'rgba(250, 93, 25, 0.15)',
-
-  // Secondary
-  secondary: '#94a3b8',
-  secondaryLight: '#cbd5e1',
-
-  // Status & Telemetry
-  success: '#22c55e',
-  successLight: 'rgba(34, 197, 94, 0.18)',
-  successDark: '#16a34a',
-  live: '#22c55e',
-  liveGlow: 'rgba(34, 197, 94, 0.30)',
-
-  warning: '#f59e0b',
-  warningLight: 'rgba(245, 158, 11, 0.18)',
-  warningDark: '#d97706',
-
-  danger: '#ef4444',
-  dangerLight: 'rgba(239, 68, 68, 0.18)',
-  dangerDark: '#dc2626',
-
-  info: '#3b82f6',
-  infoLight: 'rgba(59, 130, 246, 0.18)',
-
-  // High-contrast Typography for dark mode
-  textPrimary: '#fafafa', // zinc-50
-  textSecondary: '#d4d4d8', // zinc-300
-  textTertiary: '#a1a1aa', // zinc-400
-  textMuted: '#71717a', // zinc-500
-  textInverted: '#09090b',
-
-  // Structural & Borders
-  border: '#27272a', // zinc-800
-  borderStrong: '#3f3f46', // zinc-700
-  borderActive: '#38bdf8',
-  divider: '#27272a',
-  transparent: 'transparent',
-  overlay: 'rgba(0, 0, 0, 0.80)',
-  overlayLight: 'rgba(24, 24, 27, 0.85)',
-  skeletonBase: '#27272a',
-  skeletonHighlight: '#3f3f46',
-};
+export const darkColors: typeof lightColors & Record<keyof typeof palette, string> = { ...lightColors, ...palette };
 
 export type ThemeColors = typeof lightColors;

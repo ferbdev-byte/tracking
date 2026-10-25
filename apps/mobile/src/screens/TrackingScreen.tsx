@@ -1,3 +1,7 @@
+import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
+import TrackingInstrument from '../components/tracking/TrackingInstrument';
+import PulseOrbit from '../components/ui/PulseOrbit';
+import { useVisualMotion } from '../hooks/useVisualMotion';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState, useEffect, useRef } from "react";
@@ -16,7 +20,6 @@ import {
   LayoutAnimation,
   UIManager,
   Animated,
-  Easing,
   Modal,
   DeviceEventEmitter,
   TouchableOpacity,
@@ -119,6 +122,7 @@ export const useBottomBarLayout = () => {
 
 export default function TrackingScreen({ navigation }: any) {
   const { insets, bottomInset, bottomOffsetWithTabBar } = useBottomBarLayout();
+  const visualMotion = useVisualMotion();
   const [currentLocation, setCurrentLocation] = useState<{
     latitude: number;
     longitude: number;
@@ -153,7 +157,6 @@ export default function TrackingScreen({ navigation }: any) {
   const lastEmittedRef = useRef<{ lat: number; lng: number } | null>(null);
   const bootInProgressRef = useRef(false);
 
-  const gpsPulseAnim = useRef(new Animated.Value(0)).current;
 
   // Check-in UX State
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
@@ -202,22 +205,7 @@ export default function TrackingScreen({ navigation }: any) {
     }
   };
 
-  useEffect(() => {
-    if (isReduceMotionEnabled()) {
-      gpsPulseAnim.setValue(0.5);
-      return;
-    }
-    const pulseLoop = Animated.loop(
-      Animated.timing(gpsPulseAnim, {
-        toValue: 1,
-        duration: 1800,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }),
-    );
-    pulseLoop.start();
-    return () => pulseLoop.stop();
-  }, [gpsPulseAnim]);
+
 
   // Keep userRef in sync so GPS callback always has the latest user (avoids stale closure)
   useEffect(() => {
@@ -1680,7 +1668,7 @@ export default function TrackingScreen({ navigation }: any) {
           <SafeAreaView style={styles.successContainer}>
             <Animated.View style={styles.successCircle}>
               <CheckCircle2
-                color={successSynced ? C.success : "#F59E0B"}
+                color={successSynced ? C.success : "#F4C46A"}
                 size={72}
               />
             </Animated.View>
@@ -1810,7 +1798,7 @@ export default function TrackingScreen({ navigation }: any) {
               alignItems: 'center',
               justifyContent: 'center',
               borderWidth: 1,
-              borderColor: '#F59E0B',
+              borderColor: '#F4C46A',
             }}
           >
             <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309', letterSpacing: 0.5 }}>
@@ -1844,122 +1832,7 @@ export default function TrackingScreen({ navigation }: any) {
           )}
 
           {shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED" ? (
-            <View style={[styles.noShiftView, { paddingBottom: bottomOffsetWithTabBar + 24 }]}>
-              {/* Friendly Shift Info Dashboard */}
-              <View
-                style={[
-                  styles.privacyDashboard,
-                  {
-                    backgroundColor: C.surface,
-                    shadowColor: C.shadow,
-                    borderColor: C.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.privacyHeader,
-                    { borderBottomColor: C.border },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.privacyIconBox,
-                      { backgroundColor: C.accentLight },
-                    ]}
-                  >
-                    <CheckCircle2 color={C.accent} size={24} />
-                  </View>
-                  <Text style={[styles.privacyTitle, { color: C.text }]}>
-                    Sẵn sàng làm việc
-                  </Text>
-                </View>
-
-                <View style={styles.privacyInfoRow}>
-                  <View
-                    style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}
-                  >
-                    <Clock size={16} color={C.subText} />
-                  </View>
-                  <Text style={[styles.privacyInfoText, { color: C.text }]}>
-                    Giờ hành chính: 08:00 - 17:30
-                  </Text>
-                </View>
-                <View style={styles.privacyInfoRow}>
-                  <View
-                    style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}
-                  >
-                    <ShieldCheck size={16} color={C.success} />
-                  </View>
-                  <Text style={[styles.privacyInfoText, { color: C.text }]}>
-                    Bảo vệ quyền riêng tư
-                  </Text>
-                </View>
-
-                <Text style={[styles.privacySubtitle, { color: C.subText }]}>
-                  {user?.allowTrackingWithoutShift
-                    ? "Hệ thống tự động theo dõi vị trí trong khung giờ làm việc (08:00 - 17:30)."
-                    : "Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc."}
-                </Text>
-              </View>
-
-              <View style={{ width: "100%", marginTop: 16 }}>
-                <AnimatedButton
-                  onPress={handleStartShift}
-                  disabled={isShiftLoading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Bắt đầu ca làm"
-                  accessibilityState={{ disabled: isShiftLoading, busy: isShiftLoading }}
-                >
-                  <LinearGradient
-                    colors={[theme.colors.primary, theme.colors.primaryDark]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{
-                      height: 58,
-                      borderRadius: theme.radius.md,
-                      flexDirection: "row",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      ...theme.shadows.float,
-                    }}
-                  >
-                    {isShiftLoading ? (
-                      <View style={{ flexDirection: "row", alignItems: "center" }}>
-                        <ActivityIndicator color="#ffffff" style={{ marginRight: 8 }} />
-                        <Text
-                          style={{
-                            color: "#ffffff",
-                            fontSize: 15,
-                            fontWeight: "700",
-                          }}
-                        >
-                          {shiftLoadingStep || "Đang xử lý..."}
-                        </Text>
-                      </View>
-                    ) : (
-                      <>
-                        <PowerOff
-                          color="#ffffff"
-                          size={20}
-                          style={{ marginRight: 8 }}
-                        />
-                        <Text
-                          style={{
-                            color: "#ffffff",
-                            fontSize: 16,
-                            fontWeight: "800",
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          BẮT ĐẦU CA LÀM
-                        </Text>
-                      </>
-                    )}
-                  </LinearGradient>
-                </AnimatedButton>
-              </View>
-            </View>
+            <ShiftStartPanel loading={isShiftLoading} loadingStep={shiftLoadingStep} allowTrackingWithoutShift={!!user?.allowTrackingWithoutShift} motion={visualMotion} bottomInset={bottomOffsetWithTabBar} onStart={handleStartShift} />
           ) : (
             <View style={styles.activeShiftView}>
               {/* Header: Greeting & Time */}
@@ -1989,151 +1862,7 @@ export default function TrackingScreen({ navigation }: any) {
                 </View>
               </View>
 
-              {/* Bento Map / Radar Box (Placeholder cho Map) */}
-              <View
-                style={[
-                  styles.radarBentoBox,
-                  { backgroundColor: C.surface, shadowColor: C.shadow },
-                ]}
-              >
-                <View
-                  style={[styles.radarHeader, { borderBottomColor: C.border }]}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <View style={{ position: "relative", width: 14, height: 14, justifyContent: "center", alignItems: "center" }}>
-                      <Animated.View
-                        style={[
-                          styles.pulseDotRing,
-                          {
-                            backgroundColor: currentLocation ? C.success : C.warning,
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [1, 2.4],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.7, 1],
-                              outputRange: [0.7, 0.2, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[styles.pulseDot, { backgroundColor: currentLocation ? C.success : C.warning }]}
-                      />
-                    </View>
-                    <Text style={[styles.radarTitle, { color: C.text }]}>
-                      {currentLocation ? "Tọa độ GPS hiện tại" : "Đang lấy tín hiệu GPS..."}
-                    </Text>
-                  </View>
-                  <AnimatedButton
-                    onPress={handleManualSync}
-                    style={[styles.syncBtn, { backgroundColor: C.bg }]}
-                  >
-                    <RefreshCw size={16} color={C.subText} />
-                  </AnimatedButton>
-                </View>
-
-                <View style={styles.radarContainer}>
-                  <View
-                    style={[
-                      styles.radarCircle1,
-                      { borderColor: C.accentLight },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.radarCircle2,
-                        { borderColor: "rgba(10, 126, 164, 0.15)" },
-                      ]}
-                    >
-                      <Animated.View
-                        style={[
-                          styles.radarPing,
-                          {
-                            backgroundColor: "rgba(2, 132, 199, 0.18)",
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [0.8, 2.3],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.6, 1],
-                              outputRange: [0.6, 0.2, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <Animated.View
-                        style={[
-                          styles.radarPing,
-                          {
-                            backgroundColor: "rgba(34, 197, 94, 0.14)",
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [1.1, 2.8],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.5, 1],
-                              outputRange: [0.45, 0.1, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.locationPin,
-                          { backgroundColor: "rgba(10, 126, 164, 0.2)" },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.locationPinInner,
-                            { backgroundColor: C.accent },
-                          ]}
-                        />
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                <View
-                  style={[styles.radarFooter, { borderTopColor: C.border }]}
-                >
-                  <View style={styles.radarStat}>
-                    <Text style={[styles.radarStatLabel, { color: C.subText }]}>
-                      Khoảng cách
-                    </Text>
-                    <Text style={[styles.radarStatValue, { color: C.text }]}>
-                      -- km
-                    </Text>
-                  </View>
-                  <View style={styles.radarStat}>
-                    <Text style={[styles.radarStatLabel, { color: C.subText }]}>
-                      Thời gian
-                    </Text>
-                    <Text style={[styles.radarStatValue, { color: C.text }]}>
-                      {elapsedTime}
-                    </Text>
-                  </View>
-                </View>
-              </View>
+              <TrackingInstrument elapsed={elapsedTime} status={shiftStatus} location={currentLocation} policy={getTrackingPolicy(Date.now(), shiftStatus)} online={isOnline} motion={visualMotion} onSync={handleManualSync} />
 
               {/* History Section */}
               <View style={styles.historyBlock}>
@@ -2267,7 +1996,7 @@ export default function TrackingScreen({ navigation }: any) {
             style={[
               styles.floatingActions,
               {
-                backgroundColor: "rgba(24, 24, 27, 0.92)",
+                backgroundColor: "#1A2030",
                 borderColor: C.border,
                 bottom: bottomOffsetWithTabBar + 10,
               },
@@ -2290,7 +2019,7 @@ export default function TrackingScreen({ navigation }: any) {
                   accessibilityLabel="Tiếp tục làm việc"
                 >
                   <LinearGradient
-                    colors={[theme.colors.success, "#22c55e"]}
+                    colors={[theme.colors.success, "#52D6A0"]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
@@ -2418,7 +2147,7 @@ export default function TrackingScreen({ navigation }: any) {
                       colors={
                         policy === "ALLOWED"
                           ? [theme.colors.primary, theme.colors.primaryDark]
-                          : ["#94a3b8", "#64748b"]
+                          : ["#ABB4CB", "#64748b"]
                       }
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 1 }}
@@ -2506,13 +2235,13 @@ export default function TrackingScreen({ navigation }: any) {
 
 const C = {
   bg: "transparent",
-  surface: "rgba(24, 24, 27, 0.78)",
+  surface: "#1A2030",
   text: theme.colors.textPrimary,
   subText: theme.colors.textSecondary,
   border: "rgba(255, 255, 255, 0.12)",
   borderStrong: "rgba(255, 255, 255, 0.22)",
   accent: theme.colors.primary,
-  accentLight: "rgba(10, 126, 164, 0.18)",
+  accentLight: "rgba(255, 130, 72, 0.18)",
   danger: theme.colors.danger,
   dangerLight: "rgba(255, 69, 58, 0.18)",
   success: theme.colors.success,
@@ -2522,7 +2251,6 @@ const C = {
 
 const styles = StyleSheet.create({
   container: { flex: 1, position: "relative" },
-  bgDeco: { position: "absolute" },
   scrollContent: { flexGrow: 1, paddingBottom: 280, paddingTop: 16 },
 
   noShiftView: {
@@ -2534,13 +2262,13 @@ const styles = StyleSheet.create({
   },
 
   privacyDashboard: {
-    padding: 24,
-    borderRadius: 28,
+    padding: 20,
+    borderRadius: 26,
     borderWidth: 1,
     marginBottom: 40,
-    elevation: 8,
+    elevation: 3,
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
   },
   privacyHeader: {
@@ -2581,44 +2309,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  swipeTrackWrapper: { paddingHorizontal: 16, width: "100%" },
-  swipeTrack: {
-    height: 72,
-    borderRadius: 36,
-    overflow: "hidden",
-    position: "relative",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  swipeFill: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 36,
-  },
-  swipeTextContainer: {
-    position: "absolute",
-    width: "100%",
-    alignItems: "center",
-  },
-  swipeText: { fontSize: 14, fontWeight: "700", letterSpacing: 1.5 },
-  swipeThumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    position: "absolute",
-    left: 4,
-    top: 4,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-
   activeShiftView: { paddingHorizontal: 20 },
   bentoHeaderRow: {
     flexDirection: "row",
@@ -2631,75 +2321,6 @@ const styles = StyleSheet.create({
   userNameText: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5 },
   clockTime: { fontSize: 16, fontWeight: "700" },
   dateText: { fontSize: 13, marginTop: 2 },
-
-  radarBentoBox: {
-    padding: 0,
-    borderRadius: 28,
-    borderWidth: 1,
-    overflow: "hidden",
-    marginBottom: 28,
-    elevation: 8,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
-    shadowRadius: 20,
-  },
-  radarHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-  },
-  pulseDot: { width: 8, height: 8, borderRadius: 4 },
-  radarTitle: { fontSize: 15, fontWeight: "700" },
-  syncBtn: { padding: 8, borderRadius: 16 },
-
-  radarContainer: {
-    height: 240,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-  },
-  radarCircle1: {
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  radarCircle2: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  radarPing: {
-    position: "absolute",
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  locationPin: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  locationPinInner: { width: 12, height: 12, borderRadius: 6 },
-
-  radarFooter: { flexDirection: "row", padding: 20, borderTopWidth: 1 },
-  radarStat: { flex: 1, alignItems: "center" },
-  radarStatLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 6,
-    letterSpacing: 0.5,
-  },
-  radarStatValue: { fontSize: 18, fontWeight: "800" },
 
   historyBlock: { marginTop: 8 },
   historyHeaderTitle: {
@@ -2734,7 +2355,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     elevation: 4,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
   },
   timelineHeaderRow: {
@@ -2755,12 +2376,6 @@ const styles = StyleSheet.create({
   timelineStatusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   statusIndicator: { width: 8, height: 8, borderRadius: 4 },
   timelineStatus: { fontSize: 13, fontWeight: "600" },
-  pulseDotRing: {
-    position: "absolute",
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
 
   floatingActions: {
     position: "absolute",
@@ -2773,10 +2388,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: "center",
     zIndex: 99,
-    elevation: 8,
+    elevation: 3,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
   },
   actionBtnPrimary: {
@@ -2786,13 +2401,13 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 56,
     borderRadius: 28,
-    elevation: 6,
-    shadowColor: "#0A7EA4",
+    elevation: 3,
+    shadowColor: "#FF986A",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 16,
   },
-  actionBtnPrimaryText: { color: "#ffffff", fontWeight: "800", fontSize: 15 },
+  actionBtnPrimaryText: { color: "#0E1119", fontWeight: "800", fontSize: 15 },
   actionBtnSecondary: {
     height: 56,
     borderRadius: 28,
@@ -2844,39 +2459,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.6)",
     backgroundColor: "transparent",
   },
-  scannerCircle: {
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    overflow: "hidden",
-    borderWidth: 2,
-    borderColor: "#0A7EA4",
-    shadowColor: "#0A7EA4",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 30,
-    elevation: 10,
-    backgroundColor: "transparent",
-  },
-  scannerRing1: {
-    position: "absolute",
-    width: 290,
-    height: 290,
-    borderRadius: 145,
-    borderWidth: 1,
-    borderColor: "#0A7EA4",
-    opacity: 0.3,
-    borderStyle: "dashed",
-  },
-  scannerRing2: {
-    position: "absolute",
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    borderWidth: 1,
-    borderColor: "#0A7EA4",
-    opacity: 0.1,
-  },
 
   scannerInstructions: {
     textAlign: "center",
@@ -2898,11 +2480,11 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     shadowColor: "rgba(0,0,0,0.05)",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
-    elevation: 8,
+    elevation: 3,
     gap: 16,
-    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    backgroundColor: "#1A2030",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.15)",
   },
@@ -2929,7 +2511,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  previewContainer: { flex: 1, backgroundColor: "#09090b" },
+  previewContainer: { flex: 1, backgroundColor: "#0E1119" },
   previewImage: { flex: 1 },
   topGradient: { position: "absolute", top: 0, left: 0, right: 0, height: 120 },
   previewHeader: {
@@ -2975,14 +2557,14 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 28,
     overflow: "hidden",
-    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    backgroundColor: "#1A2030",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.15)",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
-    elevation: 10,
+    elevation: 3,
   },
   primaryAction: {
     height: 56,
@@ -3028,7 +2610,7 @@ const styles = StyleSheet.create({
 
   successContainer: {
     flex: 1,
-    backgroundColor: "#09090b",
+    backgroundColor: "#0E1119",
     justifyContent: "center",
     alignItems: "center",
   },

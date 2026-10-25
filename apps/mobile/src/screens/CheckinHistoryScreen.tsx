@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -46,7 +47,7 @@ export default function CheckinHistoryScreen({ navigation }: any) {
   const groupedHistory = groupCheckinsByDate(history);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Lịch sử Check-in"
         onBack={() => navigation.goBack()}
@@ -122,7 +123,7 @@ export default function CheckinHistoryScreen({ navigation }: any) {
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 10,
     backgroundColor: theme.colors.surface,
-    borderRadius: 16,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 14,

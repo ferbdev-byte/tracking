@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
     paddingVertical: 16, borderRadius: theme.radius.lg, minHeight: 52
   },
-  saveBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { ...theme.typography.h3, color: '#0E1119', fontSize: 15, fontWeight: '700' },
   avatarSection: { alignItems: 'center', marginBottom: 20, marginTop: 10 },
   avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start', fontWeight: '700' },
   avatarUploadBtn: {

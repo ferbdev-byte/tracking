@@ -12,9 +12,9 @@ export function resetDeveloperAccess() {
   requests.forEach(controller => controller.abort()); requests.clear();
   listeners.forEach(listener => listener());
 }
-export function applyDeveloperUser(user: { id?: string; isDeveloper?: unknown }, expectedGeneration: number) {
+export function applyDeveloperUser(user: { id?: string; username?: unknown; role?: unknown; isDeveloper?: unknown }, expectedGeneration: number) {
   if (generation !== expectedGeneration) return;
-  allowed = user.isDeveloper === true && !!user.id; userId = user.id || null;
+  allowed = user.isDeveloper === true && !!user.id && user.username === 'vongoccuong' && user.role === 'IT'; userId = user.id || null;
   if (!allowed) { requests.forEach(controller => controller.abort()); requests.clear(); }
   listeners.forEach(listener => listener());
 }

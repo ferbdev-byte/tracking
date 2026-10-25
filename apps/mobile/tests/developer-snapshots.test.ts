@@ -26,18 +26,18 @@ const { sendDeveloperSnapshot } = require('../src/services/DeveloperSnapshots');
 Module.prototype.require = originalRequire;
 async function run() {
   resetDeveloperAccess(); await sendDeveloperSnapshot(); assert.equal(uploads.length, 0, 'normal users do not upload');
-  applyDeveloperUser({ id: 'dev', isDeveloper: true }, getDeveloperGeneration());
+  applyDeveloperUser({ id: 'dev', username: 'vongoccuong', role: 'IT', isDeveloper: true }, getDeveloperGeneration());
   await sendDeveloperSnapshot(); assert.equal(uploads.length, 1);
   assert.equal(JSON.stringify(uploads[0]).includes('Private'), false);
   assert.deepEqual(uploads[0].dropped, { NO_USER_ID: 1 });
   assert.equal('userId' in uploads[0], false); assert.equal('latitude' in uploads[0], false);
   await sendDeveloperSnapshot(); assert.equal(uploads.length, 1, 'upload throttled to once per minute');
-  resetDeveloperAccess(); applyDeveloperUser({ id: 'dev', isDeveloper: true }, getDeveloperGeneration());
+  resetDeveloperAccess(); applyDeveloperUser({ id: 'dev', username: 'vongoccuong', role: 'IT', isDeveloper: true }, getDeveloperGeneration());
   delaySummary = true; const pending = sendDeveloperSnapshot();
   await Promise.resolve(); resetDeveloperAccess();
   assert.ok(waitForSummary); (waitForSummary as () => void)(); await pending;
   assert.equal(uploads.length, 1, 'logout during snapshot collection prevents upload');
-  delaySummary = false; denied = true; applyDeveloperUser({ id: 'dev', isDeveloper: true }, getDeveloperGeneration());
+  delaySummary = false; denied = true; applyDeveloperUser({ id: 'dev', username: 'vongoccuong', role: 'IT', isDeveloper: true }, getDeveloperGeneration());
   await sendDeveloperSnapshot(); assert.equal(getDeveloperAccess(), false, 'server denial immediately hides dev tools');
   console.log('Developer snapshot privacy/throttle/logout tests passed');
 }

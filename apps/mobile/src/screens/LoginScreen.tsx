@@ -180,15 +180,15 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: 'transparent',
   },
   safeArea: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 22,
-    justifyContent: 'center',
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    justifyContent: 'flex-start',
+    paddingVertical: 18,
   },
 });
