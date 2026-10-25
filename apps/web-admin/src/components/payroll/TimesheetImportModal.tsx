@@ -698,7 +698,7 @@ export default function TimesheetImportModal({
               {/* Ghi chú chân bảng */}
               <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between flex-wrap gap-2 pt-1">
                 <div>
-                  * Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-slate-300">Số ngày trong tháng - 2</strong>.
+                  {standardWorkDays ? <>Công chuẩn áp dụng: <strong className="text-slate-300">{standardWorkDays} công</strong>, không đổi theo số ngày trong tháng.</> : <>* Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-slate-300">Số ngày trong tháng - 2</strong>.</>}
                 </div>
                 <div>
                   Backend sẽ tự động kiểm tra lại tính hợp lệ của từng nhân viên trước khi ghi vào cơ sở dữ liệu.

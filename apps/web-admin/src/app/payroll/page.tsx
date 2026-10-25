@@ -34,6 +34,7 @@ import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import PayrollWorkflow from '@/components/payroll/PayrollWorkflow';
+import PayrollGuide from '@/components/payroll/PayrollGuide';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 
 const emptySubscribe = () => () => {};
@@ -268,6 +269,7 @@ export default function PayrollPage() {
           </div>
         </div>
 
+        <PayrollGuide />
         <PayrollWorkflow onImport={isSuperAdmin ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} />
         {/* Lỗi nếu có */}
         {error && (
