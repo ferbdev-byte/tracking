@@ -366,6 +366,7 @@ export async function parseTimesheetFile(file: File, policy?: { standardWorkDays
 
     // Tổng công
     const totalWorkParsed = parseNumericWithStatus(getRawCellValue(row.getCell(totalWorkCol)));
+    if (policy && (totalWorkParsed.isInvalid || totalWorkParsed.isEmpty)) throw new Error(`Dòng ${r} (${codeStr}): không đọc được Tổng công. Hãy mở và lưu lại Excel để cập nhật kết quả công thức; không tự dùng 0 công.`);
     const actualWorkDays = totalWorkParsed.value;
     if (totalWorkParsed.isInvalid) {
       warnings.push(`Ô Tổng công không đọc được giá trị số ('${totalWorkParsed.rawText}')`);
@@ -389,6 +390,7 @@ export async function parseTimesheetFile(file: File, policy?: { standardWorkDays
     let overtimeHours = 0;
     if (overtimeCol > 0) {
       const otParsed = parseNumericWithStatus(getRawCellValue(row.getCell(overtimeCol)));
+      if (policy && otParsed.isInvalid) throw new Error(`Dòng ${r} (${codeStr}): giờ tăng ca không hợp lệ.`);
       if (otParsed.isInvalid) {
         warnings.push(`Ô Tăng ca không đọc được giá trị số ('${otParsed.rawText}')`);
       } else {
