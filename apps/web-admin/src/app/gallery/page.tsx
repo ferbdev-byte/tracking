@@ -169,12 +169,8 @@ export default function GalleryPage() {
           {!selectedUser ? (
             <div className="fp-archive-empty flex-1 flex flex-col items-center justify-center p-6">
               <div className="fp-archive-orbit" aria-hidden="true"><div /><Camera size={44} strokeWidth={1.2} /><span>FIELD ARCHIVE</span></div>
-              <EmptyState
-                enable3D={false}
-                icon={<Camera size={26} />}
-                title="Mỗi ca làm, một dấu ấn."
-                description="Chọn một nhân viên từ danh sách để xem toàn bộ lịch sử ảnh chụp check-in thực địa."
-              />
+              <h2 className="text-xl font-semibold mt-5 tracking-tight">Mỗi ca làm, một dấu ấn.</h2>
+              <p className="text-sm text-[var(--fp-text-secondary)] mt-3 max-w-sm text-center leading-relaxed">Chọn một thành viên để xem ảnh check-in và thông tin thực địa trong ngày.</p>
             </div>
           ) : (
             <>
