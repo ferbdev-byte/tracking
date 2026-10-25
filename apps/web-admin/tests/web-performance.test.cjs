@@ -15,7 +15,7 @@ function fixture(hidden = false) {
 }
 const f = fixture(); f.restart(); f.task(120); f.run(125);
 assert.equal(f.frames.size, 0, 'sampling must stop after the fixed window');
-const result = f.warnings.find(row => row[0] === '[PERF] route-window')[1];
+const result = JSON.parse(f.warnings.find(row => row[0] === '[PERF] route-window')[1]);
 assert.ok(result.p95FrameMs < 17 && result.p95FrameMs > 16);
 assert.ok(result.clickToFrameMs > 16 && result.clickToFrameMs < 17);
 assert.equal(result.longTasks, 1); assert.equal(result.longestTaskMs, 120);

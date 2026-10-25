@@ -6,7 +6,7 @@ import { useReportWebVitals } from 'next/web-vitals';
 
 const report: Parameters<typeof useReportWebVitals>[0] = ({ name, value, rating }) => {
   // Production retains warnings; omit URLs, DOM targets and account information.
-  console.warn('[PERF] web-vital', { name, value, rating });
+  console.warn('[PERF] web-vital', JSON.stringify({ name, value, rating }));
 };
 
 export default function WebPerformance() {
@@ -46,9 +46,9 @@ export default function WebPerformance() {
       if (now - started >= 2000) {
         observer?.disconnect();
         frameTimes.sort((a, b) => a - b);
-        console.warn('[PERF] route-window', { clickToFrameMs, frames: frameTimes.length,
+        console.warn('[PERF] route-window', JSON.stringify({ clickToFrameMs, frames: frameTimes.length,
           p95FrameMs: frameTimes[Math.max(0, Math.ceil(frameTimes.length * 0.95) - 1)],
-          longTasks: observer ? longTasks : null, longestTaskMs: observer ? longestTaskMs : null });
+          longTasks: observer ? longTasks : null, longestTaskMs: observer ? longestTaskMs : null }));
         return;
       }
       raf = requestAnimationFrame(sample);

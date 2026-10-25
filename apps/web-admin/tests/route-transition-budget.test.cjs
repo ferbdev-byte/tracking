@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'); const path = require('node:path'); const postcss = require('postcss');
+const css = postcss.parse(fs.readFileSync(path.join(__dirname, '../src/app/globals.css'), 'utf8'));
+const transitions = css.nodes.filter(node => node.type === 'atrule' && node.name === 'keyframes' && node.params === 'fpWarp');
+assert.equal(transitions.length, 1);
+transitions[0].walkDecls(decl => assert.ok(['opacity', 'transform'].includes(decl.prop), 'full-page navigation must avoid filter, layout and paint-heavy properties'));
+const rule = css.nodes.find(node => node.type === 'rule' && node.selector === '.animate-fp-warp');
+let animation; rule.walkDecls('animation', decl => animation = decl.value);
+assert.ok(!/forwards|both/.test(animation), 'navigation effects must release their final compositor state');
+assert.ok(/0\.16s/.test(animation), 'navigation motion budget is 160ms');
+console.log('PASS: navigation animation property, lifetime and duration budgets');
