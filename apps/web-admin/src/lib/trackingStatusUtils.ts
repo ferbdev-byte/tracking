@@ -62,32 +62,14 @@ export function getUnifiedEmployeeStatus(
 ): UnifiedStatusResult {
 
   const shiftStatus = emp.shift?.status || (emp.status === 'WORKING' ? 'WORKING' : 'NOT_STARTED');
-  const isWorking = shiftStatus === 'WORKING' || Boolean(emp.allowTrackingWithoutShift);
+  const isWorking =
+    shiftStatus === 'WORKING' ||
+    shiftStatus === 'ACTIVE' ||
+    shiftStatus === 'ON_BREAK' ||
+    shiftStatus === 'OVERTIME' ||
+    Boolean(emp.allowTrackingWithoutShift);
 
-  // Xác định thời gian GPS cuối cùng
-  const gpsTimeStr =
-    emp.lastKnownLocation?.timestamp ||
-    emp.deviceTime ||
-    emp.lastSeen ||
-    null;
-  const gpsTimeMs = gpsTimeStr ? new Date(gpsTimeStr).getTime() : null;
-  const secondsSinceGps =
-    emp.secondsSinceLastGps != null
-      ? emp.secondsSinceLastGps
-      : gpsTimeMs
-      ? Math.max(0, Math.floor((nowMs - gpsTimeMs) / 1000))
-      : null;
-
-  // Kiểm tra heartbeat gần đây (trong 3 phút)
-  let isHeartbeatRecent = false;
-  if (emp.shift?.lastHeartbeatAt) {
-    const hbMs = new Date(emp.shift.lastHeartbeatAt).getTime();
-    if (!isNaN(hbMs)) {
-      isHeartbeatRecent = Math.max(0, nowMs - hbMs) <= 180 * 1000;
-    }
-  }
-
-  // Phân loại trạng thái
+  // Phân loại trạng thái khi chưa vào ca / đã kết thúc ca
   if (!isWorking) {
     return {
       category: 'OFFLINE',
@@ -98,6 +80,41 @@ export function getUnifiedEmployeeStatus(
       isWorking: false,
       isAttention: false,
     };
+  }
+
+  // Tạm rời ca: không ghi GPS, hiển thị nhãn Tạm rời ca
+  if (shiftStatus === 'ON_BREAK') {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'ON_BREAK',
+      statusLabel: 'Tạm rời ca',
+      badgeClass: 'badge-warning',
+      dotColor: '#f59e0b',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
+
+  // Xác định thời gian GPS cuối cùng
+  const gpsTimeStr =
+    emp.lastKnownLocation?.timestamp ||
+    emp.deviceTime ||
+    emp.lastSeen ||
+    null;
+  const gpsTimeMs = gpsTimeStr ? new Date(gpsTimeStr).getTime() : null;
+  const secondsSinceGps = gpsTimeMs != null && Number.isFinite(gpsTimeMs)
+    ? Math.max(0, Math.floor((nowMs - gpsTimeMs) / 1000))
+    : emp.secondsSinceLastGps != null && Number.isFinite(emp.secondsSinceLastGps)
+      ? Math.max(0, emp.secondsSinceLastGps)
+      : null;
+
+  // Kiểm tra heartbeat gần đây (trong 3 phút)
+  let isHeartbeatRecent = false;
+  if (emp.shift?.lastHeartbeatAt) {
+    const hbMs = new Date(emp.shift.lastHeartbeatAt).getTime();
+    if (!isNaN(hbMs)) {
+      isHeartbeatRecent = Math.max(0, nowMs - hbMs) <= 180 * 1000;
+    }
   }
 
   // Đang vào ca (isWorking === true)
@@ -114,6 +131,19 @@ export function getUnifiedEmployeeStatus(
   }
 
   const effectiveSec = secondsSinceGps ?? 999999;
+
+  // Tăng ca: hiển thị nhãn Tăng ca
+  if (shiftStatus === 'OVERTIME' && effectiveSec <= 300) {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'OVERTIME',
+      statusLabel: 'Tăng ca',
+      badgeClass: 'badge-overtime',
+      dotColor: '#c084fc',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
 
   // Nếu app đang chạy nền và có tín hiệu trong vòng 5 phút
   if ((emp.status === 'BACKGROUND' || emp.trackingStatus === 'BACKGROUND') && effectiveSec <= 300) {

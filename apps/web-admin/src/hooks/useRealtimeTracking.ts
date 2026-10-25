@@ -1,4 +1,6 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { normalizeTrackingSignals } from '../lib/trackingPresence';
+import { useVisibilityInterval } from './useVisibilityInterval';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Socket } from 'socket.io-client';
 import { getToken } from '../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../lib/operationalCache';
@@ -58,7 +60,7 @@ export interface EmployeeDetail {
   isLocationStale: boolean;
   secondsSinceLastGps: number | null;
   shift: {
-    status: 'WORKING' | 'ENDED' | 'NOT_STARTED';
+    status: 'WORKING' | 'ENDED' | 'NOT_STARTED' | 'ACTIVE' | 'ON_BREAK' | 'OVERTIME' | string;
     startTime: string | null;
     endTime: string | null;
     attendanceStartTimeMs: number | null;
@@ -203,37 +205,9 @@ export function useRealtimeTracking() {
     }
   }, []);
 
-  // Grace period timers: key = userId, value = setTimeout handle
-  // After socket disconnect, we wait 30s for GPS data before marking OFFLINE
-  const offlineTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-
-  const markUserOffline = (userId: string) => {
-    setMarkers((prev) => {
-      const prevMarker = prev[userId];
-      if (!prevMarker) return prev;
-      return {
-        ...prev,
-        [userId]: {
-          ...prevMarker,
-          status: "OFFLINE",
-          trackingStatus: "OFFLINE",
-          trackingStatusLabel: "Mất kết nối",
-          isLocationStale: true,
-          isBackgroundActive: false,
-          socketDisconnectedAt: null,
-        }
-      };
-    });
-    setEmployees((prev) => prev.map(emp =>
-      emp.id === userId ? {
-        ...emp,
-        status: "OFFLINE",
-        trackingStatus: "OFFLINE",
-        trackingStatusLabel: "Mất kết nối",
-        isLocationStale: true
-      } : emp
-    ));
-  };
+  const [signalNow, setSignalNow] = useState(() => Date.now());
+  useVisibilityInterval(() => setSignalNow(Date.now()), 15_000);
+  const signals = useMemo(() => normalizeTrackingSignals(employees, markers, signalNow), [employees, markers, signalNow]);
 
   const fetchInitialState = async () => {
     try {
@@ -512,6 +486,7 @@ export function useRealtimeTracking() {
           
           return {
             ...emp,
+            shift: { ...emp.shift, lastHeartbeatAt: data.lastHeartbeatAt },
             trackingStatus: newStatus,
             trackingStatusLabel: newLabel
           };
@@ -586,53 +561,15 @@ export function useRealtimeTracking() {
       );
     };
 
-    const handleUserPresence = (data: any) => {
+    const handleUserPresence = (data: { userId: string; isOnline: boolean }) => {
       recordUpdate();
-      if (data.isOnline) {
-        // User came to foreground - cancel any pending offline timer
-        if (offlineTimers.current[data.userId]) {
-          clearTimeout(offlineTimers.current[data.userId]);
-          delete offlineTimers.current[data.userId];
-        }
-        setEmployees((prev) => prev.map(emp =>
-          emp.id === data.userId ? { ...emp, status: "ONLINE" } : emp
-        ));
-        setMarkers((prev) => {
-          const prevMarker = prev[data.userId];
-          if (!prevMarker) return prev;
-          return { ...prev, [data.userId]: { ...prevMarker, status: "ONLINE", socketDisconnectedAt: null, isBackgroundActive: false } };
-        });
-      } else {
-        const disconnectedAt = Date.now();
-        setMarkers((prev) => {
-          const prevMarker = prev[data.userId];
-          if (!prevMarker) return prev;
-          return {
-            ...prev,
-            [data.userId]: {
-              ...prevMarker,
-              status: "BACKGROUND",
-              trackingStatus: "BACKGROUND",
-              trackingStatusLabel: "Chạy nền",
-              socketDisconnectedAt: disconnectedAt,
-              isBackgroundActive: true
-            }
-          };
-        });
-        setEmployees((prev) => prev.map(emp =>
-          emp.id === data.userId ? {
-            ...emp,
-            status: "BACKGROUND",
-            trackingStatus: "BACKGROUND",
-            trackingStatusLabel: "Chạy nền"
-          } : emp
-        ));
-        if (offlineTimers.current[data.userId]) clearTimeout(offlineTimers.current[data.userId]);
-        offlineTimers.current[data.userId] = setTimeout(() => {
-          delete offlineTimers.current[data.userId];
-          markUserOffline(data.userId);
-        }, 30000);
-      }
+      const status = data.isOnline ? 'ONLINE' : 'BACKGROUND';
+      setEmployees(prev => prev.map(emp => emp.id === data.userId ? { ...emp, status } : emp));
+      setMarkers(prev => {
+        const marker = prev[data.userId];
+        if (!marker) return prev;
+        return { ...prev, [data.userId]: { ...marker, status, socketDisconnectedAt: data.isOnline ? null : Date.now(), isBackgroundActive: false } };
+      });
     };
 
     const handleGeofenceViolation = (data: any) => {
@@ -741,5 +678,5 @@ export function useRealtimeTracking() {
 
   const isInitialLoading = !isLoaded && loading;
 
-  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, lastUpdatedAt, refetch: fetchInitialState };
+  return { markers: signals.markers, employees: signals.employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, lastUpdatedAt, refetch: fetchInitialState };
 }
