@@ -1,4 +1,5 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
@@ -7,7 +8,8 @@ import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
-import { useGSAP, animateStagger } from '../../lib/motion';
+import LeaveCalendar from '@/components/LeaveCalendar';
+import { leavesOnDay, approvedPeople } from '@/lib/leaveCalendar';
 import EmptyState3D from '../../components/ui/EmptyState3D';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -53,6 +55,10 @@ export default function LeavesPage() {
   const [error, setError] = useState('');
   
   const [searchQuery, setSearchQuery] = useState('');
+  const [leaveView, setLeaveView] = useState<'queue' | 'calendar'>('queue');
+  const [selectedDay, setSelectedDay] = useState('');
+  const [focusedRequest, setFocusedRequest] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7));
   const [filterStatus, setFilterStatus] = useState('PENDING'); // Default to PENDING
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
   const [processingId, setProcessingId] = useState<string | null>(null);
@@ -86,8 +92,22 @@ export default function LeavesPage() {
     reason: string;
   }>({ isOpen: false, reason: '' });
 
+  useEffect(() => {
+    const openRecord = (event: Event) => {
+      const value = (event as CustomEvent).detail;
+      if (typeof value !== 'string') return;
+      const target = new URL(value, window.location.origin);
+      if (target.pathname !== '/leaves') return;
+      setFocusedRequest(target.searchParams.get('request') || ''); setFilterStatus('ALL'); setSearchQuery(''); setSelectedDay(''); setSelectedIds(new Set());
+    };
+    window.addEventListener('notification-open-record', openRecord);
+    return () => window.removeEventListener('notification-open-record', openRecord);
+  }, []);
+
   const hasInitialCacheRef = useRef(!!cachedLeaves);
   useEffect(() => {
+    const request = new URLSearchParams(window.location.search).get('request');
+    if (request) { setFocusedRequest(request); setFilterStatus('ALL'); }
     const info = getUserInfo();
     setUserInfo(info);
     if (!info) {
@@ -192,6 +212,8 @@ export default function LeavesPage() {
   // Filter
   const filteredLeaves = useMemo(() => {
     return leaves.filter(l => {
+      if (focusedRequest && l.id !== focusedRequest) return false;
+      if (selectedDay && !leavesOnDay([l], selectedDay).length) return false;
       if (filterStatus !== 'ALL' && l.status !== filterStatus) return false;
       
       if (searchQuery) {
@@ -203,7 +225,7 @@ export default function LeavesPage() {
       
       return true;
     });
-  }, [leaves, filterStatus, searchQuery]);
+  }, [leaves, filterStatus, searchQuery, selectedDay, focusedRequest]);
 
   // Pending leaves available for bulk selection within current filter view
   const pendingFilteredLeaves = useMemo(() => {
@@ -318,32 +340,35 @@ export default function LeavesPage() {
   };
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const hasAnimatedLeavesRef = useRef<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'leaves');
 
-  useGSAP(() => {
-    if (!hasAnimatedLeavesRef.current && !loading && leaves.length > 0 && tableBodyRef.current) {
-      hasAnimatedLeavesRef.current = true;
-      if (leaves.length < 30) {
-        animateStagger('.leave-table-row', { duration: 0.25 }, 0.02);
-      }
-    }
-  }, { scope: tableBodyRef, dependencies: [loading, leaves.length > 0] });
 
   return (
-    <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
+    <main ref={motionScope} data-fp-motion-scope className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
               <CalendarDays className="text-[var(--fp-accent)]" size={28} />
-              Quản lý Đơn xin phép
+              Đơn nghỉ phép
             </h1>
             <p className="text-[var(--fp-text-secondary)] mt-1">
-              Phê duyệt và theo dõi ngày nghỉ của nhân viên
+              Xử lý đơn đang chờ, kiểm tra lịch nghỉ và theo dõi kết quả duyệt.
             </p>
           </div>
         </div>
 
+        <div className="grid sm:grid-cols-3 gap-3">
+          {[['Chờ xử lý', leaves.filter(l => l.status === 'PENDING').length, 'PENDING'], ['Đã duyệt', leaves.filter(l => l.status === 'APPROVED').length, 'APPROVED'], ['Tất cả đơn', leaves.length, 'ALL']].map(([label, count, status]) => <button type="button" key={status} onClick={() => { setFilterStatus(String(status)); setSelectedDay(''); setSelectedIds(new Set()); }} className="text-left p-4 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)]"><span className="text-sm text-[var(--fp-text-secondary)]">{label}</span><strong className="block text-2xl text-white mt-1">{loading ? '…' : count}</strong></button>)}
+        </div>
+        <div className="flex flex-wrap gap-2" aria-label="Chế độ xem đơn nghỉ">
+          <button type="button" aria-pressed={leaveView === 'queue'} onClick={() => { setLeaveView('queue'); setSelectedDay(''); setFilterStatus('PENDING'); setSelectedIds(new Set()); }} className="px-4 py-2 rounded-lg border border-[var(--fp-border)] aria-pressed:bg-orange-500/20">Danh sách đơn</button>
+          <button type="button" aria-pressed={leaveView === 'calendar'} onClick={() => { setLeaveView('calendar'); setFilterStatus('ALL'); setSelectedIds(new Set()); }} className="px-4 py-2 rounded-lg border border-[var(--fp-border)] aria-pressed:bg-orange-500/20">Lịch nghỉ</button>
+        </div>
+        {leaveView === 'calendar' && !loading && <LeaveCalendar leaves={leaves} month={calendarMonth} onMonth={month => { setCalendarMonth(month); setSelectedDay(''); setSelectedIds(new Set()); }} day={selectedDay} onDay={day => { setSelectedDay(day); setFilterStatus('ALL'); setSelectedIds(new Set()); }} />}
+        {selectedDay && <div className="text-sm flex gap-4 items-center">Đơn trong ngày {selectedDay} · {approvedPeople(leaves, selectedDay)} người đã được duyệt nghỉ <button type="button" className="text-orange-400 underline" onClick={() => { setSelectedDay(''); setSelectedIds(new Set()); }}>Bỏ lọc ngày</button></div>}
+        {focusedRequest && <p className="text-sm p-3 rounded-xl border border-orange-500/30">Đang xem đơn được mở từ thông báo. <button type="button" className="text-orange-400 underline" onClick={() => setFocusedRequest('')}>Xem tất cả đơn</button></p>}
         {error && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500">
             {error}
@@ -357,7 +382,7 @@ export default function LeavesPage() {
               type="text"
               placeholder="Tìm tên, mã nhân viên..."
               value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
+              onChange={e => { setSearchQuery(e.target.value); setSelectedIds(new Set()); }}
               className="w-full pl-10 pr-4 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-white focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
             />
           </div>
@@ -367,7 +392,7 @@ export default function LeavesPage() {
               <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)]" size={18} />
               <select
                 value={filterStatus}
-                onChange={e => setFilterStatus(e.target.value)}
+                onChange={e => { setFilterStatus(e.target.value); setSelectedIds(new Set()); }}
                 className="pl-10 pr-8 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-white focus:outline-none focus:border-[var(--fp-accent)] appearance-none cursor-pointer"
               >
                 <option value="ALL">Tất cả trạng thái</option>

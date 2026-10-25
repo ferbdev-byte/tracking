@@ -1,11 +1,61 @@
+import { randomUUID } from 'crypto';
+import { resolveAuthSession } from '../services/AuthSessions';
+import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { prisma } from '../db';
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { loginSchema, savePushTokenSchema, changePasswordSchema } from '../utils/validation';
+import { loginSchema, changePasswordSchema } from '../utils/validation';
 import { isDeveloper } from '../utils/developerAccess';
+import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
+
+type SessionUser = Prisma.UserGetPayload<{ include: { rbacRole: true; orgDepartment: true; team: true; organization: true } }>;
+export async function issueAuthSession(user: SessionUser, deviceLabel?: string) {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error('SESSION_NOT_CONFIGURED');
+    }
+
+    const effectiveRole = user.rbacRole?.name || user.role;
+
+    const token = jwt.sign(
+      { userId: user.id, role: effectiveRole, username: user.username },
+      secret,
+      { algorithm: 'HS256', expiresIn: '365d', jwtid: randomUUID() }
+    );
+
+    const claims = jwt.decode(token) as { exp: number };
+    await resolveAuthSession(token, user, claims.exp, deviceLabel);
+
+    const userPayload = sanitizeUserForViewer({ 
+      id: user.id, 
+      username: user.username, 
+      fullName: user.fullName,
+      role: effectiveRole,
+      isDeveloper: isDeveloper({ id: user.id, role: effectiveRole, username: user.username }),
+      gpsCollectionPaused: await gpsCollectionPaused(user.organizationId, user.id),
+      position: user.position,
+      employeeCode: user.employeeCode,
+      avatarUrl: user.avatarUrl,
+      organizationId: user.organizationId,
+      organizationName: user.organization?.name || null,
+      departmentId: user.departmentId,
+      departmentName: user.orgDepartment?.name || user.department || null,
+      teamId: user.teamId,
+      teamName: user.team?.name || null,
+      attendanceMode: user.attendanceMode || 'NORMAL',
+      attendanceExemptNote: user.attendanceExemptNote || null,
+      hideAttendanceMode: user.hideAttendanceMode,
+      allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
+    });
+
+    return {
+      token,
+      user: userPayload
+    };
+}
 
 export const login = async (req: Request, res: Response) => {
   const parsed = loginSchema.safeParse(req.body);
@@ -53,44 +103,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    const secret = process.env.JWT_SECRET;
-    if (!secret) {
-      return res.status(500).json({ error: 'Internal server error' });
-    }
-
-    const effectiveRole = user.rbacRole?.name || user.role;
-
-    const token = jwt.sign(
-      { userId: user.id, role: effectiveRole, username: user.username },
-      secret,
-      { algorithm: 'HS256', expiresIn: '365d' }
-    );
-
-    const userPayload = sanitizeUserForViewer({ 
-      id: user.id, 
-      username: user.username, 
-      fullName: user.fullName,
-      role: effectiveRole,
-      isDeveloper: isDeveloper({ id: user.id, role: effectiveRole }),
-      position: user.position,
-      employeeCode: user.employeeCode,
-      avatarUrl: user.avatarUrl,
-      organizationId: user.organizationId,
-      organizationName: user.organization?.name || null,
-      departmentId: user.departmentId,
-      departmentName: user.orgDepartment?.name || user.department || null,
-      teamId: user.teamId,
-      teamName: user.team?.name || null,
-      attendanceMode: user.attendanceMode || 'NORMAL',
-      attendanceExemptNote: user.attendanceExemptNote || null,
-      hideAttendanceMode: user.hideAttendanceMode,
-      allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
-    });
-
-    res.json({
-      token,
-      user: userPayload
-    });
+    res.json(await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent')));
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -127,7 +140,8 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       phone: user.phone,
       avatarUrl: user.avatarUrl,
       role: effectiveRole,
-      isDeveloper: isDeveloper({ id: user.id, role: effectiveRole }),
+      isDeveloper: isDeveloper({ id: user.id, role: effectiveRole, username: user.username }),
+      gpsCollectionPaused: await gpsCollectionPaused(user.organizationId, user.id),
       position: user.position,
       employeeCode: user.employeeCode,
       organizationId: user.organizationId,
@@ -224,26 +238,7 @@ export const uploadMyAvatar = async (req: AuthorizedRequest, res: Response) => {
   }
 };
 
-export const savePushToken = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const parsed = savePushTokenSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Push token is required' });
-    }
-    const { pushToken } = parsed.data;
-
-    await prisma.user.update({
-      where: { id: authUser.id },
-      data: { pushToken }
-    });
-
-    res.json({ message: 'Push token saved successfully' });
-  } catch (error: any) {
-    console.error('Error saving push token:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-};
+export { savePushToken, removePushToken } from './pushTokens';
 
 const passwordChangeRateLimit = new Map<string, { count: number, resetAt: number }>();
 

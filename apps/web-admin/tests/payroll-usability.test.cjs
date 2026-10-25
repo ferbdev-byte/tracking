@@ -1,0 +1,21 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
+const root = path.join(__dirname, '..');
+function load(name) { const mod = { exports: {} }; vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, name), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { module: mod, exports: mod.exports, require, Date }); return mod.exports; }
+const { resolveWorkPayTab } = load('src/lib/workPayReview.ts');
+assert.equal(resolveWorkPayTab(null, 'month', true), 'payroll');
+assert.equal(resolveWorkPayTab(null, 'month', false), 'month');
+assert.equal(resolveWorkPayTab('review', 'month', true), 'review');
+assert.equal(resolveWorkPayTab('month', 'month', true), 'month');
+assert.equal(resolveWorkPayTab(null, 'review', true), 'review', 'Legacy reconciliation link still opens review');
+assert.equal(resolveWorkPayTab('invalid', 'month', false), 'month');
+const Workflow = load('src/components/payroll/PayrollWorkflow.tsx').default;
+const all = node => !node ? [] : Array.isArray(node) ? node.flatMap(all) : typeof node === 'object' ? [node, ...all(node.props?.children)] : [];
+let imported = 0, prepared = 0;
+let tree = Workflow({ onImport: () => imported++, onPrepare: () => prepared++ });
+let buttons = all(tree).filter(n => n.type === 'button');
+buttons[0].props.onClick(); assert.equal(prepared, 1); assert.equal(imported, 0, 'Preparation is the main next action inside a period');
+tree = Workflow({ draft: false, onPrepare() { throw Error('locked'); } });
+assert.equal(all(tree).filter(n => n.type === 'button').length, 0, 'Locked draft never offers prepare');
+const detail = fs.readFileSync(path.join(root, 'src/app/payroll/[id]/page.tsx'), 'utf8');
+assert.ok(detail.includes('period.salaryStatus')); assert.ok(detail.includes('totals.readySalaryCount === 0')); assert.ok(detail.includes('setIsPublishSalaryModalOpen(true)')); assert.ok(detail.includes('setIsPublishModalOpen(true)'));
+console.log('PASS: role-aware landing, explicit and legacy routes, one preparation action, locked state and publication guards retained');

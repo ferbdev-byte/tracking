@@ -1,6 +1,7 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Camera, Image as ImageIcon, User, MapPin, Calendar, Clock, ChevronRight, X, Loader2 } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
@@ -32,6 +33,9 @@ export default function GalleryPage() {
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);
   const [userPhotos, setUserPhotos] = useState<Checkin[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  const [query, setQuery] = useState('');
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading && !loadingPhotos, selectedUser?.id || 'gallery');
   const [selectedProofData, setSelectedProofData] = useState<FieldProofData | null>(null);
 
   // Load employee list
@@ -41,7 +45,7 @@ export default function GalleryPage() {
         const res = await authFetch(`${API_URL}/api/v1/admin/employees`);
         if (!res.ok) throw new Error('API Error');
         const data = await res.json();
-        setEmployees(data.employees || []);
+        setEmployees(Array.isArray(data) ? data : data.employees || []);
       } catch (error) {
         console.error('Failed to load employees:', error);
       } finally {
@@ -116,20 +120,31 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
+    <div ref={motionScope} data-fp-motion-scope className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-[var(--fp-bg-base)]">
       <div className="flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
         {/* Sidebar - User List */}
         <div className={`w-full md:w-[320px] shrink-0 border-r border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex-col h-full overflow-hidden ${selectedUser ? 'hidden md:flex' : 'flex'}`}>
           <div className="p-4 border-b border-[var(--fp-border)] shrink-0">
-            <h2 className="text-lg font-bold flex items-center gap-2">
+            <h2 data-fp-motion="heading" className="text-lg font-bold flex items-center gap-2">
               <ImageIcon className="text-[var(--fp-accent)]" size={20} />
               Thư viện ảnh hôm nay
             </h2>
             <p className="text-sm text-[var(--fp-text-muted)] mt-1">Chọn nhân viên để xem ảnh</p>
           </div>
 
+          <div className="p-2 border-b border-[var(--fp-border)] shrink-0">
+            <input
+              type="search"
+              aria-label="Tìm nhân viên"
+              placeholder="Tìm nhân viên"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              className="w-full rounded-lg border border-[var(--fp-border)] bg-[var(--fp-bg-base)] px-3 py-2 text-sm"
+            />
+          </div>
+
           <div className="flex-1 overflow-y-auto p-2">
-            {employees.map(emp => {
+            {employees.filter(emp => emp.name.toLowerCase().includes(query.trim().toLowerCase())).map(emp => {
               const isSelected = selectedUser?.id === emp.id;
               return (
                 <button
@@ -213,7 +228,7 @@ export default function GalleryPage() {
                     />
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                  <div data-fp-motion="cards" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                     {userPhotos.map((photo, idx) => (
                     <div 
                       key={photo.id}

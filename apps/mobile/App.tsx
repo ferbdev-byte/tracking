@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
 import { prefetchUpdate } from './src/services/UpdateService';
+import AppUpdateNotice from './src/components/AppUpdateNotice';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus, View, Text, Button, ActivityIndicator, Alert } from 'react-native';
@@ -172,6 +173,7 @@ export default function App() {
       <SafeAreaProvider>
         <NavigationContainer ref={navigationRef}>
           <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
+          <AppUpdateNotice />
           <StatusBar style="auto" />
         </NavigationContainer>
       </SafeAreaProvider>

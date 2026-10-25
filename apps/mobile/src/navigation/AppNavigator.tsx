@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -14,10 +15,13 @@ import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme, motionSpec } from '../theme';
 import { isReduceMotionEnabled, useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
+import PushNotificationsBridge from '../components/PushNotificationsBridge';
+import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
 
 // Screens
 import TermsGate from '../components/TermsGate';
@@ -146,10 +150,16 @@ function TabNavigator() {
   const [role, setRole] = useState<string>('USER');
 
   useEffect(() => {
+    let active = true;
+    let restoring = false;
     const checkRole = async () => {
+      if (!active || restoring) return;
+      restoring = true;
       const t0 = Date.now();
       if (__DEV__) console.log(`[PERF][${t0}] AppNavigator checkRole started`);
       try {
+        const token = await getAuthToken();
+        if (!token) return;
         const userData = await AsyncStorage.getItem('user');
         if (userData) {
           const user = JSON.parse(userData);
@@ -161,7 +171,8 @@ function TabNavigator() {
           }
 
           const status = await AsyncStorage.getItem('attendance_shift_status');
-          if (status === 'ACTIVE' && user.id) {
+          if (!active || await getAuthToken() !== token) return;
+          if ((status === 'ACTIVE' || status === 'OVERTIME') && user.id && AppState.currentState === 'active') {
             await restoreActiveShiftRuntime(user.id);
           }
         }
@@ -173,10 +184,14 @@ function TabNavigator() {
           );
       } catch (e) {
         console.warn('[AppNavigator] restore failed:', e);
-      }
+      } finally { restoring = false; }
     };
     checkRole();
     connectSocket();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') void checkRole();
+    });
+    return () => { active = false; subscription.remove(); };
   }, []);
 
   const isManagerOrAdmin = role === 'MANAGER' || role === 'ADMIN';
@@ -221,8 +236,8 @@ function TabNavigator() {
   );
 }
 
-function ConsentedTabs() {
-  return <TermsGate><TabNavigator /></TermsGate>;
+function ConsentedTabs({ navigation }: { navigation: any }) {
+  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><TabNavigator /></TermsGate>;
 }
 
 export default function AppNavigator({

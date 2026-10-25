@@ -10,7 +10,7 @@ interface AnimatedLogoProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
   className?: string;
 }
 
@@ -18,7 +18,7 @@ export default function AnimatedLogo({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePos = { x: 0, y: 0 },
+  mousePosRef,
   className = '',
 }: AnimatedLogoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -221,23 +221,24 @@ export default function AnimatedLogo({
     };
   }, [isOff, isLow, canSweep, canPulse, canShine, canTilt]);
 
-  // 2. Mouse position 3D tilt update
+  // 2. Mouse position 3D tilt update, read from a ref on the GSAP ticker so pointer moves never rerender React
   useEffect(() => {
-    if (!canTilt || !rotXToRef.current || !rotYToRef.current) return;
-
-    // Max 12deg tilt
-    const targetRotX = -mousePos.y * 12;
-    const targetRotY = mousePos.x * 12;
-
-    rotXToRef.current(targetRotX);
-    rotYToRef.current(targetRotY);
-
-    // Subtle opposite translation on icon for parallax depth
-    if (iconXToRef.current && iconYToRef.current) {
-      iconXToRef.current(-mousePos.x * 3.5);
-      iconYToRef.current(-mousePos.y * 3.5);
-    }
-  }, [mousePos, canTilt]);
+    if (!canTilt || !mousePosRef) return;
+    let last: { x: number; y: number } | null = null;
+    const tick = () => {
+      const p = mousePosRef.current;
+      if (!p || (last && last.x === p.x && last.y === p.y)) return;
+      last = { x: p.x, y: p.y };
+      // Max 12deg tilt
+      rotXToRef.current?.(-p.y * 12);
+      rotYToRef.current?.(p.x * 12);
+      // Subtle opposite translation on icon for parallax depth
+      iconXToRef.current?.(-p.x * 3.5);
+      iconYToRef.current?.(-p.y * 3.5);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [mousePosRef, canTilt]);
 
   // 3. Interactive state responses (Hover, Password focus, Success, Error)
   useEffect(() => {

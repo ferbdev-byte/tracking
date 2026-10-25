@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
+import { useIllustrationMotion } from '@/hooks/useIllustrationMotion';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { Box } from 'lucide-react';
 
@@ -41,6 +42,8 @@ export function EmptyState({
   illustrationSize,
   illustrationHeight = 150,
 }: EmptyStateProps) {
+  const illustrationScope = useRef<HTMLDivElement>(null);
+  useIllustrationMotion(illustrationScope, typeof illustration === 'string' ? illustration : undefined);
   const { tier } = useGfxQuality();
   const [canRenderWebGL, setCanRenderWebGL] = useState(false);
 
@@ -93,6 +96,7 @@ export function EmptyState({
 
   return (
     <div
+      ref={illustrationScope}
       className={`w-full h-full min-h-0 py-4 px-4 flex flex-col items-center justify-center text-center select-none overflow-hidden ${className}`}
     >
       {/* Visual Container */}
@@ -102,15 +106,16 @@ export function EmptyState({
           <div className="absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[var(--fp-bg-panel,#ffffff)]/80 dark:bg-slate-800/80 border border-[var(--fp-border)]/50 shadow-sm backdrop-blur-sm" />
 
           {/* Ambient Backlight Glow for Dark/Light balance */}
-          <div className="absolute inset-0 max-w-[220px] mx-auto rounded-full bg-gradient-to-tr from-[var(--fp-accent-orange,#fa5d19)]/15 via-transparent to-sky-400/10 blur-xl animate-pulse" />
+          <div className="absolute inset-0 max-w-[220px] mx-auto rounded-full bg-gradient-to-tr from-[var(--fp-accent-orange,#fa5d19)]/15 via-transparent to-sky-400/10 blur-xl" />
           
           {typeof illustration === 'string' ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
+              data-illustration-art
               src={illustration}
               alt=""
               aria-hidden="true"
-              className="relative z-10 object-contain drop-shadow-md select-none transition-transform duration-300 pointer-events-none"
+              className="relative z-10 object-contain drop-shadow-md select-none pointer-events-none"
               style={{
                 height: `${illustrationHeight || illustrationSize || 150}px`,
                 width: 'auto',

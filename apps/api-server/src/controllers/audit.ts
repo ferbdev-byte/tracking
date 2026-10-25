@@ -302,7 +302,11 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
       }
     }
 
-    if (!isDeveloper(authUser)) {
+    const developerViewer = isDeveloper(authUser) ? await prisma.user.findUnique({ where: { id: authUser.id }, include: { rbacRole: true } }) : null;
+    const canReadDeveloperAudit = !!developerViewer?.isActive && developerViewer.organizationId === authUser.organizationId &&
+      isDeveloper({ id: developerViewer.id, username: developerViewer.username, role: developerViewer.rbacRole?.name || developerViewer.role }) &&
+      (!developerViewer.sessionsRevokedAt || (req.user?.iat !== undefined && Math.floor(developerViewer.sessionsRevokedAt.getTime() / 1000) <= req.user.iat));
+    if (!canReadDeveloperAudit) {
       where.AND = [{ action: { not: { startsWith: 'DEV_' } } }];
     }
 

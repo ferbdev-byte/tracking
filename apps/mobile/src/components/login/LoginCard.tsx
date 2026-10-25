@@ -136,7 +136,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
             />
             <TextInput
               style={styles.input}
-              placeholder="Nhập tên đăng nhập..."
+              placeholder="Tên đăng nhập hoặc email"
               placeholderTextColor={theme.colors.textMuted}
               value={username}
               onChangeText={setUsername}
@@ -145,7 +145,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
               autoCorrect={false}
               onFocus={() => setUserFocused(true)}
               onBlur={() => setUserFocused(false)}
-              accessibilityLabel="Tên đăng nhập"
+              accessibilityLabel="Tên đăng nhập hoặc email"
             />
           </View>
         </Animated.View>

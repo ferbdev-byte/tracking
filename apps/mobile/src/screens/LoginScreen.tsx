@@ -1,8 +1,13 @@
+import { loginWithEmail, loginWithGoogle, resendVerification, identityError } from '../services/MobileIdentity';
+import { sessionDeviceLabel } from '../services/AccountSessions';
+import RegistrationPanel from '../components/login/RegistrationPanel';
 import { clearDiagnosticData } from '../services/DiagnosticHelper';
 import { applyDeveloperUser, getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
+  Text,
+  TouchableOpacity,
   StyleSheet,
   Alert,
   KeyboardAvoidingView,
@@ -27,6 +32,7 @@ const API_URL =
     : 'https://tracking-ih70.onrender.com';
 
 export default function LoginScreen({ navigation }: { navigation: any }) {
+  const [registerOpen, setRegisterOpen] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -66,33 +72,12 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     navigation.replace('MainTabs');
   }, [navigation]);
 
-  const handleLogin = async () => {
-    if (!username || !password) {
-      cardRef.current?.triggerShake();
-      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin.');
-      return;
-    }
-
-    setLoading(true);
-    setShowSlowWarning(false);
-
-    // Show "server is starting" warning after 5 seconds
-    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
-    const t0 = Date.now();
-    if (__DEV__) console.log(`[PERF][${t0}] Login API request sent`);
-
-    try {
-      const response = await axios.post(
-        `${API_URL}/api/v1/auth/login`,
-        { username: username.trim(), password: password.trim() },
-        { timeout: 60000 }
-      );
-      if (__DEV__) console.log(`[PERF][${Date.now()}] Login API responded in ${Date.now() - t0}ms`);
-      const { token, user } = response.data;
+  const acceptSession = async (data: any) => {
+    const { token, user } = data;
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
       const tStorage = Date.now();
-      await setAuthToken(token);
+      if (await setAuthToken(token) !== true) throw new Error('Không thể lưu phiên đăng nhập an toàn. Vui lòng thử lại; bản cài thiếu SecureStore cần nâng cấp APK.');
       const authGeneration = getDeveloperGeneration();
       await clearDiagnosticData();
       await Promise.all([
@@ -112,14 +97,51 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       } catch {}
 
       // Fallback navigation in case animation callback delayed
-      setTimeout(() => {
-        navigation.replace('MainTabs');
+      setTimeout(async () => {
+        if (authGeneration === getDeveloperGeneration() && await getAuthToken() === token) navigation.replace('MainTabs');
       }, 700);
+  };
+
+  const handleGoogle = async () => {
+    if (loading) return;
+    setLoading(true);
+    setShowSlowWarning(false);
+    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
+    try { const data = await loginWithGoogle(); if (data) await acceptSession(data); }
+    catch (error) { Alert.alert("Đăng nhập Google", identityError(error)); }
+    finally {
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+      setShowSlowWarning(false);
+      setLoading(false);
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!username || !password) {
+      cardRef.current?.triggerShake();
+      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin.');
+      return;
+    }
+
+    setLoading(true);
+    setShowSlowWarning(false);
+
+    // Show "server is starting" warning after 5 seconds
+    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
+    const t0 = Date.now();
+    if (__DEV__) console.log(`[PERF][${t0}] Login API request sent`);
+
+    try {
+      const response = username.includes('@')
+        ? { data: await loginWithEmail(username, password) }
+        : await axios.post(`${API_URL}/api/v1/auth/login`,
+          { username: username.trim(), password }, { timeout: 60000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
+      await acceptSession(response.data);
     } catch (error: any) {
       cardRef.current?.triggerShake();
 
-      let errorMsg = 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.';
-      if (error.response) {
+      let errorMsg = username.includes('@') ? identityError(error) : 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.';
+      if (error.response && !username.includes('@')) {
         if (error.response.status === 401) errorMsg = 'Tên đăng nhập hoặc mật khẩu không chính xác.';
         else if (error.response.status === 403) errorMsg = 'Tài khoản của bạn đã bị vô hiệu hóa.';
         else errorMsg = 'Đã có lỗi xảy ra từ hệ thống. Vui lòng thử lại sau.';
@@ -169,6 +191,25 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                 showSlowWarning={showSlowWarning}
                 isSuccess={isSuccess}
               />
+              <View style={{ gap: 12, marginTop: 16 }}>
+                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={handleGoogle}
+                  style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#465268', borderRadius: 14 }}>
+                  <Text style={{ color: '#f5f7fa', fontWeight: '600' }}>Tiếp tục bằng Google</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={() => setRegisterOpen(true)} style={{ padding: 12 }}>
+                  <Text style={{ color: '#f6a679', textAlign: 'center' }}>Chưa có tài khoản? Đăng ký</Text>
+                </TouchableOpacity>
+              </View>
+              {username.includes('@') && <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={async () => {
+                setLoading(true);
+                try { await resendVerification(); Alert.alert('Đã gửi email', 'Kiểm tra hộp thư và thư mục spam.'); }
+                catch (error) { Alert.alert('Xác minh email', identityError(error)); }
+                finally { setLoading(false); }
+              }} style={{ minHeight: 48, justifyContent: 'center' }}>
+                <Text style={{ color: '#b4bfd0', textAlign: 'center' }}>Gửi lại email xác minh</Text>
+              </TouchableOpacity>}
+              <RegistrationPanel visible={registerOpen} onClose={() => setRegisterOpen(false)}
+                onRegistered={(email: string) => { setUsername(email); setRegisterOpen(false); }} />
             </ScrollView>
           </KeyboardAvoidingView>
         </TouchableWithoutFeedback>

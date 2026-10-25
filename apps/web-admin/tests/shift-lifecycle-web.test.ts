@@ -37,6 +37,7 @@ console.log('\n=== RUNNING WEB ADMIN SHIFT LIFECYCLE & STATUS TESTS ===\n');
 
 // 2. Employee OVERTIME
 {
+  const otNow = Date.parse('2026-10-25T11:46:00.000Z');
   const otEmp = {
     id: 'emp-ot',
     fullName: 'Tran Van Overtime',
@@ -45,9 +46,10 @@ console.log('\n=== RUNNING WEB ADMIN SHIFT LIFECYCLE & STATUS TESTS ===\n');
       startTime: '2026-10-25T08:00:00.000Z',
     },
     deviceTime: '2026-10-25T11:45:00.000Z', // 18:45 VN
+    lastSeen: '2026-10-25T11:45:00.000Z', // OVERTIME is LIVE only with GPS <= 5 min old
   };
 
-  const status = getUnifiedEmployeeStatus(otEmp);
+  const status = getUnifiedEmployeeStatus(otEmp, otNow);
   assert.strictEqual(status.category, 'LIVE', 'OVERTIME should be category LIVE');
   assert.strictEqual(status.trackingStatus, 'OVERTIME', 'trackingStatus should be OVERTIME');
   assert.strictEqual(status.statusLabel, 'Tăng ca', 'statusLabel should be Tăng ca');
@@ -55,8 +57,8 @@ console.log('\n=== RUNNING WEB ADMIN SHIFT LIFECYCLE & STATUS TESTS ===\n');
   assert.strictEqual(status.dotColor, '#c084fc', 'dotColor should be #c084fc');
   assert.strictEqual(status.isWorking, true, 'isWorking should be true');
   assert.strictEqual(status.isAttention, false, 'isAttention should be false');
-  assert.strictEqual(matchesUnifiedFilter(otEmp, 'CHECKED_IN'), true, 'matches CHECKED_IN');
-  assert.strictEqual(matchesUnifiedFilter(otEmp, 'LIVE'), true, 'matches LIVE');
+  assert.strictEqual(matchesUnifiedFilter(otEmp, 'CHECKED_IN', otNow), true, 'matches CHECKED_IN');
+  assert.strictEqual(matchesUnifiedFilter(otEmp, 'LIVE', otNow), true, 'matches LIVE');
   console.log('✅ PASS: OVERTIME status correctly mapped');
 }
 

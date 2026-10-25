@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
-import { authFetch, getToken } from '../../../lib/auth';
+import { authFetch, getToken, getUserInfo } from '../../../lib/auth';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, X, Phone, Mail, Briefcase, Building, Camera } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
+import styles from './RouteWorkspace.module.css';
+import { normalizeRoute, splitRoute, routeTimeLabel } from '../../../lib/routeTimeline';
 import { LocationDataTable } from '../../../components/LocationDataTable';
 const CheckinPhotoModal = dynamic(() => import('../../../components/CheckinPhotoModal'), { ssr: false });
 
@@ -29,7 +31,13 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 import { getTodayDateStringGMT7, addDaysToDateString } from '../../../lib/dateUtils';
 
 export default function EmployeeDetailPage() {
+  const [canAssignRole, setCanAssignRole] = useState(false);
+  useEffect(() => { setCanAssignRole(getUserInfo()?.role === 'SUPER_ADMIN'); }, []);
   const params = useParams();
+  const router = useRouter();
+  const historyRequest = useRef(0);
+  const [showGpsDetails, setShowGpsDetails] = useState(false);
+  const [employeeOptions, setEmployeeOptions] = useState<any[]>([]);
   const searchParams = useSearchParams();
   const employeeId = params.id as string;
   const initialDate = searchParams.get('date') || getTodayDateStringGMT7();
@@ -38,7 +46,7 @@ export default function EmployeeDetailPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number} | null>(null);
+  const [focusedPoint, setFocusedPoint] = useState<{lat: number, lng: number, time?: number} | null>(null);
   const [fitRouteRequest, setFitRouteRequest] = useState(0);
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
@@ -139,7 +147,7 @@ export default function EmployeeDetailPage() {
           position: editForm.position,
           departmentId: editForm.departmentId || null,
           teamId: editForm.teamId || null,
-          roleId: editForm.roleId || null,
+          ...(canAssignRole && editForm.roleId && editForm.roleId !== employeeInfo?.roleId ? { roleId: editForm.roleId } : {}),
         })
       });
       if (!res.ok) {
@@ -178,6 +186,8 @@ export default function EmployeeDetailPage() {
   };
 
   const fetchHistory = async (targetDate: string) => {
+    const request = ++historyRequest.current;
+    setFocusedPoint(null); setData(null); setRoutePoints([]); setRouteMeta(null);
     setLoading(true);
     setRouteLoading(true);
     setError(null);
@@ -188,16 +198,19 @@ export default function EmployeeDetailPage() {
         authFetch(`${API_URL}/api/v1/admin/employees/${employeeId}/route?date=${targetDate}`)
       ]);
 
+      if (request !== historyRequest.current) return;
       if (!historyRes.ok) {
         if (historyRes.status === 404) throw new Error("Không tìm thấy nhân viên");
         throw new Error("Không thể tải lịch sử di chuyển");
       }
       const historyData = await historyRes.json();
+      if (request !== historyRequest.current) return;
       setData(historyData);
 
       // Handle Route Replay Data
       if (routeRes.ok) {
         const routeData = await routeRes.json();
+        if (request !== historyRequest.current) return;
         setRoutePoints(routeData.points || []);
         setRouteMeta({
           total: routeData.total || 0,
@@ -206,22 +219,26 @@ export default function EmployeeDetailPage() {
         });
       } else {
         const errJson = await routeRes.json().catch(() => ({}));
+        if (request !== historyRequest.current) return;
         setRouteError(errJson.error || 'Không thể tải lộ trình replay');
         setRoutePoints([]);
       }
       
       // Auto fit bounds on initial load
-      setTimeout(() => setFitRouteRequest(prev => prev + 1), 500);
+      setFitRouteRequest(prev => prev + 1);
       
-      if (!employeeInfo) {
+      if (!employeeInfo || employeeInfo.id !== employeeId) {
         const [accRes, depts, allTeams, rolesRes] = await Promise.all([
           authFetch(`${API_URL}/api/v1/admin/accounts`),
           getDepartments().catch(() => []),
           getTeams().catch(() => []),
           authFetch(`${API_URL}/api/v1/admin/roles`).catch(() => ({ ok: false, json: () => [] }))
         ]);
+        if (request !== historyRequest.current) return;
         if (accRes.ok) {
           const accounts = await accRes.json();
+          if (request !== historyRequest.current) return;
+          setEmployeeOptions(accounts);
           const me = accounts.find((e: any) => e.id === employeeId);
           if (me) setEmployeeInfo(me);
         }
@@ -233,10 +250,9 @@ export default function EmployeeDetailPage() {
         }
       }
     } catch (err: any) {
-      setError(err.message);
+      if (request === historyRequest.current) setError(err.message);
     } finally {
-      setLoading(false);
-      setRouteLoading(false);
+      if (request === historyRequest.current) { setLoading(false); setRouteLoading(false); }
     }
   };
 
@@ -244,6 +260,7 @@ export default function EmployeeDetailPage() {
     if (employeeId) {
       fetchHistory(date);
     }
+    return () => { historyRequest.current++; };
   }, [employeeId, date]);
 
   // Real-time updates for Employee Detail
@@ -256,43 +273,23 @@ export default function EmployeeDetailPage() {
     });
 
     newSocket.on('user_locations_batch', (batch: any) => {
-      if (batch.userId === employeeId) {
-        // Chỉ append nếu đang xem ngày hôm nay (hoặc ngày của batch khớp với date đang xem)
-        // Để đơn giản, ta cứ thêm vào nếu nó thuộc về ngày hiện tại. Thực tế, backend đang trả về real-time.
-        setData((prev: any) => {
-          if (!prev) return prev;
-          // Filter out duplicates just in case
-          const existingIds = new Set(prev.locations.map((l: any) => new Date(l.deviceTime).getTime()));
-          const newLocations = batch.locations.filter((l: any) => !existingIds.has(new Date(l.deviceTime).getTime()));
-          
-          if (newLocations.length === 0) return prev;
-
-          // Also update routePoints if viewing today
-          if (date === getTodayDateStringGMT7()) {
-            const newPoints: [number, number, number, number | null, number | null][] = newLocations
-              .filter((l: any) => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude))
-              .map((l: any) => [
-                Number(l.latitude),
-                Number(l.longitude),
-                new Date(l.deviceTime).getTime(),
-                l.speed != null ? Number(l.speed) : null,
-                l.accuracy != null ? Number(l.accuracy) : null
-              ]);
-            if (newPoints.length > 0) {
-              setRoutePoints(curr => [...curr, ...newPoints]);
-            }
-          }
-
-          return {
-            ...prev,
-            locations: [...prev.locations, ...newLocations].sort((a, b) => new Date(a.deviceTime).getTime() - new Date(b.deviceTime).getTime())
-          };
-        });
-      }
+      if (batch.userId !== employeeId || !Array.isArray(batch.locations)) return;
+      const incoming = batch.locations.filter((point: any) => {
+        const at = Date.parse(point.deviceTime);
+        return Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date;
+      });
+      if (!incoming.length) return;
+      setData((previous: any) => {
+        if (!previous) return previous;
+        const ids = new Set(previous.locations.map((point: any) => Date.parse(point.deviceTime)));
+        return { ...previous, locations: [...previous.locations, ...incoming.filter((point: any) => !ids.has(Date.parse(point.deviceTime)))].sort((a, b) => Date.parse(a.deviceTime) - Date.parse(b.deviceTime)) };
+      });
+      setRoutePoints(previous => normalizeRoute([...previous, ...incoming.map((point: any) => [Number(point.latitude), Number(point.longitude), Date.parse(point.deviceTime), point.speed ?? null, point.accuracy ?? null]) ]));
     });
 
     newSocket.on('new_checkin', (checkin: any) => {
-      if (checkin.userId === employeeId) {
+      const at = Date.parse(checkin.deviceTime);
+      if (checkin.userId === employeeId && Number.isFinite(at) && new Date(at + 25200000).toISOString().slice(0, 10) === date) {
         setData((prev: any) => {
           if (!prev) return prev;
           return {
@@ -324,51 +321,44 @@ export default function EmployeeDetailPage() {
     ? new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'}) 
     : '—';
     
-  const totalDistance = calculateGpsDistance(validLocations);
+  const journeyPoints = useMemo(() => normalizeRoute(routePoints.length ? routePoints : (data?.locations || []).map((point: any) => [point.latitude, point.longitude, Date.parse(point.deviceTime), point.speed ?? null, point.accuracy ?? null])), [routePoints, data]);
+  const journeySegments = useMemo(() => splitRoute(journeyPoints), [journeyPoints]);
+  const totalDistance = journeySegments.reduce((sum, segment) => sum + calculateGpsDistance(segment.map(point => ({ latitude: point[0], longitude: point[1] }))), 0);
   const formattedDistance = totalDistance < 1 ? `${(totalDistance * 1000).toFixed(0)} m` : `${totalDistance.toFixed(2)} km`;
 
   // Activity Timeline Construction
   const timelineEvents: any[] = [];
   attendances.forEach((a: any) => {
-    timelineEvents.push({ type: 'start', time: new Date(a.startTime), label: 'Bắt đầu ca', id: `start-${a.id}` });
+    timelineEvents.push({ type: 'start', time: new Date(a.startTime), label: 'Bắt đầu ca', data: { latitude: a.startLatitude, longitude: a.startLongitude }, id: `start-${a.id}` });
     if (a.endTime) {
-      timelineEvents.push({ type: 'end', time: new Date(a.endTime), label: 'Kết thúc ca', id: `end-${a.id}` });
+      timelineEvents.push({ type: 'end', time: new Date(a.endTime), label: 'Kết thúc ca', data: { latitude: a.endLatitude, longitude: a.endLongitude }, id: `end-${a.id}` });
     }
   });
   checkins.forEach((c: any) => {
     timelineEvents.push({ type: 'checkin', time: new Date(c.deviceTime), label: 'Check-in', data: c, id: `chk-${c.id}` });
   });
 
+  journeySegments.slice(1).forEach((segment, index) => {
+    const previous = journeySegments[index];
+    const from = previous[previous.length - 1][2], to = segment[0][2];
+    timelineEvents.push({ type: 'gap', time: new Date(from), label: `Không có dữ liệu ${routeTimeLabel(from)} – ${routeTimeLabel(to)}`, id: `gap-${from}` });
+  });
+  const canFocusEvent = (event: any) => Number.isFinite(event.data?.latitude) && Number.isFinite(event.data?.longitude) && !(event.data.latitude === 0 && event.data.longitude === 0);
+
   // Sort timeline chronologically
-  timelineEvents.sort((a, b) => b.time.getTime() - a.time.getTime()); // Sort descending (newest first) for better UX in a timeline
+  timelineEvents.sort((a, b) => a.time.getTime() - b.time.getTime()); // Sort descending (newest first) for better UX in a timeline
 
-  const handleDateChange = (daysOffset: number) => {
-    setDate(addDaysToDateString(date, daysOffset));
+  const selectDate = (next: string) => {
+    if (!next || next > getTodayDateStringGMT7()) return;
+    setDate(next);
+    router.replace(`/employees/${encodeURIComponent(employeeId)}?date=${next}&map=${mapEngine}`, { scroll: false });
   };
-
-  const getStatusColor = (status: string) => {
-    if (status === 'WORKING') return 'bg-green-500 text-green-700 bg-green-50 border-green-200/50';
-    if (status === 'IDLE') return 'bg-yellow-500 text-yellow-700 bg-yellow-50 border-yellow-200/50';
-    return 'bg-slate-400 text-slate-600 bg-slate-100 border-slate-200/60';
-  };
-
-  const getStatusDot = (status: string) => {
-    if (status === 'WORKING') return 'bg-green-500';
-    if (status === 'IDLE') return 'bg-yellow-500';
-    return 'bg-slate-400';
-  };
-
-  const getStatusLabel = (status?: string) => {
-    if (status === 'WORKING') return 'Đang làm việc';
-    if (status === 'IDLE') return 'Mất tín hiệu';
-    if (status === 'OFFLINE') return 'Chưa bắt đầu / Đã kết thúc';
-    return 'Chưa rõ';
-  };
+  const handleDateChange = (daysOffset: number) => selectDate(addDaysToDateString(date, daysOffset));
 
   return (
-    <div className="h-full w-full relative bg-slate-100">
+    <div className={styles.workspace}>
       {/* Background Edge-to-Edge Map */}
-      <div className="absolute inset-0 z-0">
+      <div className={styles.map}>
         {mapEngine === 'maplibre' ? (
           <MapLibreRoute 
             locations={locations || []} 
@@ -380,6 +370,7 @@ export default function EmployeeDetailPage() {
             routeError={routeError}
             routeMeta={routeMeta}
             selectedDate={date}
+            routeKey={`${employeeId}:${date}`}
             onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
           />
         ) : (
@@ -393,6 +384,7 @@ export default function EmployeeDetailPage() {
             routeError={routeError}
             routeMeta={routeMeta}
             selectedDate={date}
+            routeKey={`${employeeId}:${date}`}
           />
         )}
         
@@ -411,18 +403,18 @@ export default function EmployeeDetailPage() {
       </div>
 
       {/* Floating Panel (Details & Timeline) */}
-      <div className="absolute left-0 right-0 bottom-0 h-[45vh] md:h-auto md:top-4 md:left-4 md:right-auto md:bottom-4 md:w-[400px] bg-white dark:bg-slate-900 shadow-[0_-10px_40px_rgba(0,0,0,0.1)] md:shadow-2xl rounded-t-3xl md:rounded-3xl border-t md:border border-slate-200/60 dark:border-slate-800 flex flex-col z-20 overflow-hidden transition-all duration-300">
+      <aside className={styles.panel}>
         {/* Mobile Handle */}
         <div className="w-full flex justify-center py-2 md:hidden shrink-0 bg-white border-b border-slate-100">
           <div className="w-12 h-1.5 bg-slate-200 rounded-full"></div>
         </div>
         
         {/* Header */}
-        <div className="p-4 md:p-6 border-b border-slate-100 bg-white z-20 flex-shrink-0">
-          <div className="flex items-center gap-3 mb-4 md:mb-5 justify-between">
+        <div className="p-4 border-b border-slate-100 bg-white z-20 flex-shrink-0">
+          <div className="flex items-center gap-3 mb-3 justify-between">
             <div className="flex items-center gap-3">
               <Link 
-                href="/accounts" 
+                href="/" aria-label="Về bảng điều khiển" 
                 className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
               >
                 <ChevronLeft size={24} strokeWidth={2.5} />
@@ -437,6 +429,7 @@ export default function EmployeeDetailPage() {
                 </div>
               )}
               <div>
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-orange-600">Lộ trình trong ngày</p>
                 <h1 className="text-lg md:text-xl font-black text-slate-800 tracking-tight leading-tight">
                   {employeeInfo?.name || (employeeId.substring(0, 8) + '...')}
                 </h1>
@@ -454,15 +447,13 @@ export default function EmployeeDetailPage() {
             </button>
           </div>
           
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
+            {employeeOptions.length > 1 && <label className="text-xs font-semibold text-slate-500">Nhân viên<select aria-label="Chọn nhân viên xem lộ trình" value={employeeId} onChange={event => router.push(`/employees/${encodeURIComponent(event.target.value)}?date=${date}&map=${mapEngine}`)} className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-2 text-sm text-slate-800">{employeeOptions.map(person => <option key={person.id} value={person.id}>{person.fullName || person.name || person.username}</option>)}</select></label>}
+            <div className="flex gap-2">{[['Hôm nay', getTodayDateStringGMT7()], ['Hôm qua', addDaysToDateString(getTodayDateStringGMT7(), -1)]].map(([label, value]) => <button type="button" key={label} aria-pressed={date === value} onClick={() => selectDate(value)} className={`flex-1 rounded-xl border px-3 py-2 text-xs font-semibold ${date === value ? 'border-orange-300 bg-orange-50 text-orange-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>{label}</button>)}</div>
             <div className="flex items-center justify-between gap-2">
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border ${getStatusColor(employeeInfo?.status)}`}>
-                <span className={`w-2 h-2 rounded-full ${getStatusDot(employeeInfo?.status)}`}></span>
-                {getStatusLabel(employeeInfo?.status)}
-              </span>
+              <span className="text-xs font-semibold text-slate-500">Hành trình đã ghi nhận</span>
 
-              {/* Map Engine Toggle (Only visible in dev mode or when explicit ?map= param is present) */}
-              {(Boolean(searchParams.get('map')) || process.env.NODE_ENV !== 'production') && (
+              {/* Keep both map styles available to ordinary viewers. */}
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-[11px] font-bold">
                   <button
                     type="button"
@@ -489,12 +480,11 @@ export default function EmployeeDetailPage() {
                     MapLibre
                   </button>
                 </div>
-              )}
             </div>
             
             <div className="flex items-center bg-slate-50 border border-slate-100 rounded-xl p-1.5">
               <button 
-                onClick={() => handleDateChange(-1)} 
+                aria-label="Ngày trước" onClick={() => handleDateChange(-1)} 
                 className="px-2 py-1.5 text-slate-400 hover:text-slate-700 hover:bg-white hover:shadow-sm rounded-lg transition-all flex items-center"
               >
                 <ChevronLeft size={18} strokeWidth={2.5} />
@@ -502,14 +492,14 @@ export default function EmployeeDetailPage() {
               <div className="flex flex-1 items-center justify-center px-2">
                 <CalendarIcon size={14} className="text-slate-400 mr-2" />
                 <input 
-                  type="date" 
+                  type="date" aria-label="Chọn ngày xem lộ trình" max={getTodayDateStringGMT7()}
                   value={date} 
-                  onChange={(e) => setDate(e.target.value)}
+                  onChange={(e) => selectDate(e.target.value)}
                   className="bg-transparent border-none text-sm font-bold text-slate-700 outline-none cursor-pointer text-center"
                 />
               </div>
               <button 
-                onClick={() => handleDateChange(1)} 
+                aria-label="Ngày sau" disabled={date >= getTodayDateStringGMT7()} onClick={() => handleDateChange(1)} 
                 className="px-2 py-1.5 text-slate-400 hover:text-slate-700 hover:bg-white hover:shadow-sm rounded-lg transition-all flex items-center"
               >
                 <ChevronRight size={18} strokeWidth={2.5} />
@@ -519,7 +509,8 @@ export default function EmployeeDetailPage() {
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-[#F8FAFC]">
+        <div className={styles.content}>
+          <p className="mb-4 text-xs leading-5 text-slate-500">Bấm một mốc để xem vị trí. Khoảng từ 5 phút không có điểm GPS được tách đoạn, không suy diễn đường đi.</p>
           
           {loading ? (
             <div className="animate-pulse space-y-6">
@@ -536,7 +527,7 @@ export default function EmployeeDetailPage() {
             </div>
           ) : (
             <>
-              {/* Profile Details (Brief) */}
+              <details className="mb-4 rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-xs font-semibold text-slate-500">Hồ sơ nhân viên</summary>              {/* Profile Details (Brief) */}
               <div className="grid grid-cols-2 gap-y-3 gap-x-2 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 mb-5">
                 <div className="flex items-center gap-2">
                   <Phone size={14} className="text-slate-400" />
@@ -571,6 +562,7 @@ export default function EmployeeDetailPage() {
                 })()}
               </div>
 
+</details>
               {/* Summary Cards */}
               <div className="grid grid-cols-2 gap-3 mb-8">
                 <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
@@ -582,54 +574,15 @@ export default function EmployeeDetailPage() {
                   <p className="text-xl font-black text-slate-800">{shiftEnd}</p>
                 </div>
                 <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Quãng đường GPS</p>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Quãng đường ước tính</p>
                   <p className="text-xl font-black text-blue-600">{formattedDistance}</p>
                 </div>
                 <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/60 flex flex-col justify-between">
-                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">GPS cuối cùng</p>
-                  <p className="text-xl font-black text-slate-800">{lastGps}</p>
+                  <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Lần check-in</p>
+                  <p className="text-xl font-black text-slate-800">{checkins.length}</p>
                 </div>
               </div>
               
-              {/* Detailed GPS Coordinate View */}
-              {latestLocation && (
-                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60 mb-8 relative group">
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                      <MapIcon size={14} /> VỊ TRÍ HIỆN TẠI (GPS GỐC)
-                    </h3>
-                    <button 
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${latestLocation.latitude.toFixed(8)}, ${latestLocation.longitude.toFixed(8)}`);
-                        alert('Đã copy tọa độ!');
-                      }}
-                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1.5 border border-slate-200"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                      COPY TỌA ĐỘ
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Latitude</span>
-                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.latitude.toFixed(8)}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Longitude</span>
-                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.longitude.toFixed(8)}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Accuracy</span>
-                      <span className="font-bold text-slate-700">{latestLocation.accuracy ? `± ${latestLocation.accuracy.toFixed(1)} m` : '—'}</span>
-                    </div>
-                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Device Time</span>
-                      <span className="font-bold text-slate-700">{new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN')}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
               {/* No Activity States */}
               {attendances.length === 0 && checkins.length === 0 && validLocations.length === 0 ? (
                 <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-300">
@@ -639,7 +592,7 @@ export default function EmployeeDetailPage() {
                 /* Activity Timeline */
                 <div className="bg-white rounded-2xl shadow-sm border border-slate-200/60 p-6">
                   <h3 className="text-sm font-black text-slate-800 tracking-tight mb-6 flex items-center justify-between">
-                    NHẬT KÝ HOẠT ĐỘNG
+                    NHẬT KÝ HÀNH TRÌNH
                   </h3>
                   
                   <div className="relative pl-6 border-l-2 border-slate-100 space-y-8">
@@ -654,10 +607,12 @@ export default function EmployeeDetailPage() {
                         
                         {/* Content */}
                         <div 
-                          className={`-mt-1.5 ${evt.type === 'checkin' ? 'cursor-pointer group' : ''}`}
+                          className={`-mt-1.5 rounded-lg p-2 ${canFocusEvent(evt) ? 'cursor-pointer group hover:bg-orange-50' : ''}`}
+                          role={canFocusEvent(evt) ? 'button' : undefined} tabIndex={canFocusEvent(evt) ? 0 : undefined}
+                          onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.currentTarget.click(); } }}
                           onClick={() => {
-                            if (evt.type === 'checkin' && evt.data.latitude) {
-                              setFocusedPoint({ lat: evt.data.latitude, lng: evt.data.longitude });
+                            if (canFocusEvent(evt)) {
+                              setFocusedPoint({ lat: evt.data.latitude, lng: evt.data.longitude, time: evt.time.getTime() });
                             }
                           }}
                         >
@@ -691,24 +646,66 @@ export default function EmployeeDetailPage() {
                 </div>
               )}
               
+              <details onToggle={event => setShowGpsDetails(event.currentTarget.open)} className="mt-5 rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-500">Chi tiết GPS và bảng dữ liệu</summary>
+              {showGpsDetails && <>              {/* Detailed GPS Coordinate View */}
+              {latestLocation && (
+                <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/60 mb-8 relative group">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                      <MapIcon size={14} /> GPS GHI NHẬN CUỐI TRONG NGÀY
+                    </h3>
+                    <button 
+                      onClick={() => {
+                        navigator.clipboard.writeText(`${latestLocation.latitude.toFixed(8)}, ${latestLocation.longitude.toFixed(8)}`);
+                        alert('Đã copy tọa độ!');
+                      }}
+                      className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg font-bold transition-colors flex items-center gap-1.5 border border-slate-200"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      COPY TỌA ĐỘ
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Latitude</span>
+                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.latitude.toFixed(8)}</span>
+                    </div>
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Longitude</span>
+                      <span className="font-bold text-slate-800 font-mono tracking-tight">{latestLocation.longitude.toFixed(8)}</span>
+                    </div>
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Accuracy</span>
+                      <span className="font-bold text-slate-700">{latestLocation.accuracy ? `± ${latestLocation.accuracy.toFixed(1)} m` : '—'}</span>
+                    </div>
+                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Device Time</span>
+                      <span className="font-bold text-slate-700">{new Date(latestLocation.deviceTime).toLocaleTimeString('vi-VN')}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Paginated Location History Table */}
               <div className="h-[400px] mt-8 mb-8">
                 <LocationDataTable employeeId={employeeId} dateStr={date} />
               </div>
+              </>}
+              </details>
             </>
           )}
         </div>
-      </div>
+      </aside>
 
       {/* Map Controls */}
-      <div className="absolute top-4 right-4 z-[1000] flex flex-col gap-2">
+      <div className="absolute top-4 right-16 z-[1000] flex flex-col gap-2">
         {validLocations.length > 0 && (
           <button 
             onClick={() => setFitRouteRequest(prev => prev + 1)}
             className="bg-white px-5 py-3 rounded-2xl shadow-lg border border-slate-200/60 text-sm font-bold text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition-all flex items-center gap-2"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
-            XEM TOÀN BỘ LỘ TRÌNH
+            Xem toàn bộ
           </button>
         )}
       </div>
@@ -850,7 +847,7 @@ export default function EmployeeDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  {canAssignRole && !['IT', 'SUPER_ADMIN'].includes(employeeInfo?.role) && <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Phân quyền</label>
                       <select
@@ -858,13 +855,13 @@ export default function EmployeeDetailPage() {
                         onChange={e => setEditForm({...editForm, roleId: e.target.value})}
                         className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
                       >
-                        <option value="">-- Mặc định --</option>
-                        {roles.map(r => (
+                        <option value="" disabled>-- Chọn vai trò --</option>
+                        {roles.filter(r => ['USER', 'MANAGER', 'ADMIN'].includes(r.name)).map(r => (
                           <option key={r.id} value={r.id}>{r.name} {r.isSystem ? '(Hệ thống)' : ''}</option>
                         ))}
                       </select>
                     </div>
-                  </div>
+                  </div>}
                 </div>
 
                 {editError && (

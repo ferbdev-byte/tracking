@@ -17,8 +17,10 @@ import {
   RefreshCw,
   ExternalLink,
   CheckCircle2,
+  X,
+  Banknote,
 } from 'lucide-react';
-import { getUserInfo } from '@/lib/auth';
+import { getUserInfo, getToken, authFetch } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';
@@ -31,6 +33,10 @@ import {
 import { EmployeeDetail } from '@/hooks/useRealtimeTracking';
 import { SYSTEM_CHANGELOG, ChangelogItem } from '@/content/changelog';
 import './ui/lucian-074.css';
+import styles from './NotificationCenter.module.css';
+import { useTrackingPrivacyClock } from '@/hooks/useTrackingPrivacyClock';
+import { isGpsDisplayWindow, isPrivateSignal } from '@/lib/shiftPrivacy';
+import { deduplicateNotices, noticeGroup, noticeAction, type NoticeGroup } from '@/lib/notificationFeed';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -44,7 +50,9 @@ export interface AppNotification {
     | 'LOST_HEARTBEAT'
     | 'GEOFENCE_VIOLATION'
     | 'FORGOT_END_SHIFT'
-    | 'OVERTIME';
+    | 'OVERTIME'
+    | 'PAYROLL'
+    | 'SYSTEM_MESSAGE';
   title: string;
   description: string;
   timestamp: string; // ISO String
@@ -63,6 +71,8 @@ const NOTIF_CONFIG: Record<
     badgeClass: string;
   }
 > = {
+  PAYROLL: { icon: Banknote, badgeLabel: 'Công & Lương', badgeClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30' },
+  SYSTEM_MESSAGE: { icon: Shield, badgeLabel: 'Hệ thống', badgeClass: 'text-blue-400 bg-blue-400/10 border-blue-400/30' },
   LEAVE_REQUEST: {
     icon: Calendar,
     badgeLabel: 'Đơn phép',
@@ -163,7 +173,7 @@ let cachedUserInfo: { username: string; role: string } | null = null;
 function getUserInfoSnapshot(): { username: string; role: string } | null {
   if (typeof window === 'undefined') return null;
   const info = getUserInfo();
-  const raw = JSON.stringify(info);
+  const raw = `${getToken()}:${JSON.stringify(info)}`;
   if (raw !== cachedUserInfoRaw) {
     cachedUserInfoRaw = raw;
     cachedUserInfo = info;
@@ -184,49 +194,6 @@ function subscribeUserInfo(callback: () => void) {
   };
 }
 
-// Helper external store cho Read Notification IDs
-const NOTIF_STORAGE_EVENT = 'fp-notifications-read-changed';
-let cachedReadIdsRaw = '';
-let cachedReadIdsSet = new Set<string>();
-
-function getReadIdsSnapshot(key: string): Set<string> {
-  if (typeof window === 'undefined') return cachedReadIdsSet;
-  try {
-    const raw = localStorage.getItem(key) || '[]';
-    if (raw !== cachedReadIdsRaw) {
-      cachedReadIdsRaw = raw;
-      const parsed = JSON.parse(raw);
-      cachedReadIdsSet = new Set(Array.isArray(parsed) ? parsed : []);
-    }
-  } catch {
-    // fallback
-  }
-  return cachedReadIdsSet;
-}
-
-function subscribeReadIds(callback: () => void) {
-  if (typeof window === 'undefined') return () => {};
-  const handler = () => callback();
-  window.addEventListener('storage', handler);
-  window.addEventListener(NOTIF_STORAGE_EVENT, handler);
-  return () => {
-    window.removeEventListener('storage', handler);
-    window.removeEventListener(NOTIF_STORAGE_EVENT, handler);
-  };
-}
-
-function saveReadIds(key: string, set: Set<string>) {
-  try {
-    const raw = JSON.stringify(Array.from(set));
-    localStorage.setItem(key, raw);
-    cachedReadIdsRaw = raw;
-    cachedReadIdsSet = new Set(set);
-    window.dispatchEvent(new Event(NOTIF_STORAGE_EVENT));
-  } catch (err) {
-    console.warn('[NotificationCenter] Không thể lưu readIds:', err);
-  }
-}
-
 const emptySubscribe = () => () => {};
 
 export default function NotificationCenter() {
@@ -237,7 +204,7 @@ export default function NotificationCenter() {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'notifications' | 'changelog'>('notifications');
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Đồng bộ client-side storage an toàn bằng useSyncExternalStore (không gây hydration mismatch, không dùng setTimeout)
   const isHydrated = useSyncExternalStore(
@@ -252,21 +219,27 @@ export default function NotificationCenter() {
     () => null
   );
 
-  // Storage key theo tài khoản đăng nhập
-  const storageKey = useMemo(() => {
-    const username = userInfo?.username || 'admin';
-    return `fp_read_notifications_${username}`;
-  }, [userInfo]);
-
-  const readIds = useSyncExternalStore(
-    subscribeReadIds,
-    () => getReadIdsSnapshot(storageKey),
-    () => cachedReadIdsSet
-  );
+  const privacyNow = useTrackingPrivacyClock(60000);
+  const [feedToken, setFeedToken] = useState<string | null>(null);
+  const currentNotifications = feedToken === getToken() ? notifications.filter(item => isGpsDisplayWindow(privacyNow) || !['LOST_HEARTBEAT', 'GEOFENCE_VIOLATION'].includes(item.type)) : [];
+  const [readIds, setReadIds] = useState<Set<string>>(new Set());
+  const [readSyncReady, setReadSyncReady] = useState(false);
+  const [readSaving, setReadSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState('');
+  const [group, setGroup] = useState<NoticeGroup>('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const requestGeneration = useRef(0);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const bellRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (isOpen && dialog && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog?.open) dialog.close();
+  }, [isOpen]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isFetchingRef = useRef(false);
-  const cachedGeofencesRef = useRef<Geofence[] | null>(null);
 
   // Đóng khi click ngoài dropdown
   useEffect(() => {
@@ -282,7 +255,10 @@ export default function NotificationCenter() {
   // 2. Fetch và đồng bộ dữ liệu thông báo thật
   const fetchOperationalNotifications = useCallback(async (isSilent = false, maxAgeMs?: number) => {
     if (isFetchingRef.current) return;
+    if (!getToken()) return;
     isFetchingRef.current = true;
+    const generation = ++requestGeneration.current;
+    const requestToken = getToken();
     if (!isSilent) setIsLoading(true);
 
     const todayStr = getTodayDateStringGMT7();
@@ -297,12 +273,12 @@ export default function NotificationCenter() {
       const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
-      const needFetchGeofences = !cachedGeofencesRef.current;
-      const [leavesRes, reportsRes, dashboardRes, geofencesRes] = await Promise.all([
-        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, undefined, maxAgeMs).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, undefined, maxAgeMs).catch(() => null),
-        needFetchGeofences ? operationalFetch(`${API_URL}/api/v1/admin/geofences`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
+      const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes] = await Promise.all([
+        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        authFetch(`${API_URL}/api/v1/notifications/my`, { signal: AbortSignal.timeout(20000) }).catch(() => null),
       ]);
 
       const items: AppNotification[] = [];
@@ -330,9 +306,10 @@ export default function NotificationCenter() {
             const startD = l.startDate ? l.startDate.split('T')[0] : '';
             const endD = l.endDate ? l.endDate.split('T')[0] : '';
             const dateRange = startD === endD ? startD : `${startD} đến ${endD}`;
+            const leaveType = ({ ANNUAL: 'Nghỉ phép năm', SICK: 'Nghỉ ốm', UNPAID: 'Nghỉ không lương', OTHER: 'Nghỉ khác' } as Record<string, string>)[l.type || ''] || 'Nghỉ phép';
             const desc = l.reason
-              ? `${l.type || 'Nghỉ phép'}: ${l.reason} (${dateRange})`
-              : `Xin ${l.type || 'nghỉ phép'} (${dateRange})`;
+              ? `${leaveType}: ${l.reason} (${dateRange})`
+              : `${leaveType} (${dateRange})`;
 
             items.push({
               id: `leave_${l.id}`,
@@ -343,7 +320,7 @@ export default function NotificationCenter() {
               severity: 'medium',
               employeeId: l.userId,
               employeeName: empName,
-              actionUrl: '/leaves',
+              actionUrl: `/leaves?request=${encodeURIComponent(l.id)}`,
             });
           }
         }
@@ -355,6 +332,7 @@ export default function NotificationCenter() {
         const reportList: Array<{
           id?: string;
           content?: string;
+          date?: string;
           updatedAt?: string;
           createdAt?: string;
           userId?: string;
@@ -380,18 +358,17 @@ export default function NotificationCenter() {
             severity: 'info',
             employeeId: r.userId,
             employeeName: empName,
-            actionUrl: '/reports',
+            actionUrl: `/reports?tab=daily&date=${r.date?.slice(0, 10) || todayStr}&report=${encodeURIComponent(r.id || '')}`,
           });
         }
       }
 
       // C. Phân tích trạng thái từ Dashboard & Geofence
-      let geofenceList: Geofence[] = cachedGeofencesRef.current || [];
+      let geofenceList: Geofence[] = [];
       if (geofencesRes && geofencesRes.ok) {
         const gfData = await geofencesRes.json();
         if (Array.isArray(gfData)) {
           geofenceList = gfData;
-          cachedGeofencesRef.current = gfData;
         }
       }
 
@@ -442,19 +419,19 @@ export default function NotificationCenter() {
           const chk = latestCheckinMap.get(emp.id);
 
           // 1. Mất tín hiệu > 15 phút khi đang trong ca
-          if (isWorking) {
+          if (curUser?.role === 'IT' && isWorking && isGpsDisplayWindow(Date.now()) && !isPrivateSignal(shift.status)) {
             const isStale =
               unified.category === 'STALE' ||
               unified.category === 'OFFLINE' ||
               emp.isLocationStale === true;
 
-            if (isStale) {
+            if (isStale && Date.now() - Date.parse(emp.lastKnownLocation?.timestamp || emp.lastSeen || '') >= 15 * 60000) {
               const lastSignalTime = emp.lastKnownLocation?.timestamp || emp.lastSeen || new Date().toISOString();
               items.push({
-                id: `heartbeat_${emp.id}_${todayStr}`,
+                id: `heartbeat_${emp.id}_${lastSignalTime}`,
                 type: 'LOST_HEARTBEAT',
                 title: `${empName} mất tín hiệu GPS`,
-                description: `Đang trong ca làm việc nhưng thiết bị ngắt tín hiệu quá 15 phút (${unified.statusLabel})`,
+                description: 'Chưa nhận được tín hiệu trên 15 phút trong giờ theo dõi. Cần kiểm tra thiết bị/kết nối; không phải kết luận nghỉ làm.',
                 timestamp: lastSignalTime,
                 severity: 'high',
                 employeeId: emp.id,
@@ -465,7 +442,7 @@ export default function NotificationCenter() {
           }
 
           // 2. Check-in ngoài vùng Geofence
-          if (chk && geofenceList.length > 0) {
+          if (isGpsDisplayWindow(Date.now()) && !isPrivateSignal(shift.status) && chk && geofenceList.length > 0) {
             const lat = chk.latitude ?? chk.startLatitude;
             const lng = chk.longitude ?? chk.startLongitude;
             if (lat != null && lng != null) {
@@ -522,16 +499,37 @@ export default function NotificationCenter() {
         }
       }
 
-      // Sắp xếp thời gian giảm dần (mới nhất lên đầu) và giới hạn tối đa 50 mục
-      items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-      const capped = items.slice(0, 50);
-
+      // Stored notifications are already scoped to this account by the server.
+      if (storedRes?.ok) {
+        const payload = await storedRes.json();
+        for (const row of (Array.isArray(payload.data) ? payload.data : [])) {
+          if (row.type === 'WEB_READ_RECEIPT') continue;
+          const payroll = /PAYROLL|SALARY|TIMESHEET/.test(row.type || '');
+          const periodId = typeof row.type === 'string' && row.type.startsWith('WEB_PAYROLL_') ? row.type.split(':')[1] : '';
+          const operatorNotice = !!periodId;
+          items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: 'info', actionUrl: periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications' });
+        }
+      }
+      const capped = deduplicateNotices(items);
+      const readResponse = await authFetch(`${API_URL}/api/v1/notifications/web/read-state`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: capped.map(item => item.id) }) });
+      const readPayload = readResponse.ok ? await readResponse.json() : null;
+      if (generation !== requestGeneration.current || requestToken !== getToken()) return;
+      const cloudReady = Array.isArray(readPayload?.readKeys);
+      setReadSyncReady(cloudReady);
+      if (cloudReady) setReadIds(previous => new Set([...previous, ...readPayload.readKeys]));
+      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : [])];
+      const failures = sources.some(response => !response || (!response.ok && response.status !== 403));
+      setLoadError(!cloudReady ? 'Chưa đồng bộ được trạng thái đã đọc. Bạn vẫn có thể mở công việc.' : failures || sources.every(response => !response?.ok) ? 'Một số nguồn chưa tải được. Danh sách có thể chưa đầy đủ.' : '');
+      setFeedToken(requestToken);
       setNotifications(capped);
-    } catch (err) {
-      console.warn('[NotificationCenter] Lỗi tải thông báo:', err);
+      setLastUpdated(new Date().toISOString());
+    } catch {
+      if (generation === requestGeneration.current && requestToken === getToken()) setLoadError('Không tải được thông báo. Vui lòng thử Làm mới.');
     } finally {
-      setIsLoading(false);
-      isFetchingRef.current = false;
+      if (generation === requestGeneration.current) {
+        setIsLoading(false);
+        isFetchingRef.current = false;
+      }
     }
   }, [userInfo]);
 
@@ -540,7 +538,9 @@ export default function NotificationCenter() {
     const execute = async () => {
       await fetchOperationalNotifications(true);
     };
+    setFeedToken(null); setNotifications([]); setReadIds(new Set()); setReadSyncReady(false); setReadSaving(false); setLoadError(''); setLastUpdated('');
     void execute();
+    return () => { requestGeneration.current++; isFetchingRef.current = false; };
   }, [fetchOperationalNotifications]);
 
   // Periodic 60s background poll (maxAgeMs = 10s cho poll định kỳ, undefined khi quay lại tab)
@@ -552,27 +552,14 @@ export default function NotificationCenter() {
   useEffect(() => {
     if (!socket) return;
 
+    let lastSocketRefresh = 0;
     const handleNewCheckin = () => {
-      // Làm mới nhẹ im lặng để cập nhật checkin & geofence
-      void fetchOperationalNotifications(true);
+      if (document.hidden || Date.now() - lastSocketRefresh < 20000) return;
+      lastSocketRefresh = Date.now();
+      void fetchOperationalNotifications(true, 0);
     };
 
-    const handleGeofenceViolation = (data: { userName?: string; userId?: string; timestamp?: string }) => {
-      const empName = data?.userName || 'Nhân viên';
-      const newNotif: AppNotification = {
-        id: `geofence_${data?.userId || 'unknown'}_${Date.now()}`,
-        type: 'GEOFENCE_VIOLATION',
-        title: `${empName} di chuyển ngoài vùng`,
-        description: 'Phát hiện vị trí nhân viên ra ngoài ranh giới cho phép',
-        timestamp: data?.timestamp || new Date().toISOString(),
-        severity: 'high',
-        employeeId: data?.userId,
-        employeeName: empName,
-        actionUrl: data?.userId ? `/?employee=${data.userId}` : '/',
-      };
-
-      setNotifications((prev) => [newNotif, ...prev.filter((p) => p.id !== newNotif.id)].slice(0, 50));
-    };
+    const handleGeofenceViolation = handleNewCheckin;
 
     const handleActivity = (data: { type?: string }) => {
       if (data?.type === 'START_SHIFT' || data?.type === 'END_SHIFT') {
@@ -580,11 +567,15 @@ export default function NotificationCenter() {
       }
     };
 
+    socket.on('connect', handleNewCheckin);
+    socket.on('user_location_update', handleNewCheckin);
     socket.on('new_checkin', handleNewCheckin);
     socket.on('geofence_violation', handleGeofenceViolation);
     socket.on('new_activity', handleActivity);
 
     return () => {
+      socket.off('connect', handleNewCheckin);
+      socket.off('user_location_update', handleNewCheckin);
       socket.off('new_checkin', handleNewCheckin);
       socket.off('geofence_violation', handleGeofenceViolation);
       socket.off('new_activity', handleActivity);
@@ -593,34 +584,31 @@ export default function NotificationCenter() {
 
   // Số lượng chưa đọc
   const unreadCount = useMemo(() => {
-    return notifications.filter((n) => !readIds.has(n.id)).length;
-  }, [notifications, readIds]);
+    return currentNotifications.filter((n) => !readIds.has(n.id)).length;
+  }, [currentNotifications, readIds]);
 
   // Chỉ hiển thị số lượng chưa đọc khi đã đọc xong trạng thái từ client storage (isHydrated)
   // Ngăn chặn hoàn toàn hiện tượng nháy số huy hiệu (flash of unread badge)
   const effectiveUnreadCount = isHydrated ? unreadCount : 0;
   const isBadgeVisible = isHydrated && effectiveUnreadCount > 0;
 
-  // Lưu trạng thái đã đọc vào localStorage an toàn
-  const persistReadIds = (newSet: Set<string>) => {
-    saveReadIds(storageKey, newSet);
+  const persistReadIds = async (keys: string[]) => {
+    if (!readSyncReady || readSaving || !keys.length) return;
+    const token = getToken();
+    setReadSaving(true);
+    try {
+      const response = await authFetch(`${API_URL}/api/v1/notifications/web/read`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+      if (!response.ok) throw new Error('read state');
+      if (token !== getToken()) return;
+      setReadIds(previous => new Set([...previous, ...keys]));
+      setLoadError(previous => previous.startsWith('Chưa lưu') ? '' : previous);
+    } catch { if (token === getToken()) setLoadError('Chưa lưu được trạng thái đã đọc. Hãy thử lại.'); }
+    finally { if (token === getToken()) setReadSaving(false); }
   };
-
-  // Đánh dấu đã đọc tất cả
-  const handleMarkAllRead = () => {
-    const updated = new Set(readIds);
-    notifications.forEach((n) => updated.add(n.id));
-    persistReadIds(updated);
-  };
-
-  // Xử lý bấm vào một thông báo
+  const visibleNotifications = currentNotifications.filter(item => (group === 'all' || noticeGroup(item.type) === group) && (!unreadOnly || !readIds.has(item.id)));
+  const handleMarkAllRead = () => { void persistReadIds(visibleNotifications.filter(item => !readIds.has(item.id)).map(item => item.id)); };
   const handleItemClick = (item: AppNotification) => {
-    // 1. Đánh dấu đã đọc
-    if (!readIds.has(item.id)) {
-      const updated = new Set(readIds);
-      updated.add(item.id);
-      persistReadIds(updated);
-    }
+    if (!readIds.has(item.id)) void persistReadIds([item.id]);
 
     // 2. Đóng popup
     setIsOpen(false);
@@ -638,6 +626,7 @@ export default function NotificationCenter() {
       }
     } else {
       router.push(item.actionUrl);
+      window.dispatchEvent(new CustomEvent('notification-open-record', { detail: item.actionUrl }));
     }
   };
 
@@ -646,7 +635,8 @@ export default function NotificationCenter() {
       {/* Nút Chuông Thông Báo Lucian 074 */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        ref={bellRef}
+        onClick={() => { setIsOpen(!isOpen); if (!isOpen) void fetchOperationalNotifications(false, 0); }}
         className={`u074-bell relative ${isBadgeVisible ? 'ring' : ''}`}
         aria-expanded={isOpen}
         aria-label={`Trung tâm thông báo, ${effectiveUnreadCount} chưa đọc`}
@@ -671,7 +661,7 @@ export default function NotificationCenter() {
 
       {/* Popover Dropdown Panel */}
       {isOpen && (
-        <div className="fixed left-3 right-3 top-[68px] sm:absolute sm:top-full sm:left-auto sm:right-0 sm:mt-2.5 sm:w-[410px] bg-[var(--fp-bg-panel)]/98 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-xl)] backdrop-blur-md overflow-hidden animate-fp-fade-up z-[5000] flex flex-col max-h-[85vh] sm:max-h-[560px]">
+        <dialog ref={dialogRef} aria-label="Trung tâm thông báo" className={styles.drawer} onCancel={() => setIsOpen(false)} onClose={() => { setIsOpen(false); bellRef.current?.focus(); }} onClick={event => { if (event.target === dialogRef.current) setIsOpen(false); }}>
           {/* Header với 2 Tab */}
           <div className="p-3 border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/50 shrink-0">
             <div className="flex items-center justify-between mb-2 px-1">
@@ -690,10 +680,11 @@ export default function NotificationCenter() {
                 className="p-1 rounded text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-colors disabled:opacity-50"
                 title="Làm mới dữ liệu"
               >
-                <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
+                <RefreshCw size={18} className={isLoading ? 'animate-spin' : ''} />
               </button>
             </div>
 
+            <button type="button" aria-label="Đóng trung tâm thông báo" onClick={() => setIsOpen(false)} className="absolute right-12 top-3 p-1 rounded hover:bg-white/10"><X size={18} /></button>
             {/* Navigation 2 Tabs */}
             <div className="grid grid-cols-2 p-0.5 rounded-xl bg-zinc-900 border border-[var(--fp-border)]">
               <button
@@ -719,7 +710,7 @@ export default function NotificationCenter() {
                     : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]'
                 }`}
               >
-                <span>Cập nhật</span>
+                <span>Hệ thống · Cập nhật</span>
                 <span className="text-[10px] px-1 rounded bg-zinc-700 text-zinc-300 font-mono">
                   v{SYSTEM_CHANGELOG[0].version}
                 </span>
@@ -727,35 +718,41 @@ export default function NotificationCenter() {
             </div>
           </div>
 
+          {activeTab === 'notifications' && <div className="p-3 space-y-3 border-b border-[var(--fp-border)] shrink-0">
+            <div className="grid grid-cols-4 gap-1">{([['action','Cần xử lý'],['payroll','Công & Lương'],['activity','Hoạt động'],['system','Hệ thống']] as const).map(([id,label]) => <button type="button" key={id} aria-pressed={group === id} onClick={() => setGroup(group === id ? 'all' : id)} className="p-2 rounded-xl border border-[var(--fp-border)] text-xs aria-pressed:bg-orange-500/15 aria-pressed:text-orange-400"><strong className="block text-lg">{currentNotifications.filter(item => noticeGroup(item.type) === id).length}</strong>{label}</button>)}</div>
+            <div className="flex items-center justify-between text-xs"><button type="button" onClick={() => setGroup('all')} className="text-orange-400">{group === 'all' ? 'Tất cả nhóm' : 'Xem tất cả nhóm'}</button><label className="flex items-center gap-2"><input type="checkbox" checked={unreadOnly} onChange={e => setUnreadOnly(e.target.checked)} />Chỉ chưa đọc</label></div>
+            <p className="text-[11px] text-[var(--fp-text-muted)]">Đã đọc không đồng nghĩa đã xử lý. {lastUpdated ? `Kiểm tra lúc ${new Date(lastUpdated).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.` : 'Đang kiểm tra nguồn dữ liệu…'}</p>
+          </div>}
+          {loadError && <p role="alert" className="p-3 text-xs bg-amber-500/10 text-amber-300">{loadError}</p>}
           {/* TAB 1: THÔNG BÁO VẬN HÀNH */}
           {activeTab === 'notifications' && (
             <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60" style={{ scrollbarWidth: 'thin' }}>
-              {isLoading && notifications.length === 0 ? (
+              {isLoading && currentNotifications.length === 0 ? (
                 <div className="py-12 text-center text-xs text-[var(--fp-text-muted)] space-y-2">
                   <div className="w-5 h-5 mx-auto border-2 border-zinc-700 border-t-[var(--fp-accent)] rounded-full animate-spin" />
                   <p>Đang kiểm tra thông báo mới...</p>
                 </div>
-              ) : notifications.length === 0 ? (
+              ) : visibleNotifications.length === 0 ? (
                 <div className="py-14 px-4 text-center space-y-2">
                   <div className="w-10 h-10 mx-auto rounded-full bg-zinc-800/80 flex items-center justify-center text-zinc-500">
                     <CheckCircle2 size={20} />
                   </div>
-                  <p className="text-sm font-semibold text-white">Chưa có thông báo mới</p>
+                  <p className="text-sm font-semibold text-white">Không có thông báo trong phạm vi đang xem</p>
                   <p className="text-xs text-[var(--fp-text-muted)] max-w-xs mx-auto">
-                    Mọi hoạt động chấm công, đơn xin phép và tín hiệu hiện trường hôm nay đều đang ở trạng thái bình thường.
+                    Thử xem tất cả nhóm, tắt Chỉ chưa đọc hoặc Làm mới để kiểm tra lại nguồn dữ liệu.
                   </p>
                 </div>
               ) : (
-                notifications.map((item) => {
+                visibleNotifications.map((item) => {
                   const cfg = NOTIF_CONFIG[item.type] || NOTIF_CONFIG.DAILY_REPORT;
                   const IconComp = cfg.icon;
                   const isRead = readIds.has(item.id);
 
                   return (
-                    <div
+                    <button type="button"
                       key={item.id}
                       onClick={() => handleItemClick(item)}
-                      className={`p-3.5 flex items-start gap-3 cursor-pointer transition-colors relative group hover:bg-zinc-800/40 ${
+                      className={`w-full text-left p-4 flex items-start gap-3 cursor-pointer transition-colors relative group hover:bg-zinc-800/40 ${
                         !isRead ? 'bg-zinc-900/60' : 'opacity-85'
                       }`}
                     >
@@ -784,7 +781,7 @@ export default function NotificationCenter() {
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <h4
-                            className={`text-xs font-bold truncate ${
+                            className={`text-xs font-bold leading-5 ${
                               !isRead ? 'text-white' : 'text-[var(--fp-text-secondary)]'
                             }`}
                           >
@@ -802,13 +799,13 @@ export default function NotificationCenter() {
                         </p>
 
                         <div className="flex items-center justify-between pt-0.5 text-[10px] text-zinc-500 font-medium">
-                          <span>{formatRelativeTimeVN(item.timestamp)}</span>
-                          <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[var(--fp-accent)] flex items-center gap-0.5">
-                            Xem chi tiết <ExternalLink size={10} />
+                          <time dateTime={item.timestamp} title={new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}>{formatRelativeTimeVN(item.timestamp)} · {new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
+                          <span className="text-[var(--fp-accent)] flex items-center gap-0.5">
+                            {noticeAction(item.type)} <ExternalLink size={10} />
                           </span>
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
@@ -822,7 +819,7 @@ export default function NotificationCenter() {
                 const typeCfg = CHANGELOG_TYPE_CONFIG[item.type] || CHANGELOG_TYPE_CONFIG.feature;
 
                 return (
-                  <div key={item.version} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">
+                  <div key={item.version + item.title} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold text-white">v{item.version}</span>
@@ -858,16 +855,16 @@ export default function NotificationCenter() {
             {activeTab === 'notifications' && (
               <>
                 <span className="text-[11px] text-zinc-500">
-                  {notifications.length} mục hôm nay
+                  {visibleNotifications.length}/{currentNotifications.length} mục đã tải
                 </span>
                 <button
                   type="button"
                   onClick={handleMarkAllRead}
-                  disabled={unreadCount === 0}
+                  disabled={!readSyncReady || readSaving || !visibleNotifications.some(item => !readIds.has(item.id))}
                   className="text-xs font-semibold text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] transition-colors flex items-center gap-1.5 disabled:opacity-40"
                 >
                   <CheckCheck size={14} />
-                  <span>Đánh dấu đã đọc tất cả</span>
+                  <span>{readSaving ? 'Đang lưu…' : 'Đã đọc các mục đang xem'}</span>
                 </button>
               </>
             )}
@@ -877,7 +874,7 @@ export default function NotificationCenter() {
               </div>
             )}
           </div>
-        </div>
+        </dialog>
       )}
     </div>
   );

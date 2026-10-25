@@ -8,7 +8,11 @@ const res = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn().mockRet
 beforeEach(() => { process.env.DEV_TOOLS_ENABLED = 'true'; process.env.DEV_USER_IDS = ` , ${id}, `; jest.clearAllMocks(); });
 afterAll(() => { delete process.env.DEV_TOOLS_ENABLED; delete process.env.DEV_USER_IDS; });
 test.each([['IT', id, true], ['IT', 'other', false], ['ADMIN', id, false], ['SUPER_ADMIN', id, false]])('role %s and id %s -> %s', (role, userId, expected) => {
-  expect(isDeveloper({ id: userId, role })).toBe(expected);
+  expect(isDeveloper({ id: userId, role, username: 'vongoccuong' })).toBe(expected);
+});
+test('an allowlisted IT id with another username is not a developer', () => {
+  expect(isDeveloper({ id, role: 'IT', username: 'someone-else' })).toBe(false);
+  expect(isDeveloper({ id, role: 'IT' })).toBe(false);
 });
 test('empty/missing allowlist and disabled feature fail closed', () => {
   process.env.DEV_USER_IDS = ''; expect(isDeveloper({ id, role: 'IT' })).toBe(false);

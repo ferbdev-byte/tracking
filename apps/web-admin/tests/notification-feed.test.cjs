@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), ts = require('typescript');
+const root = path.join(__dirname, '..');
+const mod = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, 'src/lib/notificationFeed.ts'), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText, { module: mod, exports: mod.exports, Map, Date });
+const { noticeGroup, deduplicateNotices, noticeAction } = mod.exports;
+assert.equal(noticeGroup('LEAVE_REQUEST'), 'action'); assert.equal(noticeGroup('PAYROLL'), 'payroll'); assert.equal(noticeGroup('DAILY_REPORT'), 'activity'); assert.equal(noticeGroup('LOST_HEARTBEAT'), 'system');
+const a = { id: 'leave_a', type: 'LEAVE_REQUEST', timestamp: '2026-10-27T00:00:00Z' }, b = { id: 'report_b', type: 'DAILY_REPORT', timestamp: '2026-10-28T00:00:00Z' };
+const result = deduplicateNotices([b, a, a, { ...b, timestamp: 'invalid' }]);
+assert.equal(result.length, 2); assert.equal(result[0].id, a.id, 'Pending work stays visible before history'); assert.equal(noticeAction('PAYROLL'), 'Mở kỳ công/lương');
+assert.equal(deduplicateNotices(Array.from({ length: 150 }, (_, i) => ({ ...b, id: `report_${i}` }))).length, 100, 'Bounded feed/read batch');
+const source = fs.readFileSync(path.join(root, 'src/components/NotificationCenter.tsx'), 'utf8');
+assert.ok(!source.includes('localStorage.setItem')); assert.ok(source.includes('if (!response.ok) throw')); assert.ok(source.includes('requestToken !== getToken()')); assert.ok(source.includes('isGpsDisplayWindow(privacyNow)')); assert.ok(!source.includes('Date.now()}`')); assert.ok(source.includes('user_location_update')); assert.ok(source.includes('20000'));
+console.log('PASS: grouping, priority, dedupe, bounded batches, no local-only success, account and GPS privacy guards, socket throttle');

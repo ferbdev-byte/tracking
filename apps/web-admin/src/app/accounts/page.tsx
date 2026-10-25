@@ -1,4 +1,6 @@
 'use client';
+import AccountAssignmentEditor from '@/components/AccountAssignmentEditor';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
@@ -15,7 +17,6 @@ import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmM
 import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
 import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 import { LucianCustomSelect } from '../../components/ui/LucianCustomSelect';
-import { useGSAP, animateTableRows } from '../../lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -83,7 +84,7 @@ export default function AccountManagement() {
   const [newEmployeeCode, setNewEmployeeCode] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newPosition, setNewPosition] = useState('');
+  const [newPosition, setNewPosition] = useState('USER');
   const [newDepartmentId, setNewDepartmentId] = useState('');
   const [newTeamId, setNewTeamId] = useState('');
   const [createError, setCreateError] = useState('');
@@ -161,7 +162,7 @@ export default function AccountManagement() {
           employeeCode: newEmployeeCode ? newEmployeeCode.trim().toUpperCase() : '',
           phone: newPhone,
           email: newEmail,
-          position: newPosition,
+          role: newPosition,
           departmentId: newDepartmentId || undefined,
           teamId: newTeamId || undefined,
         })
@@ -177,7 +178,7 @@ export default function AccountManagement() {
       setNewEmployeeCode('');
       setNewPhone('');
       setNewEmail('');
-      setNewPosition('');
+      setNewPosition('USER');
       setNewDepartmentId('');
       setNewTeamId('');
       invalidateOperationalCache(ACCOUNTS_URL);
@@ -368,20 +369,12 @@ export default function AccountManagement() {
   });
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const hasAnimatedTableRef = useRef<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'accounts');
 
-  useGSAP(() => {
-    if (!hasAnimatedTableRef.current && !loading && filteredAccounts.length > 0 && tableBodyRef.current) {
-      hasAnimatedTableRef.current = true;
-      const rows = tableBodyRef.current.querySelectorAll('.account-table-row:nth-child(-n+12)');
-      if (rows.length > 0) {
-        animateTableRows(rows);
-      }
-    }
-  }, { scope: tableBodyRef, dependencies: [loading, filteredAccounts.length > 0] });
 
   return (
-    <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
+    <div ref={motionScope} data-fp-motion-scope className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
       {/* ── Background Glow ── */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full bg-[var(--fp-accent)]/10 blur-[120px] pointer-events-none z-0" />
 
@@ -405,7 +398,7 @@ export default function AccountManagement() {
             ariaLabel="Điều hướng danh mục tài khoản và ca trực"
           />
 
-          {activeTab === 'ACCOUNTS' && (
+          {activeTab === 'ACCOUNTS' && userInfo?.role === 'SUPER_ADMIN' && (
             <button
               onClick={() => {
                 setIsCreating(true);
@@ -584,16 +577,17 @@ export default function AccountManagement() {
                             </div>
                           );
                         })()}
+                        {userInfo?.role === 'SUPER_ADMIN' && <AccountAssignmentEditor account={acc} departments={departments} teams={teams} onSaved={() => { invalidateOperationalCache(ACCOUNTS_URL); void fetchAccountsAndHierarchy(true); }} />}
                       </td>
 
                       <td className="px-5 py-2.5">
                         {['ADMIN', 'SUPER_ADMIN', 'IT'].includes(acc.role) ? (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[rgb(192,132,252)] bg-[rgba(168,85,247,0.1)] border border-[rgba(168,85,247,0.2)]">
-                            <ShieldAlert size={12} strokeWidth={2.5} /> {acc.role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN'}
+                            <ShieldAlert size={12} strokeWidth={2.5} /> {acc.role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : acc.role}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider font-bold text-[var(--fp-text-secondary)] bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)]">
-                            <Users size={12} strokeWidth={2.5} /> USER
+                            <Users size={12} strokeWidth={2.5} /> {acc.role === 'EMPLOYEE' ? 'USER' : acc.role}
                           </span>
                         )}
                       </td>
@@ -775,14 +769,13 @@ export default function AccountManagement() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Chức vụ</label>
-                  <input
-                    type="text"
+                  <label htmlFor="new-account-role" className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Vai trò</label>
+                  <select id="new-account-role"
                     value={newPosition}
                     onChange={e => setNewPosition(e.target.value)}
                     className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
-                    placeholder="Ví dụ: Nhân viên kỹ thuật, Trưởng ca..."
-                  />
+                  ><option value="USER">USER - Nhân viên</option><option value="MANAGER">MANAGER - Quản lý</option><option value="ADMIN">ADMIN - Quản trị</option></select>
+                  <p className="mt-2 text-xs text-[var(--fp-text-muted)]">Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>

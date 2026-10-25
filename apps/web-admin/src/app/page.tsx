@@ -1,11 +1,13 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
+import { gpsDisplayStart, isGpsDisplayWindow } from '../lib/shiftPrivacy';
 
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { Search, X, Users, MapPin, Filter, RefreshCw, Activity } from 'lucide-react';
-import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
+import { useTrackingPrivacyClock } from '../hooks/useTrackingPrivacyClock';
 import { useGSAP, animateStagger } from '../lib/motion';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
@@ -154,7 +156,7 @@ export default function DashboardPage() {
     lastUpdatedAt, refetch,
   } = useRealtimeTracking();
 
-  const [now, setNow] = useState(() => Date.now());
+  const now = useTrackingPrivacyClock(60_000);
   const searchParams = useSearchParams();
 
   // Map engine feature flag: URL param > localStorage > NEXT_PUBLIC_MAP_ENGINE > default leaflet
@@ -265,11 +267,6 @@ export default function DashboardPage() {
   const [selectedStatusFilter,  setSelectedStatusFilter]  = useState<string>('ALL');
   const [searchQuery,           setSearchQuery]           = useState('');
 
-  // Cập nhật mốc thời gian mỗi phút khi tab đang hiển thị (tạm dừng khi tab ẩn)
-  useVisibilityInterval(() => {
-    setNow(Date.now());
-  }, 60_000);
-
   // Listen for navbar toggle
   useEffect(() => {
     const handleToggle = () => handleToggleActivityFeed();
@@ -281,7 +278,7 @@ export default function DashboardPage() {
   useEffect(() => {
     const handleSelectEmployee = (e: Event) => {
       const customEvent = e as CustomEvent<{ id: string }>;
-      if (customEvent.detail?.id) {
+      if (customEvent.detail?.id && isGpsDisplayWindow(Date.now())) {
         setSelectedEmployeeId(customEvent.detail.id);
       }
     };
@@ -290,15 +287,31 @@ export default function DashboardPage() {
   }, []);
 
   const isInitialLoading = !isLoaded || (loading && Object.keys(markers).length === 0);
+  const liveMarkers = useMemo<Record<string, LocationData>>(() => isGpsDisplayWindow(now) ? markers : {}, [markers, now]);
   const markerArray      = useMemo(() => Object.values(markers), [markers]);
+  const privacyMapCheckins = useMemo(() => {
+    if (!isGpsDisplayWindow(now)) return [];
+    return checkins.filter((item: any) => {
+      const time = Date.parse(item.deviceTime || item.timestamp || '');
+      return !!liveMarkers[item.userId] && time >= gpsDisplayStart(now) && time <= now;
+    });
+  }, [checkins, liveMarkers, now]);
 
   const handleSelectEmployee = useCallback((id: string) => {
+    if (!isGpsDisplayWindow(Date.now())) return;
     setSelectedEmployeeId(id);
   }, []);
 
   const handleSelectCheckin = useCallback((id: string) => {
     setSelectedCheckinId(id);
   }, []);
+
+  useEffect(() => {
+    if (!isGpsDisplayWindow(now)) {
+      setSelectedEmployeeId(null);
+      setSelectedCheckinId(null);
+    }
+  }, [now]);
 
   const deduplicatedActivities = useMemo(() => {
     if (!activities) return [];
@@ -308,10 +321,11 @@ export default function DashboardPage() {
       if (last && last.userId === act.userId && last.type === act.type) {
         continue;
       }
-      result.push(act);
+      const privateActivity = { ...act, latitude: undefined, longitude: undefined, lat: undefined, lng: undefined };
+      result.push(isGpsDisplayWindow(now) ? act : privateActivity);
     }
     return result;
-  }, [activities]);
+  }, [activities, now]);
 
   const departments = useMemo(() => {
     const s = new Set<string>();
@@ -356,6 +370,7 @@ export default function DashboardPage() {
   }, [selectedTrackingFilter, selectedStatusFilter, employees, markers, markerArray, now]);
 
   const filteredMarkers = useMemo(() => {
+    if (!isGpsDisplayWindow(now)) return [];
     const q = searchQuery.toLowerCase().trim();
     return baseMarkerList.filter(m => {
       const emp = employees.find(e => e.id === m.userId);
@@ -576,6 +591,8 @@ export default function DashboardPage() {
   }, [selectedEmployeeId]);
 
   const dashboardGridRef = useRef<HTMLDivElement>(null);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'dashboard');
   const hasAnimatedDashboardRef = useRef<boolean>(false);
 
   useGSAP(() => {
@@ -586,7 +603,7 @@ export default function DashboardPage() {
   }, { scope: dashboardGridRef });
 
   return (
-    <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
+    <div ref={motionScope} data-fp-motion-scope id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
       {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 104px khi mở) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}
@@ -604,9 +621,9 @@ export default function DashboardPage() {
           <AlertAssistant
             employees={employees}
             markers={markers}
-            checkins={checkins}
+            checkins={privacyMapCheckins}
             geofences={geofences}
-            onSelectEmployee={setSelectedEmployeeId}
+            onSelectEmployee={handleSelectEmployee}
             loading={isInitialLoading}
           />
 
@@ -711,8 +728,8 @@ export default function DashboardPage() {
           <div className="order-1 lg:order-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[380px] sm:h-[460px] lg:h-full min-h-[300px] lg:min-h-0 shrink-0">
             {mapEngine === 'maplibre' ? (
               <MapLibreDashboard
-                markers={markers}
-                checkins={checkins}
+                markers={liveMarkers}
+                checkins={privacyMapCheckins}
                 geofences={geofences}
                 isInitialLoading={isInitialLoading}
                 selectedEmployeeId={selectedEmployee?.id}
@@ -720,13 +737,16 @@ export default function DashboardPage() {
               />
             ) : (
               <MapComponent
-                markers={markers}
-                checkins={checkins}
+                markers={liveMarkers}
+                checkins={privacyMapCheckins}
                 geofences={geofences}
                 isInitialLoading={isInitialLoading}
                 selectedEmployeeId={selectedEmployee?.id}
               />
             )}
+            {!isGpsDisplayWindow(now) && <div role="status" className="absolute bottom-5 left-4 right-4 z-[1000] rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] px-4 py-3 text-center text-sm text-[var(--fp-text-primary)] shadow-sm">
+              Định vị đang tạm dừng để bảo vệ quyền riêng tư.
+            </div>}
           </div>
 
           {/* Employee List / Location Groups (Left Sidebar on Desktop, Middle on Mobile) */}
@@ -884,7 +904,7 @@ export default function DashboardPage() {
         </div>
         <EmployeeDetailModal
           employee={selectedEmployee}
-          open={!!selectedEmployeeId}
+          open={!!selectedEmployeeId && isGpsDisplayWindow(now)}
           onClose={() => setSelectedEmployeeId(null)}
         />
       </div>

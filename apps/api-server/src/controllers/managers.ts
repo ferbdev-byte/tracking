@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { socketService } from '../services/SocketService';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 
@@ -76,6 +77,7 @@ export const createManagerAssignment = async (req: AuthorizedRequest, res: Respo
       }
     });
     
+    socketService.disconnectUserSockets(authUser.organizationId, managerId);
     res.status(201).json(assignment);
   } catch (error) {
     console.error(error);
@@ -104,6 +106,7 @@ export const deleteManagerAssignment = async (req: AuthorizedRequest, res: Respo
       where: { id }
     });
     
+    socketService.disconnectUserSockets(existing.organizationId, existing.userId);
     res.json({ message: 'Manager assignment deleted successfully' });
   } catch (error) {
     console.error(error);

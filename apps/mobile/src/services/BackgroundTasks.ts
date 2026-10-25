@@ -27,6 +27,7 @@ import { syncAll, syncLocationsOnly } from './SyncService';
 import { LocationKalmanFilter } from './LocationKalmanFilter';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
+import { canCollectLocation, enforceLocalPrivacy } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
   console.log(msg);
@@ -52,6 +53,17 @@ try {
   TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }: any) => {
   if (error) {
     console.error('[BACKGROUND GPS] Task error:', error.message);
+    return;
+  }
+
+  if (!await canCollectLocation()) {
+    const paused = await AsyncStorage.getItem('attendance_shift_status');
+    const policy = getTrackingPolicy(Date.now());
+    const reason = paused === 'ON_BREAK' ? 'SHIFT_ON_BREAK' : policy === 'ALLOWED' ? 'AFTERNOON_NOT_CONFIRMED' : `POLICY_${policy}`;
+    const points = Array.isArray(data?.locations) ? data.locations : [];
+    await recordDiagnosticTaskRun({ received: points.length, valid: 0, inserted: 0, dropped: points.map(() => ({ reason, timestamp: new Date().toISOString() })) }).catch(() => {});
+    await enforceLocalPrivacy();
+    await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => {});
     return;
   }
 
@@ -206,7 +218,7 @@ try {
         `acc=${accuracy}m ts=${isoTime}`
       );
 
-      await insertLocation(
+      const inserted = await insertLocation(
         eventId,
         userId,
         smoothed.latitude,
@@ -216,7 +228,7 @@ try {
         loc.coords.heading ?? 0,
         isoTime
       );
-      insertedCount++;
+      if (inserted !== false) insertedCount++;
     } catch (insertError) {
       console.error('[BACKGROUND GPS] Failed to insert location:', insertError);
       const isoTime = new Date(loc.timestamp).toISOString();
@@ -278,7 +290,9 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       return true;
     }
 
-    const policy = getTrackingPolicy(Date.now());
+    const shiftStatus = await AsyncStorage.getItem('attendance_shift_status');
+    if (shiftStatus === 'ON_BREAK' || !await canCollectLocation()) return false;
+    const policy = getTrackingPolicy(Date.now(), shiftStatus || undefined);
 
     if (policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') {
       console.log(`[BackgroundTask] Outside working hours (${policy}), forcibly blocking GPS tracking.`);
@@ -289,13 +303,15 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
     const isAlreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
       .catch(() => false);
 
-    if (isAlreadyRunning) {
-      console.log('[BackgroundTask] Already running, skipping start.');
+    if (isAlreadyRunning && AppState.currentState !== 'active') {
       return true;
     }
 
+    // Android requires the app to be visible when (re)starting its foreground service.
+    if (Platform.OS === 'android' && AppState.currentState !== 'active') return false;
+
     // Reset Kalman filter state when a new tracking session starts
-    bgKalman.reset();
+    if (!isAlreadyRunning) bgKalman.reset();
 
     await Location.startLocationUpdatesAsync(LOCATION_TRACKING_TASK, {
       // BestForNavigation = sensor fusion: GPS + WiFi + Cell tower (same as Google Maps)

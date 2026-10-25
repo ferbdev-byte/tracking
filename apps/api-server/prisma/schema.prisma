@@ -10,6 +10,13 @@ datasource db {
 
 // [NEW]
 model Organization {
+  accountingEntries AccountingEntry[]
+  accountingSettlements AccountingSettlement[]
+  accountingDocuments AccountingDocument[]
+  accountingMovements AccountingMovement[]
+  accountingHistories AccountingHistory[]
+  accountingAdjustments AccountingAdjustment[]
+  authSessions AuthSession[]
   id            String       @id @default(uuid())
   name          String
   
@@ -138,6 +145,16 @@ model ManagerAssignment {
 
 // [MODIFIED]
 model User {
+  accountingEntries AccountingEntry[] @relation("AccountingCreator")
+  accountingApprovals AccountingEntry[] @relation("AccountingApprover")
+  accountingMovements AccountingMovement[]
+  accountingHistories AccountingHistory[]
+  accountingRequests AccountingAdjustment[] @relation("AccountingRequester")
+  accountingDecisions AccountingAdjustment[] @relation("AccountingDecider")
+  accountingSettlements AccountingSettlement[]
+  authSessions AuthSession[]
+  firebaseUid String? @unique
+
   id             String    @id @default(uuid())
   username       String    @unique
   password       String
@@ -594,6 +611,7 @@ model PayrollPeriod {
 }
 
 model PayrollSlip {
+  accountingEntry AccountingEntry?
   id               String                 @id @default(uuid())
   organizationId   String
   periodId         String
@@ -710,3 +728,147 @@ model PayrollStatusHistory {
   @@index([periodId, createdAt])
 }
 
+
+model AuthSession {
+  id String @id @default(uuid())
+  organizationId String
+  userId String
+  tokenHash String @unique
+  deviceLabel String @default("Thiết bị chưa xác định")
+  createdAt DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@index([organizationId, userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model AccountingEntry {
+ id String @id
+ organizationId String
+ createdBy String
+ kind String
+ title String
+ party String
+ category String
+ workplace String @default("")
+ amount BigInt
+ date DateTime @db.Date
+ dueDate DateTime? @db.Date
+ status String @default("DRAFT")
+ note String @default("")
+ missingDocumentReason String @default("")
+ payrollSlipId String? @unique
+ approvedBy String?
+ approvedAt DateTime? @db.Timestamptz(6)
+ version Int @default(1)
+ reconciledVersion Int?
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ updatedAt DateTime @default(now()) @db.Timestamptz(6)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ creator User @relation("AccountingCreator", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ approver User? @relation("AccountingApprover", fields: [approvedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ payrollSlip PayrollSlip? @relation(fields: [payrollSlipId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+ settlements AccountingSettlement[]
+ movements AccountingMovement[]
+ documents AccountingDocument[]
+ histories AccountingHistory[]
+ adjustments AccountingAdjustment[]
+ @@unique([id, organizationId])
+ @@index([organizationId, date], map: "AccountingEntry_org_date")
+ @@index([organizationId, status], map: "AccountingEntry_org_state")
+}
+model AccountingSettlement {
+ id String @id
+ entryId String
+ organizationId String
+ createdBy String
+ kind String
+ amount BigInt
+ date DateTime @db.Date
+ note String
+ status String @default("RECORDED")
+ requestHash String
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ creator User @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ movements AccountingMovement[]
+ @@unique([id, organizationId])
+ @@index([entryId, organizationId], map: "AccountingSettlement_entry")
+}
+model AccountingMovement {
+ id String @id
+ entryId String
+ organizationId String
+ createdBy String
+ kind String
+ direction String
+ amount BigInt
+ method String
+ reference String
+ date DateTime @db.Date
+ note String
+ originalMovementId String? @unique
+ settlementId String? @unique
+ requestHash String
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ creator User @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ original AccountingMovement? @relation("AccountingReversal", fields: [originalMovementId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ reversals AccountingMovement[] @relation("AccountingReversal")
+ settlement AccountingSettlement? @relation(fields: [settlementId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ @@unique([id, organizationId])
+ @@unique([organizationId, method, reference])
+ @@index([entryId, organizationId], map: "AccountingMovement_entry")
+ @@index([organizationId, date], map: "AccountingMovement_org_date")
+}
+model AccountingDocument {
+ id String @id
+ entryId String
+ organizationId String
+ name String
+ mime String
+ content Bytes
+ sha256 String
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ @@unique([entryId, sha256])
+ @@index([entryId, organizationId], map: "AccountingDocument_entry")
+}
+model AccountingHistory {
+ id String @id
+ entryId String
+ organizationId String
+ actorId String
+ action String
+ detail Json
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ actor User @relation(fields: [actorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ @@index([entryId, organizationId, createdAt], map: "AccountingHistory_entry")
+}
+model AccountingAdjustment {
+ id String @id
+ entryId String
+ organizationId String
+ requestedBy String
+ targetType String
+ targetId String
+ reason String
+ status String @default("SUBMITTED")
+ decidedBy String?
+ decisionNote String?
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ decidedAt DateTime? @db.Timestamptz(6)
+ entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
+ organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ requester User @relation("AccountingRequester", fields: [requestedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ decider User? @relation("AccountingDecider", fields: [decidedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+ @@index([entryId, organizationId], map: "AccountingAdjustment_entry")
+}

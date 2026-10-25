@@ -2,8 +2,17 @@ import { Response } from 'express';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { PayrollService } from '../services/PayrollService';
 import { logAuditEvent } from '../utils/auditLogger';
+import { prisma } from '../db';
 
 const payrollService = new PayrollService();
+
+async function recordPayrollActivity(user: { id: string; organizationId: string }, kind: string, periodId: string, title: string, body: string) {
+  // Operator notices are best effort; employee publication notifications remain transactional in PayrollService.
+  try {
+    await prisma.notification.create({ data: { userId: user.id, organizationId: user.organizationId, type: `WEB_PAYROLL_${kind}:${periodId}`, title, body } });
+  } catch { console.error('[payroll] Could not record operator notification'); }
+}
+
 
 /**
  * Gắn header cấm tuyệt đối bộ nhớ đệm (Cache-Control: no-store)
@@ -232,6 +241,8 @@ export const importTimesheet = async (req: AuthorizedRequest, res: Response) => 
       }
     });
 
+    await recordPayrollActivity(authUser, 'IMPORT', result.periodId, 'Đã nhập Excel chấm công', `Đã cập nhật ${result.matchedCount}/${result.totalRows} nhân viên; ${result.unmatchedCount} dòng chưa khớp. Kiểm tra kỳ trước khi phát hành.`);
+
     return res.json({
       data: result,
       message: `Nhập chấm công thành công: ${result.matchedCount}/${result.totalRows} nhân viên được cập nhật`
@@ -328,6 +339,8 @@ export const publishAdminPeriod = async (req: AuthorizedRequest, res: Response) 
       }
     });
 
+    if (!(result as any).alreadyPublished) await recordPayrollActivity(authUser, 'TIMESHEET', id, 'Đã phát hành bảng công', `Đã phát hành cho ${result.publishedSlipCount} nhân viên. Phát hành phiếu lương là bước riêng.`);
+
     return res.json({
       data: result,
       message: `Đã phát hành bảng công thành công (${result.publishedSlipCount} nhân viên)`
@@ -367,6 +380,7 @@ export const revokeAdminPeriod = async (req: AuthorizedRequest, res: Response) =
       }
     });
 
+    await recordPayrollActivity(authUser, 'REVOKE', id, 'Đã thu hồi kỳ công', 'Mở kỳ để kiểm tra trạng thái và xử lý tiếp theo.');
     return res.json({ data: result, message: 'Thu hồi kỳ lương thành công' });
   } catch (error: any) {
     console.error('[payroll] Error revokeAdminPeriod:', error);
@@ -493,6 +507,8 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
         alreadyPublished: (result as any).alreadyPublished || false
       }
     });
+
+    if (!(result as any).alreadyPublished) await recordPayrollActivity(authUser, 'SALARY', id, 'Đã phát hành phiếu lương', `Đã phát hành cho ${result.publishedSlipCount} nhân viên. Thao tác này không chuyển tiền ngân hàng.`);
 
     return res.json({
       data: result,

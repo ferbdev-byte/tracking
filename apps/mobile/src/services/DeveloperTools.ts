@@ -3,7 +3,7 @@ import { getAuthToken } from './TokenStorage';
 import { applyDeveloperUser, getDeveloperAccess, getDeveloperGeneration, registerDeveloperRequest } from './DeveloperAccessState';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
-export type DeveloperProbe = 'server' | 'database' | 'js';
+export type DeveloperProbe = 'server' | 'database' | 'js' | 'gps' | 'network' | 'sync';
 export interface ProbeResult { capturedAt: string; rows: [string, string][] }
 interface Overview {
   uptimeSeconds?: number; memory?: { rssMB?: number; heapUsedMB?: number };
@@ -39,6 +39,13 @@ export async function runDeveloperProbe(kind: DeveloperProbe, controller: AbortC
       headers: { Authorization: `Bearer ${token}` }, timeout: 8000, signal: controller.signal,
     });
     ensureAccess();
+    if (kind === 'gps' || kind === 'network' || kind === 'sync') {
+      const { readDeveloperDeviceProbe } = await import('./DeveloperDeviceProbe');
+      ensureAccess();
+      const rows = await readDeveloperDeviceProbe(kind);
+      ensureAccess();
+      return { capturedAt: new Date().toISOString(), rows };
+    }
     return { capturedAt: new Date().toISOString(), rows: [
       ['Thời gian request API', `${Math.round(performance.now() - started)} ms`],
       ['Server uptime', number(data.uptimeSeconds, ' s')], ['RAM RSS', number(data.memory?.rssMB, ' MB')],

@@ -37,3 +37,9 @@ skills-lock.json
 .graphify*
 graphify-out/
 
+# Local artifacts and generated reports
+/output/
+/tmp/
+/strix_runs/
+__pycache__/
+build_log*.txt

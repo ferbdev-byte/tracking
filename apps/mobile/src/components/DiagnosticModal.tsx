@@ -25,7 +25,9 @@ import {
   getOldestPendingTimestamp,
   GpsDiagnosticSummary,
 } from '../services/DiagnosticHelper';
-import { getIsSyncing } from '../services/SyncService';
+import { getIsSyncing, getSyncStartedAt, getLastSyncHeartbeatAt } from '../services/SyncService';
+import { readDeveloperDeviceProbe } from '../services/DeveloperDeviceProbe';
+import * as Updates from 'expo-updates';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { isBackgroundTrackingRunning } from '../services/BackgroundTasks';
 
@@ -87,26 +89,38 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
   const handleCopy = async () => {
     if (!getDeveloperAccess()) return;
     try {
-      const recentLogs = logs.slice(-50);
+      const [freshSummary, freshCounts, freshOldest, freshRegistered, gps, network, sync] = await Promise.all([
+        getGpsDiagnostic(), getGpsDatabaseFullCounts(), getOldestPendingTimestamp(),
+        isBackgroundTrackingRunning().catch(() => false),
+        readDeveloperDeviceProbe('gps').catch(() => []),
+        readDeveloperDeviceProbe('network').catch(() => []),
+        readDeveloperDeviceProbe('sync').catch(() => []),
+      ]);
+      const syncStartedAt = getSyncStartedAt(), syncHeartbeatAt = getLastSyncHeartbeatAt();
+      if (!getDeveloperAccess()) return;
       const report = [
         '=== FIELD PULSE GPS DIAGNOSTIC REPORT ===',
         `Thời gian xuất: ${new Date().toLocaleString('vi-VN')}`,
-        `AppState: ${appStateVal}`,
-        `Tracking Policy: ${policyVal}`,
-        `isSyncing: ${isSyncingVal}`,
-        `Background Tracking Task: ${isBgActive ? 'ACTIVE' : 'STOPPED'}`,
-        `Điểm cũ nhất đang chờ gửi: ${oldestPendingTime ? new Date(oldestPendingTime).toLocaleString('vi-VN') : 'Không có (0 điểm)'}`,
-        '',
+        `Runtime: ${Updates.runtimeVersion || 'Chưa xác định'}`,
+        `OTA: ${Updates.updateId || 'Bản cài APK'}`,
+        `AppState: ${AppState.currentState}`,
+        `isSyncing: ${getIsSyncing()}`,
+        `Sync started: ${syncStartedAt ? new Date(syncStartedAt).toISOString() : 'IDLE'}`,
+        `Sync heartbeat: ${syncHeartbeatAt ? new Date(syncHeartbeatAt).toISOString() : 'IDLE'}`,
+        `Background task registered: ${freshRegistered}`,
+        'Lưu ý: đã đăng ký không có nghĩa đang nhận callback GPS.',
+        `Điểm cũ nhất đang chờ gửi: ${freshOldest || 'Không có'}`,
         '--- SQLITE LOCATIONS COUNTS ---',
-        `Chờ gửi (synced = 0): ${counts.pending}`,
-        `Đã gửi (synced = 1): ${counts.synced}`,
-        `Bị cách ly (synced = -1): ${counts.quarantined}`,
-        '',
+        JSON.stringify(freshCounts),
         '--- LAST GPS DIAGNOSTIC ---',
-        JSON.stringify({ lastTaskRunAt: summary?.lastTaskRunAt, lastSyncAt: summary?.lastSyncAt, lastSyncResult: summary?.lastSyncResult }, null, 2),
-        '',
-        `--- RECENT LOGS (${recentLogs.length} / tổng ${logs.length} dòng) ---`,
-        '[Raw logs omitted]',
+        JSON.stringify({ lastTaskRunAt: freshSummary.lastTaskRunAt, lastReceived: freshSummary.lastReceived,
+          lastValid: freshSummary.lastValid, lastInserted: freshSummary.lastInserted,
+          lastDroppedCounts: freshSummary.lastDroppedCounts, lastSyncAt: freshSummary.lastSyncAt,
+          lastSyncResult: freshSummary.lastSyncResult, lastSyncErrorStatus: freshSummary.lastSyncError?.status ?? null }, null, 2),
+        '--- LOCAL GPS / PERMISSIONS ---', JSON.stringify(gps),
+        '--- NETWORK ---', JSON.stringify(network),
+        '--- SYNC ---', JSON.stringify(sync),
+        '[Raw logs, coordinates, credentials and Wi-Fi identifiers omitted]',
       ].join('\n');
 
       await Share.share({
@@ -190,7 +204,7 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
               <View style={styles.row}>
                 <Text style={styles.label}>Background Task:</Text>
                 <View style={[styles.badge, isBgActive ? styles.badgeSuccess : styles.badgeDanger]}>
-                  <Text style={styles.badgeText}>{isBgActive ? 'ĐANG CHẠY' : 'ĐÃ DỪNG'}</Text>
+                  <Text style={styles.badgeText}>{isBgActive ? 'ĐÃ ĐĂNG KÝ' : 'CHƯA ĐĂNG KÝ'}</Text>
                 </View>
               </View>
 
@@ -264,20 +278,22 @@ export default function DiagnosticModal({ visible, onClose }: DiagnosticModalPro
 
             {/* Log Stream */}
             <View style={styles.card}>
-              <View style={styles.row}>
-                <Text style={styles.cardHeader}>5. 50 LOG GẦN NHẤT [BG_*]/[SYNC_*]</Text>
+              <View style={styles.logHeader}>
+                <Text style={styles.cardHeader}>5. NHẬT KÝ GẦN NHẤT</Text>
                 <Text style={styles.textMuted}>({Math.min(logs.length, 50)} dòng / buffer {logs.length})</Text>
               </View>
               <View style={styles.logTerminal}>
+                <ScrollView nestedScrollEnabled style={styles.logScroll} contentContainerStyle={styles.logContent} accessibilityLabel="Nhật ký kỹ thuật, cuộn để xem thêm">
                 {logs.length === 0 ? (
                   <Text style={styles.emptyLogText}>Chưa có log nào được ghi nhận.</Text>
                 ) : (
                   logs.slice(-50).map((log, index) => (
-                    <Text key={index} style={styles.logLine}>
+                    <Text key={index} selectable style={styles.logLine}>
                       {log}
                     </Text>
                   ))
                 )}
+                </ScrollView>
               </View>
             </View>
           </ScrollView>
@@ -461,12 +477,12 @@ const styles = StyleSheet.create({
   logTerminal: {
     backgroundColor: '#020617',
     borderRadius: 8,
-    padding: 10,
-    maxHeight: 250,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#242C40',
   },
   logLine: {
+    flexShrink: 1,
     fontSize: 10.5,
     fontFamily: 'monospace',
     color: '#CBD5E1',
@@ -477,6 +493,9 @@ const styles = StyleSheet.create({
     color: '#8291A8',
     fontStyle: 'italic',
   },
+  logHeader: { gap: 4, marginBottom: 8 },
+  logScroll: { maxHeight: 250, flexShrink: 1 },
+  logContent: { padding: 10, gap: 4 },
   footer: {
     flexDirection: 'row',
     gap: 10,

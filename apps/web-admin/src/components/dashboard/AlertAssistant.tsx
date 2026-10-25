@@ -25,6 +25,7 @@ import { operationalFetch } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { getTodayDateStringGMT7 } from '../../lib/dateUtils';
 import { isAdminRole, getUnifiedEmployeeStatus } from '../../lib/trackingStatusUtils';
+import styles from './AlertAssistant.module.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -434,32 +435,18 @@ export const AlertAssistant = memo(function AlertAssistant({
   return (
     <>
       {/* Box ngoài giao diện chính (Trợ lý AI Dashboard) */}
-      <div className={`rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3 flex flex-col justify-between animate-fp-fade-up relative overflow-hidden group ${className}`}>
+      <div className={`${styles.card} rounded-2xl bg-gradient-to-br from-[var(--fp-bg-hover)] to-[var(--fp-bg-panel)] border border-[var(--fp-accent-border)] shadow-[var(--fp-shadow-sm)] p-3 flex flex-col justify-between relative overflow-hidden group ${className}`}>
         
-        {/* Conic Glow Border Beam when alerts exist */}
+        {/* Keep the accent inside a one-pixel track, clear of text and controls. */}
         {alerts.length > 0 && (
-          <div
-            aria-hidden="true"
-            className="absolute -inset-[2px] rounded-2xl overflow-hidden pointer-events-none z-0"
-          >
-            <div
-              className="w-[200%] h-[200%] absolute -top-1/2 -left-1/2 animate-fp-conic"
-              style={{
-                background:
-                  'conic-gradient(from 0deg, transparent 0deg, rgba(250,93,25,0.7) 35deg, transparent 80deg)',
-              }}
-            />
-          </div>
+          <div key={alerts.length} aria-hidden="true" className={styles.signalTrack} />
         )}
 
         {/* Header với dòng tóm tắt */}
         <div className="relative z-10">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <h3 className="text-[var(--fp-accent)] font-bold text-xs flex items-center gap-1.5 shrink-0">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
-              </span>
+              <span aria-hidden="true" className={`${styles.statusDot} inline-flex rounded-full h-2 w-2 bg-orange-500`} />
               ✨ Trợ lý AI
               {!loading && alerts.length > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] border border-[var(--fp-accent)]/30">

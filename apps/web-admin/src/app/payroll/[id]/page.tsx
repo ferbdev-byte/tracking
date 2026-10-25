@@ -29,7 +29,7 @@ import {
   RefreshCw,
   Edit2
 } from 'lucide-react';
-import { getUserInfo, canViewPayroll } from '@/lib/auth';
+import { getUserInfo, canViewPayroll, canPreparePayroll } from '@/lib/auth';
 import {
   getPayrollPeriodDetail,
   publishPayrollPeriod,
@@ -55,6 +55,7 @@ import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
+import PayrollGuide from '@/components/payroll/PayrollGuide';
 
 const emptySubscribe = () => () => {};
 
@@ -90,6 +91,7 @@ export default function PayrollPeriodDetailPage() {
 
   const userInfo = isHydrated ? getUserInfo() : null;
   const isSuperAdmin = userInfo?.role === 'SUPER_ADMIN';
+  const canPrepare = canPreparePayroll(userInfo?.role);
   const isAccountantOrAdmin = isHydrated ? canViewPayroll(userInfo?.role) : false;
 
   const [period, setPeriod] = useState<PayrollPeriodDetail | null>(null);
@@ -435,10 +437,11 @@ export default function PayrollPeriodDetailPage() {
   return (
     <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
+        <PayrollGuide section="detail" />
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
-            href="/payroll"
+            href={`/timesheets?month=${period.year}-${String(period.month).padStart(2, '0')}&tab=payroll`}
             className="inline-flex items-center gap-2 text-sm text-[var(--fp-text-muted)] hover:text-white transition-colors group"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
@@ -486,7 +489,7 @@ export default function PayrollPeriodDetailPage() {
             </button>
 
             {/* Nút Đính kèm phiếu lương (File) - SUPER_ADMIN */}
-            {isSuperAdmin && (
+            {canPrepare && (
               <button
                 type="button"
                 onClick={() => setIsSalaryUploadModalOpen(true)}

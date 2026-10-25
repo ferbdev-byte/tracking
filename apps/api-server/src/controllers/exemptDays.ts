@@ -3,7 +3,7 @@ import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { logAuditEvent } from '../utils/auditLogger';
 import { getTodayDateStringGMT7 } from '../utils/timezone';
-import { isExemptScheduledDayOff, getExemptStandardWorkDays } from '../utils/workMetrics';
+import { isExemptScheduledDayOff, getExemptStandardWorkDays, automaticExemptSeed } from '../utils/workMetrics';
 
 /**
  * Validate YYYY-MM-DD format and check if date is real
@@ -46,7 +46,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
     const authUser = req.authUser!;
     const user = await prisma.user.findUnique({
       where: { id: authUser.id },
-      select: { id: true, username: true, fullName: true, attendanceMode: true, attendanceExemptNote: true }
+      select: { id: true, username: true, role: true, fullName: true, attendanceMode: true, attendanceExemptNote: true }
     });
 
     if (!user) {
@@ -87,7 +87,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const check = isExemptScheduledDayOff(dStr, declaredDates);
+      const check = isExemptScheduledDayOff(dStr, declaredDates, automaticExemptSeed(user));
       if (check.isDefaultFallback) {
         fallbackDates.push(dStr);
       }
@@ -273,7 +273,7 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
 
     const targetUser = await prisma.user.findUnique({
       where: { id: userId, organizationId: authUser.organizationId },
-      select: { id: true, username: true, fullName: true, attendanceMode: true, attendanceExemptNote: true }
+      select: { id: true, username: true, role: true, fullName: true, attendanceMode: true, attendanceExemptNote: true }
     });
 
     if (!targetUser) {
@@ -303,7 +303,7 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const check = isExemptScheduledDayOff(dStr, declaredDates);
+      const check = isExemptScheduledDayOff(dStr, declaredDates, automaticExemptSeed(targetUser));
       if (check.isDefaultFallback) {
         fallbackDates.push(dStr);
       }

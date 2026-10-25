@@ -1,4 +1,5 @@
 import DiagnosticModal from '../components/DiagnosticModal';
+import AccountSessionsSheet from '../components/AccountSessionsSheet';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import { logout } from '../services/SyncService';
@@ -19,12 +20,14 @@ import Sheet from '../components/ui/Sheet';
 import Button from '../components/ui/Button';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
+import { AppUpdateAction } from '../components/AppUpdateNotice';
 import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 export default function ProfileScreen({ navigation }: any) {
   const isDeveloper = useDeveloperAccess();
   const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
+  const [accountSessionsVisible, setAccountSessionsVisible] = useState(false);
   useEffect(() => { if (!isDeveloper) setDeveloperToolsVisible(false); }, [isDeveloper]);
   const [profile, setProfile] = useState<any>(null);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
@@ -290,9 +293,11 @@ export default function ProfileScreen({ navigation }: any) {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: C.subText }]}>CÀI ĐẶT ỨNG DỤNG</Text>
             <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
+              {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Thiết bị & phiên đăng nhập', 'Xem và đăng xuất riêng từng phiên', undefined, () => setAccountSessionsVisible(true))}
               {renderSettingItem(<Bell size={20} color={C.text} />, 'Thông báo đẩy', undefined, 'Bật')}
               {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
               {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, Constants.expoConfig?.version || 'Không xác định')}
+              <AppUpdateAction />
             </View>
           </View>
 
@@ -316,6 +321,7 @@ export default function ProfileScreen({ navigation }: any) {
       </ScrollView>
 
       {isDeveloper && developerToolsVisible && <DiagnosticModal visible={developerToolsVisible} onClose={() => setDeveloperToolsVisible(false)} />}
+      <AccountSessionsSheet visible={accountSessionsVisible} onClose={() => setAccountSessionsVisible(false)} />
       {/* Edit Profile Modal */}
       {isEditModalVisible && (
         <EditProfileModal

@@ -14,10 +14,11 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
-  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
-  { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
+  { name: 'Kế toán nội bộ', href: '/accounting', icon: ClipboardList, roles: ['ACCOUNTANT', 'SUPER_ADMIN', 'IT'] },
+  { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
+  { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
-  { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
+  { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
   { name: 'Dev', href: '/dev', icon: Activity, devOnly: true },
@@ -148,8 +149,8 @@ export default function Sidebar() {
       >
         <button
           onClick={() => {
-            import('../lib/auth').then(({ removeToken }) => {
-              removeToken();
+            import('../lib/auth').then(async ({ logoutCurrentSession }) => {
+              await logoutCurrentSession();
               window.location.href = '/login';
             });
           }}

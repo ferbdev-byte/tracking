@@ -17,6 +17,9 @@ Module._load = function (id, parent, main) {
   if (id === 'react-native') return RN;
   if(id==='react-native-svg') return { __esModule: true, default: ({width,height,viewBox,children}) => React.createElement('svg',{width,height,viewBox},children), Path: props => React.createElement('path',props) };
   if (id === 'expo-haptics') return {};
+  if (id === 'expo-location') return { Accuracy: { Balanced: 3 }, getForegroundPermissionsAsync: async () => ({ granted: false }), getLastKnownPositionAsync: async () => null };
+  if (id === 'expo-constants') return { __esModule: true, default: { expoConfig: {} } };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === '@react-navigation/native') return { useIsFocused: () => true, useFocusEffect: () => {} };
   if (id === 'lucide-react-native') return original.call(this, require.resolve('lucide-react'), parent, main);
   return original.call(this, id, parent, main);

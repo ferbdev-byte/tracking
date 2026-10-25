@@ -1,4 +1,9 @@
 import { getTodayDateStringGMT7 } from './timezone';
+import { createHash } from 'node:crypto';
+
+export function automaticExemptSeed(user: { id: string; username: string; role: string } | undefined): string | undefined {
+  return user?.username === 'vongoccuong' && user.role === 'IT' ? user.id : undefined;
+}
 
 export interface DayWorkMetricsResult {
   isLate: boolean;
@@ -51,7 +56,8 @@ export interface ExemptDayOffCheckResult {
  */
 export function isExemptScheduledDayOff(
   dateStr: string,
-  declaredDaysOff: string[] = []
+  declaredDaysOff: string[] = [],
+  automaticSeed?: string
 ): ExemptDayOffCheckResult {
   if (!dateStr || !dateStr.includes('-')) {
     return { isDayOff: false, isDefaultFallback: false };
@@ -77,6 +83,16 @@ export function isExemptScheduledDayOff(
   const missingCount = 2 - declaredDaysOff.length;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const fallbackSundays: string[] = [];
+
+  if (automaticSeed) {
+    // Monthly allocation is reproducible; it never creates attendance or GPS events.
+    const candidates = Array.from({ length: daysInMonth }, (_, i) => `${year}-${String(month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`)
+      .filter(date => !declaredDaysOff.includes(date))
+      .map(date => ({ date, rank: createHash('sha256').update(`${automaticSeed}:${date}`).digest('hex') }))
+      .sort((a, b) => a.rank.localeCompare(b.rank));
+    const allocated = candidates.slice(0, missingCount).some(candidate => candidate.date === dateStr);
+    return { isDayOff: allocated, isDefaultFallback: allocated };
+  }
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

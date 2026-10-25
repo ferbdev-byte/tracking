@@ -1,3 +1,4 @@
+import { appendDiagnosticLog } from '../services/DiagnosticHelper';
 import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
 import TrackingInstrument from '../components/tracking/TrackingInstrument';
 import PulseOrbit from '../components/ui/PulseOrbit';
@@ -84,12 +85,14 @@ import {
   stopBackgroundTracking,
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
-import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
+import { getTrackingPolicy, canStartAttendance, TrackingPolicy } from "../utils/trackingPolicy";
 import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
 import DiagnosticModal from "../components/DiagnosticModal";
+import { canCollectLocation, confirmAfternoonResume } from '../services/ShiftPrivacy';
+import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
 
@@ -156,6 +159,7 @@ export default function TrackingScreen({ navigation }: any) {
   // Last emitted position for smart throttle (avoid spamming socket when standing still)
   const lastEmittedRef = useRef<{ lat: number; lng: number } | null>(null);
   const bootInProgressRef = useRef(false);
+  const resumeInProgressRef = useRef(false);
 
 
   // Check-in UX State
@@ -331,7 +335,6 @@ export default function TrackingScreen({ navigation }: any) {
           const serverShift = shiftRes.data?.data;
           if (serverShift && serverShift.startTime && !serverShift.endTime) {
             const serverStatus = (serverShift.status || "ACTIVE") as ShiftStatus;
-            setShiftStatus(serverStatus);
             await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, serverStatus);
             const startMs = new Date(serverShift.startTime).getTime();
             await AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMs.toString());
@@ -343,6 +346,7 @@ export default function TrackingScreen({ navigation }: any) {
               setOvertimeStart(serverShift.overtimeStart);
               await AsyncStorage.setItem(ATTENDANCE_OVERTIME_START_KEY, serverShift.overtimeStart);
             }
+            setShiftStatus(serverStatus);
           } else if (serverShift === null) {
             // Server đã kết thúc ca (cưỡng chế đóng lúc 17:30 hoặc 22:00)
             if (savedStatus && savedStatus !== "NO_SHIFT" && savedStatus !== "ENDED") {
@@ -379,8 +383,9 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   useEffect(() => {
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState === "active") {
+    const handleAppStateChange = async (nextAppState: AppStateStatus, nativeReady = false) => {
+      if (nextAppState === "active" && !resumeInProgressRef.current && !bootInProgressRef.current) {
+        resumeInProgressRef.current = true;
         try {
           await initAttendanceDatabase();
           const { initCheckinDatabase } =
@@ -390,21 +395,20 @@ export default function TrackingScreen({ navigation }: any) {
           await initCheckinDatabase();
           await initLocationDatabase();
 
-          // Kiểm tra và khởi động lại background tracking cho user có cờ allowTrackingWithoutShift
           const currentUser = userRef.current;
-          if (currentUser?.allowTrackingWithoutShift && shiftStatus !== "ACTIVE") {
-            const policyNow = getTrackingPolicy(Date.now());
-            if (policyNow === "ALLOWED") {
-              const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
-              if (bgStatus === "granted") {
-                connectSocket();
-                await startBackgroundTracking().catch(() => {});
-              }
-            } else {
-              await stopBackgroundTracking().catch(() => {});
-            }
+          if (AppState.currentState === 'active' && currentUser?.id && await canCollectLocation(Date.now(), currentUser.id)) {
+            // Registration can survive a stalled provider; refresh only while visible and admitted.
+            stopForegroundWatch();
+            connectSocket();
+            const nativeStarted = nativeReady || await startBackgroundTracking();
+            await appendDiagnosticLog(`[GPS_RESUME] nativeStarted=${nativeStarted}`);
+            await startForegroundWatch();
+            startHeartbeatService();
+            startSyncInterval(currentUser.id);
+            void syncAll(currentUser.id).catch(console.error);
           }
         } catch (e) {}
+        finally { resumeInProgressRef.current = false; }
       }
     };
     const subscription = AppState.addEventListener(
@@ -416,9 +420,14 @@ export default function TrackingScreen({ navigation }: any) {
       checkExistingShift,
     );
 
+    const gpsSub = DeviceEventEmitter.addListener('developer_gps_privacy_changed', ({ paused, nativeReady }) => {
+      if (paused) { stopForegroundWatch(); setCurrentLocation(null); }
+      else void handleAppStateChange('active', nativeReady === true);
+    });
     checkExistingShift();
 
     return () => {
+      gpsSub.remove();
       subscription.remove();
       shiftSub.remove();
       if (locationWatchRef.current) locationWatchRef.current.remove();
@@ -468,13 +477,14 @@ export default function TrackingScreen({ navigation }: any) {
       await AsyncStorage.setItem(STEP_KEY, "socket");
       connectSocket();
 
-      await AsyncStorage.setItem(STEP_KEY, "fgWatch");
-      await startForegroundWatch();
-
+      // Start the native service before waiting for a foreground GPS fix.
       await AsyncStorage.setItem(STEP_KEY, "bgTracking");
       await startBackgroundTracking().catch((err) =>
         console.warn("[TrackingScreen] Background tracking start failed:", err),
       );
+
+      await AsyncStorage.setItem(STEP_KEY, "fgWatch");
+      await startForegroundWatch();
 
       await AsyncStorage.setItem(STEP_KEY, "heartbeat");
       startHeartbeatService();
@@ -494,7 +504,7 @@ export default function TrackingScreen({ navigation }: any) {
   useEffect(() => {
     let unsubscribeNetInfo: (() => void) | undefined;
 
-    if (shiftStatus === "ACTIVE" && user) {
+    if ((shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && user) {
       bootShift();
 
       unsubscribeNetInfo = NetInfo.addEventListener((state) => {
@@ -546,6 +556,7 @@ export default function TrackingScreen({ navigation }: any) {
   }, [shiftStatus, user?.id, user?.allowTrackingWithoutShift]);
 
   const startForegroundWatch = async () => {
+    if (!await canCollectLocation()) return;
     // Check permission directly from API, not from stale state
     if (locationWatchRef.current) return;
     const { status } = await Location.getForegroundPermissionsAsync();
@@ -566,7 +577,7 @@ export default function TrackingScreen({ navigation }: any) {
 
       // Get an immediate first fix — try last known first (fast), then fresh with timeout
       const tFg = Date.now();
-      let initialLoc = await Location.getLastKnownPositionAsync({});
+      let initialLoc = await Location.getLastKnownPositionAsync({ maxAge: 15_000 });
       if (!initialLoc || (initialLoc.coords.accuracy ?? 999) > 100) {
         try {
           const freshPromise = Location.getCurrentPositionAsync({
@@ -604,7 +615,7 @@ export default function TrackingScreen({ navigation }: any) {
             acc,
             initialLoc.coords.speed ?? 0,
             initialLoc.coords.heading ?? 0,
-            new Date().toISOString(),
+            new Date(initialLoc.timestamp).toISOString(),
           );
         }
         // Emit initial position immediately
@@ -612,7 +623,7 @@ export default function TrackingScreen({ navigation }: any) {
           smoothed.latitude,
           smoothed.longitude,
           acc,
-          new Date().toISOString(),
+          new Date(initialLoc.timestamp).toISOString(),
         );
         lastEmittedRef.current = {
           lat: smoothed.latitude,
@@ -628,6 +639,7 @@ export default function TrackingScreen({ navigation }: any) {
           timeInterval: 2000, // 1 second — same as Maps foreground
         },
         async (loc) => {
+          if (!await canCollectLocation(loc.timestamp)) { stopForegroundWatch(); return; }
           const { latitude, longitude, accuracy, speed, heading } = loc.coords;
           const acc = accuracy ?? 50;
 
@@ -659,7 +671,7 @@ export default function TrackingScreen({ navigation }: any) {
               acc,
               speed ?? 0,
               heading ?? 0,
-              new Date().toISOString(),
+              new Date(loc.timestamp).toISOString(),
             );
           }
 
@@ -681,7 +693,7 @@ export default function TrackingScreen({ navigation }: any) {
               smoothed.latitude,
               smoothed.longitude,
               acc,
-              new Date().toISOString(),
+              new Date(loc.timestamp).toISOString(),
             );
             lastEmittedRef.current = {
               lat: smoothed.latitude,
@@ -777,6 +789,10 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleStartShift = async () => {
     if (!user) return;
+    if (!canStartAttendance(Date.now(), user.role || '')) {
+      Alert.alert('Khung giờ vào ca', 'Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.');
+      return;
+    }
     hapticFeedback.action();
     const tStart = Date.now();
     if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
@@ -786,15 +802,16 @@ export default function TrackingScreen({ navigation }: any) {
 
     try {
       const tPerm = Date.now();
-      const hasPerm = await requestPermissions();
+      const collectStartLocation = getTrackingPolicy(Date.now()) === 'ALLOWED' && !!user?.id && !await gpsLocallyPaused(user.id);
+      const hasPerm = collectStartLocation ? await requestPermissions() : true;
       if (__DEV__) console.log(`[PERF][${Date.now()}] requestPermissions took ${Date.now() - tPerm}ms`);
       if (!hasPerm) return;
 
       setShiftLoadingStep("Đang lấy vị trí GPS...");
       const tGps = Date.now();
 
-      let loc = currentLocation;
-      if (!loc) {
+      let loc = collectStartLocation ? currentLocation : null;
+      if (collectStartLocation && !loc) {
         try {
           // Thử lấy vị trí gần nhất trước (thường mất < 50ms)
           const lastLoc = await Location.getLastKnownPositionAsync({});
@@ -882,6 +899,11 @@ export default function TrackingScreen({ navigation }: any) {
             "[Tracking] Start shift API failed, falling back to offline queue",
             apiErr,
           );
+          const status = (apiErr as any)?.response?.status;
+          if (status && [400, 403, 409, 422].includes(status)) {
+            Alert.alert('Chưa được vào ca', (apiErr as any).response?.data?.error || 'Cần quản lý kiểm tra yêu cầu vào ca.');
+            return;
+          }
           isSynced = 0;
         }
       }
@@ -904,7 +926,6 @@ export default function TrackingScreen({ navigation }: any) {
       );
 
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setShiftStatus("ACTIVE");
       const startMsStr = Date.now().toString();
 
       await Promise.all([
@@ -924,6 +945,8 @@ export default function TrackingScreen({ navigation }: any) {
           : Promise.resolve(),
       ]);
 
+      // Publish only after the GPS admission data is durable.
+      setShiftStatus("ACTIVE");
       setElapsedTime("00:00:00");
       hapticFeedback.success();
       if (__DEV__) console.log(`[PERF][${Date.now()}] Local storage & DB save took ${Date.now() - tDb}ms. Total handleStartShift took ${Date.now() - tStart}ms`);
@@ -955,8 +978,9 @@ export default function TrackingScreen({ navigation }: any) {
             const deviceTime = new Date().toISOString();
             let isSynced = 0;
 
-            let loc = currentLocation;
-            if (!loc) {
+            const collectEndLocation = await canCollectLocation();
+            let loc = collectEndLocation ? currentLocation : null;
+            if (collectEndLocation && !loc) {
               try {
                 const lastLoc = await Location.getLastKnownPositionAsync({});
                 if (lastLoc && (lastLoc.coords.accuracy ?? 999) < 200) {
@@ -1139,9 +1163,17 @@ export default function TrackingScreen({ navigation }: any) {
   const handleEndBreak = async () => {
     if (!user) return;
     hapticFeedback.action();
+    if (getTrackingPolicy(Date.now()) !== 'ALLOWED') {
+      Alert.alert('GPS đang tắt để bảo vệ riêng tư', 'Có thể tiếp tục từ 13:00; không bật GPS trong giờ nghỉ hoặc sau 17:30.');
+      return;
+    }
     const net = await NetInfo.fetch();
     if (!net.isConnected) {
-      Alert.alert("Ngoại tuyến", "Cần có kết nối mạng để tiếp tục làm việc.");
+      await insertAttendanceEvent(uuid.v4() as string, user.id, 'RESUME', 0, 0, null, new Date().toISOString());
+      await confirmAfternoonResume(user.id);
+      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, 'ACTIVE');
+      setShiftStatus('ACTIVE');
+      Alert.alert('Đã ghi nhận trên máy', 'Xác nhận làm việc được lưu chờ đồng bộ. Web chỉ nhận dữ liệu khi có mạng trở lại.');
       return;
     }
 
@@ -1150,18 +1182,19 @@ export default function TrackingScreen({ navigation }: any) {
       const token = await getAuthToken();
       const res = await axios.post(
         `${API_URL}/api/v1/attendance/break/end`,
-        {},
+        { deviceTime: new Date().toISOString() },
         { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
       );
 
       if (res.data?.success) {
         const nextStatus = (res.data.data.status || "ACTIVE") as ShiftStatus;
+        await confirmAfternoonResume(user.id);
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setShiftStatus(nextStatus);
         await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, nextStatus);
         const updatedBreaks = res.data.data.shift?.breaks || [];
         setBreaks(updatedBreaks);
         await AsyncStorage.setItem(ATTENDANCE_BREAKS_KEY, JSON.stringify(updatedBreaks));
+        setShiftStatus(nextStatus);
         hapticFeedback.success();
       }
     } catch (err: any) {
@@ -1169,42 +1202,6 @@ export default function TrackingScreen({ navigation }: any) {
       Alert.alert("Lỗi", err.response?.data?.error || "Không thể kết thúc tạm rời ca.");
     } finally {
       setIsBreakLoading(false);
-    }
-  };
-
-  const handleStartOvertime = async () => {
-    if (!user) return;
-    hapticFeedback.action();
-    const net = await NetInfo.fetch();
-    if (!net.isConnected) {
-      Alert.alert("Ngoại tuyến", "Cần có kết nối mạng để đăng ký tăng ca.");
-      return;
-    }
-
-    setIsOvertimeLoading(true);
-    try {
-      const token = await getAuthToken();
-      const res = await axios.post(
-        `${API_URL}/api/v1/attendance/overtime/start`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
-      );
-
-      if (res.data?.success) {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setShiftStatus("OVERTIME");
-        await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "OVERTIME");
-        const otTime = res.data.data.overtimeStart || new Date().toISOString();
-        setOvertimeStart(otTime);
-        await AsyncStorage.setItem(ATTENDANCE_OVERTIME_START_KEY, otTime);
-        hapticFeedback.success();
-        Alert.alert("Tăng ca", "Đã đăng ký tiếp tục làm việc tăng ca thành công.");
-      }
-    } catch (err: any) {
-      console.error("Start overtime error:", err);
-      Alert.alert("Lỗi", err.response?.data?.error || "Không thể đăng ký tăng ca.");
-    } finally {
-      setIsOvertimeLoading(false);
     }
   };
 
@@ -1226,15 +1223,9 @@ export default function TrackingScreen({ navigation }: any) {
             AsyncStorage.setItem(reminderKey, "1");
             hapticFeedback.action();
             Alert.alert(
-              "Nhắc nhở kết thúc ca / Tăng ca",
-              `Hiện tại là 17:${m.toString().padStart(2, "0")}. Ca làm việc tiêu chuẩn sẽ tự động kết thúc lúc 17:30. Bạn có muốn tiếp tục làm việc (Tăng ca) không?`,
-              [
-                { text: "Để sau", style: "cancel" },
-                {
-                  text: "Tiếp tục làm việc (Tăng ca)",
-                  onPress: handleStartOvertime,
-                },
-              ]
+              "Nhắc nhở kết thúc ca",
+              "Ca làm sẽ tự kết thúc lúc 17:30 và GPS sẽ dừng để bảo vệ quyền riêng tư.",
+              [{ text: "Đã hiểu" }]
             );
           }
         });
@@ -1356,6 +1347,7 @@ export default function TrackingScreen({ navigation }: any) {
 
       let loc: { latitude: number; longitude: number; accuracy: number } | null = null;
       let locationUnavailable = false;
+      if (user?.id && await gpsLocallyPaused(user.id)) throw new Error('GPS đang tạm dừng. Bật lại GPS trong Phòng kỹ thuật trước khi check-in.');
 
       if (effectiveType === "OVERTIME") {
         loc = null;
@@ -2094,45 +2086,9 @@ export default function TrackingScreen({ navigation }: any) {
                 )}
                 {(policy === "BEFORE_WORK" || policy === "AFTER_WORK") && (
                   <Text style={{ textAlign: "center", color: C.danger, marginBottom: 8, fontWeight: "500" }}>
-                    Ngoài giờ làm việc (08:00 - 17:30)
+                    Ngoài giờ GPS (07:30 - 11:30, 13:00 - 17:30)
                   </Text>
                 )}
-
-                {/* Banner cửa sổ đăng ký tăng ca 17:00 - 17:29 */}
-                {(() => {
-                  const now = new Date();
-                  const ms = now.getTime() + 7 * 3600 * 1000;
-                  const vn = new Date(ms);
-                  const inWindow = vn.getUTCHours() === 17 && vn.getUTCMinutes() < 30;
-                  if (inWindow) {
-                    return (
-                      <AnimatedButton
-                        onPress={handleStartOvertime}
-                        disabled={isOvertimeLoading}
-                        style={{ width: "100%", marginBottom: 10 }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Đăng ký tăng ca"
-                      >
-                        <LinearGradient
-                          colors={["#8b5cf6", "#6d28d9"]}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={[styles.actionBtnPrimary, { shadowColor: "#8b5cf6", elevation: 5 }]}
-                        >
-                          {isOvertimeLoading ? (
-                            <ActivityIndicator color="#ffffff" size="small" />
-                          ) : (
-                            <>
-                              <Clock color="#ffffff" size={18} strokeWidth={2.4} />
-                              <Text style={styles.actionBtnPrimaryText}>TIẾP TỤC LÀM VIỆC (TĂNG CA)</Text>
-                            </>
-                          )}
-                        </LinearGradient>
-                      </AnimatedButton>
-                    );
-                  }
-                  return null;
-                })()}
 
                 <View style={{ flexDirection: "row", gap: 10, width: "100%", marginBottom: 10 }}>
                   <AnimatedButton

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
+const root=path.resolve(__dirname,'..');
+const source=fs.readFileSync(path.join(root,'src/components/NotificationCenter.tsx'),'utf8');
+assert.ok(!source.includes('admin/payroll/periods'),'period status must not resurrect cleared notification history');
+assert.ok(source.includes('WEB_PAYROLL_'),'actual operator events remain');
+assert.ok(source.includes('notifications/my'),'server-owned notifications remain');
+const mod={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/content/changelog.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:mod,exports:mod.exports});
+const entries=mod.exports.SYSTEM_CHANGELOG;
+assert.equal(entries[0].version,'2.5.0');assert.equal(entries[0].releaseDate,'2026-10-29');
+assert.ok(entries.filter(e=>e.version==='2.5.0').length===3);
+assert.ok(entries.some(e=>e.description.includes('không phải chuyển tiền')));
+assert.ok(entries.some(e=>e.description.includes('không tự bật')));
+console.log('PASS: actual events retained, no synthetic period history, current verified release notes');

@@ -40,7 +40,7 @@ export default function LoginPage() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isErrorFlash, setIsErrorFlash] = useState(false);
   const [cardShake, setCardShake] = useState(false);
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const mousePosRef = useRef({ x: 0, y: 0 });
 
   const formRef = useRef<HTMLFormElement>(null);
   const { tier } = useGfxQuality();
@@ -74,7 +74,7 @@ export default function LoginPage() {
     const { width, height } = currentTarget.getBoundingClientRect();
     const x = (clientX / width) * 2 - 1;
     const y = -(clientY / height) * 2 + 1;
-    setMousePos({ x, y });
+    mousePosRef.current = { x, y };
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -145,7 +145,7 @@ export default function LoginPage() {
           isPasswordFocused={isPasswordFocused}
           isSuccess={isSuccess}
           isError={isErrorFlash}
-          mousePos={mousePos}
+          mousePosRef={mousePosRef}
         />
       </div>
 
@@ -205,7 +205,7 @@ export default function LoginPage() {
               isPasswordFocused={isPasswordFocused}
               isSuccess={isSuccess}
               isError={isErrorFlash}
-              mousePos={mousePos}
+              mousePosRef={mousePosRef}
             />
             <h1
               className="text-2xl font-black tracking-tight"

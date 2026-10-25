@@ -1,6 +1,6 @@
 import HomeDashboard from '../components/home/HomeDashboard';
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { ScrollView, RefreshControl, Animated } from "react-native";
+import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -206,6 +206,11 @@ export default function HomeScreen({ navigation }: any) {
     }, [loadData, checkPayrollAlerts])
   );
 
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener('payroll-data-changed', checkPayrollAlerts);
+    return () => subscription.remove();
+  }, [checkPayrollAlerts]);
+
   const handleCheckinPress = () => {
     if (isActive) {
       hapticFeedback.touch();
@@ -278,7 +283,7 @@ export default function HomeScreen({ navigation }: any) {
   return <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={theme.colors.primary} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-        <HomeDashboard name={profile?.fullName || profile?.username || 'Bạn'} employeeCode={profile?.employeeCode} avatarUrl={profile?.avatarUrl}
+        <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} employeeCode={profile?.employeeCode} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
           stage={checkinStage} salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'} notices={notices}
           onWork={handleCheckinPress} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />

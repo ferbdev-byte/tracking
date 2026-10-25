@@ -1,3 +1,4 @@
+import { gpsLocallyPaused } from './DeveloperGpsPrivacyState';
 import { initDatabase } from './Database';
 
 export const initAttendanceDatabase = initDatabase;
@@ -5,13 +6,14 @@ export const initAttendanceDatabase = initDatabase;
 export const insertAttendanceEvent = async (
   eventId: string,
   userId: string,
-  type: 'START' | 'END',
+  type: 'START' | 'END' | 'RESUME',
   latitude: number,
   longitude: number,
   accuracy: number | null,
   deviceTime: string,
   synced: number = 0
 ) => {
+  if (await gpsLocallyPaused(userId, Date.parse(deviceTime))) { latitude = 0; longitude = 0; accuracy = null; }
   const db = await initDatabase();
   await db.runAsync(
     'INSERT INTO attendances (eventId, userId, type, latitude, longitude, accuracy, deviceTime, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

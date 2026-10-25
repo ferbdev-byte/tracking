@@ -1,7 +1,12 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { getUserInfo } from '../../lib/auth';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import ReportReviewTable from '../../components/reports/ReportReviewTable';
+import ReportGuide from '../../components/reports/ReportGuide';
+import { matchesReportPeriod, reportSearchText, reportPresetDates, readReportSummary } from '../../lib/reportReview';
+import { getUserInfo, canViewPayroll } from '../../lib/auth';
 import EmptyState3D from '../../components/ui/EmptyState3D';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
 import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
@@ -9,23 +14,17 @@ import {
   BarChart2,
   Calendar,
   Search,
-  Filter,
   Clock,
   CheckCircle2,
   TrendingUp,
   CalendarOff,
   RotateCw,
-  Download,
   FileSpreadsheet,
   AlertCircle,
   Info,
   Users,
   Building2,
   Layers,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
-  UserCheck,
   FileText,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -71,22 +70,6 @@ interface DailyReport {
   };
 }
 
-interface PeriodBreakdownItem {
-  key: string;
-  label: string;
-  code?: string;
-  department?: string;
-  memberCount?: number;
-  totalWorkDays: number;
-  totalWorkHours: number;
-  totalOvertimeHours: number;
-  lateCount: number;
-  onTimeRate: number;
-  approvedLeaveDays: number;
-  unauthorizedLeaveDays: number;
-  forgotEndShiftDays: number;
-}
-
 /**
  * Format YYYY-MM-DD sang DD/MM/YYYY
  */
@@ -110,51 +93,17 @@ function getTodayVN(): string {
 /**
  * Tính khoảng ngày theo Preset (theo giờ Việt Nam)
  */
-function getPresetDates(preset: PresetType): { from: string; to: string } {
-  const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
-  const todayStr = formatter.format(new Date());
-  const now = new Date(todayStr + 'T00:00:00+07:00');
+function getPresetDates(preset: PresetType) { return reportPresetDates(preset, getTodayVN()); }
 
-  if (preset === 'this_week') {
-    const day = now.getDay();
-    const diffToMonday = day === 0 ? 6 : day - 1;
-    const monday = new Date(now.getTime() - diffToMonday * 86400000);
-    return { from: formatter.format(monday), to: todayStr };
-  }
-
-  if (preset === 'last_week') {
-    const day = now.getDay();
-    const diffToMonday = day === 0 ? 6 : day - 1;
-    const thisWeekMon = new Date(now.getTime() - diffToMonday * 86400000);
-    const lastWeekMon = new Date(thisWeekMon.getTime() - 7 * 86400000);
-    const lastWeekSun = new Date(thisWeekMon.getTime() - 1 * 86400000);
-    return { from: formatter.format(lastWeekMon), to: formatter.format(lastWeekSun) };
-  }
-
-  if (preset === 'this_month') {
-    const parts = todayStr.split('-');
-    return { from: `${parts[0]}-${parts[1]}-01`, to: todayStr };
-  }
-
-  if (preset === 'last_month') {
-    const parts = todayStr.split('-');
-    const curYear = parseInt(parts[0], 10);
-    const curMonth = parseInt(parts[1], 10);
-    const lastMonthYear = curMonth === 1 ? curYear - 1 : curYear;
-    const lastMonthNum = curMonth === 1 ? 12 : curMonth - 1;
-    const lastMonthStr = String(lastMonthNum).padStart(2, '0');
-    const lastDay = new Date(curYear, curMonth - 1, 0).getDate();
-    return {
-      from: `${lastMonthYear}-${lastMonthStr}-01`,
-      to: `${lastMonthYear}-${lastMonthStr}-${String(lastDay).padStart(2, '0')}`,
-    };
-  }
-
-  return { from: todayStr, to: todayStr };
+function ReportContent({ content }: { content: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return <><p className={`whitespace-pre-wrap text-sm text-[var(--fp-text-primary)] ${expanded ? '' : 'line-clamp-5'}`}>{content}</p>{content.length > 360 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)} className="mt-3 text-xs font-semibold text-[var(--fp-accent)]">{expanded ? 'Thu gọn báo cáo' : 'Đọc báo cáo đầy đủ'}</button>}</>;
 }
 
 export default function ReportsPage() {
   const { showToast } = useToast();
+  const summaryRequest = useRef(0);
+  const [showTrends, setShowTrends] = useState(false);
   const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
 
   // Tab chuyển đổi: mặc định là Tổng hợp tuần/tháng
@@ -173,23 +122,10 @@ export default function ReportsPage() {
   type CachedReportSummary = { data?: PeriodReportSummaryData } | PeriodReportSummaryData;
   const cachedInitialSummary = peekOperationalCache<CachedReportSummary>(initialSummaryUrl);
 
-  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => {
-    if (!cachedInitialSummary) return null;
-    if ('data' in cachedInitialSummary && cachedInitialSummary.data) {
-      return cachedInitialSummary.data;
-    }
-    if ('overview' in cachedInitialSummary) {
-      return cachedInitialSummary;
-    }
-    return null;
-  });
+  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => readReportSummary(cachedInitialSummary));
   const [summaryLoading, setSummaryLoading] = useState<boolean>(!cachedInitialSummary);
   const [summaryError, setSummaryError] = useState<string>('');
   const [isExporting, setIsExporting] = useState<boolean>(false);
-
-  // Sorting cho breakdown table
-  const [sortField, setSortField] = useState<keyof PeriodBreakdownItem>('totalWorkHours');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   /* ════════════════════════════════════════════════════════
      STATE CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
@@ -202,9 +138,26 @@ export default function ReportsPage() {
     return Array.isArray(cachedDaily) ? cachedDaily : (cachedDaily.data || []);
   });
   const [dailyLoading, setDailyLoading] = useState<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !(activeTab === 'summary' ? summaryLoading : dailyLoading), activeTab);
   const [dailyError, setDailyError] = useState<string>('');
   const [dailySearchQuery, setDailySearchQuery] = useState<string>('');
+  const [focusedReport, setFocusedReport] = useState('');
   const [dailyFilterDate, setDailyFilterDate] = useState<string>('');
+
+  useEffect(() => {
+    const openRecord = (event: Event) => {
+      const value = (event as CustomEvent).detail;
+      if (typeof value !== 'string') return;
+      const target = new URL(value, window.location.origin);
+      if (target.pathname !== '/reports') return;
+      setActiveTab('daily'); setFocusedReport(target.searchParams.get('report') || ''); setDailySearchQuery('');
+      const date = target.searchParams.get('date') || '';
+      setDailyFilterDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTodayVN());
+    };
+    window.addEventListener('notification-open-record', openRecord);
+    return () => window.removeEventListener('notification-open-record', openRecord);
+  }, []);
 
   // Khởi tạo Auth
   useEffect(() => {
@@ -214,7 +167,11 @@ export default function ReportsPage() {
       window.location.href = '/login';
     } else {
       const today = getTodayVN();
-      setDailyFilterDate(today);
+      const params = new URLSearchParams(window.location.search);
+      const date = params.get('date') || '';
+      setDailyFilterDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today);
+      if (params.get('tab') === 'daily') setActiveTab('daily');
+      setFocusedReport(params.get('report') || '');
     }
   }, []);
 
@@ -238,20 +195,19 @@ export default function ReportsPage() {
 
   const fetchSummary = useCallback(
     async (isRefresh = false) => {
+      const request = ++summaryRequest.current;
       const valErr = validateDates(fromDate, toDate);
       if (valErr) {
+        setSummaryData(null);
         setSummaryError(valErr);
         setSummaryLoading(false);
         return;
       }
 
       const currentSummaryUrl = `${API_URL}/api/v1/admin/reports/summary?from=${fromDate}&to=${toDate}&groupBy=${groupBy}`;
-      const hasCache = !!peekOperationalCache(currentSummaryUrl);
 
       try {
-        if (!hasCache || isRefresh) {
-          setSummaryLoading(true);
-        }
+        setSummaryLoading(true);
         setSummaryError('');
         const refreshParam = isRefresh ? '&refresh=1' : '';
         const res = await operationalFetch(
@@ -266,14 +222,17 @@ export default function ReportsPage() {
         }
 
         const json = await res.json();
-        setSummaryData(json.data);
+        if (request !== summaryRequest.current) return;
+        const data = readReportSummary(json);
+        if (!matchesReportPeriod(data?.meta, fromDate, toDate, groupBy)) throw new Error('Dữ liệu chưa khớp kỳ đang chọn. Vui lòng tải lại.');
+        setSummaryData(data);
         if (isRefresh) {
           showToast('Đã làm mới dữ liệu báo cáo!', 'success');
         }
       } catch (err: any) {
-        setSummaryError(err.message || 'Lỗi kết nối khi tải báo cáo tổng hợp');
+        if (request === summaryRequest.current) { setSummaryData(null); setSummaryError(err.message || 'Lỗi kết nối khi tải báo cáo tổng hợp'); }
       } finally {
-        setSummaryLoading(false);
+        if (request === summaryRequest.current) setSummaryLoading(false);
       }
     },
     [fromDate, toDate, groupBy, validateDates, showToast]
@@ -284,6 +243,7 @@ export default function ReportsPage() {
     if (userInfo && activeTab === 'summary') {
       fetchSummary();
     }
+    return () => { summaryRequest.current++; };
   }, [userInfo, activeTab, fromDate, toDate, groupBy, fetchSummary]);
 
   // Đổi preset
@@ -296,41 +256,11 @@ export default function ReportsPage() {
     }
   }, []);
 
-  // Sắp xếp breakdown table
-  const handleSort = useCallback((field: keyof PeriodBreakdownItem) => {
-    setSortField((prev) => {
-      if (prev === field) {
-        setSortOrder((order) => (order === 'asc' ? 'desc' : 'asc'));
-        return field;
-      }
-      setSortOrder('desc');
-      return field;
-    });
-  }, []);
-
-  const sortedBreakdown = useMemo(() => {
-    if (!summaryData?.breakdown) return [];
-    const list = [...summaryData.breakdown];
-    list.sort((a, b) => {
-      let aVal = a[sortField];
-      let bVal = b[sortField];
-      if (typeof aVal === 'string') {
-        return sortOrder === 'asc'
-          ? (aVal as string).localeCompare(bVal as string)
-          : (bVal as string).localeCompare(aVal as string);
-      }
-      aVal = Number(aVal) || 0;
-      bVal = Number(bVal) || 0;
-      return sortOrder === 'asc'
-        ? (aVal as number) - (bVal as number)
-        : (bVal as number) - (aVal as number);
-    });
-    return list;
-  }, [summaryData?.breakdown, sortField, sortOrder]);
+  const summaryMatches = matchesReportPeriod(summaryData?.meta, fromDate, toDate, groupBy);
 
   // Xuất Excel
   const handleExportExcel = useCallback(async () => {
-    if (!summaryData) return;
+    if (!summaryData || !summaryMatches) return;
     try {
       setIsExporting(true);
       await downloadPeriodSummaryExcel(summaryData);
@@ -340,7 +270,7 @@ export default function ReportsPage() {
     } finally {
       setIsExporting(false);
     }
-  }, [summaryData, showToast]);
+  }, [summaryData, summaryMatches, showToast]);
 
   /* ════════════════════════════════════════════════════════
      FETCH CHO TAB 2: NHẬT KÝ BÁO CÁO NGÀY (CŨ)
@@ -379,37 +309,36 @@ export default function ReportsPage() {
 
   const filteredDailyReports = useMemo(() => {
     return dailyReports.filter((r) => {
+      if (focusedReport && r.id !== focusedReport) return false;
       if (dailyFilterDate && !r.date.startsWith(dailyFilterDate)) return false;
       if (dailySearchQuery) {
-        const q = dailySearchQuery.toLowerCase();
-        const matchName = r.user?.fullName?.toLowerCase().includes(q);
-        const matchCode = r.user?.employeeCode?.toLowerCase().includes(q);
-        if (!matchName && !matchCode) return false;
+        const q = reportSearchText(dailySearchQuery);
+        if (!reportSearchText(`${r.user?.fullName || ''} ${r.user?.employeeCode || ''} ${r.content || ''}`).includes(q)) return false;
       }
       return true;
     });
-  }, [dailyReports, dailyFilterDate, dailySearchQuery]);
+  }, [dailyReports, dailyFilterDate, dailySearchQuery, focusedReport]);
 
   return (
-    <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
+    <main ref={motionScope} data-fp-motion-scope className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
       <div className="max-w-7xl mx-auto space-y-6">
         {/* HEADER & TABS SWITCHER */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[var(--fp-border)] pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight flex items-center gap-3">
               <BarChart2 className="text-[var(--fp-accent)]" size={28} />
-              Báo cáo & Thống kê
+              Báo cáo
             </h1>
             <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
-              Theo dõi dữ liệu công chuẩn xác, xu hướng làm việc và nhật ký báo cáo nhân sự
+              Xem tổng quan theo kỳ và nội dung nhân viên gửi. Đây là nơi tra cứu; kiểm tra công và lập lương tại Công & Lương.
             </p>
           </div>
 
           {/* TAB BUTTONS */}
           <LucianSlidingTabs<TabType>
             tabs={[
-              { id: 'summary', label: 'Tổng hợp tuần / tháng', icon: TrendingUp },
-              { id: 'daily', label: 'Nhật ký báo cáo ngày', icon: FileText },
+              { id: 'summary', label: 'Tổng quan hoạt động', icon: TrendingUp },
+              { id: 'daily', label: 'Báo cáo công việc', icon: FileText },
             ]}
             activeTab={activeTab}
             onChange={setActiveTab}
@@ -417,6 +346,13 @@ export default function ReportsPage() {
           />
         </div>
 
+        <ReportGuide section={activeTab} />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)] px-4 py-3 text-xs text-[var(--fp-text-secondary)]">
+          <p>{activeTab === 'summary' ? 'Chọn kỳ → xem tổng quan → lọc trường hợp cần kiểm tra. Đối chiếu và lập lương tại Công & Lương.' : 'Đọc nội dung công việc nhân viên đã gửi. Tìm theo tên, mã hoặc nội dung báo cáo.'}</p>
+          {canViewPayroll(userInfo?.role) && <Link href={`/timesheets?month=${fromDate.slice(0, 7)}&tab=review`} className="shrink-0 font-semibold text-[var(--fp-accent)]">Công & Lương tháng {Number(fromDate.slice(5, 7))} →</Link>}
+        </div>
+
+        {focusedReport && activeTab === 'daily' && <p className="text-sm text-orange-400">Đang xem báo cáo được mở từ thông báo. <button type="button" className="underline" onClick={() => setFocusedReport('')}>Xem tất cả báo cáo</button></p>}
         {/* ════════════════════════════════════════════════════════
             NỘI DUNG TAB 1: TỔNG HỢP TUẦN / THÁNG
             ════════════════════════════════════════════════════════ */}
@@ -429,6 +365,7 @@ export default function ReportsPage() {
             >
               {/* PRESETS & DATE INPUTS */}
               <div className="flex flex-wrap items-center gap-3">
+                <span className="w-full text-xs font-semibold text-[var(--fp-text-secondary)]">1. Chọn kỳ báo cáo</span>
                 {/* PRESET PILLS (#047 Period Segmented Control) */}
                 <LucianPeriodSegmented<PresetType>
                   options={[
@@ -458,6 +395,7 @@ export default function ReportsPage() {
 
               {/* GROUP BY & ACTIONS */}
               <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs font-semibold text-[var(--fp-text-secondary)]">2. Xem theo</span>
                 {/* GROUP BY SELECTOR */}
                 <div className="flex items-center gap-1 p-1 bg-[var(--fp-bg)] rounded-lg border border-[var(--fp-border)]">
                   <button
@@ -465,7 +403,7 @@ export default function ReportsPage() {
                     className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-all ${
                       groupBy === 'user'
                         ? 'bg-[var(--fp-accent)] text-white'
-                        : 'text-[var(--fp-text-secondary)] hover:text-white'
+                        : 'text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
                     }`}
                   >
                     <Users size={14} />
@@ -476,7 +414,7 @@ export default function ReportsPage() {
                     className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-all ${
                       groupBy === 'team'
                         ? 'bg-[var(--fp-accent)] text-white'
-                        : 'text-[var(--fp-text-secondary)] hover:text-white'
+                        : 'text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
                     }`}
                   >
                     <Layers size={14} />
@@ -487,7 +425,7 @@ export default function ReportsPage() {
                     className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-all ${
                       groupBy === 'department'
                         ? 'bg-[var(--fp-accent)] text-white'
-                        : 'text-[var(--fp-text-secondary)] hover:text-white'
+                        : 'text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
                     }`}
                   >
                     <Building2 size={14} />
@@ -499,8 +437,8 @@ export default function ReportsPage() {
                 <button
                   onClick={() => fetchSummary(true)}
                   disabled={summaryLoading}
-                  className="p-2 rounded-lg bg-[var(--fp-bg)] text-[var(--fp-text-secondary)] hover:text-white border border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-colors disabled:opacity-50"
-                  title="Làm mới dữ liệu (bỏ qua cache)"
+                  className="p-2 rounded-lg bg-[var(--fp-bg)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)] border border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-colors disabled:opacity-50"
+                  aria-label="Làm mới báo cáo" title="Lấy số liệu mới nhất"
                 >
                   <RotateCw size={16} className={summaryLoading ? 'animate-spin' : ''} />
                 </button>
@@ -508,15 +446,16 @@ export default function ReportsPage() {
                 {/* EXPORT EXCEL BUTTON */}
                 <button
                   onClick={handleExportExcel}
-                  disabled={isExporting || summaryLoading || !summaryData}
+                  disabled={isExporting || summaryLoading || !summaryData || !summaryMatches}
                   className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-2 shadow-sm transition-colors disabled:opacity-50"
                 >
                   <FileSpreadsheet size={16} />
-                  {isExporting ? 'Đang xuất...' : 'Xuất Excel'}
+                  {isExporting ? 'Đang xuất…' : 'Xuất Excel toàn kỳ'}
                 </button>
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--fp-text-secondary)]"><p>Kỳ đang xem: <strong className="text-[var(--fp-text-primary)]">{formatDateVN(fromDate)} – {formatDateVN(toDate)}</strong> · Theo {groupBy === 'user' ? 'nhân viên' : groupBy === 'team' ? 'đội nhóm' : 'phòng ban'}</p><p>{summaryLoading ? 'Đang tải số liệu…' : summaryMatches && summaryData ? `Cập nhật lúc ${new Date(summaryData.meta.generatedAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : ''}</p></div>
             {/* ERROR BANNER */}
             {summaryError && (
               <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-start gap-3">
@@ -539,7 +478,7 @@ export default function ReportsPage() {
               <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 flex items-start gap-3">
                 <Info size={18} className="shrink-0 mt-0.5 text-blue-400" />
                 <div className="text-xs space-y-1">
-                  <p className="font-semibold text-blue-200">Ghi chú giới hạn báo cáo:</p>
+                  <p className="font-semibold text-blue-200">Lưu ý khi đọc báo cáo:</p>
                   <ul className="list-disc list-inside space-y-0.5 text-blue-300/90">
                     {summaryData.notes.map((note, idx) => (
                       <li key={idx}>{note}</li>
@@ -550,7 +489,7 @@ export default function ReportsPage() {
             )}
 
             {/* SKELETON KHI TẢI DỮ LIỆU */}
-            {summaryLoading ? (
+            {summaryError ? null : summaryLoading || (!!summaryData && !summaryMatches) ? (
               <LucianReportSkeleton />
             ) : !summaryData || summaryData.breakdown.length === 0 ? (
               /* EMPTY STATE */
@@ -577,7 +516,7 @@ export default function ReportsPage() {
               /* DỮ LIỆU ĐẦY ĐỦ */
               <div className="space-y-6">
                 {/* 4 THẺ TỔNG QUAN */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div data-fp-motion="cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* CARD 1: TỔNG GIỜ LÀM VIỆC */}
                   <div
                     className="p-5 rounded-xl border flex flex-col justify-between"
@@ -595,14 +534,14 @@ export default function ReportsPage() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      <div className="text-2xl font-bold text-white tracking-tight">
+                      <div className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
                         {summaryData.overview.totalWorkHours.toLocaleString('vi-VN', {
                           maximumFractionDigits: 1,
                         })}{' '}
                         <span className="text-sm font-normal text-[var(--fp-text-muted)]">giờ</span>
                       </div>
                       <p className="text-xs text-[var(--fp-text-muted)] mt-1">
-                        Quên kết thúc ca:{' '}
+                        Cần kiểm tra kết thúc ca:{' '}
                         <span className="text-amber-400 font-medium">
                           {summaryData.overview.forgotEndShiftDays}
                         </span>{' '}
@@ -628,7 +567,7 @@ export default function ReportsPage() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      <div className="text-2xl font-bold text-white tracking-tight">
+                      <div className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
                         {summaryData.overview.onTimeRate}%
                       </div>
                       <p className="text-xs text-[var(--fp-text-muted)] mt-1">
@@ -658,7 +597,7 @@ export default function ReportsPage() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      <div className="text-2xl font-bold text-white tracking-tight">
+                      <div className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
                         {summaryData.overview.totalOvertimeHours.toLocaleString('vi-VN', {
                           maximumFractionDigits: 1,
                         })}{' '}
@@ -687,14 +626,14 @@ export default function ReportsPage() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      <div className="text-2xl font-bold text-white tracking-tight">
+                      <div className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
                         {summaryData.overview.approvedLeaveDays}{' '}
                         <span className="text-sm font-normal text-[var(--fp-text-muted)]">
                           ngày phép
                         </span>
                       </div>
                       <p className="text-xs text-[var(--fp-text-muted)] mt-1">
-                        Vắng không phép:{' '}
+                        Vắng chưa có phép ghi nhận:{' '}
                         <span className="text-rose-400 font-medium">
                           {summaryData.overview.unauthorizedLeaveDays}
                         </span>{' '}
@@ -704,7 +643,9 @@ export default function ReportsPage() {
                   </div>
                 </div>
 
-                {/* BIỂU ĐỒ RECHARTS (GIỜ LÀM & TĂNG CA THEO NGÀY) */}
+                <ReportReviewTable rows={summaryData.breakdown} groupBy={groupBy} />
+                <details onToggle={event => setShowTrends(event.currentTarget.open)} className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-surface)] p-4"><summary className="cursor-pointer font-semibold text-[var(--fp-text-primary)]">Xem xu hướng theo ngày</summary>
+                  {showTrends && <div className="mt-4">                {/* BIỂU ĐỒ RECHARTS (GIỜ LÀM & TĂNG CA THEO NGÀY) */}
                 <div
                   className="p-5 rounded-xl border space-y-4"
                   style={{
@@ -714,7 +655,7 @@ export default function ReportsPage() {
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-semibold text-white">
+                      <h3 className="text-base font-semibold text-[var(--fp-text-primary)]">
                         Biểu đồ xu hướng giờ làm việc & Tăng ca
                       </h3>
                       <p className="text-xs text-[var(--fp-text-muted)] mt-0.5">
@@ -737,304 +678,8 @@ export default function ReportsPage() {
                   <PeriodTrendsBarChart dailyTrends={summaryData.dailyTrends} />
                 </div>
 
-                {/* BẢNG PHÂN TÍCH CHI TIẾT (BREAKDOWN TABLE CÓ SORT) */}
-                <div
-                  className="rounded-xl border overflow-hidden"
-                  style={{
-                    background: 'var(--fp-surface)',
-                    borderColor: 'var(--fp-border)',
-                  }}
-                >
-                  <div className="p-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-semibold text-white">
-                        Bảng thống kê theo{' '}
-                        {groupBy === 'user'
-                          ? 'nhân viên'
-                          : groupBy === 'team'
-                          ? 'đội nhóm'
-                          : 'phòng ban'}
-                      </h3>
-                      <p className="text-xs text-[var(--fp-text-muted)] mt-0.5">
-                        Tổng số {sortedBreakdown.length} đối tượng được tổng hợp
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead
-                        className="bg-[var(--fp-bg)] text-[var(--fp-text-secondary)] border-b border-[var(--fp-border)]"
-                      >
-                        <tr>
-                          <th className="py-3 px-3 w-12 text-center">STT</th>
-                          <th
-                            className="py-3 px-3 cursor-pointer hover:text-white transition-colors select-none"
-                            onClick={() => handleSort('label')}
-                          >
-                            <div className="flex items-center gap-1">
-                              <span>
-                                {groupBy === 'user'
-                                  ? 'Nhân viên'
-                                  : groupBy === 'team'
-                                  ? 'Đội nhóm'
-                                  : 'Phòng ban'}
-                              </span>
-                              {sortField === 'label' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          {groupBy === 'user' ? (
-                            <>
-                              <th className="py-3 px-3">Mã NV</th>
-                              <th className="py-3 px-3">Phòng ban</th>
-                            </>
-                          ) : (
-                            <th
-                              className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                              onClick={() => handleSort('memberCount')}
-                            >
-                              <div className="flex items-center justify-end gap-1">
-                                <span>Thành viên</span>
-                                {sortField === 'memberCount' ? (
-                                  sortOrder === 'asc' ? (
-                                    <ArrowUp size={12} />
-                                  ) : (
-                                    <ArrowDown size={12} />
-                                  )
-                                ) : (
-                                  <ArrowUpDown size={12} className="opacity-40" />
-                                )}
-                              </div>
-                            </th>
-                          )}
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('totalWorkDays')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Ngày công</span>
-                              {sortField === 'totalWorkDays' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('lateCount')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Lượt trễ</span>
-                              {sortField === 'lateCount' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('onTimeRate')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Đúng giờ</span>
-                              {sortField === 'onTimeRate' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('totalWorkHours')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Tổng giờ làm</span>
-                              {sortField === 'totalWorkHours' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('totalOvertimeHours')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Tăng ca (OT)</span>
-                              {sortField === 'totalOvertimeHours' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('approvedLeaveDays')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Phép</span>
-                              {sortField === 'approvedLeaveDays' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('unauthorizedLeaveDays')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Vắng</span>
-                              {sortField === 'unauthorizedLeaveDays' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                          <th
-                            className="py-3 px-3 text-right cursor-pointer hover:text-white select-none"
-                            onClick={() => handleSort('forgotEndShiftDays')}
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              <span>Quên kết ca</span>
-                              {sortField === 'forgotEndShiftDays' ? (
-                                sortOrder === 'asc' ? (
-                                  <ArrowUp size={12} />
-                                ) : (
-                                  <ArrowDown size={12} />
-                                )
-                              ) : (
-                                <ArrowUpDown size={12} className="opacity-40" />
-                              )}
-                            </div>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--fp-border)]">
-                        {sortedBreakdown.map((row, idx) => (
-                          <tr
-                            key={row.key}
-                            className="hover:bg-[var(--fp-bg-hover)] transition-colors"
-                          >
-                            <td className="py-2.5 px-3 text-center text-[var(--fp-text-muted)]">
-                              {idx + 1}
-                            </td>
-                            <td className="py-2.5 px-3 font-medium text-white">
-                              {row.label}
-                            </td>
-                            {groupBy === 'user' ? (
-                              <>
-                                <td className="py-2.5 px-3 text-[var(--fp-text-secondary)]">
-                                  {row.code || '-'}
-                                </td>
-                                <td className="py-2.5 px-3 text-[var(--fp-text-muted)]">
-                                  {row.department || '-'}
-                                </td>
-                              </>
-                            ) : (
-                              <td className="py-2.5 px-3 text-right text-[var(--fp-text-secondary)]">
-                                {row.memberCount || 0}
-                              </td>
-                            )}
-                            <td className="py-2.5 px-3 text-right text-white font-medium">
-                              {row.totalWorkDays}
-                            </td>
-                            <td
-                              className={`py-2.5 px-3 text-right font-medium ${
-                                row.lateCount > 0 ? 'text-rose-400' : 'text-[var(--fp-text-muted)]'
-                              }`}
-                            >
-                              {row.lateCount}
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-[var(--fp-text-secondary)]">
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[11px] font-semibold ${
-                                  row.onTimeRate >= 90
-                                    ? 'bg-emerald-500/10 text-emerald-400'
-                                    : row.onTimeRate >= 70
-                                    ? 'bg-amber-500/10 text-amber-400'
-                                    : 'bg-rose-500/10 text-rose-400'
-                                }`}
-                              >
-                                {row.onTimeRate}%
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-blue-400">
-                              {row.totalWorkHours.toFixed(1)}h
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-semibold text-amber-400">
-                              {row.totalOvertimeHours.toFixed(1)}h
-                            </td>
-                            <td className="py-2.5 px-3 text-right text-purple-400">
-                              {row.approvedLeaveDays}
-                            </td>
-                            <td
-                              className={`py-2.5 px-3 text-right font-medium ${
-                                row.unauthorizedLeaveDays > 0
-                                  ? 'text-rose-400'
-                                  : 'text-[var(--fp-text-muted)]'
-                              }`}
-                            >
-                              {row.unauthorizedLeaveDays}
-                            </td>
-                            <td
-                              className={`py-2.5 px-3 text-right ${
-                                row.forgotEndShiftDays > 0
-                                  ? 'text-amber-400'
-                                  : 'text-[var(--fp-text-muted)]'
-                              }`}
-                            >
-                              {row.forgotEndShiftDays}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+</div>}
+                </details>
               </div>
             )}
           </div>
@@ -1045,6 +690,7 @@ export default function ReportsPage() {
             ════════════════════════════════════════════════════════ */}
         {activeTab === 'daily' && (
           <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3"><p role="status" className="text-sm text-[var(--fp-text-secondary)]">Đang hiển thị {filteredDailyReports.length} báo cáo{dailyFilterDate ? ` ngày ${formatDateVN(dailyFilterDate)}` : ' trong tất cả ngày'}</p><div className="flex gap-2"><button type="button" aria-pressed={dailyFilterDate === getTodayVN()} onClick={() => setDailyFilterDate(getTodayVN())} className="rounded-lg border border-[var(--fp-border)] px-3 py-2 text-xs text-[var(--fp-accent)]">Hôm nay</button><button type="button" aria-pressed={!dailyFilterDate} onClick={() => setDailyFilterDate('')} className="rounded-lg border border-[var(--fp-border)] px-3 py-2 text-xs text-[var(--fp-text-secondary)]">Tất cả ngày</button></div></div>
             {dailyError && (
               <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500">
                 {dailyError}
@@ -1065,10 +711,10 @@ export default function ReportsPage() {
                 />
                 <input
                   type="text"
-                  placeholder="Tìm tên, mã nhân viên..."
+                  aria-label="Tìm báo cáo công việc" placeholder="Tìm tên, mã hoặc nội dung…"
                   value={dailySearchQuery}
                   onChange={(e) => setDailySearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-white focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
+                  className="w-full pl-10 pr-4 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
                 />
               </div>
 
@@ -1079,18 +725,18 @@ export default function ReportsPage() {
                     size={18}
                   />
                   <input
-                    type="date"
+                    type="date" aria-label="Lọc ngày báo cáo công việc" max={getTodayVN()}
                     value={dailyFilterDate}
                     onChange={(e) => setDailyFilterDate(e.target.value)}
-                    className="pl-10 pr-4 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-white focus:outline-none focus:border-[var(--fp-accent)] cursor-pointer"
+                    className="pl-10 pr-4 py-2 bg-[var(--fp-bg)] border border-[var(--fp-border)] rounded-lg text-[var(--fp-text-primary)] focus:outline-none focus:border-[var(--fp-accent)] cursor-pointer"
                     style={{ colorScheme: 'dark' }}
                   />
                 </div>
                 <button
-                  onClick={() => setDailyFilterDate('')}
+                  onClick={() => { setDailyFilterDate(''); setDailySearchQuery(''); }}
                   className="px-4 py-2 bg-[var(--fp-bg)] text-[var(--fp-text-secondary)] rounded-lg border border-[var(--fp-border)] hover:bg-[var(--fp-bg-hover)] transition-colors"
                 >
-                  Xóa ngày
+                  Xóa bộ lọc
                 </button>
               </div>
             </div>
@@ -1130,7 +776,7 @@ export default function ReportsPage() {
                 <BarChart2 size={48} className="text-[var(--fp-text-muted)] mb-4 opacity-50" />
                 {dailySearchQuery || dailyFilterDate ? (
                   <>
-                    <h3 className="text-lg font-medium text-white mb-2">
+                    <h3 className="text-lg font-medium text-[var(--fp-text-primary)] mb-2">
                       Không tìm thấy báo cáo phù hợp
                     </h3>
                     <p className="text-[var(--fp-text-secondary)] mb-4 max-w-md">
@@ -1150,7 +796,7 @@ export default function ReportsPage() {
                   </>
                 ) : (
                   <>
-                    <h3 className="text-lg font-medium text-white mb-2">Chưa có báo cáo nào</h3>
+                    <h3 className="text-lg font-medium text-[var(--fp-text-primary)] mb-2">Chưa có báo cáo nào</h3>
                     <p className="text-[var(--fp-text-secondary)] max-w-md">
                       Hiện chưa có nhân sự nào gửi báo cáo công việc trên hệ thống.
                     </p>
@@ -1171,7 +817,7 @@ export default function ReportsPage() {
                         </span>
                       </div>
                       <div>
-                        <h3 className="text-white font-medium">
+                        <h3 className="text-[var(--fp-text-primary)] font-medium">
                           {report.user?.fullName || 'Không xác định'}
                         </h3>
                         <p className="text-[var(--fp-text-muted)] text-xs">
@@ -1179,12 +825,12 @@ export default function ReportsPage() {
                         </p>
                       </div>
                       <div className="ml-auto text-xs text-[var(--fp-text-secondary)] bg-[var(--fp-bg)] px-2 py-1 rounded border border-[var(--fp-border)]">
-                        {report.date.split('T')[0]}
+                        {formatDateVN(report.date.split('T')[0])}
                       </div>
                     </div>
 
                     <div className="flex-1 bg-[var(--fp-bg)] rounded-lg p-3 border border-[var(--fp-border)]">
-                      <p className="text-sm text-white whitespace-pre-wrap">{report.content}</p>
+                      <ReportContent content={report.content} />
                     </div>
 
                     <div className="mt-3 text-[11px] text-[var(--fp-text-muted)] text-right">

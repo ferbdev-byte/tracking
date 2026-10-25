@@ -1,4 +1,5 @@
 import { resetDeveloperAccess } from './DeveloperAccessState';
+import { revokeCurrentServerSession } from './AccountSessions';
 import { getUnsyncedLocations, markAsSynced, markAsFailed, applyLocationRetryableBackoff } from './LocationQueue';
 import { getUnsyncedCheckins, markCheckinsAsSynced, markCheckinsAsFailed, incrementCheckinRetries } from './CheckinQueue';
 import {
@@ -148,7 +149,8 @@ export const stopSyncInterval = () => {
   }
 };
 
-import { getAuthToken, removeAuthToken } from './TokenStorage';
+import { getAuthToken, removeAuthToken, blockAuthSession } from './TokenStorage';
+import { unregisterPushNotifications } from './PushNotifications';
 
 /**
  * Build axios config with Authorization header.
@@ -169,25 +171,33 @@ import { disconnectSocket } from './SocketClient';
  * Preserves SQLite queues to avoid data loss.
  */
 export const logout = async () => {
-  resetDeveloperAccess();
-  try {
-    // 1. Stop all background tasks and connections
-    await stopBackgroundTracking();
-    stopHeartbeatService();
-    stopSyncInterval();
-    disconnectSocket();
-  } catch (e) {
-    console.log('[SyncService] Failed to stop background tracking on logout', e);
-  }
-
-  // 3. Clear auth state and shift status
-  await removeAuthToken();
-  await AsyncStorage.removeItem('user');
-  await AsyncStorage.removeItem('attendance_shift_status');
-  await clearDiagnosticData();
-
-  // 4. Emit event to reset navigation and stop any active components
+  const previousToken = blockAuthSession();
+  stopHeartbeatService();
+  stopSyncInterval();
+  disconnectSocket();
+  const tokenRemoval = removeAuthToken();
+  const remoteRemoval = previousToken ? revokeCurrentServerSession(previousToken) : Promise.resolve(true);
+  const pushCleanup = (async () => {
+    const previousUser = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+    await unregisterPushNotifications(previousToken && previousUser?.id ? { token: previousToken, userId: previousUser.id } : undefined);
+  })();
+  const localCleanup = Promise.allSettled([
+    AsyncStorage.removeItem('user'),
+    AsyncStorage.removeItem('attendance_shift_status'),
+    clearDiagnosticData(),
+  ]);
+  await Promise.allSettled([stopBackgroundTracking(), pushCleanup]);
+  const removed = await tokenRemoval;
+  const serverRevoked = await remoteRemoval;
+  await localCleanup;
   authEvents.emit('unauthorized');
+  if (removed !== true) {
+    const { Alert } = await import('react-native');
+    Alert.alert('Phiên hiện tại đã bị khóa', 'Chưa xác nhận xóa hết thông tin đăng nhập trên máy. Vui lòng thử đăng xuất lại khi bộ nhớ hoạt động bình thường trước khi giao máy cho người khác.');
+  } else if (!serverRevoked) {
+    const { Alert } = await import('react-native');
+    Alert.alert('Đã đăng xuất trên máy', 'Chưa xác nhận thu hồi phiên trên server do mất mạng hoặc server chưa hỗ trợ. Khi có mạng, đăng nhập lại và kiểm tra Thiết bị & phiên đăng nhập để thu hồi phiên cũ.');
+  }
 };
 
 /**
@@ -221,6 +231,7 @@ export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
         const endpoint =
           evt.type === 'START'
             ? `${API_URL}/api/v1/attendance/start`
+            : evt.type === 'RESUME' ? `${API_URL}/api/v1/attendance/break/end`
             : `${API_URL}/api/v1/attendance/end`;
 
         const response = await axios.post(
@@ -259,6 +270,10 @@ export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
           return; // Stop current batch to respect rate-limit
         }
         if (status && [400, 403, 404, 409, 422].includes(status)) {
+          if (evt.type === 'START' && innerError.response?.data?.code === 'ATTENDANCE_START_WINDOW') {
+            await AsyncStorage.setItem('attendance_shift_status', 'NO_SHIFT');
+            await stopBackgroundTracking();
+          }
           console.error(`[ATTENDANCE SYNC ${status}] Quarantining event ${evt.eventId}`);
           await markAttendancesAsFailed([evt.eventId], 'HTTP_' + status);
           continue;
@@ -275,9 +290,12 @@ export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
       await markAttendancesAsSynced(synced);
     }
   } catch (error) {
-    console.error('Failed to sync attendances:', error);
+    console.error('Failed to sync attendances:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
   }
 };
+
+const hasPendingTrackingAdmission = async (userId: string) =>
+  await hasPendingStartAttendance(userId) || (await getUnsyncedAttendances(userId)).some((event: any) => event.type === 'RESUME');
 
 export const syncLocations = async (userId: string) => {
   let locations: any[] = [];
@@ -301,7 +319,7 @@ export const syncLocations = async (userId: string) => {
     }
 
     // Do not send locations if attendance START is still pending sync
-    if (await hasPendingStartAttendance(userId)) {
+    if (await hasPendingTrackingAdmission(userId)) {
       logSyncDiag('[SYNC_SKIP] Skip location sync: pending attendance START not synced yet');
       return;
     }
@@ -332,13 +350,7 @@ export const syncLocations = async (userId: string) => {
         deviceTime: loc.deviceTime,
       }));
 
-      const first = payload[0];
-      const last = payload[payload.length - 1];
       console.log(`[LOCATION SYNC] count=${payload.length}, endpoint=/api/v1/location/batch`);
-      console.log(`[LOCATION SYNC] oldest deviceTime=${first.deviceTime}, lat=${first.latitude}, lng=${first.longitude}`);
-      if (payload.length > 1) {
-        console.log(`[LOCATION SYNC] newest deviceTime=${last.deviceTime}, lat=${last.latitude}, lng=${last.longitude}`);
-      }
 
       try {
         const response = await axios.post(
@@ -476,7 +488,7 @@ export const syncLocations = async (userId: string) => {
       }
     }
   } catch (error: any) {
-    console.error('Failed to sync locations:', error);
+    console.error('Failed to sync locations:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
   }
 };
 
@@ -539,13 +551,13 @@ export const syncLocationsOnly = async (userId: string): Promise<void> => {
 
   try {
     // Try to flush pending START attendance first before sending background locations
-    if (await hasPendingStartAttendance(userId)) {
+    if (await hasPendingTrackingAdmission(userId)) {
       logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
       try {
         await syncAttendances(userId, 10000);
       } catch {}
       touchSyncHeartbeat(runId);
-      if (await hasPendingStartAttendance(userId)) {
+      if (await hasPendingTrackingAdmission(userId)) {
         logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
         return;
       }
@@ -770,7 +782,7 @@ export const syncCheckins = async (userId: string) => {
           return;
         }
         applySyncBackoff(error);
-        console.error('Failed to sync checkins batch:', error);
+        console.error('Failed to sync checkins batch:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
         await incrementCheckinRetries(checkinsWithoutPhoto.map(chk => chk.eventId));
       }
     }
@@ -847,7 +859,7 @@ export const syncCheckins = async (userId: string) => {
       }
     }
   } catch (error: any) {
-    console.error('Failed to sync checkins:', error);
+    console.error('Failed to sync checkins:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
   }
 };
 

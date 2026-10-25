@@ -366,10 +366,10 @@ function MapOverlayControls({
             Trạng thái
           </p>
           {[
-            { color: '#22c55e', label: 'Đang làm (Live)' },
-            { color: '#f59e0b', label: 'Vị trí cũ (Stale)' },
+            { color: '#22c55e', label: 'GPS cập nhật gần đây' },
+            { color: '#f59e0b', label: 'Điểm cũ / chờ cập nhật' },
             { color: '#ef4444', label: 'Văn phòng' },
-            { color: '#94a3b8', label: 'Offline' },
+            { color: '#94a3b8', label: 'Chưa có cập nhật' },
           ].map(({ color, label }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: color, boxShadow: `0 0 6px ${color}99` }} />

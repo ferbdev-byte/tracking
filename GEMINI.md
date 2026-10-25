@@ -82,6 +82,7 @@ Sử dụng các lệnh sau để kích hoạt quy trình tác chiến chuyên s
 - **/orchestrate**: Điều phối đa tác vụ phức tạp.
 - **/performance**: Tối ưu hóa hiệu năng & tốc độ.
 - **/plan**: Lập kế hoạch & lộ trình development.
+- **/ponytail**: Chế độ Senior Lười biếng (Ponytail) - Viết ít code nhất, tối đa tái sử dụng, YAGNI.
 - **/portfolio**: Xây dựng trang Portfolio cá nhân.
 - **/preview**: Xem trước ứng dụng (Live Preview).
 - **/realtime**: Tích hợp Realtime (Socket.io/WebRTC).
