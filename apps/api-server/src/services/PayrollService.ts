@@ -1,7 +1,7 @@
 import path from 'path';
 import { PrismaClient, PayrollStatus, PayrollItemGroup } from '@prisma/client';
 import { prisma } from '../db';
-import { sendPushNotification } from './notification';
+import { deliverPushNotification } from './notification';
 import {
   uploadSalarySlipBuffer,
   getSalarySlipSignedUrl,
@@ -794,6 +794,7 @@ export class PayrollService {
    */
   public async publishPeriod(organizationId: string, periodId: string, publishedById: string) {
     const result = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const period = await tx.payrollPeriod.findFirst({
         where: { id: periodId, organizationId },
         include: {
@@ -858,6 +859,11 @@ export class PayrollService {
         }
       });
 
+      await tx.notification.createMany({ data: period.slips.filter(s => s.userId).map(s => ({
+        userId: s.userId!, organizationId, type: 'PAYROLL', title: 'Bảng công đã có',
+        body: `Bảng công tháng ${period.month}/${period.year} đã có`, isRead: false
+      })) });
+
       return {
         success: true,
         periodId,
@@ -870,14 +876,14 @@ export class PayrollService {
     });
 
     // 2. Sau khi transaction phát hành thành công: Gửi thông báo cho từng nhân viên có phiếu
-    // Ràng buộc: Lỗi gửi push hoặc lỗi thông báo KHÔNG được làm rollback phát hành
+    // Thông báo trong app đã lưu cùng giao dịch; lỗi push không rollback phát hành.
     const notifyTitle = 'Bảng công đã có';
     const notifyBody = `Bảng công tháng ${result.periodMonth}/${result.periodYear} đã có`;
 
     (async () => {
       for (const slip of result.slips) {
         try {
-          await sendPushNotification(slip.userId, notifyTitle, notifyBody, {
+          await deliverPushNotification(slip.userId, notifyTitle, notifyBody, {
             type: 'PAYROLL',
             periodId: result.periodId,
             slipId: slip.id,
@@ -2027,49 +2033,51 @@ export class PayrollService {
    * Lỗi gửi push không rollback transaction
    */
   public async publishSalaryPeriod(organizationId: string, periodId: string, publishedById: string) {
-    const period = await this.db.payrollPeriod.findFirst({
-      where: { id: periodId, organizationId },
-      include: {
-        slips: {
-          select: {
-            id: true,
-            userId: true,
-            salaryStatus: true,
-            salaryFileUrl: true,
-            hasSalaryProfile: true,
-            _count: { select: { items: true } }
+    const result = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const period = await tx.payrollPeriod.findFirst({
+        where: { id: periodId, organizationId },
+        include: {
+          slips: {
+            select: {
+              id: true,
+              userId: true,
+              salaryStatus: true,
+              salaryFileUrl: true,
+              hasSalaryProfile: true,
+              _count: { select: { items: true } }
+            }
           }
         }
+      });
+
+      if (!period) {
+        throw new Error('Không tìm thấy kỳ công / kỳ lương');
       }
-    });
 
-    if (!period) {
-      throw new Error('Không tìm thấy kỳ công / kỳ lương');
-    }
+      // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
+      const readySlips = period.slips.filter((s) => {
+        const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
+        const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
+        return hasFile || hasCalculation;
+      });
+      const missingSlips = period.slips.filter((s) => {
+        const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
+        const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
+        return !hasFile && !hasCalculation;
+      });
 
-    // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
-    const readySlips = period.slips.filter((s) => {
-      const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
-      const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
-      return hasFile || hasCalculation;
-    });
-    const missingSlips = period.slips.filter((s) => {
-      const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
-      const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
-      return !hasFile && !hasCalculation;
-    });
+      if (readySlips.length === 0) {
+        throw new Error('Chưa có nhân viên nào có hồ sơ lương/khoản tính toán hoặc file đính kèm để phát hành.');
+      }
 
-    if (readySlips.length === 0) {
-      throw new Error('Chưa có nhân viên nào có hồ sơ lương/khoản tính toán hoặc file đính kèm để phát hành.');
-    }
+      // Chỉ phát hành các phiếu sẵn sàng và CHƯA được phát hành trước đó (idempotent, chống spam push lặp)
+      const slipsToPublish = readySlips.filter((s) => s.salaryStatus !== 'PUBLISHED');
 
-    // Chỉ phát hành các phiếu sẵn sàng và CHƯA được phát hành trước đó (idempotent, chống spam push lặp)
-    const slipsToPublish = readySlips.filter((s) => s.salaryStatus !== 'PUBLISHED');
+      if (slipsToPublish.length === 0) return { period, readySlips, missingSlips, slipsToPublish };
+      const now = new Date();
 
-    const now = new Date();
-
-    // 1. Transaction cập nhật trạng thái phiếu lương
-    await this.db.$transaction(async (tx) => {
+      // 1. Transaction cập nhật trạng thái phiếu lương
       if (slipsToPublish.length > 0) {
         await tx.payrollSlip.updateMany({
           where: {
@@ -2101,7 +2109,15 @@ export class PayrollService {
           reason: `Phát hành phiếu lương cho ${slipsToPublish.length} nhân viên (Tổng có file: ${readySlips.length}, Thiếu: ${missingSlips.length})`
         }
       });
+      if (slipsToPublish.length > 0) {
+        await tx.notification.createMany({ data: slipsToPublish.filter(s => s.userId).map(s => ({
+          userId: s.userId!, organizationId, type: 'SALARY_SLIP', title: 'Lương đã về',
+          body: `Lương tháng ${period.month}/${period.year} đã về`, isRead: false
+        })) });
+      }
+      return { period, readySlips, missingSlips, slipsToPublish };
     });
+    const { period, readySlips, missingSlips, slipsToPublish } = result;
 
     // 2. Gửi thông báo push không đồng bộ sau khi commit thành công
     // Lỗi push tuyệt đối không ảnh hưởng đến kết quả phát hành
@@ -2112,7 +2128,7 @@ export class PayrollService {
       for (const slip of slipsToPublish) {
         if (!slip.userId) continue;
         try {
-          await sendPushNotification(slip.userId, notifyTitle, notifyBody, {
+          await deliverPushNotification(slip.userId, notifyTitle, notifyBody, {
             type: 'SALARY_SLIP',
             periodId,
             slipId: slip.id,
