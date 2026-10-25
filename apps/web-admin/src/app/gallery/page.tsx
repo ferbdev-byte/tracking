@@ -41,7 +41,7 @@ export default function GalleryPage() {
         const res = await authFetch(`${API_URL}/api/v1/admin/employees`);
         if (!res.ok) throw new Error('API Error');
         const data = await res.json();
-        setEmployees(data.employees || []);
+        setEmployees(Array.isArray(data) ? data : data.employees || []);
       } catch (error) {
         console.error('Failed to load employees:', error);
       } finally {
