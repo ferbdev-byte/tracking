@@ -125,7 +125,7 @@ export function parseNumeric(val: any): number {
 /**
  * Phân tích file Excel Bảng chấm công hoàn toàn trên trình duyệt client
  */
-export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetResult> {
+export async function parseTimesheetFile(file: File, policy?: { standardWorkDays: number }): Promise<ParsedTimesheetResult> {
   const buffer = await file.arrayBuffer();
   const ExcelJS = await getExcelJS();
   const workbook = new ExcelJS.Workbook();
@@ -163,7 +163,8 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
     if (extractedFromTitle) break;
   }
 
-  const defaultStandardWorkDays = getDefaultStandardWorkDays(year, month);
+  if (policy && (!Number.isInteger(policy.standardWorkDays) || policy.standardWorkDays < 1 || policy.standardWorkDays > 31)) throw new Error('Công chuẩn không hợp lệ.');
+  const defaultStandardWorkDays = policy?.standardWorkDays ?? getDefaultStandardWorkDays(year, month);
 
   // 2. Tìm dòng tiêu đề cột của Bảng 1 (Header row)
   let table1HeaderRowNum = -1;
@@ -378,7 +379,8 @@ export async function parseTimesheetFile(file: File): Promise<ParsedTimesheetRes
       if (stdParsed.isInvalid) {
         warnings.push(`Ô Công chuẩn không đọc được giá trị số ('${stdParsed.rawText}')`);
       } else if (!stdParsed.isEmpty) {
-        standardWorkDays = stdParsed.value;
+        standardWorkDays = policy?.standardWorkDays ?? stdParsed.value;
+        if (policy && stdParsed.value !== policy.standardWorkDays) warnings.push(`Công chuẩn trong file là ${stdParsed.value}; bản nhập này áp dụng ${policy.standardWorkDays} công theo quy tắc công ty.`);
         hasStandardWorkDaysInFile = true;
       }
     }

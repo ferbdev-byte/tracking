@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const ts=require('typescript');const ExcelJS=require('exceljs');const path=require('node:path');
+function load(file,mocks){const module={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,file),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,process:{env:{}},Date,Map,Set,Buffer,console,require:id=>id in mocks?mocks[id]:require(id)});return module.exports;}
+const api=load('../src/lib/payrollApi.ts',{'./auth':{authFetch:()=>{throw Error('no network in parser test');}}});
+const parser=load('../src/lib/timesheetParser.ts',{'./payrollApi':api,exceljs:ExcelJS});
+async function fixture(month,standard){const book=new ExcelJS.Workbook();const sheet=book.addWorksheet('Chấm công');sheet.addRow([`BẢNG CHẤM CÔNG THÁNG ${month} NĂM 2026`]);sheet.addRow(['MÃ NV','HỌ TÊN','ĐỊA ĐIỂM',...Array.from({length:31},(_,i)=>String(i+1).padStart(2,'0')),'TỔNG CÔNG','CÔNG CHUẨN','TĂNG CA']);sheet.addRow(['SYN01','Synthetic employee','CTY',...Array.from({length:31},(_,i)=>i<28?8:0),28,standard,15]);sheet.addRow(['TỔNG CỘNG']);const bytes=await book.xlsx.writeBuffer();return {name:'synthetic.xlsx',arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};}
+(async()=>{
+ const october=await fixture(10,29);const legacy=await parser.parseTimesheetFile(october);assert.equal(legacy.rows[0].standardWorkDays,29,'existing callers keep their explicit file standard');
+ const result=await parser.parseTimesheetFile(october,{standardWorkDays:28});assert.equal(result.rows.length,1);assert.equal(result.rows[0].standardWorkDays,28);assert.equal(result.rows[0].effectiveWorkDays,28);assert.equal(result.rows[0].actualWorkDays,28);assert.equal(result.rows[0].overtimeHours,15);assert.equal(result.rows[0].dailyHoursSum,224);assert.ok(result.rows[0].warnings.some(w=>w.includes('29')&&w.includes('28')));
+ const september=await parser.parseTimesheetFile(await fixture(9,28),{standardWorkDays:28});assert.equal(september.rows[0].standardWorkDays,28);
+ assert.equal(result.rows[0].leaveDays,0);await assert.rejects(()=>parser.parseTimesheetFile(october,{standardWorkDays:0}));
+ console.log('PASS: real XLSX parsing, 28-day override for 30/31-day months, explicit legacy 29 retained, hours/OT untouched and conflict warning');
+})().catch(e=>{console.error(e);process.exitCode=1;});

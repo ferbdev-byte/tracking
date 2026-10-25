@@ -52,6 +52,8 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
+import PayrollWorkflow from '@/components/payroll/PayrollWorkflow';
+import PayrollPreparation from '@/components/payroll/PayrollPreparation';
 import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
@@ -102,6 +104,7 @@ export default function PayrollPeriodDetailPage() {
   } | null>(null);
 
   // Modal States
+  const [isPreparationOpen, setIsPreparationOpen] = useState(false);
   const [isPublishModalOpen, setIsPublishModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isReopenModalOpen, setIsReopenModalOpen] = useState(false);
@@ -494,7 +497,7 @@ export default function PayrollPeriodDetailPage() {
                 className="px-3.5 py-2 rounded-xl font-medium text-xs text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Paperclip size={15} />
-                Đính kèm phiếu lương
+                Đính kèm phiếu cũ (tùy chọn)
               </button>
             )}
 
@@ -530,7 +533,7 @@ export default function PayrollPeriodDetailPage() {
                   className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={15} />
-                  Phát hành bảng công
+                  Chốt & phát hành bảng công
                 </button>
               </>
             )}
@@ -567,6 +570,8 @@ export default function PayrollPeriodDetailPage() {
           </div>
         </div>
 
+        <PayrollWorkflow draft={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT'} onImport={isSuperAdmin && period.status === 'DRAFT' ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} onPrepare={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT' ? () => setIsPreparationOpen(true) : undefined} />
+        {isPreparationOpen && <PayrollPreparation key={period.id} periodId={period.id} onClose={() => setIsPreparationOpen(false)} onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }} />}
         {/* Khung cảnh báo lỗi hành động */}
         {actionError && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
@@ -712,7 +717,7 @@ export default function PayrollPeriodDetailPage() {
                     <th className="p-4">Nhân viên</th>
                     <th className="p-4 text-right">Lương thực lãnh & Khoản</th>
                     <th className="p-4">Phiếu lương (File)</th>
-                    <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
+                    <th className="p-4 text-center" title="Công chuẩn theo dữ liệu đã lưu; luồng nhập và chuẩn bị mới dùng 28 công. Công tính lương tối đa bằng công chuẩn. Tăng ca tính riêng.">
                       Công chuẩn / Thực (min)
                     </th>
                     <th className="p-4 text-center">Nghỉ (ngày / giờ)</th>
@@ -1105,6 +1110,7 @@ export default function PayrollPeriodDetailPage() {
 
         {/* Modal Nhập bảng chấm công */}
         <TimesheetImportModal
+          standardWorkDays={28}
           open={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           onSuccess={() => fetchDetail()}

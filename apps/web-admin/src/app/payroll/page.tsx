@@ -33,6 +33,7 @@ import { canViewPayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
+import PayrollWorkflow from '@/components/payroll/PayrollWorkflow';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 
 const emptySubscribe = () => () => {};
@@ -220,7 +221,7 @@ export default function PayrollPage() {
               Quản lý Bảng công
             </h1>
             <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
-              Theo dõi, tổng hợp và phê duyệt phát hành bảng công toàn tổ chức
+              Chọn một kỳ bên dưới để nhập công, duyệt lương và tạo phiếu cho cả đội ngũ.
             </p>
           </div>
 
@@ -267,6 +268,7 @@ export default function PayrollPage() {
           </div>
         </div>
 
+        <PayrollWorkflow onImport={isSuperAdmin ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} />
         {/* Lỗi nếu có */}
         {error && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-3">
@@ -597,6 +599,7 @@ export default function PayrollPage() {
 
         {/* Modal Nhập bảng chấm công từ Excel */}
         <TimesheetImportModal
+          standardWorkDays={28}
           open={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           onSuccess={(periodId) => {
