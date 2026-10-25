@@ -18,7 +18,8 @@ export interface GfxState {
 const STORAGE_KEY = 'fieldpulse_gfx_setting';
 let cachedSupported: boolean | null = null;
 let currentSetting: GfxSetting = 'auto';
-let currentTier: GfxTier = 'high';
+let adaptiveTier: GfxTier | null = null;
+const tiers: GfxTier[] = ['high', 'medium', 'low', 'off'];
 const listeners = new Set<(state: GfxState) => void>();
 
 /**
@@ -90,6 +91,7 @@ export function getStoredGfxSetting(): GfxSetting {
  */
 export function setGfxSetting(setting: GfxSetting): void {
   currentSetting = setting;
+  adaptiveTier = null;
   if (typeof window !== 'undefined') {
     try {
       localStorage.setItem(STORAGE_KEY, setting);
@@ -98,6 +100,7 @@ export function setGfxSetting(setting: GfxSetting): void {
     }
   }
   recomputeState();
+  restartWatchdog();
 }
 
 /**
@@ -112,7 +115,8 @@ function resolveTier(setting: GfxSetting): GfxTier {
   if (setting === 'low') return 'low';
   
   // 'auto'
-  return estimateHardwareTier();
+  const hardwareTier = estimateHardwareTier();
+  return adaptiveTier ? tiers[Math.max(tiers.indexOf(hardwareTier), tiers.indexOf(adaptiveTier))] : hardwareTier;
 }
 
 /**
@@ -146,7 +150,7 @@ export function getGfxState(): GfxState {
   }
 
   currentSetting = getStoredGfxSetting();
-  currentTier = resolveTier(currentSetting);
+  const currentTier = resolveTier(currentSetting);
 
   return {
     setting: currentSetting,
@@ -178,42 +182,59 @@ export function subscribeGfx(listener: (state: GfxState) => void): () => void {
   };
 }
 
-/**
- * Hệ thống tự động giám sát FPS trong 2 giây đầu
- * Nếu FPS thực tế < 40 trong 2s đầu, tự động hạ bậc chất lượng xuống
- */
-export function createFpsWatchdog(onDegrade?: (newTier: GfxTier) => void): () => void {
-  if (typeof window === 'undefined') return () => {};
+// One monitor per page; the adaptive ceiling survives subsequent state reads.
+const watchdogConsumers = new Set<{ onDegrade?: (tier: GfxTier) => void }>();
+let watchdogRaf: number | null = null;
 
+function stopWatchdog(): void {
+  if (watchdogRaf !== null) cancelAnimationFrame(watchdogRaf);
+  watchdogRaf = null;
+}
+
+function restartWatchdog(): void {
+  stopWatchdog();
+  if (typeof window === 'undefined' || watchdogConsumers.size === 0 || document.hidden) return;
+  const state = getGfxState();
+  if (state.setting !== 'auto' || state.tier === 'off') return;
   let frames = 0;
   let startTime = performance.now();
-  let rafId: number | null = null;
-  let active = true;
-
   const loop = () => {
-    if (!active) return;
+    watchdogRaf = null;
+    if (document.hidden || watchdogConsumers.size === 0) return;
     frames++;
     const now = performance.now();
     const elapsed = now - startTime;
-
     if (elapsed >= 2000) {
-      const avgFps = (frames * 1000) / elapsed;
-      if (avgFps < 40 && currentTier !== 'low' && currentTier !== 'off') {
-        const nextTier = currentTier === 'high' ? 'medium' : 'low';
-        currentTier = nextTier;
+      const state = getGfxState();
+      if (state.setting !== 'auto' || state.tier === 'off') return;
+      if ((frames * 1000) / elapsed < 40) {
+        adaptiveTier = tiers[Math.min(tiers.indexOf(state.tier) + 1, tiers.length - 1)];
         recomputeState();
-        if (onDegrade) onDegrade(nextTier);
+        console.info('[PERF] graphics downgrade', { fps: Math.round((frames * 1000) / elapsed), tier: adaptiveTier });
+        for (const consumer of watchdogConsumers) consumer.onDegrade?.(adaptiveTier);
+        if (adaptiveTier === 'off') return;
       }
-      return; // Chỉ đo trong 2 giây đầu
+      frames = 0;
+      startTime = now;
     }
-
-    rafId = requestAnimationFrame(loop);
+    watchdogRaf = requestAnimationFrame(loop);
   };
+  watchdogRaf = requestAnimationFrame(loop);
+}
 
-  rafId = requestAnimationFrame(loop);
-
+export function createFpsWatchdog(onDegrade?: (newTier: GfxTier) => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const consumer = { onDegrade };
+  watchdogConsumers.add(consumer);
+  if (watchdogConsumers.size === 1) {
+    document.addEventListener('visibilitychange', restartWatchdog);
+    restartWatchdog();
+  }
   return () => {
-    active = false;
-    if (rafId) cancelAnimationFrame(rafId);
+    watchdogConsumers.delete(consumer);
+    if (watchdogConsumers.size === 0) {
+      stopWatchdog();
+      document.removeEventListener('visibilitychange', restartWatchdog);
+    }
   };
 }

@@ -1,0 +1,28 @@
+name: Web graphics performance
+on:
+  push:
+    paths:
+      - 'apps/web-admin/src/lib/gfx.ts'
+      - 'apps/web-admin/src/components/three/hooks/useGfxQuality.ts'
+      - 'apps/web-admin/tests/gfx-performance.test.cjs'
+      - '.github/workflows/web-gfx-performance.yml'
+  pull_request:
+    paths:
+      - 'apps/web-admin/src/lib/gfx.ts'
+      - 'apps/web-admin/src/components/three/hooks/useGfxQuality.ts'
+      - 'apps/web-admin/tests/gfx-performance.test.cjs'
+      - '.github/workflows/web-gfx-performance.yml'
+permissions:
+  contents: read
+jobs:
+  graphics-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node apps/web-admin/tests/gfx-performance.test.cjs

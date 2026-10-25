@@ -22,7 +22,7 @@ export function useGfxQuality(): {
       setState(newState);
     });
 
-    // Kích hoạt FPS watchdog trong 2s đầu nếu đang bật 3D
+    // Share one visible-tab FPS monitor across graphics consumers.
     const cancelWatchdog = createFpsWatchdog();
 
     return () => {
