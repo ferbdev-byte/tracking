@@ -643,7 +643,7 @@ export async function bulkUpsertSalaryProfilesApi(
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
-  return handleResponse<{ data: BulkUpsertSalaryProfilesResult }>(res, 'Không thể lưu hồ sơ lương');
+  return { data: await handleResponse<BulkUpsertSalaryProfilesResult>(res, 'Không thể lưu hồ sơ lương') };
 }
 
 export async function previewSalaryProfilesApi(
@@ -653,7 +653,7 @@ export async function previewSalaryProfilesApi(
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
-  return handleResponse<{ data: PreviewSalaryProfilesResult }>(res, 'Không thể kiểm tra dữ liệu import');
+  return { data: await handleResponse<PreviewSalaryProfilesResult>(res, 'Không thể kiểm tra dữ liệu import') };
 }
 
 export async function importSalaryProfilesApi(
@@ -667,7 +667,7 @@ export async function deleteSalaryProfileApi(userId: string): Promise<{ data: { 
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/${userId}`, {
     method: 'DELETE',
   });
-  return handleResponse<{ data: { success: boolean } }>(res, 'Không thể xóa hồ sơ lương');
+  return { data: await handleResponse<{ success: boolean }>(res, 'Không thể xóa hồ sơ lương') };
 }
 
 export async function overridePayrollItemApi(
