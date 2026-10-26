@@ -143,7 +143,7 @@ export function useRealtimeTracking() {
     const initialMarkers: Record<string, LocationData> = {};
     cachedEmployees.forEach(emp => {
       const loc = emp.lastKnownLocation || emp.checkinLocation || emp.lastLocation;
-      if (loc && loc.latitude && loc.longitude && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
+      if (loc && loc.latitude && loc.longitude && (['WORKING', 'ACTIVE', 'OVERTIME'].includes(emp.shift?.status || '') || emp.allowTrackingWithoutShift)) {
         initialMarkers[emp.id] = {
           userId: emp.id,
           userName: emp.fullName || emp.name || emp.username || emp.id,
@@ -209,15 +209,18 @@ export function useRealtimeTracking() {
   useVisibilityInterval(() => setSignalNow(Date.now()), 15_000);
   const signals = useMemo(() => normalizeTrackingSignals(employees, markers, signalNow), [employees, markers, signalNow]);
 
+  const refreshing = useRef(false);
   const fetchInitialState = async () => {
+    if (refreshing.current) return;
+    refreshing.current = true;
     try {
       // Nếu đã có cache thì không bật loading để revalidate êm dịu trong nền
       if (!hasCachedData && employees.length === 0) {
         setLoading(true);
       }
       console.log('[PERF] api_requests_start', performance.now()); const [empRes, dashRes] = await Promise.all([
-        operationalFetch(employeesUrl),
-        operationalFetch(dashboardUrl)
+        operationalFetch(employeesUrl, undefined, 0),
+        operationalFetch(dashboardUrl, undefined, 0)
       ]);
 
       if (!empRes.ok) {
@@ -262,7 +265,7 @@ export function useRealtimeTracking() {
       const initialMarkers: Record<string, LocationData> = {};
       empData.forEach((emp) => {
         const loc = emp.lastKnownLocation || emp.lastLocation;
-        if (loc && loc.latitude != null && loc.longitude != null && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
+        if (loc && loc.latitude != null && loc.longitude != null && (['WORKING', 'ACTIVE', 'OVERTIME'].includes(emp.shift?.status || '') || emp.allowTrackingWithoutShift)) {
           initialMarkers[emp.id] = {
             userId: emp.id,
             userName: emp.name,
@@ -331,11 +334,15 @@ export function useRealtimeTracking() {
     } catch (err: any) {
       setError(err.message);
     } finally {
+      refreshing.current = false;
       setLoading(false);
       setIsLoaded(true);
       recordUpdate(true);
     }
   };
+
+  // Reconcile missed socket events while visible, including phone background HTTP updates.
+  useVisibilityInterval(fetchInitialState, 15_000);
 
   useEffect(() => {
     fetchInitialState();
