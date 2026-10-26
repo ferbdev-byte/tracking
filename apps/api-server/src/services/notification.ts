@@ -8,7 +8,7 @@ export async function deliverPushNotification(userId: string, title: string, bod
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { pushToken: true } });
   const token = user?.pushToken;
   if (!token || !Expo.isExpoPushToken(token)) return;
-  const message: ExpoPushMessage = { to: token, sound: 'default', title, body, data };
+  const message: ExpoPushMessage = { to: token, sound: 'default', title, body, data: { ...data, userId } };
   // shortcut: push retries are in memory; add a delivery outbox when retry must survive server restarts.
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

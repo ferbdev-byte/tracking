@@ -3,7 +3,7 @@ import { prisma } from '../db';
 import * as bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { loginSchema, savePushTokenSchema, changePasswordSchema } from '../utils/validation';
+import { loginSchema, changePasswordSchema } from '../utils/validation';
 import { isDeveloper } from '../utils/developerAccess';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 
@@ -224,26 +224,7 @@ export const uploadMyAvatar = async (req: AuthorizedRequest, res: Response) => {
   }
 };
 
-export const savePushToken = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const parsed = savePushTokenSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Push token is required' });
-    }
-    const { pushToken } = parsed.data;
-
-    await prisma.user.update({
-      where: { id: authUser.id },
-      data: { pushToken }
-    });
-
-    res.json({ message: 'Push token saved successfully' });
-  } catch (error: any) {
-    console.error('Error saving push token:', error);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-};
+export { savePushToken, removePushToken } from './pushTokens';
 
 const passwordChangeRateLimit = new Map<string, { count: number, resetAt: number }>();
 

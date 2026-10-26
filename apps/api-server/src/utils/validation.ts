@@ -82,7 +82,7 @@ export const changePasswordSchema = z.object({
 });
 
 export const savePushTokenSchema = z.object({
-  pushToken: z.string().min(1, 'Push token is required'),
+  pushToken: z.string().trim().min(1, 'Push token is required').max(200),
 });
 
 export const updateProfileSchema = z.object({
