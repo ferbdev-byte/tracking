@@ -4,7 +4,8 @@ import { AuthorizedRequest } from '../../middleware/authorization';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
 import { 
   calculateDayWorkMetrics, 
-  isExemptScheduledDayOff, 
+  isExemptScheduledDayOff,
+  automaticExemptSeed, 
   calcExemptOvertime, 
   getVNUTCDayOfWeek,
   getExemptStandardWorkDays 
@@ -455,6 +456,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         attendanceMode: true,
         attendanceExemptNote: true,
         hideAttendanceMode: true,
+        role: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
@@ -741,7 +743,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           // Bỏ fallback giờ giả 08:00/17:30 - chỉ dùng dữ liệu thật hoặc '-'
           const checkinTime = formatTimeVN(shiftStart) || '-';
@@ -1101,6 +1103,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           attendanceMode: true,
           attendanceExemptNote: true,
           hideAttendanceMode: true,
+        role: true,
           createdAt: true,
           isActive: true
         },
@@ -1284,7 +1287,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           if (dayOffCheck.isDayOff) {
             if (actualOvertimeHours > 0) {
