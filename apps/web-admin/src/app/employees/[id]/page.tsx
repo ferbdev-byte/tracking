@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import Image from 'next/image';
-import { authFetch, getToken } from '../../../lib/auth';
+import { authFetch, getToken, getUserInfo } from '../../../lib/auth';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Map as MapIcon, Edit, Upload, X, Phone, Mail, Briefcase, Building, Camera } from 'lucide-react';
 import { io, Socket } from 'socket.io-client';
 import { LocationDataTable } from '../../../components/LocationDataTable';
@@ -29,6 +29,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 import { getTodayDateStringGMT7, addDaysToDateString } from '../../../lib/dateUtils';
 
 export default function EmployeeDetailPage() {
+  const [canAssignRole, setCanAssignRole] = useState(false);
+  useEffect(() => { setCanAssignRole(getUserInfo()?.role === 'SUPER_ADMIN'); }, []);
   const params = useParams();
   const searchParams = useSearchParams();
   const employeeId = params.id as string;
@@ -139,7 +141,7 @@ export default function EmployeeDetailPage() {
           position: editForm.position,
           departmentId: editForm.departmentId || null,
           teamId: editForm.teamId || null,
-          roleId: editForm.roleId || null,
+          ...(canAssignRole && editForm.roleId && editForm.roleId !== employeeInfo?.roleId ? { roleId: editForm.roleId } : {}),
         })
       });
       if (!res.ok) {
@@ -850,7 +852,7 @@ export default function EmployeeDetailPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  {canAssignRole && !['IT', 'SUPER_ADMIN'].includes(employeeInfo?.role) && <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Phân quyền</label>
                       <select
@@ -858,13 +860,13 @@ export default function EmployeeDetailPage() {
                         onChange={e => setEditForm({...editForm, roleId: e.target.value})}
                         className="w-full bg-slate-50 border-none rounded-xl px-4 py-2.5 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-blue-500/20 outline-none"
                       >
-                        <option value="">-- Mặc định --</option>
-                        {roles.map(r => (
+                        <option value="" disabled>-- Chọn vai trò --</option>
+                        {roles.filter(r => ['USER', 'MANAGER', 'ADMIN'].includes(r.name)).map(r => (
                           <option key={r.id} value={r.id}>{r.name} {r.isSystem ? '(Hệ thống)' : ''}</option>
                         ))}
                       </select>
                     </div>
-                  </div>
+                  </div>}
                 </div>
 
                 {editError && (

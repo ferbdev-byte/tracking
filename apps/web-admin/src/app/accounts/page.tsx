@@ -83,7 +83,7 @@ export default function AccountManagement() {
   const [newEmployeeCode, setNewEmployeeCode] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newEmail, setNewEmail] = useState('');
-  const [newPosition, setNewPosition] = useState('');
+  const [newPosition, setNewPosition] = useState('USER');
   const [newDepartmentId, setNewDepartmentId] = useState('');
   const [newTeamId, setNewTeamId] = useState('');
   const [createError, setCreateError] = useState('');
@@ -161,7 +161,7 @@ export default function AccountManagement() {
           employeeCode: newEmployeeCode ? newEmployeeCode.trim().toUpperCase() : '',
           phone: newPhone,
           email: newEmail,
-          position: newPosition,
+          role: newPosition,
           departmentId: newDepartmentId || undefined,
           teamId: newTeamId || undefined,
         })
@@ -177,7 +177,7 @@ export default function AccountManagement() {
       setNewEmployeeCode('');
       setNewPhone('');
       setNewEmail('');
-      setNewPosition('');
+      setNewPosition('USER');
       setNewDepartmentId('');
       setNewTeamId('');
       invalidateOperationalCache(ACCOUNTS_URL);
@@ -405,7 +405,7 @@ export default function AccountManagement() {
             ariaLabel="Điều hướng danh mục tài khoản và ca trực"
           />
 
-          {activeTab === 'ACCOUNTS' && (
+          {activeTab === 'ACCOUNTS' && userInfo?.role === 'SUPER_ADMIN' && (
             <button
               onClick={() => {
                 setIsCreating(true);
@@ -775,14 +775,13 @@ export default function AccountManagement() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Chức vụ</label>
-                  <input
-                    type="text"
+                  <label htmlFor="new-account-role" className="block text-sm font-bold text-[var(--fp-text-primary)] mb-1.5">Vai trò</label>
+                  <select id="new-account-role"
                     value={newPosition}
                     onChange={e => setNewPosition(e.target.value)}
                     className="w-full bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded-xl px-4 py-3 text-sm font-medium text-[var(--fp-text-primary)] focus:ring-2 focus:ring-[var(--fp-accent-subtle)] outline-none"
-                    placeholder="Ví dụ: Nhân viên kỹ thuật, Trưởng ca..."
-                  />
+                  ><option value="USER">USER - Nhân viên</option><option value="MANAGER">MANAGER - Quản lý</option><option value="ADMIN">ADMIN - Quản trị</option></select>
+                  <p className="mt-2 text-xs text-[var(--fp-text-muted)]">Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.</p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>

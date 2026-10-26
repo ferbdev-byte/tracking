@@ -9,9 +9,20 @@ import { logAuditEvent } from '../../utils/auditLogger';
 import { authService } from './_shared';
 import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
+const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN'];
+const displayRole = (name: string) => name === 'EMPLOYEE' ? 'USER' : name;
+async function resolveAssignableRole(organizationId: string, role: unknown, roleId?: unknown) {
+  if (role !== undefined && (typeof role !== 'string' || !ASSIGNABLE_ROLES.includes(role))) return null;
+  if (roleId !== undefined && (typeof roleId !== 'string' || !roleId)) return null;
+  const resolved = await prisma.role.findFirst({ where: { ...(roleId ? { id: roleId as string } : { name: role === 'USER' ? 'EMPLOYEE' : role as string }), OR: [{ organizationId }, { organizationId: null, isSystem: true }] } });
+  if (!resolved || !ASSIGNABLE_ROLES.includes(displayRole(resolved.name)) || (role !== undefined && displayRole(resolved.name) !== role)) return null;
+  return { role: displayRole(resolved.name), roleId: resolved.id };
+}
+
 export const getRoles = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
+    if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được cấp vai trò.' });
     // System roles don't have organizationId
     const roles = await prisma.role.findMany({
       where: {
@@ -24,7 +35,7 @@ export const getRoles = async (req: AuthorizedRequest, res: Response) => {
         permissions: { include: { permission: true } }
       }
     });
-    res.json(roles);
+    res.json(roles.filter(role => ASSIGNABLE_ROLES.includes(displayRole(role.name))).map(role => ({ ...role, name: displayRole(role.name) })));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -70,6 +81,9 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
 export const createAccount = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
+    if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được tạo tài khoản và cấp vai trò.' });
+    const assignedRole = await resolveAssignableRole(authUser.organizationId, req.body.role ?? 'USER', req.body.roleId);
+    if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
     const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId, attendanceMode, attendanceExemptNote } = req.body;
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
@@ -126,8 +140,8 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
       data: {
         username,
         password: hashedPassword,
-        role: 'USER', // Legacy compatibility
-        roleId: employeeRole.id,
+        role: assignedRole.role,
+        roleId: assignedRole.roleId,
         organizationId: authUser.organizationId,
         fullName,
         employeeCode: employeeCode ? String(employeeCode).trim().toUpperCase() : null,
@@ -339,6 +353,15 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
+    const roleChanging = (role !== undefined && role !== existing.role) || (roleId !== undefined && roleId !== existing.roleId);
+    let assignedRole: { role: string; roleId: string } | null = null;
+    if (roleChanging) {
+      if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được thay đổi vai trò.' });
+      if (['IT', 'SUPER_ADMIN'].includes(existing.role)) return res.status(403).json({ error: 'Không thay đổi tài khoản đặc biệt qua form nhân viên.' });
+      assignedRole = await resolveAssignableRole(authUser.organizationId, role, roleId);
+      if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
+    }
+
     // Chỉ SUPER_ADMIN mới được đổi cờ theo dõi ngoài ca
     if (allowTrackingWithoutShift !== undefined && authUser.role !== 'SUPER_ADMIN') {
       return res.status(403).json({ error: 'Chỉ SUPER_ADMIN mới có quyền thay đổi cờ theo dõi vị trí không cần ca' });
@@ -399,8 +422,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         department,
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
         ...(teamId !== undefined && { teamId: teamId || null }),
-        ...(role !== undefined && { role }),
-        ...(roleId !== undefined && { roleId: roleId || null }),
+        ...(assignedRole || {}),
         ...(attendanceMode !== undefined && { attendanceMode }),
         ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null }),
         ...(allowTrackingWithoutShift !== undefined && { allowTrackingWithoutShift: Boolean(allowTrackingWithoutShift) })
