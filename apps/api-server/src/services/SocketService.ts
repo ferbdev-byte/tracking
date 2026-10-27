@@ -6,7 +6,7 @@ import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { privateLiveEvent } from '../utils/liveTrackingPrivacy';
-import { rejectGpsPoint } from './DeveloperGpsPrivacy';
+import { rejectLiveGpsPoint as rejectGpsPoint } from './DeveloperGpsPrivacy';
 
 export class SocketService {
   private io: Server;
@@ -253,7 +253,9 @@ export class SocketService {
           }
         }
 
-        if (await rejectGpsPoint(authUser.organizationId, authUser.id, new Date(deviceTime).getTime())) return;
+        try {
+          if (await rejectGpsPoint(authUser.organizationId, authUser.id, new Date(deviceTime).getTime())) return;
+        } catch { return; }
         if (getTrackingPolicy(now) !== 'ALLOWED' || getTrackingPolicy(deviceTime) !== 'ALLOWED') return;
         const shift = await prisma.attendance.findFirst({ where: { userId: authUser.id, organizationId: authUser.organizationId, endTime: null }, orderBy: { startTime: 'desc' }, include: { breaks: true } });
         if (!shift || !canTrackShiftAt(shift, new Date(deviceTime)) || !canTrackShiftAt(shift, new Date(now))) return;

@@ -1,6 +1,6 @@
 import { getAuditLogs } from '../src/controllers/audit';
 import { prisma } from '../src/db';
-import { changeGpsPrivacy, isPausedAt, rejectGpsPoint, withGpsWrite } from '../src/services/DeveloperGpsPrivacy';
+import { changeGpsPrivacy, isPausedAt, rejectGpsPoint, rejectLiveGpsPoint, withGpsWrite } from '../src/services/DeveloperGpsPrivacy';
 import { privateDeveloperEmployees } from '../src/services/DeveloperGpsProjection';
 import { developerGpsPrivacy, developerGpsAudit } from '../src/controllers/developerGpsPrivacy';
 jest.mock('../src/db', () => ({ prisma: { $transaction: jest.fn(), $queryRaw: jest.fn(), user: { findUnique: jest.fn() }, auditLog: { findMany: jest.fn(), findFirst: jest.fn(), create: jest.fn() } } }));
@@ -53,4 +53,8 @@ test('super admin cannot request technical audit; stale IT claims cannot bypass 
  db.user.findUnique.mockResolvedValue({ id:'dev',username:'vongoccuong',organizationId:'org',isActive:true,role:'SUPER_ADMIN',rbacRole:{name:'SUPER_ADMIN'} });
  db.auditLog.findMany.mockResolvedValue([]);res=response(); await getAuditLogs({authUser:{id:'dev',username:'vongoccuong',role:'IT',organizationId:'org'},query:{action:'DEV_GPS_PAUSE'}} as any,res);
  expect(db.auditLog.findMany.mock.calls[0][0].where.AND).toEqual([{action:{not:{startsWith:'DEV_'}}}]);
+});
+
+test('resume never broadcasts a pre-pause point as a new live location', async () => {
+ expect(await rejectGpsPoint('org','dev',999)).toBe(false); expect(await rejectLiveGpsPoint('org','dev',999)).toBe(true); expect(await rejectLiveGpsPoint('org','dev',2001)).toBe(false);
 });

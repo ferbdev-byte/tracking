@@ -30,6 +30,11 @@ export async function rejectGpsPoint(organizationId: string, userId: string, at:
   const events = await readGpsPrivacyEvents(organizationId, userId);
   return events.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(events, at);
 }
+export async function rejectLiveGpsPoint(organizationId: string, userId: string, at: number) {
+  const events = await readGpsPrivacyEvents(organizationId, userId);
+  const latest = events.at(-1);
+  return latest?.action === 'DEV_GPS_PAUSE' || isPausedAt(events, at) || (latest?.action === 'DEV_GPS_RESUME' && at <= latest.timestamp.getTime());
+}
 export async function withGpsWrite<T>(organizationId: string, userIds: string[], write: (tx: Prisma.TransactionClient, blocked: (id: string, at: Date) => boolean) => Promise<T>): Promise<T> {
   return prisma.$transaction(async tx => {
     const states = new Map<string, GpsPrivacyEvent[]>();
