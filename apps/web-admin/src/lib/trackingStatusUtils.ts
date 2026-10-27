@@ -60,6 +60,11 @@ export function getUnifiedEmployeeStatus(
   },
   nowMs: number = Date.now()
 ): UnifiedStatusResult {
+  if (['PRIVACY_PAUSED', 'AFTERNOON_PENDING', 'GPS_PENDING'].includes(emp.trackingStatus || '')) {
+    const start = Date.parse(emp.shift?.startTime || '');
+    const working = ['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(emp.shift?.status || '') && !emp.shift?.endTime && Math.floor((start + 25200000) / 86400000) === Math.floor((nowMs + 25200000) / 86400000);
+    return { category: working ? 'CHECKED_IN' : 'OFFLINE', trackingStatus: emp.trackingStatus!, statusLabel: emp.trackingStatus === 'AFTERNOON_PENDING' ? 'Chưa xác nhận làm việc' : emp.trackingStatus === 'GPS_PENDING' ? 'Chờ điểm GPS mới' : 'Tạm dừng để bảo vệ riêng tư', badgeClass: 'badge-offline', dotColor: 'var(--fp-offline)', isWorking: working, isAttention: false };
+  }
 
   const shiftStatus = emp.shift?.status || (emp.status === 'WORKING' ? 'WORKING' : 'NOT_STARTED');
   const isWorking =

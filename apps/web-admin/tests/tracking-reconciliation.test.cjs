@@ -3,7 +3,7 @@ const hookFile=process.argv[2]||path.join(__dirname,'../src/hooks/useRealtimeTra
 const states=[],effects=[],polls=[],requests=[];let index=0;
 let employee={id:'synthetic',name:'Test',status:'WORKING',shift:{status:'ACTIVE'},lastKnownLocation:{latitude:10,longitude:106,timestamp:'2026-10-26T03:00:00Z'}};
 const react={useState(initial){const i=index++;states[i]=typeof initial==='function'?initial():initial;return [states[i],value=>{states[i]=typeof value==='function'?value(states[i]):value;}];},useRef:current=>({current}),useEffect:fn=>effects.push(fn),useCallback:fn=>fn,useMemo:fn=>fn()};
-const mocks={react,'../lib/auth':{getToken:()=> 'synthetic'},'../lib/trackingPresence':{normalizeTrackingSignals:(employees,markers)=>({employees,markers})},'./useVisibilityInterval':{useVisibilityInterval:fn=>polls.push(fn)},'../components/providers/SocketProvider':{useSocket:()=>({socket:null,isConnected:true})},'../lib/operationalCache':{peekOperationalCache:()=>null,operationalFetch:async(url,options,maxAge)=>{requests.push({url,maxAge});return {ok:true,json:async()=>url.endsWith('/employees')?[employee]:url.endsWith('/geofences')?[]:{}};}}};
+const mocks={react,'./useTrackingPrivacyClock':{useTrackingPrivacyClock:()=>Date.now()},'../lib/auth':{getToken:()=> 'synthetic'},'../lib/trackingPresence':{normalizeTrackingSignals:(employees,markers)=>({employees,markers})},'./useVisibilityInterval':{useVisibilityInterval:fn=>polls.push(fn)},'../components/providers/SocketProvider':{useSocket:()=>({socket:null,isConnected:true})},'../lib/operationalCache':{peekOperationalCache:()=>null,operationalFetch:async(url,options,maxAge)=>{requests.push({url,maxAge});return {ok:true,json:async()=>url.endsWith('/employees')?[employee]:url.endsWith('/geofences')?[]:{}};}}};
 const output={exports:{}};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(hookFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:output,exports:output.exports,process:{env:{}},console:{log(){},warn(){},error(){}},Date,performance,window:{},require:id=>{if(id in mocks)return mocks[id];throw Error(id);}});
 output.exports.useRealtimeTracking();effects.forEach(fn=>fn());
@@ -11,8 +11,8 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
  await flush();assert.equal(states[0].synthetic.latitude,10,'ACTIVE shift appears without a socket event');
  employee={...employee,lastKnownLocation:{...employee.lastKnownLocation,latitude:11,timestamp:'2026-10-26T03:01:00Z'}};
- assert.equal(polls.length,2,'status clock and REST reconciliation both use visibility-aware intervals');
- const before=requests.length;await Promise.all([polls[1](),polls[1]()]);await flush();
+ assert.equal(polls.length,1,'REST uses polling; privacy clock has its own exact-boundary timer');
+ const before=requests.length;await Promise.all([polls[0](),polls[0]()]);await flush();
  assert.equal(requests.length-before,3,'overlapping refresh is deduplicated');
  assert.equal(states[0].synthetic.latitude,11,'background HTTP position appears without reload/socket');
  assert.ok(requests.filter(r=>!r.url.endsWith('/geofences')).every(r=>r.maxAge===0),'poll bypasses stale memory cache');

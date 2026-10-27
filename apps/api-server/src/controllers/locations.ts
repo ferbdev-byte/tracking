@@ -6,6 +6,7 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { closeExpiredShift, getShiftAutoEndCutoff } from '../utils/shiftExpiry';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
@@ -77,6 +78,10 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
       const locDate = new Date(loc.deviceTime);
       const locTime = locDate.getTime();
+      if (getTrackingPolicy(loc.deviceTime) !== 'ALLOWED') {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        continue;
+      }
 
       // 2. Điểm nằm trong một AttendanceBreak thì bỏ (báo accepted để mobile xóa queue, không lưu)
       let isInsideBreak = false;
@@ -103,11 +108,10 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       let isValid = false;
 
       // 3a. User có quyền tracking không cần ca và trong giờ cho phép
-      if (authUser.allowTrackingWithoutShift && getTrackingPolicy(loc.deviceTime) === 'ALLOWED') {
-        isValid = true;
-      } else {
+      {
         // 3b. Kiểm tra xem điểm có thuộc ca nào không
         for (const att of relevantAttendances) {
+          if (!canTrackShiftAt(att, locDate)) continue;
           const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
           const shiftEnd = att.endTime
             ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS

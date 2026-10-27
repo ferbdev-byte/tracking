@@ -1,5 +1,6 @@
 import { normalizeTrackingSignals } from '../lib/trackingPresence';
 import { useVisibilityInterval } from './useVisibilityInterval';
+import { useTrackingPrivacyClock } from './useTrackingPrivacyClock';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Socket } from 'socket.io-client';
 import { getToken } from '../lib/auth';
@@ -205,8 +206,7 @@ export function useRealtimeTracking() {
     }
   }, []);
 
-  const [signalNow, setSignalNow] = useState(() => Date.now());
-  useVisibilityInterval(() => setSignalNow(Date.now()), 15_000);
+  const signalNow = useTrackingPrivacyClock();
   const signals = useMemo(() => normalizeTrackingSignals(employees, markers, signalNow), [employees, markers, signalNow]);
 
   const refreshing = useRef(false);

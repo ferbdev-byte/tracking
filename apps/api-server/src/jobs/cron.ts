@@ -2,6 +2,7 @@ import { deleteExpiredDevSnapshots } from '../controllers/dev';
 import cron from 'node-cron';
 import { prisma } from '../db';
 import { closeExpiredShift } from '../utils/shiftExpiry';
+import { pauseForLunch } from '../utils/shiftPrivacy';
 
 export interface AutoCheckoutRunInfo {
   timestamp: string;
@@ -25,6 +26,7 @@ export const autoCheckoutJob = async () => {
         endTime: null
       },
       include: {
+        breaks: true,
         user: {
           select: {
             fullName: true,
@@ -47,6 +49,7 @@ export const autoCheckoutJob = async () => {
 
     let closedCount = 0;
     for (const att of openAttendances) {
+      await pauseForLunch(att, now);
       const res = await closeExpiredShift(att, now);
       if (res.closed) {
         closedCount++;

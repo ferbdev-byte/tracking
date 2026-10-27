@@ -5,6 +5,7 @@ import { checkinSingleSchema, checkinBatchSchema } from '../utils/validation';
 import { AuthorizationService } from '../services/AuthorizationService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
 import crypto from 'crypto';
 import path from 'path';
@@ -30,7 +31,7 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
 
   const { eventId, userId, latitude, longitude, accuracy, deviceTime, type } = validationResult.data;
 
-  if (type !== 'OVERTIME' && getTrackingPolicy(deviceTime) !== 'ALLOWED') {
+  if (getTrackingPolicy(deviceTime) !== 'ALLOWED') {
     return res.status(403).json({ error: 'Ngoài giờ check-in' });
   }
 
@@ -106,9 +107,10 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
             { endTime: { gte: new Date(deviceTime) } }
           ]
         },
+        include: { breaks: true },
       });
 
-      if (!activeAttendance) {
+      if (!activeAttendance || !canTrackShiftAt(activeAttendance, deviceTime)) {
         if (objectKey) {
           try {
             await deleteStorageObject('checkins', objectKey);
@@ -234,7 +236,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     const userIds = [...new Set(checkins.map(c => c.userId))];
 
     const attendances = await prisma.attendance.findMany({
-      where: { userId: { in: userIds } }
+      where: { userId: { in: userIds } }, include: { breaks: true }
     });
 
     const users = await prisma.user.findMany({
@@ -245,7 +247,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
 
     const intentionallySkippedEventIds: string[] = [];
     const timeFilteredCheckins = checkins.filter(chk => {
-      if (chk.type !== 'OVERTIME' && getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
+      if (getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
         if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
         return false;
       }
@@ -264,6 +266,7 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       const chkTime = new Date(chk.deviceTime).getTime();
       const userAttendances = attendances.filter(a => a.userId === chk.userId);
       return userAttendances.some(att => {
+        if (!canTrackShiftAt(att, chk.deviceTime)) return false;
         const startTime = new Date(att.startTime).getTime();
         const endTime = att.endTime ? new Date(att.endTime).getTime() : Infinity;
         return chkTime >= startTime && chkTime <= endTime;

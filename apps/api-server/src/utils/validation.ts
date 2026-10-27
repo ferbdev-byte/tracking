@@ -64,7 +64,7 @@ export const breakStartSchema = z.object({
   reason: z.string().max(255).optional().nullable(),
 });
 
-export const breakEndSchema = z.object({}).passthrough();
+export const breakEndSchema = z.object({ deviceTime: timeSchema.optional() }).passthrough();
 
 export const cleanOldDataSchema = z.object({
   days: z.preprocess((val) => (val === '' || val === null || val === undefined ? NaN : Number(val)), z.number().min(90, 'Dữ liệu phải lưu trữ ít nhất 90 ngày').max(3650, 'Days must be less than 3650')),

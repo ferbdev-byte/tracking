@@ -3,6 +3,9 @@ import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
+import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { canTrackShiftAt } from '../utils/shiftPrivacy';
+import { privateLiveEvent } from '../utils/liveTrackingPrivacy';
 
 export class SocketService {
   private io: Server;
@@ -97,6 +100,8 @@ export class SocketService {
     resourceDepartmentId?: string | null,
     resourceTeamId?: string | null
   ) {
+    data = privateLiveEvent(event, data);
+    if (data === null) return;
     const orgPrefix = `org:${resourceOrgId}`;
 
     let target = this.io.to(`${orgPrefix}:admins`);
@@ -228,6 +233,9 @@ export class SocketService {
           }
         }
 
+        if (getTrackingPolicy(now) !== 'ALLOWED' || getTrackingPolicy(deviceTime) !== 'ALLOWED') return;
+        const shift = await prisma.attendance.findFirst({ where: { userId: authUser.id, organizationId: authUser.organizationId, endTime: null }, orderBy: { startTime: 'desc' }, include: { breaks: true } });
+        if (!shift || !canTrackShiftAt(shift, new Date(deviceTime)) || !canTrackShiftAt(shift, new Date(now))) return;
         this.recordLocationActivity(authUser.id);
         this.emitToAuthorizedScope(
           'user_location_update',
