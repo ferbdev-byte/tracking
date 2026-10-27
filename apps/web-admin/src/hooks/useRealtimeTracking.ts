@@ -314,7 +314,7 @@ export function useRealtimeTracking() {
         return merged;
       });
       setCheckins((dashboard.recentCheckins || []).filter((item: any) => !hideGps(item.userId, item.deviceTime)));
-      setActivities(dashboard.recentActivities || []);
+      setActivities((dashboard.recentActivities || []).map((item: ActivityData) => hideGps(item.userId, item.timestamp) ? { ...item, latitude: undefined, longitude: undefined } : item));
 
       // Fetch geofences for location matching
       operationalFetch(`${API_URL}/api/v1/admin/geofences`)
@@ -531,6 +531,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewCheckin = (data: any) => {
+      if (hideGps(data.userId, data.deviceTime)) return;
       recordUpdate();
       const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime || Date.now()).toISOString();
       setCheckins((prev) => [data, ...prev]);
@@ -587,6 +588,7 @@ export function useRealtimeTracking() {
     };
 
     const handleGeofenceViolation = (data: any) => {
+      if (hideGps(data.userId, data.timestamp)) return;
       recordUpdate();
       setActivities((prev) => {
         const violation: ActivityData = {
@@ -609,6 +611,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewActivity = (data: ActivityData) => {
+      if (hideGps(data.userId, data.timestamp)) data = { ...data, latitude: undefined, longitude: undefined };
       recordUpdate();
       setActivities((prev) => {
         const exists = prev.find(a => a.id === data.id);
