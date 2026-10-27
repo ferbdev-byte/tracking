@@ -3,8 +3,10 @@
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, Circle, Polygon, Tooltip } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
+import { useRouteReplay } from '../hooks/useRouteReplay';
+import { normalizeRoute, splitRoute } from '../lib/routeTimeline';
 import RouteReplayControl from './RouteReplayControl';
 
 // Modern Check-in Icon
@@ -95,7 +97,7 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
     if (!markerRef.current) return;
     const leafletMarker = markerRef.current;
     targetPosRef.current = [location.latitude, location.longitude];
-    
+
     if (!isAnimatingRef.current) {
       isAnimatingRef.current = true;
       let lastTime = performance.now();
@@ -135,9 +137,9 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
   }, []);
 
   return (
-    <Marker 
+    <Marker
       ref={markerRef}
-      position={initialPos} 
+      position={initialPos}
       icon={currentGpsIcon}
       zIndexOffset={1000}
     >
@@ -183,7 +185,8 @@ export interface Checkin {
 export interface HistoryMapProps {
   locations: Location[];
   checkins: Checkin[];
-  focusedPoint: { lat: number; lng: number } | null;
+  focusedPoint: { lat: number; lng: number; time?: number } | null;
+  routeKey?: string;
   onFitRouteRequest: number; // Increment to trigger fitBounds
   routePoints?: [number, number, number, number | null, number | null][]; // [lat, lng, timeMs, speed, accuracy]
   routeLoading?: boolean;
@@ -193,26 +196,32 @@ export interface HistoryMapProps {
   geofences?: any[];
 }
 
-function MapController({ 
-  locations, 
-  checkins, 
+function MapController({
+  locations,
+  checkins,
   routePoints,
-  focusedPoint, 
+  focusedPoint,
   onFitRouteRequest,
-  fitRouteTrigger
+  fitRouteTrigger, routeKey
 }: HistoryMapProps & { fitRouteTrigger: number }) {
   const map = useMap();
+  const fittedKey = useRef('');
 
   useEffect(() => {
     if (focusedPoint) {
-      map.flyTo([focusedPoint.lat, focusedPoint.lng], 16, { animate: true, duration: 1 });
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      map.flyTo([focusedPoint.lat, focusedPoint.lng], 16, { animate: !reduced, duration: reduced ? 0 : 1 });
     }
   }, [focusedPoint, map]);
 
   useEffect(() => {
+    const key = `${routeKey}:${onFitRouteRequest}:${fitRouteTrigger}`;
+    if (fittedKey.current === key) return;
+    if (!fittedKey.current && focusedPoint) { fittedKey.current = key; return; }
     if (routePoints && routePoints.length > 0) {
+      fittedKey.current = key;
       const bounds = L.latLngBounds(routePoints.map(p => [p[0], p[1]]));
-      map.fitBounds(bounds, { padding: [60, 60], maxZoom: 17 });
+      map.fitBounds(bounds, { paddingTopLeft: [40, 40], paddingBottomRight: [40, 170], maxZoom: 17 });
       return;
     }
 
@@ -226,101 +235,41 @@ function MapController({
       });
 
       if (allPoints.length > 0) {
+        fittedKey.current = key;
         const bounds = L.latLngBounds(allPoints);
         map.fitBounds(bounds, { padding: [50, 50] });
       }
     }
-  }, [onFitRouteRequest, fitRouteTrigger, routePoints, locations, checkins, map]);
+  }, [onFitRouteRequest, fitRouteTrigger, routePoints, locations, checkins, map, routeKey]);
 
   return null;
 }
 
 export default function HistoryMap(props: HistoryMapProps) {
-  const { locations, checkins, routePoints = [], routeLoading = false, routeError = null, routeMeta = null, selectedDate, geofences = [] } = props;
-  
-  const center = getCompanyLocation();
+  const { locations, checkins, routePoints: inputPoints = [], routeLoading = false, routeError = null, routeMeta = null, selectedDate, geofences = [] } = props;
 
-  // Internal Replay Playback State (completely isolated, won't re-render parent page)
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
+  const center = useMemo(() => getCompanyLocation(), []);
+
+  const replay = useRouteReplay(inputPoints, props.routeKey || selectedDate || '', props.focusedPoint);
+  const { points: routePoints, currentIndex, isPlaying, speed } = replay;
   const [fitRouteTrigger, setFitRouteTrigger] = useState(0);
-
-  // Reset index when routePoints change (new date or user selected)
-  useEffect(() => {
-    setCurrentIndex(0);
-    setIsPlaying(false);
-  }, [routePoints]);
-
-  // Animation frame replay loop with proper cleanup
-  const animFrameRef = useRef<number | null>(null);
-  const lastTimeRef = useRef<number>(0);
-  const accumulatedProgressRef = useRef<number>(0);
-
-  useEffect(() => {
-    if (!isPlaying || !routePoints || routePoints.length <= 1) {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = null;
-      }
-      return;
-    }
-
-    lastTimeRef.current = performance.now();
-
-    const tick = (now: number) => {
-      const deltaMs = now - lastTimeRef.current;
-      lastTimeRef.current = now;
-
-      // Base playback speed: 12 points per second at 1x
-      const pointsPerSecond = 12 * speed;
-      accumulatedProgressRef.current += (deltaMs / 1000) * pointsPerSecond;
-
-      if (accumulatedProgressRef.current >= 1) {
-        const steps = Math.floor(accumulatedProgressRef.current);
-        accumulatedProgressRef.current -= steps;
-
-        setCurrentIndex((prev) => {
-          const next = prev + steps;
-          if (next >= routePoints.length - 1) {
-            setIsPlaying(false);
-            return routePoints.length - 1;
-          }
-          return next;
-        });
-      }
-
-      animFrameRef.current = requestAnimationFrame(tick);
-    };
-
-    animFrameRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = null;
-      }
-    };
-  }, [isPlaying, speed, routePoints]);
 
   const hasRoutePoints = routePoints && routePoints.length > 0;
   const safeIndex = hasRoutePoints ? Math.min(Math.max(0, currentIndex), routePoints.length - 1) : 0;
-  const currentPoint = hasRoutePoints ? routePoints[safeIndex] : null;
+  const currentPoint = hasRoutePoints && !replay.isGap ? routePoints[safeIndex] : null;
 
   // Polyline positions
-  const allRoutePositions: [number, number][] = hasRoutePoints 
-    ? routePoints.map(p => [p[0], p[1]])
-    : [];
-  const passedRoutePositions: [number, number][] = hasRoutePoints
-    ? routePoints.slice(0, safeIndex + 1).map(p => [p[0], p[1]])
-    : [];
+  const allRoutePositions = useMemo(() => splitRoute(routePoints).map(segment => segment.map(p => [p[0], p[1]] as [number, number])), [routePoints]);
+  const passedRoutePositions = useMemo(() => splitRoute(routePoints.slice(0, safeIndex + 1)).map(segment => segment.map(p => [p[0], p[1]] as [number, number])), [routePoints, safeIndex]);
 
   // Low accuracy check for current point
   const isLowAccuracy = currentPoint && currentPoint[4] != null && currentPoint[4] > 100;
 
+  const movingIcon = useMemo(() => createMovingIcon(!!isLowAccuracy), [isLowAccuracy]);
+
   // Fallback locations when no routePoints
   const validLocations = locations.filter(l => l.latitude != null && l.longitude != null && !isNaN(l.latitude) && !isNaN(l.longitude));
-  const fallbackPositions: [number, number][] = validLocations.map(l => [l.latitude, l.longitude]);
+  const fallbackPositions = splitRoute(normalizeRoute(validLocations.map(l => [l.latitude, l.longitude, new Date(l.deviceTime).getTime(), null, null]))).map(segment => segment.map(p => [p[0], p[1]] as [number, number]));
   const latestLocation = validLocations.length > 0 ? validLocations[validLocations.length - 1] : null;
 
   return (
@@ -330,7 +279,7 @@ export default function HistoryMap(props: HistoryMapProps) {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; OpenStreetMap'
         />
-        
+
         <MapController {...props} fitRouteTrigger={fitRouteTrigger} />
 
         {/* Company Marker */}
@@ -360,9 +309,9 @@ export default function HistoryMap(props: HistoryMapProps) {
         {/* Checkin Markers */}
         {checkins.map((chk, idx) => (
           chk.latitude && chk.longitude ? (
-            <Marker 
-              key={`checkin-${chk.id || idx}`} 
-              position={[chk.latitude, chk.longitude]} 
+            <Marker
+              key={`checkin-${chk.id || idx}`}
+              position={[chk.latitude, chk.longitude]}
               icon={checkinIcon}
             >
               <Popup>
@@ -379,37 +328,37 @@ export default function HistoryMap(props: HistoryMapProps) {
         {hasRoutePoints ? (
           <>
             {/* 1. Base Polyline (Whole route - muted/dashed) */}
-            {allRoutePositions.length > 1 && (
-              <Polyline 
-                positions={allRoutePositions} 
-                pathOptions={{ 
-                  color: '#64748b', 
-                  weight: 4, 
-                  opacity: 0.35, 
-                  lineJoin: 'round', 
-                  lineCap: 'round', 
-                  dashArray: '6, 6' 
-                }} 
+            {routePoints.length > 1 && (
+              <Polyline
+                positions={allRoutePositions}
+                pathOptions={{
+                  color: '#64748b',
+                  weight: 4,
+                  opacity: 0.35,
+                  lineJoin: 'round',
+                  lineCap: 'round',
+                  dashArray: '6, 6'
+                }}
               />
             )}
 
             {/* 2. Passed Polyline (Travelled so far - bright blue) */}
-            {passedRoutePositions.length > 1 && (
-              <Polyline 
-                positions={passedRoutePositions} 
-                pathOptions={{ 
-                  color: '#2563eb', 
-                  weight: 5, 
-                  opacity: 0.95, 
-                  lineJoin: 'round', 
-                  lineCap: 'round' 
-                }} 
+            {safeIndex > 0 && (
+              <Polyline
+                positions={passedRoutePositions}
+                pathOptions={{
+                  color: '#2563eb',
+                  weight: 5,
+                  opacity: 0.95,
+                  lineJoin: 'round',
+                  lineCap: 'round'
+                }}
               />
             )}
 
             {/* 3. Start Marker (A) */}
-            <Marker 
-              position={[routePoints[0][0], routePoints[0][1]]} 
+            <Marker
+              position={[routePoints[0][0], routePoints[0][1]]}
               icon={startIcon}
             >
               <Popup>
@@ -423,13 +372,13 @@ export default function HistoryMap(props: HistoryMapProps) {
             </Marker>
 
             {/* 4. End Marker (B) */}
-            <Marker 
-              position={[routePoints[routePoints.length - 1][0], routePoints[routePoints.length - 1][1]]} 
+            <Marker
+              position={[routePoints[routePoints.length - 1][0], routePoints[routePoints.length - 1][1]]}
               icon={endIcon}
             >
               <Popup>
                 <div className="text-xs font-sans">
-                  <b className="text-rose-700 font-bold block mb-0.5">Điểm kết thúc (B)</b>
+                  <b className="text-rose-700 font-bold block mb-0.5">Điểm ghi nhận cuối</b>
                   <span className="text-slate-600">
                     {new Date(routePoints[routePoints.length - 1][2]).toLocaleTimeString('vi-VN')}
                   </span>
@@ -440,9 +389,9 @@ export default function HistoryMap(props: HistoryMapProps) {
             {/* 5. Moving Marker (Exactly 1 single moving marker) */}
             {currentPoint && (
               <>
-                <Marker 
-                  position={[currentPoint[0], currentPoint[1]]} 
-                  icon={createMovingIcon(!!isLowAccuracy)} 
+                <Marker
+                  position={[currentPoint[0], currentPoint[1]]}
+                  icon={movingIcon}
                   zIndexOffset={2000}
                 >
                   <Popup>
@@ -484,24 +433,24 @@ export default function HistoryMap(props: HistoryMapProps) {
             {latestLocation && (
               <AnimatedCurrentMarker location={latestLocation} />
             )}
-            {fallbackPositions.length > 1 && (
-              <Polyline 
-                positions={fallbackPositions} 
-                pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }} 
+            {validLocations.length > 1 && (
+              <Polyline
+                positions={fallbackPositions}
+                pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }}
               />
             )}
           </>
         )}
 
         {/* Legend inside map (Top Right corner) */}
-        <div className="absolute top-4 right-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-[1000] border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
+        <div className="absolute top-4 left-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-[1000] border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white"></div>
-            <span>XUẤT PHÁT (A)</span>
+            <span>BẮT ĐẦU</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white"></div>
-            <span>KẾT THÚC (B)</span>
+            <span>GHI NHẬN CUỐI</span>
           </div>
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white"></div>
@@ -520,18 +469,12 @@ export default function HistoryMap(props: HistoryMapProps) {
         currentIndex={currentIndex}
         isPlaying={isPlaying}
         speed={speed}
-        onIndexChange={(idx) => setCurrentIndex(idx)}
-        onTogglePlay={() => {
-          if (currentIndex >= routePoints.length - 1) {
-            setCurrentIndex(0);
-          }
-          setIsPlaying(prev => !prev);
-        }}
-        onSpeedChange={(s) => setSpeed(s)}
-        onReset={() => {
-          setIsPlaying(false);
-          setCurrentIndex(0);
-        }}
+        missingInterval={replay.isGap}
+        currentTime={replay.time}
+        onTimeChange={replay.seek}
+        onTogglePlay={replay.toggle}
+        onSpeedChange={replay.setSpeed}
+        onReset={replay.reset}
         onFitRoute={() => setFitRouteTrigger(t => t + 1)}
         loading={routeLoading}
         error={routeError}
