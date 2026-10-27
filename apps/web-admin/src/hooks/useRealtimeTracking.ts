@@ -1,4 +1,4 @@
-import { normalizeTrackingSignals } from '../lib/trackingPresence';
+import { normalizeTrackingSignals, canKeepLivePoint } from '../lib/trackingPresence';
 import { useVisibilityInterval } from './useVisibilityInterval';
 import { useTrackingPrivacyClock } from './useTrackingPrivacyClock';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
@@ -244,7 +244,8 @@ export function useRealtimeTracking() {
           const newTime = newEmp.lastKnownLocation?.timestamp || newEmp.lastSeen;
           const oldTime = oldEmp.lastKnownLocation?.timestamp || oldEmp.lastSeen;
           
-          if (newTime && oldTime && new Date(oldTime).getTime() > new Date(newTime).getTime()) {
+          if (canKeepLivePoint(newEmp, oldTime, Date.now()) &&
+            ((newTime && oldTime && Date.parse(oldTime) > Date.parse(newTime)) || (!newTime && newEmp.trackingStatus === 'GPS_PENDING'))) {
             // Keep realtime socket state
             return {
               ...newEmp,
@@ -292,15 +293,15 @@ export function useRealtimeTracking() {
         for (const [id, oldMarker] of Object.entries(prev)) {
           const newMarker = merged[id];
           if (!newMarker) {
-            // Giữ lại oldMarker khi mất kết nối / socket rớt hoặc user có cờ allowTrackingWithoutShift
+            // Keep only an admitted point from the current shift and work period.
             const emp = empData.find(e => e.id === id);
-            if (emp?.allowTrackingWithoutShift || oldMarker.allowTrackingWithoutShift || emp?.shift?.status === 'WORKING') {
+            if (canKeepLivePoint(emp, oldMarker.deviceTime, Date.now())) {
               merged[id] = oldMarker;
             }
             continue;
           }
           if (oldMarker && oldMarker.deviceTime && newMarker.deviceTime) {
-            if (new Date(oldMarker.deviceTime).getTime() > new Date(newMarker.deviceTime).getTime()) {
+            if (canKeepLivePoint(empData.find(emp => emp.id === id), oldMarker.deviceTime, Date.now()) && Date.parse(oldMarker.deviceTime) > Date.parse(newMarker.deviceTime)) {
               merged[id] = oldMarker;
             }
           }

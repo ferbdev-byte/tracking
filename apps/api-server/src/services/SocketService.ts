@@ -10,6 +10,7 @@ import { privateLiveEvent } from '../utils/liveTrackingPrivacy';
 export class SocketService {
   private io: Server;
   private activeLocationUsers = new Map<string, number>();
+  private presenceSockets = new Map<string, Set<string>>();
   private readonly MAX_TRACKED_USERS = 500;
 
   constructor(io: Server) {
@@ -176,13 +177,19 @@ export class SocketService {
         allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
       };
 
+      if (socket.disconnected) return;
       (socket as any).authUser = authUser;
 
       const rooms = await this.getAuthorizedRooms(authUser);
       rooms.forEach(room => socket.join(room));
 
-      // Emit ONLINE presence
-      this.emitToAuthorizedScope(
+      const presenceKey = `${authUser.organizationId}:${authUser.id}`;
+      const connections = this.presenceSockets.get(presenceKey) || new Set<string>();
+      const firstConnection = connections.size === 0;
+      connections.add(socket.id);
+      this.presenceSockets.set(presenceKey, connections);
+      // Presence belongs to the user, not to an individual tab or reconnecting socket.
+      if (firstConnection) this.emitToAuthorizedScope(
         'user_presence',
         { userId: authUser.id, isOnline: true, timestamp: new Date() },
         authUser.organizationId,
@@ -192,7 +199,10 @@ export class SocketService {
       );
 
       socket.on('disconnect', () => {
-        // Emit OFFLINE presence
+        const remaining = this.presenceSockets.get(presenceKey);
+        if (!remaining?.delete(socket.id) || remaining.size > 0) return;
+        this.presenceSockets.delete(presenceKey);
+        // Only the last connection going away changes user presence.
         this.emitToAuthorizedScope(
           'user_presence',
           { userId: authUser.id, isOnline: false, timestamp: new Date() },

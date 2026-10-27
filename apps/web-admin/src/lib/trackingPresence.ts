@@ -2,9 +2,24 @@ import type { EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking'
 import { getUnifiedEmployeeStatus } from './trackingStatusUtils';
 import { gpsDisplayStart, isGpsDisplayWindow, isPrivateSignal } from './shiftPrivacy';
 
+// GPS_PENDING means REST has no point yet; explicit privacy denial always wins.
+export function canKeepLivePoint(employee: EmployeeDetail | undefined, timestamp: string | null | undefined, now: number) {
+  if (!employee || !isGpsDisplayWindow(now) || !timestamp) return false;
+  if (isPrivateSignal(employee.trackingStatus) && employee.trackingStatus !== 'GPS_PENDING') return false;
+  const start = Date.parse(employee.shift?.startTime || '');
+  const point = Date.parse(timestamp);
+  return ['ACTIVE', 'WORKING', 'OVERTIME'].includes(employee.shift?.status || '') && !employee.shift?.endTime &&
+    Math.floor((start + 25200000) / 86400000) === Math.floor((now + 25200000) / 86400000) &&
+    point >= Math.max(gpsDisplayStart(now), start) && point <= now;
+}
+
 // Socket presence describes transport, not whether background HTTP GPS is alive.
 export function normalizeTrackingSignals(employees: EmployeeDetail[], markers: Record<string, LocationData>, now: number) {
-  const nextEmployees = employees.map(employee => {
+  const nextEmployees = employees.map(input => {
+    const point = markers[input.id];
+    const employee = input.trackingStatus === 'GPS_PENDING' && point && canKeepLivePoint(input, point.deviceTime, now)
+      ? { ...input, trackingStatus: 'LIVE', lastKnownLocation: { ...point, timestamp: point.deviceTime, isStale: false }, lastSeen: point.deviceTime }
+      : input;
     const periodStart = gpsDisplayStart(now);
     const latest = Math.max(Date.parse(employee.lastKnownLocation?.timestamp || '') || 0, Date.parse(markers[employee.id]?.deviceTime || '') || 0);
     const waitingForPoint = latest < periodStart || latest > now;
