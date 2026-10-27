@@ -1,3 +1,4 @@
+import { privateDeveloperEmployees } from '../../services/DeveloperGpsProjection';
 import { privateLiveEmployees } from '../../utils/liveTrackingPrivacy';
 import { Response } from 'express';
 import { prisma } from '../../db';
@@ -285,7 +286,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] employees: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    res.json(privateLiveEmployees(result));
+    res.json(await privateDeveloperEmployees(privateLiveEmployees(result), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

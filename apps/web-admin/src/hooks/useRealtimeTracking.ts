@@ -210,6 +210,11 @@ export function useRealtimeTracking() {
   const signals = useMemo(() => normalizeTrackingSignals(employees, markers, signalNow), [employees, markers, signalNow]);
 
   const refreshing = useRef(false);
+  const gpsPrivacyRef = useRef(new Map<string, { paused: boolean; changedAt: number }>());
+  const hideGps = (id: string, timestamp?: string | null) => {
+    const state = gpsPrivacyRef.current.get(id);
+    return !!state && (state.paused || !timestamp || Date.parse(timestamp) <= state.changedAt);
+  };
   const fetchInitialState = async () => {
     if (refreshing.current) return;
     refreshing.current = true;
@@ -232,7 +237,7 @@ export function useRealtimeTracking() {
         throw new Error(`Dashboard fetch failed: ${dashRes.status} ${dashRes.statusText} - ${errText}`);
       }
 
-      console.log('[PERF] api_responses_received', performance.now()); const empData: EmployeeDetail[] = await empRes.json();
+      console.log('[PERF] api_responses_received', performance.now()); const empData: EmployeeDetail[] = (await empRes.json()).map((employee: EmployeeDetail) => hideGps(employee.id, employee.lastKnownLocation?.timestamp || employee.lastSeen) ? { ...employee, lastKnownLocation: null, lastLocation: null, lastSeen: null, checkinLocation: null, checkoutLocation: null, trackingStatus: 'PRIVACY_PAUSED' } : employee);
       const dashboard = await dashRes.json();
 
       setEmployees(prev => {
@@ -308,7 +313,7 @@ export function useRealtimeTracking() {
         }
         return merged;
       });
-      setCheckins(dashboard.recentCheckins || []);
+      setCheckins((dashboard.recentCheckins || []).filter((item: any) => !hideGps(item.userId, item.deviceTime)));
       setActivities(dashboard.recentActivities || []);
 
       // Fetch geofences for location matching
@@ -364,6 +369,7 @@ export function useRealtimeTracking() {
     };
 
     const handleLocationUpdate = (data: any) => {
+      if (hideGps(data.userId, data.deviceTime)) return;
       recordUpdate();
       console.log(`[Dashboard Socket] Received user_location_update for ${data.userId}: lat=${data.latitude}, lng=${data.longitude}, deviceTime=${data.deviceTime}`);
       let parsedTime: string | null = null;
@@ -665,6 +671,15 @@ export function useRealtimeTracking() {
       }
     };
 
+    const handleGpsPrivacy = (data: { userId: string; paused: boolean; changedAt?: string }) => {
+      gpsPrivacyRef.current.set(data.userId, { paused: data.paused, changedAt: Date.parse(data.changedAt || '') || Date.now() });
+      setMarkers(prev => { const next = { ...prev }; delete next[data.userId]; return next; });
+      setEmployees(prev => prev.map(employee => employee.id === data.userId ? { ...employee, lastKnownLocation: null, lastLocation: null, checkinLocation: null, checkoutLocation: null, lastSeen: null, trackingStatus: 'PRIVACY_PAUSED', trackingStatusLabel: 'Tạm dừng để bảo vệ riêng tư' } : employee));
+      setCheckins(prev => prev.filter(item => item.userId !== data.userId));
+      setActivities(prev => prev.map(item => item.userId === data.userId ? { ...item, latitude: undefined, longitude: undefined } : item));
+      void fetchInitialState();
+    };
+    socket.on('user_tracking_privacy', handleGpsPrivacy);
     socket.on('user_location_update', handleLocationUpdate);
     socket.on('user_heartbeat_update', handleHeartbeatUpdate);
     socket.on('new_checkin', handleNewCheckin);
@@ -674,6 +689,7 @@ export function useRealtimeTracking() {
     socket.io?.on('reconnect', handleReconnect);
 
     return () => {
+      socket.off('user_tracking_privacy', handleGpsPrivacy);
       socket.off('user_location_update', handleLocationUpdate);
       socket.off('user_heartbeat_update', handleHeartbeatUpdate);
       socket.off('new_checkin', handleNewCheckin);

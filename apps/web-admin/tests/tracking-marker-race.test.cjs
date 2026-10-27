@@ -9,6 +9,12 @@ const hook=load('src/hooks/useRealtimeTracking.ts',{'react':react,'./useTracking
 const flush=()=>new Promise(r=>setImmediate(r));
 (async()=>{hook.useRealtimeTracking();effects.forEach(fn=>fn());await flush();handlers.user_location_update({userId:'test',latitude:10.01,longitude:106.01,deviceTime:new Clock(now).toISOString()});employee={...employee,trackingStatus:'GPS_PENDING',lastKnownLocation:null,lastLocation:null,lastSeen:null};await polls[0]();await flush();let result=presence.normalizeTrackingSignals(states[1],states[0],now);assert.ok(result.markers.test,'late REST response with GPS_PENDING must not erase a validated live socket point');assert.equal(result.markers.test.latitude,10.01);assert.equal(result.employees[0].lastKnownLocation.latitude,10.01);
 for(const signal of ['PRIVACY_PAUSED','AFTERNOON_PENDING','ON_BREAK']){employee={...employee,trackingStatus:signal};await polls[0]();await flush();result=presence.normalizeTrackingSignals(states[1],states[0],now);assert.equal(Object.keys(result.markers).length,0,signal+' must still remove markers');}
+handlers.user_tracking_privacy({userId:'test',paused:true,changedAt:new Clock(now).toISOString()}); await flush();
+handlers.user_location_update({userId:'test',latitude:1,longitude:2,deviceTime:new Clock(now+1000).toISOString()});
+assert.equal(states[0].test,undefined,'paused socket cannot restore marker');
+employee={...employee,trackingStatus:'LIVE',lastKnownLocation:{latitude:1,longitude:2,timestamp:new Clock(now).toISOString()}}; await polls[0](); await flush(); assert.equal(states[0].test,undefined,'late REST cannot restore marker');
+handlers.user_tracking_privacy({userId:'test',paused:false,changedAt:new Clock(now).toISOString()}); await flush();
+assert.equal(states[0].test,undefined,'resume waits for new point');
 const e={...employee,trackingStatus:'GPS_PENDING'};const point={userId:'test',latitude:10,longitude:106,deviceTime:'2026-10-27T02:59:59Z'};
 for(const t of ['2026-10-27T04:30:00Z','2026-10-27T10:30:00Z'])assert.equal(Object.keys(presence.normalizeTrackingSignals([e],{test:point},Date.parse(t)).markers).length,0,'hard time cutoff');
 console.log('PASS: REST/socket race retains current admitted marker; explicit denial and exact privacy cutoffs remove it');})().catch(e=>{console.error(e);process.exitCode=1;});

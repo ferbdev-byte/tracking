@@ -1,6 +1,7 @@
+jest.mock('../src/controllers/pushTokens', () => ({ savePushToken: jest.fn() }));
 import { login, getMe } from '../src/controllers/auth';
 import { prisma } from '../src/db';
-jest.mock('../src/db', () => ({ prisma: { user: { findFirst: jest.fn(), findUnique: jest.fn() } } }));
+jest.mock('../src/db', () => ({ prisma: { auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findFirst: jest.fn(), findUnique: jest.fn() } } }));
 jest.mock('bcryptjs', () => ({ compare: jest.fn().mockResolvedValue(true) }));
 jest.mock('../src/utils/storage', () => ({ uploadAvatarToStorage: jest.fn() }));
 const db = prisma as any;

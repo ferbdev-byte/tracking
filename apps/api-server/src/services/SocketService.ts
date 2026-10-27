@@ -6,6 +6,7 @@ import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { privateLiveEvent } from '../utils/liveTrackingPrivacy';
+import { rejectGpsPoint } from './DeveloperGpsPrivacy';
 
 export class SocketService {
   private io: Server;
@@ -93,7 +94,7 @@ export class SocketService {
    *  - Admin room of Employee A's organization
    *  - Manager rooms for Employee A's department/team
    */
-  emitToAuthorizedScope(
+  async emitToAuthorizedScope(
     event: string,
     data: any,
     resourceOrgId: string,
@@ -103,6 +104,15 @@ export class SocketService {
   ) {
     data = privateLiveEvent(event, data);
     if (data === null) return;
+    const gpsOwnerId = resourceOwnerId || data?.userId;
+    if (gpsOwnerId && ['user_location_update', 'new_checkin', 'new_activity', 'geofence_violation'].includes(event)) {
+      try {
+        if (await rejectGpsPoint(resourceOrgId, gpsOwnerId, new Date(data.deviceTime || data.timestamp || Date.now()).getTime())) {
+          if (event === 'user_location_update') return;
+          data = { ...data, latitude: null, longitude: null };
+        }
+      } catch { return; }
+    }
     const orgPrefix = `org:${resourceOrgId}`;
 
     let target = this.io.to(`${orgPrefix}:admins`);
@@ -243,6 +253,7 @@ export class SocketService {
           }
         }
 
+        if (await rejectGpsPoint(authUser.organizationId, authUser.id, new Date(deviceTime).getTime())) return;
         if (getTrackingPolicy(now) !== 'ALLOWED' || getTrackingPolicy(deviceTime) !== 'ALLOWED') return;
         const shift = await prisma.attendance.findFirst({ where: { userId: authUser.id, organizationId: authUser.organizationId, endTime: null }, orderBy: { startTime: 'desc' }, include: { breaks: true } });
         if (!shift || !canTrackShiftAt(shift, new Date(deviceTime)) || !canTrackShiftAt(shift, new Date(now))) return;

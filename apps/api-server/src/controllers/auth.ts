@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { loginSchema, changePasswordSchema } from '../utils/validation';
 import { isDeveloper } from '../utils/developerAccess';
+import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 
 export const login = async (req: Request, res: Response) => {
@@ -72,6 +73,7 @@ export const login = async (req: Request, res: Response) => {
       fullName: user.fullName,
       role: effectiveRole,
       isDeveloper: isDeveloper({ id: user.id, role: effectiveRole, username: user.username }),
+      gpsCollectionPaused: await gpsCollectionPaused(user.organizationId, user.id),
       position: user.position,
       employeeCode: user.employeeCode,
       avatarUrl: user.avatarUrl,
@@ -128,6 +130,7 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       avatarUrl: user.avatarUrl,
       role: effectiveRole,
       isDeveloper: isDeveloper({ id: user.id, role: effectiveRole, username: user.username }),
+      gpsCollectionPaused: await gpsCollectionPaused(user.organizationId, user.id),
       position: user.position,
       employeeCode: user.employeeCode,
       organizationId: user.organizationId,

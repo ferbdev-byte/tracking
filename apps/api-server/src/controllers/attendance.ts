@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { rejectGpsPoint, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 import { prisma } from '../db';
 import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
@@ -98,22 +99,25 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     if (!canStartAttendance(deviceTime || Date.now(), authUser.role) || !canStartAttendance(Date.now(), authUser.role)) {
       return res.status(422).json({ error: 'Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.', code: 'ATTENDANCE_START_WINDOW' });
     }
-    const outsidePrivacy = getTrackingPolicy(deviceTime || Date.now()) !== 'ALLOWED';
-    const attendance = await prisma.attendance.create({
+    const outsidePrivacy = getTrackingPolicy(deviceTime || Date.now()) !== 'ALLOWED' || await rejectGpsPoint(authUser.organizationId, userId, new Date(deviceTime || Date.now()).getTime());
+    const attendance = await withGpsWrite(authUser.organizationId, [userId], async (tx, blocked) => {
+      const hideStart = outsidePrivacy || blocked(userId, new Date(deviceTime || Date.now()));
+      return tx.attendance.create({
       data: {
         startEventId: eventId || undefined,
         userId,
         organizationId: authUser.organizationId,
         startTime: new Date(deviceTime || Date.now()),
-        startLatitude: outsidePrivacy ? 0 : latitude,
-        startLongitude: outsidePrivacy ? 0 : longitude,
-        startAccuracy: outsidePrivacy ? null : accuracy || null,
+        startLatitude: hideStart ? 0 : latitude,
+        startLongitude: hideStart ? 0 : longitude,
+        startAccuracy: hideStart ? null : accuracy || null,
         status: 'ACTIVE',
       },
       include: {
         user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } },
         breaks: true,
       }
+      });
     });
 
     socketService.emitToAuthorizedScope(
@@ -210,7 +214,7 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const endAt = new Date(deviceTime || Date.now());
-    const captureEndLocation = canTrackShiftAt(openAttendance, endAt);
+    const captureEndLocation = canTrackShiftAt(openAttendance, endAt) && !await rejectGpsPoint(authUser.organizationId, userId, endAt.getTime());
 
     // Đóng ca và toàn bộ các break còn mở qua transaction thống nhất
     await closeShiftInTransaction({

@@ -16,6 +16,7 @@ import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
 import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
+import { privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
 import { privateLiveDashboard } from '../../utils/liveTrackingPrivacy';
 
 const dashboardCache = new LRUCache<string, any>({
@@ -28,7 +29,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const cacheKey = `dashboard_${authUser.id}_${authUser.organizationId}`;
     if (dashboardCache.has(cacheKey)) {
-      return res.json(privateLiveDashboard(dashboardCache.get(cacheKey)));
+      return res.json(await privateDeveloperDashboard(privateLiveDashboard(dashboardCache.get(cacheKey)), authUser.organizationId));
     }
 
     const reqStart = Date.now();
@@ -295,7 +296,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     }
 
     dashboardCache.set(cacheKey, responseData);
-    res.json(privateLiveDashboard(responseData));
+    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

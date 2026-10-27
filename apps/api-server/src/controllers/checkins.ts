@@ -7,6 +7,7 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { uploadCheckinPhotoBuffer, getSignedUrl, deleteStorageObject, describeError } from '../utils/storage';
+import { rejectGpsPoint, readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 import crypto from 'crypto';
 import path from 'path';
 
@@ -18,7 +19,6 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  console.log(`[CHECKIN API] userId=${authUser.id}, received lat=${req.body.latitude}, lng=${req.body.longitude}`);
 
   const validationResult = checkinSingleSchema.safeParse(req.body);
   if (!validationResult.success) {
@@ -47,6 +47,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     return res.status(500).json({ error: 'Internal server error during authorization' });
   }
 
+  try {
+    if (await rejectGpsPoint(authUser.organizationId, userId, new Date(deviceTime).getTime())) return res.status(403).json({ error: 'GPS_PRIVACY_PAUSED' });
+  } catch { return res.status(503).json({ error: 'GPS privacy state unavailable' }); }
   let imageUrl = null;
   let objectKey = null;
 
@@ -126,7 +129,9 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
     let faceMatchScore: number | null = null;
     let faceMatchStatus: string | null = null;
 
-    const checkin = await prisma.checkin.create({
+    const checkin = await withGpsWrite(authUser.organizationId, [userId], async (tx, blocked) => {
+      if (blocked(userId, new Date(deviceTime))) throw new Error('GPS_PRIVACY_PAUSED');
+      return tx.checkin.create({
       data: {
         eventId: eventId || null,
         userId,
@@ -141,6 +146,7 @@ export const processCheckin = async (req: AuthorizedRequest, res: Response) => {
         faceMatchStatus
       },
       include: { user: { select: { fullName: true, username: true, departmentId: true, teamId: true } } }
+      });
     });
 
     console.log(`[CHECKIN SUCCESS] recordId=${checkin.id}`);
@@ -245,9 +251,10 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
     });
     const userMap = new Map<string, any>(users.map(u => [u.id, u]));
 
+    const privacy = new Map(await Promise.all(userIds.map(async id => [id, await readGpsPrivacyEvents(authUser.organizationId, id)] as const)));
     const intentionallySkippedEventIds: string[] = [];
     const timeFilteredCheckins = checkins.filter(chk => {
-      if (getTrackingPolicy(chk.deviceTime) !== 'ALLOWED') {
+      if (getTrackingPolicy(chk.deviceTime) !== 'ALLOWED' || privacy.get(chk.userId)?.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(privacy.get(chk.userId) || [], new Date(chk.deviceTime).getTime())) {
         if (chk.eventId) intentionallySkippedEventIds.push(chk.eventId);
         return false;
       }
@@ -287,9 +294,9 @@ export const processCheckinBatch = async (req: AuthorizedRequest, res: Response)
       deviceTime: new Date(chk.deviceTime),
     }));
 
-    await prisma.checkin.createMany({
-      data,
-      skipDuplicates: true
+    await withGpsWrite(authUser.organizationId, userIds, async (tx, blocked) => {
+      const kept = data.filter(point => !blocked(point.userId, point.deviceTime));
+      await tx.checkin.createMany({ data: kept, skipDuplicates: true });
     });
 
     data.forEach(chk => {
