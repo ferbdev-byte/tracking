@@ -1,0 +1,259 @@
+[
+  {
+    "id": "month",
+    "title": "Công & Lương · Bảng công tháng",
+    "steps": [
+      {
+        "title": "Chọn kỳ và hiểu nguồn dữ liệu",
+        "image": "/payroll-guide/v2/timesheets-month.png",
+        "alt": "Ảnh minh họa: Chọn kỳ và hiểu nguồn dữ liệu",
+        "actions": [
+          "Chọn tháng tại Kỳ làm việc ở góc trên. Kỳ này được giữ khi chuyển giữa ba tab.",
+          "Đọc nhãn Công hệ thống: số liệu có thể gồm ca làm, nghỉ phép và chính sách công từ server.",
+          "Tìm theo tên, mã nhân viên hoặc phòng ban. Kéo ngang để xem các ngày còn lại."
+        ],
+        "check": "Công hệ thống chưa phải bảng Excel đã duyệt và chưa phải tiền lương.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Bấm một ô để xem ngày công",
+        "image": "/payroll-guide/v2/timesheets-day.png",
+        "alt": "Ảnh minh họa: Bấm một ô để xem ngày công",
+        "actions": [
+          "Số trong ô là giờ làm hệ thống tổng hợp. Dấu • chỉ ngày cần kiểm tra; dấu — là chưa có ghi nhận trong dữ liệu trả về.",
+          "Bấm ô để xem giờ vào/kết thúc, tăng ca ghi nhận, nghỉ phép và ghi chú.",
+          "Từ chi tiết ngày, mở Lộ trình & check-in để đối chiếu bằng chứng nếu cần."
+        ],
+        "check": "Không có GPS không đồng nghĩa nghỉ làm; hướng dẫn này không tự sửa hoặc duyệt công.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Xuất dữ liệu và chuyển bước",
+        "image": "/payroll-guide/v2/timesheets-month.png",
+        "alt": "Ảnh minh họa: Xuất dữ liệu và chuyển bước",
+        "actions": [
+          "Dùng Tải lại nếu cần lấy dữ liệu mới từ hệ thống.",
+          "Xuất công hệ thống toàn kỳ tải dữ liệu của tháng đang chọn, không chỉ các dòng bạn vừa tìm.",
+          "Chuyển sang Cần kiểm tra để rà cảnh báo, hoặc Lương & Phát hành để làm với file Excel/phiếu lương."
+        ],
+        "check": "Không lấy file xuất của app ghi đè Excel đã duyệt khi chưa đối chiếu.",
+        "width": 1280,
+        "height": 900
+      }
+    ]
+  },
+  {
+    "id": "review",
+    "title": "Công & Lương · Cần kiểm tra",
+    "steps": [
+      {
+        "title": "Rà từng ngày có cảnh báo",
+        "image": "/payroll-guide/v2/timesheets-review.png",
+        "alt": "Ảnh minh họa: Rà từng ngày có cảnh báo",
+        "actions": [
+          "Chọn kỳ tháng ở trên rồi mở Cần kiểm tra.",
+          "Đọc tên, ngày và lý do: có ghi nhận đi trễ hoặc cần xác nhận kết thúc ca.",
+          "Bấm một dòng để mở chi tiết ngày, rồi đối chiếu lộ trình/check-in khi cần."
+        ],
+        "check": "Danh sách này đang rà cờ đi trễ/quên kết thúc ca; không thay cho toàn bộ quy trình duyệt công.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Tra cứu ca và check-in theo ngày",
+        "image": "/payroll-guide/v2/timesheets-daily.png",
+        "alt": "Ảnh minh họa: Tra cứu ca và check-in theo ngày",
+        "actions": [
+          "Mở Tra cứu ca / số lần check-in từng ngày để xem bảng chi tiết cũ trong cùng khu vực.",
+          "Chọn ngày cần kiểm tra, tìm nhân viên hoặc lọc trạng thái ca.",
+          "Mở lộ trình của đúng người và ngày để xác nhận bằng chứng."
+        ],
+        "check": "Trạng thái ca và số lần check-in khác với số công được kế toán duyệt.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Chuyển thông tin cho kế toán",
+        "image": "/payroll-guide/v2/timesheets-review.png",
+        "alt": "Ảnh minh họa: Chuyển thông tin cho kế toán",
+        "actions": [
+          "Ghi lại người, ngày và điểm cần xác nhận sau khi xem bằng chứng.",
+          "Nếu cần thay đổi công để tính lương, người có quyền kiểm tra và sửa file Excel rồi nhập lại đúng kỳ nháp.",
+          "Mở Lương & Phát hành để tiếp tục; không có nút tự chốt công từ danh sách cảnh báo này."
+        ],
+        "check": "Kỳ đã phát hành không được tự ghi đè; luôn kiểm tra kỳ và người trước khi chỉnh.",
+        "width": 1280,
+        "height": 900
+      }
+    ]
+  },
+  {
+    "id": "payroll",
+    "title": "Công & Lương · Lương & Phát hành",
+    "steps": [
+      {
+        "title": "Chọn đúng kỳ làm lương",
+        "image": "/payroll-guide/v2/payroll.png",
+        "alt": "Ảnh minh họa: Chọn đúng kỳ làm lương",
+        "actions": [
+          "Chọn tháng ở Kỳ làm việc rồi mở Lương & Phát hành. Danh sách chỉ hiển thị các kỳ của tháng này.",
+          "Đọc trạng thái nháp/đã phát hành/đã thu hồi trước khi mở một kỳ.",
+          "Tìm tên kỳ hoặc lọc trạng thái khi có nhiều lần lập bảng trong tháng."
+        ],
+        "check": "Xem công, phát hành bảng công và phát hành phiếu lương là các bước riêng.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Tạo kỳ công nếu cần",
+        "image": "/payroll-guide/v2/payroll-create.png",
+        "alt": "Ảnh minh họa: Tạo kỳ công nếu cần",
+        "actions": [
+          "Bấm Tạo kỳ công mới nếu chưa có kỳ phù hợp và bạn được cấp quyền.",
+          "Kiểm tra tháng, năm, tên kỳ và ghi chú. Tháng mặc định theo kỳ đang chọn ở trên.",
+          "Chỉ bấm Tạo kỳ công sau khi chắc chắn không trùng kỳ dự định sử dụng."
+        ],
+        "check": "Không cần tạo một kỳ cho mỗi nhân viên; một kỳ có thể chứa nhiều người.",
+        "roles": [
+          "SUPER_ADMIN",
+          "IT"
+        ],
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Nhập Excel chấm công",
+        "image": "/payroll-guide/v2/payroll-import.png",
+        "alt": "Ảnh minh họa: Nhập Excel chấm công",
+        "actions": [
+          "Bấm Nhập bảng chấm công hoặc Nhập Excel chấm công. Chọn file .xlsx đúng mẫu.",
+          "Kiểm tra tháng/năm đọc từ tiêu đề, các nhóm Khớp/Không khớp/Cảnh báo và mã NV.",
+          "Xem trước toàn bộ số công và giờ tăng ca rồi xác nhận áp dụng vào kỳ nháp."
+        ],
+        "check": "8 giờ = 1 công; công chuẩn 28. Dòng không khớp tài khoản chưa được coi là đã nhập.",
+        "roles": [
+          "SUPER_ADMIN",
+          "IT"
+        ],
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Đối soát Excel trước khi lưu",
+        "image": "/payroll-guide/v2/payroll-match.png",
+        "alt": "Bản xem trước đối chiếu Excel với mã nhân viên minh họa",
+        "actions": [
+          "Sau khi chọn file, kiểm tra tháng/năm và từng nhóm Khớp, Không khớp, Cảnh báo.",
+          "Đối chiếu mã NV, tên, công chuẩn, công thực tế và giờ tăng ca với file gốc. Dòng không tìm thấy tài khoản chưa được nhập.",
+          "Chỉ xác nhận áp dụng sau khi đúng người và đúng kỳ; kiểm tra thông báo thành công và số dòng thực sự được lưu."
+        ],
+        "check": "Nhập lại kỳ nháp có thể cập nhật dữ liệu: đọc cảnh báo trước khi xác nhận.",
+        "roles": [
+          "SUPER_ADMIN",
+          "IT"
+        ],
+        "width": 1024,
+        "height": 620
+      },
+      {
+        "title": "Thiết lập hồ sơ lương",
+        "image": "/payroll-guide/v2/salary-profile.png",
+        "alt": "Ảnh minh họa: Thiết lập hồ sơ lương",
+        "actions": [
+          "Mở Hồ sơ lương / Thiết lập mức lương. Tìm đúng nhân viên theo tên hoặc mã NV.",
+          "Nhập lương cơ bản, thưởng công việc và trách nhiệm; có thể dùng bảng trực tiếp hoặc mẫu Excel được hỗ trợ.",
+          "Kiểm tra tổng danh nghĩa rồi Lưu thay đổi. Mức này được dùng cho các kỳ sau."
+        ],
+        "check": "Không có nhân viên trong danh sách: kiểm tra tài khoản và phạm vi quyền; không điền tiền cho người chưa xác định.",
+        "width": 1152,
+        "height": 414
+      }
+    ],
+    "roles": [
+      "SUPER_ADMIN",
+      "ACCOUNTANT",
+      "IT"
+    ]
+  },
+  {
+    "id": "payroll-detail",
+    "title": "Chi tiết kỳ công và phiếu lương",
+    "steps": [
+      {
+        "title": "Kiểm tra công trong một kỳ",
+        "image": "/payroll-guide/v2/payroll-detail.png",
+        "alt": "Ảnh minh họa: Kiểm tra công trong một kỳ",
+        "actions": [
+          "Mở một kỳ từ Lương & Phát hành, đọc tên kỳ, tháng và trạng thái.",
+          "Kiểm tra từng nhân viên, công thực tế, công chuẩn và giờ tăng ca đã nhập.",
+          "Nếu sai dữ liệu Excel, quay lại chỉnh file rồi nhập lại đúng kỳ nháp theo quyền được cấp."
+        ],
+        "check": "Giữ riêng dữ liệu công hệ thống và công đã được kế toán xác nhận.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Kiểm tra và sửa khoản trên từng phiếu",
+        "image": "/payroll-guide/v2/salary-prepare.png",
+        "alt": "Ảnh minh họa: Lập phiếu lương hàng loạt",
+        "actions": [
+          "Trong danh sách nhân viên của kỳ, bấm Xem & Sửa khoản ở đúng người để mở các khoản trên phiếu.",
+          "Đối chiếu các nhóm thu nhập, khoản khác, giảm trừ và ghi chú; chỉ sửa khoản khi đã được kế toán xác nhận.",
+          "Kiểm tra tổng thực lãnh và trạng thái khóa trước khi lưu. Nếu dùng một quy trình lập phiếu hàng loạt khác, chỉ làm khi nút đó thực sự có trên bản đang dùng."
+        ],
+        "check": "Tăng ca và thưởng do kế toán nhập/duyệt; phần vượt 28 công không tự biến thành tiền thưởng.",
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Đính kèm phiếu đã lập sẵn",
+        "image": "/payroll-guide/v2/salary-attachment.png",
+        "alt": "Cửa sổ đính kèm file phiếu lương",
+        "actions": [
+          "Nếu đã có phiếu dạng file, người có quyền bấm Đính kèm phiếu lương.",
+          "Chọn các file theo định dạng mà form hỗ trợ; kiểm tra việc ghép từng file với đúng nhân viên/mã NV.",
+          "Xử lý các file chưa khớp bằng lựa chọn người nhận, kiểm tra kết quả tải lên và xem trước đúng phiếu."
+        ],
+        "check": "Không phát hành khi file bị ghép sai người. Việc tải file lên chưa đồng nghĩa phát hành.",
+        "roles": [
+          "SUPER_ADMIN"
+        ],
+        "width": 1280,
+        "height": 900
+      },
+      {
+        "title": "Phát hành và kiểm tra trên mobile",
+        "image": "/payroll-guide/v2/salary-publish.png",
+        "alt": "Ảnh minh họa: Phát hành và kiểm tra trên mobile",
+        "actions": [
+          "Kiểm tra lại người nhận và số liệu trước khi dùng nút phát hành. Đọc thông báo xác nhận của hệ thống.",
+          "Phát hành bảng công và phiếu lương bằng các thao tác tương ứng; một loại đã phát hành không có nghĩa loại kia đã phát hành.",
+          "Nhân viên mở app, kiểm tra kỳ trong Bảng công/Phiếu lương và thông báo. Nếu chưa thấy, kiểm tra tài khoản, kỳ và trạng thái phát hành."
+        ],
+        "check": "Phát hành phiếu không chuyển tiền ngân hàng. Thông báo đẩy còn phụ thuộc quyền thông báo và cấu hình thiết bị.",
+        "width": 448,
+        "height": 329
+      },
+      {
+        "title": "Khi cần sửa sau phát hành",
+        "image": "/payroll-guide/v2/salary-publish.png",
+        "alt": "Ảnh minh họa: Khi cần sửa sau phát hành",
+        "actions": [
+          "Đọc trạng thái và quyền được cấp trước khi sửa. Không nhập đè vào kỳ đang phát hành.",
+          "Nếu quy trình cho phép thu hồi, đọc kỹ tác động và xác nhận đúng kỳ; sau đó kiểm tra lại trước khi phát hành lại.",
+          "Chỉ xóa dữ liệu thử đã xác định rõ. Không dùng xóa kỳ để xử lý sai lệch chưa được đối chiếu."
+        ],
+        "check": "Nhật ký thao tác có thể vẫn được giữ. Không dùng số tiền minh họa trong ảnh để tính lương thật.",
+        "width": 448,
+        "height": 329
+      }
+    ],
+    "roles": [
+      "SUPER_ADMIN",
+      "ACCOUNTANT",
+      "IT"
+    ]
+  }
+]

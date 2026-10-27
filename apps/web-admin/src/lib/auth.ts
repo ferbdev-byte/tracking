@@ -33,10 +33,10 @@ export function isAuthenticated(): boolean {
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
     if (!['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(decoded.role)) return false;
-    
+
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;
-    
+
     return true;
   } catch (e) {
     return false;
@@ -45,11 +45,15 @@ export function isAuthenticated(): boolean {
 
 /**
  * Kiểm tra quyền xem / sửa hồ sơ lương và phiếu lương.
- * Chỉ ACCOUNTANT và SUPER_ADMIN được truy cập.
+ * ACCOUNTANT, SUPER_ADMIN và IT được truy cập.
  */
 export function canViewPayroll(role?: string | null): boolean {
   if (!role) return false;
-  return role === 'SUPER_ADMIN' || role === 'ACCOUNTANT';
+  return canManagePayroll(role) || role === 'ACCOUNTANT';
+}
+
+export function canManagePayroll(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN' || role === 'IT';
 }
 
 export function getUserInfo(): { username: string; role: string; } | null {

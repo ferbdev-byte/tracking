@@ -13,7 +13,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
-  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
+  { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
   { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
@@ -97,7 +97,7 @@ export default function Sidebar() {
         role="navigation"
       >
         {visibleNavItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
           const badgeCount = item.badgeKey === 'leaves' ? pendingLeaveCount : 0;
 
           return (
@@ -107,8 +107,8 @@ export default function Sidebar() {
               aria-label={item.name}
               aria-current={isActive ? 'page' : undefined}
               className={`flex items-center justify-between p-3 md:px-3.5 md:py-3 rounded-xl transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-[var(--fp-accent)] ${
-                isActive 
-                  ? 'bg-[var(--fp-accent)] text-white shadow-md' 
+                isActive
+                  ? 'bg-[var(--fp-accent)] text-white shadow-md'
                   : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-white'
               }`}
               style={{

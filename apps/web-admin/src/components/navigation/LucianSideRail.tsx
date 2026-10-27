@@ -42,10 +42,9 @@ export interface NavItemConfig {
 
 export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
-  { name: 'Đối soát', href: '/reconciliation', icon: ClipboardList },
+  { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
   { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
-  { name: 'Bảng công', href: '/payroll', icon: FileSpreadsheet, roles: ['SUPER_ADMIN', 'ACCOUNTANT'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
@@ -200,7 +199,7 @@ export function LucianSideRail() {
         <span className="fp-nav-caption" aria-hidden="true">KHÔNG GIAN LÀM VIỆC</span>
         {visibleNavItems.map((item) => {
           const IconComponent = item.icon;
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
           const showBadge = item.badgeKey === 'leaves' && pendingLeaveCount > 0;
 
           return (

@@ -106,7 +106,7 @@ export function LucianBottomTabBar() {
         <div className="u041-tabbar" role="tablist">
           {primaryTabs.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive = pathname === item.href || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
             const showBadge = item.badgeKey === 'leaves' && pendingLeaveCount > 0;
 
             return (
@@ -186,7 +186,7 @@ export function LucianBottomTabBar() {
             <div className="u041-sheet-grid">
               {secondaryTabs.map((item) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href;
+                const isActive = pathname === item.href || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
 
                 return (
                   <Link

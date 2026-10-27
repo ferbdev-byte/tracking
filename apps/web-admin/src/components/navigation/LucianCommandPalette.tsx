@@ -177,7 +177,7 @@ export function LucianCommandPalette() {
     // 1. Nhóm Điều hướng (Lọc theo vai trò)
     const navConfigs = [
       { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', href: '/', icon: LayoutDashboard },
-      { id: 'nav-reconciliation', title: 'Đối soát', subtitle: 'Chi tiết lịch sử chấm công & lộ trình di chuyển', href: '/reconciliation', icon: ClipboardList },
+      { id: 'nav-reconciliation', title: 'Công & Lương', subtitle: 'Bảng công tháng, cần kiểm tra và phát hành lương', href: '/timesheets', icon: ClipboardList },
       { id: 'nav-leaves', title: 'Xin phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { id: 'nav-reports', title: 'Báo cáo', subtitle: 'Thống kê tổng hợp chấm công và chuyên cần', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { id: 'nav-org', title: 'Tổ chức', subtitle: 'Cơ cấu phòng ban và đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
