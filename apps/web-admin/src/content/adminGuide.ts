@@ -1,6 +1,6 @@
 /**
  * Tài liệu Hướng dẫn Quản trị Hệ thống FieldPulse
- * Nội dung phản ánh chính xác 100% logic nghiệp vụ thực tế của hệ thống.
+ * Hướng dẫn thao tác; quyền và kết quả thực tế do server quyết định.
  * Không chứa thông tin kỹ thuật nhạy cảm (không URL server, không token, không endpoint, không DB credentials).
  */
 
@@ -232,25 +232,25 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'doi-soat-cham-cong',
-    title: '5. Đối soát & Chấm công',
+    title: '5. Công & Lương · Kiểm tra công',
     iconName: 'Clock',
     sections: [
       {
         id: 'cach-doc-bang-doi-soat',
-        title: '5.1. Cách đọc bảng đối soát hàng ngày',
-        summary: 'Trang Đối soát cung cấp dữ liệu chấm công chi tiết theo từng ngày cụ thể:',
+        title: '5.1. Chọn kỳ và kiểm tra công tháng',
+        summary: 'Mở Công & Lương. Ba tab dùng chung kỳ tháng: Bảng công tháng, Cần kiểm tra, Lương & Phát hành.',
         steps: [
           {
-            title: 'Bước 1: Chọn ngày cần kiểm tra',
-            desc: 'Dùng bộ chọn lịch hoặc các nút tiến/lùi ngày để chọn ngày cần kiểm tra dữ liệu.'
+            title: 'Bước 1: Chọn tháng',
+            desc: 'Chọn Kỳ làm việc. Kỳ được giữ khi chuyển giữa ba tab. Tìm nhân viên theo tên, mã NV hoặc phòng ban.'
           },
           {
-            title: 'Bước 2: Quan sát 4 chỉ số tổng quan',
-            desc: 'Tổng số nhân viên, Số người đã hoạt động trong ngày, Số người chưa hoạt động, và Tổng số lượt ảnh check-in đã gửi.'
+            title: 'Bước 2: Xem chi tiết ngày',
+            desc: 'Trong Bảng công tháng, bấm một ô để xem ca, giờ làm, nghỉ phép và ghi chú. Mở Lộ trình & check-in để đối chiếu khi cần. Công hệ thống chưa phải công Excel đã duyệt.'
           },
           {
-            title: 'Bước 3: Tra cứu bảng chi tiết',
-            desc: 'Bảng hiển thị Giờ bắt đầu ca, Giờ kết thúc ca, Tổng số check-in, Giờ check-in đầu tiên và cuối cùng của từng người.'
+            title: 'Bước 3: Rà mục Cần kiểm tra',
+            desc: 'Xem cờ đi trễ/quên kết thúc ca; mở từng ngày để kiểm tra bằng chứng. Tra cứu ca / số lần check-in từng ngày mở bảng chi tiết theo ngày. Không có GPS không đồng nghĩa nghỉ làm.'
           }
         ]
       },
@@ -272,25 +272,25 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
   },
   {
     id: 'xuat-excel',
-    title: '6. Xuất bảng công Excel',
+    title: '6. Công & Lương · Excel và phát hành',
     iconName: 'FileSpreadsheet',
     sections: [
       {
         id: 'quy-trinh-xuat-excel',
         title: '6.1. Quy trình xuất bảng công',
-        summary: 'Hệ thống cho phép xuất file Excel định dạng .xlsx hoàn chỉnh phục vụ tính lương:',
+        summary: 'Xuất dữ liệu công hệ thống để đối chiếu; nhập Excel đã kiểm tra và lập phiếu trong Lương & Phát hành. Hai nguồn dữ liệu cần được phân biệt.',
         steps: [
           {
-            title: 'Bước 1: Mở hộp thoại xuất bảng công',
-            desc: 'Tại trang Đối soát, bấm nút "Xuất bảng công Excel" ở góc phải màn hình.'
+            title: 'Bước 1: Xuất công hệ thống',
+            desc: 'Tại Bảng công tháng, chọn đúng tháng rồi bấm Xuất công hệ thống toàn kỳ. File xuất gồm toàn kỳ, không chỉ các dòng đang tìm kiếm.'
           },
           {
-            title: 'Bước 2: Chọn khoảng thời gian & bộ lọc',
-            desc: 'Chọn chế độ theo Tháng hoặc Khoảng ngày tùy chỉnh (tối đa 31 ngày). Có thể lọc theo Phòng ban hoặc Nhân viên cụ thể.'
+            title: 'Bước 2: Nhập Excel đã đối chiếu',
+            desc: 'Mở Lương & Phát hành, chọn hoặc tạo kỳ nháp theo quyền được cấp. Nhập file Excel; kiểm tra tháng/năm, mã NV và các dòng không khớp trước khi áp dụng. Một ngày chuẩn là 8 giờ; công chuẩn tháng là 28.'
           },
           {
-            title: 'Bước 3: Tải file về máy',
-            desc: 'Bấm "Tải file Excel". Hệ thống sẽ tạo và tải tệp Bang_Cham_Cong_...xlsx về máy tính của bạn.'
+            title: 'Bước 3: Kiểm tra và phát hành riêng từng loại',
+            desc: 'Kiểm tra hồ sơ lương, khoản tăng ca/thưởng/khấu trừ do kế toán nhập duyệt và thực lãnh từng người. Phát hành bảng công và phiếu lương là hai thao tác riêng. Phát hành không chuyển tiền ngân hàng. Bấm Hướng dẫn tại từng tab để xem các bước có hình ảnh.'
           }
         ]
       },
@@ -409,7 +409,7 @@ export const ADMIN_GUIDE_DATA: GuideChapter[] = [
           '• Đổi tên công ty/tổ chức hiển thị trên toàn hệ thống.',
           '• Quản lý Phòng ban: Tạo mới phòng ban, đổi tên hoặc xóa phòng ban.',
           '• Quản lý Đội nhóm: Tạo các tổ/đội trực thuộc từng phòng ban cụ thể.',
-          '• Phân quyền Quản lý: Gán tài khoản quản lý phụ trách từng phòng ban hoặc đội nhóm để phân cấp quản lý.'
+          '• Người phụ trách: Gán phạm vi quản lý phòng ban hoặc đội nhóm. Việc gán người phụ trách không tự cấp role hệ thống; chỉ SUPER_ADMIN được cấp role tại mục Tài khoản.'
         ]
       }
     ]
