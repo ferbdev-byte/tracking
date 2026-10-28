@@ -40,7 +40,7 @@ async function exchange() {
   await current.reload();
   if (!current.emailVerified) throw new Error('Vui lòng mở email và xác minh tài khoản trước khi đăng nhập.');
   const idToken = await current.getIdToken(true);
-  const { data } = await axios.post(`${API_URL}/api/v1/auth/mobile-identity`, { idToken }, { timeout: 30000 });
+  const { data } = await axios.post(`${API_URL}/api/v1/auth/mobile-identity`, { idToken }, { timeout: 90000 });
   await signOut(identityAuth());
   return data;
 }
