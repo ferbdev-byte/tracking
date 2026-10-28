@@ -162,13 +162,13 @@
         "image": "/payroll-guide/v2/salary-profile.png",
         "alt": "Ảnh minh họa: Thiết lập hồ sơ lương",
         "actions": [
-          "Mở Thiết lập & thao tác khác → Hồ sơ lương nhân viên. Tìm đúng tên và mã NV.",
-          "Nhập mức lương cơ bản, thưởng công việc và lương trách nhiệm theo hồ sơ công ty; kiểm tra tổng rồi Lưu thay đổi.",
-          "Đây là mức lương nền dùng cho kỳ tính lương. Tiền tăng ca, thưởng đủ ngày, hỗ trợ và giảm trừ của từng kỳ được kiểm tra riêng khi lập phiếu."
+          "Trong bảng của tháng, tìm đúng tên và mã NV. Ở cột Mức lương tháng, bấm Bổ sung mức lương hoặc Sửa mức lương.",
+          "Nhập lương cơ bản, thưởng công việc, lương trách nhiệm ngay tại dòng. Bấm Lưu mức lương; lưu một lần và dùng lại cho những tháng sau.",
+          "Đợi bảng tính lại. Thiếu mức lương sẽ hiện Chưa tính được và không tích gửi được. Nếu chưa muốn lưu, bấm Hủy sửa."
         ],
         "check": "Không có nhân viên trong danh sách: kiểm tra tài khoản và phạm vi quyền; không điền tiền cho người chưa xác định.",
-        "width": 1152,
-        "height": 414
+        "width": 1280,
+        "height": 720
       }
     ],
     "roles": [
@@ -186,9 +186,9 @@
         "image": "/payroll-guide/v2/payroll-detail.png",
         "alt": "Ảnh minh họa: Kiểm tra công trong một kỳ",
         "actions": [
-          "Từ Lập & gửi lương, bấm Tiếp tục lập lương ở đúng kỳ; kiểm tra tên kỳ, tháng và trạng thái.",
-          "Trong Kiểm tra từng nhân viên, đối chiếu mã NV, công chuẩn/thực tế và giờ tăng ca với file Excel đã duyệt.",
-          "Bật Thêm nghỉ phép & file nếu cần xem các cột bổ sung. Các thống kê và thao tác gửi nằm trong mục thu gọn, bấm để mở khi cần."
+          "Mở đúng tháng; toàn bộ công và lương nằm trong một bảng, không mở bảng thứ hai. Nhập / cập nhật Excel nằm ở góc trên.",
+          "Kiểm tra mã NV, ngày công, giờ tăng ca, mức lương tháng và thực lãnh. Công hệ thống ở mục khác không phải file Excel đã được công ty duyệt.",
+          "Chỗ thiếu mức lương báo ngay ở dòng nhân viên. Bổ sung tại dòng rồi lưu; không được gửi phiếu khi còn Chưa tính được."
         ],
         "check": "Giữ riêng dữ liệu công hệ thống và công đã được kế toán xác nhận.",
         "width": 1280,
@@ -199,55 +199,52 @@
         "image": "/payroll-guide/v2/salary-prepare.png",
         "alt": "Bảng danh sách minh họa: chọn một nhân viên, người còn lại không được gửi",
         "actions": [
-          "Trong danh sách, kiểm tra mã nhân viên, ngày công, số giờ tăng ca và thực lãnh. Nếu thiếu mức lương, bấm Bổ sung mức lương ngay tại dòng; mức lương được dùng lại cho các tháng sau.",
-          "Nhập số tiền tăng ca, thưởng đủ ngày và các khoản cần duyệt theo kỳ. Bấm tên nhân viên để xem toàn bộ phiếu; không tự suy tiền thưởng từ số giờ.",
-          "Tích từng nhân viên cần gửi hoặc Chọn tất cả nhân viên đủ dữ liệu. Sửa tiền thì bấm Tính lại số tiền. Bấm Phát phiếu cho N người đã chọn, kiểm tra số người và tổng tiền rồi xác nhận. Người không tích sẽ không nhận phiếu."
+          "Tích từng nhân viên muốn gửi, hoặc Chọn tất cả nhân viên đủ dữ liệu. Phiếu đã gửi và dòng thiếu dữ liệu không được chọn lại.",
+          "Nếu có tăng ca, thưởng, hỗ trợ hoặc khấu trừ: mở Sửa tăng ca / thưởng / khấu trừ. Thay đổi tiền rồi bấm Tính lại số tiền.",
+          "Kiểm tra Đã chọn N người và tổng tiền. Bấm Phát phiếu cho N người đã chọn rồi xác nhận đúng danh sách. Người không tích sẽ không nhận phiếu."
         ],
         "check": "Tăng ca và thưởng do kế toán nhập/duyệt; phần vượt 28 công không tự biến thành tiền thưởng.",
-        "width": 1543,
-        "height": 884
+        "width": 1280,
+        "height": 720
       },
       {
-        "title": "Đính kèm phiếu đã lập sẵn",
-        "image": "/payroll-guide/v2/salary-attachment.png",
-        "alt": "Cửa sổ đính kèm file phiếu lương",
-        "actions": [
-          "Nếu đã có phiếu dạng file, người có quyền bấm Đính kèm phiếu lương.",
-          "Chọn các file theo định dạng mà form hỗ trợ; kiểm tra việc ghép từng file với đúng nhân viên/mã NV.",
-          "Xử lý các file chưa khớp bằng lựa chọn người nhận, kiểm tra kết quả tải lên và xem trước đúng phiếu."
-        ],
-        "check": "Không phát hành khi file bị ghép sai người. Việc tải file lên chưa đồng nghĩa phát hành.",
-        "roles": [
-          "SUPER_ADMIN"
-        ],
+        "title": "Xem nội dung phiếu của từng người",
+        "image": "/payroll-guide/v2/salary-prepare.png",
+        "alt": "Một bảng công và lương, bấm tên nhân viên để xem phiếu",
         "width": 1280,
-        "height": 900
+        "height": 720,
+        "actions": [
+          "Bấm tên nhân viên trong bảng để mở phần xem trước phiếu ở phía dưới.",
+          "Đối chiếu ngày công, các khoản lương, khoản thêm, giảm trừ và thực lãnh với số liệu đã duyệt.",
+          "Bấm lại tên để thu gọn. Xem phiếu không tự gửi thông báo và không chuyển tiền."
+        ],
+        "check": "Phiếu chỉ được phát hành khi bạn tích người nhận và xác nhận gửi."
       },
       {
         "title": "Phát hành và kiểm tra trên mobile",
-        "image": "/payroll-guide/v2/salary-publish.png",
+        "image": "/payroll-guide/v2/salary-prepare.png",
         "alt": "Ảnh minh họa: Phát hành và kiểm tra trên mobile",
         "actions": [
-          "Sau khi đã lưu và kiểm tra phiếu, mở Gửi công/lương & thao tác kỳ ở đầu trang. Kiểm tra đúng kỳ và đúng người nhận.",
-          "Bấm 1. Gửi bảng công cho nhân viên và đọc hộp xác nhận. Sau đó dùng 2. Gửi phiếu lương khi các phiếu đã sẵn sàng; hai thao tác gửi độc lập.",
-          "Kết quả hiện số phiếu đã gửi. Các nhân viên chưa chọn vẫn để lại để gửi lần sau; không cần phát hành cả kỳ. Nhân viên nhận phiếu trên app, kế toán chuyển tiền thủ công sau đó."
+          "Sau khi xác nhận gửi thành công, dòng nhân viên vẫn nằm trong cùng bảng và chuyển thành Đã gửi.",
+          "Nhân viên mở app ở đúng tháng để xem phiếu và thông báo. Những người chưa chọn vẫn để Chưa gửi, có thể chọn gửi sau.",
+          "Kế toán chuyển tiền thủ công sau đó. Trạng thái Đã gửi chỉ nói về phiếu lương, không chứng minh tiền đã chuyển."
         ],
         "check": "Phát hành phiếu không chuyển tiền ngân hàng. Thông báo đẩy còn phụ thuộc quyền thông báo và cấu hình thiết bị.",
-        "width": 448,
-        "height": 329
+        "width": 1280,
+        "height": 720
       },
       {
-        "title": "Khi cần sửa sau phát hành",
-        "image": "/payroll-guide/v2/salary-publish.png",
+        "title": "Giữ nguyên phiếu đã gửi và xử lý dòng còn thiếu",
+        "image": "/payroll-guide/v2/salary-prepare.png",
         "alt": "Ảnh minh họa: Khi cần sửa sau phát hành",
         "actions": [
-          "Nếu nhân viên chưa thấy: kiểm tra đúng tài khoản, tháng và nhãn đã gửi của từng loại tài liệu. Lưu nháp hoặc tải file lên chưa làm nhân viên nhận được phiếu.",
-          "Nếu cần sửa sau khi gửi: kiểm tra quyền và trạng thái khóa; chỉ dùng thu hồi khi đúng quy trình, đọc tác động rồi kiểm tra lại trước khi gửi lại.",
-          "Không xóa kỳ để sửa sai số. Khi thông báo đẩy chưa tới, kiểm tra thông báo trong app và quyền thông báo của điện thoại."
+          "Các phiếu đã gửi được khóa chọn và giữ số tiền đã chốt, kể cả khi mức lương dùng cho các tháng sau thay đổi.",
+          "Bổ sung mức lương và xử lý cảnh báo ở những dòng chưa gửi. Không ghi đè phiếu đã phát hành bằng cách nhập lại Excel.",
+          "Nếu phát hiện sai ở phiếu đã gửi, đối chiếu với người phụ trách trước khi điều chỉnh theo quy trình công ty; không xóa kỳ để che sai lệch."
         ],
         "check": "Nhật ký thao tác có thể vẫn được giữ. Không dùng số tiền minh họa trong ảnh để tính lương thật.",
-        "width": 448,
-        "height": 329
+        "width": 1280,
+        "height": 720
       }
     ],
     "roles": [
