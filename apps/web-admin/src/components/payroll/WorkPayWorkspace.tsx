@@ -17,7 +17,7 @@ const DailyReconciliation = dynamic(() => import('./DailyReconciliation'));
 const emptySubscribe = () => () => {};
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 type Tab = 'month' | 'review' | 'payroll';
-const tabs = [{ id: 'payroll', label: 'Lập & gửi lương', icon: Banknote }, { id: 'month', label: 'Kiểm tra chấm công', icon: CalendarDays }] as const;
+const tabs = [{ id: 'payroll', label: 'Lương từ Excel', icon: Banknote }, { id: 'month', label: 'Chấm công từ app', icon: CalendarDays }] as const;
 
 export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?: Tab }) {
   const params = useSearchParams();
@@ -86,13 +86,14 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
 
   return <main className={styles.workspace}>
     <header className={styles.heading}>
-      <div><span className={styles.eyebrow}>QUẢN LÝ CÔNG VÀ LƯƠNG</span><h1>Công & Lương</h1><p>Chọn tháng trước. Lập lương từ Excel hoặc kiểm tra ghi nhận từ app ở khu riêng.</p></div>
+      <div><span className={styles.eyebrow}>QUẢN LÝ CÔNG VÀ LƯƠNG</span><h1>Công & Lương</h1><p>Lương từ Excel: tính và gửi phiếu. Chấm công từ app: chỉ đối chiếu giờ vào/ra và cảnh báo.</p></div>
       <label className={styles.month}>Kỳ làm việc<input aria-label="Kỳ làm việc" type="month" min="2000-01" max="2100-12" value={month} onInput={event => changeContext(event.currentTarget.value, tab)} /></label>
     </header>
     <nav className={styles.tabs} aria-label="Khu vực Công và Lương">{tabs.map(item => <button key={item.id} type="button" aria-current={(item.id === 'month' ? tab !== 'payroll' : tab === 'payroll') ? 'page' : undefined} onClick={() => changeContext(month, item.id)}><item.icon size={19} />{item.label}</button>)}</nav>
     {hydrated && <PayrollGuide key={tab} section={tab} />}
     {tab === 'payroll' ? <PayrollPeriods key={month} month={month} /> : <>
       <div className={styles.subnav} aria-label="Chế độ kiểm tra chấm công"><button type="button" aria-pressed={tab === 'month' && !dayColumns} onClick={() => { setDayColumns(false); changeContext(month, 'month'); }}>Tổng hợp nhân viên</button><button type="button" aria-pressed={tab === 'month' && dayColumns} onClick={() => { setDayColumns(true); changeContext(month, 'month'); }}>Chi tiết từng ngày</button><button type="button" aria-pressed={tab === 'review'} onClick={() => changeContext(month, 'review')}>Cần xác nhận {data ? `(${data.details.filter(day => reviewReasons(day).length > 0).length})` : ''}</button></div>
+      <p className={styles.source}>Đây là giờ vào/ra và giờ làm do app ghi nhận, dùng để đối chiếu khi cần. Không tự thay thế file Excel đã được công ty duyệt để tính lương.</p>
       <details className={styles.source}><summary>Công hệ thống · chưa phải bảng Excel / lương đã duyệt</summary><p>Gồm ca làm, nghỉ phép và chính sách công do server tổng hợp; chưa phải bảng công Excel đã duyệt hay số tiền lương. Không có GPS không đồng nghĩa với nghỉ làm; thời gian riêng tư không dùng để trừ công.</p><Link href={`/timesheets?month=${month}&tab=payroll`}>Mở kỳ Excel / phiếu lương <ArrowRight size={16} /></Link></details>
       <div className={styles.toolbar}><label>Tìm nhân viên<input type="search" placeholder="Tên, mã NV, phòng ban…" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label><button type="button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Tải lại</button><button type="button" disabled={!data || exporting} onClick={exportData}><Download size={16} />{exporting ? 'Đang xuất…' : 'Xuất công hệ thống toàn kỳ'}</button></div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
