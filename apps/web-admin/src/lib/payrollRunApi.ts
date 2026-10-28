@@ -15,6 +15,7 @@ export interface SalaryRunItem {
 }
 export interface SalaryRunRow {
     slipId: string;
+    salaryStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
     employeeCode: string | null;
     name: string;
     position: string | null;
@@ -35,6 +36,8 @@ export interface SalaryRunRow {
 }
 export interface SalaryRunPreview {
     supportsSelection?: boolean;
+    canPrepare?: boolean;
+    publishedRows?: SalaryRunRow[];
     revision: string;
     standardWorkDays: number;
     periodName: string;
