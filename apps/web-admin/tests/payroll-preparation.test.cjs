@@ -6,7 +6,8 @@ const react={useState(initial){const i=si++;if(!(i in states))states[i]=initial;
 const api=async(id,body)=>{requests.push(body);if(body.mode==='save')return {savedCount:1};return structuredClone({...data,revision:body.adjustments.length?'b'.repeat(64):data.revision,rows:[{...row,adjustments:body.adjustments[0]||row.adjustments}]});};
 const moduleValue={exports:{}};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(__dirname,'../src/components/payroll/PayrollPreparation.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module:moduleValue,exports:moduleValue.exports,AbortController,console,require(id){if(id==='react')return react;if(id==='react/jsx-runtime')return require(id);if(id==='@/lib/payrollRunApi')return {requestSalaryRun:api};if(id==='@/lib/payrollApi')return {formatVND:String};if(id==='./PayrollReceipt')return {default:()=>null};throw Error(id);}});
-const render=()=>{si=ri=ei=0;effects=[];const tree=moduleValue.exports.default({periodId:'period',onClose:()=>closed++,onSaved:()=>saved++});for(const fn of effects)fn();return tree;};
+let published=0,sent=0,failPublish=false;
+const render=()=>{si=ri=ei=0;effects=[];const tree=moduleValue.exports.default({periodId:'period',onClose:()=>closed++,onSaved:()=>saved++,onPublish:async()=>{published++;if(failPublish)throw Error("publish failed");},onSent:()=>sent++});for(const fn of effects)fn();return tree;};
 const nodes=t=>!t?[]:Array.isArray(t)?t.flatMap(nodes):typeof t!=='object'?[]:[t,...nodes(t.props?.children)];const text=t=>t==null?'':Array.isArray(t)?t.map(text).join(''):typeof t==='object'?text(t.props.children):String(t);
 const button=(tree,label)=>nodes(tree).find(n=>n.type==='button'&&text(n).includes(label));const flush=()=>new Promise(r=>setImmediate(r));
 (async()=>{
@@ -15,5 +16,7 @@ const button=(tree,label)=>nodes(tree).find(n=>n.type==='button'&&text(n).includ
  const refresh=button(tree,'Cập nhật xem trước');await refresh.props.onClick();await flush();tree=render();assert.equal(requests.at(-1).adjustments[0].overtime,150000);assert.equal(button(tree,'Lưu 1').props.disabled,true);
  const confirm=nodes(tree).find(n=>n.type==='input'&&n.props.type==='checkbox');confirm.props.onChange({target:{checked:true}});tree=render();assert.equal(button(tree,'Lưu 1').props.disabled,false);
  button(tree,'Lưu 1').props.onClick();await flush();assert.equal(requests.at(-1).mode,'save');assert.equal(requests.at(-1).confirm,true);assert.equal(requests.at(-1).revision,'b'.repeat(64));assert.equal(saved,1);assert.equal(closed,1);
+ tree=render(); button(tree,'Tạo & gửi').props.onClick(); await flush(); assert.equal(published,1); assert.equal(sent,1); assert.equal(saved,1,'send path must not report draft-only success');
+ failPublish=true; tree=render(); button(tree,'Tạo & gửi').props.onClick(); await flush(); tree=render(); assert.equal(sent,1); assert.equal(closed,2,'failed send stays open'); assert.ok(text(tree).includes('Đã lưu phiếu nháp nhưng chưa xác nhận gửi thành công'));
  console.log('PASS: preview-only on open, dirty amounts require server recalculation, unchecked approval blocks save, exact reviewed revision sent on explicit save');
 })().catch(e=>{console.error(e);process.exitCode=1;});
