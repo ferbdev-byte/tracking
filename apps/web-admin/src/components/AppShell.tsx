@@ -8,6 +8,7 @@ import { isAuthenticated } from '../lib/auth';
 const PUBLIC_ROUTES = ['/login'];
 
 import Header from './Header';
+import { useControlMotion } from '@/hooks/useControlMotion';
 import { LucianSideRail } from './navigation/LucianSideRail';
 import { LucianBottomTabBar } from './navigation/LucianBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
@@ -31,6 +32,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const isAuthed = isClient ? isAuthenticated() : false;
+  useControlMotion(shellRef, isAuthed && !isPublic, pathname);
 
   // Cursor tracking for ambient light
   const handleMouseMove = useCallback(
@@ -101,7 +103,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {/* Page Warp Transition Container */}
         <div
           key={pathname}
-          className="flex-1 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 animate-fp-warp flex flex-col min-h-0"
+          className="flex-1 overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 flex flex-col min-h-0"
         >
           {children}
         </div>
