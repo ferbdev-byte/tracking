@@ -178,9 +178,9 @@ export function LucianCommandPalette() {
     const navConfigs = [
       { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', href: '/', icon: LayoutDashboard },
       { id: 'nav-reconciliation', title: 'Công & Lương', subtitle: 'Bảng công tháng, cần kiểm tra và phát hành lương', href: '/timesheets', icon: ClipboardList },
-      { id: 'nav-leaves', title: 'Xin phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { id: 'nav-leaves', title: 'Đơn nghỉ phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { id: 'nav-reports', title: 'Báo cáo', subtitle: 'Thống kê tổng hợp chấm công và chuyên cần', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
-      { id: 'nav-org', title: 'Tổ chức', subtitle: 'Cơ cấu phòng ban và đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { id: 'nav-org', title: 'Phòng ban & Đội nhóm', subtitle: 'Cơ cấu phòng ban và đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'nav-accounts', title: 'Tài khoản', subtitle: 'Quản trị danh sách tài khoản nhân sự', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
       { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
       { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', href: '/system-health', icon: Activity, roles: ['IT'] },
