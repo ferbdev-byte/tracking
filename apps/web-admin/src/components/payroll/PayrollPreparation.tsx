@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
+import { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { SalaryRunAdjustment, SalaryRunPreview, requestSalaryRun } from '@/lib/payrollRunApi';
 import { formatVND, bulkUpsertSalaryProfilesApi } from '@/lib/payrollApi';
@@ -14,6 +15,8 @@ export default function PayrollPreparation({ periodId, onClose, onPublish, onSen
  const [selected, setSelected] = useState<string[]>([]);
  const [dirty, setDirty] = useState(false);
  const [busy, setBusy] = useState(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !busy, periodId);
  const [error, setError] = useState('');
  const [refresh, setRefresh] = useState(0);
  const [editingRate, setEditingRate] = useState('');
@@ -64,8 +67,8 @@ export default function PayrollPreparation({ periodId, onClose, onPublish, onSen
   finally { setBusy(false); }
  };
  const row = allRows.find(item => item.slipId === receipt);
- const content = <section role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-labelledby="salary-list-title" className={`w-full ${inline ? '' : 'max-w-[1500px] max-h-[94vh]'} flex flex-col rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden`}>
-  <header className="p-5 border-b border-[var(--fp-border)] flex justify-between gap-4"><div><p className="fp-eyebrow">EXCEL → DANH SÁCH NHÂN VIÊN → CHỌN NGƯỜI → PHÁT PHIẾU</p><h2 id="salary-list-title" className="text-xl font-bold mt-2">Danh sách công & lương</h2><p className="text-sm text-[var(--fp-text-secondary)] mt-2">{preview?.periodName} · Tích đúng người cần gửi. Người không được tích sẽ không nhận phiếu.</p></div>{!inline && <button type="button" disabled={busy} onClick={onClose} className="px-4 py-2 border rounded-xl self-start">Đóng</button>}</header>
+ const content = <section ref={motionScope} data-fp-motion-scope role={inline ? undefined : 'dialog'} aria-modal={inline ? undefined : true} aria-labelledby="salary-list-title" className={`w-full ${inline ? '' : 'max-w-[1500px] max-h-[94vh]'} flex flex-col rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] overflow-hidden`}>
+  <header className="p-5 border-b border-[var(--fp-border)] flex justify-between gap-4"><div><p className="fp-eyebrow">EXCEL → DANH SÁCH NHÂN VIÊN → CHỌN NGƯỜI → PHÁT PHIẾU</p><h2 data-fp-motion="heading" id="salary-list-title" className="text-xl font-bold mt-2">Danh sách công & lương</h2><p className="text-sm text-[var(--fp-text-secondary)] mt-2">{preview?.periodName} · Tích đúng người cần gửi. Người không được tích sẽ không nhận phiếu.</p></div>{!inline && <button type="button" disabled={busy} onClick={onClose} className="px-4 py-2 border rounded-xl self-start">Đóng</button>}</header>
   <div className="overflow-auto p-4 flex-1 min-h-0">
    {error && <p role="alert" className="p-3 mb-4 rounded-xl bg-red-500/10 text-red-300">{error}</p>}
    {preview && !preview.supportsSelection && <p role="alert" className="p-3 mb-4 text-amber-300">Chức năng phát phiếu theo người đang được cập nhật. Vui lòng thử lại sau; chưa có phiếu nào được gửi.</p>}
