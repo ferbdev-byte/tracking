@@ -34,6 +34,7 @@ export interface SalaryRunRow {
     netSalary?: number;
 }
 export interface SalaryRunPreview {
+    supportsSelection?: boolean;
     revision: string;
     standardWorkDays: number;
     periodName: string;
@@ -45,6 +46,7 @@ export interface SalaryRunPreview {
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export async function requestSalaryRun(periodId: string, body: {
     mode: 'preview' | 'save';
+    selectedSlipIds?: string[];
     adjustments: SalaryRunAdjustment[];
     revision?: string;
     confirm?: true;
