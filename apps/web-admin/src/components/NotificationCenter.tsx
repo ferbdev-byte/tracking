@@ -528,8 +528,8 @@ export default function NotificationCenter() {
       const cloudReady = Array.isArray(readPayload?.readKeys);
       setReadSyncReady(cloudReady);
       if (cloudReady) setReadIds(previous => new Set([...previous, ...readPayload.readKeys]));
-      const sources = [leavesRes, reportsRes, dashboardRes, storedRes, payrollRes].filter(Boolean);
-      const failures = sources.some(response => response && !response.ok && response.status !== 403);
+      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : []), ...(canViewPayroll(curUser?.role) ? [payrollRes] : [])];
+      const failures = sources.some(response => !response || (!response.ok && response.status !== 403));
       setLoadError(!cloudReady ? 'Chưa đồng bộ được trạng thái đã đọc. Bạn vẫn có thể mở công việc.' : failures || sources.every(response => !response?.ok) ? 'Một số nguồn chưa tải được. Danh sách có thể chưa đầy đủ.' : '');
       setFeedToken(requestToken);
       setNotifications(capped);
