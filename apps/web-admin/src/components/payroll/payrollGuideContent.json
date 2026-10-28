@@ -201,7 +201,7 @@
         "actions": [
           "Ở kỳ nháp, bấm nút chuẩn bị phiếu lương để mở bảng Một bảng duyệt. Phiếu cho từng người. Kiểm tra từng nhân viên và số công tính lương trên mẫu số 28.",
           "Nhập số tiền tăng ca, thưởng đủ ngày và các khoản cần duyệt theo kỳ. Bấm tên nhân viên để xem toàn bộ phiếu; không tự suy tiền thưởng từ số giờ.",
-          "Nếu sửa tiền, bấm Cập nhật xem trước. Đối chiếu thực lãnh và xử lý cảnh báo, đánh dấu Tôi đã đối chiếu… rồi bấm Lưu … phiếu nháp. Lưu nháp chưa gửi cho nhân viên."
+          "Nếu sửa tiền, bấm Cập nhật xem trước. Kiểm tra thực lãnh, xử lý cảnh báo rồi đánh dấu đã đối chiếu. Bấm Tạo & gửi … phiếu về app để hệ thống lưu và gửi cho từng người; hoặc Lưu … phiếu nháp nếu chưa muốn gửi. Kế toán chuyển tiền thủ công sau khi gửi phiếu."
         ],
         "check": "Tăng ca và thưởng do kế toán nhập/duyệt; phần vượt 28 công không tự biến thành tiền thưởng.",
         "width": 1280,
