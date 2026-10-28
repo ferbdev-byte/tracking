@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "FieldPulse",
   slug: "mobile",
-  version: "1.0.2",
+  version: "1.0.5",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -18,9 +18,10 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 4,
+    versionCode: 9,
+    googleServicesFile: "./google-services.json",
     adaptiveIcon: {
-      backgroundColor: "#E6F4FE",
+      backgroundColor: "#0E1119",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
@@ -41,6 +42,9 @@ module.exports = ({ config }) => ({
     favicon: "./assets/favicon.png"
   },
   plugins: [
+      '@react-native-google-signin/google-signin',
+    "./plugins/withGpsPrivacyDeadline",
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#FF986A", defaultChannel: "default" }],
     [
       "expo-location",
       {
