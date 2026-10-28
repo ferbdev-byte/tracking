@@ -17,6 +17,7 @@ beforeEach(() => {
   process.env.SELF_REGISTRATION_ENABLED = 'true';
   process.env.SELF_REGISTRATION_ORGANIZATION_ID = 'company';
   process.env.FIREBASE_AUTH_PROJECT_ID = 'firebase';
+  process.env.SELF_REGISTRATION_ROLE_ID = 'employee-role';
   verify.mockResolvedValue({ uid: 'verified-uid', email: 'new@example.com', fullName: 'New User' });
   db.user.findUnique.mockResolvedValue(null); db.user.findFirst.mockResolvedValue(null);
   db.role.findFirst.mockResolvedValue({ id: 'employee-role' });
@@ -69,4 +70,12 @@ test('concurrent first login reuses unique UID account', async () => {
   db.user.create.mockRejectedValue({ code: 'P2002' });
   const r = response(); await exchangeMobileIdentity(request(), r);
   expect(r.json).toHaveBeenCalledWith(expect.objectContaining({ user: expect.objectContaining({ id: 'winner' }) }));
+});
+
+test('only resolves the configured EMPLOYEE role and fails closed without it', async () => {
+  db.role.findFirst.mockResolvedValue(null);
+  const r = response(); await exchangeMobileIdentity(request(), r);
+  expect(r.status).toHaveBeenCalledWith(503);
+  expect(db.role.findFirst).toHaveBeenCalledWith({ where: expect.objectContaining({ id: 'employee-role', name: 'EMPLOYEE', isSystem: true }) });
+  expect(db.user.create).not.toHaveBeenCalled();
 });
