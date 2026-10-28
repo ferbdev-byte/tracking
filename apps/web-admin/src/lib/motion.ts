@@ -10,11 +10,11 @@ if (typeof window !== 'undefined') {
 
 // Cấu hình mặc định theo quy chuẩn GSAP Performance
 export const MOTION_CONFIG = {
-  duration: 0.35,
+  duration: 0.28,
   quickDuration: 0.2,
   ease: 'power2.out',
   easeExit: 'power2.in',
-  stagger: 0.04,
+  stagger: 0.018,
 } as const;
 
 /**
@@ -51,12 +51,12 @@ export function animateFadeUp(
   return gsap.fromTo(
     target,
     {
-      y: 12,
-      autoAlpha: 0,
+      y: 8,
+      opacity: 0.65,
     },
     {
       y: 0,
-      autoAlpha: 1,
+      opacity: 1,
       duration: vars?.duration ?? MOTION_CONFIG.duration,
       ease: vars?.ease ?? MOTION_CONFIG.ease,
       overwrite: 'auto',
@@ -82,15 +82,17 @@ export function animateStagger(
     return null;
   }
 
+  const bounded = gsap.utils.toArray<Element>(targets).slice(0, 12);
+  if (!bounded.length) return null;
   return gsap.fromTo(
-    targets,
+    bounded,
     {
-      y: 10,
-      autoAlpha: 0,
+      y: 6,
+      opacity: 0.65,
     },
     {
       y: 0,
-      autoAlpha: 1,
+      opacity: 1,
       duration: vars?.duration ?? MOTION_CONFIG.duration,
       ease: vars?.ease ?? MOTION_CONFIG.ease,
       stagger: staggerInterval,
@@ -133,7 +135,7 @@ export function animateCountUp(
 }
 
 /**
- * Hiệu ứng mở Modal kiểu "Lật nhẹ 3D" (rotateX 8° -> 0 + scale 0.96 -> 1 + autoAlpha 0 -> 1, <= 280ms)
+ * Hiệu ứng mở modal ngắn bằng scale/translate/opacity; không tạo phối cảnh 3D
  */
 export function animateModalEnter(
   target: gsap.TweenTarget,
@@ -146,22 +148,18 @@ export function animateModalEnter(
     return null;
   }
 
-  gsap.set(target, { transformPerspective: 900, transformOrigin: '50% 20%' });
-
   return gsap.fromTo(
     target,
     {
-      rotateX: 8,
-      scale: 0.96,
-      autoAlpha: 0,
-      y: -8,
+      scale: 0.985,
+      opacity: 0.65,
+      y: 8,
     },
     {
-      rotateX: 0,
       scale: 1,
-      autoAlpha: 1,
+      opacity: 1,
       y: 0,
-      duration: vars?.duration ?? 0.28,
+      duration: vars?.duration ?? 0.24,
       ease: 'power2.out',
       overwrite: 'auto',
       clearProps: 'transform,opacity,visibility',
@@ -184,18 +182,20 @@ export function animateTableRows(
     return null;
   }
 
+  const bounded = gsap.utils.toArray<Element>(targets).slice(0, 12);
+  if (!bounded.length) return null;
   return gsap.fromTo(
-    targets,
+    bounded,
     {
       y: 8,
-      autoAlpha: 0,
+      opacity: 0.65,
     },
     {
       y: 0,
-      autoAlpha: 1,
-      duration: 0.25,
+      opacity: 1,
+      duration: 0.22,
       ease: 'power2.out',
-      stagger: 0.03, // 30ms per row
+      stagger: 0.018, // bounded to the first 12 rows
       overwrite: 'auto',
       clearProps: 'transform,opacity,visibility',
       ...vars,
@@ -221,11 +221,11 @@ export function animateDropdownEnter(
     target,
     {
       y: -6,
-      autoAlpha: 0,
+      opacity: 0.65,
     },
     {
       y: 0,
-      autoAlpha: 1,
+      opacity: 1,
       duration: vars?.duration ?? MOTION_CONFIG.quickDuration,
       ease: MOTION_CONFIG.ease,
       overwrite: 'auto',
