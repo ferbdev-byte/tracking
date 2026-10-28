@@ -1,6 +1,56 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
+import { createHash } from 'crypto';
+
+const WEB_READ_TYPE = 'WEB_READ_RECEIPT';
+function readKeys(body: unknown): string[] | null {
+  const keys = (body as { keys?: unknown } | null)?.keys;
+  if (!Array.isArray(keys) || keys.length > 100 || keys.some(key => typeof key !== 'string' || key.length > 240 || !/^(stored|leave|report|heartbeat|geofence|forgot_end|overtime|payroll)_[A-Za-z0-9_.:@+-]+$/.test(key))) return null;
+  return [...new Set(keys)];
+}
+function receiptId(organizationId: string, userId: string, key: string) {
+  return 'web-read-' + createHash('sha256').update(JSON.stringify([organizationId, userId, key])).digest('hex');
+}
+
+// Read receipts are private preferences, never business notifications or push payloads.
+export const getWebNotificationReadState = async (req: AuthorizedRequest, res: Response) => {
+  const user = req.authUser;
+  if (!user?.id || !user.organizationId) return res.status(401).json({ error: 'Unauthorized' });
+  const keys = readKeys(req.body);
+  if (!keys) return res.status(400).json({ error: 'Invalid notification keys (maximum 100)' });
+  if (!keys.length) return res.json({ readKeys: [] });
+  try {
+    const receipts = new Map(keys.filter(key => !key.startsWith('stored_')).map(key => [receiptId(user.organizationId, user.id, key), key]));
+    const stored = keys.filter(key => key.startsWith('stored_')).map(key => key.slice(7));
+    const rows = await prisma.notification.findMany({ where: {
+      organizationId: user.organizationId, userId: user.id, isRead: true,
+      OR: [{ id: { in: [...receipts.keys()] }, type: WEB_READ_TYPE }, { id: { in: stored }, type: { not: WEB_READ_TYPE } }]
+    }, select: { id: true, type: true } });
+    return res.json({ readKeys: rows.map(row => row.type === WEB_READ_TYPE ? receipts.get(row.id) : `stored_${row.id}`).filter(Boolean) });
+  } catch {
+    return res.status(500).json({ error: 'Could not load read state' });
+  }
+};
+
+export const markWebNotificationsRead = async (req: AuthorizedRequest, res: Response) => {
+  const user = req.authUser;
+  if (!user?.id || !user.organizationId) return res.status(401).json({ error: 'Unauthorized' });
+  const keys = readKeys(req.body);
+  if (!keys) return res.status(400).json({ error: 'Invalid notification keys (maximum 100)' });
+  if (!keys.length) return res.json({ success: true });
+  try {
+    const derived = keys.filter(key => !key.startsWith('stored_'));
+    const stored = keys.filter(key => key.startsWith('stored_')).map(key => key.slice(7));
+    await prisma.$transaction([
+      prisma.notification.updateMany({ where: { organizationId: user.organizationId, userId: user.id, id: { in: stored }, type: { not: WEB_READ_TYPE } }, data: { isRead: true } }),
+      prisma.notification.createMany({ data: derived.map(key => ({ id: receiptId(user.organizationId, user.id, key), organizationId: user.organizationId, userId: user.id, type: WEB_READ_TYPE, title: '', body: key, isRead: true })), skipDuplicates: true })
+    ]);
+    return res.json({ success: true });
+  } catch {
+    return res.status(500).json({ error: 'Could not save read state' });
+  }
+};
 
 export const getMyNotifications = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -10,7 +60,8 @@ export const getMyNotifications = async (req: AuthorizedRequest, res: Response) 
     const notifications = await prisma.notification.findMany({
       where: {
         userId: authUser.id,
-        organizationId: authUser.organizationId
+        organizationId: authUser.organizationId,
+        type: { not: WEB_READ_TYPE }
       },
       orderBy: { timestamp: 'desc' },
       take: 50
