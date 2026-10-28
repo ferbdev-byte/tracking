@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarDays, ClipboardCheck, Banknote, ArrowRight, Download, RefreshCw } from 'lucide-react';
-import { authFetch } from '@/lib/auth';
+import { CalendarDays, Banknote, ArrowRight, Download, RefreshCw } from 'lucide-react';
+import { authFetch, getUserInfo, canViewPayroll } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import type { TimesheetExportData, TimesheetDetailItem } from '@/lib/timesheetExporter';
-import { monthRange, reviewReasons } from '@/lib/workPayReview';
+import { monthRange, reviewReasons, resolveWorkPayTab } from '@/lib/workPayReview';
 import styles from './WorkPayWorkspace.module.css';
 import PayrollGuide from './PayrollGuide';
 
@@ -17,7 +17,7 @@ const DailyReconciliation = dynamic(() => import('./DailyReconciliation'));
 const emptySubscribe = () => () => {};
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 type Tab = 'month' | 'review' | 'payroll';
-const tabs = [{ id: 'month', label: 'Bảng công tháng', icon: CalendarDays }, { id: 'review', label: 'Cần kiểm tra', icon: ClipboardCheck }, { id: 'payroll', label: 'Lương & Phát hành', icon: Banknote }] as const;
+const tabs = [{ id: 'payroll', label: 'Lập & gửi lương', icon: Banknote }, { id: 'month', label: 'Kiểm tra chấm công', icon: CalendarDays }] as const;
 
 export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?: Tab }) {
   const params = useSearchParams();
@@ -26,8 +26,9 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
   const month = monthRange(proposedMonth) ? proposedMonth : getTodayDateStringGMT7().slice(0, 7);
   const range = monthRange(month)!;
   const queryTab = params.get('tab');
-  const tab: Tab = queryTab === 'month' || queryTab === 'review' || queryTab === 'payroll' ? queryTab : initialTab;
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const tab: Tab = resolveWorkPayTab(queryTab, initialTab, hydrated && canViewPayroll(getUserInfo()?.role));
+  const [dayColumns, setDayColumns] = useState(false);
   const [loaded, setLoaded] = useState<{ month: string; data: TimesheetExportData } | null>(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -85,19 +86,20 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
 
   return <main className={styles.workspace}>
     <header className={styles.heading}>
-      <div><span className={styles.eyebrow}>MỘT KỲ · MỘT LUỒNG LÀM VIỆC</span><h1>Công & Lương</h1><p>Xem công → kiểm tra ghi nhận → chuẩn bị và phát hành phiếu.</p></div>
+      <div><span className={styles.eyebrow}>QUẢN LÝ CÔNG VÀ LƯƠNG</span><h1>Công & Lương</h1><p>Chọn tháng trước. Lập lương từ Excel hoặc kiểm tra ghi nhận từ app ở khu riêng.</p></div>
       <label className={styles.month}>Kỳ làm việc<input aria-label="Kỳ làm việc" type="month" min="2000-01" max="2100-12" value={month} onInput={event => changeContext(event.currentTarget.value, tab)} /></label>
     </header>
-    <nav className={styles.tabs} aria-label="Các bước Công và Lương">{tabs.map(item => <button key={item.id} type="button" aria-current={tab === item.id ? 'page' : undefined} onClick={() => changeContext(month, item.id)}><item.icon size={19} />{item.label}{item.id === 'review' && data && <span>{data.details.filter(day => reviewReasons(day).length > 0).length}</span>}</button>)}</nav>
+    <nav className={styles.tabs} aria-label="Khu vực Công và Lương">{tabs.map(item => <button key={item.id} type="button" aria-current={(item.id === 'month' ? tab !== 'payroll' : tab === 'payroll') ? 'page' : undefined} onClick={() => changeContext(month, item.id)}><item.icon size={19} />{item.label}</button>)}</nav>
     {hydrated && <PayrollGuide key={tab} section={tab} />}
     {tab === 'payroll' ? <PayrollPeriods key={month} month={month} /> : <>
+      <div className={styles.subnav} aria-label="Chế độ kiểm tra chấm công"><button type="button" aria-pressed={tab === 'month' && !dayColumns} onClick={() => { setDayColumns(false); changeContext(month, 'month'); }}>Tổng hợp nhân viên</button><button type="button" aria-pressed={tab === 'month' && dayColumns} onClick={() => { setDayColumns(true); changeContext(month, 'month'); }}>Chi tiết từng ngày</button><button type="button" aria-pressed={tab === 'review'} onClick={() => changeContext(month, 'review')}>Cần xác nhận {data ? `(${data.details.filter(day => reviewReasons(day).length > 0).length})` : ''}</button></div>
       <details className={styles.source}><summary>Công hệ thống · chưa phải bảng Excel / lương đã duyệt</summary><p>Gồm ca làm, nghỉ phép và chính sách công do server tổng hợp; chưa phải bảng công Excel đã duyệt hay số tiền lương. Không có GPS không đồng nghĩa với nghỉ làm; thời gian riêng tư không dùng để trừ công.</p><Link href={`/timesheets?month=${month}&tab=payroll`}>Mở kỳ Excel / phiếu lương <ArrowRight size={16} /></Link></details>
       <div className={styles.toolbar}><label>Tìm nhân viên<input type="search" placeholder="Tên, mã NV, phòng ban…" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label><button type="button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} /> Tải lại</button><button type="button" disabled={!data || exporting} onClick={exportData}><Download size={16} />{exporting ? 'Đang xuất…' : 'Xuất công hệ thống toàn kỳ'}</button></div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {!data && !error && <p role="status">Đang tổng hợp công tháng {month}…</p>}
       {data && <>
-        <div className={styles.summary}><span><strong>{data.summary.length}</strong> nhân viên</span><span><strong>{data.details.filter(day => reviewReasons(day).length > 0).length}</strong> ngày cần xác nhận</span><span>Đơn vị trong ô: <strong>giờ làm</strong> · Bấm ô để xem chi tiết</span></div>
-        {tab === 'month' ? <div className={styles.tableWrap}><table><caption>Bảng công hệ thống tháng {month} — kéo ngang để xem các ngày</caption><thead><tr><th scope="col">Nhân viên</th>{Array.from({ length: range.days }, (_, index) => <th scope="col" key={index}>{index + 1}</th>)}<th scope="col">Tổng giờ</th></tr></thead><tbody>{rows.slice(pageStart, pageStart + 30).map(person => <tr key={person.userId}><th scope="row">{person.fullName}<small>{person.employeeCode} · {person.department || 'Chưa có phòng ban'}</small></th>{Array.from({ length: range.days }, (_, index) => {
+        <div className={styles.summary}><span><strong>{data.summary.length}</strong> nhân viên</span><span><strong>{data.details.filter(day => reviewReasons(day).length > 0).length}</strong> ngày cần xác nhận</span><span>{tab === 'month' && dayColumns ? 'Đơn vị trong ô: giờ làm · Bấm ô để xem chi tiết' : 'Chọn nhân viên hoặc mục cần xác nhận để xem bằng chứng.'}</span></div>
+        {tab === 'month' && !dayColumns ? <div className={styles.tableWrap}><table><caption>Tổng hợp ghi nhận từ app tháng {month} · chưa phải công Excel đã duyệt</caption><thead><tr><th>Nhân viên</th><th>Ngày công hệ thống</th><th>Tổng giờ</th><th>Giờ tăng ca</th><th>Cần xác nhận</th><th>Thao tác</th></tr></thead><tbody>{rows.slice(pageStart, pageStart + 30).map(person => <tr key={person.userId}><th scope="row">{person.fullName}<small>{person.employeeCode} · {person.department || 'Chưa có phòng ban'}</small></th><td>{person.totalWorkDays}</td><td>{person.totalWorkHours}</td><td>{person.totalOvertimeHours}</td><td>{person.lateCount + person.forgotEndShiftDays} dấu hiệu</td><td><button type="button" onClick={() => { setSearch(person.employeeCode || person.fullName); setDayColumns(true); setPage(0); }}>Xem từng ngày →</button></td></tr>)}</tbody></table>{rows.length === 0 && <p className={styles.empty}>Không có nhân viên phù hợp với kỳ hoặc tìm kiếm.</p>}</div> : tab === 'month' ? <div className={styles.tableWrap}><table><caption>Bảng công hệ thống tháng {month} — kéo ngang để xem các ngày</caption><thead><tr><th scope="col">Nhân viên</th>{Array.from({ length: range.days }, (_, index) => <th scope="col" key={index}>{index + 1}</th>)}<th scope="col">Tổng giờ</th></tr></thead><tbody>{rows.slice(pageStart, pageStart + 30).map(person => <tr key={person.userId}><th scope="row">{person.fullName}<small>{person.employeeCode} · {person.department || 'Chưa có phòng ban'}</small></th>{Array.from({ length: range.days }, (_, index) => {
           const date = `${month}-${String(index + 1).padStart(2, '0')}`;
           const day = days.get(`${person.userId}:${date}`);
           return <td key={date}>{day ? <button type="button" className={reviewReasons(day).length ? styles.flagged : ''} aria-label={`${person.fullName}, ngày ${index + 1}, ${day.workHours} giờ${reviewReasons(day).length ? ', cần kiểm tra' : ''}`} onClick={() => setSelected(day)}>{day.workHours}{reviewReasons(day).length > 0 && <small>•</small>}</button> : <span title="Chưa có ghi nhận trong dữ liệu trả về">—</span>}</td>;
