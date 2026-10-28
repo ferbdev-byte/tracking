@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
+import { useGSAP, animateModalEnter } from '@/lib/motion';
 import rawGuides from './payrollGuideContent.json';
 import styles from './PayrollGuide.module.css';
 
@@ -33,6 +34,9 @@ export function GuideViewer({ initialGuide, guides, catalogLabel = 'Các phần 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  useGSAP(() => {
+    if (open && dialogRef.current) animateModalEnter(dialogRef.current);
+  }, { scope: dialogRef, dependencies: [open], revertOnUpdate: true });
   const selectStep = (index: number) => {
     setStep(index);
     setZoom(false);
