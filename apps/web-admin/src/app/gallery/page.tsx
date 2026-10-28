@@ -1,6 +1,7 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Camera, Image as ImageIcon, User, Calendar, Clock, ChevronRight, Loader2 } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import Image from 'next/image';
@@ -30,9 +31,11 @@ export default function GalleryPage() {
   const [search, setSearch] = useState('');
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
+  const motionScope = useRef<HTMLDivElement>(null);
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);
   const [userPhotos, setUserPhotos] = useState<Checkin[]>([]);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
+  useSurfaceMotion(motionScope, !loading && !loadingPhotos, selectedUser?.id || 'gallery');
   const [selectedProofData, setSelectedProofData] = useState<FieldProofData | null>(null);
 
   // Load employee list
@@ -117,7 +120,7 @@ export default function GalleryPage() {
   }
 
   return (
-    <div className="fp-gallery flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-[var(--fp-bg-base)]">
+    <div ref={motionScope} data-fp-motion-scope className="fp-gallery flex flex-col flex-1 min-h-0 w-full overflow-hidden bg-[var(--fp-bg-base)]">
       <section className="fp-gallery-heading"><div><span className="fp-eyebrow">FIELD ARCHIVE / 02</span><h1>Khoảnh khắc thực địa<span>.</span></h1><p>Ảnh check-in hôm nay, được sắp xếp theo từng thành viên.</p></div><div className="fp-archive-mark" aria-hidden="true"><Camera size={30} /><span>F / P</span></div></section>
       <div className="fp-gallery-body flex flex-1 flex-col md:flex-row min-h-0 w-full overflow-hidden">
         {/* Sidebar - User List */}
@@ -212,7 +215,7 @@ export default function GalleryPage() {
                     />
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                  <div data-fp-motion="cards" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                     {userPhotos.map((photo) => (
                     <div 
                       key={photo.id}
