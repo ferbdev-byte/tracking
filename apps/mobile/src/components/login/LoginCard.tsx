@@ -1,3 +1,4 @@
+import { useReduceMotion } from '../../theme/motion';
 import React, { useState, forwardRef, useImperativeHandle } from 'react';
 import {
   View,
@@ -17,7 +18,6 @@ import Animated, {
   withRepeat,
   Easing,
 } from 'react-native-reanimated';
-import { BlurView } from 'expo-blur';
 import { User, KeySquare, Eye, EyeOff, Check, ArrowRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { theme } from '../../theme';
@@ -55,6 +55,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
   },
   ref
 ) {
+  const reduceMotion = useReduceMotion();
   const [showPassword, setShowPassword] = useState(false);
   const [userFocused, setUserFocused] = useState(false);
   const [passFocused, setPassFocused] = useState(false);
@@ -66,7 +67,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
   const shimmerPos = useSharedValue(-100);
 
   React.useEffect(() => {
-    if (loading) {
+    if (loading && !reduceMotion) {
       shimmerPos.value = withRepeat(
         withTiming(300, { duration: 1100, easing: Easing.linear }),
         -1,
@@ -75,7 +76,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
     } else {
       shimmerPos.value = -100;
     }
-  }, [loading]);
+  }, [loading, reduceMotion]);
 
   const animatedShimmerStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: shimmerPos.value }],
@@ -93,6 +94,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
       } catch {}
 
       // Shake animation sequence
+      if (reduceMotion) return;
       shakeX.value = withSequence(
         withTiming(-12, { duration: 50 }),
         withTiming(12, { duration: 50 }),
@@ -113,10 +115,11 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
 
   return (
     <Animated.View style={[styles.cardOuter, animatedShakeStyle]}>
-      <BlurView intensity={35} tint="dark" style={styles.blurCard}>
+      <View style={styles.blurCard}>
+        <View style={styles.formHeading}><Text style={styles.formEyebrow}>ĐĂNG NHẬP</Text><Text style={styles.formCaption}>Tài khoản nhân sự</Text></View>
         {/* Username Field */}
         <Animated.View
-          entering={FadeInDown.delay(160).duration(450)}
+          entering={reduceMotion ? undefined : FadeInDown.delay(160).duration(450)}
           style={styles.inputGroup}
         >
           <Text style={styles.inputLabel}>Tài khoản</Text>
@@ -133,8 +136,8 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
             />
             <TextInput
               style={styles.input}
-              placeholder="Nhập tên đăng nhập..."
-              placeholderTextColor="rgba(255, 255, 255, 0.35)"
+              placeholder="Tên đăng nhập hoặc email"
+              placeholderTextColor={theme.colors.textMuted}
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
@@ -142,14 +145,14 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
               autoCorrect={false}
               onFocus={() => setUserFocused(true)}
               onBlur={() => setUserFocused(false)}
-              accessibilityLabel="Tên đăng nhập"
+              accessibilityLabel="Tên đăng nhập hoặc email"
             />
           </View>
         </Animated.View>
 
         {/* Password Field */}
         <Animated.View
-          entering={FadeInDown.delay(240).duration(450)}
+          entering={reduceMotion ? undefined : FadeInDown.delay(240).duration(450)}
           style={styles.inputGroup}
         >
           <Text style={styles.inputLabel}>Mật khẩu</Text>
@@ -167,7 +170,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
             <TextInput
               style={styles.input}
               placeholder="Nhập mật khẩu..."
-              placeholderTextColor="rgba(255, 255, 255, 0.35)"
+              placeholderTextColor={theme.colors.textMuted}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
@@ -194,7 +197,7 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
         </Animated.View>
 
         {/* Remember Me Checkbox */}
-        <Animated.View entering={FadeInDown.delay(320).duration(450)}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(320).duration(450)}>
           <TouchableOpacity
             style={styles.rememberRow}
             activeOpacity={0.75}
@@ -204,17 +207,17 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
             accessibilityLabel="Duy trì đăng nhập"
           >
             <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
-              {rememberMe && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+              {rememberMe && <Check size={14} color={theme.colors.textInverted} strokeWidth={3} />}
             </View>
             <Text style={styles.rememberText}>Duy trì đăng nhập</Text>
           </TouchableOpacity>
         </Animated.View>
 
         {/* Login Button with Shimmer Sweep and Success Tick */}
-        <Animated.View entering={FadeInDown.delay(400).duration(450)}>
+        <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(400).duration(450)}>
           {isSuccess ? (
             <View style={styles.successBtn}>
-              <Check size={24} color="#FFFFFF" strokeWidth={3} style={{ marginRight: 8 }} />
+              <Check size={24} color={theme.colors.textInverted} strokeWidth={3} style={{ marginRight: 8 }} />
               <Text style={styles.loginBtnText}>ĐĂNG NHẬP THÀNH CÔNG</Text>
             </View>
           ) : (
@@ -230,13 +233,13 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
               >
                 {loading ? (
                   <View style={styles.loadingRow}>
-                    <ActivityIndicator color="#FFFFFF" size="small" style={{ marginRight: 10 }} />
+                    <ActivityIndicator color={theme.colors.textInverted} size="small" style={{ marginRight: 10 }} />
                     <Text style={styles.loginBtnText}>ĐANG XÁC THỰC...</Text>
                   </View>
                 ) : (
                   <View style={styles.loadingRow}>
-                    <Text style={styles.loginBtnText}>ĐĂNG NHẬP</Text>
-                    <ArrowRight size={20} color="#FFFFFF" strokeWidth={2.4} style={{ marginLeft: 8 }} />
+                    <Text style={styles.loginBtnText}>Đăng nhập</Text>
+                    <ArrowRight size={20} color={theme.colors.textInverted} strokeWidth={2.4} style={{ marginLeft: 8 }} />
                   </View>
                 )}
               </Button>
@@ -253,13 +256,13 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
 
         {/* Slow Server Warning */}
         {showSlowWarning && (
-          <Animated.View entering={FadeInDown.duration(300)} style={styles.slowWarningBox}>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(300)} style={styles.slowWarningBox}>
             <Text style={styles.slowWarningText}>
               Máy chủ đang khởi động, vui lòng đợi (có thể mất tới 1 phút)
             </Text>
           </Animated.View>
         )}
-      </BlurView>
+      </View>
     </Animated.View>
   );
 });
@@ -268,17 +271,17 @@ export default LoginCard;
 
 const styles = StyleSheet.create({
   cardOuter: {
-    borderRadius: 24,
+    borderRadius: 0,
     overflow: 'hidden',
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    ...theme.shadows.card,
-    backgroundColor: Platform.OS === 'android' ? 'rgba(18, 18, 22, 0.88)' : 'rgba(18, 18, 22, 0.65)',
+    backgroundColor: 'transparent',
   },
   blurCard: {
-    padding: 24,
-    borderRadius: 24,
+    padding: 0,
+    borderRadius: 0,
   },
+  formHeading: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 16, marginBottom: 22, borderTopWidth: 1, borderTopColor: theme.colors.borderStrong },
+  formEyebrow: { color: theme.colors.primary, fontSize: 10, letterSpacing: 1.1 },
+  formCaption: { color: theme.colors.textTertiary, fontSize: 11 },
   inputGroup: {
     marginBottom: 18,
   },
@@ -293,16 +296,17 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: 14,
-    height: 52,
+    backgroundColor: theme.colors.backgroundSubtle,
+    borderWidth: 0,
+    borderBottomWidth: 1,
+    borderColor: theme.colors.borderStrong,
+    borderRadius: 17,
+    minHeight: 56,
     paddingHorizontal: 16,
   },
   inputWrapperFocused: {
     borderColor: theme.colors.primary,
-    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+    backgroundColor: theme.colors.accentSubtle,
   },
   inputIcon: {
     marginRight: 12,
@@ -324,7 +328,7 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     marginTop: 2,
     paddingVertical: 6,
-    minHeight: 44,
+    minHeight: 48,
   },
   checkbox: {
     width: 22,
@@ -348,12 +352,12 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     position: 'relative',
-    borderRadius: 14,
+    borderRadius: 17,
     overflow: 'hidden',
   },
   submitBtn: {
     height: 54,
-    borderRadius: 14,
+    borderRadius: 17,
   },
   loadingRow: {
     flexDirection: 'row',
@@ -361,15 +365,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   loginBtnText: {
-    fontSize: 15.5,
-    color: '#FFFFFF',
+    fontSize: 16,
+    color: theme.colors.textInverted,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0,
   },
   shimmerTrack: {
     ...StyleSheet.absoluteFill,
     overflow: 'hidden',
-    borderRadius: 14,
+    borderRadius: 17,
   },
   shimmerBar: {
     width: 80,
@@ -379,8 +383,8 @@ const styles = StyleSheet.create({
   },
   successBtn: {
     height: 54,
-    borderRadius: 14,
-    backgroundColor: '#16a34a',
+    borderRadius: 17,
+    backgroundColor: theme.colors.success,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
