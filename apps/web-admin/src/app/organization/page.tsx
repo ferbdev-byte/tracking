@@ -66,6 +66,7 @@ export default function OrganizationPage() {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
+  const [unitSearch, setUnitSearch] = useState('');
   const [activeTab, setActiveTab] = useState<'structure' | 'managers'>('structure');
   const [structureViewMode, setStructureViewMode] = useState<'tree' | '3d'>('tree');
 
@@ -401,6 +402,8 @@ export default function OrganizationPage() {
     ? teams.filter((t) => t.departmentId === assignDeptId)
     : teams;
 
+  const visibleDepartments = departments.filter(dept => { const q = unitSearch.trim().toLocaleLowerCase('vi'); return !q || dept.name.toLocaleLowerCase('vi').includes(q) || getTeamsForDepartment(dept.id).some(t => t.name.toLocaleLowerCase('vi').includes(q)) || getUsersForDepartment(dept.id).some(u => `${u.fullName || ''} ${u.username}`.toLocaleLowerCase('vi').includes(q)); });
+
   return (
     <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
       {/* ── Background Glow ── */}
@@ -440,8 +443,8 @@ export default function OrganizationPage() {
       {/* Header Section */}
       <header className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0 bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border-b border-[var(--fp-border)] relative z-10">
         <div>
-          <h1 className="text-base font-black tracking-tight text-[var(--fp-text-primary)]">Cơ Cấu Tổ Chức &amp; Quản Trị</h1>
-          <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Organization &amp; Management</p>
+          <h1 className="text-base font-black tracking-tight text-[var(--fp-text-primary)]">Phòng ban &amp; Đội nhóm</h1>
+          <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Nhân sự · Người phụ trách · Phạm vi quản lý</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -585,19 +588,20 @@ export default function OrganizationPage() {
                 }`}
               >
                 <ShieldCheck size={14} />
-                <span>Phân quyền ({managerAssignments.length})</span>
+                <span>Người phụ trách ({managerAssignments.length})</span>
                 {activeTab === 'managers' && (
                   <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--fp-accent)]" />
                 )}
               </button>
             </div>
 
+            <p className="text-sm p-3 rounded-xl border border-[var(--fp-border)] text-[var(--fp-text-secondary)]">Người phụ trách chỉ được gán phạm vi phòng ban/đội nhóm. Cấp role hệ thống là thao tác riêng tại Tài khoản, dành cho SUPER_ADMIN.</p>
             {/* TAB 1: STRUCTURE HIERARCHY */}
             {activeTab === 'structure' && (
               <div className="flex-1 flex flex-col gap-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
                   <div className="relative w-full max-w-sm">
-                    {/* Optional: Add search here later */}
+                    <input aria-label="Tìm phòng ban, đội nhóm hoặc nhân sự" placeholder="Tìm phòng ban, đội nhóm, nhân sự…" value={unitSearch} onChange={e => setUnitSearch(e.target.value)} className="w-full rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] p-3 text-sm" />
                   </div>
 
                   <div className="flex items-center gap-2.5 self-start sm:self-auto">
@@ -666,7 +670,8 @@ export default function OrganizationPage() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {departments.map((dept) => {
+                    {visibleDepartments.length === 0 && <p className="p-6 text-sm text-[var(--fp-text-muted)]">Không tìm thấy đơn vị phù hợp. <button type="button" onClick={() => setUnitSearch('')} className="text-orange-400 underline">Xóa tìm kiếm</button></p>}
+                    {visibleDepartments.map((dept) => {
                       const deptTeams = getTeamsForDepartment(dept.id);
                       const deptUsers = getUsersForDepartment(dept.id);
                       return (
@@ -680,7 +685,7 @@ export default function OrganizationPage() {
                             onClick={() => toggleDept(dept.id)}
                           >
                             <div className="flex items-center gap-3">
-                              <div className={`text-[var(--fp-text-muted)] transition-transform duration-200 flex-shrink-0 ${expandedDepts[dept.id] !== false ? 'rotate-90' : ''}`}>
+                              <div className={`text-[var(--fp-text-muted)] transition-transform duration-200 flex-shrink-0 ${(unitSearch.trim().length > 0 || expandedDepts[dept.id] !== false) ? 'rotate-90' : ''}`}>
                                 <ChevronRight size={20} />
                               </div>
                               <div className="w-10 h-10 rounded-xl bg-[var(--fp-accent)] text-white flex items-center justify-center font-black text-sm shadow-sm flex-shrink-0">
@@ -694,7 +699,7 @@ export default function OrganizationPage() {
                                   </span>
                                 </div>
                                 <p className="text-sm text-[var(--fp-text-muted)] font-mono mt-0.5">
-                                  ID: {dept.id}
+                                  Mở phòng để xem đội và nhân sự
                                 </p>
                               </div>
                             </div>
@@ -738,8 +743,9 @@ export default function OrganizationPage() {
                           </div>
 
                           {/* Teams within Department */}
-                          {expandedDepts[dept.id] !== false && (
+                          {(unitSearch.trim().length > 0 || expandedDepts[dept.id] !== false) && (
                             <div className="p-4 md:p-5 bg-[var(--fp-bg-panel)]">
+                            <div className="mb-4 text-sm space-y-2"><p className="text-orange-400">Phụ trách phòng: {managerAssignments.filter(a => a.departmentId === dept.id && !a.teamId).map(a => a.user.fullName || a.user.username).join(', ') || 'Chưa phân công'}</p><details><summary className="cursor-pointer">Xem {deptUsers.length} nhân sự trong phòng</summary><ul className="mt-2 grid sm:grid-cols-2 gap-2">{deptUsers.map(u => <li key={u.id} className="p-2 rounded bg-white/5">{u.fullName || u.username}<span className="block text-xs text-[var(--fp-text-muted)]">{u.teamId ? teams.find(t => t.id === u.teamId)?.name || 'Đội chưa xác định' : 'Chưa vào đội nhóm'}</span></li>)}</ul></details></div>
                             {deptTeams.length === 0 ? (
                               <div className="text-center py-6 px-4 bg-[var(--fp-bg-elevated)] rounded-xl border border-dashed border-[var(--fp-border)]">
                                 <p className="text-sm text-[var(--fp-text-muted)] font-medium">
@@ -768,9 +774,9 @@ export default function OrganizationPage() {
                                         <div className="min-w-0">
                                           <p className="text-base font-bold text-[var(--fp-text-primary)] truncate">
                                             {team.name}
-                                          </p>
+                                          </p><p className="text-xs text-orange-400">Phụ trách: {managerAssignments.filter(a => a.teamId === team.id).map(a => a.user.fullName || a.user.username).join(', ') || 'Chưa phân công'}</p>
                                           <p className="text-sm text-[var(--fp-text-muted)] font-mono mt-0.5 truncate">
-                                            ID: {team.id} • {teamUsers.length} nhân sự
+                                            {teamUsers.length} nhân sự
                                           </p>
                                         </div>
                                       </div>
@@ -824,10 +830,10 @@ export default function OrganizationPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">
-                      Danh Sách Phân Công Phạm Vi Quản Lý
+                      Người phụ trách & Phạm vi
                     </h3>
                     <p className="text-sm text-[var(--fp-text-muted)] mt-1">
-                      Gán quyền Quản lý giám sát theo cấp Phòng ban (Department) HOẶC cấp Đội ngũ (Team) theo nguyên tắc XOR.
+                      Chọn người phụ trách một phòng ban hoặc một đội nhóm. Mỗi phân công chỉ áp dụng cho một phạm vi.
                     </p>
                   </div>
 
@@ -836,7 +842,7 @@ export default function OrganizationPage() {
                     className="bg-[var(--fp-accent)] hover:bg-[var(--fp-accent-hover)] text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-sm transition-all flex items-center gap-2 self-start sm:self-auto"
                   >
                     <Plus size={18} strokeWidth={2.5} />
-                    <span>Phân Công Quản Lý Mới</span>
+                    <span>Gán người phụ trách</span>
                   </button>
                 </div>
 
@@ -864,7 +870,7 @@ export default function OrganizationPage() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-[var(--fp-bg-card)]/70 text-[var(--fp-text-secondary)] text-sm tracking-wide font-bold border-b border-[var(--fp-border)]">
-                            <th className="px-6 py-4 whitespace-nowrap">Nhân sự Quản lý</th>
+                            <th className="px-6 py-4 whitespace-nowrap">Người phụ trách</th>
                             <th className="px-6 py-4 whitespace-nowrap">Loại Phạm Vi (Scope)</th>
                             <th className="px-6 py-4 whitespace-nowrap">Phạm vi được phân công</th>
                             <th className="px-6 py-4 whitespace-nowrap">Ngày thiết lập</th>
@@ -1155,7 +1161,7 @@ export default function OrganizationPage() {
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-[var(--fp-bg-panel)] rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-[var(--fp-border)]">
             <div className="p-6 border-b border-[var(--fp-border)] flex justify-between items-center">
-              <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Phân Công Quản Lý</h3>
+              <h3 className="text-lg font-bold text-[var(--fp-text-primary)]">Gán người phụ trách</h3>
               <button
                 onClick={() => setAssignModalOpen(false)}
                 className="text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]"
