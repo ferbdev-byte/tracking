@@ -43,8 +43,8 @@ export const markWebNotificationsRead = async (req: AuthorizedRequest, res: Resp
     const derived = keys.filter(key => !key.startsWith('stored_'));
     const stored = keys.filter(key => key.startsWith('stored_')).map(key => key.slice(7));
     await prisma.$transaction([
-      prisma.notification.updateMany({ where: { organizationId: user.organizationId, userId: user.id, id: { in: stored }, type: { not: WEB_READ_TYPE } }, data: { isRead: true } }),
-      prisma.notification.createMany({ data: derived.map(key => ({ id: receiptId(user.organizationId, user.id, key), organizationId: user.organizationId, userId: user.id, type: WEB_READ_TYPE, title: '', body: key, isRead: true })), skipDuplicates: true })
+      ...(stored.length ? [prisma.notification.updateMany({ where: { organizationId: user.organizationId, userId: user.id, id: { in: stored }, type: { not: WEB_READ_TYPE } }, data: { isRead: true } })] : []),
+      ...(derived.length ? [prisma.notification.createMany({ data: derived.map(key => ({ id: receiptId(user.organizationId, user.id, key), organizationId: user.organizationId, userId: user.id, type: WEB_READ_TYPE, title: '', body: key, isRead: true })), skipDuplicates: true })] : [])
     ]);
     return res.json({ success: true });
   } catch {
