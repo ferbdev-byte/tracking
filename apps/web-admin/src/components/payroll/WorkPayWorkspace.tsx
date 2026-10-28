@@ -1,6 +1,7 @@
 "use client";
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -38,6 +39,8 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
   const [daily, setDaily] = useState(false);
   const [exporting, setExporting] = useState(false);
   const data = loaded?.month === month ? loaded.data : null;
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !!data, tab);
   const changeContext = (nextMonth: string, nextTab: Tab) => {
     if (!monthRange(nextMonth)) return;
     setSelected(null);
@@ -84,7 +87,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
     finally { setExporting(false); }
   };
 
-  return <main className={styles.workspace}>
+  return <main ref={motionScope} data-fp-motion-scope className={styles.workspace}>
     <header className={styles.heading}>
       <div><span className={styles.eyebrow}>QUẢN LÝ CÔNG VÀ LƯƠNG</span><h1>Công & Lương</h1><p>Lương từ Excel: tính và gửi phiếu. Chấm công từ app: chỉ đối chiếu giờ vào/ra và cảnh báo.</p></div>
       <label className={styles.month}>Kỳ làm việc<input aria-label="Kỳ làm việc" type="month" min="2000-01" max="2100-12" value={month} onInput={event => changeContext(event.currentTarget.value, tab)} /></label>
