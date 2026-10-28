@@ -28,7 +28,17 @@ find(tree,n=>n.props?.['aria-haspopup']==='dialog').props.onClick();tree=render(
 find(tree,n=>n.type==='select').props.onChange({target:{value:'review'}});tree=render();assert.ok(find(tree,n=>n.type==='h2').props.children.includes('Cần kiểm tra'));
 find(tree,n=>n.type==='button'&&n.props?.className===undefined&&Array.isArray(n.props?.children)&&n.props.children[0]==='Tiếp')?.props.onClick();
 for(const guide of content)for(const step of guide.steps){assert.ok(step.actions.length>=3);const bytes=fs.readFileSync(path.join(root,'public',step.image));assert.equal(bytes.subarray(1,4).toString(),'PNG');assert.equal(bytes.readUInt32BE(16),step.width);assert.equal(bytes.readUInt32BE(20),step.height);}
-assert.equal(content.length,4);assert.equal(content.reduce((n,g)=>n+g.steps.length,0),16);
+assert.equal(content.length,4);assert.equal(content.reduce((n,g)=>n+g.steps.length,0),23);
 const download=fs.readFileSync(path.join(root,'public/payroll-guide/huong-dan-bang-cong.html'),'utf8');assert.equal((download.match(/data:image\/png;base64/g)||[]).length,16);
 for(const file of ['src/components/Header.tsx','src/components/AppShell.tsx','src/app/help/page.tsx'])assert.ok(!fs.readFileSync(path.join(root,file),'utf8').includes('GuideEntry'),'global guides removed');
-console.log('PASS: manual-only guide, footer close/reopen, no navigation listener, role-filtered instructions, 16 illustrated steps, offline HTML and no global guide integration');
+console.log('PASS: manual-only guide, footer close/reopen, no navigation listener, role-filtered instructions, 23 illustrated steps, offline HTML and no global guide integration');
+
+const payroll = content.find(g=>g.id==='payroll');
+assert.equal(payroll.steps.length,10);
+assert.ok(payroll.steps.every(s=>s.image.startsWith('/payroll-guide/v3/')),'salary flow uses current annotated screenshots');
+assert.ok(payroll.steps.some(s=>s.actions.some(a=>a.includes('Lưu mức lương'))));
+assert.ok(payroll.steps.some(s=>s.actions.some(a=>a.includes('Tính lại số tiền'))));
+assert.ok(payroll.steps.some(s=>s.actions.some(a=>a.includes('Xác nhận gửi đúng người đã chọn'))));
+assert.ok(source.indexOf('<figure') < source.indexOf('<ol className={styles.instructions}>'),'image comes before instructions');
+assert.ok(!JSON.stringify(payroll).includes('Tiếp: Xem trước & gửi'),'removed workflow labels cannot return');
+console.log('PASS: current one-table salary edit, per-period adjustment, selected recipients and image-first instructions');
