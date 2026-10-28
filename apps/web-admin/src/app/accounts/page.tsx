@@ -1,4 +1,5 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
@@ -15,7 +16,6 @@ import { LucianAuditConfirmModal } from '../../components/ui/LucianAuditConfirmM
 import { LucianPasswordStrength } from '../../components/ui/LucianPasswordStrength';
 import { LucianSlidingTabs } from '../../components/ui/LucianSlidingTabs';
 import { LucianCustomSelect } from '../../components/ui/LucianCustomSelect';
-import { useGSAP, animateTableRows } from '../../lib/motion';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCOUNTS_URL = `${API_URL}/api/v1/admin/accounts`;
@@ -368,20 +368,12 @@ export default function AccountManagement() {
   });
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const hasAnimatedTableRef = useRef<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'accounts');
 
-  useGSAP(() => {
-    if (!hasAnimatedTableRef.current && !loading && filteredAccounts.length > 0 && tableBodyRef.current) {
-      hasAnimatedTableRef.current = true;
-      const rows = tableBodyRef.current.querySelectorAll('.account-table-row:nth-child(-n+12)');
-      if (rows.length > 0) {
-        animateTableRows(rows);
-      }
-    }
-  }, { scope: tableBodyRef, dependencies: [loading, filteredAccounts.length > 0] });
 
   return (
-    <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
+    <div ref={motionScope} data-fp-motion-scope className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
       {/* ── Background Glow ── */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full bg-[var(--fp-accent)]/10 blur-[120px] pointer-events-none z-0" />
 
