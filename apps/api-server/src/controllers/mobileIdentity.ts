@@ -11,7 +11,8 @@ const include = { rbacRole: true, orgDepartment: true, team: true, organization:
 
 export async function exchangeMobileIdentity(req: Request, res: Response) {
   if (process.env.SELF_REGISTRATION_ENABLED !== 'true'
-    || !process.env.SELF_REGISTRATION_ORGANIZATION_ID || !process.env.FIREBASE_AUTH_PROJECT_ID) {
+    || !process.env.SELF_REGISTRATION_ORGANIZATION_ID || !process.env.SELF_REGISTRATION_ROLE_ID
+    || !process.env.FIREBASE_AUTH_PROJECT_ID) {
     return res.status(503).json({ error: 'Đăng ký tài khoản chưa được bật.' });
   }
   const parsed = exchangeSchema.safeParse(req.body);
@@ -29,7 +30,8 @@ export async function exchangeMobileIdentity(req: Request, res: Response) {
       }, select: { id: true } });
       if (existing) return res.status(409).json({ error: 'Email đã có tài khoản. Vui lòng dùng tài khoản hiện có và liên hệ IT để liên kết.' });
       const employeeRole = await prisma.role.findFirst({ where: {
-        name: 'EMPLOYEE', organizationId: null, isSystem: true
+        id: process.env.SELF_REGISTRATION_ROLE_ID, name: 'EMPLOYEE', isSystem: true,
+        OR: [{ organizationId: null }, { organizationId }]
       } });
       const organization = await prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } });
       if (!organization || !employeeRole) return res.status(503).json({ error: 'Đăng ký tài khoản chưa được cấu hình đầy đủ.' });
