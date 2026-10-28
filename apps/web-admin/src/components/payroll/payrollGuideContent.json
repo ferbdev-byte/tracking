@@ -1,14 +1,14 @@
 [
   {
     "id": "month",
-    "title": "Công & Lương · Kiểm tra chấm công",
+    "title": "Công & Lương · Chấm công từ app",
     "steps": [
       {
         "title": "Chọn kỳ và hiểu nguồn dữ liệu",
         "image": "/payroll-guide/v2/timesheets-month.png",
         "alt": "Ảnh minh họa: Chọn kỳ và hiểu nguồn dữ liệu",
         "actions": [
-          "Vào Công & Lương → Kiểm tra chấm công. Chọn tháng tại Kỳ làm việc ở góc trên bên phải.",
+          "Vào Công & Lương → Chấm công từ app. Chọn tháng tại Kỳ làm việc ở góc trên bên phải.",
           "Bảng Tổng hợp nhân viên hiển thị công hệ thống, tổng giờ, tăng ca và số mục cần xác nhận. Tìm đúng người bằng tên hoặc mã NV.",
           "Bấm Xem từng ngày ở dòng nhân viên để mở bảng ngày; không cần kéo qua tất cả ngày ngay từ đầu."
         ],
@@ -36,7 +36,7 @@
         "actions": [
           "Dùng Tải lại nếu cần lấy dữ liệu mới từ hệ thống.",
           "Xuất công hệ thống toàn kỳ tải dữ liệu của tháng đang chọn, không chỉ các dòng bạn vừa tìm.",
-          "Chọn Cần xác nhận trong Kiểm tra chấm công để rà cảnh báo, hoặc Lập & gửi lương để làm với file Excel/phiếu lương."
+          "Chọn Cần xác nhận trong Chấm công từ app để rà cảnh báo, hoặc Lương từ Excel để làm với file Excel/phiếu lương."
         ],
         "check": "Không lấy file xuất của app ghi đè Excel đã duyệt khi chưa đối chiếu.",
         "width": 1280,
@@ -53,7 +53,7 @@
         "image": "/payroll-guide/v2/timesheets-review.png",
         "alt": "Ảnh minh họa: Rà từng ngày có cảnh báo",
         "actions": [
-          "Chọn kỳ tháng ở trên rồi mở Kiểm tra chấm công → Cần xác nhận.",
+          "Chọn kỳ tháng ở trên rồi mở Chấm công từ app → Cần xác nhận.",
           "Đọc tên, ngày và lý do: có ghi nhận đi trễ hoặc cần xác nhận kết thúc ca.",
           "Bấm một dòng để mở chi tiết ngày, rồi đối chiếu lộ trình/check-in khi cần."
         ],
@@ -81,7 +81,7 @@
         "actions": [
           "Ghi lại người, ngày và điểm cần xác nhận sau khi xem bằng chứng.",
           "Nếu cần thay đổi công để tính lương, người có quyền kiểm tra và sửa file Excel rồi nhập lại đúng kỳ nháp.",
-          "Mở Lập & gửi lương để tiếp tục; không có nút tự chốt công từ danh sách cảnh báo này."
+          "Mở Lương từ Excel để tiếp tục; không có nút tự chốt công từ danh sách cảnh báo này."
         ],
         "check": "Kỳ đã phát hành không được tự ghi đè; luôn kiểm tra kỳ và người trước khi chỉnh.",
         "width": 1280,
@@ -91,14 +91,14 @@
   },
   {
     "id": "payroll",
-    "title": "Công & Lương · Lập & gửi lương",
+    "title": "Công & Lương · Lương từ Excel",
     "steps": [
       {
         "title": "Chọn đúng kỳ làm lương",
         "image": "/payroll-guide/v2/payroll.png",
         "alt": "Ảnh minh họa: Chọn đúng kỳ làm lương",
         "actions": [
-          "Vào Công & Lương → Lập & gửi lương, chọn tháng cần trả lương.",
+          "Vào Công & Lương → Lương từ Excel, chọn tháng cần trả lương.",
           "Nếu đã có kỳ, bấm Tiếp tục lập lương ở đúng dòng. Đọc riêng hai nhãn Công và Phiếu lương để biết tài liệu nào đã gửi.",
           "Nếu chưa có kỳ, bắt đầu bằng Nhập Excel chấm công. Không phải tạo kỳ trống trước."
         ],
