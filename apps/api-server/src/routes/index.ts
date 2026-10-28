@@ -113,8 +113,11 @@ router.post('/exempt-days/my', createMyExemptDay);
 router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
 // In-App Notifications
-import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../controllers/notifications';
+import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead, getWebNotificationReadState, markWebNotificationsRead } from '../controllers/notifications';
 router.get('/notifications/my', getMyNotifications);
+router.post('/notifications/web/read-state', getWebNotificationReadState);
+const webReadLimiter = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}` });
+router.post('/notifications/web/read', webReadLimiter, markWebNotificationsRead);
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
 
