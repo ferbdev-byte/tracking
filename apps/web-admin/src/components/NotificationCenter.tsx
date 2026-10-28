@@ -274,12 +274,12 @@ export default function NotificationCenter() {
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
       const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes, payrollRes] = await Promise.all([
-        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, undefined, maxAgeMs).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, undefined, maxAgeMs).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/geofences`, undefined, maxAgeMs).catch(() => null),
-        authFetch(`${API_URL}/api/v1/notifications/my`).catch(() => null),
-        canViewPayroll(curUser?.role) ? operationalFetch(`${API_URL}/api/v1/admin/payroll/periods`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        authFetch(`${API_URL}/api/v1/notifications/my`, { signal: AbortSignal.timeout(20000) }).catch(() => null),
+        canViewPayroll(curUser?.role) ? operationalFetch(`${API_URL}/api/v1/admin/payroll/periods`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
@@ -522,7 +522,7 @@ export default function NotificationCenter() {
         }
       }
       const capped = deduplicateNotices(items);
-      const readResponse = await authFetch(`${API_URL}/api/v1/notifications/web/read-state`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: capped.map(item => item.id) }) });
+      const readResponse = await authFetch(`${API_URL}/api/v1/notifications/web/read-state`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: capped.map(item => item.id) }) });
       const readPayload = readResponse.ok ? await readResponse.json() : null;
       if (generation !== requestGeneration.current || requestToken !== getToken()) return;
       const cloudReady = Array.isArray(readPayload?.readKeys);
@@ -608,7 +608,7 @@ export default function NotificationCenter() {
     const token = getToken();
     setReadSaving(true);
     try {
-      const response = await authFetch(`${API_URL}/api/v1/notifications/web/read`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
+      const response = await authFetch(`${API_URL}/api/v1/notifications/web/read`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys }) });
       if (!response.ok) throw new Error('read state');
       if (token !== getToken()) return;
       setReadIds(previous => new Set([...previous, ...keys]));
@@ -810,7 +810,7 @@ export default function NotificationCenter() {
                         </p>
 
                         <div className="flex items-center justify-between pt-0.5 text-[10px] text-zinc-500 font-medium">
-                          <span>{formatRelativeTimeVN(item.timestamp)}</span>
+                          <time dateTime={item.timestamp} title={new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}>{formatRelativeTimeVN(item.timestamp)} · {new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
                           <span className="text-[var(--fp-accent)] flex items-center gap-0.5">
                             {noticeAction(item.type)} <ExternalLink size={10} />
                           </span>
