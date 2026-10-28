@@ -80,6 +80,7 @@ const STATUS_BADGES: Record<PayrollStatus, { label: string; class: string; icon:
 };
 
 export default function PayrollPeriodDetailPage() {
+  const [showExtraColumns, setShowExtraColumns] = useState(false);
   const params = useParams();
   const router = useRouter();
   const { showToast } = useToast();
@@ -439,7 +440,6 @@ export default function PayrollPeriodDetailPage() {
   return (
     <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
-        <PayrollGuide section="detail" />
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -450,10 +450,10 @@ export default function PayrollPeriodDetailPage() {
             Danh sách kỳ công
           </Link>
 
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
+          <div className="flex items-center gap-3"><PayrollGuide section="detail" /><span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
             <BadgeIcon size={14} />
             {badgeInfo.label}
-          </span>
+          </span></div>
         </div>
 
         {/* Tiêu đề & Các nút hành động nghiệp vụ */}
@@ -479,7 +479,7 @@ export default function PayrollPeriodDetailPage() {
           </div>
 
           {/* Nhóm nút hành động theo vai trò & trạng thái */}
-          <div className="flex items-center gap-3 flex-wrap">
+          <details className="text-sm"><summary className="cursor-pointer px-4 py-3 rounded-xl border border-[var(--fp-border)] text-[var(--fp-text-primary)] font-semibold">Gửi công/lương & thao tác kỳ</summary><div className="flex items-center gap-3 flex-wrap mt-3 p-3 rounded-xl border border-[var(--fp-border)]">
             {/* Nút Hồ sơ lương - ACCOUNTANT + SUPER_ADMIN */}
             <button
               type="button"
@@ -512,7 +512,7 @@ export default function PayrollPeriodDetailPage() {
               title={totals.readySalaryCount === 0 ? 'Cần ít nhất 1 nhân viên có hồ sơ lương hoặc file đính kèm để phát hành' : ''}
             >
               <Sparkles size={15} />
-              {period.salaryStatus === 'PUBLISHED' ? 'Đã phát hành phiếu lương' : `Phát hành phiếu lương (${totals.readySalaryCount}/${totals.slipCount})`}
+              {period.salaryStatus === 'PUBLISHED' ? 'Đã phát hành phiếu lương' : `2. Gửi phiếu lương (${totals.readySalaryCount}/${totals.slipCount})`}
             </button>
 
             {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
@@ -535,7 +535,7 @@ export default function PayrollPeriodDetailPage() {
                   className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send size={15} />
-                  Chốt & phát hành bảng công
+                  1. Gửi bảng công cho nhân viên
                 </button>
               </>
             )}
@@ -569,7 +569,7 @@ export default function PayrollPeriodDetailPage() {
                 Mở lại bản nháp
               </button>
             )}
-          </div>
+          </div></details>
         </div>
 
         <PayrollWorkflow draft={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT'} onImport={isSuperAdmin && period.status === 'DRAFT' ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} onPrepare={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT' ? () => setIsPreparationOpen(true) : undefined} />
@@ -583,7 +583,7 @@ export default function PayrollPeriodDetailPage() {
         )}
 
         {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <details className="rounded-xl border border-[var(--fp-border)] p-3"><summary className="text-sm cursor-pointer">{totals.slipCount} nhân viên · {totals.readySalaryCount} phiếu lương sẵn sàng <span className="text-[var(--fp-text-muted)]"> · Xem thống kê</span></summary><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mt-3">
           <div
             className="p-5 rounded-2xl relative overflow-hidden"
             style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
@@ -657,21 +657,23 @@ export default function PayrollPeriodDetailPage() {
               <span className="text-xs font-normal text-[var(--fp-text-muted)]">ngày</span>
             </div>
           </div>
-        </div>
+        </div></details>
 
+        <style>{'[data-payroll-summary][data-expanded="false"] table :is(th,td):nth-child(3),[data-payroll-summary][data-expanded="false"] table :is(th,td):nth-child(5){display:none}'}</style>
         {/* Danh sách Bảng công trong kỳ */}
-        <div
+        <div data-payroll-summary data-expanded={showExtraColumns}
           className="rounded-2xl border border-[var(--fp-border)] overflow-hidden shadow-xl"
           style={{ background: 'var(--fp-surface)' }}
         >
           <div className="p-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div>
-              <h3 className="font-bold text-white text-base">Danh sách bảng công nhân viên</h3>
+              <h3 className="font-bold text-white text-base">Kiểm tra từng nhân viên</h3>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                Chi tiết ngày công chuẩn, thực tế, công tính, ngày nghỉ và giờ tăng ca của từng nhân viên
+                Kiểm tra công, tiền thực lãnh và trạng thái. Bấm Xem & Sửa khoản để xem chi tiết phiếu.
               </p>
             </div>
 
+            <label className="flex items-center gap-2 text-xs text-[var(--fp-text-secondary)]"><input type="checkbox" checked={showExtraColumns} onChange={e => setShowExtraColumns(e.target.checked)} />Thêm nghỉ phép & file</label>
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <input
                 type="text"
@@ -720,7 +722,7 @@ export default function PayrollPeriodDetailPage() {
                     <th className="p-4 text-right">Lương thực lãnh & Khoản</th>
                     <th className="p-4">Phiếu lương (File)</th>
                     <th className="p-4 text-center" title="Công chuẩn theo dữ liệu đã lưu; luồng nhập và chuẩn bị mới dùng 28 công. Công tính lương tối đa bằng công chuẩn. Tăng ca tính riêng.">
-                      Công chuẩn / Thực (min)
+                      Công chuẩn / Thực tế
                     </th>
                     <th className="p-4 text-center">Nghỉ (ngày / giờ)</th>
                     <th className="p-4 text-center">Tăng ca (h)</th>
