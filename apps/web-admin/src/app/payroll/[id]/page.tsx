@@ -52,7 +52,6 @@ import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
-import PayrollWorkflow from '@/components/payroll/PayrollWorkflow';
 import PayrollPreparation from '@/components/payroll/PayrollPreparation';
 import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
@@ -163,7 +162,7 @@ export default function PayrollPeriodDetailPage() {
   useEffect(() => {
     if (!period || openedImportedPeriod.current) return;
     openedImportedPeriod.current = true;
-    if (new URLSearchParams(window.location.search).get('prepare') === '1' && period.status === 'DRAFT' && period.salaryStatus !== 'PUBLISHED') setIsPreparationOpen(true);
+    if (period.status === 'DRAFT' && period.salaryStatus !== 'PUBLISHED') setIsPreparationOpen(true);
   }, [period]);
 
   // Thống kê tổng quan từ danh sách slips
@@ -579,8 +578,8 @@ export default function PayrollPeriodDetailPage() {
           </div></details>
         </div>
 
-        <PayrollWorkflow salaryPublished={period.salaryStatus === 'PUBLISHED'} onPublish={!isSubmittingAction && period.salaryStatus !== 'PUBLISHED' && totals.slipCount > 0 && totals.readySalaryCount > 0 ? () => setIsPublishSalaryModalOpen(true) : undefined} draft={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT'} onImport={isSuperAdmin && period.status === 'DRAFT' ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} onPrepare={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT' ? () => setIsPreparationOpen(true) : undefined} />
-        {isPreparationOpen && <PayrollPreparation key={period.id} periodId={period.id} onPublish={() => publishSalaryPeriodApi(periodId)} onSent={() => { showToast('Đã tạo và phát hành phiếu lương. Kế toán chuyển tiền thủ công sau bước này.', 'success'); }} onClose={() => { setIsPreparationOpen(false); void fetchDetail(); }} onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }} />}
+        <section className="rounded-2xl p-5 border border-[var(--fp-border)] flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-lg font-bold">Bảng công & phát phiếu theo nhân viên</h2><p className="text-sm text-[var(--fp-text-secondary)] mt-2">Nhập Excel, kiểm tra ngày công / tăng ca, tích người cần gửi rồi phát phiếu.</p></div><div className="flex gap-3">{isSuperAdmin && period.status === 'DRAFT' && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-4 py-3 border rounded-xl">Nhập Excel</button>}{period.status === 'DRAFT' && period.salaryStatus !== 'PUBLISHED' && <button type="button" onClick={() => setIsPreparationOpen(true)} className="px-5 py-3 bg-[var(--fp-accent)] rounded-xl">Mở danh sách & chọn người phát phiếu</button>}</div></section>
+        {isPreparationOpen && <PayrollPreparation key={period.id} periodId={period.id} onPublish={ids => publishSalaryPeriodApi(periodId, ids)} onSent={() => { showToast('Đã tạo và phát hành phiếu lương. Kế toán chuyển tiền thủ công sau bước này.', 'success'); }} onClose={() => { setIsPreparationOpen(false); void fetchDetail(); }} onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }} />}
         {/* Khung cảnh báo lỗi hành động */}
         {actionError && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
