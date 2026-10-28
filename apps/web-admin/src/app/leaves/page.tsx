@@ -1,4 +1,5 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { authFetch, getUserInfo } from '../../lib/auth';
@@ -7,7 +8,6 @@ import { useVisibilityInterval } from '../../hooks/useVisibilityInterval';
 import { CalendarDays, Check, X, Search, Filter } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/providers/ToastProvider';
-import { useGSAP, animateStagger } from '../../lib/motion';
 import LeaveCalendar from '@/components/LeaveCalendar';
 import { leavesOnDay, approvedPeople } from '@/lib/leaveCalendar';
 import EmptyState3D from '../../components/ui/EmptyState3D';
@@ -340,19 +340,12 @@ export default function LeavesPage() {
   };
 
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
-  const hasAnimatedLeavesRef = useRef<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'leaves');
 
-  useGSAP(() => {
-    if (!hasAnimatedLeavesRef.current && !loading && leaves.length > 0 && tableBodyRef.current) {
-      hasAnimatedLeavesRef.current = true;
-      if (leaves.length < 30) {
-        animateStagger('.leave-table-row', { duration: 0.25 }, 0.02);
-      }
-    }
-  }, { scope: tableBodyRef, dependencies: [loading, leaves.length > 0] });
 
   return (
-    <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
+    <main ref={motionScope} data-fp-motion-scope className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
