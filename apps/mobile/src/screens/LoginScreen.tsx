@@ -104,9 +104,15 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   const handleGoogle = async () => {
     if (loading) return;
     setLoading(true);
+    setShowSlowWarning(false);
+    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
     try { const data = await loginWithGoogle(); if (data) await acceptSession(data); }
     catch (error) { Alert.alert("Đăng nhập Google", identityError(error)); }
-    finally { setLoading(false); }
+    finally {
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+      setShowSlowWarning(false);
+      setLoading(false);
+    }
   };
 
   const handleLogin = async () => {
