@@ -8,11 +8,11 @@
         "image": "/payroll-guide/v2/timesheets-month.png",
         "alt": "Ảnh minh họa: Chọn kỳ và hiểu nguồn dữ liệu",
         "actions": [
-          "Chọn tháng tại Kỳ làm việc ở góc trên. Kỳ này được giữ khi chuyển giữa hai khu.",
-          "Đọc nhãn Công hệ thống: số liệu có thể gồm ca làm, nghỉ phép và chính sách công từ server.",
-          "Tìm theo tên, mã nhân viên hoặc phòng ban. Kéo ngang để xem các ngày còn lại."
+          "Vào Công & Lương → Kiểm tra chấm công. Chọn tháng tại Kỳ làm việc ở góc trên bên phải.",
+          "Bảng Tổng hợp nhân viên hiển thị công hệ thống, tổng giờ, tăng ca và số mục cần xác nhận. Tìm đúng người bằng tên hoặc mã NV.",
+          "Bấm Xem từng ngày ở dòng nhân viên để mở bảng ngày; không cần kéo qua tất cả ngày ngay từ đầu."
         ],
-        "check": "Công hệ thống chưa phải bảng Excel đã duyệt và chưa phải tiền lương.",
+        "check": "Đã chọn đúng tháng và đúng nhân viên. Đây là dữ liệu app ghi nhận, chưa phải bảng công Excel đã duyệt để trả lương.",
         "width": 1280,
         "height": 720
       },
@@ -98,16 +98,16 @@
         "image": "/payroll-guide/v2/payroll.png",
         "alt": "Ảnh minh họa: Chọn đúng kỳ làm lương",
         "actions": [
-          "Chọn tháng ở Kỳ làm việc rồi mở Lập & gửi lương. Danh sách chỉ hiển thị các kỳ của tháng này.",
-          "Đọc trạng thái nháp/đã phát hành/đã thu hồi trước khi mở một kỳ.",
-          "Tìm tên kỳ hoặc lọc trạng thái khi có nhiều lần lập bảng trong tháng."
+          "Vào Công & Lương → Lập & gửi lương, chọn tháng cần trả lương.",
+          "Nếu đã có kỳ, bấm Tiếp tục lập lương ở đúng dòng. Đọc riêng hai nhãn Công và Phiếu lương để biết tài liệu nào đã gửi.",
+          "Nếu chưa có kỳ, bắt đầu bằng Nhập Excel chấm công. Không phải tạo kỳ trống trước."
         ],
         "check": "Xem công, phát hành bảng công và phát hành phiếu lương là các bước riêng.",
         "width": 1280,
         "height": 720
       },
       {
-        "title": "Tạo kỳ công nếu cần",
+        "title": "Khi nào cần tạo kỳ trống?",
         "image": "/payroll-guide/v2/payroll-create.png",
         "alt": "Ảnh minh họa: Tạo kỳ công nếu cần",
         "actions": [
@@ -115,7 +115,7 @@
           "Kiểm tra tháng, năm, tên kỳ và ghi chú. Tháng mặc định theo kỳ đang chọn ở trên.",
           "Chỉ bấm Tạo kỳ công sau khi chắc chắn không trùng kỳ dự định sử dụng."
         ],
-        "check": "Không cần tạo một kỳ cho mỗi nhân viên; một kỳ có thể chứa nhiều người.",
+        "check": "Có file Excel: bỏ qua bước này, chuyển tới Nhập Excel chấm công. Tạo kỳ trống chỉ là cách làm thủ công khi thực sự cần.",
         "roles": [
           "SUPER_ADMIN",
           "IT"
@@ -128,9 +128,9 @@
         "image": "/payroll-guide/v2/payroll-import.png",
         "alt": "Ảnh minh họa: Nhập Excel chấm công",
         "actions": [
-          "Bấm Nhập bảng chấm công hoặc Nhập Excel chấm công. Chọn file .xlsx đúng mẫu.",
-          "Kiểm tra tháng/năm đọc từ tiêu đề, các nhóm Khớp/Không khớp/Cảnh báo và mã NV.",
-          "Xem trước toàn bộ số công và giờ tăng ca rồi xác nhận áp dụng vào kỳ nháp."
+          "Chuẩn bị file .xlsx đã được công ty kiểm tra; mỗi nhân viên cần đúng mã NV đang dùng trên hệ thống. Giữ một bản file gốc.",
+          "Bấm Nhập Excel chấm công → chọn file. Kiểm tra tháng/năm được nhận từ file trước khi đi tiếp.",
+          "Chờ bảng xem trước xuất hiện. Chưa xác nhận áp dụng ở bước chọn file; chuyển sang bước Đối soát Excel trước khi lưu."
         ],
         "check": "8 giờ = 1 công; công chuẩn 28. Dòng không khớp tài khoản chưa được coi là đã nhập.",
         "roles": [
@@ -162,9 +162,9 @@
         "image": "/payroll-guide/v2/salary-profile.png",
         "alt": "Ảnh minh họa: Thiết lập hồ sơ lương",
         "actions": [
-          "Mở Thiết lập & thao tác khác → Hồ sơ lương nhân viên. Tìm đúng nhân viên theo tên hoặc mã NV.",
-          "Nhập lương cơ bản, thưởng công việc và trách nhiệm; có thể dùng bảng trực tiếp hoặc mẫu Excel được hỗ trợ.",
-          "Kiểm tra tổng danh nghĩa rồi Lưu thay đổi. Mức này được dùng cho các kỳ sau."
+          "Mở Thiết lập & thao tác khác → Hồ sơ lương nhân viên. Tìm đúng tên và mã NV.",
+          "Nhập mức lương cơ bản, thưởng công việc và lương trách nhiệm theo hồ sơ công ty; kiểm tra tổng rồi Lưu thay đổi.",
+          "Đây là mức lương nền dùng cho kỳ tính lương. Tiền tăng ca, thưởng đủ ngày, hỗ trợ và giảm trừ của từng kỳ được kiểm tra riêng khi lập phiếu."
         ],
         "check": "Không có nhân viên trong danh sách: kiểm tra tài khoản và phạm vi quyền; không điền tiền cho người chưa xác định.",
         "width": 1152,
@@ -186,22 +186,22 @@
         "image": "/payroll-guide/v2/payroll-detail.png",
         "alt": "Ảnh minh họa: Kiểm tra công trong một kỳ",
         "actions": [
-          "Mở một kỳ từ Lập & gửi lương, đọc tên kỳ, tháng và trạng thái.",
-          "Kiểm tra từng nhân viên, công thực tế, công chuẩn và giờ tăng ca đã nhập.",
-          "Nếu sai dữ liệu Excel, quay lại chỉnh file rồi nhập lại đúng kỳ nháp theo quyền được cấp."
+          "Từ Lập & gửi lương, bấm Tiếp tục lập lương ở đúng kỳ; kiểm tra tên kỳ, tháng và trạng thái.",
+          "Trong Kiểm tra từng nhân viên, đối chiếu mã NV, công chuẩn/thực tế và giờ tăng ca với file Excel đã duyệt.",
+          "Bật Thêm nghỉ phép & file nếu cần xem các cột bổ sung. Các thống kê và thao tác gửi nằm trong mục thu gọn, bấm để mở khi cần."
         ],
         "check": "Giữ riêng dữ liệu công hệ thống và công đã được kế toán xác nhận.",
         "width": 1280,
         "height": 720
       },
       {
-        "title": "Kiểm tra và sửa khoản trên từng phiếu",
+        "title": "Lập và kiểm tra phiếu lương hàng loạt",
         "image": "/payroll-guide/v2/salary-prepare.png",
         "alt": "Ảnh minh họa: Lập phiếu lương hàng loạt",
         "actions": [
-          "Trong danh sách nhân viên của kỳ, bấm Xem & Sửa khoản ở đúng người để mở các khoản trên phiếu.",
-          "Đối chiếu các nhóm thu nhập, khoản khác, giảm trừ và ghi chú; chỉ sửa khoản khi đã được kế toán xác nhận.",
-          "Kiểm tra tổng thực lãnh và trạng thái khóa trước khi lưu. Nếu dùng một quy trình lập phiếu hàng loạt khác, chỉ làm khi nút đó thực sự có trên bản đang dùng."
+          "Ở kỳ nháp, bấm nút chuẩn bị phiếu lương để mở bảng Một bảng duyệt. Phiếu cho từng người. Kiểm tra từng nhân viên và số công tính lương trên mẫu số 28.",
+          "Nhập số tiền tăng ca, thưởng đủ ngày và các khoản cần duyệt theo kỳ. Bấm tên nhân viên để xem toàn bộ phiếu; không tự suy tiền thưởng từ số giờ.",
+          "Nếu sửa tiền, bấm Cập nhật xem trước. Đối chiếu thực lãnh và xử lý cảnh báo, đánh dấu Tôi đã đối chiếu… rồi bấm Lưu … phiếu nháp. Lưu nháp chưa gửi cho nhân viên."
         ],
         "check": "Tăng ca và thưởng do kế toán nhập/duyệt; phần vượt 28 công không tự biến thành tiền thưởng.",
         "width": 1280,
@@ -228,9 +228,9 @@
         "image": "/payroll-guide/v2/salary-publish.png",
         "alt": "Ảnh minh họa: Phát hành và kiểm tra trên mobile",
         "actions": [
-          "Mở Gửi công/lương & thao tác kỳ. Kiểm tra lại người nhận và số liệu trước khi dùng nút gửi. Đọc thông báo xác nhận của hệ thống.",
-          "Phát hành bảng công và phiếu lương bằng các thao tác tương ứng; một loại đã phát hành không có nghĩa loại kia đã phát hành.",
-          "Nhân viên mở app, kiểm tra kỳ trong Bảng công/Phiếu lương và thông báo. Nếu chưa thấy, kiểm tra tài khoản, kỳ và trạng thái phát hành."
+          "Sau khi đã lưu và kiểm tra phiếu, mở Gửi công/lương & thao tác kỳ ở đầu trang. Kiểm tra đúng kỳ và đúng người nhận.",
+          "Bấm 1. Gửi bảng công cho nhân viên và đọc hộp xác nhận. Sau đó dùng 2. Gửi phiếu lương khi các phiếu đã sẵn sàng; hai thao tác gửi độc lập.",
+          "Kiểm tra trạng thái gửi thành công. Nhân viên vào đúng tài khoản trên mobile → Bảng công/Phiếu lương → đúng tháng, đồng thời kiểm tra thông báo trong app."
         ],
         "check": "Phát hành phiếu không chuyển tiền ngân hàng. Thông báo đẩy còn phụ thuộc quyền thông báo và cấu hình thiết bị.",
         "width": 448,
@@ -241,9 +241,9 @@
         "image": "/payroll-guide/v2/salary-publish.png",
         "alt": "Ảnh minh họa: Khi cần sửa sau phát hành",
         "actions": [
-          "Đọc trạng thái và quyền được cấp trước khi sửa. Không nhập đè vào kỳ đang phát hành.",
-          "Nếu quy trình cho phép thu hồi, đọc kỹ tác động và xác nhận đúng kỳ; sau đó kiểm tra lại trước khi phát hành lại.",
-          "Chỉ xóa dữ liệu thử đã xác định rõ. Không dùng xóa kỳ để xử lý sai lệch chưa được đối chiếu."
+          "Nếu nhân viên chưa thấy: kiểm tra đúng tài khoản, tháng và nhãn đã gửi của từng loại tài liệu. Lưu nháp hoặc tải file lên chưa làm nhân viên nhận được phiếu.",
+          "Nếu cần sửa sau khi gửi: kiểm tra quyền và trạng thái khóa; chỉ dùng thu hồi khi đúng quy trình, đọc tác động rồi kiểm tra lại trước khi gửi lại.",
+          "Không xóa kỳ để sửa sai số. Khi thông báo đẩy chưa tới, kiểm tra thông báo trong app và quyền thông báo của điện thoại."
         ],
         "check": "Nhật ký thao tác có thể vẫn được giữ. Không dùng số tiền minh họa trong ảnh để tính lương thật.",
         "width": 448,
