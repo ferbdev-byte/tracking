@@ -1,3 +1,11 @@
+import type { PeriodReportSummaryData } from './timesheetExporter';
+
+// The summary endpoint returns a flat payload; older cached responses may be wrapped.
+export function readReportSummary(value: PeriodReportSummaryData | { data?: PeriodReportSummaryData } | null | undefined): PeriodReportSummaryData | null {
+  if (!value) return null;
+  return 'meta' in value ? value : value.data || null;
+}
+
 export type ReviewFilter = 'all' | 'review' | 'late' | 'absence' | 'end';
 export type ReportSort = 'hours' | 'name' | 'late';
 export interface ReportRow {
