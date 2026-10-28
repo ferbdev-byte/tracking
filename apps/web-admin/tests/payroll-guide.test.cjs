@@ -19,16 +19,16 @@ assert.equal(getPayrollGuides('SUPER_ADMIN').length,4);
 const props={initialGuide:getPayrollGuides('SUPER_ADMIN')[0],guides:getPayrollGuides('SUPER_ADMIN')};
 function render(){si=ri=ei=0;pending=[];const tree=GuideViewer(props);pending.forEach(f=>f());return tree;}
 function find(node,p){if(!node||typeof node!=='object')return null;if(p(node))return node;for(const c of [node.props?.children].flat(Infinity)){const match=find(c,p);if(match)return match;}return null;}
-let tree=render();assert.equal(shows,1,'auto-open on workspace entry');
-find(tree,n=>n.props?.['aria-label']==='Đóng hướng dẫn bảng công').props.onClick();tree=render();assert.equal(dialog.open,false);
-const event={button:0,target:new Element('https://example.test/timesheets')};
-listeners.click({...event,ctrlKey:true});render();assert.equal(dialog.open,false);
-listeners.click({...event,target:new Element('https://example.test/reports')});render();assert.equal(dialog.open,false,'other features cannot open this guide');
-listeners.click(event);tree=render();assert.equal(dialog.open,true,'workspace click reopens');
+let tree=render();assert.equal(shows,0,'entry must not auto-open');assert.equal(dialog.open,false);
+assert.equal(listeners.click,undefined,'navigation cannot open the guide');
+find(tree,n=>n.props?.['aria-haspopup']==='dialog').props.onClick();tree=render();assert.equal(dialog.open,true,'explicit guide button opens');
+find(tree,n=>n.type==='button'&&n.props?.children==='Đóng, không tự hiện lại').props.onClick();tree=render();assert.equal(dialog.open,false);
+render();assert.equal(dialog.open,false,'ordinary rerenders cannot reopen');
+find(tree,n=>n.props?.['aria-haspopup']==='dialog').props.onClick();tree=render();assert.equal(dialog.open,true,'manual reopen remains available');
 find(tree,n=>n.type==='select').props.onChange({target:{value:'review'}});tree=render();assert.ok(find(tree,n=>n.type==='h2').props.children.includes('Cần kiểm tra'));
 find(tree,n=>n.type==='button'&&n.props?.className===undefined&&Array.isArray(n.props?.children)&&n.props.children[0]==='Tiếp')?.props.onClick();
 for(const guide of content)for(const step of guide.steps){assert.ok(step.actions.length>=3);const bytes=fs.readFileSync(path.join(root,'public',step.image));assert.equal(bytes.subarray(1,4).toString(),'PNG');assert.equal(bytes.readUInt32BE(16),step.width);assert.equal(bytes.readUInt32BE(20),step.height);}
 assert.equal(content.length,4);assert.equal(content.reduce((n,g)=>n+g.steps.length,0),16);
 const download=fs.readFileSync(path.join(root,'public/payroll-guide/huong-dan-bang-cong.html'),'utf8');assert.equal((download.match(/data:image\/png;base64/g)||[]).length,16);
 for(const file of ['src/components/Header.tsx','src/components/AppShell.tsx','src/app/help/page.tsx'])assert.ok(!fs.readFileSync(path.join(root,file),'utf8').includes('GuideEntry'),'global guides removed');
-console.log('PASS: scoped auto-open/close/reopen, normal navigation, role-filtered instructions, 16 illustrated steps, offline HTML and no global guide integration');
+console.log('PASS: manual-only guide, footer close/reopen, no navigation listener, role-filtered instructions, 16 illustrated steps, offline HTML and no global guide integration');
