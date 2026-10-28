@@ -6,8 +6,9 @@ jest.mock('../src/services/notification', () => ({ deliverPushNotification: jest
 let period: any, tx: any, db: any, service: PayrollService;
 beforeEach(() => {
   jest.clearAllMocks();
-  period = { id: 'period-test', organizationId: 'org-test', month: 9, year: 2026, status: 'DRAFT', salaryStatus: 'DRAFT', slips: [{ id: 'slip-test', userId: 'user-test', salaryStatus: 'DRAFT', hasSalaryProfile: true, salaryFileUrl: null, _count: { items: 3 } }] };
+  period = { id: 'period-test', organizationId: 'org-test', month: 9, year: 2026, status: 'DRAFT', salaryStatus: 'DRAFT', slips: [{ id: 'slip-test', userId: 'user-test', salaryStatus: 'DRAFT', actualWorkDays:28, hasSalaryProfile: true, salaryFileUrl: null, _count: { items: 3 } }] };
   tx = { $queryRaw: jest.fn().mockResolvedValue([{ id: period.id }]), payrollPeriod: { findFirst: jest.fn(async () => period), update: jest.fn(async ({ data }: any) => Object.assign(period, data)) }, payrollSlip: { update: jest.fn(), updateMany: jest.fn(async ({ where, data }: any) => { period.slips.filter((s: any) => !where?.id?.in || where.id.in.includes(s.id)).forEach((s: any) => Object.assign(s, data)); return { count: 1 }; }) }, payrollStatusHistory: { create: jest.fn() }, notification: { createMany: jest.fn().mockResolvedValue({ count: 1 }) } };
+  tx.employeeSalaryProfile={findMany:jest.fn(async()=>period.slips.map((s:any)=>({userId:s.userId,baseSalary:3000000n,positionBonus:1000000n,responsibilityBonus:1000000n})))};
   let previous = Promise.resolve();
   db = { $transaction: jest.fn((fn: any) => { const next = previous.then(() => fn(tx)); previous = next.catch(() => undefined); return next; }) };
   service = new PayrollService(db);
@@ -65,4 +66,10 @@ test('mobile reads published individual slips in a partial period, keeps identit
 test('manual edits cannot overwrite an individually published slip in a partially sent period',async()=>{
  db.payrollPeriod={findFirst:jest.fn().mockResolvedValue(period)};db.user={findFirst:jest.fn().mockResolvedValue({id:'user-test'})};tx.payrollSlip.findUnique=jest.fn().mockResolvedValue({...period.slips[0],salaryStatus:'PUBLISHED'});tx.payrollItem={deleteMany:jest.fn()};
  await expect(service.upsertSlip('org-test',period.id,{userId:'user-test',items:[{name:'Base',group:'INCOME',amount:5000000}]})).rejects.toThrow('Phiếu đã phát hành');expect(tx.payrollItem.deleteMany).not.toHaveBeenCalled();
+});
+
+test('selected publish rejects zero or missing monthly profile even when hasSalaryProfile flag is true',async()=>{
+ tx.employeeSalaryProfile.findMany.mockResolvedValue([{userId:'user-test',baseSalary:0n,positionBonus:0n,responsibilityBonus:0n}]);
+ await expect(service.publishSalaryPeriod('org-test',period.id,'admin-test',['slip-test'])).rejects.toThrow('mức lương');
+ expect(tx.notification.createMany).not.toHaveBeenCalled();expect(tx.payrollSlip.updateMany).not.toHaveBeenCalled();
 });
