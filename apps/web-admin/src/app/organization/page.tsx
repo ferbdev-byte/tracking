@@ -1,6 +1,7 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Building2,
@@ -64,6 +65,8 @@ export default function OrganizationPage() {
 
   // Page States
   const [loading, setLoading] = useState(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'organization');
   const [pageError, setPageError] = useState<string | null>(null);
   const [isForbidden, setIsForbidden] = useState(false);
   const [unitSearch, setUnitSearch] = useState('');
@@ -405,7 +408,7 @@ export default function OrganizationPage() {
   const visibleDepartments = departments.filter(dept => { const q = unitSearch.trim().toLocaleLowerCase('vi'); return !q || dept.name.toLocaleLowerCase('vi').includes(q) || getTeamsForDepartment(dept.id).some(t => t.name.toLocaleLowerCase('vi').includes(q)) || getUsersForDepartment(dept.id).some(u => `${u.fullName || ''} ${u.username}`.toLocaleLowerCase('vi').includes(q)); });
 
   return (
-    <div className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
+    <div ref={motionScope} data-fp-motion-scope className="flex flex-col h-full overflow-hidden relative bg-[var(--fp-bg-base)] text-[var(--fp-text-primary)]">
       {/* ── Background Glow ── */}
       <div className="absolute top-[-100px] left-[-100px] w-[400px] h-[400px] rounded-full bg-[var(--fp-accent)]/10 blur-[150px] pointer-events-none z-0" />
 
@@ -503,7 +506,7 @@ export default function OrganizationPage() {
         {!isForbidden && !pageError && (
           <div className="flex flex-col gap-4 h-full">
             {/* Organization Overview Card */}
-            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md rounded-2xl shadow-[var(--fp-shadow-float)] border border-[var(--fp-border)] p-6 shrink-0 animate-fp-fade-up relative overflow-hidden">
+            <div data-fp-motion="panel" className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md rounded-2xl shadow-[var(--fp-shadow-float)] border border-[var(--fp-border)] p-6 shrink-0 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--fp-accent)]/5 rounded-full blur-[40px] pointer-events-none" />
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
                 <div className="flex items-center gap-4">
