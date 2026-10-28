@@ -130,7 +130,7 @@
         "actions": [
           "Chuẩn bị file .xlsx đã được công ty kiểm tra; mỗi nhân viên cần đúng mã NV đang dùng trên hệ thống. Giữ một bản file gốc.",
           "Bấm Nhập Excel chấm công → chọn file. Kiểm tra tháng/năm được nhận từ file trước khi đi tiếp.",
-          "Chờ bảng xem trước xuất hiện. Chưa xác nhận áp dụng ở bước chọn file; chuyển sang bước Đối soát Excel trước khi lưu."
+          "Sau khi đối chiếu bảng xem trước Excel và xác nhận nhập, hệ thống mở ngay bước Kiểm tra bảng lương của tháng. Không phải tìm lại kỳ hay lập từng phiếu."
         ],
         "check": "8 giờ = 1 công; công chuẩn 28. Dòng không khớp tài khoản chưa được coi là đã nhập.",
         "roles": [
@@ -199,9 +199,9 @@
         "image": "/payroll-guide/v2/salary-prepare.png",
         "alt": "Ảnh minh họa: Lập phiếu lương hàng loạt",
         "actions": [
-          "Ở kỳ nháp, bấm nút chuẩn bị phiếu lương để mở bảng Một bảng duyệt. Phiếu cho từng người. Kiểm tra từng nhân viên và số công tính lương trên mẫu số 28.",
+          "Sau khi nhập Excel, kiểm tra công và tiền ngay trong một bảng. Nếu một dòng báo thiếu mức lương, bấm Bổ sung mức lương ngay tại đây; lưu xong hệ thống tính lại và giữ các khoản bạn đã nhập.",
           "Nhập số tiền tăng ca, thưởng đủ ngày và các khoản cần duyệt theo kỳ. Bấm tên nhân viên để xem toàn bộ phiếu; không tự suy tiền thưởng từ số giờ.",
-          "Nếu sửa tiền, bấm Cập nhật xem trước. Kiểm tra thực lãnh, xử lý cảnh báo rồi đánh dấu đã đối chiếu. Bấm Tạo & gửi … phiếu về app để hệ thống lưu và gửi cho từng người; hoặc Lưu … phiếu nháp nếu chưa muốn gửi. Kế toán chuyển tiền thủ công sau khi gửi phiếu."
+          "Sửa tiền nếu cần rồi bấm Tính lại số tiền. Khi không còn lỗi, chọn Tiếp: Xem trước & gửi. Tại bước tiếp theo, kiểm tra từng người nhận và phiếu, đánh dấu đã đối chiếu rồi bấm Tạo & gửi … phiếu về app."
         ],
         "check": "Tăng ca và thưởng do kế toán nhập/duyệt; phần vượt 28 công không tự biến thành tiền thưởng.",
         "width": 1280,
@@ -230,7 +230,7 @@
         "actions": [
           "Sau khi đã lưu và kiểm tra phiếu, mở Gửi công/lương & thao tác kỳ ở đầu trang. Kiểm tra đúng kỳ và đúng người nhận.",
           "Bấm 1. Gửi bảng công cho nhân viên và đọc hộp xác nhận. Sau đó dùng 2. Gửi phiếu lương khi các phiếu đã sẵn sàng; hai thao tác gửi độc lập.",
-          "Kiểm tra trạng thái gửi thành công. Nhân viên vào đúng tài khoản trên mobile → Bảng công/Phiếu lương → đúng tháng, đồng thời kiểm tra thông báo trong app."
+          "Màn Hoàn tất hiển thị số phiếu phát hành thành công. Nhân viên xem phiếu đúng tháng trên app. Sau đó kế toán chuyển tiền thủ công và đối chiếu ngân hàng; hệ thống chưa xác nhận đã thanh toán."
         ],
         "check": "Phát hành phiếu không chuyển tiền ngân hàng. Thông báo đẩy còn phụ thuộc quyền thông báo và cấu hình thiết bị.",
         "width": 448,
