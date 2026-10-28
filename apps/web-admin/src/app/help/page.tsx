@@ -1,6 +1,7 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   ShieldCheck,
@@ -65,6 +66,8 @@ export default function AdminHelpPage() {
   const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
   const ADMIN_GUIDE_DATA = useMemo(() => WORKSPACE_HELP.filter(item => !item.itOnly || userInfo?.role === 'IT'), [userInfo?.role]);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !isAuthChecking, 'help');
 
   // Trì hoãn bằng setTimeout(..., 0) để né rule react-hooks/set-state-in-effect và đảm bảo
   // quá trình hydration hoàn tất trước khi đọc dữ liệu đăng nhập từ localStorage.
@@ -309,7 +312,7 @@ export default function AdminHelpPage() {
   }
 
   return (
-    <div className="admin-help-wrapper min-h-screen text-[var(--fp-text-primary)] pb-16">
+    <div ref={motionScope} data-fp-motion-scope className="admin-help-wrapper min-h-screen text-[var(--fp-text-primary)] pb-16">
       {/* ─── Print Styles ─── */}
       <style jsx global>{`
         @media print {
