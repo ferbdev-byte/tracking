@@ -35,7 +35,8 @@
     "socket.io": "^4.7.2",
     "socket.io-client": "^4.8.4",
     "xss-clean": "^0.1.4",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "firebase-admin": "14.5.0"
   },
   "optionalDependencies": {
     "canvas": "^3.2.3"
