@@ -17,5 +17,6 @@ buttons[0].props.onClick(); assert.equal(prepared, 1); assert.equal(imported, 0,
 tree = Workflow({ draft: false, onPrepare() { throw Error('locked'); } });
 assert.equal(all(tree).filter(n => n.type === 'button').length, 0, 'Locked draft never offers prepare');
 const detail = fs.readFileSync(path.join(root, 'src/app/payroll/[id]/page.tsx'), 'utf8');
-assert.ok(detail.includes('period.salaryStatus')); assert.ok(detail.includes('totals.readySalaryCount === 0')); assert.ok(detail.includes('setIsPublishSalaryModalOpen(true)')); assert.ok(detail.includes('setIsPublishModalOpen(true)'));
-console.log('PASS: role-aware landing, explicit and legacy routes, one preparation action, locked state and publication guards retained');
+assert.ok(detail.includes('canViewPayroll'));assert.ok(detail.includes('PayrollPreparation'));assert.ok(detail.includes(' inline '));assert.ok(detail.includes('publishSalaryPeriodApi(periodId, ids)'));
+for(const legacy of ['PayrollWorkflow','setIsPublishSalaryModalOpen','Kiểm tra từng nhân viên','Lịch sử thay đổi trạng thái'])assert.ok(!detail.includes(legacy),`Legacy duplicate flow removed: ${legacy}`);
+console.log('PASS: role-aware landing, explicit and legacy routes, one inline table, no duplicate legacy table or whole-period publish button');
