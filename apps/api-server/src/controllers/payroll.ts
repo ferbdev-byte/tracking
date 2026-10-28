@@ -493,7 +493,9 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
     const authUser = req.authUser!;
     const { id } = req.params;
 
-    const result = await payrollService.publishSalaryPeriod(authUser.organizationId, id, authUser.id);
+    const ids = req.body?.slipIds;
+    if (ids !== undefined && (!Array.isArray(ids) || !ids.length || ids.length > 500 || ids.some((value: unknown) => typeof value !== 'string' || !/^[0-9a-f-]{36}$/i.test(value)) || new Set(ids).size !== ids.length)) return res.status(400).json({ error: 'Danh sách phiếu không hợp lệ.' });
+    const result = await payrollService.publishSalaryPeriod(authUser.organizationId, id, authUser.id, ids);
 
     logAuditEvent({
       req,
@@ -502,7 +504,7 @@ export const publishAdminSalaryPeriod = async (req: AuthorizedRequest, res: Resp
       resourceId: id,
       metadata: {
         periodId: id,
-        salaryStatus: 'PUBLISHED',
+        salaryStatus: result.salaryStatus,
         publishedSlipCount: result.publishedSlipCount,
         alreadyPublished: (result as any).alreadyPublished || false
       }
