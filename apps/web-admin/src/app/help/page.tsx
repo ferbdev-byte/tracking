@@ -34,7 +34,8 @@ import {
   Menu,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp } from '@/lib/auth';
-import { ADMIN_GUIDE_DATA } from '../../content/adminGuide';
+import { reportSearchText } from '@/lib/reportReview';
+import { WORKSPACE_HELP } from '@/content/workspaceHelp';
 import { LucianFaqAccordion } from '@/components/ui/LucianFaqAccordion';
 
 // Map icon string to Lucide component
@@ -62,6 +63,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
 
 export default function AdminHelpPage() {
   const [userInfo, setUserInfo] = useState<{ username: string; role: string } | null>(null);
+  const ADMIN_GUIDE_DATA = useMemo(() => WORKSPACE_HELP.filter(item => !item.itOnly || userInfo?.role === 'IT'), [userInfo?.role]);
   const [isAuthChecking, setIsAuthChecking] = useState(true);
 
   // Trì hoãn bằng setTimeout(..., 0) để né rule react-hooks/set-state-in-effect và đảm bảo
@@ -89,22 +91,22 @@ export default function AdminHelpPage() {
 
   // Handle Search Filtering
   const filteredChapters = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = reportSearchText(searchQuery);
     if (!query) return ADMIN_GUIDE_DATA;
 
     return ADMIN_GUIDE_DATA.map((chapter) => {
-      const matchChapterTitle = chapter.title.toLowerCase().includes(query);
+      const matchChapterTitle = reportSearchText(chapter.title).includes(query);
       const filteredSections = chapter.sections.filter((sec) => {
-        const matchTitle = sec.title.toLowerCase().includes(query);
-        const matchSummary = sec.summary.toLowerCase().includes(query);
+        const matchTitle = reportSearchText(sec.title).includes(query);
+        const matchSummary = reportSearchText(sec.summary).includes(query);
         const matchSteps = sec.steps?.some(
-          (s) => s.title.toLowerCase().includes(query) || s.desc.toLowerCase().includes(query)
+          (s) => reportSearchText(s.title).includes(query) || reportSearchText(s.desc).includes(query)
         );
-        const matchParagraphs = sec.paragraphs?.some((p) => p.toLowerCase().includes(query));
-        const matchNotes = sec.notes?.some((n) => n.toLowerCase().includes(query));
-        const matchWarnings = sec.warnings?.some((w) => w.toLowerCase().includes(query));
+        const matchParagraphs = sec.paragraphs?.some((p) => reportSearchText(p).includes(query));
+        const matchNotes = sec.notes?.some((n) => reportSearchText(n).includes(query));
+        const matchWarnings = sec.warnings?.some((w) => reportSearchText(w).includes(query));
         const matchTables = sec.tables?.rows.some((row) =>
-          row.some((cell) => cell.toLowerCase().includes(query))
+          row.some((cell) => reportSearchText(cell).includes(query))
         );
 
         return (
@@ -124,7 +126,7 @@ export default function AdminHelpPage() {
         sections: filteredSections,
       };
     }).filter((chapter) => chapter.sections.length > 0);
-  }, [searchQuery]);
+  }, [searchQuery, ADMIN_GUIDE_DATA]);
 
   // Count total matches
   const totalMatchedSections = useMemo(() => {
@@ -401,7 +403,7 @@ export default function AdminHelpPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
-                  Tài liệu Hướng dẫn Quản trị viên
+                  Hướng dẫn theo chức năng web
                 </h1>
                 <span
                   className="hidden sm:inline-block px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30"
@@ -410,7 +412,7 @@ export default function AdminHelpPage() {
                 </span>
               </div>
               <p className="text-xs text-[var(--fp-text-muted)] line-clamp-1">
-                Cẩm nang vận hành, quy tắc tính công và quản trị kỹ thuật chuyên sâu FieldPulse
+                Chọn đúng mục trên menu, xem các bước và mở màn hình để thao tác.
               </p>
             </div>
           </div>
@@ -508,6 +510,9 @@ export default function AdminHelpPage() {
       </div>
 
       {/* ─── Main Content Layout ─── */}
+      <nav aria-label="Mở chức năng từ hướng dẫn" className="help-no-print max-w-7xl mx-auto px-4 sm:px-6 pt-4 flex flex-wrap gap-2">
+        {ADMIN_GUIDE_DATA.filter(item => item.href).map(item => <Link key={item.id} href={item.href!} className="px-3 py-2 rounded-lg border border-[var(--fp-border)] text-xs text-[var(--fp-text-secondary)] hover:text-orange-400">Mở {item.title} ↗</Link>)}
+      </nav>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 flex gap-8 items-start">
         {/* ─── Desktop Sticky TOC (Left Column) ─── */}
         <aside
@@ -525,15 +530,15 @@ export default function AdminHelpPage() {
           >
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-800">
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--fp-text-muted)]">
-                Mục lục tài liệu
+                Các mục trên web
               </span>
               <span className="text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-[var(--fp-text-secondary)]">
-                {ADMIN_GUIDE_DATA.length} chương
+                {filteredChapters.length} mục
               </span>
             </div>
 
             <nav className="space-y-1">
-              {ADMIN_GUIDE_DATA.map((chapter) => {
+              {filteredChapters.map((chapter) => {
                 const IconComp = ICON_MAP[chapter.iconName] || BookMarked;
                 const isExpanded = expandedChapters[chapter.id] || Boolean(searchQuery);
                 const isChapterActive = activeChapterId === chapter.id;
@@ -629,7 +634,7 @@ export default function AdminHelpPage() {
               </div>
 
               <div className="space-y-2 flex-1">
-                {ADMIN_GUIDE_DATA.map((chapter) => {
+                {filteredChapters.map((chapter) => {
                   const IconComp = ICON_MAP[chapter.iconName] || BookMarked;
                   return (
                     <div key={chapter.id} className="space-y-1">
@@ -728,11 +733,12 @@ export default function AdminHelpPage() {
                             {chapter.title}
                           </h2>
                           <span className="text-xs text-[var(--fp-text-muted)]">
-                            {chapter.sections.length} nội dung chi tiết
+                            {chapter.sections.length} phần hướng dẫn
                           </span>
                         </div>
                       </div>
 
+                      {chapter.href && <Link href={chapter.href} className="help-no-print text-xs font-semibold text-orange-400 rounded-lg border border-orange-500/30 px-3 py-2">Mở {chapter.title} ↗</Link>}
                       {chapter.badge && (
                         <span
                           className="px-2.5 py-1 rounded-full text-xs font-semibold"
