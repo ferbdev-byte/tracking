@@ -646,6 +646,7 @@ export class PayrollService {
 
     // Lưu vào database trong transaction để đảm bảo atomic
     const slip = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       // Tìm xem đã có phiếu của nhân viên trong kỳ chưa
       const existingSlip = await tx.payrollSlip.findUnique({
         where: {
@@ -656,6 +657,7 @@ export class PayrollService {
         }
       });
 
+      if (existingSlip?.salaryStatus === 'PUBLISHED') throw new Error('Phiếu đã phát hành; không được ghi đè số tiền.');
       let currentSlipId: string;
 
       if (existingSlip) {
@@ -1208,6 +1210,7 @@ export class PayrollService {
         }
       }
 
+      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${period.id} AND "organizationId" = ${organizationId} FOR UPDATE`;
       // 2. Lấy danh sách nhân viên active trong organization có employeeCode
       const activeUsers = await tx.user.findMany({
         where: {
@@ -1313,6 +1316,7 @@ export class PayrollService {
           include: { items: true }
         });
 
+        if (existingSlip?.salaryStatus === 'PUBLISHED') { unmatchedRows.push({ employeeCode: row.employeeCode, fullName: row.fullName, reason: 'Phiếu đã phát hành, giữ nguyên dữ liệu cũ.' }); continue; }
         // Lấy hồ sơ lương để tự tính
         const salaryProfile = await tx.employeeSalaryProfile.findUnique({
           where: { organizationId_userId: { organizationId, userId: matchedUser.id } }
@@ -2032,7 +2036,7 @@ export class PayrollService {
    * Push notification: "Lương đã về" / "Lương tháng M/YYYY đã về"
    * Lỗi gửi push không rollback transaction
    */
-  public async publishSalaryPeriod(organizationId: string, periodId: string, publishedById: string) {
+  public async publishSalaryPeriod(organizationId: string, periodId: string, publishedById: string, selectedSlipIds?: string[]) {
     const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const period = await tx.payrollPeriod.findFirst({
@@ -2055,18 +2059,22 @@ export class PayrollService {
         throw new Error('Không tìm thấy kỳ công / kỳ lương');
       }
 
+      if (selectedSlipIds && (!selectedSlipIds.length || new Set(selectedSlipIds).size !== selectedSlipIds.length || selectedSlipIds.some(id => !period.slips.some(s => s.id === id)))) throw new Error('Danh sách phiếu không thuộc kỳ công này.');
+      if (selectedSlipIds && (period.status === 'REVOKED' || period.salaryStatus === 'REVOKED')) throw new Error('Kỳ đã thu hồi; cần kiểm tra và mở lại trước khi gửi.');
+      const targetSlips = selectedSlipIds ? period.slips.filter(s => selectedSlipIds.includes(s.id)) : period.slips;
       // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
-      const readySlips = period.slips.filter((s) => {
+      const readySlips = targetSlips.filter((s) => {
         const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
         const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
         return hasFile || hasCalculation;
       });
-      const missingSlips = period.slips.filter((s) => {
+      const missingSlips = targetSlips.filter((s) => {
         const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
         const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
         return !hasFile && !hasCalculation;
       });
 
+      if (selectedSlipIds && missingSlips.length) throw new Error('Có phiếu được chọn chưa đủ dữ liệu; chưa phát hành.');
       if (readySlips.length === 0) {
         throw new Error('Chưa có nhân viên nào có hồ sơ lương/khoản tính toán hoặc file đính kèm để phát hành.');
       }
@@ -2091,12 +2099,13 @@ export class PayrollService {
         });
       }
 
+      const allPublished = period.slips.every(s => s.salaryStatus === 'PUBLISHED' || slipsToPublish.some(p => p.id === s.id));
       await tx.payrollPeriod.update({
         where: { id: periodId },
         data: {
-          salaryStatus: 'PUBLISHED',
-          salaryPublishedAt: now,
-          salaryPublishedById: publishedById
+          salaryStatus: allPublished ? 'PUBLISHED' : 'DRAFT',
+          salaryPublishedAt: allPublished ? now : null,
+          salaryPublishedById: allPublished ? publishedById : null
         }
       });
 
@@ -2104,15 +2113,15 @@ export class PayrollService {
         data: {
           periodId,
           fromStatus: period.salaryStatus,
-          toStatus: 'PUBLISHED',
+          toStatus: allPublished ? 'PUBLISHED' : 'DRAFT',
           actorId: publishedById,
           reason: `Phát hành phiếu lương cho ${slipsToPublish.length} nhân viên (Tổng có file: ${readySlips.length}, Thiếu: ${missingSlips.length})`
         }
       });
       if (slipsToPublish.length > 0) {
         await tx.notification.createMany({ data: slipsToPublish.filter(s => s.userId).map(s => ({
-          userId: s.userId!, organizationId, type: 'SALARY_SLIP', title: 'Lương đã về',
-          body: `Lương tháng ${period.month}/${period.year} đã về`, isRead: false
+          userId: s.userId!, organizationId, type: 'SALARY_SLIP', title: 'Phiếu lương mới',
+          body: `Phiếu lương tháng ${period.month}/${period.year} đã được phát hành`, isRead: false
         })) });
       }
       return { period, readySlips, missingSlips, slipsToPublish };
@@ -2121,8 +2130,8 @@ export class PayrollService {
 
     // 2. Gửi thông báo push không đồng bộ sau khi commit thành công
     // Lỗi push tuyệt đối không ảnh hưởng đến kết quả phát hành
-    const notifyTitle = 'Lương đã về';
-    const notifyBody = `Lương tháng ${period.month}/${period.year} đã về`;
+    const notifyTitle = 'Phiếu lương mới';
+    const notifyBody = `Phiếu lương tháng ${period.month}/${period.year} đã được phát hành`;
 
     (async () => {
       for (const slip of slipsToPublish) {
@@ -2146,7 +2155,7 @@ export class PayrollService {
     return {
       success: true,
       periodId,
-      salaryStatus: 'PUBLISHED',
+      salaryStatus: period.slips.every(s => s.salaryStatus === 'PUBLISHED' || slipsToPublish.some(p => p.id === s.id)) ? 'PUBLISHED' : 'DRAFT',
       publishedSlipCount: readySlips.length,
       newlyPublishedCount: slipsToPublish.length,
       missingFileSlipCount: missingSlips.length,
@@ -2256,6 +2265,7 @@ export class PayrollService {
       data.remainingAdvance != null ? BigInt(Math.max(0, Math.floor(Number(data.remainingAdvance)))) : BigInt(0);
 
     const savedSlip = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const existingSlip = await tx.payrollSlip.findUnique({
         where: {
           periodId_userId: {
@@ -2265,6 +2275,7 @@ export class PayrollService {
         }
       });
 
+      if (existingSlip?.salaryStatus === 'PUBLISHED') throw new Error('Phiếu đã phát hành; không được ghi đè số tiền.');
       let currentSlipId: string;
 
       if (existingSlip) {
@@ -2705,7 +2716,7 @@ export class PayrollService {
 
   /**
    * Nhân viên lấy danh sách phiếu lương của CHÍNH MÌNH
-   * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
+   * CHỈ trả phiếu đã PUBLISHED của chính người dùng, kỳ chưa bị thu hồi (hỗ trợ gửi từng người)
    * Trả signed URL thời hạn ~10 phút
    */
   public async getMySalarySlips(organizationId: string, userId: string) {
@@ -2715,7 +2726,7 @@ export class PayrollService {
         userId,
         salaryStatus: 'PUBLISHED',
         period: {
-          salaryStatus: 'PUBLISHED'
+          salaryStatus: { not: 'REVOKED' }
         }
       },
       include: {
@@ -2774,7 +2785,7 @@ export class PayrollService {
 
   /**
    * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH
-   * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
+   * CHỈ trả phiếu đã PUBLISHED của chính người dùng, kỳ chưa bị thu hồi (hỗ trợ gửi từng người)
    * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về null (Controller trả 404)
    * Trả signed URL thời hạn ~10 phút
    */
@@ -2786,7 +2797,7 @@ export class PayrollService {
         userId,
         salaryStatus: 'PUBLISHED',
         period: {
-          salaryStatus: 'PUBLISHED'
+          salaryStatus: { not: 'REVOKED' }
         }
       },
       include: {
