@@ -18,7 +18,8 @@ import {
   X,
   FileSpreadsheet
 } from 'lucide-react';
-import { getUserInfo } from '@/lib/auth';
+import { getUserInfo, getToken } from '@/lib/auth';
+import { readPayrollPeriodSnapshot, writePayrollPeriodSnapshot, clearPayrollPeriodSnapshots } from '@/lib/payrollPeriodSnapshot';
 import {
   getPayrollPeriods,
   createPayrollPeriod,
@@ -72,6 +73,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
   const requestGeneration = useRef(0);
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -107,7 +109,12 @@ export default function PayrollPeriods({ month }: { month: string }) {
       return;
     }
     const generation = ++requestGeneration.current;
-    setLoading(true);
+    const actorToken = getToken();
+    const cacheKey = `${filterYear}:${filterStatus}`;
+    const cached = readPayrollPeriodSnapshot(actorToken, cacheKey);
+    if (cached) setPeriods(cached);
+    setLoading(!cached);
+    setRefreshing(true);
     setError(null);
     try {
       const yearParam = filterYear !== 'ALL' ? parseInt(filterYear, 10) : undefined;
@@ -115,11 +122,11 @@ export default function PayrollPeriods({ month }: { month: string }) {
         year: yearParam,
         status: filterStatus
       });
-      if (generation === requestGeneration.current) setPeriods(data);
+      if (generation === requestGeneration.current && getToken() === actorToken) { setPeriods(data); writePayrollPeriodSnapshot(actorToken, cacheKey, data); }
     } catch (err: any) {
-      if (generation === requestGeneration.current) setError(err.message || 'Lỗi khi tải danh sách kỳ lương');
+      if (generation === requestGeneration.current && getToken() === actorToken) { setError(err.message || 'Lỗi khi tải danh sách kỳ lương'); setPeriods([]); clearPayrollPeriodSnapshots(actorToken); }
     } finally {
-      if (generation === requestGeneration.current) setLoading(false);
+      if (generation === requestGeneration.current) { setLoading(false); setRefreshing(false); }
     }
   };
 
@@ -232,7 +239,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
             <details className="relative text-sm"><summary className="cursor-pointer px-4 py-3 border border-[var(--fp-border)] rounded-xl">Thiết lập & thao tác khác</summary><div className="mt-2 rounded-xl border border-[var(--fp-border)] p-3 bg-[var(--fp-surface)] space-y-2"><button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="block text-left text-indigo-300 p-2">Hồ sơ lương nhân viên</button>{isSuperAdmin && <button type="button" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }} className="block text-left p-2">Tạo kỳ trống thủ công</button>}</div></details>
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--fp-border)] px-4 py-3 text-sm text-[var(--fp-text-secondary)]"><strong className="text-white">Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
+        <div className="rounded-xl border border-[var(--fp-border)] px-4 py-3 text-sm text-[var(--fp-text-secondary)]">{refreshing && !loading && <span role="status" className="block text-xs mb-2">Đang cập nhật danh sách mới nhất…</span>}<strong className="text-white">Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
 
         {/* Lỗi nếu có */}
         {error && (
