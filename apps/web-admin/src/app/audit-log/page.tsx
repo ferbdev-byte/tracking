@@ -1,6 +1,7 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { authFetch, getUserInfo } from '@/lib/auth';
 import {
@@ -93,6 +94,8 @@ export default function AuditLogPage() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'audit');
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -298,7 +301,7 @@ export default function AuditLogPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
+    <div ref={motionScope} data-fp-motion-scope className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -407,7 +410,7 @@ export default function AuditLogPage() {
         </div>
 
         {/* Filter Inputs Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div data-fp-motion="cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* From Date */}
           <div>
             <label className="block text-xs font-medium text-[var(--fp-text-muted)] mb-1">
