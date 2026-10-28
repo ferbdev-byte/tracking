@@ -5,8 +5,8 @@ import { SalaryRunAdjustment, SalaryRunPreview, requestSalaryRun } from '@/lib/p
 import { formatVND, bulkUpsertSalaryProfilesApi } from '@/lib/payrollApi';
 import PayrollReceipt from './PayrollReceipt';
 const columns = [{ key: 'overtime', label: 'Tiền tăng ca' }, { key: 'attendanceBonus', label: 'Thưởng' }, { key: 'support', label: 'Hỗ trợ' }, { key: 'deduction', label: 'Khấu trừ' }] as const;
-export default function PayrollPreparation({ periodId, onClose, onPublish, onSent, inline = false }: {
- inline?: boolean; periodId: string; onClose: () => void; onSaved: () => void;
+export default function PayrollPreparation({ periodId, onClose, onPublish, onSent, inline = false, onLoaded }: {
+ onLoaded?: (data: SalaryRunPreview) => void; inline?: boolean; periodId: string; onClose: () => void; onSaved: () => void;
  onPublish?: (slipIds: string[]) => Promise<unknown>; onSent?: () => void;
 }) {
  const [preview, setPreview] = useState<SalaryRunPreview | null>(null);
@@ -26,7 +26,7 @@ export default function PayrollPreparation({ periodId, onClose, onPublish, onSen
   const controller = new AbortController(); setBusy(true);
   requestSalaryRun(periodId, { mode: 'preview', adjustments: edits }, controller.signal).then(data => {
    if (controller.signal.aborted || !('rows' in data)) return;
-   setPreview(data); setEdits(data.rows.flatMap(row => row.adjustments ? [row.adjustments] : [])); setDirty(false); setSelected([]); setConfirming(false);
+   setPreview(data); onLoaded?.(data); setEdits(data.rows.flatMap(row => row.adjustments ? [row.adjustments] : [])); setDirty(false); setSelected([]); setConfirming(false);
   }).catch(e => { if (!controller.signal.aborted) setError(e.message); }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
   return () => controller.abort();
  }, [periodId, refresh]);
@@ -37,7 +37,7 @@ export default function PayrollPreparation({ periodId, onClose, onPublish, onSen
  const canSend = !!onPublish && !!preview?.supportsSelection && !busy && !dirty && !editingRate && selectedRows.length > 0;
  const recalculate = async () => {
   if (busy) return; setBusy(true); setConfirming(false); setError('');
-  try { const data = await requestSalaryRun(periodId, { mode: 'preview', adjustments: edits }); if ('rows' in data) { setPreview(data); setEdits(data.rows.flatMap(row => row.adjustments ? [row.adjustments] : [])); setDirty(false); } }
+  try { const data = await requestSalaryRun(periodId, { mode: 'preview', adjustments: edits }); if ('rows' in data) { setPreview(data); onLoaded?.(data); setEdits(data.rows.flatMap(row => row.adjustments ? [row.adjustments] : [])); setDirty(false); } }
   catch (e) { setError(e instanceof Error ? e.message : 'Không thể tính lại.'); } finally { setBusy(false); }
  };
  const send = async () => {
