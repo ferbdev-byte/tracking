@@ -35,6 +35,8 @@ export interface SalaryRunRow {
     netSalary?: number;
 }
 export interface SalaryRunPreview {
+    periodStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
+    salaryStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
     supportsSelection?: boolean;
     canPrepare?: boolean;
     publishedRows?: SalaryRunRow[];
