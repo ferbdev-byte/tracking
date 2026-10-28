@@ -541,12 +541,14 @@ export async function getSalaryFilePreviewUrlApi(
 }
 
 export async function publishSalaryPeriodApi(
-  periodId: string
+  periodId: string, slipIds?: string[]
 ): Promise<PublishSalaryPeriodResult> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/publish-salary`, {
     method: 'POST',
+    ...(slipIds ? { body: JSON.stringify({ slipIds }) } : {}),
   });
-  return handleResponse<PublishSalaryPeriodResult>(res, 'Không thể phát hành phiếu lương');
+  const data = await handleResponse<PublishSalaryPeriodResult & { publishedSlipCount?: number; newlyPublishedCount?: number; missingFileSlipCount?: number }>(res, 'Không thể phát hành phiếu lương');
+  return { ...data, readySlips: data.readySlips ?? data.publishedSlipCount ?? 0, missingSlips: data.missingSlips ?? data.missingFileSlipCount ?? 0, notifiedSlips: data.notifiedSlips ?? data.newlyPublishedCount ?? 0 };
 }
 
 // ==========================================
