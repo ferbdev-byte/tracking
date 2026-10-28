@@ -409,7 +409,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
                           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
                             <BadgeIcon size={13} />
                             Công: {badgeInfo.label}
-                          </span><small className="block text-xs text-[var(--fp-text-secondary)] mt-2">Phiếu lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã gửi' : period.salaryStatus === 'REVOKED' ? 'Đã thu hồi' : period.salaryStatus === 'DRAFT' ? 'Chưa gửi' : 'Chưa có thông tin'}</small>
+                          </span><small className="block text-xs text-[var(--fp-text-secondary)] mt-2">Phiếu lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã gửi' : period.salaryStatus === 'REVOKED' ? 'Đã thu hồi' : period.salaryStatus === 'DRAFT' ? 'Còn phiếu chưa gửi' : 'Chưa có thông tin'}</small>
                         </td>
 
                         <td className="p-4 text-xs text-[var(--fp-text-secondary)]">
