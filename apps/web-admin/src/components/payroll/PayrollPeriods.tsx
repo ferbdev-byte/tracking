@@ -228,7 +228,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
           </div>
 
           <div className="flex flex-wrap gap-2 items-start">
-            {isSuperAdmin && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Nhập Excel chấm công</button>}
+            {isSuperAdmin && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Bắt đầu · Tải Excel chấm công</button>}
             <details className="relative text-sm"><summary className="cursor-pointer px-4 py-3 border border-[var(--fp-border)] rounded-xl">Thiết lập & thao tác khác</summary><div className="mt-2 rounded-xl border border-[var(--fp-border)] p-3 bg-[var(--fp-surface)] space-y-2"><button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="block text-left text-indigo-300 p-2">Hồ sơ lương nhân viên</button>{isSuperAdmin && <button type="button" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }} className="block text-left p-2">Tạo kỳ trống thủ công</button>}</div></details>
           </div>
         </div>
@@ -555,7 +555,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
           onClose={() => setIsImportModalOpen(false)}
           onSuccess={(periodId) => {
             fetchPeriods();
-            router.push(`/payroll/${periodId}`);
+            router.push(`/payroll/${periodId}?prepare=1`);
           }}
         />
 
