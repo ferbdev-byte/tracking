@@ -311,17 +311,17 @@ export default function ReportsPage() {
           <div>
             <h1 className="text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight flex items-center gap-3">
               <BarChart2 className="text-[var(--fp-accent)]" size={28} />
-              Báo cáo hoạt động
+              Báo cáo
             </h1>
             <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
-              Xem tình hình làm việc, tìm mục cần đối soát và đọc báo cáo công việc.
+              Xem tổng quan theo kỳ và nội dung nhân viên gửi. Đây là nơi tra cứu; kiểm tra công và lập lương tại Công & Lương.
             </p>
           </div>
 
           {/* TAB BUTTONS */}
           <LucianSlidingTabs<TabType>
             tabs={[
-              { id: 'summary', label: 'Tổng quan chấm công', icon: TrendingUp },
+              { id: 'summary', label: 'Tổng quan hoạt động', icon: TrendingUp },
               { id: 'daily', label: 'Báo cáo công việc', icon: FileText },
             ]}
             activeTab={activeTab}
@@ -331,7 +331,7 @@ export default function ReportsPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)] px-4 py-3 text-xs text-[var(--fp-text-secondary)]">
-          <p>{activeTab === 'summary' ? 'Chọn kỳ → xem tổng quan → lọc các trường hợp cần kiểm tra. Chốt công tại mục Bảng công.' : 'Đọc nội dung công việc nhân viên đã gửi. Tìm theo tên, mã hoặc nội dung báo cáo.'}</p>
+          <p>{activeTab === 'summary' ? 'Chọn kỳ → xem tổng quan → lọc trường hợp cần kiểm tra. Đối chiếu và lập lương tại Công & Lương.' : 'Đọc nội dung công việc nhân viên đã gửi. Tìm theo tên, mã hoặc nội dung báo cáo.'}</p>
           {canViewPayroll(userInfo?.role) && <Link href={`/timesheets?month=${fromDate.slice(0, 7)}&tab=review`} className="shrink-0 font-semibold text-[var(--fp-accent)]">Công & Lương tháng {Number(fromDate.slice(5, 7))} →</Link>}
         </div>
 
