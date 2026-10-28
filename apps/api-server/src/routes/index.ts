@@ -1,3 +1,4 @@
+import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
 import { Router } from 'express';
 import { getTerms, acceptTerms } from '../controllers/terms';
 import multer from 'multer';
@@ -61,6 +62,7 @@ const loginLimiter = rateLimit({
 });
 
 router.post('/auth/login', loginLimiter, login);
+router.post('/auth/mobile-identity', loginLimiter, exchangeMobileIdentity);
 
 // Open route for serving local files (no auth required because the URL itself acts as a capability, just like signed URLs)
 router.get('/files/local/:bucket/*', serveLocalFile);
