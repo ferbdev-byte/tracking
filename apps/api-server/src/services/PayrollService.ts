@@ -2049,6 +2049,7 @@ export class PayrollService {
               salaryStatus: true,
               salaryFileUrl: true,
               hasSalaryProfile: true,
+              actualWorkDays: true,
               _count: { select: { items: true } }
             }
           }
@@ -2062,6 +2063,13 @@ export class PayrollService {
       if (selectedSlipIds && (!selectedSlipIds.length || new Set(selectedSlipIds).size !== selectedSlipIds.length || selectedSlipIds.some(id => !period.slips.some(s => s.id === id)))) throw new Error('Danh sách phiếu không thuộc kỳ công này.');
       if (selectedSlipIds && (period.status === 'REVOKED' || period.salaryStatus === 'REVOKED')) throw new Error('Kỳ đã thu hồi; cần kiểm tra và mở lại trước khi gửi.');
       const targetSlips = selectedSlipIds ? period.slips.filter(s => selectedSlipIds.includes(s.id)) : period.slips;
+      if (selectedSlipIds) {
+        const working = targetSlips.filter(s => s.salaryStatus !== 'PUBLISHED' && (s.actualWorkDays || 0) > 0);
+        if (working.length) {
+          const profiles = await tx.employeeSalaryProfile.findMany({where:{organizationId,userId:{in:working.map(s=>s.userId)}}});
+          if (working.some(s => !profiles.some(p => p.userId === s.userId && p.baseSalary + p.positionBonus + p.responsibilityBonus > 0n))) throw new Error('Có người được chọn chưa thiết lập mức lương tháng; chưa phát hành.');
+        }
+      }
       // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
       const readySlips = targetSlips.filter((s) => {
         const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
