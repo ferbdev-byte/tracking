@@ -51,3 +51,13 @@ test('old standard is never silently converted during salary preparation', async
 
 test('default values returned to the form keep the same reviewed revision',async()=>{const p=await preview();const r=res();await payrollRun(req({mode:'save',adjustments:p.rows.map((row:any)=>row.adjustments),revision:p.revision,confirm:true}),r);expect(r.json).toHaveBeenCalledWith({data:{savedCount:1}});});
 test('changing an approved amount requires another server preview',async()=>{const p=await preview();const r=res();await payrollRun(req({mode:'save',adjustments:[{...p.rows[0].adjustments,overtime:150000}],revision:p.revision,confirm:true}),r);expect(r.status).toHaveBeenCalledWith(409);expect(tx.payrollSlip.update).not.toHaveBeenCalled();});
+
+test('only selected salaries are saved even when another employee lacks a profile',async()=>{
+ const other='20000000-0000-4000-8000-000000000002';period.slips.push({...period.slips[0],id:other,userId:'user-b',user:{...period.slips[0].user,employeeCode:'TEST02'}});
+ const p=await preview();expect(p.supportsSelection).toBe(true);expect(p.ready).toBe(false);
+ const r=res();await payrollRun(req({mode:'save',selectedSlipIds:[slipId],adjustments:[],revision:p.revision,confirm:true}),r);
+ expect(r.json).toHaveBeenCalledWith({data:{savedCount:1}});expect(tx.payrollSlip.update).toHaveBeenCalledTimes(1);expect(tx.payrollSlip.update.mock.calls[0][0].where.id).toBe(slipId);
+});
+test('selected foreign or duplicate ids never save',async()=>{
+ const p=await preview();for(const selectedSlipIds of [[slipId,slipId],['20000000-0000-4000-8000-000000000099']]) { const r=res();await payrollRun(req({mode:'save',selectedSlipIds,adjustments:[],revision:p.revision,confirm:true}),r);expect(r.status).toHaveBeenCalledWith(400); }expect(tx.payrollSlip.update).not.toHaveBeenCalled();
+});
