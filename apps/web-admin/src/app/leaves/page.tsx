@@ -57,6 +57,7 @@ export default function LeavesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [leaveView, setLeaveView] = useState<'queue' | 'calendar'>('queue');
   const [selectedDay, setSelectedDay] = useState('');
+  const [focusedRequest, setFocusedRequest] = useState('');
   const [calendarMonth, setCalendarMonth] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7));
   const [filterStatus, setFilterStatus] = useState('PENDING'); // Default to PENDING
   const [userInfo, setUserInfo] = useState<{username: string, role: string} | null>(null);
@@ -91,8 +92,22 @@ export default function LeavesPage() {
     reason: string;
   }>({ isOpen: false, reason: '' });
 
+  useEffect(() => {
+    const openRecord = (event: Event) => {
+      const value = (event as CustomEvent).detail;
+      if (typeof value !== 'string') return;
+      const target = new URL(value, window.location.origin);
+      if (target.pathname !== '/leaves') return;
+      setFocusedRequest(target.searchParams.get('request') || ''); setFilterStatus('ALL'); setSearchQuery(''); setSelectedDay(''); setSelectedIds(new Set());
+    };
+    window.addEventListener('notification-open-record', openRecord);
+    return () => window.removeEventListener('notification-open-record', openRecord);
+  }, []);
+
   const hasInitialCacheRef = useRef(!!cachedLeaves);
   useEffect(() => {
+    const request = new URLSearchParams(window.location.search).get('request');
+    if (request) { setFocusedRequest(request); setFilterStatus('ALL'); }
     const info = getUserInfo();
     setUserInfo(info);
     if (!info) {
@@ -197,6 +212,7 @@ export default function LeavesPage() {
   // Filter
   const filteredLeaves = useMemo(() => {
     return leaves.filter(l => {
+      if (focusedRequest && l.id !== focusedRequest) return false;
       if (selectedDay && !leavesOnDay([l], selectedDay).length) return false;
       if (filterStatus !== 'ALL' && l.status !== filterStatus) return false;
       
@@ -209,7 +225,7 @@ export default function LeavesPage() {
       
       return true;
     });
-  }, [leaves, filterStatus, searchQuery, selectedDay]);
+  }, [leaves, filterStatus, searchQuery, selectedDay, focusedRequest]);
 
   // Pending leaves available for bulk selection within current filter view
   const pendingFilteredLeaves = useMemo(() => {
@@ -359,6 +375,7 @@ export default function LeavesPage() {
         </div>
         {leaveView === 'calendar' && !loading && <LeaveCalendar leaves={leaves} month={calendarMonth} onMonth={month => { setCalendarMonth(month); setSelectedDay(''); setSelectedIds(new Set()); }} day={selectedDay} onDay={day => { setSelectedDay(day); setFilterStatus('ALL'); setSelectedIds(new Set()); }} />}
         {selectedDay && <div className="text-sm flex gap-4 items-center">Đơn trong ngày {selectedDay} · {approvedPeople(leaves, selectedDay)} người đã được duyệt nghỉ <button type="button" className="text-orange-400 underline" onClick={() => { setSelectedDay(''); setSelectedIds(new Set()); }}>Bỏ lọc ngày</button></div>}
+        {focusedRequest && <p className="text-sm p-3 rounded-xl border border-orange-500/30">Đang xem đơn được mở từ thông báo. <button type="button" className="text-orange-400 underline" onClick={() => setFocusedRequest('')}>Xem tất cả đơn</button></p>}
         {error && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500">
             {error}
