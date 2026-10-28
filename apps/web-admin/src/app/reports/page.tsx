@@ -147,7 +147,22 @@ export default function ReportsPage() {
   const [dailyLoading, setDailyLoading] = useState<boolean>(false);
   const [dailyError, setDailyError] = useState<string>('');
   const [dailySearchQuery, setDailySearchQuery] = useState<string>('');
+  const [focusedReport, setFocusedReport] = useState('');
   const [dailyFilterDate, setDailyFilterDate] = useState<string>('');
+
+  useEffect(() => {
+    const openRecord = (event: Event) => {
+      const value = (event as CustomEvent).detail;
+      if (typeof value !== 'string') return;
+      const target = new URL(value, window.location.origin);
+      if (target.pathname !== '/reports') return;
+      setActiveTab('daily'); setFocusedReport(target.searchParams.get('report') || ''); setDailySearchQuery('');
+      const date = target.searchParams.get('date') || '';
+      setDailyFilterDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : getTodayVN());
+    };
+    window.addEventListener('notification-open-record', openRecord);
+    return () => window.removeEventListener('notification-open-record', openRecord);
+  }, []);
 
   // Khởi tạo Auth
   useEffect(() => {
@@ -157,7 +172,11 @@ export default function ReportsPage() {
       window.location.href = '/login';
     } else {
       const today = getTodayVN();
-      setDailyFilterDate(today);
+      const params = new URLSearchParams(window.location.search);
+      const date = params.get('date') || '';
+      setDailyFilterDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today);
+      if (params.get('tab') === 'daily') setActiveTab('daily');
+      setFocusedReport(params.get('report') || '');
     }
   }, []);
 
@@ -294,6 +313,7 @@ export default function ReportsPage() {
 
   const filteredDailyReports = useMemo(() => {
     return dailyReports.filter((r) => {
+      if (focusedReport && r.id !== focusedReport) return false;
       if (dailyFilterDate && !r.date.startsWith(dailyFilterDate)) return false;
       if (dailySearchQuery) {
         const q = reportSearchText(dailySearchQuery);
@@ -301,7 +321,7 @@ export default function ReportsPage() {
       }
       return true;
     });
-  }, [dailyReports, dailyFilterDate, dailySearchQuery]);
+  }, [dailyReports, dailyFilterDate, dailySearchQuery, focusedReport]);
 
   return (
     <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
@@ -335,6 +355,7 @@ export default function ReportsPage() {
           {canViewPayroll(userInfo?.role) && <Link href={`/timesheets?month=${fromDate.slice(0, 7)}&tab=review`} className="shrink-0 font-semibold text-[var(--fp-accent)]">Công & Lương tháng {Number(fromDate.slice(5, 7))} →</Link>}
         </div>
 
+        {focusedReport && activeTab === 'daily' && <p className="text-sm text-orange-400">Đang xem báo cáo được mở từ thông báo. <button type="button" className="underline" onClick={() => setFocusedReport('')}>Xem tất cả báo cáo</button></p>}
         {/* ════════════════════════════════════════════════════════
             NỘI DUNG TAB 1: TỔNG HỢP TUẦN / THÁNG
             ════════════════════════════════════════════════════════ */}
