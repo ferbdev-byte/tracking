@@ -13,6 +13,7 @@ async function main() {
   const result = await db.$transaction(async tx => {
     const period = await tx.payrollPeriod.findFirst({ where: { id: testPeriodId, organizationId },
       select: { id: true, month: true, year: true, slips: { select: { id: true, userId: true } } } });
+    if (!period) return { alreadyCompleted: true, applied: false };
     if (period && (period.month !== 9 || period.year !== 2026 || period.slips.length !== 1
       || period.slips[0].userId !== target.id)) throw new Error('TEST_PERIOD_SCOPE_CHANGED');
     const notificationWhere = { userId: target.id, organizationId, OR: [
