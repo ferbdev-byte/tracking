@@ -9,6 +9,7 @@ const amount = z.number().int().min(0).max(1000000000000);
 export const payrollRunSchema = z.object({
     mode: z.enum(['preview', 'save']),
     adjustments: z.array(z.object({ slipId: z.string().uuid(), overtime: amount, attendanceBonus: amount, support: amount, deduction: amount }).strict()).max(500).default([]),
+    selectedSlipIds: z.array(z.string().uuid()).min(1).max(500).optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     confirm: z.literal(true).optional(),
 }).strict();
@@ -20,16 +21,17 @@ async function prepare(tx: Prisma.TransactionClient, organizationId: string, id:
     const period = await tx.payrollPeriod.findFirst({ where: { id, organizationId }, include: { slips: { orderBy: { id: 'asc' }, include: { user: { select: { fullName: true, employeeCode: true, isActive: true, organizationId: true, position: true } }, items: { orderBy: { id: 'asc' } } } } } });
     if (!period)
         throw new RunError(404, 'Không tìm thấy kỳ công.');
-    if (period.status !== 'DRAFT' || period.salaryStatus !== 'DRAFT' || period.slips.some(s => s.salaryStatus !== 'DRAFT'))
+    if (period.status !== 'DRAFT' || period.salaryStatus !== 'DRAFT')
         throw new RunError(409, 'Chỉ lập phiếu khi bảng công và phiếu lương còn là bản nháp. Phiếu đã phát hành không được tính lại.');
     if (!period.slips.length || period.slips.length > 500)
         throw new RunError(400, 'Cần nhập bảng công trước; mỗi lần tối đa 500 nhân viên.');
+    if (period.slips.every(s => s.salaryStatus !== 'DRAFT')) throw new RunError(409, 'Không còn phiếu nháp để tính lại.');
     const ids = new Set(period.slips.map(s => s.id));
     const edits = new Map(input.adjustments.map(a => [a.slipId, a]));
     if (edits.size !== input.adjustments.length || input.adjustments.some(a => !ids.has(a.slipId)))
         throw new RunError(400, 'Nhân viên bị trùng hoặc không thuộc kỳ công này.');
     const profiles = await tx.employeeSalaryProfile.findMany({ where: { organizationId, userId: { in: period.slips.map(s => s.userId) } }, orderBy: { id: 'asc' } });
-    const rows = period.slips.map(slip => {
+    const rows = period.slips.filter(slip => slip.salaryStatus === 'DRAFT').map(slip => {
         const identity = { slipId: slip.id, employeeCode: slip.user.employeeCode, name: slip.user.fullName || slip.user.employeeCode || 'Nhân viên', position: slip.user.position, actualWorkDays: slip.actualWorkDays, overtimeHours: slip.overtimeHours || 0, remainingAdvance: money(slip.remainingAdvance ?? 0n), sourceStandardWorkDays: slip.standardWorkDays };
         try {
             if (!slip.user.isActive || slip.user.organizationId !== organizationId)
@@ -56,7 +58,7 @@ async function prepare(tx: Prisma.TransactionClient, organizationId: string, id:
     });
     const normalized = rows.map(row => 'adjustments' in row ? row.adjustments : edits.get(row.slipId) || null);
     const revision = createHash('sha256').update(JSON.stringify({ period, profiles, adjustments: normalized }, (_, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex');
-    return { revision, standardWorkDays: STANDARD_WORK_DAYS, periodName: period.name, month: period.month, year: period.year, rows, ready: rows.every(row => !row.error) };
+    return { supportsSelection: true, revision, standardWorkDays: STANDARD_WORK_DAYS, periodName: period.name, month: period.month, year: period.year, rows, ready: rows.every(row => !row.error) };
 }
 export async function payrollRun(req: AuthorizedRequest, res: Response) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -84,9 +86,12 @@ export async function payrollRun(req: AuthorizedRequest, res: Response) {
                 return preview;
             if (preview.revision !== input.data.revision)
                 throw new RunError(409, 'Dữ liệu vừa thay đổi. Hãy xem trước lại; chưa có phiếu nào được lưu.');
-            if (!preview.ready)
+            const selected = input.data.selectedSlipIds;
+            const targetRows = selected ? preview.rows.filter(row => selected.includes(row.slipId)) : preview.rows;
+            if (selected && (new Set(selected).size !== selected.length || targetRows.length !== selected.length)) throw new RunError(400, 'Danh sách chọn không hợp lệ hoặc phiếu đã phát hành.');
+            if (!targetRows.length || targetRows.some(row => row.error))
                 throw new RunError(400, 'Cần xử lý các dòng lỗi trước khi lưu; chưa có phiếu nào được lưu.');
-            for (const row of preview.rows) {
+            for (const row of targetRows) {
                 if (!('items' in row))
                     throw new RunError(400, 'Dòng dữ liệu chưa sẵn sàng.');
                 for (const item of row.items) {
@@ -98,8 +103,8 @@ export async function payrollRun(req: AuthorizedRequest, res: Response) {
                 }
                 await tx.payrollSlip.update({ where: { id: row.slipId }, data: { standardWorkDays: STANDARD_WORK_DAYS, totalIncome: BigInt(row.totalIncome), totalOther: BigInt(row.totalOther), totalDeduction: BigInt(row.totalDeduction), netSalary: BigInt(row.netSalary), hasSalaryProfile: true, autoCalculatedAt: new Date() } });
             }
-            await tx.auditLog.create({ data: { organizationId: user.organizationId, actorUserId: user.id, resourceType: 'PayrollPeriod', resourceId: req.params.id, action: 'PAYROLL_RUN_PREPARED', metadata: JSON.stringify({ standardWorkDays: STANDARD_WORK_DAYS, count: preview.rows.length, revision: preview.revision }) } });
-            return { savedCount: preview.rows.length };
+            await tx.auditLog.create({ data: { organizationId: user.organizationId, actorUserId: user.id, resourceType: 'PayrollPeriod', resourceId: req.params.id, action: 'PAYROLL_RUN_PREPARED', metadata: JSON.stringify({ standardWorkDays: STANDARD_WORK_DAYS, count: targetRows.length, revision: preview.revision }) } });
+            return { savedCount: targetRows.length };
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
         return res.json({ data: result });
     }
