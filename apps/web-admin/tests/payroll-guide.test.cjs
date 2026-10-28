@@ -10,7 +10,7 @@ class Element { constructor(href){this.href=href;this.target='';} closest(){retu
 const react={useState(value){const i=si++;if(!(i in states))states[i]=value;return [states[i],v=>{states[i]=typeof v==='function'?v(states[i]):v}]},useRef(){const i=ri++;refs[i]||={current:i===0?dialog:{scrollTo(){},focus(){}}};return refs[i]},useEffect(fn,deps){const i=ei++;if(!effects[i]||deps.some((v,j)=>v!==effects[i].deps[j]))pending.push(()=>{effects[i]?.cleanup?.();effects[i]={deps,cleanup:fn()}})}};
 const source=fs.readFileSync(path.join(root,'src/components/payroll/PayrollGuide.tsx'),'utf8');
 const m={exports:{}};
-const mocks={react,'@/lib/auth':{getUserInfo:()=>({role:'SUPER_ADMIN'})},'./payrollGuideContent.json':{default:content},'./PayrollGuide.module.css':{default:{}},};
+const mocks={react,'@/lib/motion':{useGSAP:()=>{},animateModalEnter:()=>null},'@/lib/auth':{getUserInfo:()=>({role:'SUPER_ADMIN'})},'./payrollGuideContent.json':{default:content},'./PayrollGuide.module.css':{default:{}},};
 vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{module:m,exports:m.exports,require:id=>id in mocks?mocks[id]:require(id),Element,URL,location:{origin:'https://example.test'},document:{addEventListener:(n,f)=>listeners[n]=f,removeEventListener:n=>delete listeners[n]}});
 const {GuideViewer,getPayrollGuides}=m.exports;
 assert.deepEqual(Array.from(getPayrollGuides('ADMIN'),g=>g.id),['month','review']);
