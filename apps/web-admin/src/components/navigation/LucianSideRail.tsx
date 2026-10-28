@@ -26,8 +26,7 @@ import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
 import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
-import { useGSAP, animateStagger } from '@/lib/motion';
-import { motion } from 'motion/react';
+import { useGSAP, animateStagger, gsap } from '@/lib/motion';
 import '../ui/lucian-040.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -179,6 +178,28 @@ export function LucianSideRail() {
     }
   }, { scope: navListRef, dependencies: [visibleNavItems.length > 0] });
 
+  useGSAP((_context, contextSafe) => {
+    const nav = navListRef.current;
+    if (!nav || !contextSafe) return;
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      const pill = nav.querySelector('.fp-nav-active');
+      const icon = nav.querySelector('[aria-current="page"] .u040-nav-icon');
+      if (pill) gsap.fromTo(pill, { scaleX: 0.94, opacity: 0.65 }, { scaleX: 1, opacity: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' });
+      if (icon) gsap.fromTo(icon, { y: 2 }, { y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform' });
+      const hover = contextSafe((event: PointerEvent) => {
+        const item = event.target instanceof Element ? event.target.closest('.u040-nav-item') : null;
+        if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
+        const target = item.querySelector('.u040-nav-icon');
+        if (target) gsap.to(target, { x: event.type === 'pointerover' ? 2 : 0, duration: 0.14, ease: 'power2.out', overwrite: 'auto', ...(event.type === 'pointerout' ? { clearProps: 'transform' } : {}) });
+      });
+      nav.addEventListener('pointerover', hover); nav.addEventListener('pointerout', hover);
+      return () => { nav.removeEventListener('pointerover', hover); nav.removeEventListener('pointerout', hover); };
+
+    });
+    return () => media.revert();
+  }, { scope: navListRef, dependencies: [pathname, visibleNavItems.length, isWide], revertOnUpdate: true });
+
   return (
     <aside
       className={`hidden md:flex u040-rail-container ${isWide ? 'expanded' : 'collapsed'}`}
@@ -212,10 +233,9 @@ export function LucianSideRail() {
               onMouseLeave={handleMouseLeave}
             >
               {isActive && (
-                <motion.div
-                  layoutId="sidebar-active-pill"
+                <span
+                  aria-hidden="true"
                   className="fp-nav-active absolute inset-0 rounded-xl z-0"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                 />
               )}
               <span className="u040-nav-icon relative z-10">
