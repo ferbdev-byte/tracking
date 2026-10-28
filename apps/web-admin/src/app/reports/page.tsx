@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import ReportReviewTable from '../../components/reports/ReportReviewTable';
-import { matchesReportPeriod, reportSearchText, reportPresetDates } from '../../lib/reportReview';
+import ReportGuide from '../../components/reports/ReportGuide';
+import { matchesReportPeriod, reportSearchText, reportPresetDates, readReportSummary } from '../../lib/reportReview';
 import { getUserInfo, canViewPayroll } from '../../lib/auth';
 import EmptyState3D from '../../components/ui/EmptyState3D';
 import { operationalFetch, peekOperationalCache } from '../../lib/operationalCache';
@@ -120,16 +121,7 @@ export default function ReportsPage() {
   type CachedReportSummary = { data?: PeriodReportSummaryData } | PeriodReportSummaryData;
   const cachedInitialSummary = peekOperationalCache<CachedReportSummary>(initialSummaryUrl);
 
-  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => {
-    if (!cachedInitialSummary) return null;
-    if ('data' in cachedInitialSummary && cachedInitialSummary.data) {
-      return cachedInitialSummary.data;
-    }
-    if ('overview' in cachedInitialSummary) {
-      return cachedInitialSummary;
-    }
-    return null;
-  });
+  const [summaryData, setSummaryData] = useState<PeriodReportSummaryData | null>(() => readReportSummary(cachedInitialSummary));
   const [summaryLoading, setSummaryLoading] = useState<boolean>(!cachedInitialSummary);
   const [summaryError, setSummaryError] = useState<string>('');
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -228,8 +220,9 @@ export default function ReportsPage() {
 
         const json = await res.json();
         if (request !== summaryRequest.current) return;
-        if (!matchesReportPeriod(json.data?.meta, fromDate, toDate, groupBy)) throw new Error('Dữ liệu chưa khớp kỳ đang chọn. Vui lòng tải lại.');
-        setSummaryData(json.data);
+        const data = readReportSummary(json);
+        if (!matchesReportPeriod(data?.meta, fromDate, toDate, groupBy)) throw new Error('Dữ liệu chưa khớp kỳ đang chọn. Vui lòng tải lại.');
+        setSummaryData(data);
         if (isRefresh) {
           showToast('Đã làm mới dữ liệu báo cáo!', 'success');
         }
@@ -350,6 +343,7 @@ export default function ReportsPage() {
           />
         </div>
 
+        <ReportGuide section={activeTab} />
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)] px-4 py-3 text-xs text-[var(--fp-text-secondary)]">
           <p>{activeTab === 'summary' ? 'Chọn kỳ → xem tổng quan → lọc trường hợp cần kiểm tra. Đối chiếu và lập lương tại Công & Lương.' : 'Đọc nội dung công việc nhân viên đã gửi. Tìm theo tên, mã hoặc nội dung báo cáo.'}</p>
           {canViewPayroll(userInfo?.role) && <Link href={`/timesheets?month=${fromDate.slice(0, 7)}&tab=review`} className="shrink-0 font-semibold text-[var(--fp-accent)]">Công & Lương tháng {Number(fromDate.slice(5, 7))} →</Link>}
