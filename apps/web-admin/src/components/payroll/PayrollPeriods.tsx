@@ -32,7 +32,6 @@ import { canViewPayroll, canManagePayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
-import PayrollWorkflow from '@/components/payroll/PayrollWorkflow';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 
 const emptySubscribe = () => () => {};
@@ -197,7 +196,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
           <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
           <p className="text-[var(--fp-text-muted)] text-sm mb-6 leading-relaxed">
             Hệ thống Bảng công chứa các thông tin bảo mật và chỉ dành riêng cho tài khoản
-            <span className="text-[var(--fp-accent)] font-semibold"> Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN)</span>.
+            <span className="text-[var(--fp-accent)] font-semibold"> Kế toán (ACCOUNTANT), Quản trị cấp cao (SUPER_ADMIN) hoặc IT được cấp quyền</span>.
           </p>
           <Link
             href="/"
@@ -221,57 +220,20 @@ export default function PayrollPeriods({ month }: { month: string }) {
               <span className="p-2.5 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
                 <FileSpreadsheet size={26} />
               </span>
-              Lương & Phát hành
+              Lập & gửi lương
             </h2>
             <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
               Kỳ công đã nhập từ Excel và phiếu lương. Không tự lấy số giờ từ app để ghi đè công đã duyệt.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Nút import hồ sơ lương - ACCOUNTANT + SUPER_ADMIN */}
-            <button
-              type="button"
-              onClick={() => setIsSalaryProfileModalOpen(true)}
-              className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95"
-              style={{ background: 'rgba(99,102,241,0.2)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc' }}
-            >
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-3-3v6M12 3C7.03 3 3 7.03 3 12s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9z" />
-              </svg>
-              Hồ sơ lương
-            </button>
-
-            {isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => setIsImportModalOpen(true)}
-                className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95 bg-emerald-600 hover:bg-emerald-500 border border-emerald-500/30"
-              >
-                <FileSpreadsheet size={18} />
-                Nhập bảng chấm công
-              </button>
-            )}
-
-            {isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0, 4)));
-                  setIsCreateModalOpen(true);
-                }}
-                className="px-4 py-2.5 rounded-xl font-medium text-sm text-white flex items-center gap-2 transition-all shadow-lg hover:brightness-110 active:scale-95"
-                style={{ background: 'var(--fp-accent)' }}
-              >
-                <Plus size={18} />
-                Tạo kỳ công mới
-              </button>
-            )}
+          <div className="flex flex-wrap gap-2 items-start">
+            {isSuperAdmin && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Nhập Excel chấm công</button>}
+            <details className="relative text-sm"><summary className="cursor-pointer px-4 py-3 border border-[var(--fp-border)] rounded-xl">Thiết lập & thao tác khác</summary><div className="mt-2 rounded-xl border border-[var(--fp-border)] p-3 bg-[var(--fp-surface)] space-y-2"><button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="block text-left text-indigo-300 p-2">Hồ sơ lương nhân viên</button>{isSuperAdmin && <button type="button" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }} className="block text-left p-2">Tạo kỳ trống thủ công</button>}</div></details>
           </div>
         </div>
+        <div className="rounded-xl border border-[var(--fp-border)] px-4 py-3 text-sm text-[var(--fp-text-secondary)]"><strong className="text-white">Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
 
-
-      <PayrollWorkflow onImport={isSuperAdmin ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} />
         {/* Lỗi nếu có */}
         {error && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-3">
@@ -312,9 +274,9 @@ export default function PayrollPeriods({ month }: { month: string }) {
               className="px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="DRAFT">Bản nháp (DRAFT)</option>
-              <option value="PUBLISHED">Đã phát hành (PUBLISHED)</option>
-              <option value="REVOKED">Đã thu hồi (REVOKED)</option>
+              <option value="DRAFT">Đang chuẩn bị</option>
+              <option value="PUBLISHED">Đã gửi cho nhân viên</option>
+              <option value="REVOKED">Đã thu hồi</option>
             </select>
           </div>
         </div>
@@ -364,7 +326,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
               description={
                 searchQuery || filterStatus !== 'ALL'
                   ? 'Không có kỳ công nào phù hợp với bộ lọc tìm kiếm hiện tại.'
-                  : 'Bắt đầu bằng việc khởi tạo kỳ công mới cho tháng này.'
+                  : 'Nhập Excel chấm công đã kiểm tra. Hệ thống sẽ tạo kỳ nháp cho tháng trong file; hãy kiểm tra lại tháng trước khi xác nhận.'
               }
               action={
                 searchQuery || filterStatus !== 'ALL' ? (
@@ -381,11 +343,12 @@ export default function PayrollPeriods({ month }: { month: string }) {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setIsCreateModalOpen(true)}
+                    onClick={() => setIsImportModalOpen(true)}
+                    disabled={!isSuperAdmin}
                     className="px-4 py-2 text-xs font-semibold text-white rounded-lg transition-colors shadow-md"
                     style={{ background: 'var(--fp-accent)' }}
                   >
-                    Khởi tạo kỳ công ngay
+                    {isSuperAdmin ? 'Nhập Excel để bắt đầu' : 'Chờ người có quyền lập kỳ'}
                   </button>
                 )
               }
@@ -445,8 +408,8 @@ export default function PayrollPeriods({ month }: { month: string }) {
                         <td className="p-4">
                           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
                             <BadgeIcon size={13} />
-                            {badgeInfo.label}
-                          </span>
+                            Công: {badgeInfo.label}
+                          </span><small className="block text-xs text-[var(--fp-text-secondary)] mt-2">Phiếu lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã gửi' : period.salaryStatus === 'REVOKED' ? 'Đã thu hồi' : period.salaryStatus === 'DRAFT' ? 'Chưa gửi' : 'Chưa có thông tin'}</small>
                         </td>
 
                         <td className="p-4 text-xs text-[var(--fp-text-secondary)]">
@@ -454,10 +417,10 @@ export default function PayrollPeriods({ month }: { month: string }) {
                         </td>
 
                         <td className="p-4 text-right">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--fp-accent)] group-hover:translate-x-1 transition-transform">
-                            Xem chi tiết
+                          <button type="button" onClick={event => { event.stopPropagation(); router.push(`/payroll/${period.id}`); }} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--fp-accent)] group-hover:translate-x-1 transition-transform">
+                            {period.status === 'DRAFT' ? 'Tiếp tục lập lương' : 'Xem kỳ đã xử lý'}
                             <ChevronRight size={14} />
-                          </span>
+                          </button>
                         </td>
                       </tr>
                     );
