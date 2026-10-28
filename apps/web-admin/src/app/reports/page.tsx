@@ -1,4 +1,5 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -137,6 +138,8 @@ export default function ReportsPage() {
     return Array.isArray(cachedDaily) ? cachedDaily : (cachedDaily.data || []);
   });
   const [dailyLoading, setDailyLoading] = useState<boolean>(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !(activeTab === 'summary' ? summaryLoading : dailyLoading), activeTab);
   const [dailyError, setDailyError] = useState<string>('');
   const [dailySearchQuery, setDailySearchQuery] = useState<string>('');
   const [focusedReport, setFocusedReport] = useState('');
@@ -317,7 +320,7 @@ export default function ReportsPage() {
   }, [dailyReports, dailyFilterDate, dailySearchQuery, focusedReport]);
 
   return (
-    <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
+    <main ref={motionScope} data-fp-motion-scope className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg)' }}>
       <div className="max-w-7xl mx-auto space-y-6">
         {/* HEADER & TABS SWITCHER */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[var(--fp-border)] pb-4">
@@ -513,7 +516,7 @@ export default function ReportsPage() {
               /* DỮ LIỆU ĐẦY ĐỦ */
               <div className="space-y-6">
                 {/* 4 THẺ TỔNG QUAN */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div data-fp-motion="cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* CARD 1: TỔNG GIỜ LÀM VIỆC */}
                   <div
                     className="p-5 rounded-xl border flex flex-col justify-between"
