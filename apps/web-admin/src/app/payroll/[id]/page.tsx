@@ -159,6 +159,13 @@ export default function PayrollPeriodDetailPage() {
     }
   }, [isHydrated, isAccountantOrAdmin, periodId]);
 
+  const openedImportedPeriod = useRef(false);
+  useEffect(() => {
+    if (!period || openedImportedPeriod.current) return;
+    openedImportedPeriod.current = true;
+    if (new URLSearchParams(window.location.search).get('prepare') === '1' && period.status === 'DRAFT' && period.salaryStatus !== 'PUBLISHED') setIsPreparationOpen(true);
+  }, [period]);
+
   // Thống kê tổng quan từ danh sách slips
   const totals = useMemo(() => {
     if (!period?.slips) return {
@@ -573,7 +580,7 @@ export default function PayrollPeriodDetailPage() {
         </div>
 
         <PayrollWorkflow salaryPublished={period.salaryStatus === 'PUBLISHED'} onPublish={!isSubmittingAction && period.salaryStatus !== 'PUBLISHED' && totals.slipCount > 0 && totals.readySalaryCount > 0 ? () => setIsPublishSalaryModalOpen(true) : undefined} draft={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT'} onImport={isSuperAdmin && period.status === 'DRAFT' ? () => setIsImportModalOpen(true) : undefined} onProfile={() => setIsSalaryProfileModalOpen(true)} onPrepare={period.status === 'DRAFT' && (period.salaryStatus ?? 'DRAFT') === 'DRAFT' ? () => setIsPreparationOpen(true) : undefined} />
-        {isPreparationOpen && <PayrollPreparation key={period.id} periodId={period.id} onPublish={() => publishSalaryPeriodApi(periodId)} onSent={() => { void fetchDetail(); showToast('Đã tạo và phát hành phiếu lương. Kế toán chuyển tiền thủ công sau bước này.', 'success'); }} onClose={() => setIsPreparationOpen(false)} onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }} />}
+        {isPreparationOpen && <PayrollPreparation key={period.id} periodId={period.id} onPublish={() => publishSalaryPeriodApi(periodId)} onSent={() => { showToast('Đã tạo và phát hành phiếu lương. Kế toán chuyển tiền thủ công sau bước này.', 'success'); }} onClose={() => { setIsPreparationOpen(false); void fetchDetail(); }} onSaved={() => { void fetchDetail(); showToast('Đã lưu phiếu lương nháp. Kiểm tra rồi phát hành khi sẵn sàng.', 'success'); }} />}
         {/* Khung cảnh báo lỗi hành động */}
         {actionError && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
