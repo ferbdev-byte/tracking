@@ -1,4 +1,5 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import React, { useState, useEffect, useMemo, useSyncExternalStore, useRef } from 'react';
 import Link from 'next/link';
@@ -73,6 +74,8 @@ export default function PayrollPeriods({ month }: { month: string }) {
   const requestGeneration = useRef(0);
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, month);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,12 +221,12 @@ export default function PayrollPeriods({ month }: { month: string }) {
   }
 
   return (
-    <section className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
+    <section ref={motionScope} data-fp-motion-scope className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
+            <h2 data-fp-motion="heading" className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
               <span className="p-2.5 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
                 <FileSpreadsheet size={26} />
               </span>
