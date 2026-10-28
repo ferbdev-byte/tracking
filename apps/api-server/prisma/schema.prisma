@@ -138,6 +138,8 @@ model ManagerAssignment {
 
 // [MODIFIED]
 model User {
+  firebaseUid String? @unique
+
   id             String    @id @default(uuid())
   username       String    @unique
   password       String
