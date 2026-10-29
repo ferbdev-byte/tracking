@@ -62,10 +62,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: "rgba(10, 126, 164, 0.12)",
+    backgroundColor: "rgba(255, 130, 72, 0.12)",
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: "rgba(10, 126, 164, 0.25)",
+    borderColor: "rgba(255, 130, 72, 0.25)",
   },
   dateText: {
     fontSize: 11,
