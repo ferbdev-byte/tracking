@@ -3,7 +3,8 @@
 import { Search, User, Activity, Settings, HelpCircle, LogOut, Home } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { getUserInfo } from '@/lib/auth';
+import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
+import MySessionsDialog from './MySessionsDialog';
 import { useGSAP, animateDropdownEnter } from '@/lib/motion';
 import SettingsModal from './SettingsModal';
 import SupportModal from './SupportModal';
@@ -19,6 +20,7 @@ export default function Header() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showSessions, setShowSessions] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
@@ -155,11 +157,11 @@ export default function Header() {
                   <HelpCircle size={16} className="text-[var(--fp-text-secondary)]" />
                   Hỗ trợ & Tài liệu
                 </button>
+                <button type="button" onClick={() => { setIsProfileOpen(false); setShowSessions(true); }} className="w-full px-3 py-2.5 text-left text-sm hover:bg-[var(--fp-bg-hover)]">Thiết bị & phiên đăng nhập</button>
                 <div className="h-px bg-[var(--fp-border)] my-1 mx-2" />
                 <button 
                   onClick={() => {
-                    localStorage.removeItem('token');
-                    window.location.href = '/login';
+                    void logoutCurrentSession().finally(() => { window.location.href = '/login'; });
                   }}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors"
                 >
@@ -172,6 +174,7 @@ export default function Header() {
         </div>
       </div>
       
+      <MySessionsDialog open={showSessions} onClose={() => setShowSessions(false)} />
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
       <SupportModal open={showSupport} onClose={() => setShowSupport(false)} />
     </header>
