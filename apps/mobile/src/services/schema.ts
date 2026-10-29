@@ -66,7 +66,7 @@ export const applySchemaV1 = async (txn: SQLite.SQLiteDatabase) => {
   await addColumnIfMissing(txn, 'locations', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'locations', 'nextRetryAt', 'TEXT');
   await addColumnIfMissing(txn, 'locations', 'quarantineReason', 'TEXT');
-  
+
   await addColumnIfMissing(txn, 'attendances', 'retryCount', 'INTEGER DEFAULT 0');
   await addColumnIfMissing(txn, 'attendances', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'attendances', 'nextRetryAt', 'TEXT');
