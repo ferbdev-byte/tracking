@@ -110,7 +110,7 @@ export default function Button({
         {loading ? (
           <ActivityIndicator
             size="small"
-            color={variant === 'outline' || variant === 'ghost' ? theme.colors.primary : '#ffffff'}
+            color={variant === 'primary' || variant === 'accent' || variant === 'danger' ? theme.colors.textInverted : theme.colors.textPrimary}
           />
         ) : (
           <View style={styles.contentRow}>
@@ -132,7 +132,7 @@ export default function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: theme.radius.md,
+    borderRadius: theme.radius.sm,
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
@@ -209,19 +209,19 @@ const styles = StyleSheet.create({
     fontSize: 16.5,
   },
   text_primary: {
-    color: '#ffffff',
+    color: theme.colors.textInverted,
   },
   text_secondary: {
     color: theme.colors.textPrimary,
   },
   text_accent: {
-    color: '#ffffff',
+    color: theme.colors.textInverted,
   },
   text_outline: {
     color: theme.colors.primary,
   },
   text_danger: {
-    color: '#ffffff',
+    color: theme.colors.textInverted,
   },
   text_ghost: {
     color: theme.colors.textPrimary,
