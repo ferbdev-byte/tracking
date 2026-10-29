@@ -144,8 +144,8 @@ export default function Sidebar() {
       >
         <button
           onClick={() => {
-            import('../lib/auth').then(({ removeToken }) => {
-              removeToken();
+            import('../lib/auth').then(async ({ logoutCurrentSession }) => {
+              await logoutCurrentSession();
               window.location.href = '/login';
             });
           }}
