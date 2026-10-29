@@ -1,3 +1,4 @@
+import { gpsLocallyPaused } from './DeveloperGpsPrivacyState';
 import { initDatabase } from './Database';
 
 export const initCheckinDatabase = initDatabase;
@@ -14,6 +15,7 @@ export const insertCheckin = async (
   type: string = 'REGULAR',
   locationUnavailable: number = 0
 ) => {
+  if (await gpsLocallyPaused(userId, Date.parse(deviceTime))) throw new Error('GPS_PRIVACY_PAUSED');
   const db = await initDatabase();
 
   const isLocUnavailable = locationUnavailable === 1 || latitude === null || longitude === null;
@@ -26,7 +28,6 @@ export const insertCheckin = async (
       'INSERT INTO checkins (eventId, userId, latitude, longitude, accuracy, deviceTime, imageUri, synced, type, locationUnavailable) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       eventId, userId, safeLat, safeLng, accuracy, deviceTime, imageUri, synced, type, safeUnavailable
     );
-    console.log(`[SQLite Queue] Inserted checkin: lat=${safeLat}, lng=${safeLng}, ts=${deviceTime}, synced=${synced}, type=${type}, locationUnavailable=${safeUnavailable}`);
   } catch (err: any) {
     const errMsg = String(err?.message || '');
     if (errMsg.includes('no column named')) {
@@ -80,8 +81,8 @@ export const incrementCheckinRetries = async (eventIds: string[]) => {
     const chunk = eventIds.slice(i, i + 500);
     const placeholders = chunk.map(() => '?').join(',');
     await db.runAsync(`
-      UPDATE checkins 
-      SET 
+      UPDATE checkins
+      SET
         retryCount = COALESCE(retryCount, 0) + 1,
         firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
         nextRetryAt = datetime('now', '+' || min(1 << min(COALESCE(retryCount, 0), 8), 5) || ' minutes')
