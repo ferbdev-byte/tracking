@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Animated, DimensionValue, ViewStyle, StyleProp } from 'react-native';
 import { theme } from '../../theme';
-import { isReduceMotionEnabled } from '../../theme/motion';
+import { useReduceMotion } from '../../theme/motion';
 
 export interface SkeletonProps {
   width?: DimensionValue;
@@ -18,10 +18,11 @@ export default function Skeleton({
   variant = 'rect',
   style,
 }: SkeletonProps) {
+  const reduceMotion = useReduceMotion();
   const shimmerAnim = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
-    if (isReduceMotionEnabled()) {
+    if (reduceMotion) {
       shimmerAnim.setValue(0.5);
       return;
     }
@@ -33,12 +34,14 @@ export default function Skeleton({
           duration: theme.motion.durations.shimmer / 2,
           easing: theme.motion.easing.linear,
           useNativeDriver: true,
+          isInteraction: false,
         }),
         Animated.timing(shimmerAnim, {
           toValue: 0.35,
           duration: theme.motion.durations.shimmer / 2,
           easing: theme.motion.easing.linear,
           useNativeDriver: true,
+          isInteraction: false,
         }),
       ])
     );
@@ -48,7 +51,7 @@ export default function Skeleton({
     return () => {
       animation.stop();
     };
-  }, [shimmerAnim]);
+  }, [shimmerAnim, reduceMotion]);
 
   let computedRadius = borderRadius;
   if (computedRadius === undefined) {
