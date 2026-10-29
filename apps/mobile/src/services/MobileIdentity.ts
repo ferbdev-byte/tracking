@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 import { GoogleSignin, isSuccessResponse } from '@react-native-google-signin/google-signin';
 import axios from 'axios';
+import { sessionDeviceLabel } from './AccountSessions';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
   ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
@@ -40,7 +41,7 @@ async function exchange() {
   await current.reload();
   if (!current.emailVerified) throw new Error('Vui lòng mở email và xác minh tài khoản trước khi đăng nhập.');
   const idToken = await current.getIdToken(true);
-  const { data } = await axios.post(`${API_URL}/api/v1/auth/mobile-identity`, { idToken }, { timeout: 90000 });
+  const { data } = await axios.post(`${API_URL}/api/v1/auth/mobile-identity`, { idToken }, { timeout: 90000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
   await signOut(identityAuth());
   return data;
 }
