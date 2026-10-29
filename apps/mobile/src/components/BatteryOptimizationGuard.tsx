@@ -68,23 +68,23 @@ export default function BatteryOptimizationGuard({ shiftActive }: Props) {
         <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]}>
           <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => dismiss(false)} activeOpacity={1} />
         </Animated.View>
-        
+
         <Animated.View style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]} pointerEvents="box-none">
           <View style={styles.sheetInner}>
             <View style={styles.handle} />
             <TouchableOpacity style={styles.closeBtn} onPress={() => dismiss(false)}>
               <X size={20} color={theme.colors.textSecondary} />
             </TouchableOpacity>
-            
+
             <View style={styles.iconWrapper}>
               <BatteryCharging size={36} color={theme.colors.primary} />
             </View>
-            
+
             <Text style={styles.title}>Cần tắt tiết kiệm pin</Text>
             <Text style={styles.subtitle}>
               Để GPS hoạt động liên tục khi tắt màn hình, hãy cho phép ứng dụng bỏ qua tối ưu hóa pin Android.
             </Text>
-            
+
             <View style={styles.stepsBox}>
               {[
                 'Nhấn "Mở cài đặt Pin" bên dưới',
@@ -97,19 +97,19 @@ export default function BatteryOptimizationGuard({ shiftActive }: Props) {
                 </View>
               ))}
             </View>
-            
+
             <View style={styles.warningRow}>
               <AlertTriangle size={16} color={theme.colors.warning} />
               <Text style={styles.warningText}>
                 Nếu bỏ qua, trạng thái có thể hiển thị OFFLINE khi bạn vẫn đang làm việc.
               </Text>
             </View>
-            
+
             <TouchableOpacity style={styles.primaryBtn} onPress={openBatterySettings} activeOpacity={0.85}>
               <Zap size={18} color="#fff" />
               <Text style={styles.primaryBtnText}>Mở cài đặt Pin</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity style={styles.secondaryBtn} onPress={() => dismiss(true)}>
               <Text style={styles.secondaryBtnText}>Bỏ qua, không nhắc lại</Text>
             </TouchableOpacity>
@@ -121,147 +121,147 @@ export default function BatteryOptimizationGuard({ shiftActive }: Props) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { 
-    ...StyleSheet.absoluteFill, 
-    backgroundColor: 'rgba(0,0,0,0.45)' 
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.45)'
   },
-  sheet: { 
-    position: 'absolute', 
-    bottom: 0, 
-    left: 0, 
+  sheet: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
     right: 0,
     justifyContent: 'flex-end',
   },
-  sheetInner: { 
-    padding: 24, 
-    paddingBottom: Platform.OS === 'ios' ? 40 : 24, 
-    backgroundColor: theme.colors.surface, 
-    borderTopLeftRadius: 32, 
-    borderTopRightRadius: 32, 
+  sheetInner: {
+    padding: 24,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 24,
+    backgroundColor: theme.colors.surface,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 16,
+    elevation: 3,
   },
-  handle: { 
-    width: 40, 
-    height: 4, 
-    borderRadius: 2, 
-    backgroundColor: theme.colors.borderStrong, 
-    marginBottom: 20 
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: theme.colors.borderStrong,
+    marginBottom: 20
   },
-  closeBtn: { 
-    position: 'absolute', 
-    top: 20, 
-    right: 20, 
+  closeBtn: {
+    position: 'absolute',
+    top: 20,
+    right: 20,
     padding: 8,
     backgroundColor: theme.colors.surfaceElevated,
     borderRadius: 20,
   },
-  iconWrapper: { 
-    width: 72, 
-    height: 72, 
-    borderRadius: 36, 
-    backgroundColor: theme.colors.primaryLight + '20', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    marginBottom: 16, 
+  iconWrapper: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: theme.colors.primaryLight + '20',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
   },
-  title: { 
-    fontSize: 22, 
-    fontWeight: '800', 
-    color: theme.colors.textPrimary, 
-    marginBottom: 8, 
-    textAlign: 'center' 
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: theme.colors.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center'
   },
-  subtitle: { 
-    fontSize: 14, 
-    color: theme.colors.textSecondary, 
-    textAlign: 'center', 
-    lineHeight: 22, 
-    marginBottom: 24, 
-    paddingHorizontal: 8 
+  subtitle: {
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 24,
+    paddingHorizontal: 8
   },
-  stepsBox: { 
-    width: '100%', 
-    backgroundColor: theme.colors.surfaceElevated, 
-    borderRadius: 16, 
-    padding: 16, 
-    gap: 16, 
-    marginBottom: 16, 
+  stepsBox: {
+    width: '100%',
+    backgroundColor: theme.colors.surfaceElevated,
+    borderRadius: 16,
+    padding: 16,
+    gap: 16,
+    marginBottom: 16,
   },
-  stepRow: { 
-    flexDirection: 'row', 
-    alignItems: 'flex-start', 
-    gap: 12 
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12
   },
-  stepDot: { 
-    width: 24, 
-    height: 24, 
-    borderRadius: 12, 
-    backgroundColor: theme.colors.primary, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
+  stepDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  stepNum: { 
-    fontSize: 12, 
-    fontWeight: '800', 
-    color: '#fff' 
+  stepNum: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#fff'
   },
-  stepText: { 
-    flex: 1, 
-    fontSize: 14, 
+  stepText: {
+    flex: 1,
+    fontSize: 14,
     fontWeight: '500',
-    color: theme.colors.textPrimary, 
-    lineHeight: 24 
+    color: theme.colors.textPrimary,
+    lineHeight: 24
   },
-  warningRow: { 
-    flexDirection: 'row', 
-    alignItems: 'flex-start', 
-    gap: 10, 
-    backgroundColor: theme.colors.warningLight, 
-    borderRadius: 12, 
-    padding: 14, 
-    marginBottom: 24, 
+  warningRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: theme.colors.warningLight,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 24,
     width: '100%',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.2)'
   },
-  warningText: { 
-    flex: 1, 
-    fontSize: 13, 
+  warningText: {
+    flex: 1,
+    fontSize: 13,
     fontWeight: '500',
-    color: theme.colors.warning, 
-    lineHeight: 20 
+    color: theme.colors.warning,
+    lineHeight: 20
   },
-  primaryBtn: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    justifyContent: 'center', 
-    gap: 8, 
-    backgroundColor: theme.colors.primary, 
-    borderRadius: 16, 
-    height: 56, 
-    width: '100%', 
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: theme.colors.primary,
+    borderRadius: 16,
+    height: 56,
+    width: '100%',
     marginBottom: 12,
     ...theme.shadows.float,
   },
-  primaryBtnText: { 
-    fontSize: 16, 
-    fontWeight: '800', 
-    color: '#fff' 
+  primaryBtnText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0E1119'
   },
-  secondaryBtn: { 
-    height: 48, 
-    justifyContent: 'center', 
+  secondaryBtn: {
+    height: 48,
+    justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
   },
-  secondaryBtnText: { 
-    fontSize: 14, 
+  secondaryBtnText: {
+    fontSize: 14,
     fontWeight: '600',
-    color: theme.colors.textTertiary 
+    color: theme.colors.textTertiary
   },
 });
