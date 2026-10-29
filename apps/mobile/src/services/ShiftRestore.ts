@@ -5,6 +5,7 @@ import { startHeartbeatService } from './HeartbeatService';
 import { startSyncInterval } from './SyncService';
 import { startBackgroundTracking } from './BackgroundTasks';
 import { getAuthToken } from './TokenStorage';
+import { privacyDay } from './ShiftPrivacy';
 
 export const NAV_BOOT_KEY = 'nav_boot_in_progress';
 export const NAV_BOOT_STEP_KEY = 'nav_boot_last_step';
@@ -25,10 +26,6 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
   if (__DEV__) console.log(`[PERF][${t0}] syncShiftFromServer started`);
   try {
     const currentStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
-    if (currentStatus) {
-      if (__DEV__) console.log(`[PERF][${Date.now()}] syncShiftFromServer skipped (local status exists) in ${Date.now() - t0}ms`);
-      return false; // Already have local state, skip server sync
-    }
 
     const token = await getAuthToken();
     if (!token) return false;
@@ -46,13 +43,37 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
     if (!response.ok) return false;
 
     const json = await response.json();
+    const currentUser = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+    if (await getAuthToken() !== token || currentUser?.id !== userId) return false;
     const shift = json?.data;
     if (shift && shift.startTime && !shift.endTime) {
-      // Server has an open shift — restore local state so boot logic activates
-      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, 'ACTIVE');
+      // Server has an open shift — restore local state with server truth (ACTIVE / ON_BREAK / OVERTIME)
+      const serverStatus = shift.status || 'ACTIVE';
+      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, serverStatus);
       const startMs = new Date(shift.startTime).getTime();
       await AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMs.toString());
-      console.log('[ShiftRestore] Restored shift from server, startTime:', shift.startTime);
+      if (shift.breaks) {
+        await AsyncStorage.setItem('attendance_shift_breaks', JSON.stringify(shift.breaks));
+        const afternoon = privacyDay(startMs) + 46800000;
+        const resumed = shift.breaks.find((b: { endTime?: string }) => b.endTime && Date.parse(b.endTime) >= afternoon);
+        if (resumed) {
+          const confirmedAt = resumed.reason?.startsWith('PRIVACY_LUNCH|') ? Date.parse(resumed.reason.slice('PRIVACY_LUNCH|'.length)) : Date.parse(resumed.endTime);
+          await AsyncStorage.setItem(`privacy_resume_${userId}_${privacyDay(startMs)}`, String(confirmedAt));
+        }
+      }
+      if (shift.overtimeStart) {
+        await AsyncStorage.setItem('attendance_shift_overtime_start', shift.overtimeStart);
+      }
+      console.log('[ShiftRestore] Restored shift from server, status:', serverStatus, 'startTime:', shift.startTime);
+      DeviceEventEmitter.emit('shift_restored');
+      return true;
+    } else if (currentStatus && currentStatus !== 'NO_SHIFT' && currentStatus !== 'ENDED') {
+      // Server has closed the shift (auto-cutoff at 17:30 or 22:00) — sync local to ENDED
+      console.log('[ShiftRestore] Server has no open shift, syncing local state to ENDED');
+      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, 'ENDED');
+      await AsyncStorage.removeItem(ATTENDANCE_START_TIME_KEY);
+      await AsyncStorage.removeItem('attendance_shift_breaks');
+      await AsyncStorage.removeItem('attendance_shift_overtime_start');
       DeviceEventEmitter.emit('shift_restored');
       return true;
     }
