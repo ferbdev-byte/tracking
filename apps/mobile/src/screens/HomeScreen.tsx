@@ -283,7 +283,7 @@ export default function HomeScreen({ navigation }: any) {
   return <SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={theme.colors.primary} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-        <HomeDashboard name={profile?.fullName || profile?.username || 'Bạn'} employeeCode={profile?.employeeCode} avatarUrl={profile?.avatarUrl}
+        <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} employeeCode={profile?.employeeCode} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
           stage={checkinStage} salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'} notices={notices}
           onWork={handleCheckinPress} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
