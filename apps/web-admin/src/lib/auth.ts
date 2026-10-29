@@ -124,3 +124,12 @@ export async function authFetch(
 
   return response;
 }
+
+/** Revoke only this token; always remove both browser storage copies immediately. */
+export async function logoutCurrentSession(): Promise<boolean> {
+  const token = getToken();
+  const api = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+  const pending = token ? fetch(`${api}/api/v1/auth/logout`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}', keepalive: true, signal: AbortSignal.timeout(5000) }).then(res => res.ok || res.status === 401).catch(() => false) : Promise.resolve(true);
+  removeToken();
+  return pending;
+}
