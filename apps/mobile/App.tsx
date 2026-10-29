@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
 import { prefetchUpdate } from './src/services/UpdateService';
+import AppUpdateNotice from './src/components/AppUpdateNotice';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus, View, Text, Button, ActivityIndicator, Alert } from 'react-native';
@@ -35,7 +36,7 @@ export default function App() {
     try {
       setBootStatus('loading');
       setBootError(null);
-      await ensureMigrated(); 
+      await ensureMigrated();
       cleanOldData().catch(e => console.error('[App] Cleanup failed:', e));
     } catch (e: any) {
       console.error('[App Boot] Fatal migration error:', e);
@@ -70,7 +71,7 @@ export default function App() {
         setInitialRoute('Login');
       }
     } finally {
-      // Since we returned early on migration error, reaching this finally block 
+      // Since we returned early on migration error, reaching this finally block
       // guarantees we successfully passed the migration gate.
       setBootStatus('ready');
       SplashScreen.hideAsync().catch(() => {});
@@ -172,6 +173,7 @@ export default function App() {
       <SafeAreaProvider>
         <NavigationContainer ref={navigationRef}>
           <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
+          <AppUpdateNotice />
           <StatusBar style="auto" />
         </NavigationContainer>
       </SafeAreaProvider>
