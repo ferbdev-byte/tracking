@@ -1,3 +1,4 @@
+import { requireAuthSession } from '../middleware/authSession';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middleware/auth';
@@ -6,7 +7,7 @@ import { createSnapshot, getDevices, getSnapshots } from '../controllers/dev';
 import { getSystemOverview } from '../controllers/systemOverview';
 import { developerGpsPrivacy, developerGpsAudit } from '../controllers/developerGpsPrivacy';
 const router = Router();
-router.use(devToolsEnabled, authenticate, requireDeveloper);
+router.use(devToolsEnabled, authenticate, requireDeveloper, requireAuthSession);
 // shortcut: process-local limiters; use a shared store before running multiple API instances.
 router.use(rateLimit({ windowMs: 60000, max: 120, standardHeaders: true, legacyHeaders: false }));
 router.get('/overview', getSystemOverview);
