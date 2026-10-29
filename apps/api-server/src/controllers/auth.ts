@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+import { resolveAuthSession } from '../services/AuthSessions';
 import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 import { prisma } from '../db';
@@ -10,7 +12,7 @@ import { gpsCollectionPaused } from '../services/DeveloperGpsPrivacy';
 import { sanitizeUserForViewer } from '../utils/sanitizeUser';
 
 type SessionUser = Prisma.UserGetPayload<{ include: { rbacRole: true; orgDepartment: true; team: true; organization: true } }>;
-export async function issueAuthSession(user: SessionUser) {
+export async function issueAuthSession(user: SessionUser, deviceLabel?: string) {
     const secret = process.env.JWT_SECRET;
     if (!secret) {
       throw new Error('SESSION_NOT_CONFIGURED');
@@ -21,8 +23,11 @@ export async function issueAuthSession(user: SessionUser) {
     const token = jwt.sign(
       { userId: user.id, role: effectiveRole, username: user.username },
       secret,
-      { algorithm: 'HS256', expiresIn: '365d' }
+      { algorithm: 'HS256', expiresIn: '365d', jwtid: randomUUID() }
     );
+
+    const claims = jwt.decode(token) as { exp: number };
+    await resolveAuthSession(token, user, claims.exp, deviceLabel);
 
     const userPayload = sanitizeUserForViewer({
       id: user.id,
@@ -59,7 +64,7 @@ export const login = async (req: Request, res: Response) => {
   }
   const { username, password } = parsed.data;
   try {
-    const user = await prisma.user.findFirst({ 
+    const user = await prisma.user.findFirst({
       where: {
         OR: [
           { username: { equals: username, mode: 'insensitive' } },
@@ -73,7 +78,7 @@ export const login = async (req: Request, res: Response) => {
         organization: true
       }
     });
-    
+
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
@@ -98,7 +103,7 @@ export const login = async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
-    res.json(await issueAuthSession(user));
+    res.json(await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent')));
   } catch (error) {
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -127,7 +132,7 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
 
     const effectiveRole = user.rbacRole?.name || user.role;
 
-    const userPayload = sanitizeUserForViewer({ 
+    const userPayload = sanitizeUserForViewer({
       id: user.id,
       username: user.username,
       fullName: user.fullName,
@@ -151,8 +156,8 @@ export const getMe = async (req: AuthorizedRequest, res: Response) => {
       allowTrackingWithoutShift: user.allowTrackingWithoutShift ?? false
     });
 
-    res.json({ 
-      user: userPayload 
+    res.json({
+      user: userPayload
     });
   } catch (error) {
     console.error('Error fetching profile:', error);
@@ -168,7 +173,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const { fullName, email, phone, avatarUrl } = req.body;
-    
+
     // Create an object to hold the fields we want to update
     const updateData: any = {};
     if (fullName !== undefined) {
