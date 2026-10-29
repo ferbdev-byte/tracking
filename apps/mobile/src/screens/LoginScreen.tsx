@@ -76,7 +76,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
       const tStorage = Date.now();
-      await setAuthToken(token);
+      if (await setAuthToken(token) !== true) throw new Error('Không thể lưu phiên đăng nhập an toàn. Vui lòng thử lại; bản cài thiếu SecureStore cần nâng cấp APK.');
       const authGeneration = getDeveloperGeneration();
       await clearDiagnosticData();
       await Promise.all([
@@ -96,8 +96,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       } catch {}
 
       // Fallback navigation in case animation callback delayed
-      setTimeout(() => {
-        navigation.replace('MainTabs');
+      setTimeout(async () => {
+        if (authGeneration === getDeveloperGeneration() && await getAuthToken() === token) navigation.replace('MainTabs');
       }, 700);
   };
 
