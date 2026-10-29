@@ -28,7 +28,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
       setLoading(false);
       setBugDescription('');
       Alert.alert(
-        'Thành công 🎉', 
+        'Thành công 🎉',
         'Cảm ơn bạn! Báo cáo lỗi của bạn đã được gửi đến nhóm phát triển.',
         [{ text: 'Đóng', onPress: onClose }]
       );
@@ -49,7 +49,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <BlurView intensity={20} tint="light" style={styles.overlay}>
           <View style={styles.modalContent}>
-            
+
             <View style={styles.header}>
               <View style={styles.titleRow}>
                 <Bug size={24} color={theme.colors.primary} />
@@ -61,7 +61,7 @@ export default function SupportModal({ visible, onClose, profile }: SupportModal
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-              
+
               <View style={styles.infoBox}>
                 <Text style={styles.infoTitle}>THÔNG TIN HỆ THỐNG GỬI KÈM</Text>
                 {getSystemInfo().map((info, idx) => (
@@ -133,9 +133,9 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { ...theme.typography.h2, color: theme.colors.textPrimary },
   closeBtn: { padding: 4 },
-  
+
   scrollContent: { padding: theme.spacing.xl, paddingBottom: 40 },
-  
+
   infoBox: {
     backgroundColor: theme.colors.surface,
     padding: theme.spacing.lg,
@@ -172,5 +172,5 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.lg,
     minHeight: 52,
   },
-  submitBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  submitBtnText: { ...theme.typography.h3, color: '#0E1119', fontSize: 15, fontWeight: '700' },
 });
