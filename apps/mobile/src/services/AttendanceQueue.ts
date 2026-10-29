@@ -1,3 +1,4 @@
+import { gpsLocallyPaused } from './DeveloperGpsPrivacyState';
 import { initDatabase } from './Database';
 
 export const initAttendanceDatabase = initDatabase;
@@ -5,13 +6,14 @@ export const initAttendanceDatabase = initDatabase;
 export const insertAttendanceEvent = async (
   eventId: string,
   userId: string,
-  type: 'START' | 'END',
+  type: 'START' | 'END' | 'RESUME',
   latitude: number,
   longitude: number,
   accuracy: number | null,
   deviceTime: string,
   synced: number = 0
 ) => {
+  if (await gpsLocallyPaused(userId, Date.parse(deviceTime))) { latitude = 0; longitude = 0; accuracy = null; }
   const db = await initDatabase();
   await db.runAsync(
     'INSERT INTO attendances (eventId, userId, type, latitude, longitude, accuracy, deviceTime, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -22,7 +24,7 @@ export const insertAttendanceEvent = async (
 
 export const getUnsyncedAttendances = async (userId: string) => {
   const db = await initDatabase();
-  
+
 
 
   const allRows = await db.getAllAsync(
@@ -38,8 +40,8 @@ export const incrementAttendanceRetries = async (eventIds: string[]) => {
     const chunk = eventIds.slice(i, i + 500);
     const placeholders = chunk.map(() => '?').join(',');
     await db.runAsync(`
-      UPDATE attendances 
-      SET 
+      UPDATE attendances
+      SET
         retryCount = COALESCE(retryCount, 0) + 1,
         firstErrorAt = COALESCE(firstErrorAt, datetime('now')),
         nextRetryAt = datetime('now', '+' || min(1 << min(COALESCE(retryCount, 0), 8), 5) || ' minutes')
@@ -64,4 +66,13 @@ export const markAttendancesAsSynced = async (eventIds: string[]) => {
     const placeholders = chunk.map(() => '?').join(',');
     await db.runAsync(`UPDATE attendances SET synced = 1 WHERE eventId IN (${placeholders})`, chunk);
   }
+};
+
+export const hasPendingStartAttendance = async (userId: string): Promise<boolean> => {
+  const db = await initDatabase();
+  const row: any = await db.getFirstAsync(
+    `SELECT COUNT(*) as count FROM attendances WHERE synced = 0 AND userId = ? AND type = 'START'`,
+    userId
+  );
+  return (row?.count ?? 0) > 0;
 };
