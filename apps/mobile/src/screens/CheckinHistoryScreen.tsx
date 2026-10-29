@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +13,7 @@ import FieldStatusBadge from '../components/FieldStatusBadge';
 export default function CheckinHistoryScreen({ navigation }: any) {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     loadHistory();
@@ -45,7 +47,7 @@ export default function CheckinHistoryScreen({ navigation }: any) {
   const groupedHistory = groupCheckinsByDate(history);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Lịch sử Check-in"
         onBack={() => navigation.goBack()}
@@ -68,7 +70,7 @@ export default function CheckinHistoryScreen({ navigation }: any) {
                 </View>
                 <Text style={styles.dateText}>{date}</Text>
               </View>
-              
+
               <View style={styles.timeline}>
                 {groupedHistory[date].map((item: any, index: number) => {
                   const timeStr = new Date(item.deviceTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -86,21 +88,26 @@ export default function CheckinHistoryScreen({ navigation }: any) {
                           <Text style={styles.timelineActivity}>CHECK-IN HIỆN TRƯỜNG</Text>
                           <Text style={styles.timelineTime}>{timeStr}</Text>
                         </View>
-                        
+
                         <View style={styles.coordRow}>
                           <MapPin size={13} color={theme.colors.textSecondary} />
                           <Text style={styles.timelineLocation}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                         </View>
 
-                        {item.imageUri && (
+                        {item.imageUri && !failedImages[item.id] ? (
                           <View style={styles.watermarkWrapper}>
-                            <Image source={{ uri: item.imageUri }} style={styles.timelineImage} resizeMode="cover" />
+                            <Image
+                              source={{ uri: item.imageUri }}
+                              style={styles.timelineImage}
+                              resizeMode="cover"
+                              onError={() => setFailedImages(prev => ({ ...prev, [item.id]: true }))}
+                            />
                             <View style={styles.watermarkOverlay}>
                               <Text style={styles.watermarkText}>{timeStr}</Text>
                               <Text style={styles.watermarkText}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
                             </View>
                           </View>
-                        )}
+                        ) : null}
                         <View style={styles.timelineStatusRow}>
                           <FieldStatusBadge
                             variant={syncVariant}
@@ -116,7 +123,7 @@ export default function CheckinHistoryScreen({ navigation }: any) {
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -134,12 +141,12 @@ const styles = StyleSheet.create({
   timelineGutter: { width: 24, alignItems: 'center' },
   timelineDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.colors.primary, marginTop: 12, borderWidth: 2, borderColor: theme.colors.background },
   timelineLine: { width: 2, flex: 1, backgroundColor: theme.colors.borderStrong, marginTop: 4, marginBottom: -10 },
-  
+
   timelineCard: {
     flex: 1,
     marginLeft: 10,
     backgroundColor: theme.colors.surface,
-    borderRadius: 16,
+    borderRadius: 26,
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 14,
@@ -150,16 +157,17 @@ const styles = StyleSheet.create({
   timelineTime: { ...theme.typography.mono, color: theme.colors.textSecondary, fontSize: 13, fontWeight: '600' },
   coordRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 10 },
   timelineLocation: { fontSize: 12, color: theme.colors.textSecondary, fontFamily: 'monospace' },
-  
+
   timelineImage: { width: '100%', height: 180, borderRadius: 12, backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border },
   watermarkWrapper: { position: 'relative', marginBottom: 10, borderRadius: 12, overflow: 'hidden' },
-  watermarkOverlay: { 
-    position: 'absolute', bottom: 8, right: 8, 
-    backgroundColor: 'rgba(15, 23, 42, 0.75)', 
-    paddingHorizontal: 8, paddingVertical: 4, 
-    borderRadius: 6 
+  watermarkOverlay: {
+    position: 'absolute', bottom: 8, right: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    paddingHorizontal: 8, paddingVertical: 4,
+    borderRadius: 6
   },
   watermarkText: { ...theme.typography.mono, color: '#FFFFFF', fontSize: 10, textAlign: 'right' },
-  
+
+
   timelineStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
 });
