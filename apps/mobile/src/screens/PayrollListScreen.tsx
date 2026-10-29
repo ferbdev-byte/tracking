@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -90,7 +91,7 @@ export default function PayrollListScreen({ navigation }: any) {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             <View style={styles.iconCircle}>
-              <FileSpreadsheet size={20} color="#0A7EA4" />
+              <FileSpreadsheet size={20} color="#FF986A" />
             </View>
             <View style={styles.headerTextContainer}>
               <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
@@ -109,7 +110,7 @@ export default function PayrollListScreen({ navigation }: any) {
             </View>
           ) : (
             <View style={styles.statusBadge}>
-              <CheckCircle2 size={12} color="#10B981" style={{ marginRight: 3 }} />
+              <CheckCircle2 size={12} color="#52D6A0" style={{ marginRight: 3 }} />
               <Text style={styles.statusText}>Đã phát hành</Text>
             </View>
           )}
@@ -151,7 +152,7 @@ export default function PayrollListScreen({ navigation }: any) {
 
           <View style={styles.metricItem}>
             <Text style={styles.metricLabel}>Nghỉ</Text>
-            <Text style={[styles.metricValue, { color: '#F59E0B' }]}>
+            <Text style={[styles.metricValue, { color: '#F4C46A' }]}>
               {item.leaveDays ?? 0} ngày ({item.leaveHours ?? 0}h)
             </Text>
           </View>
@@ -160,7 +161,7 @@ export default function PayrollListScreen({ navigation }: any) {
 
           <View style={styles.metricItem}>
             <Text style={styles.metricLabel}>Tăng ca</Text>
-            <Text style={[styles.metricValue, { color: '#10B981' }]}>
+            <Text style={[styles.metricValue, { color: '#52D6A0' }]}>
               {item.overtimeHours != null ? `${item.overtimeHours}h` : '0h'}
             </Text>
           </View>
@@ -175,7 +176,7 @@ export default function PayrollListScreen({ navigation }: any) {
           </Text>
           <View style={styles.viewDetailBtn}>
             <Text style={styles.viewDetailText}>Xem chi tiết</Text>
-            <ChevronRight size={14} color="#0A7EA4" />
+            <ChevronRight size={14} color="#FF986A" />
           </View>
         </View>
       </TouchableOpacity>
@@ -183,7 +184,7 @@ export default function PayrollListScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header Bar */}
       <View style={styles.header}>
         <TouchableOpacity
@@ -203,7 +204,7 @@ export default function PayrollListScreen({ navigation }: any) {
       {/* Main Body */}
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#0A7EA4" />
+          <ActivityIndicator size="large" color="#FF986A" />
           <Text style={styles.loadingText}>Đang tải bảng công...</Text>
         </View>
       ) : slips.length === 0 ? (
@@ -224,20 +225,20 @@ export default function PayrollListScreen({ navigation }: any) {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor="#0A7EA4"
+              tintColor="#FF986A"
               colors={['#0A7EA4']}
             />
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#09090b',
+    backgroundColor: '#0E1119',
   },
   header: {
     flexDirection: 'row',
@@ -249,15 +250,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   backBtn: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 17,
+    fontSize: 22,
     fontWeight: '700',
     color: '#ffffff',
     letterSpacing: 0.3,
@@ -282,8 +283,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.85)',
-    borderRadius: 20,
+    backgroundColor: '#1A2030',
+    borderRadius: 26,
     borderWidth: 1.2,
     borderColor: 'rgba(255, 255, 255, 0.1)',
     padding: 16,
@@ -320,9 +321,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: 'rgba(10, 126, 164, 0.15)',
+    backgroundColor: 'rgba(255, 130, 72, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.25)',
+    borderColor: 'rgba(255, 130, 72, 0.25)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EF4444',
+    backgroundColor: '#FF986A',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
@@ -348,7 +349,7 @@ const styles = StyleSheet.create({
   newBadgeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#ffffff',
+    color: '#0E1119',
     letterSpacing: 0.5,
   },
   statusBadge: {
@@ -363,7 +364,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#10B981',
+    color: '#52D6A0',
   },
   effectiveRow: {
     flexDirection: 'row',
