@@ -1,3 +1,4 @@
+import WeatherCard from './WeatherCard';
 import FieldPulseLogo from '../FieldPulseLogo';
 import React from 'react';
 import { Image, StyleSheet, Text, View, ScrollView } from 'react-native';
@@ -10,7 +11,7 @@ import { theme } from '../../theme';
 
 interface Notice { id: string; title: string; body?: string; onPress: () => void }
 export interface HomeDashboardProps {
-  name: string; employeeCode?: string; avatarUrl?: string; status: string; elapsed: string;
+  ownerId?: string; name: string; employeeCode?: string; avatarUrl?: string; status: string; elapsed: string;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
   stage: 'idle' | 'processing' | 'success'; salaryUnread: boolean; payrollUnread: boolean;
   showStaff: boolean; notices: Notice[]; onWork: () => void; onNavigate: (route: string) => void;
@@ -49,6 +50,7 @@ export default function HomeDashboard(p: HomeDashboardProps) {
       <Text style={s.connectionText}>{!p.online ? 'Ngoại tuyến · Dữ liệu được giữ trên thiết bị' : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ'}</Text>
       {p.online && !p.pending && <View style={[s.dot, { backgroundColor: theme.colors.success }]} />}
     </View>
+    <WeatherCard ownerId={p.ownerId} />
     {!p.locationPermission && <View style={s.warning}><MapPin size={18} color={theme.colors.warning} /><Text style={s.warningText}>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca.</Text></View>}
 
     <View style={s.sectionHead}><Text style={s.sectionTitle}>Lối tắt của bạn</Text><Text style={s.micro}>Vuốt để xem →</Text></View>
