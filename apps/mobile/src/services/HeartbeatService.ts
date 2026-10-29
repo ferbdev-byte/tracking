@@ -24,7 +24,7 @@ const sendHeartbeat = async () => {
     await axios.post(`${API_URL}/api/v1/tracking/heartbeat`, {}, authConfig);
     console.log('[HeartbeatService] Heartbeat sent successfully');
   } catch (error: any) {
-    // If request fails (offline, 500, etc.), drop it. 
+    // If request fails (offline, 500, etc.), drop it.
     // Heartbeat is ephemeral, we don't replay old heartbeats.
     console.log('[HeartbeatService] Heartbeat failed to send:', error?.message);
   }
@@ -33,11 +33,11 @@ const sendHeartbeat = async () => {
 export const startHeartbeatService = () => {
   if (isHeartbeatRunning) return;
   isHeartbeatRunning = true;
-  
+
   console.log('[HeartbeatService] Starting heartbeat timer (Best Effort)');
   // Send one immediately
   sendHeartbeat();
-  
+
   // Set interval
   heartbeatTimer = setInterval(() => {
     sendHeartbeat();
@@ -46,7 +46,7 @@ export const startHeartbeatService = () => {
 
 export const stopHeartbeatService = () => {
   if (!isHeartbeatRunning) return;
-  
+
   console.log('[HeartbeatService] Stopping heartbeat timer');
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
