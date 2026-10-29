@@ -1,3 +1,4 @@
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,7 +25,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   const [email, setEmail] = useState(profile?.email || '');
   const [phone, setPhone] = useState(profile?.phone || '');
   const [avatarUrl, setAvatarUrl] = useState(profile?.avatarUrl || '');
-  
+
   const [avatarFile, setAvatarFile] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -65,15 +66,17 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         profileData.avatarUrl = avatarUrl;
       }
 
+      const authGeneration = getDeveloperGeneration();
       const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, profileData, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
+      if (authGeneration !== getDeveloperGeneration()) return;
       // Step 2: Persist to AsyncStorage immediately after profile save
       const currentUserStr = await AsyncStorage.getItem('user');
       const currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
       const serverUser = updateRes.data?.user ?? {};
-      let newUser = { ...currentUser, ...serverUser };
+      let newUser = { ...currentUser, ...serverUser, isDeveloper: false };
       await AsyncStorage.setItem('user', JSON.stringify(newUser));
 
       // Step 3: Upload avatar if a new one was selected
@@ -96,6 +99,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           if (uploadRes.status >= 200 && uploadRes.status < 300) {
             const uploadData = JSON.parse(uploadRes.body);
             if (uploadData?.avatarUrl) {
+              if (authGeneration !== getDeveloperGeneration()) return;
               const updatedUser = {
                 ...newUser,
                 avatarUrl: uploadData.avatarUrl,
@@ -145,7 +149,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          
+
           {/* Thông tin cơ bản */}
           <Text style={styles.sectionTitle}>THÔNG TIN CÁ NHÂN</Text>
           <View style={styles.inputGroup}>
@@ -158,7 +162,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
               onChangeText={setFullName}
             />
           </View>
-          
+
           <View style={styles.inputGroup}>
             <View style={styles.inputIcon}><Mail size={20} color={"#666666"} /></View>
             <TextInput
@@ -171,7 +175,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
               autoCapitalize="none"
             />
           </View>
-          
+
           <View style={styles.inputGroup}>
             <View style={styles.inputIcon}><Phone size={20} color={"#666666"} /></View>
             <TextInput
@@ -205,8 +209,8 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         </ScrollView>
 
         <View style={styles.footer}>
-          <AnimatedButton 
-            style={[styles.saveBtn, loading && { opacity: 0.7 }]} 
+          <AnimatedButton
+            style={[styles.saveBtn, loading && { opacity: 0.7 }]}
             onPress={handleSave}
             disabled={loading}
             accessibilityRole="button"
@@ -262,7 +266,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
     paddingVertical: 16, borderRadius: theme.radius.lg, minHeight: 52
   },
-  saveBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  saveBtnText: { ...theme.typography.h3, color: '#0E1119', fontSize: 15, fontWeight: '700' },
   avatarSection: { alignItems: 'center', marginBottom: 20, marginTop: 10 },
   avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start', fontWeight: '700' },
   avatarUploadBtn: {
@@ -276,5 +280,3 @@ const styles = StyleSheet.create({
   avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 6 },
   avatarPlaceholderText: { ...theme.typography.caption, color: theme.colors.textSecondary, fontWeight: '600' }
 });
-
-
