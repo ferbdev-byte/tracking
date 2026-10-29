@@ -19,13 +19,20 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import uuid from 'react-native-uuid';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, AppState } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initDatabase, insertLocation } from './LocationQueue';
-import { syncAll } from './SyncService';
+import { syncAll, syncLocationsOnly } from './SyncService';
 import { LocationKalmanFilter } from './LocationKalmanFilter';
 import { ensureMigrated } from './StorageMigration';
+import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
+import { canCollectLocation, enforceLocalPrivacy } from './ShiftPrivacy';
+
+const logBgDiag = (msg: string) => {
+  console.log(msg);
+  appendDiagnosticLog(msg).catch(() => {});
+};
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
@@ -49,6 +56,17 @@ try {
     return;
   }
 
+  if (!await canCollectLocation()) {
+    const paused = await AsyncStorage.getItem('attendance_shift_status');
+    const policy = getTrackingPolicy(Date.now());
+    const reason = paused === 'ON_BREAK' ? 'SHIFT_ON_BREAK' : policy === 'ALLOWED' ? 'AFTERNOON_NOT_CONFIRMED' : `POLICY_${policy}`;
+    const points = Array.isArray(data?.locations) ? data.locations : [];
+    await recordDiagnosticTaskRun({ received: points.length, valid: 0, inserted: 0, dropped: points.map(() => ({ reason, timestamp: new Date().toISOString() })) }).catch(() => {});
+    await enforceLocalPrivacy();
+    await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => {});
+    return;
+  }
+
   if (!data) {
     console.warn('[BACKGROUND GPS] Task fired with no data.');
     return;
@@ -64,10 +82,10 @@ try {
     try {
       const existingStr = await AsyncStorage.getItem('background_migration_error');
       const existing = existingStr ? JSON.parse(existingStr) : { count: 0 };
-      await AsyncStorage.setItem('background_migration_error', JSON.stringify({ 
+      await AsyncStorage.setItem('background_migration_error', JSON.stringify({
         count: existing.count + 1,
-        time: new Date().toISOString(), 
-        message: err?.message || 'Unknown migration error' 
+        time: new Date().toISOString(),
+        message: err?.message || 'Unknown migration error'
       }));
     } catch (e) {
       console.error('Failed to save background migration error', e);
@@ -77,14 +95,53 @@ try {
 
   if (!locations || locations.length === 0) return;
 
+  const received = locations.length;
+  const currentAppState = AppState.currentState;
+  const droppedPoints: Array<{ reason: string; timestamp: string; accuracy?: number | null }> = [];
+
+  // Đọc trạng thái ca hiện tại để áp dụng chính sách tracking
+  let shiftStatus: string | null = null;
+  try {
+    shiftStatus = await AsyncStorage.getItem('attendance_shift_status');
+  } catch {}
+
+  // Nếu đang tạm rời ca (ON_BREAK), không ghi toạ độ vào SQLite
+  if (shiftStatus === 'ON_BREAK') {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (shift-on-break)`);
+    for (const loc of locations) {
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=SHIFT_ON_BREAK ts=${isoTime}`);
+      droppedPoints.push({ reason: 'SHIFT_ON_BREAK', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+    await recordDiagnosticTaskRun({ received, valid: 0, inserted: 0, dropped: droppedPoints });
+    return;
+  }
+
   const latestLoc = locations[locations.length - 1];
-  if (getTrackingPolicy(latestLoc.timestamp) === 'AFTER_WORK') {
-    console.log('[BACKGROUND GPS] Outside working hours (after 17:30), forcibly stopping GPS tracking.');
+  const latestPolicy = getTrackingPolicy(latestLoc.timestamp, shiftStatus || undefined);
+  if (latestPolicy === 'AFTER_WORK') {
+    console.log('[BACKGROUND GPS] Outside working hours / past cutoff, forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
   }
 
-  const validLocations = locations.filter(loc => getTrackingPolicy(loc.timestamp) === 'ALLOWED');
+  // Check policy for each location and log dropped points
+  const validLocations: Location.LocationObject[] = [];
+  for (const loc of locations) {
+    const policy = getTrackingPolicy(loc.timestamp, shiftStatus || undefined);
+    if (policy === 'ALLOWED') {
+      validLocations.push(loc);
+    } else {
+      const reason = `POLICY_${policy}`;
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=${reason} ts=${isoTime}`);
+      droppedPoints.push({ reason, timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+  }
+
   if (validLocations.length === 0) {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (policy-dropped)`);
+    logBgDiag(`[BG_DIAG] received=${received}, valid=0, inserted=0`);
+    await recordDiagnosticTaskRun({ received, valid: 0, inserted: 0, dropped: droppedPoints });
     return;
   }
 
@@ -102,6 +159,14 @@ try {
 
   if (!userId) {
     console.warn('[BACKGROUND GPS] No userId found — skipping insert. User may not be logged in.');
+    for (const loc of validLocations) {
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=NO_USER_ID ts=${isoTime}`);
+      droppedPoints.push({ reason: 'NO_USER_ID', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+    }
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no-user)`);
+    logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=0`);
+    await recordDiagnosticTaskRun({ received, valid: validLocations.length, inserted: 0, dropped: droppedPoints });
     return;
   }
 
@@ -112,18 +177,29 @@ try {
       dbInitialized = true;
     } catch (dbError) {
       console.error('[BACKGROUND GPS] DB init error:', dbError);
+      for (const loc of validLocations) {
+        const isoTime = new Date(loc.timestamp).toISOString();
+        logBgDiag(`[BG_DROP] reason=DB_ERROR ts=${isoTime}`);
+        droppedPoints.push({ reason: 'DB_ERROR', timestamp: isoTime, accuracy: loc.coords?.accuracy });
+      }
+      logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=0`);
+      await recordDiagnosticTaskRun({ received, valid: validLocations.length, inserted: 0, dropped: droppedPoints });
       return;
     }
   }
 
+  let insertedCount = 0;
   for (const loc of validLocations) {
     try {
       const { latitude, longitude } = loc.coords;
       const accuracy = loc.coords.accuracy ?? 50;
+      const isoTime = new Date(loc.timestamp).toISOString();
 
       // Skip readings with very poor accuracy (same logic as Google Maps)
       if (accuracy > 500) {
+        logBgDiag(`[BG_DROP] reason=LOW_ACCURACY acc=${accuracy}m ts=${isoTime}`);
         console.log(`[BACKGROUND GPS] Skipping low-accuracy point: acc=${accuracy}m`);
+        droppedPoints.push({ reason: 'LOW_ACCURACY', timestamp: isoTime, accuracy });
         continue;
       }
 
@@ -136,14 +212,13 @@ try {
       const smoothed = bgKalman.process(latitude, longitude, accuracy);
 
       const eventId = uuid.v4() as string;
-      const isoTime = new Date(loc.timestamp).toISOString();
       console.log(
         `[BACKGROUND GPS] raw=(${latitude.toFixed(6)},${longitude.toFixed(6)}) ` +
         `smoothed=(${smoothed.latitude.toFixed(6)},${smoothed.longitude.toFixed(6)}) ` +
         `acc=${accuracy}m ts=${isoTime}`
       );
 
-      await insertLocation(
+      const inserted = await insertLocation(
         eventId,
         userId,
         smoothed.latitude,
@@ -153,20 +228,40 @@ try {
         loc.coords.heading ?? 0,
         isoTime
       );
+      if (inserted !== false) insertedCount++;
     } catch (insertError) {
       console.error('[BACKGROUND GPS] Failed to insert location:', insertError);
+      const isoTime = new Date(loc.timestamp).toISOString();
+      logBgDiag(`[BG_DROP] reason=DB_ERROR ts=${isoTime}`);
+      droppedPoints.push({ reason: 'DB_ERROR', timestamp: isoTime, accuracy: loc.coords?.accuracy });
     }
   }
 
-  // Phase 8.4: Trigger best-effort background sync
-  // Uses syncAll which has an internal isSyncing mutex to prevent concurrent foreground/background syncs
+  logBgDiag(`[BG_DIAG] received=${received}, valid=${validLocations.length}, inserted=${insertedCount}`);
+  try {
+    await recordDiagnosticTaskRun({
+      received,
+      valid: validLocations.length,
+      inserted: insertedCount,
+      dropped: droppedPoints,
+    });
+  } catch (diagErr) {
+    console.warn('[BACKGROUND GPS] Failed to record diagnostic summary:', diagErr);
+  }
+
+  // Phase 8.4: Trigger lightweight background location sync
+  // Uses syncLocationsOnly which directly pushes synced=0 points with 10s throttle and bypasses heavy 5-phase syncAll
   if (userId) {
     try {
-      console.log('[BACKGROUND GPS] Triggering syncAll...');
-      await syncAll(userId);
-    } catch (syncError) {
+      console.log('[BACKGROUND GPS] Triggering syncLocationsOnly...');
+      logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true`);
+      await syncLocationsOnly(userId);
+    } catch (syncError: any) {
       console.error('[BACKGROUND GPS] Background sync failed:', syncError);
+      logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=true, error=${syncError?.message || syncError}`);
     }
+  } else {
+    logBgDiag(`[BG_RUN] received=${received}, appState=${currentAppState}, syncCalled=false (no userId)`);
   }
 });
 } catch (defineError) {
@@ -195,7 +290,9 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       return true;
     }
 
-    const policy = getTrackingPolicy(Date.now());
+    const shiftStatus = await AsyncStorage.getItem('attendance_shift_status');
+    if (shiftStatus === 'ON_BREAK' || !await canCollectLocation()) return false;
+    const policy = getTrackingPolicy(Date.now(), shiftStatus || undefined);
 
     if (policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') {
       console.log(`[BackgroundTask] Outside working hours (${policy}), forcibly blocking GPS tracking.`);
@@ -206,13 +303,15 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
     const isAlreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
       .catch(() => false);
 
-    if (isAlreadyRunning) {
-      console.log('[BackgroundTask] Already running, skipping start.');
+    if (isAlreadyRunning && AppState.currentState !== 'active') {
       return true;
     }
 
+    // Android requires the app to be visible when (re)starting its foreground service.
+    if (Platform.OS === 'android' && AppState.currentState !== 'active') return false;
+
     // Reset Kalman filter state when a new tracking session starts
-    bgKalman.reset();
+    if (!isAlreadyRunning) bgKalman.reset();
 
     await Location.startLocationUpdatesAsync(LOCATION_TRACKING_TASK, {
       // BestForNavigation = sensor fusion: GPS + WiFi + Cell tower (same as Google Maps)
@@ -287,4 +386,3 @@ export const isBackgroundTrackingRunning = async (): Promise<boolean> => {
     return false;
   }
 };
-
