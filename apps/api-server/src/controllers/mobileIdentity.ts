@@ -57,7 +57,7 @@ export async function exchangeMobileIdentity(req: Request, res: Response) {
     if (!user) return res.status(503).json({ error: 'Chưa tạo được tài khoản. Vui lòng thử lại.' });
     if (!user.isActive) return res.status(403).json({ error: 'Tài khoản đã bị vô hiệu hóa.' });
     if (user.organizationId !== organizationId) return res.status(403).json({ error: 'Tài khoản không thuộc tổ chức này.' });
-    return res.json(await issueAuthSession(user));
+    return res.json(await issueAuthSession(user, req.get('X-Device-Label') || req.get('User-Agent')));
   } catch {
     return res.status(500).json({ error: 'Không thể hoàn tất đăng nhập. Vui lòng thử lại.' });
   }
