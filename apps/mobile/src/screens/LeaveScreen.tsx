@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -48,7 +49,7 @@ export default function LeaveScreen({ navigation }: any) {
   const [leaves, setLeaves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   const [showForm, setShowForm] = useState(false);
   const [type, setType] = useState('ANNUAL');
   const [startDate, setStartDate] = useState('');
@@ -138,7 +139,7 @@ export default function LeaveScreen({ navigation }: any) {
       const status = e.response?.status;
       const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
       const isRetryableServerErr = status === 502 || status === 503 || status === 504;
-      
+
       if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
@@ -195,9 +196,9 @@ export default function LeaveScreen({ navigation }: any) {
   };
 
   const renderItem = ({ item, index }: { item: any; index: number }) => {
-    const statusVariant: 'success' | 'danger' | 'warning' | 'neutral' = 
-      item.status === 'APPROVED' ? 'success' : 
-      (item.status === 'REJECTED' ? 'danger' : 
+    const statusVariant: 'success' | 'danger' | 'warning' | 'neutral' =
+      item.status === 'APPROVED' ? 'success' :
+      (item.status === 'REJECTED' ? 'danger' :
       (item.status === 'PENDING' ? 'warning' : 'neutral'));
 
     return (
@@ -245,7 +246,7 @@ export default function LeaveScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backButton}
@@ -287,8 +288,8 @@ export default function LeaveScreen({ navigation }: any) {
           <Text style={styles.label}>Loại nghỉ phép</Text>
           <View style={styles.typeRow}>
             {Object.entries(LEAVE_TYPES).map(([key, label]) => (
-              <TouchableOpacity 
-                key={key} 
+              <TouchableOpacity
+                key={key}
                 style={[styles.typeButton, type === key && styles.typeButtonActive]}
                 onPress={() => setType(key)}
                 accessibilityRole="button"
@@ -378,7 +379,7 @@ export default function LeaveScreen({ navigation }: any) {
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -392,7 +393,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
   },
   backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   title: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary },
@@ -410,7 +411,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderStrong,
     borderWidth: 1
   },
-  
+
   form: {
     padding: 18,
     backgroundColor: theme.colors.surface,
@@ -461,7 +462,7 @@ const styles = StyleSheet.create({
   },
   typeText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
   typeTextActive: { color: theme.colors.primary, fontWeight: '800' },
-  
+
   submitButton: {
     backgroundColor: theme.colors.primary,
     paddingVertical: 15,
@@ -472,13 +473,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
-  
+  submitText: { color: '#0E1119', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
+
   list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     padding: 16,
-    borderRadius: 20,
+    borderRadius: 26,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -497,7 +498,7 @@ const styles = StyleSheet.create({
   cardReason: { fontSize: 14, color: theme.colors.textPrimary, flex: 1, lineHeight: 20 },
   rejectBox: { backgroundColor: theme.colors.dangerLight, padding: 10, borderRadius: 10, marginTop: 8 },
   cardReject: { fontSize: 13, color: theme.colors.danger, fontWeight: '600' },
-  
+
   cancelButton: {
     marginTop: 12,
     paddingVertical: 12,
@@ -510,6 +511,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   cancelText: { color: theme.colors.danger, fontWeight: '700', fontSize: 14 },
-  
+
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
