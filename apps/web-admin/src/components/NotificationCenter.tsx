@@ -20,7 +20,7 @@ import {
   X,
   Banknote,
 } from 'lucide-react';
-import { getUserInfo, getToken, authFetch, canViewPayroll } from '@/lib/auth';
+import { getUserInfo, getToken, authFetch } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';
@@ -273,13 +273,12 @@ export default function NotificationCenter() {
       const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
-      const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes, payrollRes] = await Promise.all([
+      const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes] = await Promise.all([
         canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
         operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         authFetch(`${API_URL}/api/v1/notifications/my`, { signal: AbortSignal.timeout(20000) }).catch(() => null),
-        canViewPayroll(curUser?.role) ? operationalFetch(`${API_URL}/api/v1/admin/payroll/periods`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
@@ -511,16 +510,6 @@ export default function NotificationCenter() {
           items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: 'info', actionUrl: periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications' });
         }
       }
-      if (payrollRes?.ok) {
-        const payload = await payrollRes.json();
-        const periods = Array.isArray(payload) ? payload : Array.isArray(payload.data) ? payload.data : [];
-        for (const period of periods) {
-          const time = period.updatedAt || period.createdAt;
-          if (!time || Date.parse(time) < Date.now() - 30 * 86400000) continue;
-          const status = period.status === 'PUBLISHED' ? 'Bảng công đã phát hành' : period.status === 'REVOKED' ? 'Bảng công đã thu hồi' : 'Kỳ công đang nháp';
-          items.push({ id: `payroll_${period.id}_${period.status}_${time}`, type: 'PAYROLL', title: `${status} · ${period.month}/${period.year}`, description: `${period.name || 'Kỳ công'} · ${Number(period.slipCount) || 0} phiếu. Đây là trạng thái hiện tại của kỳ, không phải xác nhận chuyển tiền.`, timestamp: time, severity: period.status === 'REVOKED' ? 'medium' : 'info', actionUrl: `/payroll/${encodeURIComponent(period.id)}` });
-        }
-      }
       const capped = deduplicateNotices(items);
       const readResponse = await authFetch(`${API_URL}/api/v1/notifications/web/read-state`, { method: 'POST', signal: AbortSignal.timeout(15000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ keys: capped.map(item => item.id) }) });
       const readPayload = readResponse.ok ? await readResponse.json() : null;
@@ -528,7 +517,7 @@ export default function NotificationCenter() {
       const cloudReady = Array.isArray(readPayload?.readKeys);
       setReadSyncReady(cloudReady);
       if (cloudReady) setReadIds(previous => new Set([...previous, ...readPayload.readKeys]));
-      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : []), ...(canViewPayroll(curUser?.role) ? [payrollRes] : [])];
+      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : [])];
       const failures = sources.some(response => !response || (!response.ok && response.status !== 403));
       setLoadError(!cloudReady ? 'Chưa đồng bộ được trạng thái đã đọc. Bạn vẫn có thể mở công việc.' : failures || sources.every(response => !response?.ok) ? 'Một số nguồn chưa tải được. Danh sách có thể chưa đầy đủ.' : '');
       setFeedToken(requestToken);
@@ -830,7 +819,7 @@ export default function NotificationCenter() {
                 const typeCfg = CHANGELOG_TYPE_CONFIG[item.type] || CHANGELOG_TYPE_CONFIG.feature;
 
                 return (
-                  <div key={item.version} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">
+                  <div key={item.version + item.title} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold text-white">v{item.version}</span>
