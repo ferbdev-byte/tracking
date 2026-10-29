@@ -1,4 +1,5 @@
 import { resetDeveloperAccess } from './DeveloperAccessState';
+import { revokeCurrentServerSession } from './AccountSessions';
 import { getUnsyncedLocations, markAsSynced, markAsFailed, applyLocationRetryableBackoff } from './LocationQueue';
 import { getUnsyncedCheckins, markCheckinsAsSynced, markCheckinsAsFailed, incrementCheckinRetries } from './CheckinQueue';
 import {
@@ -175,6 +176,7 @@ export const logout = async () => {
   stopSyncInterval();
   disconnectSocket();
   const tokenRemoval = removeAuthToken();
+  const remoteRemoval = previousToken ? revokeCurrentServerSession(previousToken) : Promise.resolve(true);
   const pushCleanup = (async () => {
     const previousUser = JSON.parse(await AsyncStorage.getItem('user') || 'null');
     await unregisterPushNotifications(previousToken && previousUser?.id ? { token: previousToken, userId: previousUser.id } : undefined);
@@ -186,11 +188,15 @@ export const logout = async () => {
   ]);
   await Promise.allSettled([stopBackgroundTracking(), pushCleanup]);
   const removed = await tokenRemoval;
+  const serverRevoked = await remoteRemoval;
   await localCleanup;
   authEvents.emit('unauthorized');
   if (removed !== true) {
     const { Alert } = await import('react-native');
     Alert.alert('Phiên hiện tại đã bị khóa', 'Chưa xác nhận xóa hết thông tin đăng nhập trên máy. Vui lòng thử đăng xuất lại khi bộ nhớ hoạt động bình thường trước khi giao máy cho người khác.');
+  } else if (!serverRevoked) {
+    const { Alert } = await import('react-native');
+    Alert.alert('Đã đăng xuất trên máy', 'Chưa xác nhận thu hồi phiên trên server do mất mạng hoặc server chưa hỗ trợ. Khi có mạng, đăng nhập lại và kiểm tra Thiết bị & phiên đăng nhập để thu hồi phiên cũ.');
   }
 };
 
