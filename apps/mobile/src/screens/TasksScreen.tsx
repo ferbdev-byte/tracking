@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -85,10 +86,10 @@ export default function TasksScreen({ navigation }: any) {
     else if (isInProgress) badgeStatus = 'info';
 
     return (
-      <AnimatedButton 
-        key={task.id} 
+      <AnimatedButton
+        key={task.id}
         style={styles.taskCardWrapper}
-        onPress={() => navigation.navigate('TaskDetail', { task })}
+        onPress={() => navigation.navigate('TaskDetail', { task, userId })}
         accessibilityRole="button"
         accessibilityLabel={`Nhiệm vụ: ${task.name}`}
       >
@@ -96,14 +97,14 @@ export default function TasksScreen({ navigation }: any) {
           <View style={styles.taskHeader}>
             <View style={styles.titleContainer}>
               <Text style={styles.taskName}>{task.name}</Text>
-              <FieldStatusBadge 
+              <FieldStatusBadge
                 label={getStatusText(task.status)}
                 status={badgeStatus}
               />
             </View>
             <ChevronRight size={20} color={theme.colors.textTertiary} />
           </View>
-          
+
           {task.description ? (
             <Text style={styles.taskDesc} numberOfLines={2}>{task.description}</Text>
           ) : null}
@@ -131,14 +132,14 @@ export default function TasksScreen({ navigation }: any) {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <View style={styles.header}>
         <View>
           <Text style={styles.headerSubtitle}>DANH SÁCH CÔNG VIỆC</Text>
           <Text style={styles.headerTitle}>Nhiệm vụ</Text>
         </View>
-        <TouchableOpacity 
-          onPress={handleRefresh} 
+        <TouchableOpacity
+          onPress={handleRefresh}
           style={styles.iconBtn}
           accessibilityRole="button"
           accessibilityLabel="Làm mới danh sách nhiệm vụ"
@@ -147,7 +148,7 @@ export default function TasksScreen({ navigation }: any) {
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.primary} />}
         showsVerticalScrollIndicator={false}
@@ -162,7 +163,7 @@ export default function TasksScreen({ navigation }: any) {
           tasks.map(renderTask)
         )}
       </ScrollView>
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
@@ -186,8 +187,8 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   headerTitle: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 28,
+    fontWeight: '700',
     color: theme.colors.textPrimary,
     letterSpacing: -0.5,
   },
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   scrollContent: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 24,
   },
