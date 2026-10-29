@@ -7,13 +7,13 @@ import { applySchemaV1 } from './schema';
 const APP_DATA_VERSION = 1;
 const APP_DATA_VERSION_KEY = 'APP_DATA_VERSION';
 
-// Whitelist of keys to keep during a hard wipe. 
+// Whitelist of keys to keep during a hard wipe.
 // Used actual string values of constants from TrackingScreen.tsx
 const KEYS_TO_KEEP = [
-  'auth_token', 
-  'user', 
-  'attendance_shift_status', 
-  'attendance_shift_start_time', 
+  'auth_token',
+  'user',
+  'attendance_shift_status',
+  'attendance_shift_start_time',
   APP_DATA_VERSION_KEY
 ];
 
@@ -26,9 +26,9 @@ const runAsyncStorageMigration = async () => {
 
     if (currentVersion < APP_DATA_VERSION) {
       console.log(`[Migration] AsyncStorage version mismatch (Current: ${currentVersion}, Target: ${APP_DATA_VERSION}).`);
-      
+
       if (currentVersion < 1) {
-        // V1: We do NOT wipe unknown keys because we are not 100% sure of all valid keys used by libraries 
+        // V1: We do NOT wipe unknown keys because we are not 100% sure of all valid keys used by libraries
         // (e.g. React Navigation, Expo). Instead, we rely on SafeStorage (safeGetItem) to selectively
         // remove corrupt JSON keys.
         console.log(`[Migration] Initializing AsyncStorage V1 (skipping mass wipe).`);
@@ -59,7 +59,7 @@ const runSQLiteMigration = async () => {
 
       if (currentVersion < TARGET_SQLITE_VERSION) {
         console.log(`[Migration] SQLite version mismatch. Running migrations...`);
-        
+
         if (currentVersion < 1) {
           // Version 1: Initial schema
           await applySchemaV1(txn);
@@ -69,7 +69,7 @@ const runSQLiteMigration = async () => {
           // Version 2: Ensure checkins table has type and locationUnavailable
           await applySchemaV1(txn);
         }
-            
+
 
 
         // Future migrations can be added here as: if (currentVersion < 2) { ... }
