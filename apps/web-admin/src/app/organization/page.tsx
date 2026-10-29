@@ -1,4 +1,5 @@
 'use client';
+import OrganizationGuide from '@/components/organization/OrganizationGuide';
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -450,7 +451,8 @@ export default function OrganizationPage() {
           <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">Nhân sự · Người phụ trách · Phạm vi quản lý</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <OrganizationGuide section={activeTab} />
           <button
             onClick={loadAllData}
             disabled={loading}
