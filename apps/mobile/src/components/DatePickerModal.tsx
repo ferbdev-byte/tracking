@@ -40,7 +40,7 @@ export default function DatePickerModal({ visible, onClose, onSelect, minDate }:
     const offset = d.getTimezoneOffset() * 60000;
     const localDate = new Date(d.getTime() - offset);
     const dateStr = localDate.toISOString().split('T')[0];
-    
+
     if (minDate && dateStr < minDate) {
       return; // disabled
     }
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     padding: 20
   },
   modalContainer: {
-    backgroundColor: '#fff',
+    backgroundColor: '#1A2030',
     borderRadius: 16,
     width: '100%',
     padding: 20,
