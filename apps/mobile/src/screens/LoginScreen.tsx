@@ -1,4 +1,5 @@
 import { loginWithEmail, loginWithGoogle, resendVerification, identityError } from '../services/MobileIdentity';
+import { sessionDeviceLabel } from '../services/AccountSessions';
 import RegistrationPanel from '../components/login/RegistrationPanel';
 import { clearDiagnosticData } from '../services/DiagnosticHelper';
 import { applyDeveloperUser, getDeveloperGeneration } from '../services/DeveloperAccessState';
@@ -134,7 +135,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       const response = username.includes('@')
         ? { data: await loginWithEmail(username, password) }
         : await axios.post(`${API_URL}/api/v1/auth/login`,
-          { username: username.trim(), password }, { timeout: 60000 });
+          { username: username.trim(), password }, { timeout: 60000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
       await acceptSession(response.data);
     } catch (error: any) {
       cardRef.current?.triggerShake();
