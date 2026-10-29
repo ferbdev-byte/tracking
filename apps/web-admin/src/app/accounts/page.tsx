@@ -1,4 +1,5 @@
 'use client';
+import AccountAssignmentEditor from '@/components/AccountAssignmentEditor';
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useRef } from 'react';
@@ -576,6 +577,7 @@ export default function AccountManagement() {
                             </div>
                           );
                         })()}
+                        {userInfo?.role === 'SUPER_ADMIN' && <AccountAssignmentEditor account={acc} departments={departments} teams={teams} onSaved={() => { invalidateOperationalCache(ACCOUNTS_URL); void fetchAccountsAndHierarchy(true); }} />}
                       </td>
 
                       <td className="px-5 py-2.5">
