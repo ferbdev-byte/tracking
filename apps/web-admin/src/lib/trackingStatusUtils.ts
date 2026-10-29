@@ -155,7 +155,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'LIVE',
       trackingStatus: 'BACKGROUND',
-      statusLabel: 'Chạy nền',
+      statusLabel: 'Điểm GPS gần nhất',
       badgeClass: 'badge-recent',
       dotColor: '#eab308',
       isWorking: true,
@@ -167,7 +167,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'LIVE',
       trackingStatus: 'LIVE',
-      statusLabel: 'Trực tuyến',
+      statusLabel: 'GPS mới cập nhật',
       badgeClass: 'badge-live',
       dotColor: 'var(--fp-live)',
       isWorking: true,
@@ -179,7 +179,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'LIVE',
       trackingStatus: 'RECENT',
-      statusLabel: 'Vừa cập nhật',
+      statusLabel: 'GPS trong 5 phút gần đây',
       badgeClass: 'badge-recent',
       dotColor: 'var(--fp-recent)',
       isWorking: true,
@@ -191,7 +191,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'STALE',
       trackingStatus: 'GPS_STALE_HEARTBEAT_RECENT',
-      statusLabel: 'Đợi GPS (có tín hiệu)',
+      statusLabel: 'App còn tín hiệu · GPS cũ',
       badgeClass: 'badge-stale',
       dotColor: 'var(--fp-stale)',
       isWorking: true,
@@ -203,7 +203,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'STALE',
       trackingStatus: 'STALE',
-      statusLabel: 'Trễ tín hiệu',
+      statusLabel: 'Điểm GPS cũ · chờ cập nhật',
       badgeClass: 'badge-stale',
       dotColor: 'var(--fp-stale)',
       isWorking: true,
@@ -215,7 +215,7 @@ export function getUnifiedEmployeeStatus(
   return {
     category: 'OFFLINE',
     trackingStatus: 'OFFLINE',
-    statusLabel: 'Mất kết nối',
+    statusLabel: 'Chưa có cập nhật mới',
     badgeClass: 'badge-offline',
     dotColor: 'var(--fp-offline)',
     isWorking: true,
