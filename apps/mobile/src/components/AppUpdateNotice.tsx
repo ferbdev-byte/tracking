@@ -4,6 +4,7 @@ import * as Updates from 'expo-updates';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ArrowDownToLine, Check, RefreshCw, ShieldCheck } from 'lucide-react-native';
 import Sheet from './ui/Sheet';
+import AppReleaseInfo from './AppReleaseInfo';
 import FieldButton from './FieldButton';
 import { theme } from '../theme';
 
@@ -108,6 +109,7 @@ export default function AppUpdateNotice() {
         </View>
       </View>}
       <View style={styles.dataNote}><ShieldCheck size={18} color={theme.colors.success} /><Text style={styles.noteText}>Giữ đăng nhập và dữ liệu chờ đồng bộ.</Text></View>
+      <AppReleaseInfo />
       {mode === 'ready' && hasShift && <Text style={styles.shiftNote}>Bạn đang có ca làm. Cập nhật sẽ khởi động lại giao diện và có thể gián đoạn ngắn; bạn có thể để sau.</Text>}
       <FieldButton title={mode === 'ready' ? 'Cập nhật ngay' : mode === 'error' ? 'Thử lại' : busy ? copy[mode][0] : 'Đã hiểu'} loading={busy} onPress={mode === 'ready' ? install : mode === 'error' ? check : () => setMode(null)} />
       {(busy || mode === 'ready') && <FieldButton variant="ghost" title={mode === 'ready' ? 'Để sau' : 'Tiếp tục sử dụng'} onPress={() => setMode(null)} />}
