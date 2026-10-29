@@ -1,3 +1,10 @@
+import { appendDiagnosticLog } from '../services/DiagnosticHelper';
+import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
+import TrackingInstrument from '../components/tracking/TrackingInstrument';
+import PulseOrbit from '../components/ui/PulseOrbit';
+import { useVisualMotion } from '../hooks/useVisualMotion';
+import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -14,7 +21,6 @@ import {
   LayoutAnimation,
   UIManager,
   Animated,
-  Easing,
   Modal,
   DeviceEventEmitter,
   TouchableOpacity,
@@ -37,6 +43,9 @@ import {
   MapPin,
   Clock,
   Zap,
+  Coffee,
+  Play,
+  Pause,
 } from "lucide-react-native";
 import * as Location from "expo-location";
 import * as ImagePicker from "expo-image-picker";
@@ -76,11 +85,14 @@ import {
   stopBackgroundTracking,
 } from "../services/BackgroundTasks";
 import { LocationKalmanFilter } from "../services/LocationKalmanFilter";
-import { getTrackingPolicy, TrackingPolicy } from "../utils/trackingPolicy";
+import { getTrackingPolicy, canStartAttendance, TrackingPolicy } from "../utils/trackingPolicy";
 import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import AnimatedButton from "../components/AnimatedButton";
 import BatteryOptimizationGuard from "../components/BatteryOptimizationGuard";
+import DiagnosticModal from "../components/DiagnosticModal";
+import { canCollectLocation, confirmAfternoonResume } from '../services/ShiftPrivacy';
+import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
 
@@ -93,9 +105,11 @@ if (
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL || "https://tracking-ih70.onrender.com";
-type ShiftStatus = "NO_SHIFT" | "ACTIVE" | "ENDED";
+export type ShiftStatus = "NO_SHIFT" | "ACTIVE" | "ON_BREAK" | "OVERTIME" | "ENDED";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
 const ATTENDANCE_START_TIME_KEY = "attendance_shift_start_time";
+const ATTENDANCE_BREAKS_KEY = "attendance_shift_breaks";
+const ATTENDANCE_OVERTIME_START_KEY = "attendance_shift_overtime_start";
 
 export const useBottomBarLayout = () => {
   const insets = useSafeAreaInsets();
@@ -111,14 +125,20 @@ export const useBottomBarLayout = () => {
 
 export default function TrackingScreen({ navigation }: any) {
   const { insets, bottomInset, bottomOffsetWithTabBar } = useBottomBarLayout();
+  const visualMotion = useVisualMotion();
   const [currentLocation, setCurrentLocation] = useState<{
     latitude: number;
     longitude: number;
     accuracy: number;
   } | null>(null);
+  const isDeveloper = useDeveloperAccess();
   const [user, setUser] = useState<any>(null);
 
   const [shiftStatus, setShiftStatus] = useState<ShiftStatus>("NO_SHIFT");
+  const [breaks, setBreaks] = useState<any[]>([]);
+  const [overtimeStart, setOvertimeStart] = useState<string | null>(null);
+  const [isBreakLoading, setIsBreakLoading] = useState(false);
+  const [isOvertimeLoading, setIsOvertimeLoading] = useState(false);
   const [todayCheckins, setTodayCheckins] = useState<any[]>([]);
   const [isShiftLoading, setIsShiftLoading] = useState(false);
   const [shiftLoadingStep, setShiftLoadingStep] = useState<string>("");
@@ -139,8 +159,8 @@ export default function TrackingScreen({ navigation }: any) {
   // Last emitted position for smart throttle (avoid spamming socket when standing still)
   const lastEmittedRef = useRef<{ lat: number; lng: number } | null>(null);
   const bootInProgressRef = useRef(false);
+  const resumeInProgressRef = useRef(false);
 
-  const gpsPulseAnim = useRef(new Animated.Value(0)).current;
 
   // Check-in UX State
   const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
@@ -161,22 +181,35 @@ export default function TrackingScreen({ navigation }: any) {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
 
+  // Hidden Diagnostic Modal State (chạm 5 lần vào huy hiệu)
+  const [isDiagModalVisible, setIsDiagModalVisible] = useState(false);
+  const diagTapCountRef = useRef(0);
+  const diagTapTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   useEffect(() => {
-    if (isReduceMotionEnabled()) {
-      gpsPulseAnim.setValue(0.5);
-      return;
+    if (!isDeveloper) {
+      setIsDiagModalVisible(false);
+      diagTapCountRef.current = 0;
+      if (diagTapTimerRef.current) clearTimeout(diagTapTimerRef.current);
     }
-    const pulseLoop = Animated.loop(
-      Animated.timing(gpsPulseAnim, {
-        toValue: 1,
-        duration: 1800,
-        easing: Easing.out(Easing.ease),
-        useNativeDriver: true,
-      }),
-    );
-    pulseLoop.start();
-    return () => pulseLoop.stop();
-  }, [gpsPulseAnim]);
+  }, [isDeveloper]);
+
+  const handleDiagBadgePress = () => {
+    if (!isDeveloper) return;
+    diagTapCountRef.current += 1;
+    if (diagTapTimerRef.current) clearTimeout(diagTapTimerRef.current);
+    if (diagTapCountRef.current >= 5) {
+      diagTapCountRef.current = 0;
+      hapticFeedback.action();
+      setIsDiagModalVisible(true);
+    } else {
+      diagTapTimerRef.current = setTimeout(() => {
+        diagTapCountRef.current = 0;
+      }, 2000);
+    }
+  };
+
+
 
   // Keep userRef in sync so GPS callback always has the latest user (avoids stale closure)
   useEffect(() => {
@@ -216,17 +249,36 @@ export default function TrackingScreen({ navigation }: any) {
     if (startTimeStr) {
       const startMs = parseInt(startTimeStr, 10);
       let nowMs = Date.now();
-      
+
+      const currentStatus = await AsyncStorage.getItem(ATTENDANCE_STATUS_KEY);
+      const isOvertime = currentStatus === "OVERTIME";
+
       const vnStartMs = startMs + 25200000; // UTC+7
       const vnDayStartMs = vnStartMs - (vnStartMs % 86400000);
-      const vn1730Ms = vnDayStartMs + (17.5 * 3600000);
-      const capMs = vn1730Ms - 25200000;
+      // Mốc giới hạn: 22:00 nếu là OVERTIME, 17:30 nếu là ca thường
+      const cutoffHours = isOvertime ? 22 : 17.5;
+      const vnCutoffMs = vnDayStartMs + (cutoffHours * 3600000);
+      const capMs = vnCutoffMs - 25200000;
 
       if (nowMs > capMs) {
         nowMs = capMs;
       }
 
-      let diffMs = nowMs - startMs;
+      // Trừ đi thời gian của các khoảng tạm rời ca (breaks)
+      let breakDurationMs = 0;
+      try {
+        const breaksStr = await AsyncStorage.getItem(ATTENDANCE_BREAKS_KEY);
+        if (breaksStr) {
+          const list = JSON.parse(breaksStr);
+          for (const b of list) {
+            const bStart = new Date(b.startTime).getTime();
+            const bEnd = b.endTime ? new Date(b.endTime).getTime() : nowMs;
+            breakDurationMs += Math.max(0, bEnd - bStart);
+          }
+        }
+      } catch {}
+
+      let diffMs = nowMs - startMs - breakDurationMs;
       if (diffMs < 0) diffMs = 0;
       const h = Math.floor(diffMs / 3600000);
       const m = Math.floor((diffMs % 3600000) / 60000);
@@ -240,12 +292,15 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   const checkExistingShift = async () => {
+    const authGeneration = getDeveloperGeneration();
     const t0 = Date.now();
     if (__DEV__) console.log(`[PERF][${t0}] TrackingScreen checkExistingShift started`);
     try {
-      const [userData, savedStatus] = await Promise.all([
+      const [userData, savedStatus, savedBreaks, savedOtStart] = await Promise.all([
         AsyncStorage.getItem("user"),
         AsyncStorage.getItem(ATTENDANCE_STATUS_KEY),
+        AsyncStorage.getItem(ATTENDANCE_BREAKS_KEY),
+        AsyncStorage.getItem(ATTENDANCE_OVERTIME_START_KEY),
       ]);
       let parsedUser = null;
       if (userData) {
@@ -255,6 +310,12 @@ export default function TrackingScreen({ navigation }: any) {
         } catch {}
       }
       if (savedStatus) setShiftStatus(savedStatus as ShiftStatus);
+      if (savedBreaks) {
+        try {
+          setBreaks(JSON.parse(savedBreaks));
+        } catch {}
+      }
+      if (savedOtStart) setOvertimeStart(savedOtStart);
 
       await Promise.all([
         initAttendanceDatabase().catch(() => {}),
@@ -263,16 +324,50 @@ export default function TrackingScreen({ navigation }: any) {
 
       if (__DEV__) console.log(`[PERF][${Date.now()}] TrackingScreen checkExistingShift local load took ${Date.now() - t0}ms`);
 
-      // Silent token validation ping — chạy nền không chặn màn hình
+      // Đồng bộ ca mới nhất từ server theo Single Source of Truth
       getAuthToken().then(async (token) => {
         if (!token) return;
+        try {
+          const shiftRes = await axios.get(`${API_URL}/api/v1/attendance/current`, {
+            headers: { Authorization: `Bearer ${token}` },
+            timeout: 5000,
+          });
+          const serverShift = shiftRes.data?.data;
+          if (serverShift && serverShift.startTime && !serverShift.endTime) {
+            const serverStatus = (serverShift.status || "ACTIVE") as ShiftStatus;
+            await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, serverStatus);
+            const startMs = new Date(serverShift.startTime).getTime();
+            await AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMs.toString());
+            if (serverShift.breaks) {
+              setBreaks(serverShift.breaks);
+              await AsyncStorage.setItem(ATTENDANCE_BREAKS_KEY, JSON.stringify(serverShift.breaks));
+            }
+            if (serverShift.overtimeStart) {
+              setOvertimeStart(serverShift.overtimeStart);
+              await AsyncStorage.setItem(ATTENDANCE_OVERTIME_START_KEY, serverShift.overtimeStart);
+            }
+            setShiftStatus(serverStatus);
+          } else if (serverShift === null) {
+            // Server đã kết thúc ca (cưỡng chế đóng lúc 17:30 hoặc 22:00)
+            if (savedStatus && savedStatus !== "NO_SHIFT" && savedStatus !== "ENDED") {
+              setShiftStatus("ENDED");
+              await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "ENDED");
+              await AsyncStorage.removeItem(ATTENDANCE_START_TIME_KEY);
+              await AsyncStorage.removeItem(ATTENDANCE_BREAKS_KEY);
+              await AsyncStorage.removeItem(ATTENDANCE_OVERTIME_START_KEY);
+            }
+          }
+        } catch (err) {}
+
+        // Silent token validation ping
         try {
           const meRes = await axios.get(`${API_URL}/api/v1/auth/me`, {
             headers: { Authorization: `Bearer ${token}` },
             timeout: 5000,
           });
           if (meRes.data?.user) {
-            const freshUser = { ...(parsedUser || {}), ...meRes.data.user };
+            if (authGeneration !== getDeveloperGeneration()) return;
+            const freshUser = { ...(parsedUser || {}), ...meRes.data.user, isDeveloper: meRes.data.user.isDeveloper === true };
             await AsyncStorage.setItem("user", JSON.stringify(freshUser));
             setUser(freshUser);
           }
@@ -288,8 +383,9 @@ export default function TrackingScreen({ navigation }: any) {
   };
 
   useEffect(() => {
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState === "active") {
+    const handleAppStateChange = async (nextAppState: AppStateStatus, nativeReady = false) => {
+      if (nextAppState === "active" && !resumeInProgressRef.current && !bootInProgressRef.current) {
+        resumeInProgressRef.current = true;
         try {
           await initAttendanceDatabase();
           const { initCheckinDatabase } =
@@ -299,21 +395,20 @@ export default function TrackingScreen({ navigation }: any) {
           await initCheckinDatabase();
           await initLocationDatabase();
 
-          // Kiểm tra và khởi động lại background tracking cho user có cờ allowTrackingWithoutShift
           const currentUser = userRef.current;
-          if (currentUser?.allowTrackingWithoutShift && shiftStatus !== "ACTIVE") {
-            const policyNow = getTrackingPolicy(Date.now());
-            if (policyNow === "ALLOWED") {
-              const { status: bgStatus } = await Location.getBackgroundPermissionsAsync();
-              if (bgStatus === "granted") {
-                connectSocket();
-                await startBackgroundTracking().catch(() => {});
-              }
-            } else {
-              await stopBackgroundTracking().catch(() => {});
-            }
+          if (AppState.currentState === 'active' && currentUser?.id && await canCollectLocation(Date.now(), currentUser.id)) {
+            // Registration can survive a stalled provider; refresh only while visible and admitted.
+            stopForegroundWatch();
+            connectSocket();
+            const nativeStarted = nativeReady || await startBackgroundTracking();
+            await appendDiagnosticLog(`[GPS_RESUME] nativeStarted=${nativeStarted}`);
+            await startForegroundWatch();
+            startHeartbeatService();
+            startSyncInterval(currentUser.id);
+            void syncAll(currentUser.id).catch(console.error);
           }
         } catch (e) {}
+        finally { resumeInProgressRef.current = false; }
       }
     };
     const subscription = AppState.addEventListener(
@@ -325,9 +420,14 @@ export default function TrackingScreen({ navigation }: any) {
       checkExistingShift,
     );
 
+    const gpsSub = DeviceEventEmitter.addListener('developer_gps_privacy_changed', ({ paused, nativeReady }) => {
+      if (paused) { stopForegroundWatch(); setCurrentLocation(null); }
+      else void handleAppStateChange('active', nativeReady === true);
+    });
     checkExistingShift();
 
     return () => {
+      gpsSub.remove();
       subscription.remove();
       shiftSub.remove();
       if (locationWatchRef.current) locationWatchRef.current.remove();
@@ -377,13 +477,14 @@ export default function TrackingScreen({ navigation }: any) {
       await AsyncStorage.setItem(STEP_KEY, "socket");
       connectSocket();
 
-      await AsyncStorage.setItem(STEP_KEY, "fgWatch");
-      await startForegroundWatch();
-
+      // Start the native service before waiting for a foreground GPS fix.
       await AsyncStorage.setItem(STEP_KEY, "bgTracking");
       await startBackgroundTracking().catch((err) =>
         console.warn("[TrackingScreen] Background tracking start failed:", err),
       );
+
+      await AsyncStorage.setItem(STEP_KEY, "fgWatch");
+      await startForegroundWatch();
 
       await AsyncStorage.setItem(STEP_KEY, "heartbeat");
       startHeartbeatService();
@@ -403,7 +504,7 @@ export default function TrackingScreen({ navigation }: any) {
   useEffect(() => {
     let unsubscribeNetInfo: (() => void) | undefined;
 
-    if (shiftStatus === "ACTIVE" && user) {
+    if ((shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && user) {
       bootShift();
 
       unsubscribeNetInfo = NetInfo.addEventListener((state) => {
@@ -455,6 +556,7 @@ export default function TrackingScreen({ navigation }: any) {
   }, [shiftStatus, user?.id, user?.allowTrackingWithoutShift]);
 
   const startForegroundWatch = async () => {
+    if (!await canCollectLocation()) return;
     // Check permission directly from API, not from stale state
     if (locationWatchRef.current) return;
     const { status } = await Location.getForegroundPermissionsAsync();
@@ -475,7 +577,7 @@ export default function TrackingScreen({ navigation }: any) {
 
       // Get an immediate first fix — try last known first (fast), then fresh with timeout
       const tFg = Date.now();
-      let initialLoc = await Location.getLastKnownPositionAsync({});
+      let initialLoc = await Location.getLastKnownPositionAsync({ maxAge: 15_000 });
       if (!initialLoc || (initialLoc.coords.accuracy ?? 999) > 100) {
         try {
           const freshPromise = Location.getCurrentPositionAsync({
@@ -513,7 +615,7 @@ export default function TrackingScreen({ navigation }: any) {
             acc,
             initialLoc.coords.speed ?? 0,
             initialLoc.coords.heading ?? 0,
-            new Date().toISOString(),
+            new Date(initialLoc.timestamp).toISOString(),
           );
         }
         // Emit initial position immediately
@@ -521,7 +623,7 @@ export default function TrackingScreen({ navigation }: any) {
           smoothed.latitude,
           smoothed.longitude,
           acc,
-          new Date().toISOString(),
+          new Date(initialLoc.timestamp).toISOString(),
         );
         lastEmittedRef.current = {
           lat: smoothed.latitude,
@@ -537,6 +639,7 @@ export default function TrackingScreen({ navigation }: any) {
           timeInterval: 2000, // 1 second — same as Maps foreground
         },
         async (loc) => {
+          if (!await canCollectLocation(loc.timestamp)) { stopForegroundWatch(); return; }
           const { latitude, longitude, accuracy, speed, heading } = loc.coords;
           const acc = accuracy ?? 50;
 
@@ -568,7 +671,7 @@ export default function TrackingScreen({ navigation }: any) {
               acc,
               speed ?? 0,
               heading ?? 0,
-              new Date().toISOString(),
+              new Date(loc.timestamp).toISOString(),
             );
           }
 
@@ -590,7 +693,7 @@ export default function TrackingScreen({ navigation }: any) {
               smoothed.latitude,
               smoothed.longitude,
               acc,
-              new Date().toISOString(),
+              new Date(loc.timestamp).toISOString(),
             );
             lastEmittedRef.current = {
               lat: smoothed.latitude,
@@ -686,6 +789,10 @@ export default function TrackingScreen({ navigation }: any) {
 
   const handleStartShift = async () => {
     if (!user) return;
+    if (!canStartAttendance(Date.now(), user.role || '')) {
+      Alert.alert('Khung giờ vào ca', 'Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.');
+      return;
+    }
     hapticFeedback.action();
     const tStart = Date.now();
     if (__DEV__) console.log(`[PERF][${tStart}] handleStartShift initiated`);
@@ -695,15 +802,16 @@ export default function TrackingScreen({ navigation }: any) {
 
     try {
       const tPerm = Date.now();
-      const hasPerm = await requestPermissions();
+      const collectStartLocation = getTrackingPolicy(Date.now()) === 'ALLOWED' && !!user?.id && !await gpsLocallyPaused(user.id);
+      const hasPerm = collectStartLocation ? await requestPermissions() : true;
       if (__DEV__) console.log(`[PERF][${Date.now()}] requestPermissions took ${Date.now() - tPerm}ms`);
       if (!hasPerm) return;
 
       setShiftLoadingStep("Đang lấy vị trí GPS...");
       const tGps = Date.now();
 
-      let loc = currentLocation;
-      if (!loc) {
+      let loc = collectStartLocation ? currentLocation : null;
+      if (collectStartLocation && !loc) {
         try {
           // Thử lấy vị trí gần nhất trước (thường mất < 50ms)
           const lastLoc = await Location.getLastKnownPositionAsync({});
@@ -791,6 +899,11 @@ export default function TrackingScreen({ navigation }: any) {
             "[Tracking] Start shift API failed, falling back to offline queue",
             apiErr,
           );
+          const status = (apiErr as any)?.response?.status;
+          if (status && [400, 403, 409, 422].includes(status)) {
+            Alert.alert('Chưa được vào ca', (apiErr as any).response?.data?.error || 'Cần quản lý kiểm tra yêu cầu vào ca.');
+            return;
+          }
           isSynced = 0;
         }
       }
@@ -813,7 +926,6 @@ export default function TrackingScreen({ navigation }: any) {
       );
 
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setShiftStatus("ACTIVE");
       const startMsStr = Date.now().toString();
 
       await Promise.all([
@@ -833,6 +945,8 @@ export default function TrackingScreen({ navigation }: any) {
           : Promise.resolve(),
       ]);
 
+      // Publish only after the GPS admission data is durable.
+      setShiftStatus("ACTIVE");
       setElapsedTime("00:00:00");
       hapticFeedback.success();
       if (__DEV__) console.log(`[PERF][${Date.now()}] Local storage & DB save took ${Date.now() - tDb}ms. Total handleStartShift took ${Date.now() - tStart}ms`);
@@ -864,8 +978,9 @@ export default function TrackingScreen({ navigation }: any) {
             const deviceTime = new Date().toISOString();
             let isSynced = 0;
 
-            let loc = currentLocation;
-            if (!loc) {
+            const collectEndLocation = await canCollectLocation();
+            let loc = collectEndLocation ? currentLocation : null;
+            if (collectEndLocation && !loc) {
               try {
                 const lastLoc = await Location.getLastKnownPositionAsync({});
                 if (lastLoc && (lastLoc.coords.accuracy ?? 999) < 200) {
@@ -959,6 +1074,10 @@ export default function TrackingScreen({ navigation }: any) {
             setShiftStatus("ENDED");
             await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "ENDED");
             await AsyncStorage.removeItem(ATTENDANCE_START_TIME_KEY);
+            await AsyncStorage.removeItem(ATTENDANCE_BREAKS_KEY);
+            await AsyncStorage.removeItem(ATTENDANCE_OVERTIME_START_KEY);
+            setBreaks([]);
+            setOvertimeStart(null);
 
             if (loc && loc.accuracy < 500) {
               await insertLocation(
@@ -1002,6 +1121,120 @@ export default function TrackingScreen({ navigation }: any) {
       },
     ]);
   };
+
+  const handleStartBreak = async () => {
+    if (!user) return;
+    hapticFeedback.action();
+    const net = await NetInfo.fetch();
+    if (!net.isConnected) {
+      Alert.alert("Ngoại tuyến", "Cần có kết nối mạng để tạm rời ca.");
+      return;
+    }
+
+    setIsBreakLoading(true);
+    try {
+      const token = await getAuthToken();
+      const res = await axios.post(
+        `${API_URL}/api/v1/attendance/break/start`,
+        {
+          reason: "Tạm rời ca",
+        },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
+      );
+
+      if (res.data?.success) {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setShiftStatus("ON_BREAK");
+        await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, "ON_BREAK");
+        const updatedBreaks = res.data.data.shift?.breaks || [...breaks, res.data.data.break];
+        setBreaks(updatedBreaks);
+        await AsyncStorage.setItem(ATTENDANCE_BREAKS_KEY, JSON.stringify(updatedBreaks));
+        hapticFeedback.success();
+        Alert.alert("Tạm rời ca", "Hệ thống đã dừng ghi nhận vị trí trong lúc bạn tạm rời ca.");
+      }
+    } catch (err: any) {
+      console.error("Start break error:", err);
+      Alert.alert("Lỗi", err.response?.data?.error || "Không thể bắt đầu tạm rời ca.");
+    } finally {
+      setIsBreakLoading(false);
+    }
+  };
+
+  const handleEndBreak = async () => {
+    if (!user) return;
+    hapticFeedback.action();
+    if (getTrackingPolicy(Date.now()) !== 'ALLOWED') {
+      Alert.alert('GPS đang tắt để bảo vệ riêng tư', 'Có thể tiếp tục từ 13:00; không bật GPS trong giờ nghỉ hoặc sau 17:30.');
+      return;
+    }
+    const net = await NetInfo.fetch();
+    if (!net.isConnected) {
+      await insertAttendanceEvent(uuid.v4() as string, user.id, 'RESUME', 0, 0, null, new Date().toISOString());
+      await confirmAfternoonResume(user.id);
+      await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, 'ACTIVE');
+      setShiftStatus('ACTIVE');
+      Alert.alert('Đã ghi nhận trên máy', 'Xác nhận làm việc được lưu chờ đồng bộ. Web chỉ nhận dữ liệu khi có mạng trở lại.');
+      return;
+    }
+
+    setIsBreakLoading(true);
+    try {
+      const token = await getAuthToken();
+      const res = await axios.post(
+        `${API_URL}/api/v1/attendance/break/end`,
+        { deviceTime: new Date().toISOString() },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
+      );
+
+      if (res.data?.success) {
+        const nextStatus = (res.data.data.status || "ACTIVE") as ShiftStatus;
+        await confirmAfternoonResume(user.id);
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        await AsyncStorage.setItem(ATTENDANCE_STATUS_KEY, nextStatus);
+        const updatedBreaks = res.data.data.shift?.breaks || [];
+        setBreaks(updatedBreaks);
+        await AsyncStorage.setItem(ATTENDANCE_BREAKS_KEY, JSON.stringify(updatedBreaks));
+        setShiftStatus(nextStatus);
+        hapticFeedback.success();
+      }
+    } catch (err: any) {
+      console.error("End break error:", err);
+      Alert.alert("Lỗi", err.response?.data?.error || "Không thể kết thúc tạm rời ca.");
+    } finally {
+      setIsBreakLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (shiftStatus !== "ACTIVE") return;
+
+    const checkOvertimeReminder = () => {
+      const now = new Date();
+      const ms = now.getTime() + 7 * 3600 * 1000;
+      const vnDate = new Date(ms);
+      const h = vnDate.getUTCHours();
+      const m = vnDate.getUTCMinutes();
+
+      // Kiểm tra tại 17:15 và 17:25
+      if (h === 17 && (m === 15 || m === 25)) {
+        const reminderKey = `ot_reminder_${vnDate.toISOString().slice(0, 10)}_${m}`;
+        AsyncStorage.getItem(reminderKey).then((done) => {
+          if (!done) {
+            AsyncStorage.setItem(reminderKey, "1");
+            hapticFeedback.action();
+            Alert.alert(
+              "Nhắc nhở kết thúc ca",
+              "Ca làm sẽ tự kết thúc lúc 17:30 và GPS sẽ dừng để bảo vệ quyền riêng tư.",
+              [{ text: "Đã hiểu" }]
+            );
+          }
+        });
+      }
+    };
+
+    const interval = setInterval(checkOvertimeReminder, 20000);
+    return () => clearInterval(interval);
+  }, [shiftStatus]);
 
   const handleCapturePhoto = async (
     type: "REGULAR" | "OVERTIME" = "REGULAR",
@@ -1114,6 +1347,7 @@ export default function TrackingScreen({ navigation }: any) {
 
       let loc: { latitude: number; longitude: number; accuracy: number } | null = null;
       let locationUnavailable = false;
+      if (user?.id && await gpsLocallyPaused(user.id)) throw new Error('GPS đang tạm dừng. Bật lại GPS trong Phòng kỹ thuật trước khi check-in.');
 
       if (effectiveType === "OVERTIME") {
         loc = null;
@@ -1426,7 +1660,7 @@ export default function TrackingScreen({ navigation }: any) {
           <SafeAreaView style={styles.successContainer}>
             <Animated.View style={styles.successCircle}>
               <CheckCircle2
-                color={successSynced ? C.success : "#F59E0B"}
+                color={successSynced ? C.success : "#F4C46A"}
                 size={72}
               />
             </Animated.View>
@@ -1540,6 +1774,30 @@ export default function TrackingScreen({ navigation }: any) {
           bounces={false}
           showsVerticalScrollIndicator={false}
         >
+          {/* Diagnostic Mode Indicator for OTA verification (Chạm 5 lần để mở bảng chẩn đoán ẩn) */}
+          {isDeveloper && <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleDiagBadgePress}
+            style={{
+              backgroundColor: '#FEF3C7',
+              paddingVertical: 6,
+              paddingHorizontal: 12,
+              borderRadius: 8,
+              marginHorizontal: 16,
+              marginTop: 8,
+              marginBottom: 6,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderWidth: 1,
+              borderColor: '#F4C46A',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '800', color: '#B45309', letterSpacing: 0.5 }}>
+              ⚡ DIAGNOSTIC ACTIVE
+            </Text>
+          </TouchableOpacity>}
+
           {showBatteryHint && (
             <View style={[styles.batteryHintCard, { backgroundColor: C.surface, borderColor: C.border }]}>
               <View style={styles.batteryHintHeader}>
@@ -1566,122 +1824,7 @@ export default function TrackingScreen({ navigation }: any) {
           )}
 
           {shiftStatus === "NO_SHIFT" || shiftStatus === "ENDED" ? (
-            <View style={[styles.noShiftView, { paddingBottom: bottomOffsetWithTabBar + 24 }]}>
-              {/* Friendly Shift Info Dashboard */}
-              <View
-                style={[
-                  styles.privacyDashboard,
-                  {
-                    backgroundColor: C.surface,
-                    shadowColor: C.shadow,
-                    borderColor: C.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.privacyHeader,
-                    { borderBottomColor: C.border },
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.privacyIconBox,
-                      { backgroundColor: C.accentLight },
-                    ]}
-                  >
-                    <CheckCircle2 color={C.accent} size={24} />
-                  </View>
-                  <Text style={[styles.privacyTitle, { color: C.text }]}>
-                    Sẵn sàng làm việc
-                  </Text>
-                </View>
-
-                <View style={styles.privacyInfoRow}>
-                  <View
-                    style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}
-                  >
-                    <Clock size={16} color={C.subText} />
-                  </View>
-                  <Text style={[styles.privacyInfoText, { color: C.text }]}>
-                    Giờ hành chính: 08:00 - 17:30
-                  </Text>
-                </View>
-                <View style={styles.privacyInfoRow}>
-                  <View
-                    style={[styles.privacyInfoIcon, { backgroundColor: C.bg }]}
-                  >
-                    <ShieldCheck size={16} color={C.success} />
-                  </View>
-                  <Text style={[styles.privacyInfoText, { color: C.text }]}>
-                    Bảo vệ quyền riêng tư
-                  </Text>
-                </View>
-
-                <Text style={[styles.privacySubtitle, { color: C.subText }]}>
-                  {user?.allowTrackingWithoutShift
-                    ? "Hệ thống tự động theo dõi vị trí trong khung giờ làm việc (08:00 - 17:30)."
-                    : "Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc."}
-                </Text>
-              </View>
-
-              <View style={{ width: "100%", marginTop: 16 }}>
-                <AnimatedButton
-                  onPress={handleStartShift}
-                  disabled={isShiftLoading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Bắt đầu ca làm"
-                  accessibilityState={{ disabled: isShiftLoading, busy: isShiftLoading }}
-                >
-                  <LinearGradient
-                    colors={[theme.colors.primary, theme.colors.primaryDark]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={{
-                      height: 58,
-                      borderRadius: theme.radius.md,
-                      flexDirection: "row",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      ...theme.shadows.float,
-                    }}
-                  >
-                    {isShiftLoading ? (
-                      <View style={{ flexDirection: "row", alignItems: "center" }}>
-                        <ActivityIndicator color="#ffffff" style={{ marginRight: 8 }} />
-                        <Text
-                          style={{
-                            color: "#ffffff",
-                            fontSize: 15,
-                            fontWeight: "700",
-                          }}
-                        >
-                          {shiftLoadingStep || "Đang xử lý..."}
-                        </Text>
-                      </View>
-                    ) : (
-                      <>
-                        <PowerOff
-                          color="#ffffff"
-                          size={20}
-                          style={{ marginRight: 8 }}
-                        />
-                        <Text
-                          style={{
-                            color: "#ffffff",
-                            fontSize: 16,
-                            fontWeight: "800",
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          BẮT ĐẦU CA LÀM
-                        </Text>
-                      </>
-                    )}
-                  </LinearGradient>
-                </AnimatedButton>
-              </View>
-            </View>
+            <ShiftStartPanel loading={isShiftLoading} loadingStep={shiftLoadingStep} allowTrackingWithoutShift={!!user?.allowTrackingWithoutShift} motion={visualMotion} bottomInset={bottomOffsetWithTabBar} onStart={handleStartShift} />
           ) : (
             <View style={styles.activeShiftView}>
               {/* Header: Greeting & Time */}
@@ -1711,151 +1854,7 @@ export default function TrackingScreen({ navigation }: any) {
                 </View>
               </View>
 
-              {/* Bento Map / Radar Box (Placeholder cho Map) */}
-              <View
-                style={[
-                  styles.radarBentoBox,
-                  { backgroundColor: C.surface, shadowColor: C.shadow },
-                ]}
-              >
-                <View
-                  style={[styles.radarHeader, { borderBottomColor: C.border }]}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <View style={{ position: "relative", width: 14, height: 14, justifyContent: "center", alignItems: "center" }}>
-                      <Animated.View
-                        style={[
-                          styles.pulseDotRing,
-                          {
-                            backgroundColor: currentLocation ? C.success : C.warning,
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [1, 2.4],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.7, 1],
-                              outputRange: [0.7, 0.2, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[styles.pulseDot, { backgroundColor: currentLocation ? C.success : C.warning }]}
-                      />
-                    </View>
-                    <Text style={[styles.radarTitle, { color: C.text }]}>
-                      {currentLocation ? "Tọa độ GPS hiện tại" : "Đang lấy tín hiệu GPS..."}
-                    </Text>
-                  </View>
-                  <AnimatedButton
-                    onPress={handleManualSync}
-                    style={[styles.syncBtn, { backgroundColor: C.bg }]}
-                  >
-                    <RefreshCw size={16} color={C.subText} />
-                  </AnimatedButton>
-                </View>
-
-                <View style={styles.radarContainer}>
-                  <View
-                    style={[
-                      styles.radarCircle1,
-                      { borderColor: C.accentLight },
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.radarCircle2,
-                        { borderColor: "rgba(10, 126, 164, 0.15)" },
-                      ]}
-                    >
-                      <Animated.View
-                        style={[
-                          styles.radarPing,
-                          {
-                            backgroundColor: "rgba(2, 132, 199, 0.18)",
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [0.8, 2.3],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.6, 1],
-                              outputRange: [0.6, 0.2, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <Animated.View
-                        style={[
-                          styles.radarPing,
-                          {
-                            backgroundColor: "rgba(34, 197, 94, 0.14)",
-                            transform: [
-                              {
-                                scale: gpsPulseAnim.interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [1.1, 2.8],
-                                }),
-                              },
-                            ],
-                            opacity: gpsPulseAnim.interpolate({
-                              inputRange: [0, 0.5, 1],
-                              outputRange: [0.45, 0.1, 0],
-                            }),
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.locationPin,
-                          { backgroundColor: "rgba(10, 126, 164, 0.2)" },
-                        ]}
-                      >
-                        <View
-                          style={[
-                            styles.locationPinInner,
-                            { backgroundColor: C.accent },
-                          ]}
-                        />
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                <View
-                  style={[styles.radarFooter, { borderTopColor: C.border }]}
-                >
-                  <View style={styles.radarStat}>
-                    <Text style={[styles.radarStatLabel, { color: C.subText }]}>
-                      Khoảng cách
-                    </Text>
-                    <Text style={[styles.radarStatValue, { color: C.text }]}>
-                      -- km
-                    </Text>
-                  </View>
-                  <View style={styles.radarStat}>
-                    <Text style={[styles.radarStatLabel, { color: C.subText }]}>
-                      Thời gian
-                    </Text>
-                    <Text style={[styles.radarStatValue, { color: C.text }]}>
-                      {elapsedTime}
-                    </Text>
-                  </View>
-                </View>
-              </View>
+              <TrackingInstrument elapsed={elapsedTime} status={shiftStatus} location={currentLocation} policy={getTrackingPolicy(Date.now(), shiftStatus)} online={isOnline} motion={visualMotion} onSync={handleManualSync} />
 
               {/* History Section */}
               <View style={styles.historyBlock}>
@@ -1984,91 +1983,168 @@ export default function TrackingScreen({ navigation }: any) {
         </ScrollView>
 
         {/* Floating Action Buttons */}
-        {shiftStatus === "ACTIVE" && (
+        {(shiftStatus === "ACTIVE" || shiftStatus === "ON_BREAK" || shiftStatus === "OVERTIME") && (
           <View
             style={[
               styles.floatingActions,
               {
-                backgroundColor: "rgba(24, 24, 27, 0.88)",
+                backgroundColor: "#1A2030",
                 borderColor: C.border,
                 bottom: bottomOffsetWithTabBar + 10,
               },
             ]}
           >
-            {policy === "LUNCH_BREAK" && (
-              <Text
-                style={{
-                  textAlign: "center",
-                  color: C.warning,
-                  marginBottom: 8,
-                  fontWeight: "500",
-                }}
-              >
-                Nghỉ trưa 11:30 - 13:00: GPS và chấm công tạm nghỉ
-              </Text>
-            )}
-            {(policy === "BEFORE_WORK" || policy === "AFTER_WORK") && (
-              <Text
-                style={{
-                  textAlign: "center",
-                  color: C.danger,
-                  marginBottom: 8,
-                  fontWeight: "500",
-                }}
-              >
-                Ngoài giờ làm việc (08:00 - 17:30)
-              </Text>
-            )}
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 12,
-                width: "100%",
-                marginBottom: 12,
-              }}
-            >
-              <AnimatedButton
-                onPress={() => handleCapturePhoto("REGULAR")}
-                style={{ flex: 1 }}
-                disabled={policy !== "ALLOWED"}
-                accessibilityRole="button"
-                accessibilityLabel="Check In hiện trường"
-                accessibilityState={{ disabled: policy !== "ALLOWED" }}
-              >
-                <LinearGradient
-                  colors={
-                    policy === "ALLOWED"
-                      ? [theme.colors.primary, theme.colors.primaryDark]
-                      : ["#94a3b8", "#64748b"]
-                  }
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
+            {/* Trạng thái TẠM RỜI CA */}
+            {shiftStatus === "ON_BREAK" && (
+              <View style={{ width: "100%", alignItems: "center", marginBottom: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                  <Coffee size={16} color={C.warning} />
+                  <Text style={{ color: C.warning, fontWeight: "700", fontSize: 13 }}>
+                    ĐANG TẠM RỜI CA (GPS TẠM DỪNG)
+                  </Text>
+                </View>
+                <AnimatedButton
+                  onPress={handleEndBreak}
+                  disabled={isBreakLoading}
+                  style={{ width: "100%", marginBottom: 10 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Tiếp tục làm việc"
                 >
-                  <CheckCircle2 color="#ffffff" size={18} strokeWidth={2.4} />
-                  <Text style={styles.actionBtnPrimaryText}>Check In</Text>
-                </LinearGradient>
-              </AnimatedButton>
-              <AnimatedButton
-                onPress={() => handleCapturePhoto("OVERTIME")}
-                style={{ flex: 1 }}
-                accessibilityRole="button"
-                accessibilityLabel="Check In Tăng Ca"
-              >
-                <LinearGradient
-                  colors={[theme.colors.warning, theme.colors.warningDark]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtnPrimary, { shadowColor: theme.colors.warning, elevation: 4 }]}
-                >
-                  <Clock color="#ffffff" size={18} strokeWidth={2.4} />
-                  <Text style={styles.actionBtnPrimaryText}>Tăng Ca</Text>
-                </LinearGradient>
-              </AnimatedButton>
-            </View>
+                  <LinearGradient
+                    colors={[theme.colors.success, "#52D6A0"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
+                  >
+                    {isBreakLoading ? (
+                      <ActivityIndicator color="#ffffff" size="small" />
+                    ) : (
+                      <>
+                        <Play color="#ffffff" size={18} strokeWidth={2.4} fill="#ffffff" />
+                        <Text style={styles.actionBtnPrimaryText}>TIẾP TỤC LÀM VIỆC</Text>
+                      </>
+                    )}
+                  </LinearGradient>
+                </AnimatedButton>
+              </View>
+            )}
+
+            {/* Trạng thái TĂNG CA */}
+            {shiftStatus === "OVERTIME" && (
+              <View style={{ width: "100%", alignItems: "center", marginBottom: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 }}>
+                  <Clock size={16} color="#c084fc" />
+                  <Text style={{ color: "#c084fc", fontWeight: "700", fontSize: 13 }}>
+                    ĐANG TĂNG CA (THEO DÕI ĐẾN 22:00)
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", gap: 10, width: "100%", marginBottom: 8 }}>
+                  <AnimatedButton
+                    onPress={() => handleCapturePhoto("REGULAR")}
+                    style={{ flex: 1 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Check In hiện trường"
+                  >
+                    <LinearGradient
+                      colors={[theme.colors.primary, theme.colors.primaryDark]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
+                    >
+                      <CheckCircle2 color="#ffffff" size={18} strokeWidth={2.4} />
+                      <Text style={styles.actionBtnPrimaryText}>Check In</Text>
+                    </LinearGradient>
+                  </AnimatedButton>
+                  <AnimatedButton
+                    onPress={handleStartBreak}
+                    disabled={isBreakLoading}
+                    style={{ flex: 1 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tạm rời ca"
+                  >
+                    <View
+                      style={[
+                        styles.actionBtnSecondary,
+                        { backgroundColor: "rgba(245, 158, 11, 0.18)", borderColor: "rgba(245, 158, 11, 0.4)", borderWidth: 1 },
+                      ]}
+                    >
+                      <Coffee color={C.warning} size={16} />
+                      <Text style={[styles.actionBtnSecondaryText, { color: C.warning }]}>Tạm Rời Ca</Text>
+                    </View>
+                  </AnimatedButton>
+                </View>
+              </View>
+            )}
+
+            {/* Trạng thái ACTIVE (Ca thường) */}
+            {shiftStatus === "ACTIVE" && (
+              <>
+                {policy === "LUNCH_BREAK" && (
+                  <Text style={{ textAlign: "center", color: C.warning, marginBottom: 8, fontWeight: "500" }}>
+                    Nghỉ trưa 11:30 - 13:00: GPS và chấm công tạm nghỉ
+                  </Text>
+                )}
+                {(policy === "BEFORE_WORK" || policy === "AFTER_WORK") && (
+                  <Text style={{ textAlign: "center", color: C.danger, marginBottom: 8, fontWeight: "500" }}>
+                    Ngoài giờ GPS (07:30 - 11:30, 13:00 - 17:30)
+                  </Text>
+                )}
+
+                <View style={{ flexDirection: "row", gap: 10, width: "100%", marginBottom: 10 }}>
+                  <AnimatedButton
+                    onPress={() => handleCapturePhoto("REGULAR")}
+                    style={{ flex: 1 }}
+                    disabled={policy !== "ALLOWED"}
+                    accessibilityRole="button"
+                    accessibilityLabel="Check In hiện trường"
+                    accessibilityState={{ disabled: policy !== "ALLOWED" }}
+                  >
+                    <LinearGradient
+                      colors={
+                        policy === "ALLOWED"
+                          ? [theme.colors.primary, theme.colors.primaryDark]
+                          : ["#ABB4CB", "#64748b"]
+                      }
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={[styles.actionBtnPrimary, { ...theme.shadows.float }]}
+                    >
+                      <CheckCircle2 color="#ffffff" size={18} strokeWidth={2.4} />
+                      <Text style={styles.actionBtnPrimaryText}>Check In</Text>
+                    </LinearGradient>
+                  </AnimatedButton>
+
+                  <AnimatedButton
+                    onPress={handleStartBreak}
+                    disabled={isBreakLoading}
+                    style={{ flex: 1 }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Tạm rời ca"
+                  >
+                    <View
+                      style={[
+                        styles.actionBtnSecondary,
+                        { backgroundColor: "rgba(245, 158, 11, 0.18)", borderColor: "rgba(245, 158, 11, 0.4)", borderWidth: 1 },
+                      ]}
+                    >
+                      {isBreakLoading ? (
+                        <ActivityIndicator color={C.warning} size="small" />
+                      ) : (
+                        <>
+                          <Coffee color={C.warning} size={16} />
+                          <Text style={[styles.actionBtnSecondaryText, { color: C.warning }]}>Tạm Rời Ca</Text>
+                        </>
+                      )}
+                    </View>
+                  </AnimatedButton>
+                </View>
+              </>
+            )}
+
+            {/* Nút Kết Thúc Ca chung cho mọi trạng thái */}
             <AnimatedButton
               onPress={handleEndShift}
-              disabled={isShiftLoading || policy === "AFTER_WORK"}
+              disabled={isShiftLoading || (shiftStatus === "ACTIVE" && policy === "AFTER_WORK")}
               style={{ width: "100%" }}
             >
               <View
@@ -2076,21 +2152,16 @@ export default function TrackingScreen({ navigation }: any) {
                   styles.actionBtnSecondary,
                   {
                     backgroundColor:
-                      policy === "AFTER_WORK" ? "rgba(255, 255, 255, 0.08)" : C.dangerLight,
+                      shiftStatus === "ACTIVE" && policy === "AFTER_WORK" ? "rgba(255, 255, 255, 0.08)" : C.dangerLight,
                     borderWidth: 1,
-                    borderColor: policy === "AFTER_WORK" ? C.border : "rgba(255, 69, 58, 0.3)",
+                    borderColor: shiftStatus === "ACTIVE" && policy === "AFTER_WORK" ? C.border : "rgba(255, 69, 58, 0.3)",
                   },
                 ]}
               >
                 {isShiftLoading ? (
                   <View style={{ flexDirection: "row", alignItems: "center" }}>
                     <ActivityIndicator color={C.danger} style={{ marginRight: 8 }} />
-                    <Text
-                      style={[
-                        styles.actionBtnSecondaryText,
-                        { color: C.danger },
-                      ]}
-                    >
+                    <Text style={[styles.actionBtnSecondaryText, { color: C.danger }]}>
                       {shiftLoadingStep || "Đang kết thúc ca..."}
                     </Text>
                   </View>
@@ -2098,10 +2169,10 @@ export default function TrackingScreen({ navigation }: any) {
                   <Text
                     style={[
                       styles.actionBtnSecondaryText,
-                      { color: policy === "AFTER_WORK" ? "#9e9e9e" : C.danger },
+                      { color: shiftStatus === "ACTIVE" && policy === "AFTER_WORK" ? "#9e9e9e" : C.danger },
                     ]}
                   >
-                    {policy === "AFTER_WORK" ? "Ca đã kết thúc lúc 17:30" : "Kết Thúc Ca"}
+                    {shiftStatus === "ACTIVE" && policy === "AFTER_WORK" ? "Ca đã kết thúc lúc 17:30" : "Kết Thúc Ca"}
                   </Text>
                 )}
               </View>
@@ -2110,19 +2181,23 @@ export default function TrackingScreen({ navigation }: any) {
         )}
       </SafeAreaView>
       <BatteryOptimizationGuard shiftActive={shiftStatus === "ACTIVE"} />
+      {isDeveloper && <DiagnosticModal
+        visible={isDiagModalVisible}
+        onClose={() => setIsDiagModalVisible(false)}
+      />}
     </>
   );
 }
 
 const C = {
   bg: "transparent",
-  surface: "rgba(24, 24, 27, 0.78)",
+  surface: "#1A2030",
   text: theme.colors.textPrimary,
   subText: theme.colors.textSecondary,
   border: "rgba(255, 255, 255, 0.12)",
   borderStrong: "rgba(255, 255, 255, 0.22)",
   accent: theme.colors.primary,
-  accentLight: "rgba(10, 126, 164, 0.18)",
+  accentLight: "rgba(255, 130, 72, 0.18)",
   danger: theme.colors.danger,
   dangerLight: "rgba(255, 69, 58, 0.18)",
   success: theme.colors.success,
@@ -2132,7 +2207,6 @@ const C = {
 
 const styles = StyleSheet.create({
   container: { flex: 1, position: "relative" },
-  bgDeco: { position: "absolute" },
   scrollContent: { flexGrow: 1, paddingBottom: 280, paddingTop: 16 },
 
   noShiftView: {
@@ -2144,13 +2218,13 @@ const styles = StyleSheet.create({
   },
 
   privacyDashboard: {
-    padding: 24,
-    borderRadius: 28,
+    padding: 20,
+    borderRadius: 26,
     borderWidth: 1,
     marginBottom: 40,
-    elevation: 8,
+    elevation: 3,
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
   },
   privacyHeader: {
@@ -2191,44 +2265,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  swipeTrackWrapper: { paddingHorizontal: 16, width: "100%" },
-  swipeTrack: {
-    height: 72,
-    borderRadius: 36,
-    overflow: "hidden",
-    position: "relative",
-    justifyContent: "center",
-    borderWidth: 1,
-  },
-  swipeFill: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 36,
-  },
-  swipeTextContainer: {
-    position: "absolute",
-    width: "100%",
-    alignItems: "center",
-  },
-  swipeText: { fontSize: 14, fontWeight: "700", letterSpacing: 1.5 },
-  swipeThumb: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    position: "absolute",
-    left: 4,
-    top: 4,
-    justifyContent: "center",
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-
   activeShiftView: { paddingHorizontal: 20 },
   bentoHeaderRow: {
     flexDirection: "row",
@@ -2241,75 +2277,6 @@ const styles = StyleSheet.create({
   userNameText: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5 },
   clockTime: { fontSize: 16, fontWeight: "700" },
   dateText: { fontSize: 13, marginTop: 2 },
-
-  radarBentoBox: {
-    padding: 0,
-    borderRadius: 28,
-    borderWidth: 1,
-    overflow: "hidden",
-    marginBottom: 28,
-    elevation: 8,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
-    shadowRadius: 20,
-  },
-  radarHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: 20,
-    borderBottomWidth: 1,
-  },
-  pulseDot: { width: 8, height: 8, borderRadius: 4 },
-  radarTitle: { fontSize: 15, fontWeight: "700" },
-  syncBtn: { padding: 8, borderRadius: 16 },
-
-  radarContainer: {
-    height: 240,
-    justifyContent: "center",
-    alignItems: "center",
-    position: "relative",
-  },
-  radarCircle1: {
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  radarCircle2: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  radarPing: {
-    position: "absolute",
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  locationPin: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  locationPinInner: { width: 12, height: 12, borderRadius: 6 },
-
-  radarFooter: { flexDirection: "row", padding: 20, borderTopWidth: 1 },
-  radarStat: { flex: 1, alignItems: "center" },
-  radarStatLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    marginBottom: 6,
-    letterSpacing: 0.5,
-  },
-  radarStatValue: { fontSize: 18, fontWeight: "800" },
 
   historyBlock: { marginTop: 8 },
   historyHeaderTitle: {
@@ -2344,7 +2311,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     elevation: 4,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
   },
   timelineHeaderRow: {
@@ -2365,12 +2332,6 @@ const styles = StyleSheet.create({
   timelineStatusRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   statusIndicator: { width: 8, height: 8, borderRadius: 4 },
   timelineStatus: { fontSize: 13, fontWeight: "600" },
-  pulseDotRing: {
-    position: "absolute",
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
 
   floatingActions: {
     position: "absolute",
@@ -2383,10 +2344,10 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: "center",
     zIndex: 99,
-    elevation: 8,
+    elevation: 3,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.12,
     shadowRadius: 12,
   },
   actionBtnPrimary: {
@@ -2396,13 +2357,13 @@ const styles = StyleSheet.create({
     gap: 8,
     height: 56,
     borderRadius: 28,
-    elevation: 6,
-    shadowColor: "#0A7EA4",
+    elevation: 3,
+    shadowColor: "#FF986A",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 16,
   },
-  actionBtnPrimaryText: { color: "#ffffff", fontWeight: "800", fontSize: 15 },
+  actionBtnPrimaryText: { color: "#0E1119", fontWeight: "800", fontSize: 15 },
   actionBtnSecondary: {
     height: 56,
     borderRadius: 28,
@@ -2454,39 +2415,6 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.6)",
     backgroundColor: "transparent",
   },
-  scannerCircle: {
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    overflow: "hidden",
-    borderWidth: 2,
-    borderColor: "#0A7EA4",
-    shadowColor: "#0A7EA4",
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.2,
-    shadowRadius: 30,
-    elevation: 10,
-    backgroundColor: "transparent",
-  },
-  scannerRing1: {
-    position: "absolute",
-    width: 290,
-    height: 290,
-    borderRadius: 145,
-    borderWidth: 1,
-    borderColor: "#0A7EA4",
-    opacity: 0.3,
-    borderStyle: "dashed",
-  },
-  scannerRing2: {
-    position: "absolute",
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    borderWidth: 1,
-    borderColor: "#0A7EA4",
-    opacity: 0.1,
-  },
 
   scannerInstructions: {
     textAlign: "center",
@@ -2508,11 +2436,11 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     shadowColor: "rgba(0,0,0,0.05)",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 1,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
-    elevation: 8,
+    elevation: 3,
     gap: 16,
-    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    backgroundColor: "#1A2030",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.15)",
   },
@@ -2539,7 +2467,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
 
-  previewContainer: { flex: 1, backgroundColor: "#09090b" },
+  previewContainer: { flex: 1, backgroundColor: "#0E1119" },
   previewImage: { flex: 1 },
   topGradient: { position: "absolute", top: 0, left: 0, right: 0, height: 120 },
   previewHeader: {
@@ -2585,14 +2513,14 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 28,
     overflow: "hidden",
-    backgroundColor: "rgba(24, 24, 27, 0.92)",
+    backgroundColor: "#1A2030",
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.15)",
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
+    shadowOpacity: 0.12,
     shadowRadius: 20,
-    elevation: 10,
+    elevation: 3,
   },
   primaryAction: {
     height: 56,
@@ -2638,7 +2566,7 @@ const styles = StyleSheet.create({
 
   successContainer: {
     flex: 1,
-    backgroundColor: "#09090b",
+    backgroundColor: "#0E1119",
     justifyContent: "center",
     alignItems: "center",
   },
