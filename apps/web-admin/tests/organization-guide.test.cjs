@@ -25,7 +25,7 @@ for(const step of guides.flatMap(g=>g.steps)) {
 const text=JSON.stringify(guides);
 assert.ok(text.includes('SUPER_ADMIN'));
 assert.ok(text.includes('không tự đổi role'));
-assert.ok(text.includes('chưa có nút chuyển phòng/đội'));
+assert.ok(text.includes('Đổi phòng/đội'));
 const offline=fs.readFileSync(path.join(root,'public/organization-guide/huong-dan-to-chuc.html'),'utf8');
 assert.equal((offline.match(/data:image\/png;base64/g)||[]).length,10);
 const page=fs.readFileSync(path.join(root,'src/app/organization/page.tsx'),'utf8');
