@@ -70,7 +70,7 @@ export const applySchemaV1 = async (txn: any) => {
   await addColumnIfMissing(txn, 'locations', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'locations', 'nextRetryAt', 'TEXT');
   await addColumnIfMissing(txn, 'locations', 'quarantineReason', 'TEXT');
-  
+
   await addColumnIfMissing(txn, 'attendances', 'retryCount', 'INTEGER DEFAULT 0');
   await addColumnIfMissing(txn, 'attendances', 'firstErrorAt', 'TEXT');
   await addColumnIfMissing(txn, 'attendances', 'nextRetryAt', 'TEXT');
@@ -195,7 +195,7 @@ export const initDatabase = () => {
 
       const d = await SQLite.openDatabaseAsync('tracking.db');
       await d.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
-      
+
       // 2. Chạy bổ sung cột an toàn (đặt cờ chỉ chạy 1 lần trong phiên)
       await ensureTableSchemas(d);
 
@@ -219,10 +219,10 @@ export const cleanOldData = async () => {
   try {
     while (true) {
       const result = await db.runAsync(`
-        DELETE FROM locations 
+        DELETE FROM locations
         WHERE rowid IN (
-          SELECT rowid FROM locations 
-          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+          SELECT rowid FROM locations
+          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7
           LIMIT ${BATCH_SIZE}
         )
       `);
@@ -237,10 +237,10 @@ export const cleanOldData = async () => {
   try {
     while (true) {
       const result = await db.runAsync(`
-        DELETE FROM attendances 
+        DELETE FROM attendances
         WHERE rowid IN (
-          SELECT rowid FROM attendances 
-          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+          SELECT rowid FROM attendances
+          WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7
           LIMIT ${BATCH_SIZE}
         )
       `);
@@ -255,11 +255,12 @@ export const cleanOldData = async () => {
   try {
     // Privacy protection: clean up local checkin photos of synced records older than 24 hours
     const syncedWithPhotos = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
-      SELECT id, imageUri FROM checkins 
+      SELECT id, imageUri FROM checkins
       WHERE synced = 1 AND imageUri IS NOT NULL AND (julianday('now') - julianday(deviceTime) > 1)
       LIMIT ${BATCH_SIZE}
     `);
 
+    const deletedPhotoIds: number[] = [];
     for (const chk of syncedWithPhotos) {
       if (chk.imageUri) {
         try {
@@ -267,16 +268,22 @@ export const cleanOldData = async () => {
           if (fileInfo.exists) {
             await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
           }
+          deletedPhotoIds.push(chk.id);
         } catch (e) {
           console.warn('[SQLite Cleanup] Error deleting synced checkin image:', chk.imageUri, e);
         }
       }
     }
 
+    if (deletedPhotoIds.length > 0) {
+      const placeholders = deletedPhotoIds.map(() => '?').join(',');
+      await db.runAsync(`UPDATE checkins SET imageUri = NULL WHERE id IN (${placeholders})`, deletedPhotoIds);
+    }
+
     while (true) {
       const oldCheckins = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
-        SELECT id, imageUri FROM checkins 
-        WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7 
+        SELECT id, imageUri FROM checkins
+        WHERE synced = 1 AND julianday('now') - julianday(deviceTime) > 7
         LIMIT ${BATCH_SIZE}
       `);
 
@@ -298,7 +305,7 @@ export const cleanOldData = async () => {
       const placeholders = oldCheckins.map(() => '?').join(',');
       const ids = oldCheckins.map(c => c.id);
       await db.runAsync(`DELETE FROM checkins WHERE id IN (${placeholders})`, ids);
-      
+
       await new Promise(resolve => setTimeout(resolve, 0));
     }
   } catch (error) {
@@ -319,11 +326,12 @@ export const purgeSyncedCheckinPhotos = async (): Promise<void> => {
   try {
     const db = await initDatabase();
     const syncedPhotos = await db.getAllAsync<{ id: number; imageUri: string | null }>(`
-      SELECT id, imageUri FROM checkins 
+      SELECT id, imageUri FROM checkins
       WHERE synced = 1 AND imageUri IS NOT NULL
       LIMIT 100
     `);
 
+    const purgedIds: number[] = [];
     for (const chk of syncedPhotos) {
       if (chk.imageUri) {
         try {
@@ -331,10 +339,16 @@ export const purgeSyncedCheckinPhotos = async (): Promise<void> => {
           if (info.exists) {
             await FileSystem.deleteAsync(chk.imageUri, { idempotent: true });
           }
+          purgedIds.push(chk.id);
         } catch (e) {
           console.warn('[DataHygiene] Could not remove synced photo:', chk.imageUri, e);
         }
       }
+    }
+
+    if (purgedIds.length > 0) {
+      const placeholders = purgedIds.map(() => '?').join(',');
+      await db.runAsync(`UPDATE checkins SET imageUri = NULL WHERE id IN (${placeholders})`, purgedIds);
     }
   } catch (err) {
     console.error('[DataHygiene] Failed to purge synced checkin photos:', err);
@@ -348,10 +362,13 @@ export const resetQuarantinedRecords = async () => {
       UPDATE locations SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
       UPDATE checkins SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
       UPDATE attendances SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'OUT_OF_SHIFT';
-      
+
       UPDATE locations SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
       UPDATE checkins SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
       UPDATE attendances SET synced = 0, retryCount = 0, firstErrorAt = NULL, nextRetryAt = NULL, quarantineReason = NULL WHERE synced = -1 AND quarantineReason = 'MAX_RETRIES';
+
+      -- Release retryable locations from backoff immediately upon shift start
+      UPDATE locations SET nextRetryAt = NULL, firstErrorAt = NULL WHERE synced = 0 AND nextRetryAt IS NOT NULL;
     `);
     console.log('[SQLite Cleanup] Reset quarantined (OUT_OF_SHIFT and MAX_RETRIES) records back to synced = 0.');
   } catch (error) {
