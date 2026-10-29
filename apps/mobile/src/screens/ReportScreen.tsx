@@ -1,3 +1,4 @@
+import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,7 +33,7 @@ export default function ReportScreen({ navigation }: any) {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [todayReport, setTodayReport] = useState<any>(null);
@@ -71,7 +72,7 @@ export default function ReportScreen({ navigation }: any) {
       });
       const data = response.data.data || [];
       setReports(data);
-      
+
       // Check if we have a report for today
       const today = new Date().toISOString().split('T')[0];
       const found = data.find((r: any) => r.date.startsWith(today));
@@ -123,7 +124,7 @@ export default function ReportScreen({ navigation }: any) {
       const status = e.response?.status;
       const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
       const isRetryableServerErr = status === 502 || status === 503 || status === 504;
-      
+
       if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
@@ -156,7 +157,7 @@ export default function ReportScreen({ navigation }: any) {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
       <FieldHeader
         title="Báo cáo ngày"
         onBack={() => {
@@ -216,17 +217,17 @@ export default function ReportScreen({ navigation }: any) {
           }
         />
       )}
-    </SafeAreaView>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
-  
+
   form: {
     margin: 16,
     padding: 18,
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
   formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8 },
-  
+
   textArea: {
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.18)',
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
     minHeight: 110,
     textAlignVertical: 'top'
   },
-  
+
   submitButton: {
     backgroundColor: theme.colors.primary,
     paddingVertical: 15,
@@ -261,14 +262,14 @@ const styles = StyleSheet.create({
     minHeight: 52
   },
   submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
-  
+  submitText: { color: '#0E1119', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
+
   historyTitle: { fontSize: 12, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginHorizontal: 20, marginTop: 10, marginBottom: 10 },
   list: { paddingHorizontal: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
   card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
+    backgroundColor: '#1A2030',
     padding: 16,
-    borderRadius: 18,
+    borderRadius: 26,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -282,6 +283,6 @@ const styles = StyleSheet.create({
   dateIconWrapper: { width: 26, height: 26, borderRadius: 13, backgroundColor: theme.colors.primaryGlow, justifyContent: 'center', alignItems: 'center' },
   cardDate: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary },
   cardContent: { fontSize: 14, color: theme.colors.textPrimary, lineHeight: 20 },
-  
+
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
