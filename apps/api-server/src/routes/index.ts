@@ -1,3 +1,5 @@
+import { requireAuthSession } from '../middleware/authSession';
+import { getMySessions, revokeMySession } from '../controllers/mySessions';
 import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
 import { Router } from 'express';
 import { getTerms, acceptTerms } from '../controllers/terms';
@@ -24,7 +26,7 @@ const router = Router();
 router.use(['/admin/system/health', '/admin/system/overview', '/admin/sessions/active'], devToolsEnabled);
 router.use('/dev', devRouter);
 
-const upload = multer({ 
+const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
 });
@@ -44,7 +46,7 @@ const avatarStorage = multer.diskStorage({
     cb(null, userId + '-avatar' + ext);
   }
 });
-const avatarUpload = multer({ 
+const avatarUpload = multer({
   storage: avatarStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -70,6 +72,10 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);
 router.use(loadAuthContext);
+router.use(requireAuthSession);
+router.get('/auth/me/sessions', getMySessions);
+router.delete('/auth/me/sessions/:id', revokeMySession);
+router.post('/auth/logout', revokeMySession);
 
 router.get('/auth/terms', getTerms);
 router.post('/auth/terms/accept', acceptTerms);
