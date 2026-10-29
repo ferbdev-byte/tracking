@@ -181,4 +181,3 @@ export async function getMySalarySlipDetail(slipId: string): Promise<SalarySlipD
   });
   return res.data?.data;
 }
-
