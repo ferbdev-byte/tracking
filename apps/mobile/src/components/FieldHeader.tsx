@@ -54,7 +54,7 @@ export default function FieldHeader({
 
 const styles = StyleSheet.create({
   header: {
-    height: 56,
+    minHeight: 72,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -76,13 +76,13 @@ const styles = StyleSheet.create({
   },
   titleContainer: {
     flex: 1,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.sm,
   },
   title: {
-    fontSize: 17,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '600',
     color: theme.colors.textPrimary,
     letterSpacing: -0.2,
   },
