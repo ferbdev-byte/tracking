@@ -1,3 +1,4 @@
+import { resolveAuthSession } from './AuthSessions';
 import { Server, Socket } from 'socket.io';
 import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
@@ -64,7 +65,7 @@ export class SocketService {
     // 2. Admin Room
     if (['ADMIN', 'SUPER_ADMIN', 'IT'].includes(user.role)) {
       rooms.push(`${orgPrefix}:admins`);
-    } 
+    }
     // 3. Manager Rooms
     else if (user.role === 'MANAGER') {
       const assignments = await prisma.managerAssignment.findMany({
@@ -151,8 +152,8 @@ export class SocketService {
 
       const payload = jwt.verify(token, secret, {
         algorithms: ['HS256']
-      }) as { userId: string; iat?: number };
-      
+      }) as { userId: string; iat?: number; exp?: number };
+
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
         include: { rbacRole: true }
@@ -176,6 +177,9 @@ export class SocketService {
         socket.disconnect(true);
         return;
       }
+
+      const authSession = await resolveAuthSession(token, user, payload.exp);
+      if (authSession) await socket.join(`auth-session:${authSession.id}`);
 
       const authUser: AuthUser = {
         id: user.id,
@@ -222,6 +226,23 @@ export class SocketService {
           authUser.teamId
         );
       });
+
+      // Re-check on each packet and periodically for receive-only clients on another process.
+      let checkingSession = false;
+      const validateSession = async () => {
+        if (checkingSession || socket.disconnected) return;
+        checkingSession = true;
+        try { await resolveAuthSession(token, user, payload.exp); }
+        catch { socket.disconnect(true); }
+        finally { checkingSession = false; }
+      };
+      socket.use(async (_packet, next) => {
+        try { await resolveAuthSession(token, user, payload.exp); next(); }
+        catch { socket.disconnect(true); next(new Error('SESSION_REVOKED')); }
+      });
+      const sessionTimer = setInterval(() => { void validateSession(); }, 15000);
+      sessionTimer.unref();
+      socket.on('disconnect', () => clearInterval(sessionTimer));
 
       // Per-socket rate limiter timestamp to prevent WebSocket flooding / event loop starvation
       let lastLocationUpdateAt = 0;
@@ -281,7 +302,7 @@ export class SocketService {
           const geofences = await prisma.geofence.findMany({
             where: { organizationId: authUser.organizationId, isActive: true }
           });
-          
+
           if (geofences.length > 0) {
             let isInsideAny = false;
             for (const fence of geofences) {
@@ -293,7 +314,7 @@ export class SocketService {
                 }
               }
             }
-            
+
             if (!isInsideAny) {
               this.emitToAuthorizedScope(
                 'geofence_violation',
@@ -305,7 +326,7 @@ export class SocketService {
                   timestamp: new Date().toISOString()
                 },
                 authUser.organizationId,
-                undefined, 
+                undefined,
                 authUser.departmentId,
                 authUser.teamId
               );
@@ -344,7 +365,7 @@ export function initSocket(httpServer: any): { io: Server; socketService: Socket
       : null;
 
     ioInstance = new Server(httpServer, {
-      cors: { 
+      cors: {
         origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
           // Allow requests with no origin (native mobile apps)
           if (!origin) return callback(null, true);
@@ -403,4 +424,3 @@ export const socketService = new Proxy({} as SocketService, {
     return value;
   }
 });
-
