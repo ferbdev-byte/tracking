@@ -49,11 +49,16 @@ export function isAuthenticated(): boolean {
  */
 export function canViewPayroll(role?: string | null): boolean {
   if (!role) return false;
-  return canManagePayroll(role) || role === 'ACCOUNTANT';
+  return canPreparePayroll(role);
+}
+
+/** Prepare payroll without granting destructive period-management rights. */
+export function canPreparePayroll(role?: string | null): boolean {
+  return !!role && ['ACCOUNTANT', 'SUPER_ADMIN', 'IT'].includes(role);
 }
 
 export function canManagePayroll(role?: string | null): boolean {
-  return role === 'SUPER_ADMIN' || role === 'IT';
+  return role === 'SUPER_ADMIN';
 }
 
 export function getUserInfo(): { username: string; role: string; } | null {
