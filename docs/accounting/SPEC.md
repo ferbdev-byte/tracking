@@ -80,3 +80,11 @@ Kiểm thử chạy trên PostgreSQL nhúng và HTTP localhost với dữ liệu
 ## Phát hành
 Migration 20261030090000_internal_accounting đang chưa áp dụng, đã thay nội dung ba bảng nháp bằng sáu bảng workflow. Trước khi chạy phải kiểm tra _prisma_migrations và sự tồn tại của Accounting*; nếu bản cũ đã được chạy thủ công thì dừng, không ghi đè checksum hoặc xóa dữ liệu.
 Thứ tự sau khi được phép: backup ngoài Git → chạy đúng một migration → deploy API → kiểm tra role/tenant → deploy web → kiểm tra luồng bằng dữ liệu được đánh dấu thử nghiệm. Không phát hành lương hoặc ghi nhận tiền thật khi chỉ kiểm tra triển khai.
+
+## Ngân hàng & Đối soát ACB — bản nhập sao kê
+- Chưa nối API ACB; không hiển thị số dư như dữ liệu ngân hàng đã xác minh.
+- Nhập Excel theo mẫu 5 cột date/reference/direction/amount/description; tối đa 100 dòng, 2MB. Mã giao dịch gốc bắt buộc; bản nhập là thông tin do kế toán cung cấp.
+- Sao kê nhập lại cùng tài khoản/mã và nội dung giống nhau được bỏ qua; nội dung khác trả xung đột và rollback toàn lần nhập.
+- Chỉ ghép với một dòng tiền BANK đã ghi nhận trên hồ sơ APPROVED, đúng tiền/chiều, chưa đảo/chưa ghép. Người dùng xác nhận người nhận, ngày và nội dung; không ghép tự động chỉ theo số tiền.
+- Ghép không tạo dòng tiền; lưu lịch sử sao kê và lịch sử hồ sơ trong một transaction. Nếu dòng tiền bị đảo sau đó, màn hình cảnh báo cần kiểm tra. Bản đầu chưa hỗ trợ bỏ ghép hoặc phân bổ một giao dịch cho nhiều dòng tiền.
+- Migration bổ sung 20261031090000_accounting_bank tạo hai bảng RLS; quyền API dùng cùng guard kế toán.
