@@ -10,6 +10,9 @@ datasource db {
 
 // [NEW]
 model Organization {
+  accountingEntries AccountingEntry[]
+  accountingSettlements AccountingSettlement[]
+  accountingDocuments AccountingDocument[]
   authSessions AuthSession[]
   id            String       @id @default(uuid())
   name          String
@@ -139,6 +142,8 @@ model ManagerAssignment {
 
 // [MODIFIED]
 model User {
+  accountingEntries AccountingEntry[]
+  accountingSettlements AccountingSettlement[]
   authSessions AuthSession[]
   firebaseUid String? @unique
 
@@ -729,4 +734,53 @@ model AuthSession {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@index([organizationId, userId, revokedAt])
   @@index([expiresAt])
+}
+
+model AccountingEntry {
+  id String @id
+  organizationId String
+  createdBy String
+  kind String
+  title String
+  party String
+  category String
+  workplace String @default("")
+  amount BigInt
+  method String
+  date DateTime @db.Date
+  status String @default("DRAFT")
+  note String @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+  organization Organization @relation(fields: [organizationId], references: [id])
+  creator User @relation(fields: [createdBy], references: [id])
+  settlements AccountingSettlement[]
+  documents AccountingDocument[]
+  @@unique([id, organizationId])
+  @@index([organizationId, date], map: "AccountingEntry_org_date")
+}
+model AccountingSettlement {
+  id String @id
+  entryId String
+  organizationId String
+  createdBy String
+  amount BigInt
+  note String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  creator User @relation(fields: [createdBy], references: [id])
+  @@index([entryId, organizationId], map: "AccountingSettlement_entry")
+}
+model AccountingDocument {
+  id String @id
+  entryId String
+  organizationId String
+  name String
+  mime String
+  content Bytes
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  @@index([entryId, organizationId], map: "AccountingDocument_entry")
 }
