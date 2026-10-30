@@ -30,7 +30,7 @@ import {
   PayrollApiError,
   formatPeriodName
 } from '@/lib/payrollApi';
-import { canViewPayroll, canManagePayroll } from '@/lib/auth';
+import { canViewPayroll, canManagePayroll, canPreparePayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
 import EmptyState3D from '@/components/ui/EmptyState3D';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
@@ -68,6 +68,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
 
   const userInfo = isHydrated ? getUserInfo() : null;
   const isSuperAdmin = canManagePayroll(userInfo?.role);
+  const canPrepare = canPreparePayroll(userInfo?.role);
   const isAccountantOrAdmin = isHydrated ? canViewPayroll(userInfo?.role) : false;
 
   const currentYear = new Date().getFullYear();
@@ -238,7 +239,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
           </div>
 
           <div className="flex flex-wrap gap-2 items-start">
-            {isSuperAdmin && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Bắt đầu · Tải Excel chấm công</button>}
+            {canPrepare && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Bắt đầu · Tải Excel chấm công</button>}
             <details className="relative text-sm"><summary className="cursor-pointer px-4 py-3 border border-[var(--fp-border)] rounded-xl">Thiết lập & thao tác khác</summary><div className="mt-2 rounded-xl border border-[var(--fp-border)] p-3 bg-[var(--fp-surface)] space-y-2"><button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="block text-left text-indigo-300 p-2">Hồ sơ lương nhân viên</button>{isSuperAdmin && <button type="button" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }} className="block text-left p-2">Tạo kỳ trống thủ công</button>}</div></details>
           </div>
         </div>
@@ -354,11 +355,11 @@ export default function PayrollPeriods({ month }: { month: string }) {
                   <button
                     type="button"
                     onClick={() => setIsImportModalOpen(true)}
-                    disabled={!isSuperAdmin}
+                    disabled={!canPrepare}
                     className="px-4 py-2 text-xs font-semibold text-white rounded-lg transition-colors shadow-md"
                     style={{ background: 'var(--fp-accent)' }}
                   >
-                    {isSuperAdmin ? 'Nhập Excel để bắt đầu' : 'Chờ người có quyền lập kỳ'}
+                    {canPrepare ? 'Nhập Excel để bắt đầu' : 'Chờ người có quyền lập kỳ'}
                   </button>
                 )
               }
