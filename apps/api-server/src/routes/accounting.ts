@@ -12,6 +12,7 @@ import {
   serialize,
   text,
 } from "../services/accounting/rules";
+import * as bank from "../services/accounting/bank";
 import * as workflow from "../services/accounting/workflow";
 export function requireAccounting(
   req: AuthorizedRequest,
@@ -374,4 +375,12 @@ router.get(
     return res.send(Buffer.from(rows[0].content));
   }),
 );
+router.get("/bank", safe(async(req,res)=>{
+ const user=actor(req), selected=month(req.query.month);
+ const rows=await prisma.$queryRaw<any[]>`SELECT b.*,m."entryId",e.title,EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId") AS reversed FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId" WHERE b."organizationId"=${user.organizationId} AND b.date>=${selected+"-01"}::date AND b.date<(${selected+"-01"}::date+INTERVAL '1 month') ORDER BY b.date DESC,b.id LIMIT 201`;
+ const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC LIMIT 201`;
+ return res.json(serialize({rows:rows.slice(0,200),candidates:candidates.slice(0,200),hasMore:rows.length>200,candidatesHasMore:candidates.length>200}));
+}));
+router.post("/bank/import",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,actor(req),req.body),{timeout:30000}))));
+router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;
