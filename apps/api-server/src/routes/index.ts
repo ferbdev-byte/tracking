@@ -1,3 +1,4 @@
+import accountingRouter from './accounting';
 import { requireAuthSession } from '../middleware/authSession';
 import { getMySessions, revokeMySession } from '../controllers/mySessions';
 import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
@@ -73,6 +74,7 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 router.use(authenticate);
 router.use(loadAuthContext);
 router.use(requireAuthSession);
+router.use('/accounting', accountingRouter);
 router.get('/auth/me/sessions', getMySessions);
 router.delete('/auth/me/sessions/:id', revokeMySession);
 router.post('/auth/logout', revokeMySession);
