@@ -25,8 +25,8 @@ const kindName: Record<string, string> = {
   ADVANCE: "Tạm ứng",
 };
 const statusName: Record<string, string> = {
-  DRAFT: "Chờ xác nhận",
-  RECORDED: "Đã ghi nhận thực tế",
+  DRAFT: "Chưa thu / chi",
+  RECORDED: "Đã thu / chi",
   CANCELLED: "Đã hủy",
 };
 const money = (value: string | bigint) =>
@@ -40,7 +40,7 @@ const today = () =>
 export default function AccountingPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null),
     [month, setMonth] = useState(today().slice(0, 7)),
-    [tab, setTab] = useState("overview"),
+    [tab, setTab] = useState("all"),
     [rows, setRows] = useState<Entry[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -63,6 +63,7 @@ export default function AccountingPage() {
     method: "BANK",
     date: today(),
     note: "",
+    status: "DRAFT",
   });
   const [confirmation, setConfirmation] = useState<{
     title: string;
@@ -157,6 +158,7 @@ export default function AccountingPage() {
       method: "BANK",
       date: today(),
       note: "",
+      status: "DRAFT",
     });
     setForm(true);
     setNotice("");
@@ -190,8 +192,11 @@ export default function AccountingPage() {
     );
   const filtered = rows.filter(
     (row) =>
-      (tab !== "advances" || row.kind === "ADVANCE") &&
-      (tab !== "documents" || row.documents > 0) &&
+      (tab !== "pending" || row.status === "DRAFT") &&
+      (tab !== "advances" ||
+        (row.kind === "ADVANCE" &&
+          row.status === "RECORDED" &&
+          BigInt(row.amount) > BigInt(row.settled))) &&
       `${row.title} ${row.party} ${row.workplace} ${row.category}`
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -230,29 +235,23 @@ export default function AccountingPage() {
           />
         </label>
       </header>
-      <nav aria-label="Các mục kế toán" className="mb-6 flex flex-wrap gap-2">
-        {[
-          ["overview", "Tổng quan"],
-          ["ledger", "Thu & Chi"],
-          ["advances", "Tạm ứng"],
-          ["documents", "Chứng từ"],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            aria-pressed={tab === key}
-            className={`${buttonClass} ${tab === key ? "border-orange-500 bg-orange-500 text-black" : "bg-slate-900"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <button
+          className={`${buttonClass} bg-orange-500 text-black`}
+          onClick={() => openForm()}
+        >
+          + Ghi khoản tiền
+        </button>
+        <p className="mr-auto text-sm text-slate-400">
+          1. Nhập khoản tiền → 2. Kiểm tra → 3. Lưu
+        </p>
         <Link
           href={`/timesheets?month=${month}&tab=payroll`}
-          className={`${buttonClass} ml-auto`}
+          className={buttonClass}
         >
-          Mở Công & Lương →
+          Công & Lương →
         </Link>
-      </nav>
+      </div>
       {error && (
         <p
           role="alert"
@@ -269,65 +268,49 @@ export default function AccountingPage() {
           {notice}
         </p>
       )}
-      {tab === "overview" && (
-        <>
-          <section className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ["Đã thu", total("INCOME")],
-              ["Đã chi (chưa gồm ứng)", total("EXPENSE")],
-              ["Đã chi tạm ứng", total("ADVANCE")],
-              ["Ứng chưa hoàn trong kỳ", outstanding],
-            ].map(([label, value]) => (
-              <article
-                key={String(label)}
-                className="rounded-2xl border border-slate-700 bg-[#141d28] p-5"
-              >
-                <p className="text-xs text-slate-400">{String(label)}</p>
-                <p className="mt-3 text-xl font-bold">
-                  {money(value as bigint)}
-                </p>
-              </article>
-            ))}
-          </section>
-          <section className="mb-6 rounded-2xl border border-slate-700 p-5">
-            <h2 className="font-semibold">Bắt đầu từ việc bạn cần làm</h2>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                className={`${buttonClass} bg-orange-500 text-black`}
-                onClick={() => openForm()}
-              >
-                + Lập phiếu chi
-              </button>
-              <button
-                className={buttonClass}
-                onClick={() => openForm("INCOME")}
-              >
-                + Lập phiếu thu
-              </button>
-              <button
-                className={buttonClass}
-                onClick={() => openForm("ADVANCE")}
-              >
-                + Ghi tạm ứng
-              </button>
+      <details className="mb-5 rounded-xl border border-slate-700 p-4">
+        <summary className="cursor-pointer text-sm text-slate-300">
+          Xem tổng hợp tiền trong tháng
+        </summary>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["Đã thu", total("INCOME")],
+            ["Đã chi (không gồm ứng)", total("EXPENSE")],
+            ["Đã ứng", total("ADVANCE")],
+            ["Ứng chưa hoàn trong kỳ", outstanding],
+          ].map(([label, value]) => (
+            <div key={String(label)}>
+              <p className="text-xs text-slate-400">{String(label)}</p>
+              <p className="mt-1 font-semibold">{money(value as bigint)}</p>
             </div>
-            <p className="mt-4 text-sm text-slate-400">
-              {rows.filter((row) => row.status === "DRAFT").length} phiếu chờ
-              xác nhận · Tổng hợp chỉ tính phiếu đã ghi nhận. Đây chưa phải số
-              dư tiền mặt/ngân hàng hay báo cáo lợi nhuận.
-            </p>
-          </section>
-        </>
-      )}
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-400">
+          Chỉ tính khoản đã ghi nhận; chưa phải số dư ngân hàng hoặc lợi nhuận.
+        </p>
+      </details>
+      <nav aria-label="Lọc khoản tiền" className="mb-4 flex flex-wrap gap-2">
+        {[
+          ["all", "Tất cả"],
+          [
+            "pending",
+            `Chưa thu / chi (${rows.filter((row) => row.status === "DRAFT").length})`,
+          ],
+          ["advances", "Ứng còn phải hoàn"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => setTab(key)}
+            aria-pressed={tab === key}
+            className={`${buttonClass} ${tab === key ? "border-orange-500 bg-orange-500/10 text-orange-300" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
       <section className="overflow-hidden rounded-2xl border border-slate-700">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-700 bg-[#141d28] p-4">
-          <h2 className="mr-auto font-semibold">
-            {tab === "advances"
-              ? "Khoản ứng và hoàn ứng"
-              : tab === "documents"
-                ? "Phiếu có chứng từ"
-                : "Phiếu trong tháng"}
-          </h2>
+          <h2 className="mr-auto font-semibold">Danh sách khoản tiền</h2>
           <input
             aria-label="Tìm phiếu"
             placeholder="Tìm nội dung, người, công trình…"
@@ -341,13 +324,6 @@ export default function AccountingPage() {
             onClick={() => void load()}
           >
             Tải lại
-          </button>
-          <button
-            className={`${buttonClass} bg-orange-500 text-black`}
-            disabled={busy}
-            onClick={() => openForm(tab === "advances" ? "ADVANCE" : "EXPENSE")}
-          >
-            + Lập phiếu
           </button>
         </div>
         {busy && (
@@ -501,8 +477,8 @@ export default function AccountingPage() {
             }}
           >
             <p className="mb-5 text-sm text-slate-400">
-              Lưu trước thành phiếu chờ xác nhận. Chỉ bấm ghi nhận sau khi
-              thu/chi tiền thực tế.
+              Chọn loại khoản tiền, nhập nội dung và số tiền. Chứng từ có thể bổ
+              sung trong chi tiết sau khi lưu.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm">
@@ -533,13 +509,11 @@ export default function AccountingPage() {
                 ["title", "Nội dung", 200],
                 ["party", "Người / đơn vị nhận hoặc nộp", 200],
                 ["amount", "Số tiền (VND)", 12],
-                ["category", "Nhóm chi phí / khoản thu", 100],
-                ["workplace", "Kho / công trình (tùy chọn)", 200],
               ].map(([key, label, max]) => (
                 <label key={key} className="text-sm">
                   {label}
                   <input
-                    required={key !== "workplace"}
+                    required={key !== "workplace" && key !== "category"}
                     inputMode={key === "amount" ? "numeric" : "text"}
                     pattern={key === "amount" ? "[1-9][0-9]{0,11}" : undefined}
                     maxLength={Number(max)}
@@ -564,6 +538,62 @@ export default function AccountingPage() {
                   <option value="CASH">Tiền mặt</option>
                 </select>
               </label>
+              <fieldset className="rounded-xl border border-orange-500/40 p-4 sm:col-span-2">
+                <legend className="px-2 text-sm font-semibold">
+                  Tiền đã thực sự thu / chi chưa?
+                </legend>
+                <label className="mb-3 flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="payment-status"
+                    checked={draft.status === "DRAFT"}
+                    onChange={() => setDraft({ ...draft, status: "DRAFT" })}
+                  />
+                  Chưa · lưu khoản chờ xử lý
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="payment-status"
+                    checked={draft.status === "RECORDED"}
+                    onChange={() => setDraft({ ...draft, status: "RECORDED" })}
+                  />
+                  Đã thu / chi tiền thực tế · ghi nhận ngay
+                </label>
+                <p className="mt-3 text-xs text-slate-400">
+                  Hệ thống chỉ ghi sổ, không chuyển tiền. Khoản đã ghi nhận sẽ
+                  được khóa.
+                </p>
+              </fieldset>
+              <details className="sm:col-span-2">
+                <summary className="cursor-pointer text-sm text-slate-400">
+                  Thêm nhóm chi phí, kho/công trình (tùy chọn)
+                </summary>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm">
+                    Nhóm
+                    <input
+                      maxLength={100}
+                      value={draft.category}
+                      onChange={(e) =>
+                        setDraft({ ...draft, category: e.target.value })
+                      }
+                      className={`${inputClass} mt-2`}
+                    />
+                  </label>
+                  <label className="text-sm">
+                    Kho / công trình
+                    <input
+                      maxLength={200}
+                      value={draft.workplace}
+                      onChange={(e) =>
+                        setDraft({ ...draft, workplace: e.target.value })
+                      }
+                      className={`${inputClass} mt-2`}
+                    />
+                  </label>
+                </div>
+              </details>
               <label className="text-sm sm:col-span-2">
                 Ghi chú
                 <textarea
@@ -579,7 +609,9 @@ export default function AccountingPage() {
               type="submit"
               className={`${buttonClass} mt-5 bg-orange-500 text-black`}
             >
-              Lưu phiếu chờ xác nhận
+              {draft.status === "RECORDED"
+                ? "Ghi nhận khoản đã thu / chi"
+                : "Lưu khoản chờ thu / chi"}
             </button>
           </form>
         ) : (
