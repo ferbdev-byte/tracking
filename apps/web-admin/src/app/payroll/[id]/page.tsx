@@ -2,7 +2,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { getUserInfo, canViewPayroll, canManagePayroll } from '@/lib/auth';
+import { getUserInfo, canViewPayroll, canPreparePayroll, canManagePayroll } from '@/lib/auth';
 import { publishSalaryPeriodApi } from '@/lib/payrollApi';
 import type { SalaryRunPreview } from '@/lib/payrollRunApi';
 import PayrollPreparation from '@/components/payroll/PayrollPreparation';
