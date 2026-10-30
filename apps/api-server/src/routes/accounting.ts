@@ -1,43 +1,44 @@
 import { Router, Response, NextFunction } from "express";
 import multer from "multer";
-import { randomUUID } from "crypto";
+import rateLimit from "express-rate-limit";
+import { createHash, randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
 import { AuthorizedRequest } from "../middleware/authorization";
-import { logAuditEvent } from "../utils/auditLogger";
-
+import {
+  AccountingError,
+  ACCOUNTING_ROLES,
+  uuid,
+  serialize,
+  text,
+} from "../services/accounting/rules";
+import * as workflow from "../services/accounting/workflow";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
   next: NextFunction,
 ) {
-  if (
-    !req.authUser ||
-    !["ACCOUNTANT", "SUPER_ADMIN", "IT"].includes(req.authUser.role)
-  )
+  if (!req.authUser || !ACCOUNTING_ROLES.includes(req.authUser.role))
     return res
       .status(403)
-      .json({ error: "Chỉ kế toán, SUPER_ADMIN và IT được truy cập." });
+      .json({ error: "Chỉ Kế toán, SUPER_ADMIN và IT được truy cập." });
   next();
-}
-export function accountingAmount(value: unknown): bigint {
-  if (typeof value !== "string" || !/^[1-9]\d{0,11}$/.test(value))
-    throw Error("Số tiền phải là số nguyên VND dương, tối đa 999.999.999.999.");
-  return BigInt(value);
-}
-const uuid = (value: unknown): value is string =>
-  typeof value === "string" &&
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-function text(value: unknown, max: number, required = true): string {
-  if (
-    typeof value !== "string" ||
-    value.trim().length > max ||
-    (required && !value.trim())
-  )
-    throw Error("Thông tin chưa đầy đủ hoặc quá dài.");
-  return value.trim();
 }
 const router = Router();
 router.use(requireAccounting);
+router.use(
+  rateLimit({
+    windowMs: 60000,
+    limit: 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) =>
+      `${(req as AuthorizedRequest).authUser?.organizationId}:${(req as AuthorizedRequest).authUser?.id}`,
+    message: {
+      error: "Đang có quá nhiều thao tác kế toán. Vui lòng đợi một phút.",
+    },
+  }),
+);
 router.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
@@ -45,177 +46,267 @@ router.use((_req, res, next) => {
 const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
   (req: AuthorizedRequest, res: Response) => {
-    void fn(req, res).catch(() =>
-      res.status(503).json({
-        error:
-          "Chưa xử lý được. Tải lại để kiểm tra trước khi gửi lại; không tạo phiếu mới trùng nội dung.",
+    void fn(req, res).catch((error: any) => {
+      const conflict =
+        error?.code === "P2002" ||
+        (error?.code === "P2010" && error?.meta?.code === "23505");
+      res
+        .status(
+          error instanceof AccountingError
+            ? error.status
+            : conflict
+              ? 409
+              : 503,
+        )
+        .json({
+          error:
+            error instanceof AccountingError
+              ? error.message
+              : conflict
+                ? "Mã giao dịch/yêu cầu hoặc hồ sơ nguồn đã tồn tại. Tải lại, không ghi thêm lần nữa."
+                : "Chưa xác nhận xử lý. Tải lại để kiểm tra trước khi thử tiếp.",
+        });
+    });
+  };
+const actor = (req: AuthorizedRequest) => req.authUser!;
+const month = (value: unknown) => {
+  const m = String(value || "");
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(m))
+    throw new AccountingError("Chọn tháng hợp lệ.", 400);
+  return m;
+};
+const withTotals = (e: any) => ({
+  ...e,
+  date:
+    e.date instanceof Date
+      ? e.date.toISOString().slice(0, 10)
+      : String(e.date).slice(0, 10),
+  dueDate: e.dueDate
+    ? e.dueDate instanceof Date
+      ? e.dueDate.toISOString().slice(0, 10)
+      : String(e.dueDate).slice(0, 10)
+    : null,
+  amount: String(e.amount),
+  paid: String(e.paid || 0),
+  returned: String(e.returned || 0),
+  expensed: String(e.expensed || 0),
+  remaining: String(BigInt(e.amount) - BigInt(e.paid || 0)),
+  advanceBalance: String(
+    BigInt(e.paid || 0) - BigInt(e.returned || 0) - BigInt(e.expensed || 0),
+  ),
+});
+const overview = (
+  org: string,
+) => Prisma.sql`SELECT e.*,u."fullName" AS "creatorName",COALESCE(p.paid,0) AS paid,COALESCE(p.returned,0) AS returned,COALESCE(s.expensed,0) AS expensed,
+  (SELECT COUNT(*)::int FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId") AS documents,
+  (SELECT COUNT(*)::int FROM "AccountingAdjustment" a WHERE a."entryId"=e."id" AND a."organizationId"=e."organizationId" AND a."status"='SUBMITTED') AS "pendingAdjustments"
+  FROM "AccountingEntry" e JOIN "User" u ON u."id"=e."createdBy"
+  LEFT JOIN (SELECT m."entryId",m."organizationId",SUM(CASE WHEN m."kind"='PAYMENT' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='PAYMENT' THEN -m."amount" ELSE 0 END) AS paid,SUM(CASE WHEN m."kind"='ADVANCE_RETURN' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='ADVANCE_RETURN' THEN -m."amount" ELSE 0 END) AS returned FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} GROUP BY m."entryId",m."organizationId") p ON p."entryId"=e."id" AND p."organizationId"=e."organizationId"
+  LEFT JOIN (SELECT "entryId","organizationId",SUM("amount") AS expensed FROM "AccountingSettlement" WHERE "organizationId"=${org} AND "kind"='EXPENSE' AND "status"='RECORDED' GROUP BY "entryId","organizationId") s ON s."entryId"=e."id" AND s."organizationId"=e."organizationId" WHERE e."organizationId"=${org}`;
+router.get(
+  "/context",
+  safe(async (req, res) =>
+    res.json({ id: actor(req).id, role: actor(req).role, selfApproval: false }),
+  ),
+);
+router.get(
+  "/entries",
+  safe(async (req, res) => {
+    const m = month(req.query.month),
+      module = String(req.query.module || "overview"),
+      filter = String(req.query.filter || "ALL");
+    const page = Number(req.query.page || 0);
+    if (!Number.isInteger(page) || page < 0 || page > 10000)
+      throw new AccountingError("Trang không hợp lệ.", 400);
+    const modules: Record<string, Prisma.Sql> = {
+      overview: Prisma.sql`TRUE`,
+      cash: Prisma.sql`"kind" IN ('INCOME','EXPENSE')`,
+      advances: Prisma.sql`"kind"='ADVANCE'`,
+      debts: Prisma.sql`"kind" IN ('RECEIVABLE','PAYABLE')`,
+      payroll: Prisma.sql`"kind"='PAYROLL'`,
+    };
+    const filters: Record<string, Prisma.Sql> = {
+      ALL: Prisma.sql`"date">=(${m}||'-01')::date AND "date"<((${m}||'-01')::date+INTERVAL '1 month')`,
+      DRAFT: Prisma.sql`"status" IN ('DRAFT','REJECTED')`,
+      REVIEW: Prisma.sql`"status"='SUBMITTED' OR "pendingAdjustments">0`,
+      PAYMENT: Prisma.sql`"status"='APPROVED' AND "amount">paid`,
+      SETTLEMENT: Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`,
+      OVERDUE: Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`,
+      RECONCILE: Prisma.sql`"status"='APPROVED' AND ("reconciledVersion" IS NULL OR "reconciledVersion"<>"version")`,
+    };
+    if (
+      !Object.prototype.hasOwnProperty.call(modules, module) ||
+      !Object.prototype.hasOwnProperty.call(filters, filter)
+    )
+      throw new AccountingError("Bộ lọc không hợp lệ.", 400);
+    const search = text(String(req.query.search || ""), 100, false),
+      pattern = `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+    const data = await prisma.$queryRaw<any[]>(
+      Prisma.sql`WITH rows AS (${overview(actor(req).organizationId)}) SELECT * FROM rows WHERE (${modules[module]}) AND (${filters[filter]}) AND ("title" ILIKE ${pattern} OR "party" ILIKE ${pattern} OR "workplace" ILIKE ${pattern}) ORDER BY "updatedAt" DESC,"id" LIMIT 51 OFFSET ${page * 50}`,
+    );
+    return res.json(
+      serialize({
+        data: data.slice(0, 50).map(withTotals),
+        hasMore: data.length > 50,
+        page,
+        scope: filter === "ALL" ? "MONTH" : "ALL_OPEN_PERIODS",
       }),
     );
-  };
-
-router.get(
-  "/entries",
-  safe(async (req, res) => {
-    const month = String(req.query.month || "");
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
-      return res.status(400).json({ error: "Chọn tháng hợp lệ." });
-    const org = req.authUser!.organizationId;
-    const data = await prisma.$queryRaw<
-      any[]
-    >`SELECT e."id",e."kind",e."title",e."party",e."category",e."workplace",e."amount"::text,e."method",e."date"::text,e."status",e."note",e."createdAt",
-    COALESCE((SELECT SUM(s."amount") FROM "AccountingSettlement" s WHERE s."entryId"=e."id" AND s."organizationId"=e."organizationId"),0)::text AS "settled",
-    (SELECT COUNT(*)::int FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId") AS "documents"
-    FROM "AccountingEntry" e WHERE e."organizationId"=${org} AND e."date">=(${month}||'-01')::date AND e."date"<((${month}||'-01')::date + INTERVAL '1 month') ORDER BY e."date" DESC,e."createdAt" DESC LIMIT 501`;
-    return res.json({ data: data.slice(0, 500), truncated: data.length > 500 });
-  }),
-);
-router.post(
-  "/entries",
-  safe(async (req, res) => {
-    let input: any;
-    try {
-      const b = req.body;
-      if (
-        !uuid(b.id) ||
-        (b.status !== undefined && !["DRAFT", "RECORDED"].includes(b.status)) ||
-        !["INCOME", "EXPENSE", "ADVANCE"].includes(b.kind) ||
-        !["CASH", "BANK"].includes(b.method) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(b.date) ||
-        new Date(b.date).toISOString().slice(0, 10) !== b.date
-      )
-        throw Error("Loại phiếu, ngày hoặc mã phiếu không hợp lệ.");
-      input = {
-        id: b.id,
-        status: b.status || "DRAFT",
-        kind: b.kind,
-        method: b.method,
-        date: b.date,
-        title: text(b.title, 200),
-        party: text(b.party, 200),
-        category: text(b.category, 100),
-        workplace: text(b.workplace || "", 200, false),
-        note: text(b.note || "", 2000, false),
-        amount: accountingAmount(b.amount),
-      };
-    } catch (error) {
-      return res.status(400).json({
-        error: error instanceof Error ? error.message : "Dữ liệu không hợp lệ.",
-      });
-    }
-    const a = input,
-      user = req.authUser!;
-    const inserted =
-      await prisma.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","workplace","amount","method","date","note","status") VALUES (${a.id},${user.organizationId},${user.id},${a.kind},${a.title},${a.party},${a.category},${a.workplace},${a.amount},${a.method},${a.date}::date,${a.note},${a.status}) ON CONFLICT ("id") DO NOTHING`;
-    if (!inserted)
-      return res
-        .status(409)
-        .json({ error: "Mã phiếu đã tồn tại. Tải lại danh sách để kiểm tra." });
-    logAuditEvent({
-      req,
-      action: "ACCOUNTING_CREATE",
-      resourceType: "AccountingEntry",
-      resourceId: a.id,
-    });
-    return res.status(201).json({ id: a.id });
-  }),
-);
-router.post(
-  "/entries/:id/status",
-  safe(async (req, res) => {
-    const { status } = req.body,
-      org = req.authUser!.organizationId;
-    if (!uuid(req.params.id) || !["RECORDED", "CANCELLED"].includes(status))
-      return res.status(400).json({ error: "Trạng thái không hợp lệ." });
-    // A confirmed payment cannot be silently edited/cancelled.
-    const count =
-      await prisma.$executeRaw`UPDATE "AccountingEntry" SET "status"=${status},"updatedAt"=NOW() WHERE "id"=${req.params.id} AND "organizationId"=${org} AND "status"='DRAFT'`;
-    if (!count)
-      return res.status(409).json({
-        error: "Phiếu đã xử lý hoặc không còn khả dụng. Tải lại danh sách.",
-      });
-    logAuditEvent({
-      req,
-      action: "ACCOUNTING_" + status,
-      resourceType: "AccountingEntry",
-      resourceId: req.params.id,
-    });
-    return res.json({ success: true });
-  }),
-);
-router.post(
-  "/entries/:id/settlements",
-  safe(async (req, res) => {
-    let amount: bigint, note: string;
-    try {
-      amount = accountingAmount(req.body.amount);
-      note = text(req.body.note, 500);
-      if (!uuid(req.body.id) || !uuid(req.params.id))
-        throw Error("Mã không hợp lệ.");
-    } catch {
-      return res
-        .status(400)
-        .json({ error: "Nhập số tiền hoàn ứng và nội dung hợp lệ." });
-    }
-    const user = req.authUser!;
-    const result = await prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<
-        any[]
-      >`SELECT "amount" FROM "AccountingEntry" WHERE "id"=${req.params.id} AND "organizationId"=${user.organizationId} AND "kind"='ADVANCE' AND "status"='RECORDED' FOR UPDATE`;
-      if (!rows.length) return false;
-      const previous = await tx.$queryRaw<
-        any[]
-      >`SELECT COALESCE(SUM("amount"),0)::text AS total FROM "AccountingSettlement" WHERE "entryId"=${req.params.id} AND "organizationId"=${user.organizationId}`;
-      if (BigInt(previous[0].total) + amount > BigInt(rows[0].amount))
-        return false;
-      return (
-        (await tx.$executeRaw`INSERT INTO "AccountingSettlement" ("id","entryId","organizationId","createdBy","amount","note") VALUES (${req.body.id},${req.params.id},${user.organizationId},${user.id},${amount},${note}) ON CONFLICT ("id") DO NOTHING`) ===
-        1
-      );
-    });
-    if (!result)
-      return res.status(409).json({
-        error:
-          "Khoản ứng đã thay đổi, mã hoàn bị trùng hoặc số hoàn vượt số còn lại. Tải lại để kiểm tra.",
-      });
-    logAuditEvent({
-      req,
-      action: "ACCOUNTING_RETURN",
-      resourceType: "AccountingEntry",
-      resourceId: req.params.id,
-    });
-    return res.json({ success: true });
   }),
 );
 router.get(
-  "/entries/:id/documents",
+  "/summary",
   safe(async (req, res) => {
-    const org = req.authUser!.organizationId;
+    const m = month(req.query.month),
+      org = actor(req).organizationId;
+    const cash = await prisma.$queryRaw<
+      any[]
+    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`;
+    const open = await prisma.$queryRaw<any[]>(
+      Prisma.sql`WITH rows AS (${overview(org)}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
+    );
+    return res.json(serialize({ cash, open: open[0] }));
+  }),
+);
+router.get(
+  "/payroll-sources",
+  safe(async (req, res) => {
+    const m = month(req.query.month),
+      org = actor(req).organizationId;
     const data = await prisma.$queryRaw<
       any[]
-    >`SELECT "id","name","mime","createdAt" FROM "AccountingDocument" WHERE "entryId"=${req.params.id} AND "organizationId"=${org} ORDER BY "createdAt"`;
+    >`SELECT s."id",s."netSalary"::text AS amount,u."fullName" AS party,u."employeeCode",p."name",e."id" AS "entryId" FROM "PayrollSlip" s JOIN "PayrollPeriod" p ON p."id"=s."periodId" JOIN "User" u ON u."id"=s."userId" LEFT JOIN "AccountingEntry" e ON e."payrollSlipId"=s."id" AND e."organizationId"=s."organizationId" WHERE s."organizationId"=${org} AND s."salaryStatus"='PUBLISHED' AND p."year"=CAST(SUBSTRING(${m},1,4) AS INTEGER) AND p."month"=CAST(SUBSTRING(${m},6,2) AS INTEGER) AND s."netSalary">0 ORDER BY u."fullName",s."id" LIMIT 500`;
     return res.json({ data });
   }),
 );
+router.get(
+  "/entries/:id",
+  safe(async (req, res) => {
+    const id = uuid(req.params.id),
+      org = actor(req).organizationId;
+    const entries = await prisma.$queryRaw<any[]>(
+      Prisma.sql`WITH rows AS (${overview(org)}) SELECT * FROM rows WHERE "id"=${id}`,
+    );
+    if (!entries.length)
+      throw new AccountingError("Không tìm thấy hồ sơ.", 404);
+    const [movements, settlements, documents, history, adjustments] =
+      await Promise.all([
+        prisma.$queryRaw<
+          any[]
+        >`SELECT m."id",m."kind",m."direction",m."amount"::text,m."method",m."reference",m."date"::text,m."note",m."originalMovementId",u."fullName" AS "actorName",EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId") AS reversed FROM "AccountingMovement" m JOIN "User" u ON u."id"=m."createdBy" WHERE m."entryId"=${id} AND m."organizationId"=${org} ORDER BY m."createdAt" DESC LIMIT 200`,
+        prisma.$queryRaw<
+          any[]
+        >`SELECT "id","kind","amount"::text,"date"::text,"note","status" FROM "AccountingSettlement" WHERE "entryId"=${id} AND "organizationId"=${org} ORDER BY "createdAt" DESC LIMIT 200`,
+        prisma.$queryRaw<
+          any[]
+        >`SELECT "id","name","mime","createdAt" FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${org} ORDER BY "createdAt"`,
+        prisma.$queryRaw<
+          any[]
+        >`SELECT h."id",h."action",h."detail",h."createdAt",u."fullName" AS "actorName" FROM "AccountingHistory" h JOIN "User" u ON u."id"=h."actorId" WHERE h."entryId"=${id} AND h."organizationId"=${org} ORDER BY h."createdAt" DESC,h."id" DESC LIMIT 201`,
+        prisma.$queryRaw<
+          any[]
+        >`SELECT a.*,u."fullName" AS "requesterName" FROM "AccountingAdjustment" a JOIN "User" u ON u."id"=a."requestedBy" WHERE a."entryId"=${id} AND a."organizationId"=${org} ORDER BY a."createdAt" DESC LIMIT 200`,
+      ]);
+    return res.json(
+      serialize({
+        entry: withTotals(entries[0]),
+        movements,
+        settlements,
+        documents,
+        history: history.slice(0, 200),
+        historyHasMore: history.length > 200,
+        adjustments,
+        historyLimit: 200,
+      }),
+    );
+  }),
+);
+router.get(
+  "/entries/:id/history",
+  safe(async (req, res) => {
+    const id = uuid(req.params.id),
+      org = actor(req).organizationId,
+      offset = Number(req.query.offset || 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 1000000)
+      throw new AccountingError("Trang lịch sử không hợp lệ.", 400);
+    const exists = await prisma.$queryRaw<
+      any[]
+    >`SELECT "id" FROM "AccountingEntry" WHERE "id"=${id} AND "organizationId"=${org}`;
+    if (!exists.length) throw new AccountingError("Không tìm thấy hồ sơ.", 404);
+    const data = await prisma.$queryRaw<
+      any[]
+    >`SELECT h."id",h."action",h."detail",h."createdAt",u."fullName" AS "actorName" FROM "AccountingHistory" h JOIN "User" u ON u."id"=h."actorId" WHERE h."entryId"=${id} AND h."organizationId"=${org} ORDER BY h."createdAt" DESC,h."id" DESC LIMIT 101 OFFSET ${offset}`;
+    return res.json(
+      serialize({
+        data: data.slice(0, 100),
+        hasMore: data.length > 100,
+        nextOffset: offset + 100,
+      }),
+    );
+  }),
+);
+router.post(
+  "/entries",
+  safe(async (req, res) => {
+    const id = await prisma.$transaction((tx) =>
+      workflow.create(tx, actor(req), req.body),
+    );
+    return res.status(201).json({ id });
+  }),
+);
+router.put(
+  "/entries/:id",
+  safe(async (req, res) => {
+    await prisma.$transaction((tx) =>
+      workflow.edit(tx, actor(req), uuid(req.params.id), req.body),
+    );
+    return res.json({ success: true });
+  }),
+);
+for (const [path, handler] of Object.entries({
+  transition: workflow.transition,
+  payments: workflow.pay,
+  settlements: workflow.settle,
+  reconcile: workflow.reconcile,
+  adjustments: workflow.adjustment,
+  "adjustment-decision": workflow.decideAdjustment,
+})) {
+  router.post(
+    `/entries/:id/${path}`,
+    safe(async (req, res) => {
+      await prisma.$transaction((tx) =>
+        handler(tx, actor(req), uuid(req.params.id), req.body),
+      );
+      return res.json({ success: true });
+    }),
+  );
+}
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1 },
 });
+const documentLimiter = rateLimit({
+  windowMs: 60000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    `${(req as AuthorizedRequest).authUser?.organizationId}:${(req as AuthorizedRequest).authUser?.id}`,
+  message: { error: "Tối đa 10 lần tải chứng từ mỗi phút. Vui lòng đợi." },
+});
 router.post(
   "/entries/:id/documents",
+  documentLimiter,
   (req, res, next) =>
     upload.single("file")(req, res, (error) =>
       error
-        ? res
-            .status(400)
-            .json({ error: "Chỉ tải một ảnh JPG/PNG hoặc PDF, tối đa 2 MB." })
+        ? res.status(400).json({ error: "JPG/PNG/PDF, một tệp tối đa 2 MB." })
         : next(),
     ),
   safe(async (req, res) => {
-    const file = req.file,
-      org = req.authUser!.organizationId;
-    if (!file || !uuid(req.params.id))
-      return res.status(400).json({ error: "Chọn chứng từ hợp lệ." });
-    const b = file.buffer,
+    const f = req.file;
+    if (!f) throw new AccountingError("Chọn chứng từ.", 400);
+    const b = f.buffer,
       mime =
         b.subarray(0, 5).toString() === "%PDF-"
           ? "application/pdf"
@@ -226,55 +317,61 @@ router.post(
             : b[0] === 255 && b[1] === 216 && b[2] === 255
               ? "image/jpeg"
               : null;
-    if (!mime)
-      return res
-        .status(400)
-        .json({ error: "Chứng từ phải là ảnh JPG/PNG hoặc PDF." });
-    const id = randomUUID();
-    const result = await prisma.$transaction(async (tx) => {
-      const entries = await tx.$queryRaw<
-        any[]
-      >`SELECT "id" FROM "AccountingEntry" WHERE "id"=${req.params.id} AND "organizationId"=${org} AND "status"!='CANCELLED' FOR UPDATE`;
-      if (!entries.length) return false;
+    if (!mime) throw new AccountingError("Chỉ nhận nội dung JPG/PNG/PDF.", 400);
+    const id = uuid(req.params.id),
+      user = actor(req),
+      digest = createHash("sha256").update(b).digest("hex");
+    await prisma.$transaction(async (tx) => {
+      const e = await workflow.entry(tx, user, id, Number(req.body.version));
+      if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
       const count = await tx.$queryRaw<
         any[]
-      >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${req.params.id} AND "organizationId"=${org}`;
-      if (count[0].count >= 5) return false;
-      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content") VALUES (${id},${req.params.id},${org},${file.originalname.replace(/[\r\n\x00-\x1f]/g, "").slice(0, 150)},${mime},${b})`;
-      return true;
+      >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId}`;
+      if (count[0].count >= 5)
+        throw new AccountingError("Mỗi hồ sơ tối đa 5 chứng từ.");
+      const baseName =
+        (f.originalname.split(/[\\/]/).pop() || "chung-tu")
+          .replace(/[^\p{L}\p{N} ._-]/gu, "")
+          .replace(/\.[^.]*$/, "")
+          .slice(0, 100) || "chung-tu";
+      const name =
+        baseName +
+        (mime === "application/pdf"
+          ? ".pdf"
+          : mime === "image/png"
+            ? ".png"
+            : ".jpg");
+      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${b},${digest})`;
+      await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+      await workflow.history(tx, user, id, "DOCUMENT_ADD", {
+        name,
+        mime,
+        bytes: b.length,
+        sha256: digest,
+      });
     });
-    if (!result)
-      return res
-        .status(409)
-        .json({ error: "Phiếu không khả dụng hoặc đã đủ 5 chứng từ." });
-    logAuditEvent({
-      req,
-      action: "ACCOUNTING_DOCUMENT_ADD",
-      resourceType: "AccountingEntry",
-      resourceId: req.params.id,
-    });
-    return res.status(201).json({ id });
+    return res.status(201).json({ success: true });
   }),
 );
 router.get(
   "/documents/:id",
   safe(async (req, res) => {
-    const org = req.authUser!.organizationId;
+    const id = uuid(req.params.id),
+      user = actor(req);
     const rows = await prisma.$queryRaw<
       any[]
-    >`SELECT "content","mime" FROM "AccountingDocument" WHERE "id"=${req.params.id} AND "organizationId"=${org}`;
+    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
     if (!rows.length)
-      return res.status(404).json({ error: "Không tìm thấy chứng từ." });
-    logAuditEvent({
-      req,
-      action: "ACCOUNTING_DOCUMENT_VIEW",
-      resourceType: "AccountingDocument",
-      resourceId: req.params.id,
-    });
+      throw new AccountingError("Không tìm thấy chứng từ.", 404);
+    await prisma.$transaction((tx) =>
+      workflow.history(tx, user, rows[0].entryId, "DOCUMENT_VIEW", {
+        documentId: id,
+      }),
+    );
     res.setHeader("Content-Type", rows[0].mime);
     res.setHeader("Content-Disposition", 'attachment; filename="chung-tu"');
     res.setHeader("X-Content-Type-Options", "nosniff");
-    return res.send(rows[0].content);
+    return res.send(Buffer.from(rows[0].content));
   }),
 );
 export default router;
