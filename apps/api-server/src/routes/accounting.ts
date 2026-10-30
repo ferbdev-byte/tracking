@@ -46,12 +46,10 @@ const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
   (req: AuthorizedRequest, res: Response) => {
     void fn(req, res).catch(() =>
-      res
-        .status(503)
-        .json({
-          error:
-            "Chưa xử lý được. Tải lại để kiểm tra trước khi gửi lại; không tạo phiếu mới trùng nội dung.",
-        }),
+      res.status(503).json({
+        error:
+          "Chưa xử lý được. Tải lại để kiểm tra trước khi gửi lại; không tạo phiếu mới trùng nội dung.",
+      }),
     );
   };
 
@@ -79,6 +77,7 @@ router.post(
       const b = req.body;
       if (
         !uuid(b.id) ||
+        (b.status !== undefined && !["DRAFT", "RECORDED"].includes(b.status)) ||
         !["INCOME", "EXPENSE", "ADVANCE"].includes(b.kind) ||
         !["CASH", "BANK"].includes(b.method) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(b.date) ||
@@ -87,6 +86,7 @@ router.post(
         throw Error("Loại phiếu, ngày hoặc mã phiếu không hợp lệ.");
       input = {
         id: b.id,
+        status: b.status || "DRAFT",
         kind: b.kind,
         method: b.method,
         date: b.date,
@@ -98,17 +98,14 @@ router.post(
         amount: accountingAmount(b.amount),
       };
     } catch (error) {
-      return res
-        .status(400)
-        .json({
-          error:
-            error instanceof Error ? error.message : "Dữ liệu không hợp lệ.",
-        });
+      return res.status(400).json({
+        error: error instanceof Error ? error.message : "Dữ liệu không hợp lệ.",
+      });
     }
     const a = input,
       user = req.authUser!;
     const inserted =
-      await prisma.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","workplace","amount","method","date","note") VALUES (${a.id},${user.organizationId},${user.id},${a.kind},${a.title},${a.party},${a.category},${a.workplace},${a.amount},${a.method},${a.date}::date,${a.note}) ON CONFLICT ("id") DO NOTHING`;
+      await prisma.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","workplace","amount","method","date","note","status") VALUES (${a.id},${user.organizationId},${user.id},${a.kind},${a.title},${a.party},${a.category},${a.workplace},${a.amount},${a.method},${a.date}::date,${a.note},${a.status}) ON CONFLICT ("id") DO NOTHING`;
     if (!inserted)
       return res
         .status(409)
@@ -133,11 +130,9 @@ router.post(
     const count =
       await prisma.$executeRaw`UPDATE "AccountingEntry" SET "status"=${status},"updatedAt"=NOW() WHERE "id"=${req.params.id} AND "organizationId"=${org} AND "status"='DRAFT'`;
     if (!count)
-      return res
-        .status(409)
-        .json({
-          error: "Phiếu đã xử lý hoặc không còn khả dụng. Tải lại danh sách.",
-        });
+      return res.status(409).json({
+        error: "Phiếu đã xử lý hoặc không còn khả dụng. Tải lại danh sách.",
+      });
     logAuditEvent({
       req,
       action: "ACCOUNTING_" + status,
@@ -178,12 +173,10 @@ router.post(
       );
     });
     if (!result)
-      return res
-        .status(409)
-        .json({
-          error:
-            "Khoản ứng đã thay đổi, mã hoàn bị trùng hoặc số hoàn vượt số còn lại. Tải lại để kiểm tra.",
-        });
+      return res.status(409).json({
+        error:
+          "Khoản ứng đã thay đổi, mã hoàn bị trùng hoặc số hoàn vượt số còn lại. Tải lại để kiểm tra.",
+      });
     logAuditEvent({
       req,
       action: "ACCOUNTING_RETURN",
