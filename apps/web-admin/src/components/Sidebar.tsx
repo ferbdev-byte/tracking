@@ -13,6 +13,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
+  { name: 'Kế toán nội bộ', href: '/accounting', icon: ClipboardList, roles: ['ACCOUNTANT', 'SUPER_ADMIN', 'IT'] },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
