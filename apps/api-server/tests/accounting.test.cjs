@@ -16,6 +16,8 @@ async function call(method,path,body={},extra={}){const route=routes.find(row=>r
  let res=await call('GET','/entries',{}, {query:{month:'invalid'}});assert.equal(res.code,400);
  const payload={id,kind:'EXPENSE',title:"x'); DROP TABLE test;--",party:'Fixture only',category:'Xăng xe',workplace:'Kho',amount:'500000',method:'CASH',date:'2026-10-30',note:'',organizationId:'tenant-b'};
  res=await call('POST','/entries',payload);assert.equal(res.code,201);let query=queries.at(-1);assert.ok(query.args.includes('tenant-a'));assert.ok(!query.args.includes('tenant-b'));assert.ok(query.args.includes(payload.title));assert.ok(!query.sql.includes(payload.title));
+ res=await call('POST','/entries',{...payload,status:'RECORDED'});assert.equal(res.code,201);assert.ok(queries.at(-1).args.includes('RECORDED'));assert.ok(queries.at(-1).sql.includes('ON CONFLICT'));
+ res=await call('POST','/entries',{...payload,status:'CANCELLED'});assert.equal(res.code,400);
  res=await call('POST','/entries/:id/status',{status:'RECORDED'});assert.equal(res.code,200);query=queries.at(-1);assert.ok(query.sql.includes('"status"=\'DRAFT\''));assert.ok(query.sql.includes('"organizationId"='));
  updateCount=0;res=await call('POST','/entries/:id/status',{status:'RECORDED'});assert.equal(res.code,409);updateCount=1;
  res=await call('POST','/entries/:id/settlements',{id,amount:'1001',note:'Test over-return'});assert.equal(res.code,409);
