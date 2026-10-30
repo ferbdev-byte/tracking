@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import { useIsFocused } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,7 +10,7 @@ import { theme } from '../../theme';
 
 export default function WeatherCard({ ownerId }: { ownerId?: string }) {
   const focused = useIsFocused();
-  const [data, setData] = useState<WeatherData | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [auto, setAuto] = useState(false);
+  const [data, setData] = useState<WeatherData | null>(null), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [, setAuto] = useState(false);
   const current = useRef<WeatherData | null>(null), running = useRef(false), lastRequest = useRef(0), generation = useRef(0), request = useRef<AbortController | null>(null);
   const trigger = useRef<() => void>(() => {});
   useEffect(() => {
@@ -62,12 +62,18 @@ export default function WeatherCard({ ownerId }: { ownerId?: string }) {
   }, [ownerId, focused]);
   const first = data?.hours[0], stale = data && Date.now() - data.fetchedAt > 3600000;
   return <View style={s.card}>
-    <View style={s.row}><CloudSun size={23} color={theme.colors.primary} /><View style={{ flex: 1 }}><Text style={s.title}>Thời tiết · {data?.area.name || 'Rạch Giá'}</Text><Text style={s.sub}>{auto ? 'Theo khu vực trong ca · vị trí gần đúng' : 'Địa điểm gần nhất · tự cập nhật vị trí đang tắt'}</Text></View>{busy && <ActivityIndicator color={theme.colors.primary} />}</View>
-    {first ? <><View style={[s.row, { marginVertical: 14 }]}><Text style={s.temperature}>{Math.round(first.temperature)}°</Text><View><Text style={s.title}>{weatherDescription(first.symbol)}</Text><Text style={s.sub}>Gió {Math.round(first.wind)} km/h · Mưa {first.rain.toFixed(1)} mm</Text></View></View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 20 }}>{data.hours.map(hour => <View key={hour.time}><Text style={s.sub}>{new Date(hour.time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</Text><Text style={s.hour}>{Math.round(hour.temperature)}°</Text><Text style={s.sub}>{hour.rain.toFixed(1)} mm</Text></View>)}</ScrollView>
-      <Text style={[s.sub, { marginTop: 12 }]}>{stale ? 'Dữ liệu cũ · ' : ''}Tải lúc {new Date(data.fetchedAt).toLocaleString('vi-VN')} · Dự báo tham khảo</Text></> : <Text style={[s.sub, { marginVertical: 16 }]}>{busy ? 'Đang tải dự báo khu vực…' : 'Chưa có dữ liệu thời tiết.'}</Text>}
+    <View style={s.row}>
+      <CloudSun size={25} color={theme.colors.primary} />
+      <View style={{ flex: 1 }}>
+        <Text style={s.title}>{data?.area.name || 'Rạch Giá'}</Text>
+        <Text style={s.sub}>{first ? weatherDescription(first.symbol) : busy ? 'Đang tải thời tiết…' : 'Chưa có dữ liệu thời tiết'}</Text>
+        {stale && <Text style={[s.sub, { color: theme.colors.warning }]}>Dữ liệu cũ · chưa cập nhật được</Text>}
+      </View>
+      {first && <Text style={s.temperature}>{Math.round(first.temperature)}°C</Text>}
+      {busy && <ActivityIndicator color={theme.colors.primary} />}
+    </View>
     {!!message && <Text accessibilityRole="alert" style={[s.sub, { color: theme.colors.warning, marginVertical: 8 }]}>{message}</Text>}
     <View style={[s.row, { marginTop: 14 }]}><Pressable accessibilityRole="button" disabled={busy} onPress={() => Alert.alert('Thời tiết nơi bạn đang ở', 'Lấy vị trí một lần, làm tròn khoảng 5 km rồi gửi tới MET Norway để xem dự báo. Không lưu lộ trình hoặc gửi vị trí này lên dashboard.', [{ text: 'Hủy', style: 'cancel' }, { text: 'Cập nhật một lần', onPress: () => trigger.current() }])} style={s.button}><MapPin size={15} color={theme.colors.primary} /><Text style={s.action}>Nơi tôi đang ở</Text></Pressable><Pressable accessibilityRole="link" onPress={() => void Linking.openURL('https://api.met.no/doc/License')}><Text style={s.sub}>MET Norway · CC BY 4.0</Text></Pressable></View>
   </View>;
 }
-const s = StyleSheet.create({ card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 18 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, title: { color: theme.colors.textPrimary, fontSize: 14, fontWeight: '600' }, sub: { color: theme.colors.textSecondary, fontSize: 11, lineHeight: 17 }, temperature: { color: theme.colors.textPrimary, fontSize: 44, fontWeight: '600' }, hour: { color: theme.colors.textPrimary, fontSize: 17, marginVertical: 6 }, button: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 'auto' }, action: { color: theme.colors.primary, fontSize: 12, fontWeight: '600' } });
+const s = StyleSheet.create({ card: { backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 18 }, row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }, title: { color: theme.colors.textPrimary, fontSize: 14, fontWeight: '600' }, sub: { color: theme.colors.textSecondary, fontSize: 11, lineHeight: 17 }, temperature: { color: theme.colors.textPrimary, fontSize: 32, fontWeight: '600' }, button: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 'auto' }, action: { color: theme.colors.primary, fontSize: 12, fontWeight: '600' } });
