@@ -26,6 +26,8 @@ module.exports = async function accountingFixture(seed = false) {
   await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b');`);
   for (const a of Object.values(actors)) await db.query('INSERT INTO "User" VALUES ($1,$2,$3,$4,$5)', [a.id, a.organizationId, a.id === 'maker' ? 'Kế toán (mẫu)' : a.id === 'checker' ? 'Người duyệt (mẫu)' : a.id + ' (mẫu)', a.id, 'NV-DEMO']);
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261031090000_accounting_bank/migration.sql'), 'utf8'));
+  const bank = load(path.join(root, 'src/services/accounting/bank.ts'));
   const service = load(path.join(root, 'src/services/accounting/workflow.ts'));
   const run = (fn, who, ...args) => prisma.$transaction(tx => fn(tx, who, ...args));
   const get = async id => (await db.query('SELECT * FROM "AccountingEntry" WHERE id=$1', [id])).rows[0];
@@ -52,5 +54,5 @@ module.exports = async function accountingFixture(seed = false) {
   app.use(express.json({ limit: '50kb' }));
   app.use((req, _res, next) => { req.authUser = actors[req.headers['x-fixture-actor']] || actors.user; next(); });
   app.use('/api/v1/accounting', load(path.join(root, 'src/routes/accounting.ts')).default);
-  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe };
+  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe, bank };
 };
