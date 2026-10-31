@@ -516,7 +516,7 @@ export default function AccountingWorkspace() {
         aria-label="Nghiệp vụ kế toán"
         className="mb-6 flex flex-wrap gap-2 border-b border-slate-700 pb-4"
       >
-        <Link href="/accounting/bank" className={buttonStyle}>Ngân hàng & Đối soát ACB</Link>
+        <Link href="/accounting/bank" className={buttonStyle}>Ngân hàng & Đối soát</Link>
         {modules.map((item) => (
           <button
             key={item.id}
