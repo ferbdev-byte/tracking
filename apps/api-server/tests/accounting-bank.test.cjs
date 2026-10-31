@@ -17,6 +17,15 @@ const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
  for(const role of ['admin','manager','user'])assert.equal((await fetch(url,{headers:{'X-Fixture-Actor':role}})).status,403);
  const response=await fetch(url,{headers:{'X-Fixture-Actor':'maker'}});assert.equal(response.status,200);assert.equal((await response.json()).rows.length,1);
  assert.equal((await (await fetch(url,{headers:{'X-Fixture-Actor':'outsider'}})).json()).rows.length,0);
+ for(let i=0;i<205;i++)await f.db.query('INSERT INTO "AccountingBankTransaction" (id,"organizationId",account,reference,date,direction,amount,description,"importedBy") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',[randomUUID(),'org-a','ACB-DEMO','BULK-'+i,'2026-10-30','OUT',100,'Bulk fixture','maker']);
+ const read=async params=>{const response=await fetch(url+params,{headers:{'X-Fixture-Actor':'maker'}});assert.equal(response.status,200);return response.json();};
+ const first=await read('&page=0'),last=await read('&page=4');assert.equal(first.total,206);assert.equal(first.rows.length,50);assert.equal(first.summary.outgoing,'4020500');assert.equal(last.rows.length,6);assert.equal(last.hasMore,false);assert.equal(new Set([...first.rows,...last.rows].map(r=>r.id)).size,56);
+ const pending=await read('&state=UNMATCHED');assert.equal(pending.total,205);assert.equal(pending.summary.matched,1);
+ const exported=await read('&export=1');assert.equal(exported.rows.length,206);
+ assert.equal((await read('&search=BULK-204')).total,1);
+ assert.equal((await read('&from=2026-10-31&to=2026-10-31')).total,0);
+ assert.equal((await fetch(url+'&state=INVALID',{headers:{'X-Fixture-Actor':'maker'}})).status,400);
+
  }finally{await new Promise(resolve=>server.close(resolve));}
  console.log('PASS: bank import idempotency, conflicting source rollback, tenant isolation, explicit match, no duplicate cash and audit');
  }finally{await f.db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
