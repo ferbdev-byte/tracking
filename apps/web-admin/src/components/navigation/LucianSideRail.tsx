@@ -42,6 +42,7 @@ export interface NavItemConfig {
 export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
+  { name: 'Không gian Kế toán', href: '/accounting', icon: Banknote, roles: ['ACCOUNTANT', 'SUPER_ADMIN', 'IT'] },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
