@@ -178,6 +178,7 @@ export function LucianCommandPalette() {
     const navConfigs = [
       { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', href: '/', icon: LayoutDashboard },
       { id: 'nav-reconciliation', title: 'Công & Lương', subtitle: 'Bảng công tháng, cần kiểm tra và phát hành lương', href: '/timesheets', icon: ClipboardList },
+      { id: 'nav-accounting', title: 'Không gian Kế toán', subtitle: 'Thu chi, tạm ứng, công nợ và đối soát ngân hàng', href: '/accounting', icon: ClipboardList, roles: ['ACCOUNTANT', 'SUPER_ADMIN', 'IT'] },
       { id: 'nav-leaves', title: 'Đơn nghỉ phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { id: 'nav-reports', title: 'Báo cáo', subtitle: 'Thống kê tổng hợp chấm công và chuyên cần', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
       { id: 'nav-org', title: 'Phòng ban & Đội nhóm', subtitle: 'Cơ cấu phòng ban và đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
