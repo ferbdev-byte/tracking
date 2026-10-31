@@ -11,6 +11,7 @@ import {
   uuid,
   serialize,
   text,
+  date,
 } from "../services/accounting/rules";
 import * as bank from "../services/accounting/bank";
 import * as workflow from "../services/accounting/workflow";
@@ -376,10 +377,26 @@ router.get(
   }),
 );
 router.get("/bank", safe(async(req,res)=>{
- const user=actor(req), selected=month(req.query.month);
- const rows=await prisma.$queryRaw<any[]>`SELECT b.*,m."entryId",e.title,EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId") AS reversed FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId" WHERE b."organizationId"=${user.organizationId} AND b.date>=${selected+"-01"}::date AND b.date<(${selected+"-01"}::date+INTERVAL '1 month') ORDER BY b.date DESC,b.id LIMIT 201`;
- const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC LIMIT 201`;
- return res.json(serialize({rows:rows.slice(0,200),candidates:candidates.slice(0,200),hasMore:rows.length>200,candidatesHasMore:candidates.length>200}));
+ const user=actor(req), selected=month(req.query.month),page=Number(req.query.page||0);
+ if(!Number.isSafeInteger(page)||page<0||page>100000)throw new AccountingError("Trang không hợp lệ.",400);
+ const from=date(req.query.from||selected+"-01"),to=date(req.query.to||new Date(Date.UTC(Number(selected.slice(0,4)),Number(selected.slice(5,7)),0)).toISOString().slice(0,10));
+ if(from>to||(Date.parse(to)-Date.parse(from))>366*86400000)throw new AccountingError("Chọn khoảng ngày tối đa 366 ngày.",400);
+ const state=String(req.query.state||"ALL");if(!["ALL","UNMATCHED","MATCHED","REVERSED"].includes(state))throw new AccountingError("Trạng thái không hợp lệ.",400);
+ const search=text(req.query.search||"",120,false),account=text(req.query.account||"",80,false);
+ const reversed=Prisma.sql`EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId" AND rev."organizationId"=b."organizationId")`;
+ const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND (${account}='' OR b.account=${account}) AND (${search}='' OR STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0 OR b.amount::text=${search})`;
+ const status=state==='UNMATCHED'?Prisma.sql`b."movementId" IS NULL`:state==='MATCHED'?Prisma.sql`b."movementId" IS NOT NULL AND NOT (${reversed})`:state==='REVERSED'?reversed:Prisma.sql`TRUE`;
+ const joins=Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId"`;
+ const result=await prisma.$transaction(async tx=>{
+ const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing ${joins} WHERE ${base}`);
+ const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status}`);
+ const exporting=req.query.export==='1';if(exporting&&count[0].total>10000)throw new AccountingError("Xuất tối đa 10.000 giao dịch/lần. Thu hẹp khoảng ngày.",400);
+ const rows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
+ return {rows,summary:summary[0],total:count[0].total,hasMore:!exporting&&(page+1)*50<count[0].total,page};
+ },{isolationLevel:'RepeatableRead'});
+ const candidatePage=Number(req.query.candidatePage||0);if(!Number.isSafeInteger(candidatePage)||candidatePage<0||candidatePage>100000)throw new AccountingError("Trang khoản chi không hợp lệ.",400);
+ const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC,m.id DESC LIMIT 51 OFFSET ${candidatePage*50}`;
+ return res.json(serialize({...result,candidates:candidates.slice(0,50),candidatesHasMore:candidates.length>50}));
 }));
 router.post("/bank/import",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,actor(req),req.body),{timeout:30000}))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
