@@ -1,4 +1,5 @@
 "use client";
+import "./accounting.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
@@ -480,11 +481,11 @@ export default function AccountingWorkspace() {
       (key !== "OVERDUE" || module === "overview" || module === "debts"),
   );
   return (
-    <main className="mx-auto max-w-[1500px] p-4 text-slate-100 md:p-7">
+    <main className="fp-accounting mx-auto max-w-[1500px] p-4 text-slate-100 md:p-7">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.2em] text-orange-400">
-            Kế toán nội bộ · Quy trình kiểm soát
+            Finance desk · Kế toán nội bộ
           </p>
           <h1 className="text-3xl font-bold">
             {currentModule.label === "Tổng quan"
