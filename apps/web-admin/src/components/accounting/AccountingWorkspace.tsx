@@ -511,6 +511,7 @@ export default function AccountingWorkspace() {
           />
         </label>
       </header>
+      <Link href="/accounting/guide" className={buttonStyle}>Hướng dẫn bằng hình ảnh</Link>
       <nav
         aria-label="Nghiệp vụ kế toán"
         className="mb-6 flex flex-wrap gap-2 border-b border-slate-700 pb-4"
