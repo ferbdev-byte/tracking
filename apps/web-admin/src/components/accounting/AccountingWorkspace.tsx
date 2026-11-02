@@ -1749,7 +1749,8 @@ export default function AccountingWorkspace() {
                 entryId={e.id}
                 version={Number(action.payload.version)}
                 expected={e.remaining}
-                onRead={(fields, version) => {
+                incoming={["INCOME", "RECEIVABLE"].includes(e.kind)}
+                onRead={(fields, version, doc) => {
                   setAction((current) =>
                     current && {
                       ...current,
@@ -1766,6 +1767,7 @@ export default function AccountingWorkspace() {
                           version,
                           documents: d.entry.documents + 1,
                         },
+                        documents: [...d.documents, doc],
                       },
                   );
                 }}
