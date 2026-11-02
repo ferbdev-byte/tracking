@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kế toán — bản mẫu nhập nhanh</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Calm palette of the web (owner keeps these colours) + taste-skill type/spacing. Sample data only. */
+:root{
+  --canvas:#F6F7F9; --surface:#FFFFFF; --sunken:#EEF1F6; --line:#E1E5EB; --control:#C9D1DC;
+  --ink:#121A2B; --muted:#4A5568; --subtle:#667085;
+  --navy:#1B2F5B; --navy-hover:#14264B; --navy-tint:#E8EDF7; --focus:#2F5BD3;
+  --ok:#0F6B45; --ok-tint:#DDF5E8; --warn:#8A4B00; --warn-tint:#FFF0D6; --bad:#B42318; --bad-tint:#FEE4E2;
+  --blue:#1D4ED8; --blue-bg:#E2EBFF; --green:#0F6B45; --green-bg:#DDF5E8; --amber:#92400E; --amber-bg:#FFF0D6;
+  --violet:#6D28D9; --violet-bg:#EEE5FF; --orange:#C2410C; --orange-bg:#FFE7DA; --slate:#475467; --slate-bg:#EEF1F6;
+  --r-chip:6px; --r-ctl:8px; --r-card:12px; --r-dlg:16px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--ink);font:400 15px/1.5 "Geist",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;padding:4px 8px 16px}
+.brand b{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--navy);color:#fff;font-size:13px}
+.side .grp{font-size:13px;color:var(--subtle);padding:12px 8px 4px}
+.side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--r-ctl);color:var(--ink);text-decoration:none;font-size:15px}
+.side a.on{background:var(--navy-tint);color:var(--navy);font-weight:600}
+main{min-width:0}
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding:14px 32px 0}
+.top h1{margin:0;font-size:18px;font-weight:600}
+.top .who{font-size:13px;color:var(--subtle)}
+.tabs{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+.tab{border:0;background:none;padding:10px 14px;border-bottom:2px solid transparent;color:var(--muted);font-size:15px;cursor:pointer;white-space:nowrap;display:inline-flex;gap:8px;align-items:center}
+.tab.on{color:var(--navy);border-color:var(--navy);font-weight:600}
+.badge{min-width:22px;height:22px;padding:0 7px;border-radius:999px;background:var(--warn-tint);color:var(--warn);font:600 13px/22px "Geist";text-align:center}
+.page{padding:24px 32px 64px;max-width:1240px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:24px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:20px}
+.h2{font-size:18px;font-weight:600;margin:0 0 4px}
+.hint{font-size:13px;color:var(--subtle);margin:0}
+/* Ghi nhanh */
+.quick{padding:20px 20px 16px}
+.qrow{display:flex;gap:8px}
+.qin{flex:1;min-width:0;height:52px;border:1px solid var(--control);border-radius:var(--r-ctl);padding:0 16px;font-size:16px;background:var(--surface);transition:border-color .14s var(--ease),box-shadow .14s var(--ease)}
+.qin:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px rgba(47,91,211,.18)}
+.btn{height:44px;padding:0 16px;border-radius:var(--r-ctl);border:1px solid var(--control);background:var(--surface);cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:8px;transition:transform .09s var(--ease),background .14s var(--ease)}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--navy-hover)}
+.btn.primary:disabled{background:#9AA6BC;border-color:#9AA6BC;cursor:not-allowed}
+.btn.big{height:52px;padding:0 22px;font-size:16px}
+.btn.sm{height:36px;padding:0 12px;font-size:14px}
+.btn.ghost{border-color:transparent;background:none;color:var(--navy)}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ex{border:1px dashed var(--control);background:var(--canvas);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--muted);cursor:pointer}
+.ex:hover{border-color:var(--navy);color:var(--navy)}
+.drop{margin-top:14px;border:1px dashed var(--control);border-radius:var(--r-ctl);padding:12px 14px;display:flex;gap:12px;align-items:center;color:var(--muted);font-size:14px;background:var(--canvas)}
+.preview{margin-top:16px;border:1px solid var(--line);border-radius:var(--r-card);padding:16px;display:none;background:var(--surface)}
+.preview.on{display:block;animation:rise .2s var(--ease)}
+@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.pv-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.kind{font-size:13px;font-weight:600;padding:3px 10px;border-radius:var(--r-chip);background:var(--navy-tint);color:var(--navy)}
+.amt{font-size:24px;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:12px 0 0;padding:0}
+.facts div{font-size:14px}.facts dt{font-size:13px;color:var(--subtle)}.facts dd{margin:0;font-weight:500}
+.ask{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.ask .q{font-size:14px;color:var(--warn);font-weight:500}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choice{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--control);background:var(--surface);cursor:pointer;font-size:14px}
+.choice:hover{border-color:var(--navy);color:var(--navy)}
+.pv-act{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.auto{font-size:13px;color:var(--subtle)}
+/* Cần bạn xem */
+.queue{margin-top:24px}
+.qhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.item{display:flex;gap:14px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);margin-bottom:10px;transition:opacity .2s var(--ease),transform .2s var(--ease)}
+.item.done{opacity:0;transform:translateX(12px)}
+.ico{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center}
+.item .t{font-weight:600}.item .s{font-size:13px;color:var(--subtle)}
+.item .grow{flex:1;min-width:0}
+/* tiles (web tinted cards) */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:1px solid var(--line);border-radius:var(--r-card);padding:14px;background:var(--surface)}
+.tile .l{font-size:13px;color:var(--muted)}.tile .v{font-size:17px;font-weight:600;margin-top:2px;white-space:nowrap}
+.tile.wide .v{font-size:22px}
+.tile[data-a]{background:color-mix(in srgb,var(--bg) 40%,#fff);border-color:color-mix(in srgb,var(--fg) 22%,var(--line))}
+.tile[data-a] .v{color:var(--fg)}
+.tile.wide{grid-column:1/-1}
+[data-a=blue]{--fg:var(--blue);--bg:var(--blue-bg)}[data-a=green]{--fg:var(--green);--bg:var(--green-bg)}
+[data-a=amber]{--fg:var(--amber);--bg:var(--amber-bg)}[data-a=violet]{--fg:var(--violet);--bg:var(--violet-bg)}
+[data-a=orange]{--fg:var(--orange);--bg:var(--orange-bg)}[data-a=slate]{--fg:var(--slate);--bg:var(--slate-bg)}
+.ico[data-a]{background:var(--bg);color:var(--fg)}
+/* Sổ */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-size:14px}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.search{flex:1;min-width:200px;height:40px;border:1px solid var(--control);border-radius:var(--r-ctl);padding:0 12px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);font-size:14px}
+th{font-size:13px;color:var(--subtle);font-weight:500;background:var(--canvas)}
+td.r,th.r{text-align:right}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:#FAFBFC}
+.st{display:inline-block;font-size:13px;font-weight:500;padding:2px 8px;border-radius:var(--r-chip)}
+.st.ok{background:var(--ok-tint);color:var(--ok)}.st.warn{background:var(--warn-tint);color:var(--warn)}.st.bad{background:var(--bad-tint);color:var(--bad)}.st.mute{background:var(--sunken);color:var(--muted)}
+.new{animation:flash 1.2s var(--ease)}
+@keyframes flash{from{background:var(--navy-tint)}to{background:transparent}}
+/* Ngân hàng */
+.bankbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.progress{height:8px;border-radius:999px;background:var(--sunken);overflow:hidden;flex:1;min-width:160px}
+.progress i{display:block;height:100%;background:var(--ok);width:0;transition:width .6s var(--ease)}
+.match{display:grid;grid-template-columns:1fr 24px 1fr auto;gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);margin-bottom:10px}
+.match .arrow{color:var(--subtle);text-align:center}
+.small{font-size:13px;color:var(--subtle)}
+/* toast */
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:#fff;border-radius:var(--r-ctl);padding:12px 16px;display:flex;gap:14px;align-items:center;font-size:14px;transition:all .2s var(--ease);z-index:10;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast button{background:none;border:0;color:#B9C7E8;font-weight:600;cursor:pointer}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(18,26,43,.08);transform:translateX(100%);transition:transform .2s var(--ease);padding:24px;overflow:auto;z-index:9}
+.panel.on{transform:none}
+.steps{list-style:none;padding:0;margin:16px 0 0;border-left:2px solid var(--line)}
+.steps li{padding:0 0 14px 16px;position:relative;font-size:14px}
+.steps li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--ok)}
+.steps li.todo::before{background:var(--surface);border:2px solid var(--warn)}
+.note{margin-top:28px;font-size:13px;color:var(--subtle);border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:980px){.grid{grid-template-columns:1fr}.app{grid-template-columns:1fr}.side{display:none}.page,.top{padding-left:16px;padding-right:16px}}
+@media (max-width:560px){.qrow{flex-direction:column}.qin{flex:none;width:100%}.btn.big{width:100%;justify-content:center}.examples .ex:nth-child(n+4){display:none}.match{grid-template-columns:1fr}.match .arrow{display:none}th:nth-child(4),td:nth-child(4){display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Menu chính">
+    <div class="brand"><b>FP</b>FieldPulse</div>
+    <div class="grp">Tài chính</div>
+    <a href="#" class="on">▣ Kế toán</a>
+    <a href="#">▤ Công &amp; Lương</a>
+  </aside>
+  <main>
+    <header class="top">
+      <div class="who">Kế toán nội bộ · Lê Kế Toán</div>
+      <h1>Kế toán</h1>
+      <nav class="tabs" role="tablist" aria-label="Khu kế toán">
+        <button class="tab on" data-v="today" role="tab">Hôm nay <span class="badge" id="qcount">5</span></button>
+        <button class="tab" data-v="book" role="tab">Sổ thu chi</button>
+        <button class="tab" data-v="bank" role="tab">Ngân hàng</button>
+        <button class="tab" data-v="pay" role="tab">Lương</button>
+        <button class="tab" data-v="report" role="tab">Báo cáo</button>
+      </nav>
+    </header>
+
+    <div class="page">
+      <!-- HÔM NAY -->
+      <section class="view on" id="v-today">
+        <div class="grid">
+          <div>
+            <div class="card quick">
+              <h2 class="h2">Ghi nhanh</h2>
+              <p class="hint">Gõ như khi nói. Hệ thống tự điền phần còn lại, bạn chỉ xem lại và bấm Ghi.</p>
+              <div class="qrow" style="margin-top:12px">
+                <input id="q" class="qin" autocomplete="off" placeholder="Ví dụ: chi 350k mua dầu máy cắt, tiền mặt" aria-label="Ghi nhanh một khoản">
+                <button class="btn primary big" id="save" disabled>Ghi</button>
+              </div>
+              <div class="examples" aria-label="Câu mẫu">
+                <button class="ex">chi 350k mua dầu máy cắt sắt tiền mặt</button>
+                <button class="ex">thu 5tr Hòa Bình ck</button>
+                <button class="ex">nợ Minh Phát 5tr4 vật tư hạn 30/11</button>
+                <button class="ex">ứng 2tr cho An đi công trình</button>
+                <button class="ex">chi 1tr2 sửa xe Thành Công hôm qua</button>
+              </div>
+              <div class="preview" id="pv" aria-live="polite"></div>
+              <div class="drop"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a5 5 0 01-7-7l9-9a3.5 3.5 0 015 5l-9 9a2 2 0 01-3-3l8-8"/></svg><span>Hoặc thả vào đây: <b>ảnh hóa đơn</b>, <b>sao kê ngân hàng</b>, <b>tệp Excel</b>. Hệ thống tự đọc và gợi ý từng khoản.</span></div>
+            </div>
+
+            <div class="queue">
+              <div class="qhead"><h2 class="h2">Cần bạn xem</h2><span class="hint">Chỉ những việc hệ thống không tự làm được</span></div>
+              <div id="queue"></div>
+            </div>
+          </div>
+
+          <aside>
+            <div class="card">
+              <h2 class="h2">Tiền công ty còn</h2>
+              <p class="hint">Theo sổ, cập nhật mỗi khi ghi</p>
+              <div class="tiles" style="margin-top:12px">
+                <div class="tile wide" data-a="blue"><div class="l">Tổng còn lại</div><div class="v num" id="m-total"></div></div>
+                <div class="tile"><div class="l">Quỹ tiền mặt</div><div class="v num" id="m-cash"></div></div>
+                <div class="tile"><div class="l">Tài khoản ACB</div><div class="v num" id="m-bank"></div></div>
+                <div class="tile" data-a="green"><div class="l">Thu tháng 11</div><div class="v num" id="m-in"></div></div>
+                <div class="tile" data-a="orange"><div class="l">Chi tháng 11</div><div class="v num" id="m-out"></div></div>
+              </div>
+            </div>
+            <div class="card" style="margin-top:16px">
+              <h2 class="h2">Hệ thống đã tự làm hôm nay</h2>
+              <ul class="small" style="margin:8px 0 0;padding-left:18px;line-height:1.9" id="autolog">
+                <li>Ghép 42 dòng sao kê ACB với 42 khoản đã ghi</li>
+                <li>Gắn 6 ảnh hóa đơn vào đúng khoản (khớp số tiền, ngày)</li>
+                <li>Nhắc 2 khoản nợ sắp đến hạn</li>
+              </ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- SỔ THU CHI -->
+      <section class="view" id="v-book">
+        <div class="toolbar" role="group" aria-label="Lọc">
+          <button class="chip on" data-f="all">Tất cả</button>
+          <button class="chip" data-f="EXPENSE">Chi</button>
+          <button class="chip" data-f="INCOME">Thu</button>
+          <button class="chip" data-f="ADV">Ứng</button>
+          <button class="chip" data-f="DEBT">Công nợ</button>
+          <button class="chip" data-f="nodoc">Thiếu chứng từ</button>
+          <button class="chip" data-f="nobank">Chưa khớp ngân hàng</button>
+          <input class="search" id="search" placeholder="Tìm người, nội dung, số tiền…" aria-label="Tìm trong sổ">
+        </div>
+        <table>
+          <thead><tr><th>Ngày</th><th>Nội dung</th><th>Người nhận / trả</th><th>Loại</th><th class="r">Số tiền</th><th>Tình trạng</th></tr></thead>
+          <tbody id="book"></tbody>
+        </table>
+        <p class="note">Một danh sách cho mọi khoản: thu, chi, ứng, công nợ. Mỗi khoản chỉ có một chữ tình trạng: việc còn thiếu quan trọng nhất, hoặc “Xong”.</p>
+      </section>
+
+      <!-- NGÂN HÀNG -->
+      <section class="view" id="v-bank">
+        <div class="card">
+          <h2 class="h2">Sao kê ACB · tháng 11</h2>
+          <p class="hint">Thả tệp sao kê, hoặc nối tự động khi có. Hệ thống tự ghép từng dòng với khoản đã ghi.</p>
+          <div class="bankbar" style="margin-top:14px">
+            <button class="btn" id="import">Thả / chọn tệp sao kê</button>
+            <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+            <span class="num" id="bankstat">Chưa có sao kê tháng này</span>
+          </div>
+        </div>
+        <div class="queue">
+          <div class="qhead"><h2 class="h2">Dòng cần bạn chọn</h2><span class="hint">Hệ thống đã gợi ý sẵn</span></div>
+          <div id="breaks"><p class="hint">Chưa có dòng nào.</p></div>
+        </div>
+      </section>
+
+      <!-- LƯƠNG -->
+      <section class="view" id="v-pay">
+        <div class="card">
+          <h2 class="h2">Lương tháng 11</h2>
+          <p class="hint">Hệ thống tự tính từ ngày công, trừ ứng lương đã đưa. Kế toán chỉ kiểm điều chỉnh; người duyệt lương duyệt và phát hành.</p>
+          <div class="tiles" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+            <div class="tile" data-a="blue"><div class="l">Bảng lương dự tính</div><div class="v num">186.450.000 đ</div></div>
+            <div class="tile" data-a="violet"><div class="l">Ứng lương sẽ trừ</div><div class="v num">7.000.000 đ</div></div>
+            <div class="tile"><div class="l">Điều chỉnh chờ duyệt</div><div class="v num">2</div></div>
+          </div>
+          <ol class="steps"><li>Ngày công tháng 11 đã chốt tự động lúc 00:05</li><li>Ứng lương đã tự trừ vào phiếu</li><li class="todo">Chờ người duyệt lương duyệt và phát hành</li></ol>
+        </div>
+      </section>
+
+      <!-- BÁO CÁO -->
+      <section class="view" id="v-report">
+        <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <div class="tile" data-a="green"><div class="l">Đã thu tháng 11</div><div class="v num" id="r-in"></div></div>
+          <div class="tile" data-a="orange"><div class="l">Đã chi tháng 11</div><div class="v num" id="r-out"></div></div>
+          <div class="tile" data-a="violet"><div class="l">Tạm ứng chưa quyết toán</div><div class="v num">4.000.000 đ</div></div>
+          <div class="tile" data-a="amber"><div class="l">Công ty còn phải trả</div><div class="v num" id="r-pay"></div></div>
+          <div class="tile" data-a="blue"><div class="l">Khách còn phải trả</div><div class="v num" id="r-rec"></div></div>
+        </div>
+        <p class="note">Báo cáo tự cập nhật từ sổ; tải Excel một lần bấm. Thiết lập (danh mục, tài khoản, quy tắc tự động) nằm ở biểu tượng bánh răng.</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<aside class="panel" id="panel" aria-label="Chi tiết khoản"></aside>
+<div class="toast" id="toast" role="status"><span id="toast-t"></span><button id="toast-undo">Hoàn tác</button></div>
+
+<script src="quickLine.js"></script>
+<script>
+// ── sample data (made up) ─────────────────────────────────────────────────────────────────────────────────────────────
+const ctx = {
+  parties: [{ id: "p1", name: "Công ty Vật tư Minh Phát" }, { id: "p2", name: "Khách hàng Hòa Bình" }, { id: "p3", name: "Nhà xe Thành Công" }],
+  people: [{ id: "u1", name: "Nguyễn Văn An" }, { id: "u2", name: "Trần Thị Bình" }],
+  categories: [{ id: "c1", name: "Nhiên liệu", words: ["dầu", "xăng"] }, { id: "c2", name: "Sửa chữa xe", words: ["sửa xe"] },
+    { id: "c3", name: "Vật tư", words: ["vật tư"] }, { id: "c4", name: "Ăn uống", words: ["ăn", "cơm"] }],
+};
+const lastMethod = { p3: "BANK", p2: "BANK", p1: "BANK" };              // learnt from history: how each party is usually paid
+let cash = 18450000n, bank = 110000000n, inM = 2000000n, outM = 11116461n;
+const book = [
+  { d: "2026-11-02", t: "Mua dầu máy cắt sắt", p: "—", k: "EXPENSE", a: 420000n, st: ["warn", "Thiếu chứng từ"], f: ["nodoc"] },
+  { d: "2026-11-01", t: "Tiền điện tháng 10", p: "Điện lực Quận 7", k: "EXPENSE", a: 1280000n, st: ["ok", "Xong"], f: [] },
+  { d: "2026-11-01", t: "Bán phế liệu sắt", p: "Khách hàng Hòa Bình", k: "INCOME", a: 2000000n, st: ["warn", "Chưa khớp ngân hàng"], f: ["nobank"] },
+  { d: "2026-10-31", t: "Vật tư hàn", p: "Công ty Vật tư Minh Phát", k: "PAYABLE", a: 5400000n, st: ["mute", "Chưa trả · hạn 30/11"], f: [] },
+  { d: "2026-10-30", t: "Đi công trình Bình Dương", p: "Nguyễn Văn An", k: "WORK_ADVANCE", a: 4000000n, st: ["warn", "Chưa quyết toán"], f: [] },
+];
+const KIND = { EXPENSE: "Chi", INCOME: "Thu", PAYABLE: "Phải trả", RECEIVABLE: "Phải thu", WORK_ADVANCE: "Ứng việc", SALARY_ADVANCE: "Ứng lương" };
+const LONG = { EXPENSE: "Khoản chi", INCOME: "Khoản thu", PAYABLE: "Công ty còn phải trả", RECEIVABLE: "Khách còn phải trả", WORK_ADVANCE: "Ứng tiền công việc", SALARY_ADVANCE: "Ứng lương" };
+const vnd = (n) => `${BigInt(n).toLocaleString("vi-VN")} đ`;
+const dmy = (iso) => iso.split("-").reverse().join("/");
+const $ = (s) => document.querySelector(s);
+
+// ── tabs ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.v));
+});
+
+// ── Ghi nhanh ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+let draft = null, override = {};
+const q = $("#q"), pv = $("#pv"), save = $("#save");
+function parse() {
+  const text = q.value.trim();
+  if (!text) { draft = null; pv.classList.remove("on"); save.disabled = true; return; }
+  const d = QuickLine.parseQuickLine(text, { ...ctx, today: "2026-11-02" });
+  const auto = [];
+  if (d.paid && !d.method && d.party && lastMethod[d.party.id]) { d.method = lastMethod[d.party.id]; auto.push("cách trả theo lần trước với người này"); d.missing = d.missing.filter((m) => !/Tiền mặt hay/.test(m)); }
+  if (override.kind && !d.kind) { d.kind = override.kind; d.paid = !["PAYABLE", "RECEIVABLE"].includes(d.kind); d.missing = d.missing.filter((m) => !/chi, thu/.test(m)); if (d.paid && !d.method) d.missing.push("Tiền mặt hay chuyển khoản?"); }
+  if (override.method && d.paid) { d.method = override.method; d.missing = d.missing.filter((m) => !/Tiền mặt hay/.test(m)); }
+  if (d.category) auto.push(`danh mục “${d.category.name}” theo nội dung`);
+  draft = d;
+  const who = d.party?.name || d.person?.name || "—";
+  const facts = [
+    ["Nội dung", d.title || "—"], [d.person ? "Người nhận ứng" : "Người nhận / trả", who],
+    ["Ngày", dmy(d.date)], ["Tiền", d.paid ? (d.method === "CASH" ? "Tiền mặt, đã " + (d.kind === "INCOME" ? "thu" : "đưa") : d.method === "BANK" ? "Chuyển khoản, đã " + (d.kind === "INCOME" ? "thu" : "chuyển") : "—") : (d.dueDate ? "Chưa trả · hạn " + dmy(d.dueDate) : "Chưa trả")],
+    ...(d.kind === "EXPENSE" || d.kind === "INCOME" ? [["Danh mục", d.category?.name || "Chưa rõ: hệ thống tự xếp khi đối soát"]] : []),
+  ];
+  let ask = "";
+  if (d.missing.length) {
+    const m = d.missing[0];
+    let choices = "";
+    if (/chi, thu/.test(m)) choices = ["EXPENSE", "INCOME", "PAYABLE", "RECEIVABLE", "WORK_ADVANCE"].map((k) => `<button class="choice" data-kind="${k}">${LONG[k]}</button>`).join("");
+    else if (/Tiền mặt hay/.test(m)) choices = `<button class="choice" data-m="CASH">Tiền mặt</button><button class="choice" data-m="BANK">Chuyển khoản</button>`;
+    ask = `<div class="ask"><div class="q">${m}</div><div class="choices">${choices}</div></div>`;
+  }
+  pv.innerHTML = `<div class="pv-top">${d.kind ? `<span class="kind">${LONG[d.kind]}</span>` : ""}<span class="amt num">${d.amount ? vnd(d.amount) : "— đ"}</span></div>
+    <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${ask}
+    <div class="pv-act"><span class="auto">${d.missing.length ? "Chọn một ý ở trên rồi bấm Ghi." : (auto.length ? "Tự điền: " + auto.join(", ") + ". " : "") + "Bấm Ghi hoặc Enter."}</span></div>`;
+  pv.classList.add("on");
+  save.disabled = d.missing.length > 0;
+  pv.querySelectorAll("[data-kind]").forEach((b) => b.onclick = () => { override.kind = b.dataset.kind; parse(); q.focus(); });
+  pv.querySelectorAll("[data-m]").forEach((b) => b.onclick = () => { override.method = b.dataset.m; parse(); q.focus(); });
+}
+q.addEventListener("input", () => { override = {}; parse(); });
+q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !save.disabled) record(); });
+document.querySelectorAll(".ex").forEach((b) => b.onclick = () => { q.value = b.textContent; override = {}; parse(); q.focus(); });
+save.onclick = record;
+let undo = null;
+function record() {
+  const d = draft; if (!d || d.missing.length) return;
+  const a = BigInt(d.amount);
+  const row = { d: d.date, t: d.title, p: d.party?.name || d.person?.name || "—", k: d.kind, a, f: ["nodoc"],
+    st: d.paid ? ["warn", "Thiếu chứng từ"] : ["mute", d.dueDate ? "Chưa trả · hạn " + dmy(d.dueDate) : "Chưa trả"], fresh: true };
+  book.unshift(row);
+  const out = ["EXPENSE", "WORK_ADVANCE", "SALARY_ADVANCE"].includes(d.kind) && d.paid, inc = d.kind === "INCOME" && d.paid;
+  if (out) { d.method === "CASH" ? cash -= a : bank -= a; if (d.kind === "EXPENSE") outM += a; }
+  if (inc) { d.method === "CASH" ? cash += a : bank += a; inM += a; }
+  undo = () => { book.splice(book.indexOf(row), 1); if (out) { d.method === "CASH" ? cash += a : bank += a; if (d.kind === "EXPENSE") outM -= a; } if (inc) { d.method === "CASH" ? cash -= a : bank -= a; inM -= a; } money(); renderBook(); };
+  toast(`${d.paid ? "Đã ghi tiền" : "Đã ghi nhận"}: ${LONG[d.kind]} ${vnd(a)} · ${d.title}`);
+  q.value = ""; override = {}; parse(); money(); renderBook(); q.focus();
+}
+function toast(t) {
+  $("#toast-t").textContent = t; $("#toast").classList.add("on");
+  clearTimeout(toast.h); toast.h = setTimeout(() => $("#toast").classList.remove("on"), 6000);
+}
+$("#toast-undo").onclick = () => { if (undo) undo(); undo = null; $("#toast").classList.remove("on"); };
+
+// ── money tiles ───────────────────────────────────────────────────────────────────────────────────────────────────────
+function money() {
+  $("#m-total").textContent = vnd(cash + bank); $("#m-cash").textContent = vnd(cash); $("#m-bank").textContent = vnd(bank);
+  $("#m-in").textContent = vnd(inM); $("#m-out").textContent = vnd(outM); $("#r-in").textContent = vnd(inM); $("#r-out").textContent = vnd(outM);
+  const sum = (k) => book.filter((r) => r.k === k && !/Xong/.test(r.st[1])).reduce((s, r) => s + r.a, 0n);
+  $("#r-pay").textContent = vnd(sum("PAYABLE")); $("#r-rec").textContent = vnd(sum("RECEIVABLE"));
+}
+
+// ── Cần bạn xem (exceptions only) ─────────────────────────────────────────────────────────────────────────────────────
+const queue = [
+  { a: "amber", i: "⇄", t: "3 dòng sao kê chưa ghép được", s: "Hệ thống đã gợi ý khoản phù hợp cho từng dòng", b: "Xem gợi ý", go: "bank" },
+  { a: "amber", i: "▧", t: "2 khoản chi thiếu chứng từ quá 3 ngày", s: "Mua dầu máy cắt sắt 420.000 đ · Đổ xăng xe tải 650.000 đ", b: "Chụp / đính kèm" },
+  { a: "blue", i: "◷", t: "Nợ Minh Phát 5.400.000 đ đến hạn 30/11", s: "Bấm khi đã trả: ghi tiền vào đúng khoản nợ này", b: "Ghi đã trả" },
+  { a: "violet", i: "↺", t: "Ứng tiền An 4.000.000 đ chưa quyết toán 3 ngày", s: "Đi công trình Bình Dương · nhắc An gửi hóa đơn qua app", b: "Nhắc An" },
+  { a: "slate", i: "✓", t: "Lương tháng 11: 2 điều chỉnh đã kiểm", s: "Chuyển người duyệt lương duyệt và phát hành", b: "Gửi duyệt" },
+];
+function renderQueue() {
+  $("#queue").innerHTML = queue.map((x, n) => `<div class="item" data-n="${n}"><span class="ico" data-a="${x.a}" aria-hidden="true">${x.i}</span>
+    <div class="grow"><div class="t">${x.t}</div><div class="s">${x.s}</div></div><button class="btn sm" data-n="${n}">${x.b}</button></div>`).join("")
+    || `<p class="hint">Không còn việc nào. Hệ thống sẽ báo khi có.</p>`;
+  $("#qcount").textContent = queue.length; $("#qcount").style.display = queue.length ? "" : "none";
+  document.querySelectorAll("#queue .btn").forEach((b) => b.onclick = () => {
+    const x = queue[+b.dataset.n];
+    if (x.go) { document.querySelector(`.tab[data-v=${x.go}]`).click(); return; }
+    const el = b.closest(".item"); el.classList.add("done");
+    setTimeout(() => { queue.splice(+b.dataset.n, 1); renderQueue(); }, 200);
+  });
+}
+
+// ── Sổ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+let filter = "all";
+function renderBook() {
+  const s = ($("#search").value || "").toLowerCase();
+  const rows = book.filter((r) => filter === "all" || r.k === filter || (filter === "ADV" && /ADVANCE/.test(r.k)) || (filter === "DEBT" && /PAYABLE|RECEIVABLE/.test(r.k)) || r.f.includes(filter))
+    .filter((r) => !s || `${r.t} ${r.p} ${r.a}`.toLowerCase().includes(s));
+  $("#book").innerHTML = rows.map((r, n) => `<tr class="${r.fresh ? "new" : ""}" data-n="${book.indexOf(r)}"><td class="num">${dmy(r.d)}</td><td>${r.t}</td><td>${r.p}</td><td>${KIND[r.k]}</td>
+    <td class="r num">${vnd(r.a)}</td><td><span class="st ${r.st[0]}">${r.st[1]}</span></td></tr>`).join("");
+  book.forEach((r) => delete r.fresh);
+  document.querySelectorAll("#book tr").forEach((tr) => tr.onclick = () => open(book[+tr.dataset.n]));
+}
+document.querySelectorAll(".chip").forEach((c) => c.onclick = () => { filter = c.dataset.f; document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === c)); renderBook(); });
+$("#search").oninput = renderBook;
+function open(r) {
+  const p = $("#panel");
+  p.innerHTML = `<button class="btn ghost sm" id="close" style="float:right">Đóng</button><div class="small">${LONG[r.k]}</div>
+    <h2 class="h2" style="font-size:20px;margin-top:4px">${r.t}</h2><div class="amt num" style="margin-top:8px">${vnd(r.a)}</div>
+    <dl class="facts"><div><dt>Người nhận / trả</dt><dd>${r.p}</dd></div><div><dt>Ngày</dt><dd>${dmy(r.d)}</dd></div></dl>
+    <ol class="steps"><li>Đã ghi nhận · Lê Kế Toán</li>${/Xong/.test(r.st[1]) ? "<li>Đã ghi tiền</li><li>Đã có chứng từ</li><li>Đã khớp ngân hàng</li>" : `<li class="todo">${r.st[1]}</li>`}</ol>
+    <div class="drop" style="margin-top:16px">Thả ảnh hóa đơn vào đây để gắn chứng từ</div>
+    <p class="note">Sửa sai bằng điều chỉnh có lịch sử, không ghi đè số tiền đã ghi.</p>`;
+  p.classList.add("on"); $("#close").onclick = () => p.classList.remove("on");
+}
+
+// ── Ngân hàng: thả sao kê → tự ghép → chỉ hỏi chỗ lệch ───────────────────────────────────────────────────────────────
+const breaks = [
+  { line: "02/11 · +2.000.000 đ · HOA BINH CK TIEN SAT", sug: "Bán phế liệu sắt · Khách hàng Hòa Bình · 2.000.000 đ", act: "Đúng, ghép" },
+  { line: "01/11 · −22.000 đ · PHI DICH VU SMS", sug: "Chưa có khoản nào. Tạo “Phí ngân hàng” 22.000 đ (quy tắc tự động)", act: "Tạo và ghép" },
+  { line: "31/10 · −650.000 đ · CHUYEN TIEN XANG XE", sug: "Đổ xăng xe tải · 650.000 đ (ghi bằng tiền mặt?)", act: "Đúng, đổi sang CK" },
+];
+$("#import").onclick = () => {
+  $("#bar").style.width = "93%"; $("#bankstat").textContent = "Đã tự ghép 42/45 dòng";
+  $("#breaks").innerHTML = breaks.map((b, n) => `<div class="match" data-n="${n}"><div><div class="small">Dòng sao kê</div><div class="num">${b.line}</div></div>
+    <div class="arrow" aria-hidden="true">→</div><div><div class="small">Gợi ý</div><div>${b.sug}</div></div>
+    <button class="btn primary sm">${b.act}</button></div>`).join("");
+  document.querySelectorAll("#breaks .btn").forEach((b) => b.onclick = () => { b.closest(".match").remove(); const left = document.querySelectorAll("#breaks .match").length;
+    $("#bankstat").textContent = `Đã ghép ${45 - left}/45 dòng`; $("#bar").style.width = `${Math.round((45 - left) / 45 * 100)}%`;
+    if (!left) $("#breaks").innerHTML = `<p class="hint">Đã khớp hết. Số dư sổ bằng số dư ngân hàng.</p>`; });
+};
+
+money(); renderQueue(); renderBook();
+// Deep links for showing one state: #tab=bank&import=1, #q=chi 350k mua dầu tm
+const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get("tab")) document.querySelector(`.tab[data-v=${hp.get("tab")}]`)?.click();
+if (hp.get("q")) { q.value = hp.get("q"); parse(); }
+if (hp.get("import")) $("#import").click();
+</script>
+</body>
+</html>
