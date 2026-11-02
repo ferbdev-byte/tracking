@@ -20,6 +20,7 @@ import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
 import * as sureMatch from "../services/accounting/bankSureMatch";
+import { quickContext } from "../services/accounting/quickContext";
 import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
 import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
@@ -427,6 +428,8 @@ router.put(
     return res.json({ data });
   }),
 );
+/* Làm lại Kế toán, đợt 4: "Ghi nhanh" context — partners with how money last moved with them and their last group (read only). */
+router.get("/quick/context", safe(async (req, res) => res.json(await quickContext(prisma, actor(req).organizationId))));
 /* ─────────────── Phase 2: partner list (D-16), categories, duplicate warning ─────────────── */
 router.get(
   "/parties",

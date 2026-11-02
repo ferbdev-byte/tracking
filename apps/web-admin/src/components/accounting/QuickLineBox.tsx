@@ -4,6 +4,7 @@ import { money, dateLabel, today, inputStyle, buttonStyle, primaryStyle } from "
 import { accountChoice, type CatalogAccount } from "./paymentAccount";
 import { planQuickLine, lineContext, KIND_CHOICES, type Answers } from "./quickLineDraft";
 import type { Draft } from "./entryForm";
+import type { LineParty } from "./quickLine";
 
 type Req = (path: string, options?: RequestInit) => Promise<Response>;
 type Named = { id: string; name: string };
@@ -33,7 +34,7 @@ export default function QuickLineBox({ request, onRecord, onOpenForm, onSalaryAd
   const uid = useId();
   const [text, setText] = useState("");
   const [answers, setAnswers] = useState<Answers>({});
-  const [parties, setParties] = useState<Named[]>([]);
+  const [parties, setParties] = useState<LineParty[]>([]);
   const [people, setPeople] = useState<Named[]>([]);
   const [accounts, setAccounts] = useState<CatalogAccount[] | null>(null);
   const [dups, setDups] = useState<Duplicate[]>([]);
@@ -44,7 +45,10 @@ export default function QuickLineBox({ request, onRecord, onOpenForm, onSalaryAd
   const loadContext = () => {
     if (loaded.current) return;
     loaded.current = true;
-    request("/parties?limit=50").then((r) => r.json()).then((d) => setParties(Array.isArray(d.data) ? d.data.map((p: Named) => ({ id: p.id, name: p.name })) : [])).catch(() => undefined);
+    // partners with how money last moved with them (đợt 4); the plain partner list if that is not available
+    request("/quick/context").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => setParties(Array.isArray(d.parties) ? d.parties : []))
+      .catch(() => request("/parties?limit=50").then((r) => r.json()).then((d) => setParties(Array.isArray(d.data) ? d.data.map((p: Named) => ({ id: p.id, name: p.name })) : [])).catch(() => undefined));
     request("/salary-advances/employees").then((r) => r.json()).then((d) => setPeople(Array.isArray(d.data) ? d.data.map((p: Named) => ({ id: p.id, name: p.name })) : [])).catch(() => undefined);
     request("/accounts").then((r) => r.json()).then((d) => setAccounts(Array.isArray(d.data) ? d.data : [])).catch(() => setAccounts([]));
   };
@@ -132,6 +136,7 @@ export default function QuickLineBox({ request, onRecord, onOpenForm, onSalaryAd
             )}
             {plan.state === "ready" && (
               <p className="acct-hint" style={{ margin: "10px 0 0" }}>
+                {plan.learned.length > 0 && <>Tự điền: {plan.learned.join(", ")}. </>}
                 Bấm Ghi hoặc Enter: hệ thống lưu, ghi nhận{plan.draft.paidNow === "yes" ? " và ghi tiền" : ""} như biểu mẫu thường. Chưa có chứng từ thì khoản hiện “thiếu chứng từ”, bổ sung sau.{" "}
                 <button type="button" className="acct-link" onClick={() => onOpenForm(plan.draft)}>Thêm chi tiết</button>
               </p>

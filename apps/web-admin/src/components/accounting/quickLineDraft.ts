@@ -6,7 +6,7 @@
  */
 import type { Draft } from "./entryForm";
 import { quickModeOf, quickProblems } from "./quickEntry";
-import { parseQuickLine, type LineContext, type LineDraft, type LineKind } from "./quickLine";
+import { parseQuickLine, type LineContext, type LineDraft, type LineKind, type LineParty } from "./quickLine";
 import { accountLabel, type AccountChoice } from "./paymentAccount";
 import { PURPOSE_GROUPS } from "./types";
 
@@ -34,7 +34,7 @@ export type Answers = {
   paid?: "later";
   accountId?: string;
   dueDate?: string;
-  party?: { id: string; name: string };
+  party?: LineParty;
   person?: { id: string; name: string };
 };
 export type Choice = { label: string; answer: Answers };
@@ -44,14 +44,14 @@ export type QuickPlan =
   | { state: "empty" }
   | { state: "ask"; line: LineDraft; kind: LineKind | null; question: Question }
   | { state: "salary-advance"; line: LineDraft; person: { id: string; name: string } | null; amount: string | null }
-  | { state: "ready"; line: LineDraft; kind: LineKind; draft: Omit<Draft, "id">; facts: [string, string][] };
+  | { state: "ready"; line: LineDraft; kind: LineKind; draft: Omit<Draft, "id">; facts: [string, string][]; learned: string[] };
 
 const addDays = (iso: string, n: number) => { const t = new Date(`${iso}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const endOfMonth = (iso: string) => { const t = new Date(`${iso.slice(0, 7)}-01T00:00:00Z`); t.setUTCMonth(t.getUTCMonth() + 1); t.setUTCDate(0); return t.toISOString().slice(0, 10); };
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
 /** The parser's context from what the form already loads: partners, employees, the form's groups. */
-export function lineContext(parties: { id: string; name: string }[], people: { id: string; name: string }[], today?: string): LineContext {
+export function lineContext(parties: LineParty[], people: { id: string; name: string }[], today?: string): LineContext {
   return { today, parties, people, categories: GROUP_WORDS };
 }
 
@@ -88,7 +88,11 @@ export function planQuickLine(text: string, ctx: LineContext, answers: Answers, 
 
   // money already moved: how, and through which company account
   const paid = line.paid && answers.paid !== "later";
-  const method = paid ? line.method ?? answers.method ?? null : null;
+  // đợt 4: a partner paid the same way every time is not asked again (what the line or a tap says still wins)
+  const learned: string[] = [];
+  const usual = !isAdvance && party?.lastMethod ? party.lastMethod : null;
+  const method = paid ? line.method ?? answers.method ?? usual ?? null : null;
+  if (paid && !line.method && !answers.method && usual) learned.push(`${usual === "BANK" ? "chuyển khoản" : "tiền mặt"} như lần trước với ${party!.name}`);
   if (paid && !method)
     return ask({ key: "method", text: kind === "INCOME" ? "Tiền về bằng gì?" : "Tiền đi bằng gì?", choices: [{ label: "Tiền mặt", answer: { method: "CASH" } }, { label: "Chuyển khoản", answer: { method: "BANK" } }] });
   let accountId = "";
@@ -104,7 +108,9 @@ export function planQuickLine(text: string, ctx: LineContext, answers: Answers, 
   const entryKind = ENTRY_KIND[kind]!;
   const title = line.title || (party ? party.name : person ? `Ứng cho ${person.name}` : "");
   if (!title) return ask({ key: "text", text: "Nội dung là gì? Gõ thêm vào câu.", choices: [] });
-  const group = line.category?.name ?? (kind === "INCOME" || kind === "RECEIVABLE" ? PURPOSE_GROUPS[0] : isAdvance ? PURPOSE_GROUPS[2] : "");
+  const lastGroup = !isAdvance && !line.category && party?.lastCategory ? party.lastCategory : null;
+  if (lastGroup) learned.push(`nhóm “${lastGroup}” như lần trước`);
+  const group = line.category?.name ?? lastGroup ?? (kind === "INCOME" || kind === "RECEIVABLE" ? PURPOSE_GROUPS[0] : isAdvance ? PURPOSE_GROUPS[2] : "");
   const draft: Omit<Draft, "id"> = {
     kind: entryKind,
     title: title.slice(0, 200),
@@ -138,5 +144,5 @@ export function planQuickLine(text: string, ctx: LineContext, answers: Answers, 
     ["Tiền", paid ? `${method === "BANK" ? "Chuyển khoản" : "Tiền mặt"}, đã ${kind === "INCOME" ? "thu" : kind === "WORK_ADVANCE" ? "đưa" : "chi"}` : isDebt ? `Chưa trả · hạn ${dmy(due!)}` : "Chưa trả, ghi tiền sau"],
   ];
   if (group) facts.push(["Nhóm", group]);
-  return { state: "ready", line, kind, draft, facts };
+  return { state: "ready", line, kind, draft, facts, learned };
 }

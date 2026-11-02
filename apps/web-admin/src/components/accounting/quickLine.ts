@@ -17,7 +17,11 @@ import { today as vnToday } from "./types";
 export type LineKind = "EXPENSE" | "INCOME" | "PAYABLE" | "RECEIVABLE" | "WORK_ADVANCE" | "SALARY_ADVANCE";
 export type LineMethod = "CASH" | "BANK";
 
-export interface LineParty { id: string; name: string; aliases?: string[] }
+export interface LineParty {
+  id: string; name: string; aliases?: string[];
+  /** How money last moved with this partner, and the group it was last filed under (đợt 4: fill it like last time). */
+  lastMethod?: LineMethod | null; lastCategory?: string | null;
+}
 export interface LinePerson { id: string; name: string }
 export interface LineCategory { id: string; name: string; words: string[] }
 export interface LineContext {

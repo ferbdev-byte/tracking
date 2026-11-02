@@ -109,6 +109,20 @@ test("the form's own rules still apply: money cannot have moved on a future day"
   assert.equal(planQuickLine("   ", ctx, {}, none, T).state, "empty");
 });
 
+test("đợt 4: a partner is filled like last time (method, group); what the line or a tap says still wins", () => {
+  const ctx2 = lineContext([{ id: "p3", name: "Nhà xe Thành Công", lastMethod: "BANK", lastCategory: "Sửa chữa xe" }], []);
+  const usual = planQuickLine("chi 500k Thành Công", ctx2, {}, one, T);
+  const d = ready(usual);
+  assert.deepEqual([d.payMethod, d.payAccountId, d.category], ["BANK", "a1", "Sửa chữa xe"]);
+  assert.deepEqual(usual.state === "ready" && usual.learned, ["chuyển khoản như lần trước với Nhà xe Thành Công", "nhóm “Sửa chữa xe” như lần trước"]);
+  assert.equal(ready(planQuickLine("chi 500k Thành Công tiền mặt", ctx2, {}, one, T)).payMethod, "CASH", "the line wins");
+  assert.equal(ready(planQuickLine("chi 500k Thành Công", ctx2, { method: "CASH" }, one, T)).payMethod, "CASH", "a tap wins");
+  assert.equal(ready(planQuickLine("chi 1tr2 sửa xe Thành Công", ctx2, {}, one, T)).category, PURPOSE_GROUPS[2], "words in the line win over last time");
+  assert.equal(asked(planQuickLine("chi 500k Thành Công", ctx2, {}, many, T)).key, "account", "a learned transfer still asks which account when there are several");
+  const fresh = lineContext([{ id: "p9", name: "Cửa hàng Mới", lastMethod: null, lastCategory: null }], []);
+  assert.equal(asked(planQuickLine("chi 500k Cửa hàng Mới", fresh, {}, one, T)).key, "method", "nothing learned yet: ask");
+});
+
 test("page contract: the box only reads; the workspace saves with the form's own steps and fresh ids", () => {
   const { readFileSync } = require("node:fs") as typeof import("node:fs");
   const { join } = require("node:path") as typeof import("node:path");
