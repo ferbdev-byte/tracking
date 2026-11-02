@@ -110,6 +110,60 @@ export const dateQuerySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Missing or invalid date parameter (YYYY-MM-DD)'),
 });
 
+// Fund Ledger Schemas (multipart form: mọi giá trị đều đến dạng string)
+const MAX_FUND_AMOUNT = 1_000_000_000_000; // 1.000 tỷ VND
+const toIntegerOrNull = (val: unknown) => {
+  if (val === '' || val === null || val === undefined) return null;
+  const cleaned = typeof val === 'string' ? val.replace(/[.,\s]/g, '') : val;
+  return Number(cleaned);
+};
+
+const fundTypeSchema = z.enum(['IN', 'OUT'], { errorMap: () => ({ message: 'Loại giao dịch phải là THU hoặc CHI' }) });
+
+export const createFundTransactionSchema = z.object({
+  type: fundTypeSchema,
+  categoryId: z.string({ required_error: 'Vui lòng chọn hạng mục' }).min(1, 'Vui lòng chọn hạng mục').max(255),
+  amount: z.preprocess(
+    toIntegerOrNull,
+    z.number({ invalid_type_error: 'Vui lòng nhập số tiền' })
+      .int('Số tiền phải là số nguyên (VND)')
+      .positive('Số tiền phải lớn hơn 0')
+      .max(MAX_FUND_AMOUNT, 'Số tiền vượt giới hạn cho phép')
+  ),
+  transactionDate: z.string().refine((val) => !isNaN(new Date(val).getTime()), 'Ngày giao dịch không hợp lệ')
+    .refine((val) => new Date(val).getTime() <= Date.now() + 5 * 60 * 1000, 'Ngày giao dịch không được ở tương lai'),
+  description: z.string().trim().min(1, 'Vui lòng nhập nội dung').max(500),
+  recipientUserId: z.preprocess((val) => (val === '' ? null : val), z.string().max(255).nullable().optional()),
+  recipientName: z.preprocess((val) => (val === '' ? null : val), z.string().trim().max(150).nullable().optional()),
+  bankBalanceAfter: z.preprocess(
+    toIntegerOrNull,
+    z.number().int('Số dư ngân hàng phải là số nguyên (VND)')
+      .min(-MAX_FUND_AMOUNT).max(MAX_FUND_AMOUNT).nullable().optional()
+  ),
+});
+
+export const createFundCategorySchema = z.object({
+  type: fundTypeSchema,
+  name: z.string().trim().min(1, 'Vui lòng nhập tên hạng mục').max(60, 'Tên hạng mục tối đa 60 ký tự'),
+});
+
+export const updateFundCategorySchema = z.object({
+  name: z.string().trim().min(1, 'Vui lòng nhập tên hạng mục').max(60, 'Tên hạng mục tối đa 60 ký tự').optional(),
+  isActive: z.boolean().optional(),
+}).refine((data) => data.name !== undefined || data.isActive !== undefined, 'Không có thay đổi nào');
+
+export const voidFundTransactionSchema = z.object({
+  reason: z.string().trim().min(3, 'Vui lòng nhập lý do hủy (ít nhất 3 ký tự)').max(500),
+});
+
+export const fundTransactionQuerySchema = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'from phải có dạng YYYY-MM-DD').optional(),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to phải có dạng YYYY-MM-DD').optional(),
+  type: z.enum(['IN', 'OUT']).optional(),
+  categoryId: z.string().max(255).optional(),
+  includeVoided: z.enum(['true', 'false']).optional(),
+});
+
 export const timesheetQuerySchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)'),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)'),

@@ -35,7 +35,9 @@ model Organization {
   payrollPeriods       PayrollPeriod[]
   payrollSlips         PayrollSlip[]
   salaryProfiles       EmployeeSalaryProfile[]
-  
+  fundTransactions     FundTransaction[]
+  fundCategories       FundCategory[]
+
   createdAt     DateTime     @default(now())
 }
 
@@ -202,6 +204,9 @@ model User {
   revokedPayrollSlips   PayrollSlip[]         @relation("PayrollSlipRevoker")
   publishedSalarySlips  PayrollSlip[]         @relation("PayrollSlipSalaryPublisher")
   payrollStatusHistories PayrollStatusHistory[] @relation("PayrollHistoryActor")
+  createdFundTransactions  FundTransaction[]  @relation("FundTransactionCreator")
+  voidedFundTransactions   FundTransaction[]  @relation("FundTransactionVoider")
+  receivedFundTransactions FundTransaction[]  @relation("FundTransactionRecipient")
 
   @@unique([id, organizationId])
   @@index([organizationId])
@@ -708,5 +713,73 @@ model PayrollStatusHistory {
   actor      User          @relation("PayrollHistoryActor", fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([periodId, createdAt])
+}
+
+// ==========================================
+// SỔ QUỸ THU CHI KẾ TOÁN (FUND LEDGER)
+// ==========================================
+
+enum FundTransactionType {
+  IN
+  OUT
+}
+
+// Hạng mục thu/chi do tổ chức tự quản lý. Hạng mục mặc định có `code`
+// (OPENING_BALANCE, TOP_UP, OPERATIONS, SALARY, ADVANCE, OTHER) và không đổi được loại.
+// Không xóa hạng mục đã dùng: ẩn bằng isActive = false.
+model FundCategory {
+  id             String              @id @default(uuid())
+  organizationId String
+  type           FundTransactionType
+  name           String
+  code           String?
+  isActive       Boolean             @default(true)
+  sortOrder      Int                 @default(0)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  transactions   FundTransaction[]
+
+  @@unique([organizationId, type, name])
+  @@index([organizationId, type, isActive])
+}
+
+// Mỗi dòng là 1 biến động số dư. Số dư hệ thống được tính lũy kế khi đọc
+// (theo transactionDate, createdAt), nên hủy 1 dòng sai sẽ tự cân lại các dòng sau.
+// Không xóa dòng: dùng voidedAt + voidReason để giữ dấu vết đối soát.
+model FundTransaction {
+  id               String              @id @default(uuid())
+  organizationId   String
+  type             FundTransactionType
+  categoryId       String
+  amount           BigInt              // VND, luôn > 0
+  transactionDate  DateTime
+  description      String
+  recipientUserId  String?
+  recipientName    String?
+
+  // Số dư ngân hàng kế toán nhập theo thông báo biến động (dùng để kiểm tra khớp)
+  bankBalanceAfter BigInt?
+
+  proofObjectKey   String
+  proofMimeType    String
+
+  createdById      String
+  voidedAt         DateTime?
+  voidedById       String?
+  voidReason       String?
+
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category         FundCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  creator          User                @relation("FundTransactionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  voider           User?               @relation("FundTransactionVoider", fields: [voidedById], references: [id], onDelete: SetNull)
+  recipient        User?               @relation("FundTransactionRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, transactionDate])
+  @@index([categoryId])
 }
 

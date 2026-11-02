@@ -21,6 +21,7 @@ import {
   LogOut,
   Banknote,
   FileSpreadsheet,
+  Wallet,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
@@ -48,6 +49,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Xin phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Bảng công', href: '/payroll', icon: FileSpreadsheet, roles: ['SUPER_ADMIN', 'ACCOUNTANT'] },
+  { name: 'Thu chi', href: '/fund', icon: Wallet, roles: ['SUPER_ADMIN', 'ACCOUNTANT'] },
   { name: 'Tổ chức', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },

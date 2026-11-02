@@ -221,6 +221,24 @@ Tất cả các route yêu cầu xác thực và phân quyền RBAC tương ứn
 ### 6.5. Hàng rào địa lý (Geofences)
 - `GET/POST/PUT/DELETE /admin/geofences`: Quản trị ranh giới làm việc cho phép nhân viên check-in hợp lệ.
 
+### 6.6. Sổ quỹ thu chi (`/admin/fund`)
+Chỉ **ACCOUNTANT** hoặc **SUPER_ADMIN** (ngoài ra trả `403 PAYROLL_ACCOUNTANT_REQUIRED`). Số tiền là số nguyên VND. Số dư hệ thống được tính lũy kế theo `transactionDate`, nên khoản ghi bù (ngày cũ) và khoản bị hủy đều tự cân lại số dư các dòng sau.
+
+| Method | Đường dẫn | Chức năng |
+| :--- | :--- | :--- |
+| `GET` | `/admin/fund/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD&type=IN\|OUT&categoryId=&includeVoided=true\|false` | Danh sách biến động + `summary` (số dư hiện tại/đầu kỳ/cuối kỳ, số dư NH gần nhất, tổng thu/chi, tổng theo hạng mục, số khoản lệch) |
+| `POST` | `/admin/fund/transactions` | Ghi 1 khoản THU/CHI. **Multipart**: `type`, `categoryId`, `amount`, `transactionDate` (ISO), `description`, `recipientUserId?`, `recipientName?`, `bankBalanceAfter?`, `proof` (ảnh JPG/PNG/WEBP ≤ 5MB, **bắt buộc**) |
+| `POST` | `/admin/fund/transactions/:id/void` | Hủy khoản (không xóa). Body: `{ "reason": "..." }`. Hủy 2 lần trả `409 FUND_ALREADY_VOIDED` |
+| `GET` | `/admin/fund/transactions/:id/proof-url` | Signed URL ảnh chứng từ (hết hạn sau 10 phút) |
+| `GET` | `/admin/fund/recipients` | Nhân viên đang hoạt động để chọn người nhận tiền |
+| `GET` | `/admin/fund/categories?includeInactive=true` | Hạng mục thu/chi. Lần đầu gọi, server tự tạo hạng mục mặc định cho tổ chức |
+| `POST` | `/admin/fund/categories` | **SUPER_ADMIN**. Thêm hạng mục: `{ "type": "IN" \| "OUT", "name": "Xăng xe" }`. Trùng tên trả `409 FUND_CATEGORY_EXISTS` |
+| `PATCH` | `/admin/fund/categories/:id` | **SUPER_ADMIN**. Đổi tên / ẩn-hiện: `{ "name"?: "...", "isActive"?: false }` |
+
+Mỗi khoản trả về có `balanceAfter` (số dư hệ thống sau khoản đó), `bankBalanceAfter` (số kế toán nhập theo thông báo ngân hàng), `isMatched` (`true` khớp, `false` lệch, `null` chưa nhập số dư NH hoặc đã hủy) và `mismatchAmount` (= ngân hàng − hệ thống).
+
+Khi ghi khoản mới, Super Admin (trừ người tự ghi) nhận push + thông báo trong app loại `FUND_TRANSACTION`.
+
 ---
 
 ## 7. Realtime WebSockets (Socket.IO)
@@ -232,3 +250,4 @@ Tất cả các route yêu cầu xác thực và phân quyền RBAC tương ứn
   - `employee_location`: `{ userId: string, name: string, latitude: number, longitude: number, status: string }`
   - `new_checkin`: `{ checkinId: string, userId: string, userName: string, imageUrl: string, type: string, createdAt: string }`
   - `attendance_updated`: `{ userId: string, action: "STARTED" | "ENDED", timestamp: string }`
+  - `fund_transaction`: `{ action: "CREATED" | "VOIDED", transaction: FundTransaction }`. Chỉ gửi tới phòng riêng của SUPER_ADMIN và ACCOUNTANT trong tổ chức.

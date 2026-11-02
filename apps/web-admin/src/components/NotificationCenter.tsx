@@ -17,6 +17,7 @@ import {
   RefreshCw,
   ExternalLink,
   CheckCircle2,
+  Wallet,
 } from 'lucide-react';
 import { getUserInfo } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
@@ -44,7 +45,8 @@ export interface AppNotification {
     | 'LOST_HEARTBEAT'
     | 'GEOFENCE_VIOLATION'
     | 'FORGOT_END_SHIFT'
-    | 'OVERTIME';
+    | 'OVERTIME'
+    | 'FUND_TRANSACTION';
   title: string;
   description: string;
   timestamp: string; // ISO String
@@ -93,7 +95,51 @@ const NOTIF_CONFIG: Record<
     badgeLabel: 'Tăng ca',
     badgeClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30',
   },
+  FUND_TRANSACTION: {
+    icon: Wallet,
+    badgeLabel: 'Biến động số dư',
+    badgeClass: 'text-sky-400 bg-sky-400/10 border-sky-400/30',
+  },
 };
+
+// Khoảng thời gian giữ thông báo thu chi trong chuông (ngày)
+const FUND_NOTIFICATION_DAYS = 3;
+
+interface FundNotificationSource {
+  id: string;
+  type: 'IN' | 'OUT';
+  categoryLabel?: string;
+  amount: number;
+  description?: string;
+  recipientName?: string | null;
+  balanceAfter?: number | null;
+  isMatched?: boolean | null;
+  mismatchAmount?: number;
+  createdAt?: string;
+  voidedAt?: string | null;
+  creator?: { fullName?: string | null; username?: string } | null;
+}
+
+function formatVndShort(amount: number): string {
+  return Math.round(amount).toLocaleString('vi-VN').replace(/,/g, '.') + 'đ';
+}
+
+function buildFundNotification(tx: FundNotificationSource): AppNotification {
+  const sign = tx.type === 'IN' ? '+' : '−';
+  const parts = [tx.categoryLabel, tx.recipientName, tx.description].filter(Boolean).join(' · ');
+  const balanceText = tx.balanceAfter != null ? ` · Số dư ${formatVndShort(tx.balanceAfter)}` : '';
+  const mismatchText = tx.isMatched === false ? ` · LỆCH NH ${formatVndShort(tx.mismatchAmount || 0)}` : '';
+  const creatorName = tx.creator?.fullName || tx.creator?.username;
+  return {
+    id: `fund_${tx.id}`,
+    type: 'FUND_TRANSACTION',
+    title: `Biến động số dư: ${sign}${formatVndShort(tx.amount)}`,
+    description: `${parts}${balanceText}${mismatchText}${creatorName ? ` (${creatorName})` : ''}`,
+    timestamp: tx.createdAt || new Date().toISOString(),
+    severity: tx.isMatched === false ? 'high' : 'info',
+    actionUrl: `/fund?tx=${encodeURIComponent(tx.id)}`,
+  };
+}
 
 const CHANGELOG_TYPE_CONFIG: Record<
   ChangelogItem['type'],
@@ -295,17 +341,36 @@ export default function NotificationCenter() {
     try {
       const curUser = userInfo || getUserInfo();
       const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
+      const canSeeFund = curUser?.role === 'SUPER_ADMIN';
+      const fundFrom = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(now.getTime() - (FUND_NOTIFICATION_DAYS - 1) * 86400000));
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
       const needFetchGeofences = !cachedGeofencesRef.current;
-      const [leavesRes, reportsRes, dashboardRes, geofencesRes] = await Promise.all([
+      const [leavesRes, reportsRes, dashboardRes, geofencesRes, fundRes] = await Promise.all([
         canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
         operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, undefined, maxAgeMs).catch(() => null),
         operationalFetch(`${API_URL}/api/v1/admin/dashboard`, undefined, maxAgeMs).catch(() => null),
         needFetchGeofences ? operationalFetch(`${API_URL}/api/v1/admin/geofences`, undefined, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        canSeeFund
+          ? operationalFetch(`${API_URL}/api/v1/admin/fund/transactions?from=${fundFrom}&to=${todayStr}&includeVoided=false`, undefined, maxAgeMs).catch(() => null)
+          : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
+
+      // 0. Biến động số dư sổ quỹ (chỉ Super Admin)
+      if (fundRes && fundRes.ok) {
+        const fundJson = await fundRes.json();
+        const fundItems: FundNotificationSource[] = Array.isArray(fundJson?.data?.items) ? fundJson.data.items : [];
+        for (const tx of fundItems) {
+          items.push(buildFundNotification(tx));
+        }
+      }
 
       // A. Đơn xin nghỉ phép mới (chỉ hiện cho Admin/Quản lý)
       if (leavesRes && leavesRes.ok) {
@@ -580,16 +645,31 @@ export default function NotificationCenter() {
       }
     };
 
+    // Sổ quỹ: hiện ngay khoản vừa ghi cho Super Admin (server chỉ gửi tới Super Admin/Kế toán)
+    const handleFundTransaction = (data: { action?: string; transaction?: FundNotificationSource }) => {
+      const curUser = userInfo || getUserInfo();
+      if (curUser?.role !== 'SUPER_ADMIN' || !data?.transaction) return;
+      const notifId = `fund_${data.transaction.id}`;
+      if (data.action === 'VOIDED') {
+        setNotifications((prev) => prev.filter((p) => p.id !== notifId));
+        return;
+      }
+      const newNotif = buildFundNotification(data.transaction);
+      setNotifications((prev) => [newNotif, ...prev.filter((p) => p.id !== newNotif.id)].slice(0, 50));
+    };
+
     socket.on('new_checkin', handleNewCheckin);
     socket.on('geofence_violation', handleGeofenceViolation);
     socket.on('new_activity', handleActivity);
+    socket.on('fund_transaction', handleFundTransaction);
 
     return () => {
       socket.off('new_checkin', handleNewCheckin);
       socket.off('geofence_violation', handleGeofenceViolation);
       socket.off('new_activity', handleActivity);
+      socket.off('fund_transaction', handleFundTransaction);
     };
-  }, [socket, fetchOperationalNotifications]);
+  }, [socket, fetchOperationalNotifications, userInfo]);
 
   // Số lượng chưa đọc
   const unreadCount = useMemo(() => {

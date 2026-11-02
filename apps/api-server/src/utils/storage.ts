@@ -176,3 +176,45 @@ export const deleteSalarySlipObject = async (objectKey: string): Promise<void> =
   return deleteStorageObject(SALARY_STORAGE_BUCKET, objectKey);
 };
 
+export const FUND_PROOF_STORAGE_BUCKET = process.env.SUPABASE_FUND_BUCKET || 'fund-proofs';
+
+export const uploadFundProofBuffer = async (
+  fileBuffer: Buffer,
+  objectKey: string,
+  mimeType: string
+): Promise<void> => {
+  if (process.env.TEST_MODE_MOCK_STORAGE === 'true') {
+    const targetPath = path.join(__dirname, '../../uploads', FUND_PROOF_STORAGE_BUCKET, objectKey);
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, fileBuffer);
+    return;
+  }
+
+  if (!supabase) {
+    throw new Error('Supabase Storage is not configured (missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY).');
+  }
+
+  const { error } = await supabase.storage
+    .from(FUND_PROOF_STORAGE_BUCKET)
+    .upload(objectKey, fileBuffer, {
+      contentType: mimeType,
+      upsert: false
+    });
+
+  if (error) {
+    console.error('[storage] fund proof upload failed:', describeError(error));
+    throw new Error(`Supabase fund proof upload failed: ${error.message}`);
+  }
+};
+
+export const getFundProofSignedUrl = async (
+  objectKey: string,
+  expiresInSeconds: number = 600
+): Promise<string> => {
+  return getSignedUrl(FUND_PROOF_STORAGE_BUCKET, objectKey, expiresInSeconds);
+};
+
+export const deleteFundProofObject = async (objectKey: string): Promise<void> => {
+  return deleteStorageObject(FUND_PROOF_STORAGE_BUCKET, objectKey);
+};
+

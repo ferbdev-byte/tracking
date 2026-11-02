@@ -119,6 +119,10 @@ import payrollRouter, { adminPayrollRouter } from './payroll';
 router.use('/admin/payroll', adminPayrollRouter);
 router.use('/payroll', payrollRouter);
 
+// Sổ quỹ thu chi kế toán
+import fundRouter from './fund';
+router.use('/admin/fund', fundRouter);
+
 router.use('/admin', adminRouter);
 
 export default router;
