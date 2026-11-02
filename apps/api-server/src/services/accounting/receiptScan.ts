@@ -1,0 +1,104 @@
+import { GoogleGenAI } from "@google/genai";
+import { AccountingError } from "./rules";
+export interface ScanResult {
+  kind: "TRANSFER_RECEIPT" | "BALANCE_ALERT" | "OTHER";
+  amount: string | null;
+  date: string | null;
+  reference: string | null;
+  note: string | null;
+  bankBalanceAfter: string | null;
+}
+const KINDS = ["TRANSFER_RECEIPT", "BALANCE_ALERT", "OTHER"] as const;
+const nullable = { anyOf: [{ type: "string" }, { type: "null" }] };
+const SCHEMA = {
+  type: "object",
+  properties: {
+    kind: { type: "string", enum: KINDS },
+    amount: nullable,
+    date: nullable,
+    reference: nullable,
+    note: nullable,
+    bankBalanceAfter: nullable,
+  },
+  required: ["kind", "amount", "date", "reference", "note", "bankBalanceAfter"],
+  additionalProperties: false,
+};
+const PROMPT = `Ảnh là biên lai chuyển khoản hoặc tin nhắn/thông báo biến động số dư của ngân hàng Việt Nam (thường là ACB). Đọc và trả JSON:
+- kind: TRANSFER_RECEIPT nếu là biên lai/màn hình chuyển khoản thành công; BALANCE_ALERT nếu là tin nhắn/thông báo biến động số dư; OTHER nếu không phải hai loại trên.
+- amount: số tiền giao dịch, VND, chỉ gồm chữ số, không dấu, không phân cách (VD 1500000).
+- date: ngày giao dịch dạng YYYY-MM-DD.
+- reference: mã giao dịch / số tham chiếu / số bút toán, đúng như in trên ảnh.
+- note: nội dung chuyển khoản / diễn giải.
+- bankBalanceAfter: số dư sau giao dịch, VND, chỉ chữ số (có dấu - nếu âm). Chỉ điền khi ảnh ghi rõ số dư sau giao dịch.
+Ô nào không thấy trên ảnh, bị che, mờ, hoặc bạn không chắc chắn từng chữ số thì để null. Không suy đoán, không tự tính.`;
+const EMPTY = {
+  amount: null,
+  date: null,
+  reference: null,
+  note: null,
+  bankBalanceAfter: null,
+};
+// Kiểm lại kết quả của mô hình: giá trị sai dạng thì để trống, không sửa hộ.
+export function parseScan(raw: unknown, today: string): ScanResult {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<
+      string,
+      unknown
+    >,
+    str = (v: unknown) => (typeof v === "string" ? v.trim() : ""),
+    kind = KINDS.find((k) => k === r.kind) ?? "OTHER";
+  if (kind === "OTHER") return { kind, ...EMPTY };
+  const amount = str(r.amount).replace(/^-/, ""),
+    day = str(r.date),
+    reference = str(r.reference),
+    note = str(r.note),
+    balance = str(r.bankBalanceAfter),
+    validDay =
+      /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      new Date(day + "T00:00:00Z").toISOString().startsWith(day) &&
+      day <= today;
+  return {
+    kind,
+    amount: /^[1-9]\d{0,11}$/.test(amount) ? amount : null,
+    date: validDay ? day : null,
+    reference: reference && reference.length <= 100 ? reference : null,
+    note: note ? note.slice(0, 500) : null,
+    // Biên lai chuyển khoản không có số dư sau giao dịch; chỉ tin nhắn biến động mới có.
+    bankBalanceAfter:
+      kind === "BALANCE_ALERT" && /^-?(0|[1-9]\d{0,11})$/.test(balance)
+        ? balance
+        : null,
+  };
+}
+let client: GoogleGenAI | null = null;
+export const scanEnabled = () => Boolean(process.env.GEMINI_API_KEY);
+export async function scanReceipt(
+  content: Buffer,
+  mime: string,
+  today: string,
+): Promise<ScanResult> {
+  if (!scanEnabled())
+    throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
+  client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+  const res = await client.models.generateContent({
+    model: "gemini-3.5-flash",
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: mime, data: content.toString("base64") } },
+          { text: PROMPT },
+        ],
+      },
+    ],
+    config: {
+      responseMimeType: "application/json",
+      responseJsonSchema: SCHEMA,
+      httpOptions: { timeout: 30000 },
+    },
+  });
+  try {
+    return parseScan(JSON.parse(res.text ?? ""), today);
+  } catch {
+    return { kind: "OTHER", ...EMPTY };
+  }
+}
