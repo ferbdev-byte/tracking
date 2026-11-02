@@ -109,6 +109,7 @@ export default function AccountingWorkspace() {
     [editing, setEditing] = useState(false),
     [formStep, setFormStep] = useState(0);
   const [action, setAction] = useState<Action | null>(null),
+    [cashbookBalance, setCashbookBalance] = useState<string | null>(null),
     [checked, setChecked] = useState(false),
     [checkedMoney, setCheckedMoney] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null),
@@ -307,9 +308,16 @@ export default function AccountingWorkspace() {
         method: "BANK",
         reference: "",
         note: "",
+        bankBalanceAfter: "",
         ...payload,
       },
     });
+    setCashbookBalance(null);
+    if (type === "payment" || type === "settlement")
+      request("/cashbook/balance")
+        .then((res) => res.json())
+        .then((data) => setCashbookBalance(data.balance ?? null))
+        .catch(() => setCashbookBalance(null));
     setChecked(false);
     setCheckedMoney(false);
     setMode("action");
@@ -518,6 +526,7 @@ export default function AccountingWorkspace() {
         className="mb-6 flex flex-wrap gap-2 border-b border-slate-700 pb-4"
       >
         <Link href="/accounting/bank" className={buttonStyle}>Ngân hàng & Đối soát</Link>
+        <Link href="/accounting/cashbook" className={buttonStyle}>Sổ quỹ ACB</Link>
         {modules.map((item) => (
           <button
             key={item.id}
@@ -1841,6 +1850,56 @@ export default function AccountingWorkspace() {
                       className={inputStyle}
                     />
                   </Field>
+                  {action.payload.method === "BANK" && (
+                    <Field label="Số dư ACB sau giao dịch (theo tin nhắn biến động)">
+                      <input
+                        inputMode="numeric"
+                        pattern="-?[0-9]{1,12}"
+                        placeholder="Bỏ trống nếu chưa có tin nhắn"
+                        value={String(action.payload.bankBalanceAfter ?? "")}
+                        onChange={(event) =>
+                          setAction({
+                            ...action,
+                            payload: {
+                              ...action.payload,
+                              bankBalanceAfter: event.target.value.replace(/[.,\s]/g, ""),
+                            },
+                          })
+                        }
+                        className={inputStyle}
+                      />
+                      {(() => {
+                        const typed = String(action.payload.bankBalanceAfter ?? ""),
+                          value = String(action.payload.amount);
+                        if (cashbookBalance === null)
+                          return (
+                            <p className="mt-2 text-xs text-slate-400">
+                              Sổ quỹ chưa mở hoặc chưa tải được số dư; vẫn lưu số dư ngân hàng để đối chiếu sau.
+                            </p>
+                          );
+                        if (!/^[1-9]\d{0,11}$/.test(value)) return null;
+                        const incoming =
+                          action.type === "settlement" ||
+                          (detail && ["INCOME", "RECEIVABLE"].includes(detail.entry.kind));
+                        const expected =
+                          BigInt(cashbookBalance) + (incoming ? BigInt(value) : -BigInt(value));
+                        if (!/^-?\d{1,12}$/.test(typed))
+                          return (
+                            <p className="mt-2 text-xs text-slate-400">
+                              Số dư hệ thống sau khoản này: {money(expected)}
+                            </p>
+                          );
+                        const diff = BigInt(typed) - expected;
+                        return (
+                          <p className={`mt-2 text-xs font-semibold ${diff === BigInt(0) ? "text-emerald-300" : "text-red-300"}`}>
+                            {diff === BigInt(0)
+                              ? `Khớp số dư hệ thống ${money(expected)}`
+                              : `Lệch ${money(diff)} so với số dư hệ thống ${money(expected)}. Kiểm tra lại khoản bị sót hoặc nhập sai trước khi ghi.`}
+                          </p>
+                        );
+                      })()}
+                    </Field>
+                  )}
                 </>
               )}
               {action.type === "settlement" &&

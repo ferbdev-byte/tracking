@@ -507,7 +507,8 @@ export default function NotificationCenter() {
           const payroll = /PAYROLL|SALARY|TIMESHEET/.test(row.type || '');
           const periodId = typeof row.type === 'string' && row.type.startsWith('WEB_PAYROLL_') ? row.type.split(':')[1] : '';
           const operatorNotice = !!periodId;
-          items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: 'info', actionUrl: periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications' });
+          const accounting = row.type === 'ACCOUNTING_CASH' ? '/accounting/cashbook' : row.type === 'ACCOUNTING_REVIEW' ? '/accounting' : '';
+          items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: accounting && /LỆCH/.test(row.body || '') ? 'high' : 'info', actionUrl: accounting || (periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications') });
         }
       }
       const capped = deduplicateNotices(items);
@@ -572,8 +573,12 @@ export default function NotificationCenter() {
     socket.on('new_checkin', handleNewCheckin);
     socket.on('geofence_violation', handleGeofenceViolation);
     socket.on('new_activity', handleActivity);
+    // Biến động thu chi / hồ sơ chờ duyệt: tải ngay, không chờ nhịp 20s của GPS.
+    const handleAccounting = () => void fetchOperationalNotifications(true, 0);
+    socket.on('accounting_activity', handleAccounting);
 
     return () => {
+      socket.off('accounting_activity', handleAccounting);
       socket.off('connect', handleNewCheckin);
       socket.off('user_location_update', handleNewCheckin);
       socket.off('new_checkin', handleNewCheckin);
