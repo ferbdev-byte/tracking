@@ -113,7 +113,8 @@ export async function scanReceipt(
         httpOptions: { timeout: 30000 },
       },
     })
-    .catch(() => {
+    .catch((error: { status?: number; message?: string }) => {
+      console.error("[receiptScan]", error?.status, String(error?.message).slice(0, 200));
       throw new AccountingError("Chưa đọc được ảnh. Nhập tay.", 502);
     });
   try {
