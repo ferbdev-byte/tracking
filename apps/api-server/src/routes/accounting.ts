@@ -17,6 +17,7 @@ import * as bank from "../services/accounting/bank";
 import * as cashbook from "../services/accounting/cashbook";
 import * as workflow from "../services/accounting/workflow";
 import { afterAction } from "../services/accounting/notify";
+import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -325,8 +326,9 @@ router.post(
     if (!mime) throw new AccountingError("Chỉ nhận nội dung JPG/PNG/PDF.", 400);
     const id = uuid(req.params.id),
       user = actor(req),
-      digest = createHash("sha256").update(b).digest("hex");
-    await prisma.$transaction(async (tx) => {
+      digest = createHash("sha256").update(b).digest("hex"),
+      documentId = randomUUID();
+    const version = await prisma.$transaction(async (tx) => {
       const e = await workflow.entry(tx, user, id, Number(req.body.version));
       if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
       const count = await tx.$queryRaw<
@@ -346,7 +348,7 @@ router.post(
           : mime === "image/png"
             ? ".png"
             : ".jpg");
-      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${b},${digest})`;
+      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${documentId},${id},${user.organizationId},${name},${mime},${b},${digest})`;
       await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
       await workflow.history(tx, user, id, "DOCUMENT_ADD", {
         name,
@@ -354,8 +356,39 @@ router.post(
         bytes: b.length,
         sha256: digest,
       });
+      return e.version + 1;
     });
-    return res.status(201).json({ success: true });
+    return res.status(201).json({ success: true, id: documentId, version });
+  }),
+);
+// Chỉ trả gợi ý để điền form, không ghi tiền. Ảnh được gửi sang Google Gemini nên ghi lịch sử.
+router.post(
+  "/documents/:id/scan",
+  documentLimiter,
+  safe(async (req, res) => {
+    const id = uuid(req.params.id),
+      user = actor(req);
+    const rows = await prisma.$queryRaw<
+      any[]
+    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+    if (!rows.length)
+      throw new AccountingError("Không tìm thấy chứng từ.", 404);
+    if (!scanEnabled())
+      throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
+    await prisma.$transaction((tx) =>
+      workflow.history(tx, user, rows[0].entryId, "DOCUMENT_SCAN", {
+        documentId: id,
+      }),
+    );
+    return res.json(
+      await scanReceipt(
+        Buffer.from(rows[0].content),
+        rows[0].mime,
+        new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+        }),
+      ),
+    );
   }),
 );
 router.get(
