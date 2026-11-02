@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { AccountingError } from "./rules";
 export interface ScanResult {
   kind: "TRANSFER_RECEIPT" | "BALANCE_ALERT" | "OTHER";
+  direction: "IN" | "OUT" | null;
   amount: string | null;
   date: string | null;
   reference: string | null;
@@ -14,17 +15,27 @@ const SCHEMA = {
   type: "object",
   properties: {
     kind: { type: "string", enum: KINDS },
+    direction: nullable,
     amount: nullable,
     date: nullable,
     reference: nullable,
     note: nullable,
     bankBalanceAfter: nullable,
   },
-  required: ["kind", "amount", "date", "reference", "note", "bankBalanceAfter"],
+  required: [
+    "kind",
+    "direction",
+    "amount",
+    "date",
+    "reference",
+    "note",
+    "bankBalanceAfter",
+  ],
   additionalProperties: false,
 };
 const PROMPT = `Ảnh là biên lai chuyển khoản hoặc tin nhắn/thông báo biến động số dư của ngân hàng Việt Nam (thường là ACB). Đọc và trả JSON:
 - kind: TRANSFER_RECEIPT nếu là biên lai/màn hình chuyển khoản thành công; BALANCE_ALERT nếu là tin nhắn/thông báo biến động số dư; OTHER nếu không phải hai loại trên.
+- direction: IN nếu tiền vào tài khoản (nhận tiền, dấu +); OUT nếu tiền ra (chuyển đi, dấu -); null nếu không rõ.
 - amount: số tiền giao dịch, VND, chỉ gồm chữ số, không dấu, không phân cách (VD 1500000).
 - date: ngày giao dịch dạng YYYY-MM-DD.
 - reference: mã giao dịch / số tham chiếu / số bút toán, đúng như in trên ảnh.
@@ -32,6 +43,7 @@ const PROMPT = `Ảnh là biên lai chuyển khoản hoặc tin nhắn/thông b�
 - bankBalanceAfter: số dư sau giao dịch, VND, chỉ chữ số (có dấu - nếu âm). Chỉ điền khi ảnh ghi rõ số dư sau giao dịch.
 Ô nào không thấy trên ảnh, bị che, mờ, hoặc bạn không chắc chắn từng chữ số thì để null. Không suy đoán, không tự tính.`;
 const EMPTY = {
+  direction: null,
   amount: null,
   date: null,
   reference: null,
@@ -58,6 +70,7 @@ export function parseScan(raw: unknown, today: string): ScanResult {
       day <= today;
   return {
     kind,
+    direction: r.direction === "IN" || r.direction === "OUT" ? r.direction : null,
     amount: /^[1-9]\d{0,11}$/.test(amount) ? amount : null,
     date: validDay ? day : null,
     reference: reference && reference.length <= 100 ? reference : null,
@@ -79,23 +92,30 @@ export async function scanReceipt(
   if (!scanEnabled())
     throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
   client ??= new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const res = await client.models.generateContent({
-    model: "gemini-3.5-flash",
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { inlineData: { mimeType: mime, data: content.toString("base64") } },
-          { text: PROMPT },
-        ],
+  // Lỗi Gemini (hết hạn mức, quá giờ) phải báo rõ để người dùng nhập tay, không bị coi là "chưa xác nhận xử lý".
+  const res = await client.models
+    .generateContent({
+      model: "gemini-3.5-flash",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              inlineData: { mimeType: mime, data: content.toString("base64") },
+            },
+            { text: PROMPT },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseJsonSchema: SCHEMA,
+        httpOptions: { timeout: 30000 },
       },
-    ],
-    config: {
-      responseMimeType: "application/json",
-      responseJsonSchema: SCHEMA,
-      httpOptions: { timeout: 30000 },
-    },
-  });
+    })
+    .catch(() => {
+      throw new AccountingError("Chưa đọc được ảnh. Nhập tay.", 502);
+    });
   try {
     return parseScan(JSON.parse(res.text ?? ""), today);
   } catch {
