@@ -1,7 +1,8 @@
 /**
  * Release fixes for feat/salary-advance (read-only audit of 1101950b): five problems that would break everyday accounting work.
- * Each test reproduces one problem: it fails on 1101950b and passes after the fix. Every test runs and failures are listed at
- * the end (this file does not stop at the first failure). The server side of the same rules: api-server/tests/accounting-release-fixes-http.test.ts.
+ * Each test reproduces one problem: it fails on 1101950b and passes after the fix (2b, "Lưu nháp" takes the picked files along,
+ * is a follow-up: it fails on 60238a65). Every test runs and failures are listed at the end (this file does not stop at the first
+ * failure). The server side of the same rules: api-server/tests/accounting-release-fixes-http.test.ts.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,15 +15,18 @@ import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
 import type { AccountChoice } from "../src/components/accounting/paymentAccount";
 
 const results: [string, boolean][] = [];
-const test = (name: string, fn: () => void) => {
-  try {
-    fn();
-    results.push([name, true]);
-    console.log(`PASS: ${name}`);
-  } catch (e) {
-    results.push([name, false]);
-    console.error(`FAIL: ${name}\n   ${(e as Error).message.split("\n")[0]}`);
-  }
+const runs: Promise<void>[] = [];
+const test = (name: string, fn: () => void | Promise<void>) => {
+  runs.push((async () => {
+    try {
+      await fn();
+      results.push([name, true]);
+      console.log(`PASS: ${name}`);
+    } catch (e) {
+      results.push([name, false]);
+      console.error(`FAIL: ${name}\n   ${(e as Error).message.split("\n")[0]}`);
+    }
+  })());
 };
 const src = (file: string) => readFileSync(join(__dirname, "../src/components/accounting", file), "utf8");
 const one: AccountChoice = { state: "one", account: { id: "a1", name: "TK công ty", type: "BANK", bookTreatment: "COMPANY", isActive: true } };
@@ -71,9 +75,57 @@ test("2. “Lưu nháp” ghi lý do thiếu chứng từ giống “Ghi”, nê
   const ws = src("AccountingWorkspace.tsx");
   const save = ws.match(/async function saveDraft\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
   const record = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
-  assert.match(save, /!editing && quickModeOf\(draft\.kind\) \? withMissingDocumentReason\(draft, 0\) : draft/, "a new one-screen draft uploads no file, so it says “thiếu chứng từ”");
-  assert.match(save, /Tệp đã chọn chưa được gửi/, "files picked on the form are not silently dropped");
+  assert.match(save, /!editing && quickModeOf\(draft\.kind\) \? withMissingDocumentReason\(draft, pendingFiles\.length\) : draft/, "a new one-screen draft with no file says “thiếu chứng từ”");
   assert.match(record, /withMissingDocumentReason\(draft, pendingFiles\.length\)/, "“Ghi” uses the same rule");
+});
+
+// ── 2b (follow-up). "Lưu nháp" takes the picked files along, never twice ──
+/**
+ * A record on a fake server: GET gives its version, each document POST must carry it. One POST fails once: before the server
+ * stored the file ("before"), or after it stored it but the answer was lost ("lost"); like the real API, content already on the
+ * record is answered "already" without a second copy.
+ */
+const fakeRecord = (failAtDocument: number, when: "before" | "lost") => {
+  let version = 1, failed = false;
+  const docs: string[] = [];
+  const request = async (_path: string, options: RequestInit = {}) => {
+    if (!options.method) return { json: async () => ({ entry: { version } }) } as Response;
+    const form = options.body as FormData;
+    assert.equal(form.get("version"), String(version), "each file goes with the record's current version");
+    const name = (form.get("file") as File).name;
+    if (docs.includes(name)) return { json: async () => ({ success: true, already: true }) } as Response;
+    const fail = docs.length === failAtDocument && !failed;
+    if (fail && when === "before") { failed = true; throw new Error("Mất kết nối"); }
+    docs.push(name);
+    version++;
+    if (fail) { failed = true; throw new Error("Hết thời gian chờ"); }
+    return { json: async () => ({ success: true, already: false }) } as Response;
+  };
+  return { request, docs };
+};
+test("2b. “Lưu nháp” gửi luôn tệp đã chọn; gửi lại sau lỗi thì làm tiếp từ tệp chưa gửi, không tệp nào bị gửi hai lần", async () => {
+  const { attachFiles } = await import("../src/components/accounting/attachFiles");
+  const files = ["hoa-don.jpg", "phieu-xuat.png", "bien-nhan.pdf"].map((n) => new File(["x"], n));
+  for (const when of ["before", "lost"] as const) {
+    const server = fakeRecord(1, when);
+    let count = 0;
+    await assert.rejects(attachFiles(server.request, "e1", files, count, (n: number) => { count = n; }), /Mất kết nối|Hết thời gian chờ/);
+    assert.equal(count, 1, `${when}: only what the server confirmed counts`);
+    await attachFiles(server.request, "e1", files, count, (n: number) => { count = n; });
+    assert.deepEqual(server.docs, ["hoa-don.jpg", "phieu-xuat.png", "bien-nhan.pdf"], `${when}: every file once, in order`);
+    assert.equal(count, 3);
+  }
+  const ws = src("AccountingWorkspace.tsx");
+  const save = ws.match(/async function saveDraft\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  const record = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  const send = save.indexOf("await attachFiles(request, draft.id, pendingFiles, uploadedCount.current");
+  assert.ok(send > save.indexOf("await request("), "a new draft sends its files once the record exists");
+  assert.ok(send < save.indexOf("setNotice("), "“đã lưu” only after the files went up");
+  assert.match(save, /if \(!editing\)/, "editing a draft adds files in its Chứng từ tab, as before");
+  assert.doesNotMatch(save, /chưa được gửi/);
+  assert.match(record, /await attachFiles\(request, id, pendingFiles, uploadedCount\.current/, "“Ghi” uses the same upload");
+  assert.match(ws, /const pickFiles = \(files: File\[\]\) => \{ uploadedCount\.current = 0; setPendingFiles\(files\); \};/, "a changed file list is sent again from the start");
+  assert.equal((ws.match(/setFiles=\{pickFiles\}/g) || []).length, 2, "both forms pick files through it");
 });
 
 // ── 3. "Khoản riêng" on /accounting/bank ──
@@ -117,6 +169,8 @@ test("5. hướng dẫn và thông báo chỉ gọi tên mục có thật trong 
   for (const name of names) assert.ok(menu.includes(name.split(" › ")[0]), `“${name}” after saving names a menu item`);
 });
 
-const failed = results.filter(([, ok]) => !ok);
-console.log(`\n${results.length - failed.length}/${results.length} passed (release fixes)`);
-if (failed.length) process.exit(1);
+void Promise.all(runs).then(() => {
+  const failed = results.filter(([, ok]) => !ok);
+  console.log(`\n${results.length - failed.length}/${results.length} passed (release fixes)`);
+  if (failed.length) process.exit(1);
+});

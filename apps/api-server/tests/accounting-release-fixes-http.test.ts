@@ -57,6 +57,8 @@ const roleRow = async (name: string) => (await db.role.findFirst({ where: { name
 const day = (o = 0) => new Date(Date.now() + 7 * 3600000 + o * 86400000).toISOString().slice(0, 10);
 /** The automatic reason the web form writes when an expense is saved without a file (web: quickEntry.MISSING_DOCUMENT_LATER). */
 const MISSING_DOCUMENT_LATER = 'Chưa có chứng từ khi ghi; bổ sung sau.';
+/** A small real JPEG (the server reads the content, not the name); each call gives different bytes. */
+const jpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(1500), Buffer.from([0xff, 0xd9])]);
 
 async function main() {
   const tag = randomUUID().slice(0, 8);
@@ -108,6 +110,31 @@ async function main() {
     const e = (await call('acct', 'GET', `/entries/${withReason}`)).json.entry;
     assert.equal(e.status, 'APPROVED');
     assert.equal(e.missingDocumentReason, MISSING_DOCUMENT_LATER);
+  });
+
+  // Database: UNIQUE ("entryId","sha256") already stops a second copy; before this fix a resend got 409 and the screen could never finish.
+  await test('2b. Gửi lại đúng tệp đã có trên hồ sơ (mất câu trả lời rồi gửi lại): máy chủ báo “đã có” (200) thay vì lỗi 409, không thành 2 chứng từ; tệp khác vẫn thêm; nhân viên 403; tổ chức khác 404', async () => {
+    const id = await create('acct', { noParty: true, title: `Có biên nhận ${tag}` });
+    const send = async (who: string, bytes: Buffer, name: string) => {
+      const form = new FormData();
+      form.append('version', String(await version(id)));
+      form.append('file', new Blob([bytes], { type: 'image/jpeg' }), name);
+      const r = await fetch(root() + `/accounting/entries/${id}/documents`, { method: 'POST', headers: { authorization: `Bearer ${tokens[who]}` }, body: form });
+      return { status: r.status, json: await r.json().catch(() => null) };
+    };
+    const a = jpeg(), b = jpeg();
+    assert.equal((await send('acct', a, 'hoa-don.jpg')).status, 201);
+    const before = await version(id);
+    const again = await send('acct', a, 'hoa-don.jpg');
+    assert.equal(again.status, 200, JSON.stringify(again.json));
+    assert.equal(again.json.already, true, 'the server says it is already there');
+    assert.equal(await version(id), before, 'nothing changed on the record');
+    assert.equal((await send('acct', b, 'phieu-xuat.jpg')).status, 201, 'a different file is still added');
+    const e = (await call('acct', 'GET', `/entries/${id}`)).json;
+    assert.deepEqual(e.documents.map((d: any) => d.name).sort(), ['hoa-don.jpg', 'phieu-xuat.jpg']);
+    assert.equal(e.history.filter((h: any) => h.action === 'DOCUMENT_ADD').length, 2, 'one history line per real document');
+    assert.equal((await send('emp', a, 'x.jpg')).status, 403);
+    assert.equal((await send('acctb', b, 'x.jpg')).status, 404, 'another company cannot attach to this record');
   });
 
   await test('3. Khoản riêng: thiếu xác nhận → 400 CONFIRM_PERSONAL; có confirmPersonal → đổi loại; nhân viên 403; tổ chức khác 404', async () => {
