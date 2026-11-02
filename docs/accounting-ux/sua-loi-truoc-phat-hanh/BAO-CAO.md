@@ -1,4 +1,4 @@
-# Sửa 5 lỗi kế toán web trước khi phát hành `feat/salary-advance` (báo cáo)
+# Sửa 5 lỗi kế toán web trước khi phát hành `feat/salary-advance`, và bổ sung “Lưu nháp” gửi luôn tệp (báo cáo)
 
 **Nhánh:** `fix/accounting-release-bugs`, cắt từ `feat/salary-advance` tại `90b8db9e`.
 - `90b8db9e` = `1101950b` + 1 commit chỉ sửa app điện thoại. Web, API và `packages` giống hệt `1101950b` (`git diff --stat 1101950b 90b8db9e -- apps/web-admin apps/api-server packages` rỗng), nên mọi kết quả "trước khi sửa" dưới đây đúng cho `1101950b`.
@@ -14,6 +14,7 @@
 | 3 | `/accounting/bank`: chọn “Khoản riêng của chủ tài khoản” luôn bị từ chối, vì màn này không gửi `confirmPersonal`. | Chọn Khoản riêng (một dòng, hoặc tích nhiều dòng rồi “Áp dụng”) giờ mở bảng xác nhận: giải thích, ô tích “Khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.” (giống màn Cần xử lý), ô lý do. Nút “Xác nhận khoản riêng” chỉ bấm được sau khi tích, rồi gửi `confirmPersonal: true` kèm lý do nếu có. Máy chủ đòi lý do thì báo ngay trong bảng. |
 | 4 | Việc “Công nợ đến hạn hoặc quá hạn” đếm cả khoản đến hạn trong 7 ngày tới. Nhưng nút “Xem nợ” mở bộ lọc “Quá hạn”, nên ẩn mất các khoản chưa quá hạn (thử: việc báo 2 khoản, danh sách trống). | Thêm bộ lọc “Đến hạn hoặc quá hạn” (API `filter=DUE_SOON`). Bộ lọc này dùng **chung một điều kiện SQL** với việc đó. Nút “Xem nợ” mở bộ lọc này ở mục Công nợ. Bộ lọc “Quá hạn” giữ nguyên. |
 | 5 | Hướng dẫn nhanh (`/accounting/guide`) còn tả form 5 bước cũ và nút “Đưa tạm ứng” không có ở màn nào. Sau khi ghi ứng tiền, thông báo bảo xem ở “mục Tạm ứng”, trong khi menu tên là “Ứng tiền”. | Viết lại mục 2 cho form một màn hình. Viết lại mục 3 thành “Ứng tiền” (Ứng lương, Ứng tiền công việc), dùng đúng tên nút. Mục tìm lại hồ sơ đổi “Tạm ứng” thành “Ứng tiền”. Thông báo đổi thành “mục Ứng tiền › Ứng tiền công việc”. |
+| 6 (bổ sung theo yêu cầu) | “Lưu nháp” (cả form một màn hình lẫn form nhiều bước) không gửi các tệp chứng từ đã chọn; người dùng phải đính kèm lại ở tab Chứng từ. Gửi lại một tệp mà máy chủ đã lưu nhưng câu trả lời bị mất → lỗi 409 “Mã giao dịch/yêu cầu… đã tồn tại”, nên lần gửi lại không bao giờ xong (cả nút “Ghi”). | “Lưu nháp” gửi luôn tệp đã chọn, từng tệp một, cùng một hàm với nút “Ghi” (`attachFiles`). Gửi hỏng giữa chừng thì báo rõ “Đã lưu bản nháp nhưng mới gửi được X/Y tệp…”, bấm “Lưu nháp” lần nữa là gửi tiếp. Máy chủ trả “đã có” (200) cho tệp đã nằm trên hồ sơ, không lưu bản thứ hai. |
 
 **Phát hiện thêm: test cũ hỏng không phải do lỗi 1.** Test `accounting-ux` (“cash expense with no reference and no file is ready”) hỏng là do đồng hồ máy:
 - Test cố định ngày 05/11/2026, trong khi máy đang ở ngày 02/11/2026. Quy tắc “tiền đã đi thì ngày không được sau hôm nay” bắt lỗi.
@@ -30,10 +31,11 @@
 |---|---|---|
 | 1 | `truoc-1-chi-khong-nguoi-nhan.jpg`: “✗ Lưu hồ sơ: chưa xong” và “Thông tin chưa đầy đủ hoặc quá dài.” | `sau-1-chi-khong-nguoi-nhan-da-ghi.jpg`: “✓ Đã lưu và ghi nhận…, đã ghi lần chi 150.000 đ (tiền mặt…)”. Đối tượng “(Không có đối tượng)”. Chứng từ còn thiếu “Chưa có chứng từ khi ghi; bổ sung sau.” |
 | 1 (gõ chưa chọn) | `truoc-1b-ten-go-chua-chon.jpg`: gõ “Nhà xe Minh Phúc”, chưa bấm chọn → cùng lỗi máy chủ | `sau-1b-ten-go-chua-chon-bao-ro.jpg`: chữ đỏ dưới ô người nhận, “Còn 1 mục cần điền”, không gửi gì (log API không có `POST /entries`). Bấm “+ Thêm mới” rồi “Ghi” thì lưu được |
-| 2 | `truoc-2-luu-nhap-roi-ghi-nhan.jpg`: “Bổ sung chứng từ hoặc ghi lý do chưa có trước khi ghi nhận…” | `sau-2-luu-nhap-roi-ghi-nhan-duoc.jpg`: hồ sơ “Đã ghi nhận”, bước tiếp “Ghi đã chi”. `sau-2b-luu-nhap-co-tep-bao-ro.png`: chọn tệp rồi “Lưu nháp”, thông báo nói rõ “Tệp đã chọn chưa được gửi: đính kèm ở tab Chứng từ của hồ sơ.” |
+| 2 | `truoc-2-luu-nhap-roi-ghi-nhan.jpg`: “Bổ sung chứng từ hoặc ghi lý do chưa có trước khi ghi nhận…” | `sau-2-luu-nhap-roi-ghi-nhan-duoc.jpg`: hồ sơ “Đã ghi nhận”, bước tiếp “Ghi đã chi”. |
 | 3 | `truoc-3-khoan-rieng-bi-tu-choi.jpg`: “Xác nhận khoản này không liên quan công ty…”, không có chỗ nào để xác nhận | `sau-3a-khoan-rieng-hoi-xac-nhan.jpg`: bảng xác nhận, nút còn mờ. `sau-3b-khoan-rieng-can-ly-do.jpg`: có khoản công ty cùng số tiền, máy chủ đòi lý do. `sau-3c-khoan-rieng-da-luu.jpg`: “Đã phân loại 1 giao dịch là “Khoản riêng của chủ tài khoản”…” |
 | 4 | `truoc-4a-viec-cong-no-2-khoan.jpg` (việc báo 2 khoản) và `truoc-4b-xem-no-ra-danh-sach-rong.jpg` (“Quá hạn (0)”, danh sách trống) | `sau-4-xem-no-dung-danh-sach.jpg`: bộ lọc “Đến hạn hoặc quá hạn”, đủ 2 khoản (hạn 05/11 và 09/11) |
 | 5 | `truoc-5a-huong-dan-cu.jpg` (Bước 1–5, “Đưa tạm ứng”) và `truoc-5b-thong-bao-muc-tam-ung.jpg` (“mục Tạm ứng”) | `sau-5a-huong-dan-mot-man-hinh.jpg`, `sau-5b-huong-dan-ung-tien.jpg`, `sau-5c-thong-bao-muc-ung-tien.jpg` (“mục Ứng tiền › Ứng tiền công việc”) |
+| 6 | (không chụp; trước đây tệp chọn ở form mất sau “Lưu nháp”, hồ sơ có 0 chứng từ) | `sau-6a-luu-nhap-gui-kem-2-tep.jpg`: “Lưu nháp” kèm 1 JPG và 1 PDF → thông báo “Đã đính kèm 2 chứng từ.”, hồ sơ có “Chứng từ (2)”, rồi “Ghi nhận” được. `sau-6b-luu-nhap-loi-giua-chung.jpg`: tệp thứ 2 bị máy chủ từ chối → “Đã lưu bản nháp nhưng mới gửi được 1/3 tệp…”. `sau-6c-gui-tiep-khong-trung.jpg`: bỏ tệp lỗi, bấm “Lưu nháp” lần nữa → đúng 2 chứng từ, không trùng |
 
 ## 2. Người dùng thao tác thế nào
 
@@ -45,7 +47,8 @@
   - Quên bấm chọn thì form nhắc bằng chữ đỏ và không lưu gì.
 - **Chưa chắc thông tin:**
   - Bấm “Lưu nháp”, sau đó mở hồ sơ và bấm “Ghi nhận”: ghi nhận được ngay.
-  - Thiếu chứng từ thì bổ sung sau ở tab Chứng từ.
+  - Tệp chứng từ đã chọn ở form được gửi luôn cùng bản nháp. Chưa có tệp thì bổ sung sau ở tab Chứng từ.
+  - Gửi tệp hỏng giữa chừng (mất mạng, tệp không phải JPG/PNG/PDF): bản nháp vẫn được lưu, form báo đã gửi được mấy tệp. Sửa danh sách tệp nếu cần, rồi bấm “Lưu nháp” lần nữa; tệp đã gửi không bị gửi trùng.
 - **Khoản riêng ở Đối soát:**
   1. Ở dòng giao dịch, chọn “Khoản riêng của chủ tài khoản” (hoặc tích nhiều dòng, chọn loại đó rồi bấm “Áp dụng”).
   2. Tích “Khoản này không liên quan công ty…”.
@@ -61,6 +64,7 @@
 - **Lỗi 3:** trước đây không làm được ở màn này, phải sang “Cần xử lý”. Nay làm ngay tại dòng: chọn, tích, xác nhận.
   - Tích và xác nhận là 2 lần bấm có chủ đích. Quy tắc của máy chủ yêu cầu như vậy để không đẩy nhầm tiền công ty ra khỏi sổ.
 - **Lỗi 4:** trước đây bấm “Xem nợ” ra danh sách trống, phải tự đổi bộ lọc hoặc tìm. Nay 1 lần bấm.
+- **Bổ sung 6:** trước đây sau “Lưu nháp” phải mở tab Chứng từ và chọn lại từng tệp (thêm 2 thao tác cho mỗi tệp). Nay không thêm bước nào.
 
 ## 4. API và database xử lý ra sao
 
@@ -75,29 +79,36 @@
   - bộ lọc mới `DUE_SOON` của `GET /accounting/entries`.
 
   Đây là phần chỉ đọc. Vẫn lọc theo `organizationId` (qua `overview(org)`). Vai trò ngoài Kế toán và SUPER_ADMIN vẫn bị 403.
-- **Thứ tự triển khai: API phải lên trước web.** Web mới gọi `filter=DUE_SOON`; nếu API còn bản cũ, nút “Xem nợ” sẽ báo “Bộ lọc không hợp lệ.” Thứ tự này khớp với mục Triển khai trong CLAUDE.md (Render trước, Vercel sau).
+- **Bổ sung 6:** `POST /accounting/entries/:id/documents` (`routes/accounting.ts`):
+  - Tệp có cùng nội dung (`sha256`) đã nằm trên hồ sơ thì trả 200 `{ success: true, already: true }`. Không thêm dòng, không tăng version, không ghi lịch sử. Giống cách `files.link` đã làm với tệp trong hộp chứng từ.
+  - Tệp mới vẫn trả 201 như cũ (thêm `already: false`).
+  - Vẫn kiểm version, tổ chức, hồ sơ đã hủy, tối đa 5 chứng từ. Chốt chặn ở database giữ nguyên: unique index `("entryId","sha256")` từ migration `20261030090000` vẫn từ chối mọi bản thứ hai.
+- **Thứ tự triển khai: API phải lên trước web.** Web mới gọi `filter=DUE_SOON`; nếu API còn bản cũ, nút “Xem nợ” sẽ báo “Bộ lọc không hợp lệ.” Với bổ sung 6, nếu web lên trước thì gửi lại sau khi mất câu trả lời vẫn gặp 409 như cũ (không mất dữ liệu). Thứ tự này khớp với mục Triển khai trong CLAUDE.md (Render trước, Vercel sau).
 
 ## 5. Web và mobile đã liên thông chưa
 
 - App điện thoại không đổi.
 - App vốn đã gửi `noParty: true` (`apps/mobile/src/api/accountingEntry.ts:206`) và tự ghi lý do thiếu chứng từ. Nay web làm giống app.
 - Bộ lọc `DUE_SOON` chỉ web dùng.
+- Bổ sung 6 có lợi cho app: app gửi ảnh chứng từ qua cùng đường `POST /entries/:id/documents`. Gửi lại ảnh sau khi mất câu trả lời giờ nhận 200 “đã có” thay vì 409. App coi mọi mã 2xx là thành công nên không cần sửa app. Chưa thử trên điện thoại.
 
 ## 6. Test nào đạt
 
 **Test mới:**
-- `apps/web-admin/tests/release-fixes.test.ts`: 8 kiểm tra, đã thêm vào chuỗi `npm test`.
-  - Code cũ: **0/8** (mọi kiểm tra đều tái hiện lỗi).
-  - Sau sửa: **8/8**.
-- `apps/api-server/tests/accounting-release-fixes-http.test.ts`: 5 kiểm tra, HTTP thật, đăng nhập thật, Postgres thật.
-  - Code API cũ: **3/5**. 2 kiểm tra của lỗi 4 hỏng vì “Bộ lọc không hợp lệ.” 3 kiểm tra quy tắc máy chủ của lỗi 1–3 đạt, cho thấy web phải gửi đúng như đã sửa.
-  - Sau sửa: **5/5** trên cả hai database: `p0test_ux` (dựng bằng `db push`) và `p0test_relfix` (dựng bằng `migrate deploy`, có các CHECK như production).
-  - Các trường hợp được kiểm: đúng người; nhân viên 403; tổ chức khác 404 (Khoản riêng) và không thấy công nợ của nhau; bộ lọc lạ 400.
+- `apps/web-admin/tests/release-fixes.test.ts`: 9 kiểm tra, đã thêm vào chuỗi `npm test`.
+  - Code cũ `1101950b`: **0/8** cho 8 kiểm tra của lỗi 1–5 (mọi kiểm tra đều tái hiện lỗi).
+  - Kiểm tra 2b (bổ sung 6) trên `60238a65`: hỏng (7/9; kiểm tra 2 và 2b hỏng). 2b giả lập máy chủ với 2 kiểu hỏng: hỏng trước khi máy chủ lưu, và máy chủ đã lưu nhưng mất câu trả lời. Cả hai lần gửi lại đều cho đủ 3 tệp, mỗi tệp đúng 1 lần.
+  - Sau sửa: **9/9**.
+- `apps/api-server/tests/accounting-release-fixes-http.test.ts`: 6 kiểm tra, HTTP thật, đăng nhập thật, Postgres thật.
+  - Code API cũ: **3/5** cho 5 kiểm tra đầu. 2 kiểm tra của lỗi 4 hỏng vì “Bộ lọc không hợp lệ.” 3 kiểm tra quy tắc máy chủ của lỗi 1–3 đạt, cho thấy web phải gửi đúng như đã sửa.
+  - Kiểm tra 2b trên API `60238a65`: hỏng, gửi lại đúng tệp nhận **409** (5/6).
+  - Sau sửa: **6/6** trên cả hai database: `p0test_ux` (dựng bằng `db push`) và `p0test_relfix` (dựng bằng `migrate deploy`, có các CHECK như production).
+  - Các trường hợp được kiểm: đúng người; nhân viên 403; tổ chức khác 404 (Khoản riêng, gắn chứng từ) và không thấy công nợ của nhau; bộ lọc lạ 400; gửi lại đúng tệp thì không thêm chứng từ, không tăng version, không thêm lịch sử.
 
 **Bộ test cũ, sau sửa:** (các con số ở mục “Kết quả chạy cuối”).
 
 **Test cũ đã sửa theo thay đổi có chủ đích (cùng commit):**
-- `accounting-ux`: “Đưa tạm ứng” đổi thành “Ứng tiền công việc”; ngày cố định đổi thành hôm nay.
+- `accounting-ux`: “Đưa tạm ứng” đổi thành “Ứng tiền công việc”; ngày cố định đổi thành hôm nay. Bổ sung 6: kiểm thứ tự “Ghi” (lưu hồ sơ → gửi tệp qua `attachFiles` → ghi nhận → ghi tiền) và việc chỉ đếm tệp sau khi máy chủ trả lời.
 - `entry-wizard`: mẫu dò lời gọi `toRequestBody` trong `saveDraft`. Vẫn kiểm việc gửi version khi sửa.
 - `statement-import`: đếm 3 bảng (thêm bảng Khoản riêng) cùng hiện nguyên văn lỗi máy chủ.
 
@@ -106,6 +117,11 @@
 - “+ Thêm mới” → “Đổi” → để trống → “Ghi” lưu thành “(Không có đối tượng)”, không còn báo nhầm;
 - “Lưu nháp” khoản không có người nhận → “Ghi nhận” thành công;
 - database xác nhận các hồ sơ thử đều `APPROVED`, ghi nhận trực tiếp, có lý do thiếu chứng từ; dòng sao kê ghi `PERSONAL` kèm lý do và 1 dòng lịch sử.
+
+**Trình duyệt, bổ sung 6:** ảnh `sau-6*`.
+- “Lưu nháp” kèm 2 tệp → hồ sơ có 2 chứng từ, không có lý do thiếu chứng từ, “Ghi nhận” được.
+- 3 tệp với tệp giữa bị máy chủ từ chối → báo “mới gửi được 1/3 tệp”. Bỏ tệp lỗi, bấm lại → log API: hồ sơ gửi lại (cùng id, không tạo bản mới), JPG trả **200 “đã có”**, PDF 201. Database: đúng 2 chứng từ, 2 dòng lịch sử `DOCUMENT_ADD`.
+- “Ghi” kèm 1 tệp → lưu, ghi nhận, ghi tiền, “Chứng từ (1)”: bước gửi tệp dùng chung vẫn chạy đúng.
 
 ## Lỗi cũ (có trên commit gốc), tách khỏi lỗi mới
 
@@ -120,7 +136,10 @@
 
 ## 7. Phần nào chưa chạy, chưa kiểm
 
-- **Gửi tệp khi “Lưu nháp” (có từ trước, ở cả form một màn hình lẫn form nhiều bước):** “Lưu nháp” vẫn chưa gửi tệp đã chọn. Nay thông báo nói rõ điều đó, và hồ sơ ghi thiếu chứng từ đúng với thực tế. Nên làm tiếp: gửi tệp cùng bản nháp.
+- **Bổ sung 6:**
+  - Mất mạng thật chưa thử. Đã giả lập bằng test (hỏng trước khi lưu, mất câu trả lời) và trên trình duyệt bằng một tệp bị máy chủ từ chối.
+  - Form nhiều bước (lương, chuyển tiền) dùng cùng hàm `saveDraft`, nhưng chưa thử “Chỉ lưu nháp” kèm tệp trên trình duyệt.
+  - Nếu lưu nháp hỏng giữa chừng rồi bỏ một tệp **đã gửi** khỏi danh sách, tệp đó vẫn nằm trên hồ sơ.
 - Chưa chạy bộ PGlite (`apps/api-server/tests/*.test.cjs`). Máy chủ không đổi đường ghi tiền; đường ghi tiền đã được kiểm bằng HTTP trên database dựng từ migration.
 - Chưa chạy eslint.
 - App điện thoại không đổi, không chạy test mobile.
@@ -135,16 +154,19 @@
 
 ## 8. Commit nào
 
-Cả hai commit nằm trên nhánh `fix/accounting-release-bugs`, nối tiếp `90b8db9e` (đầu nhánh `feat/salary-advance` lúc làm). Gộp vào `feat/salary-advance` sẽ là fast-forward nếu nhánh đó chưa có commit mới.
+Các commit nằm trên nhánh `fix/accounting-release-bugs`, nối tiếp `90b8db9e` (đầu nhánh `feat/salary-advance` lúc làm). Gộp vào `feat/salary-advance` sẽ là fast-forward nếu nhánh đó chưa có commit mới.
 - `0cb16be5`: fix(accounting), 5 lỗi trước phát hành, gồm sửa và test (16 tệp).
-- Commit ngay sau `0cb16be5`: docs(accounting), báo cáo này và 19 ảnh chụp.
+- `60238a65`: docs(accounting), báo cáo và ảnh chụp.
+- `f98e6709`: fix(accounting), bổ sung 6, “Lưu nháp” gửi luôn tệp; máy chủ trả “đã có” thay vì 409 (7 tệp).
+- Commit ngay sau `f98e6709`: docs(accounting), cập nhật báo cáo này, thêm ảnh `sau-6*`, bỏ ảnh `sau-2b` (thông báo tạm “tệp chưa được gửi” không còn).
 
 ## 9. Đã tự nghiệm thu được chưa
 
-**Đạt** cho cả 5 lỗi trên môi trường thử nghiệm cục bộ: test tái hiện hỏng trước khi sửa và đạt sau khi sửa; thử trên trình duyệt có ảnh trước và sau; HTTP test đạt trên database dựng từ migration.
+**Đạt** cho cả 5 lỗi và phần bổ sung 6 trên môi trường thử nghiệm cục bộ: test tái hiện hỏng trước khi sửa và đạt sau khi sửa; thử trên trình duyệt có ảnh; HTTP test đạt trên database dựng từ migration.
 
 Rủi ro còn lại:
-- Phải deploy API trước web (lỗi 4).
+- Phải deploy API trước web (lỗi 4, bổ sung 6).
+- Bổ sung 6 đổi câu trả lời của máy chủ cho mọi nơi gửi chứng từ (web và app): gửi lại đúng tệp đã có nhận 200 “đã có” thay vì 409. Không nơi nào trong code dựa vào mã 409 này; app nhận mọi mã 2xx.
 - Bản nháp đã lưu trên code cũ vẫn thiếu lý do. Chưa có trên production vì nhánh chưa phát hành; database thử nghiệm còn 1 bản nháp như vậy.
 
 ## Cách tự thử
@@ -169,12 +191,13 @@ Chạy trên code cuối cùng của nhánh, trước khi commit.
 
 | Kiểm tra | Trước khi sửa | Sau khi sửa |
 |---|---|---|
-| Web, mọi tệp test (`node scripts/run-all-tests.js`) | 70 tệp: 68 đạt; hỏng `accounting-ux` (đồng hồ) và `calm-payroll` (cũ) | 71 tệp: **70 đạt**; chỉ còn `calm-payroll` (cũ) |
-| Web, `npm test` (dừng ở test hỏng đầu tiên) | dừng ở `accounting-ux` | chạy qua `entry-wizard` 16, `accounting-ux` 19, `release-fixes` 8/8, `statement-import` 13…, dừng ở `calm-payroll` (cũ). 4 test sau nó chạy riêng đều đạt: `calm-payroll-adjust`, `calm-dashboard`, `calm-employee`, `calm-sys` |
-| Web `npx tsc --noEmit -p .` | — | 0 lỗi |
-| Web `npm run build` | — | đạt, 27 trang. Cấu hình dự án bỏ qua kiểm kiểu khi build; phần này đã kiểm bằng `tsc` ở dòng trên. Bản build có đủ các chữ mới |
+| Web, mọi tệp test (`node scripts/run-all-tests.js`) | 70 tệp: 68 đạt; hỏng `accounting-ux` (đồng hồ) và `calm-payroll` (cũ) | 71 tệp: **70 đạt**; chỉ còn `calm-payroll` (cũ). Chạy lại sau bổ sung 6: giống hệt |
+| Web, `npm test` (dừng ở test hỏng đầu tiên) | dừng ở `accounting-ux` | chạy qua `entry-wizard` 16, `accounting-ux` 19, `release-fixes` 9/9, `statement-import` 13…, dừng ở `calm-payroll` (cũ). 4 test sau nó chạy riêng đều đạt: `calm-payroll-adjust`, `calm-dashboard`, `calm-employee`, `calm-sys` |
+| Web `npx tsc --noEmit -p .` | — | 0 lỗi (cả sau bổ sung 6) |
+| Web `npm run build` | — | đạt, 27 trang (cả sau bổ sung 6). Cấu hình dự án bỏ qua kiểm kiểu khi build; phần này đã kiểm bằng `tsc` ở dòng trên. Bản build có đủ các chữ mới |
 | API `npx tsc --noEmit -p .` | — | 0 lỗi |
-| API HTTP `accounting-release-fixes-http` | 3/5 (code API cũ) | **5/5** trên `p0test_ux` và `p0test_relfix` |
+| API HTTP `accounting-release-fixes-http` | 3/5 (code API cũ); kiểm tra 2b hỏng trên `60238a65` (409) | **6/6** trên `p0test_ux` và `p0test_relfix` |
+| API HTTP chứng từ, sau bổ sung 6 (cả hai database) | — | `accounting-files-http` 10/10, `mobile-accounting-http` 5/5, `tasks` 9/9, `gate2` 8/8, `m2` 14/14 (`p0test_ux`) và 13/14 (`p0test_relfix`, lỗi cũ) |
 | API HTTP liên quan, trên `p0test_ux` | tasks 9/9, gate2 8/8, parties 21/21, wave1 23/23, m2 14/14, mobile-accounting 5/5, salary-advance 16/16 | giống hệt |
 | Như trên, trên `p0test_relfix` (dựng từ migration) | như trên, trừ m2 13/14 (cũ) và salary-advance 15/16 (chập chờn) | như trên, m2 13/14 (cũ), salary-advance 16/16 |
 
