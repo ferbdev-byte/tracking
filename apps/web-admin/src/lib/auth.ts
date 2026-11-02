@@ -52,6 +52,14 @@ export function canViewPayroll(role?: string | null): boolean {
   return role === 'SUPER_ADMIN' || role === 'ACCOUNTANT';
 }
 
+/**
+ * Kiểm tra quyền quản trị bảng lương (khớp requirePayrollAdmin phía API).
+ * Chỉ SUPER_ADMIN được truy cập.
+ */
+export function canManagePayroll(role?: string | null): boolean {
+  return role === 'SUPER_ADMIN';
+}
+
 export function getUserInfo(): { username: string; role: string; } | null {
   const token = getToken();
   if (!token) return null;

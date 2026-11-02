@@ -601,7 +601,6 @@ export default function PayrollPage() {
 
         {/* Modal Nhập bảng chấm công từ Excel */}
         <TimesheetImportModal
-          standardWorkDays={28}
           open={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
           onSuccess={(periodId) => {
