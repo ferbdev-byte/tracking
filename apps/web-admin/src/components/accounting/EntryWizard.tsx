@@ -373,7 +373,7 @@ export function FilePicker({ id, files, setFiles, disabled }: { id: string; file
   );
 }
 
-export function PartyPicker({ draft, set, request, error, uid }: { draft: Draft; set: (p: Partial<Draft>) => void; request: Req; error?: string; uid: string }) {
+export function PartyPicker({ draft, set, request, error, uid, onQuery }: { draft: Draft; set: (p: Partial<Draft>) => void; request: Req; error?: string; uid: string; onQuery?: (q: string) => void }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Party[]>([]);
   const [suggestions, setSuggestions] = useState<{ name: string; uses: number }[]>([]);
@@ -413,6 +413,7 @@ export function PartyPicker({ draft, set, request, error, uid }: { draft: Draft;
       const { data } = await res.json();
       set({ partyId: data.id, party: data.name, noParty: false });
       setQ("");
+      onQuery?.("");
     } catch (e: any) {
       // A duplicate answers with the existing partner: reuse it instead of making a second one.
       // Names that differ only by accents may be different partners: ask, never decide for the user.
@@ -449,7 +450,7 @@ export function PartyPicker({ draft, set, request, error, uid }: { draft: Draft;
   return (
     <div>
       <label htmlFor={`${uid}-party-q`} className="acct-label">{partyWord(draft.kind)}: gõ tên hoặc mã số thuế để tìm</label>
-      <input id={`${uid}-party-q`} value={q} maxLength={100} autoComplete="off" placeholder="Ví dụ: Hòa Phát" aria-invalid={error ? true : undefined} aria-describedby={`${uid}-party-hint`} onChange={(e) => setQ(e.target.value)} className={inputStyle} />
+      <input id={`${uid}-party-q`} value={q} maxLength={100} autoComplete="off" placeholder="Ví dụ: Hòa Phát" aria-invalid={error ? true : undefined} aria-describedby={`${uid}-party-hint`} onChange={(e) => { setQ(e.target.value); onQuery?.(e.target.value); }} className={inputStyle} />
       <p id={`${uid}-party-hint`} className="acct-hint">Tìm không phân biệt hoa/thường và dấu tiếng Việt. Chọn một dòng bên dưới, hoặc thêm mới.</p>
       <ul className="mt-2 grid gap-1" aria-label="Kết quả tìm" style={{ margin: "8px 0 0", padding: 0, listStyle: "none" }}>
         {results.map((p) => (

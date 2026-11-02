@@ -211,6 +211,8 @@ export const filters = {
   REVIEW: "Chờ duyệt",
   PAYMENT: "Chưa thu/chi xong",
   SETTLEMENT: "Ứng chưa quyết toán",
+  // same debts as the "Công nợ đến hạn hoặc quá hạn" task: due within 7 days or already past due
+  DUE_SOON: "Đến hạn hoặc quá hạn",
   OVERDUE: "Quá hạn",
   RECONCILE: "Chưa đối chiếu",
 };

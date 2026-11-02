@@ -9,7 +9,7 @@ export type Tasks = { generatedAt: string; role?: string; groups: TaskGroup[]; t
 
 /** Where the main button of a row goes. "entry" = open that record here; "filter" = the record list with that filter; "href" = another screen. */
 export type Go = { kind: "href"; href: string } | { kind: "entry"; id: string } | { kind: "filter"; filter: string };
-const FILTER: Record<string, string> = { REVIEW: "REVIEW", PAYMENT: "PAYMENT", SETTLEMENT: "SETTLEMENT", DEBT_DUE: "OVERDUE", RETURNED: "DRAFT", DRAFT: "DRAFT" };
+const FILTER: Record<string, string> = { REVIEW: "REVIEW", PAYMENT: "PAYMENT", SETTLEMENT: "SETTLEMENT", DEBT_DUE: "DUE_SOON", RETURNED: "DRAFT", DRAFT: "DRAFT" };
 export const OWNER_ONLY = ["PAYROLL_ADJUSTMENT_REVIEW"];
 
 export function goFor(g: TaskGroup): Go {

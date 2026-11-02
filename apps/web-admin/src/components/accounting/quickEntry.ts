@@ -4,6 +4,7 @@ import { payOf, validAmount, KINDS_WITHOUT_PARTY } from "./entryForm";
 import { today } from "./types";
 import type { AccountChoice } from "./paymentAccount";
 import { NO_BANK_ACCOUNT } from "./paymentAccount";
+import { needsDocumentToPost } from "./recordPlan";
 
 export type QuickMode = "money" | "debt" | "advance";
 type KindChoice = { kind: string; label: string; verb: string; help: string; example: string; paidByDefault: boolean };
@@ -32,14 +33,16 @@ export function quickModeOf(kind: string): QuickMode | null {
 }
 
 export type Problem = { field: string; text: string };
-/** What still blocks "Ghi" ([] = ready). The server checks all of it again. */
-export function quickProblems(mode: QuickMode, d: Draft, bank: AccountChoice): Problem[] {
+/** What still blocks "Ghi" ([] = ready). The server checks all of it again. `typedParty`: text left in the party search box. */
+export function quickProblems(mode: QuickMode, d: Draft, bank: AccountChoice, typedParty = ""): Problem[] {
   const p: Problem[] = [];
   const pay = payOf(d);
   if (!validAmount(d.amount)) p.push({ field: "amount", text: "Nhập số tiền lớn hơn 0." });
   if (!d.title.trim()) p.push({ field: "title", text: mode === "advance" ? "Ghi ngắn gọn ứng để làm gì." : "Ghi ngắn gọn khoản này là gì." });
   const hasParty = d.noParty || !!d.partyId || !!d.party.trim();
-  if (!hasParty && !KINDS_WITHOUT_PARTY.includes(d.kind)) p.push({ field: "party", text: mode === "advance" ? "Chọn nhân viên nhận tiền ứng." : "Chọn hoặc thêm người/đơn vị liên quan." });
+  // A name typed but not chosen is never dropped silently (it would be saved as "no party").
+  if (!hasParty && typedParty.trim()) p.push({ field: "party", text: `Đã gõ “${typedParty.trim()}” nhưng chưa chọn: bấm vào tên trong danh sách hoặc “+ Thêm mới”. Không có người cụ thể thì xóa chữ đã gõ.` });
+  else if (!hasParty && !KINDS_WITHOUT_PARTY.includes(d.kind)) p.push({ field: "party", text: mode === "advance" ? "Chọn nhân viên nhận tiền ứng." : "Chọn hoặc thêm người/đơn vị liên quan." });
   if (mode === "debt" && !d.dueDate) p.push({ field: "dueDate", text: "Công nợ cần hạn thanh toán." });
   if (mode === "debt" && d.dueDate && d.date && d.dueDate < d.date) p.push({ field: "dueDate", text: "Hạn không được trước ngày ghi." });
   if (!d.date) p.push({ field: "date", text: "Chọn ngày." });
@@ -54,6 +57,9 @@ export function quickProblems(mode: QuickMode, d: Draft, bank: AccountChoice): P
 
 /** The record's "thiếu chứng từ" reason when an expense is saved without a file (owner: save it, add the document later). */
 export const MISSING_DOCUMENT_LATER = "Chưa có chứng từ khi ghi; bổ sung sau.";
+/** The draft as sent when `files` documents go up with it: same rule for "Ghi" and "Lưu nháp", so "Ghi nhận" is never refused later. */
+export const withMissingDocumentReason = (d: Draft, files: number): Draft =>
+  needsDocumentToPost(d.kind) && !files && !d.missingDocumentReason.trim() ? { ...d, missingDocumentReason: MISSING_DOCUMENT_LATER } : d;
 
 /** A payment reference when none is typed: the server needs one per payment; it is a slip number, never a fake bank code. */
 export const autoPaymentReference = (kind: string, entryId: string, date: string) =>

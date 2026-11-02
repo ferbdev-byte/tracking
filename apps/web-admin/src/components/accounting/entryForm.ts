@@ -95,7 +95,8 @@ export function toRequestBody(d: Draft, version?: number) {
     missingDocumentReason: d.missingDocumentReason,
   };
   if (d.partyId) body.partyId = d.partyId;
-  else if (d.noParty) body.noParty = true;
+  // Income/expense with nobody chosen = "no party": the server needs it said explicitly and refuses an empty name.
+  else if (d.noParty || (!d.party.trim() && KINDS_WITHOUT_PARTY.includes(d.kind))) body.noParty = true;
   else body.party = d.party.trim();
   if (d.payrollSlipId) body.payrollSlipId = d.payrollSlipId;
   if (version !== undefined) body.version = version;

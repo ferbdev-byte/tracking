@@ -154,6 +154,7 @@ router.get(
       PAYMENT: Prisma.sql`"status"='APPROVED' AND "amount">paid`,
       SETTLEMENT: Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`,
       OVERDUE: Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`,
+      DUE_SOON: DEBT_DUE_SOON,
       RECONCILE: Prisma.sql`"status"='APPROVED' AND ("reconciledVersion" IS NULL OR "reconciledVersion"<>"version")`,
     };
     if (
@@ -199,6 +200,8 @@ router.get(
 const canApproveNow = (_role: string) => true; // hiện trạng: ACCOUNTANT & SUPER_ADMIN (D-02 sẽ thay)
 const canReviewPayrollAdjustment = (role: string) => role === "SUPER_ADMIN"; // đã áp dụng ở P0
 const TODAY = Prisma.sql`(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+/** Debts due within 7 days or already past due: the "Công nợ đến hạn" task and the list its button opens (filter DUE_SOON). */
+const DEBT_DUE_SOON = Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`;
 const TASK_LIMIT = 5;
 const isoDay = (value: unknown) =>
   value ? (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10) : null;
@@ -325,7 +328,7 @@ router.get(
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "amount">paid AND "kind" NOT IN ('RECEIVABLE','PAYABLE')`, Prisma.sql`"dueDate" ASC NULLS LAST,"updatedAt" ASC,"id"`, "Ghi nhận"));
 
     queue("DEBT_DUE", "Công nợ đến hạn hoặc quá hạn", "Khoản phải thu/phải trả đã duyệt, còn lại > 0 và hạn trong 7 ngày tới hoặc đã qua.",
-      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
+      entryGroup(org, DEBT_DUE_SOON, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
 
     queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
