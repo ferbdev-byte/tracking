@@ -1756,7 +1756,18 @@ export default function AccountingWorkspace() {
                       payload: { ...current.payload, ...fields, version },
                     },
                   );
-                  void openDetail(e.id, detailTab);
+                  // Không gọi openDetail: nó chuyển về màn chi tiết và đóng form ghi tiền.
+                  setDetail(
+                    (d) =>
+                      d && {
+                        ...d,
+                        entry: {
+                          ...d.entry,
+                          version,
+                          documents: d.entry.documents + 1,
+                        },
+                      },
+                  );
                 }}
               />
             )}
