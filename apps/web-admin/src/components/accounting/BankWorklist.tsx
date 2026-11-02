@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
+import SureMatchCard from "./SureMatchCard";
 import { money, inputStyle, buttonStyle, primaryStyle } from "./types";
 import { useFunder, classLabelFor, receivedFrom } from "./funderName";
 import { errorWithFix } from "../guide/errorCatalog";
@@ -109,6 +110,8 @@ export default function BankWorklist() {
       </header>
       {error && <p role="alert" className="acct-alert">{error}</p>}
       {notice && <p role="status" className="acct-notice">{notice}</p>}
+      {/* đợt 3: one press for the lines that have exactly one recorded payment; the rest stay below, one by one */}
+      <SureMatchCard onDone={() => void load()} />
       {!work && !error && <StateBlock kind="loading" title="Đang tải…" />}
 
       {work && (

@@ -14,6 +14,7 @@ import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
 import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check } from "./myWorkLogic";
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
 import QuickLineBox from "./QuickLineBox";
+import { SureMatchHint } from "./SureMatchCard";
 import type { Draft } from "./entryForm";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -158,6 +159,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
       {error && <p role="alert" className="acct-alert">{error}</p>}
 
       <QuickLineBox request={request} onRecord={onQuick} onOpenForm={onQuickForm} onSalaryAdvance={onSalaryAdvance} />
+      <SureMatchHint />
 
       {intro && (
         <section className="acct-card acct-intro" aria-labelledby="intro-h">
