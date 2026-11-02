@@ -63,7 +63,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     title: "Sao kê và đối soát",
     steps: [
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
-      "Khi đã có: vào “Sao kê & đối soát”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
+      "Khi đã có: vào “Ngân hàng”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],
   },
   {

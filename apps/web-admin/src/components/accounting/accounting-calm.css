@@ -619,3 +619,12 @@ select.acct-input { padding-right: 28px; }
 @keyframes acct-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (max-width: 560px) { .acct-quickline-row { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .acct-quickline-card { animation: none; } }
+
+/* ── Làm lại Kế toán, đợt 2: five areas; Thiết lập is the gear at the end; pages of an area sit in one row below ── */
+.acct .acct-subtab-gear { margin-left: auto; }
+.acct-area-nav { margin-bottom: 12px; }
+/* the gear is an icon only, so it stays visible where the other tab icons are hidden (narrow screens) */
+.acct .acct-subtab-gear .calm-subtab > svg { display: inline-block; width: 18px; height: 18px; }
+/* the area row mixes in-page buttons and links: same height, and the open page looks selected either way */
+.acct-area-nav > a { display: inline-flex; align-items: center; }
+.acct-area-nav > button[aria-current] { background: var(--calm-surface); color: var(--calm-navy); font-weight: 600; box-shadow: 0 1px 2px rgba(18, 26, 43, 0.08); }

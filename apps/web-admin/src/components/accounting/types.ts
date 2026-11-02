@@ -112,7 +112,7 @@ export const modules: {
       "Chọn người nhận hoặc trả tiền, nhập số tiền và nội dung, chọn đã trả chưa.",
       "Có chứng từ thì đính kèm; chưa có vẫn lưu được, bổ sung sau.",
       "Bấm Ghi. Không cần người khác duyệt.",
-      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Sao kê & đối soát”.",
+      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Ngân hàng”.",
     ],
   },
   {

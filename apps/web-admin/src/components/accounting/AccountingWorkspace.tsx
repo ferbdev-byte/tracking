@@ -6,6 +6,7 @@ import ReceiptScan from "./ReceiptScan";
 import MyWork, { type Start } from "./MyWork";
 import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
+import ListStateChip from "./ListStateChip";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
 import { PAY_DEFAULTS, recordSteps, payVerb, needsDocumentToPost, paidLaterByDefault, type RecordStepId } from "./recordPlan";
@@ -24,6 +25,8 @@ import {
   AccountingSubTabs,
   AccountingForbidden,
   AccountingChecking,
+  AreaSubNav,
+  areaOf,
   useWorklistCount,
   takeRequestedModule,
   takeRequestedEntry,
@@ -646,6 +649,8 @@ export default function AccountingWorkspace() {
         }}
       />
       <div className="acct-page">
+        {/* "Sổ thu chi" (đợt 2): Thu & Chi, Ứng tiền, Công nợ and Chứng từ & dữ liệu sit in one row inside the area */}
+        {areaOf(section) === "cash" && <AreaSubNav area="cash" active={section} onSelect={(target) => { if (!busy) switchModule(target); }} />}
         {/* The picture guides still show the previous layout of these five screens: they stay on the other tabs, here the help is on the page itself. */}
         {children}
       </div>
@@ -1051,7 +1056,8 @@ export default function AccountingWorkspace() {
                           )}
                         </td>
                         <td>
-                          <FourStatusBar entry={row} compact />
+                          {/* one word per row; the record itself still shows every dimension (FourStatusBar) */}
+                          <ListStateChip entry={row} />
                         </td>
                         <td className="whitespace-nowrap">
                           <p className={`acct-strong acct-num${overdue ? " acct-danger-text" : ""}`}>{money(balance(row))}</p>

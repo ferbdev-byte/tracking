@@ -51,17 +51,51 @@ interface SectionItem {
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
   // The menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
   // stays reachable at the end until it is retired (gate 5).
+  // Làm lại Kế toán, đợt 2 (owner approved the prototype 02/11/2026): five areas, Thiết lập behind the gear.
   { id: "overview", label: "Hôm nay", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
-  { id: "cash", label: "Thu & Chi", href: "/accounting", icon: FileText, match: [] },
-  { id: "advances", label: "Ứng tiền", href: "/accounting", icon: HandCoins, match: [] },
-  { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
+  { id: "cash", label: "Sổ thu chi", href: "/accounting", icon: FileText, match: ["/accounting/data"] },
+  { id: "bank", label: "Ngân hàng", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
   { id: "payroll", label: "Lương", href: "/accounting", icon: Banknote, match: [] },
-  { id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data", icon: FileSpreadsheet, match: ["/accounting/data"] },
-  { id: "bank", label: "Sao kê & đối soát", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
-  { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
-  { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
+  { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder", "/accounting/cashflow"] },
   { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide", "/accounting/cashbook"] },
 ];
+
+/** What used to be separate menu items now sits one level down, inside its area. Nothing is removed and no URL changes. */
+export const AREA_PAGES: Record<"cash" | "reports", SectionItem[]> = {
+  cash: [
+    { id: "cash", label: "Thu & Chi", href: "/accounting", icon: FileText, match: [] },
+    { id: "advances", label: "Ứng tiền", href: "/accounting", icon: HandCoins, match: [] },
+    { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
+    { id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data", icon: FileSpreadsheet, match: ["/accounting/data"] },
+  ],
+  reports: [
+    { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
+    { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
+  ],
+};
+/** The menu area a page belongs to. */
+const AREA_OF: Partial<Record<AccountingSection, AccountingSection>> = {
+  advances: "cash", debts: "cash", data: "cash", entries: "cash", worklist: "bank", cashflow: "reports", cashbook: "settings",
+};
+export const areaOf = (s: AccountingSection): AccountingSection => AREA_OF[s] ?? s;
+
+/** The pages inside "Sổ thu chi" or "Báo cáo": in-page buttons for the jobs on /accounting, links for the other pages. */
+export function AreaSubNav({ area, active, onSelect }: { area: "cash" | "reports"; active: AccountingSection; onSelect?: (s: AccountingModuleSection) => void }) {
+  return (
+    <nav aria-label={area === "cash" ? "Sổ thu chi" : "Báo cáo"} className="acct-seg acct-area-nav">
+      {AREA_PAGES[area].map((p) => {
+        const current = p.id === active ? "page" : undefined;
+        if (onSelect && isModuleSection(p.id))
+          return <button key={p.id} type="button" aria-current={current} onClick={() => onSelect(p.id as AccountingModuleSection)}>{p.label}</button>;
+        return (
+          <Link key={p.id} href={p.href} aria-current={current} onClick={isModuleSection(p.id) ? () => requestAccountingModule(p.id as Module) : undefined}>
+            {p.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 /** The two views inside "Sao kê": the lines still to process, and importing / reconciling statements. */
 export function BankSubNav({ current }: { current: "worklist" | "bank" }) {
@@ -127,19 +161,21 @@ export function AccountingSubTabs({ active, count, onSelect, pathname }: Account
       <ul className="calm-subtabs-list">
         {ACCOUNTING_SECTIONS.map((item) => {
           const Icon = item.icon;
-          const isActive = active ? active === item.id : item.match.some((m) => current === m || current.startsWith(`${m}/`));
+          const isActive = active ? areaOf(active) === item.id : item.match.some((m) => current === m || current.startsWith(`${m}/`));
           const hasCount = item.id === "overview" && typeof count === "number";
-          const label = hasCount ? `${item.label}, ${count} việc` : undefined;
+          // Thiết lập is the gear at the end: the icon shows, the word stays for screen readers and on hover
+          const gear = item.id === "settings";
+          const label = hasCount ? `${item.label}, ${count} việc` : gear ? item.label : undefined;
           const inner = (
             <>
               <Icon size={16} aria-hidden="true" />
-              <span>{item.label}</span>
+              <span className={gear ? "sr-only" : undefined}>{item.label}</span>
               {hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}
             </>
           );
           const inPage = onSelect && isModuleSection(item.id);
           return (
-            <li key={item.id} className="calm-subtabs-li">
+            <li key={item.id} className={gear ? "calm-subtabs-li acct-subtab-gear" : "calm-subtabs-li"} title={gear ? item.label : undefined}>
               {inPage ? (
                 <button type="button" className="calm-subtab" aria-current={isActive ? "page" : undefined} aria-label={label} onClick={() => onSelect(item.id as AccountingModuleSection)}>
                   {inner}
@@ -177,10 +213,12 @@ export interface AccountingShellProps {
 export default function AccountingShell({ section, children, onSelectSection, countEnabled, guide }: AccountingShellProps) {
   const role = useClientRole();
   const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
+  const area = areaOf(section);
   return (
     <div className="acct" data-accounting-section={section}>
       <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
       <div className="acct-page">
+        {(area === "cash" || area === "reports") && <AreaSubNav area={area} active={section} onSelect={onSelectSection} />}
         {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
         {guide !== false && <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>}
         {children}
