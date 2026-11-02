@@ -35,9 +35,10 @@ export default function FigureTile({ label, value, format, tint, icon: Glyph, no
   const body = (
     <>
       {Glyph && t ? <View style={[s.icon, { backgroundColor: t.bg }]}><Glyph size={18} color={t.fg} strokeWidth={2} /></View> : null}
-      <Text style={s.label} numberOfLines={2}>{label}</Text>
+      {/* Labels wrap and amounts shrink to fit one line: on a 320 dp phone or with a large system font nothing is cut. */}
+      <Text style={s.label}>{label}</Text>
       {typeof value === 'number'
-        ? <CountUp value={value} format={format} style={valueStyle} numberOfLines={1} accessibilityLabel={shown} />
+        ? <CountUp value={value} format={format} style={valueStyle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72} accessibilityLabel={shown} />
         : <Text style={valueStyle} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>}
       {note ? <Text style={[s.note, noteTone === 'warn' && s.noteWarn]} numberOfLines={2}>{note}</Text> : null}
     </>

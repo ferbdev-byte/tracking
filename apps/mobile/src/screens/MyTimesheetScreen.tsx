@@ -143,8 +143,8 @@ const st = StyleSheet.create({
   tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
   tileCell: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dow: { width: `${100 / 7}%`, textAlign: 'center', ...theme.typography.captionBold, color: c.inkMuted, paddingBottom: 4 },
-  cellWrap: { width: `${100 / 7}%`, padding: 3 },
+  dow: { width: '14.28%', textAlign: 'center', ...theme.typography.captionBold, color: c.inkMuted, paddingBottom: 4 },
+  cellWrap: { width: '14.28%', padding: 3 }, // not 100/7 %: Android wraps the 7th cell (CN) to a new line
   cell: { aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', minHeight: 40 },
   cellFuture: { borderWidth: 1, borderColor: c.line },
   cellOn: { borderWidth: 2, borderColor: c.navy },
