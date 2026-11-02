@@ -19,7 +19,7 @@ module.exports = async function accountingFixture(seed = false) {
     if (target === path.join(root, 'src/db.ts')) return { prisma };
     if (modules.has(target)) return modules.get(target);
     const mod = { exports: {} }; modules.set(target, mod.exports);
-    vm.runInNewContext(ts.transpileModule(fs.readFileSync(target, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText, { module: mod, exports: mod.exports, Date, Buffer, BigInt, Error, Number, JSON, require: name => name.startsWith('.') ? load(path.resolve(path.dirname(target), name + '.ts')) : require(name) });
+    vm.runInNewContext(ts.transpileModule(fs.readFileSync(target, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText, { module: mod, exports: mod.exports, Date, Buffer, BigInt, Error, Number, JSON, console, require: name => name.startsWith('.') ? load(path.resolve(path.dirname(target), name + '.ts')) : require(name) });
     return mod.exports;
   }
   await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT,"employeeCode" TEXT); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
@@ -27,7 +27,10 @@ module.exports = async function accountingFixture(seed = false) {
   for (const a of Object.values(actors)) await db.query('INSERT INTO "User" VALUES ($1,$2,$3,$4,$5)', [a.id, a.organizationId, a.id === 'maker' ? 'Kế toán (mẫu)' : a.id === 'checker' ? 'Người duyệt (mẫu)' : a.id + ' (mẫu)', a.id, 'NV-DEMO']);
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261031090000_accounting_bank/migration.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102100000_accounting_cashbook/migration.sql'), 'utf8'));
   const bank = load(path.join(root, 'src/services/accounting/bank.ts'));
+  const cashbook = load(path.join(root, 'src/services/accounting/cashbook.ts'));
+  const notify = load(path.join(root, 'src/services/accounting/notify.ts'));
   const service = load(path.join(root, 'src/services/accounting/workflow.ts'));
   const run = (fn, who, ...args) => prisma.$transaction(tx => fn(tx, who, ...args));
   const get = async id => (await db.query('SELECT * FROM "AccountingEntry" WHERE id=$1', [id])).rows[0];
@@ -54,5 +57,5 @@ module.exports = async function accountingFixture(seed = false) {
   app.use(express.json({ limit: '50kb' }));
   app.use((req, _res, next) => { req.authUser = actors[req.headers['x-fixture-actor']] || actors.user; next(); });
   app.use('/api/v1/accounting', load(path.join(root, 'src/routes/accounting.ts')).default);
-  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe, bank };
+  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe, bank, cashbook, notify };
 };

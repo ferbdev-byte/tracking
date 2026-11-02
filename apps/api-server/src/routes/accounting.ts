@@ -14,7 +14,9 @@ import {
   date,
 } from "../services/accounting/rules";
 import * as bank from "../services/accounting/bank";
+import * as cashbook from "../services/accounting/cashbook";
 import * as workflow from "../services/accounting/workflow";
+import { afterAction } from "../services/accounting/notify";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -279,6 +281,7 @@ for (const [path, handler] of Object.entries({
       await prisma.$transaction((tx) =>
         handler(tx, actor(req), uuid(req.params.id), req.body),
       );
+      void afterAction(prisma, actor(req), path, req.params.id, req.body);
       return res.json({ success: true });
     }),
   );
@@ -398,6 +401,37 @@ router.get("/bank", safe(async(req,res)=>{
  const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC,m.id DESC LIMIT 51 OFFSET ${candidatePage*50}`;
  return res.json(serialize({...result,candidates:candidates.slice(0,50),candidatesHasMore:candidates.length>50}));
 }));
+router.get(
+  "/cashbook",
+  safe(async (req, res) => {
+    const from = date(req.query.from),
+      to = date(req.query.to);
+    if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400000)
+      throw new AccountingError("Chọn khoảng ngày tối đa 366 ngày.", 400);
+    const result = await prisma.$transaction(
+      (tx) => cashbook.ledger(tx, actor(req).organizationId, { from, to }),
+      { isolationLevel: "RepeatableRead" },
+    );
+    return res.json(serialize(result));
+  }),
+);
+router.get(
+  "/cashbook/balance",
+  safe(async (req, res) =>
+    res.json({
+      balance: await cashbook.currentBalance(prisma, actor(req).organizationId),
+    }),
+  ),
+);
+router.put(
+  "/cashbook/settings",
+  safe(async (req, res) => {
+    await prisma.$transaction((tx) =>
+      cashbook.saveSettings(tx, actor(req), req.body),
+    );
+    return res.json({ success: true });
+  }),
+);
 router.post("/bank/import",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,actor(req),req.body),{timeout:30000}))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;

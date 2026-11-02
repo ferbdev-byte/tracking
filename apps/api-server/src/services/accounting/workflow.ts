@@ -17,6 +17,7 @@ import {
   serialize,
   ACCOUNTING_KINDS,
 } from "./rules";
+import { bankBalance } from "./cashbook";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
   id: string;
@@ -258,7 +259,8 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     paidDate = actualDate(input.date),
     via = method(input.method),
     reference = text(input.reference, 100),
-    note = text(input.note || "", 1000, false);
+    note = text(input.note || "", 1000, false),
+    bankAfter = via === "BANK" ? bankBalance(input.bankBalanceAfter) : null;
   const requestHash = hash(actor, [
     "PAYMENT",
     id,
@@ -267,6 +269,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     via,
     reference,
     note,
+    ...(bankAfter === null ? [] : [String(bankAfter)]),
   ]);
   // Lock before idempotency lookup: parallel retries wait, then see the first committed request.
   const e = await entry(tx, actor, id);
@@ -286,7 +289,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
         "Phiếu lương đã đổi số tiền. Chưa được ghi thanh toán.",
       );
   }
-  await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash") VALUES (${requestId},${id},${actor.organizationId},${actor.id},'PAYMENT',${direction(e.kind)},${value},${via},${reference},${paidDate}::date,${note},${requestHash})`;
+  await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","bankBalanceAfter") VALUES (${requestId},${id},${actor.organizationId},${actor.id},'PAYMENT',${direction(e.kind)},${value},${via},${reference},${paidDate}::date,${note},${requestHash},${bankAfter})`;
   await touch(tx, actor, id);
   await history(tx, actor, id, "PAYMENT", {
     id: requestId,
@@ -295,6 +298,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     method: via,
     reference,
     note,
+    bankBalanceAfter: bankAfter,
   });
 }
 export async function settle(tx: DB, actor: Actor, id: string, input: any) {
@@ -306,7 +310,8 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
   if (!["EXPENSE", "CASH_RETURN"].includes(kind))
     throw new AccountingError("Chọn quyết toán chi phí hoặc hoàn tiền.", 400);
   const via = kind === "CASH_RETURN" ? method(input.method) : "",
-    reference = kind === "CASH_RETURN" ? text(input.reference, 100) : "";
+    reference = kind === "CASH_RETURN" ? text(input.reference, 100) : "",
+    bankAfter = via === "BANK" ? bankBalance(input.bankBalanceAfter) : null;
   const missing = text(input.missingDocumentReason || "", 500, false);
   const requestHash = hash(actor, [
     "SETTLE",
@@ -318,6 +323,7 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
     via,
     reference,
     missing,
+    ...(bankAfter === null ? [] : [String(bankAfter)]),
   ]);
   const e = await entry(tx, actor, id);
   if (
@@ -344,7 +350,7 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
   }
   await tx.$executeRaw`INSERT INTO "AccountingSettlement" ("id","entryId","organizationId","createdBy","kind","amount","date","note","requestHash") VALUES (${requestId},${id},${actor.organizationId},${actor.id},${kind},${value},${at}::date,${note},${requestHash})`;
   if (kind === "CASH_RETURN")
-    await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","settlementId","requestHash") VALUES (${randomUUID()},${id},${actor.organizationId},${actor.id},'ADVANCE_RETURN','IN',${value},${via},${reference},${at}::date,${note},${requestId},${requestHash})`;
+    await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","settlementId","requestHash","bankBalanceAfter") VALUES (${randomUUID()},${id},${actor.organizationId},${actor.id},'ADVANCE_RETURN','IN',${value},${via},${reference},${at}::date,${note},${requestId},${requestHash},${bankAfter})`;
   await touch(tx, actor, id);
   await history(tx, actor, id, "SETTLEMENT", {
     id: requestId,
@@ -355,6 +361,7 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
     missingDocumentReason: missing,
     method: via,
     reference,
+    bankBalanceAfter: bankAfter,
   });
 }
 export async function reconcile(tx: DB, actor: Actor, id: string, input: any) {

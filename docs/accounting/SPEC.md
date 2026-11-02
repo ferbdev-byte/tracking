@@ -50,7 +50,7 @@
 
 ## Chứng từ và điều chỉnh
 - JPG/PNG/PDF, tối đa 2 MB/tệp, 5 tệp/hồ sơ; kiểm tra chữ ký tệp, tải qua API có quyền, không public URL.
-- Không đưa số dư tiền mặt/ngân hàng, thuế, lợi nhuận hoặc báo cáo pháp định khi chưa có dữ liệu/công thức được xác nhận.
+- Không đưa số dư tiền mặt, thuế, lợi nhuận hoặc báo cáo pháp định khi chưa có dữ liệu/công thức được xác nhận. Số dư ngân hàng chỉ hiển thị trong Sổ quỹ ACB theo công thức ở mục dưới (chủ doanh nghiệp xác nhận 02/11/2026).
 - Sai sót sau ghi tiền: lập yêu cầu điều chỉnh có lý do, người khác duyệt; giữ dòng tiền gốc và tạo bút toán đối ứng, không cập nhật/xóa dòng gốc.
 - Không tự điều chỉnh phiếu lương nguồn, chấm công hoặc GPS.
 
@@ -82,9 +82,19 @@ Migration 20261030090000_internal_accounting đang chưa áp dụng, đã thay n
 Thứ tự sau khi được phép: backup ngoài Git → chạy đúng một migration → deploy API → kiểm tra role/tenant → deploy web → kiểm tra luồng bằng dữ liệu được đánh dấu thử nghiệm. Không phát hành lương hoặc ghi nhận tiền thật khi chỉ kiểm tra triển khai.
 
 ## Ngân hàng & Đối soát ACB — bản nhập sao kê
-- Chưa nối API ACB; không hiển thị số dư như dữ liệu ngân hàng đã xác minh.
+- Chưa nối API ACB. Số dư trong Sổ quỹ là số tính từ dòng tiền đã ghi, so với số dư do kế toán nhập theo tin nhắn biến động; không phải số dư ngân hàng đã xác minh.
 - Nhập Excel theo mẫu 5 cột date/reference/direction/amount/description; tối đa 100 dòng, 2MB. Mã giao dịch gốc bắt buộc; bản nhập là thông tin do kế toán cung cấp.
 - Sao kê nhập lại cùng tài khoản/mã và nội dung giống nhau được bỏ qua; nội dung khác trả xung đột và rollback toàn lần nhập.
 - Chỉ ghép với một dòng tiền BANK đã ghi nhận trên hồ sơ APPROVED, đúng tiền/chiều, chưa đảo/chưa ghép. Người dùng xác nhận người nhận, ngày và nội dung; không ghép tự động chỉ theo số tiền.
 - Ghép không tạo dòng tiền; lưu lịch sử sao kê và lịch sử hồ sơ trong một transaction. Nếu dòng tiền bị đảo sau đó, màn hình cảnh báo cần kiểm tra. Bản đầu chưa hỗ trợ bỏ ghép hoặc phân bổ một giao dịch cho nhiều dòng tiền.
 - Migration bổ sung 20261031090000_accounting_bank tạo hai bảng RLS; quyền API dùng cùng guard kế toán.
+
+## Sổ quỹ ACB — số dư theo tin nhắn biến động
+- Một tài khoản theo dõi mỗi tổ chức (hiện là ACB Co-founder). Chỉ SUPER_ADMIN đặt tên tài khoản, số dư đầu kỳ và ngày đầu kỳ; mỗi lần đổi lưu lịch sử kèm lý do (AccountingCashbookHistory).
+- Số dư hệ thống = số dư đầu kỳ + dòng tiền chuyển khoản (BANK) từ ngày đầu kỳ, sắp theo ngày, thời điểm ghi, id. Khoản đã đảo và bút toán đảo cùng bị loại khỏi số dư, vì ngân hàng không ghi khoản nhập sai. Tiền mặt không vào sổ.
+- Khi ghi thu/chi hoặc hoàn ứng bằng chuyển khoản, kế toán có thể nhập "Số dư ACB sau giao dịch" theo tin nhắn biến động. Mỗi dòng báo Khớp / Lệch (ngân hàng − hệ thống) / Chưa nhập. Không bắt buộc nhập, không tự sửa số liệu khi lệch.
+- Luồng duyệt giữ nguyên: lập → gửi duyệt → người khác duyệt → ghi tiền.
+- Thông báo ngay cho mọi SUPER_ADMIN (trừ người thao tác), lưu vào Notification và gửi push + socket `accounting_activity`: hồ sơ gửi duyệt, yêu cầu điều chỉnh, và mỗi lần ghi tiền (kèm số dư còn lại và mức lệch nếu có). Gửi sau khi transaction commit; lỗi gửi không làm hỏng thao tác.
+- Xuất Excel đối chiếu theo khoảng ngày (mặc định tuần thứ 2–chủ nhật): sheet chi tiết và sheet tổng hợp (đầu kỳ, thu, chi, cuối kỳ, lệch gần nhất, tổng theo nhóm).
+- Migration 20261102100000_accounting_cashbook: thêm cột AccountingMovement.bankBalanceAfter (có thể rỗng), bảng AccountingCashbook và AccountingCashbookHistory (RLS). Chỉ thêm, không đổi dữ liệu cũ.
+- Kiểm thử: node apps/api-server/tests/accounting-cashbook.test.cjs (cùng cách đặt ACCOUNTING_TEST_PGLITE).

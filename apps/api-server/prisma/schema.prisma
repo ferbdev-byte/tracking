@@ -814,6 +814,7 @@ model AccountingMovement {
  originalMovementId String? @unique
  settlementId String? @unique
  requestHash String
+ bankBalanceAfter BigInt?
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -825,6 +826,7 @@ model AccountingMovement {
  @@unique([organizationId, method, reference])
  @@index([entryId, organizationId], map: "AccountingMovement_entry")
  @@index([organizationId, date], map: "AccountingMovement_org_date")
+ @@index([organizationId, method, date], map: "AccountingMovement_org_bank")
 }
 model AccountingDocument {
  id String @id
