@@ -3,6 +3,7 @@ import "./accounting.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
+import ReceiptScan from "./ReceiptScan";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import {
   ArrowLeft,
@@ -1742,6 +1743,23 @@ export default function AccountingWorkspace() {
                 />
               </div>
             </section>
+            {action.type === "payment" && action.payload.method === "BANK" && (
+              <ReceiptScan
+                request={request}
+                entryId={e.id}
+                version={Number(action.payload.version)}
+                expected={e.remaining}
+                onRead={(fields, version) => {
+                  setAction((current) =>
+                    current && {
+                      ...current,
+                      payload: { ...current.payload, ...fields, version },
+                    },
+                  );
+                  void openDetail(e.id, detailTab);
+                }}
+              />
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               {action.type === "settlement" && (
                 <Field label="Loại xử lý">
