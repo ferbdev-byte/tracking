@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { getGfxState, subscribeGfx, GfxState, setGfxSetting, GfxSetting, createFpsWatchdog } from '@/lib/gfx';
+import { useForceMotion } from './useReducedMotion';
 
 export function useGfxQuality(): {
   state: GfxState;
@@ -11,15 +12,16 @@ export function useGfxQuality(): {
   isHigh: boolean;
   isLow: boolean;
 } {
-  const [state, setState] = useState<GfxState>(getGfxState);
+  const forceMotion = useForceMotion();
+  const [state, setState] = useState<GfxState>(() => getGfxState(forceMotion));
 
   useEffect(() => {
     // Cập nhật state ban đầu trên client
-    setState(getGfxState());
+    setState(getGfxState(forceMotion));
 
     // Lắng nghe thay đổi setting
     const unsubscribe = subscribeGfx((newState) => {
-      setState(newState);
+      setState(forceMotion ? getGfxState(true) : newState);
     });
 
     // Kích hoạt FPS watchdog trong 2s đầu nếu đang bật 3D
@@ -29,7 +31,7 @@ export function useGfxQuality(): {
       unsubscribe();
       cancelWatchdog();
     };
-  }, []);
+  }, [forceMotion]);
 
   return {
     state,
@@ -40,4 +42,3 @@ export function useGfxQuality(): {
     isLow: state.tier === 'low',
   };
 }
-

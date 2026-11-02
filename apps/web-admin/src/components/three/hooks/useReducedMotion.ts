@@ -1,9 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { createContext, createElement, useContext, useState, useEffect, type ReactNode } from 'react';
 import { checkPrefersReducedMotion } from '@/lib/gfx';
 
+// Trang bọc trong ForceMotionProvider luôn chạy hiệu ứng, bỏ qua tùy chọn giảm chuyển động của OS.
+const ForceMotionContext = createContext(false);
+
+export function ForceMotionProvider({ children }: { children: ReactNode }) {
+  return createElement(ForceMotionContext.Provider, { value: true }, children);
+}
+
+export function useForceMotion(): boolean {
+  return useContext(ForceMotionContext);
+}
+
 export function useReducedMotion(): boolean {
+  const forceMotion = useForceMotion();
   const [prefersReduced, setPrefersReduced] = useState(false);
 
   useEffect(() => {
@@ -22,5 +34,5 @@ export function useReducedMotion(): boolean {
     }
   }, []);
 
-  return prefersReduced;
+  return !forceMotion && prefersReduced;
 }

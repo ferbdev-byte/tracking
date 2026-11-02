@@ -102,9 +102,10 @@ export function setGfxSetting(setting: GfxSetting): void {
 
 /**
  * Tính toán mức chất lượng thực tế đang áp dụng
+ * ignoreReducedMotion: trang cố ý luôn chạy hiệu ứng (vd. login) dù OS bật giảm chuyển động
  */
-function resolveTier(setting: GfxSetting): GfxTier {
-  if (!isWebGLAvailable() || checkPrefersReducedMotion()) {
+function resolveTier(setting: GfxSetting, ignoreReducedMotion = false): GfxTier {
+  if (!isWebGLAvailable() || (!ignoreReducedMotion && checkPrefersReducedMotion())) {
     return 'off';
   }
   if (setting === 'off') return 'off';
@@ -134,7 +135,7 @@ export function getDprForTier(tier: GfxTier): number {
   }
 }
 
-export function getGfxState(): GfxState {
+export function getGfxState(ignoreReducedMotion = false): GfxState {
   if (typeof window === 'undefined') {
     return {
       setting: 'auto',
@@ -146,7 +147,7 @@ export function getGfxState(): GfxState {
   }
 
   currentSetting = getStoredGfxSetting();
-  currentTier = resolveTier(currentSetting);
+  currentTier = resolveTier(currentSetting, ignoreReducedMotion);
 
   return {
     setting: currentSetting,
