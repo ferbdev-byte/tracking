@@ -13,6 +13,8 @@ import { useFunder, fundingArrived, funderInText, fundedTitle } from "./funderNa
 import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
 import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check } from "./myWorkLogic";
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
+import QuickLineBox from "./QuickLineBox";
+import type { Draft } from "./entryForm";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const INTRO_KEY = "acct-today-intro-v2";
@@ -49,13 +51,16 @@ export type Start = "expense" | "income" | "advance" | "purchase-now" | "purchas
  *   D. recent records (who made them, what, state, open).
  * End-of-day / end-of-month checks stay available, folded. Read-only: every write happens on the screen a button opens.
  */
-export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, recent, summary, actor }: {
+export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, onQuick, onQuickForm, recent, summary, actor }: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
   onOpenEntry: (id: string) => void;
   onSeeAll: (filter: string) => void;
   onWant: (want: Start) => void;
   onOpenModule: (module: Module, filter?: string) => void;
   onSalaryAdvance: () => void;
+  /** "Ghi nhanh": save this Draft with the form's own steps / open the form with it. */
+  onQuick: (draft: Omit<Draft, "id">) => void;
+  onQuickForm: (draft: Omit<Draft, "id">) => void;
   /** This month's newest records (null while loading). */
   recent: Entry[] | null;
   summary: Summary | null;
@@ -151,6 +156,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load()} aria-label="Tải lại trang Hôm nay"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
       </div>
       {error && <p role="alert" className="acct-alert">{error}</p>}
+
+      <QuickLineBox request={request} onRecord={onQuick} onOpenForm={onQuickForm} onSalaryAdvance={onSalaryAdvance} />
 
       {intro && (
         <section className="acct-card acct-intro" aria-labelledby="intro-h">

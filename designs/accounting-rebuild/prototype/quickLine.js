@@ -109,7 +109,10 @@ var QuickLine = (() => {
     }
     return null;
   }
-  var UNIT = { k: 1000n, nghin: 1000n, ngan: 1000n, tr: 1000000n, trieu: 1000000n, cu: 1000000n, m: 1000000n, ty: 1000000000n, ti: 1000000000n };
+  var THOUSAND = BigInt(1e3);
+  var MILLION = BigInt(1e6);
+  var BILLION = BigInt(1e9);
+  var UNIT = { k: THOUSAND, nghin: THOUSAND, ngan: THOUSAND, tr: MILLION, trieu: MILLION, cu: MILLION, m: MILLION, ty: BILLION, ti: BILLION };
   function moneyOf(word, next) {
     const m = word.match(/^(\d+(?:[.,]\d+)*)(k|nghin|ngan|tr|trieu|cu|m|ty|ti)?(\d{1,3})?(d|vnd)?$/);
     if (!m) return null;
@@ -126,7 +129,7 @@ var QuickLine = (() => {
       if (tail && frac) return { problem: `Kh\xF4ng hi\u1EC3u s\u1ED1 ti\u1EC1n \u201C${word}\u201D.` };
       const scaleDigits = scale.toString().length - 1;
       if (decimals.length > scaleDigits) return { problem: `Kh\xF4ng hi\u1EC3u s\u1ED1 ti\u1EC1n \u201C${word}\u201D.` };
-      const value2 = BigInt(intPart || "0") * scale + (decimals ? BigInt(decimals.padEnd(scaleDigits, "0")) : 0n);
+      const value2 = BigInt(intPart || "0") * scale + (decimals ? BigInt(decimals.padEnd(scaleDigits, "0")) : BigInt(0));
       return { value: value2, units };
     }
     if (tail) return null;
@@ -134,7 +137,7 @@ var QuickLine = (() => {
     const grouped = /^\d{1,3}([.,]\d{3})+$/.test(num);
     if (!grouped && /[.,]/.test(num)) return { problem: `Kh\xF4ng hi\u1EC3u s\u1ED1 ti\u1EC1n \u201C${word}\u201D. G\xF5 1.500.000 ho\u1EB7c 1tr5.` };
     const value = BigInt(digits);
-    if (value < 1000n) return { problem: `S\u1ED1 ti\u1EC1n \u201C${word}\u201D l\xE0 ${word} \u0111\u1ED3ng hay ${word}.000 \u0111\u1ED3ng? G\xF5 ${word}k n\u1EBFu l\xE0 ${word}.000 \u0111.` };
+    if (value < THOUSAND) return { problem: `S\u1ED1 ti\u1EC1n \u201C${word}\u201D l\xE0 ${word} \u0111\u1ED3ng hay ${word}.000 \u0111\u1ED3ng? G\xF5 ${word}k n\u1EBFu l\xE0 ${word}.000 \u0111.` };
     return { value, units: 1 };
   }
   function addDays(iso, n) {
@@ -194,7 +197,7 @@ var QuickLine = (() => {
     }
     const partyHit = whoIn(toks, ctx.parties ?? []);
     const personHit = whoIn(toks, ctx.people ?? []);
-    const kind = kindOf(toks, partyHit && (!personHit || partyHit.start <= personHit.start) ? partyHit : null);
+    const kind = kindOf(toks, partyHit && (!personHit || partyHit.start <= personHit.start) ? partyHit : null) ?? ctx.kind ?? null;
     const isAdvance = kind === "WORK_ADVANCE" || kind === "SALARY_ADVANCE";
     const who = isAdvance ? personHit : partyHit;
     if (who) take(toks, who.start, who.end - who.start);
@@ -275,7 +278,17 @@ var QuickLine = (() => {
     let title = rest.map((t) => t.raw).join(" ").replace(/\s+/g, " ").trim();
     if (title) title = title[0].toLocaleUpperCase("vi-VN") + title.slice(1);
     const content = ` ${key(title)} `;
-    const category = (ctx.categories ?? []).find((c) => c.words.some((w) => content.includes(` ${key(w)} `))) ?? null;
+    let category = null;
+    let earliest = Infinity;
+    for (const c of ctx.categories ?? []) {
+      for (const w of c.words) {
+        const at = content.indexOf(` ${key(w)} `);
+        if (at >= 0 && at < earliest) {
+          earliest = at;
+          category = c;
+        }
+      }
+    }
     const isDebt = kind === "PAYABLE" || kind === "RECEIVABLE";
     const paid = !!kind && !isDebt && !unpaid;
     if (!kind) missing.unshift("\u0110\xE2y l\xE0 kho\u1EA3n chi, thu, n\u1EE3 hay \u1EE9ng?");

@@ -133,7 +133,9 @@ test("the review step says what will happen, including that no bank money moves"
 const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
 const mywork = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
 test("source contract: one write at a time, in order; ids made once so a retry never creates or pays twice; success only after the server", () => {
-  const fn = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  // recordEntry(input?) — "Ghi nhanh" hands it a Draft: the same steps, never an earlier form's finished steps
+  const fn = ws.match(/async function recordEntry\(input\?: Draft\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  assert.match(fn, /const done: RecordStepId\[\] = !input && progress\?\.done \? \[\.\.\.progress\.done\] : \[\];/, "a quick line starts from no finished step");
   const at = (s: string) => { const i = fn.indexOf(s); assert.ok(i >= 0, s); return i; };
   assert.ok(at('request("/entries", { method: "POST"') < at("/documents`") && at("/documents`") < at("/transition`") && at("/transition`") < at("/payments`"));
   assert.match(fn, /if \(done\.includes\(step\)\) continue;/, "confirmed steps are skipped on retry");

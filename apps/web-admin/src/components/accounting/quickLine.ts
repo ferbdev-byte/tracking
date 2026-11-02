@@ -27,6 +27,8 @@ export interface LineContext {
   /** Employees, for advances. */
   people?: LinePerson[];
   categories?: LineCategory[];
+  /** The kind the user picked with a button when the line did not say it (the line still wins when it does). */
+  kind?: LineKind;
 }
 
 export interface LineDraft {
@@ -119,7 +121,9 @@ function kindOf(toks: Tok[], partyAt: { start: number; end: number } | null): Li
 }
 
 // ── amount ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-const UNIT: Record<string, bigint> = { k: 1000n, nghin: 1000n, ngan: 1000n, tr: 1000000n, trieu: 1000000n, cu: 1000000n, m: 1000000n, ty: 1000000000n, ti: 1000000000n };
+// BigInt(…) rather than 1000n: the web app compiles for targets without BigInt literals
+const THOUSAND = BigInt(1000), MILLION = BigInt(1000000), BILLION = BigInt(1000000000);
+const UNIT: Record<string, bigint> = { k: THOUSAND, nghin: THOUSAND, ngan: THOUSAND, tr: MILLION, trieu: MILLION, cu: MILLION, m: MILLION, ty: BILLION, ti: BILLION };
 
 /** "350k", "1tr2", "5tr45", "1,5tr", "1ty2", "1.500.000", "1500000" (+ optional next-token unit) → đồng, or a reason. */
 function moneyOf(word: string, next?: string): { value: bigint; units: number } | { problem: string } | null {
@@ -135,7 +139,7 @@ function moneyOf(word: string, next?: string): { value: bigint; units: number } 
     if (tail && frac) return { problem: `Không hiểu số tiền “${word}”.` };
     const scaleDigits = scale.toString().length - 1;
     if (decimals.length > scaleDigits) return { problem: `Không hiểu số tiền “${word}”.` };
-    const value = BigInt(intPart || "0") * scale + (decimals ? BigInt(decimals.padEnd(scaleDigits, "0")) : 0n);
+    const value = BigInt(intPart || "0") * scale + (decimals ? BigInt(decimals.padEnd(scaleDigits, "0")) : BigInt(0));
     return { value, units };
   }
   if (tail) return null;
@@ -143,7 +147,7 @@ function moneyOf(word: string, next?: string): { value: bigint; units: number } 
   const grouped = /^\d{1,3}([.,]\d{3})+$/.test(num);
   if (!grouped && /[.,]/.test(num)) return { problem: `Không hiểu số tiền “${word}”. Gõ 1.500.000 hoặc 1tr5.` };
   const value = BigInt(digits);
-  if (value < 1000n) return { problem: `Số tiền “${word}” là ${word} đồng hay ${word}.000 đồng? Gõ ${word}k nếu là ${word}.000 đ.` };
+  if (value < THOUSAND) return { problem: `Số tiền “${word}” là ${word} đồng hay ${word}.000 đồng? Gõ ${word}k nếu là ${word}.000 đ.` };
   return { value, units: 1 };
 }
 
@@ -209,7 +213,7 @@ export function parseQuickLine(text: string, ctx: LineContext = {}): LineDraft {
 
   const partyHit = whoIn(toks, ctx.parties ?? []);
   const personHit = whoIn(toks, ctx.people ?? []);
-  const kind = kindOf(toks, partyHit && (!personHit || partyHit.start <= personHit.start) ? partyHit : null);
+  const kind = kindOf(toks, partyHit && (!personHit || partyHit.start <= personHit.start) ? partyHit : null) ?? ctx.kind ?? null;
   const isAdvance = kind === "WORK_ADVANCE" || kind === "SALARY_ADVANCE";
   const who = isAdvance ? personHit : partyHit;
   if (who) take(toks, who.start, who.end - who.start);
@@ -276,9 +280,16 @@ export function parseQuickLine(text: string, ctx: LineContext = {}): LineDraft {
   let title = rest.map((t) => t.raw).join(" ").replace(/\s+/g, " ").trim();
   if (title) title = title[0].toLocaleUpperCase("vi-VN") + title.slice(1);
 
-  // category from the content words
+  // category from the content words: the word said first wins ("mua dầu máy cắt sắt" is about the oil, not the iron)
   const content = ` ${key(title)} `;
-  const category = (ctx.categories ?? []).find((c) => c.words.some((w) => content.includes(` ${key(w)} `))) ?? null;
+  let category: LineCategory | null = null;
+  let earliest = Infinity;
+  for (const c of ctx.categories ?? []) {
+    for (const w of c.words) {
+      const at = content.indexOf(` ${key(w)} `);
+      if (at >= 0 && at < earliest) { earliest = at; category = c; }
+    }
+  }
 
   const isDebt = kind === "PAYABLE" || kind === "RECEIVABLE";
   const paid = !!kind && !isDebt && !unpaid;
