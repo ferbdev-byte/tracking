@@ -135,7 +135,10 @@ const mywork = readFileSync(join(__dirname, "../src/components/accounting/MyWork
 test("source contract: one write at a time, in order; ids made once so a retry never creates or pays twice; success only after the server", () => {
   const fn = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
   const at = (s: string) => { const i = fn.indexOf(s); assert.ok(i >= 0, s); return i; };
-  assert.ok(at('request("/entries", { method: "POST"') < at("/documents`") && at("/documents`") < at("/transition`") && at("/transition`") < at("/payments`"));
+  // the files go up through attachFiles (shared with "Lưu nháp"): one at a time, each counted only once the server confirmed it
+  assert.ok(at('request("/entries", { method: "POST"') < at("attachFiles(") && at("attachFiles(") < at("/transition`") && at("/transition`") < at("/payments`"));
+  const attach = readFileSync(join(__dirname, "../src/components/accounting/attachFiles.ts"), "utf8");
+  assert.ok(attach.indexOf("/documents`") < attach.indexOf("confirmed(i + 1)"), "a file is counted after the server answered");
   assert.match(fn, /if \(done\.includes\(step\)\) continue;/, "confirmed steps are skipped on retry");
   assert.match(fn, /id: paymentId\.current/, "the payment id is made once per form");
   assert.ok(fn.indexOf("setRecorded(") > fn.lastIndexOf("done.push(step)"), "the success text comes after the last confirmed step");

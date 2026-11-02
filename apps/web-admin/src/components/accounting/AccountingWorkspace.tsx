@@ -11,6 +11,7 @@ import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts
 import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
 import QuickEntryForm from "./QuickEntryForm";
 import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
+import { attachFiles } from "./attachFiles";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
@@ -133,6 +134,9 @@ export default function AccountingWorkspace() {
   const [advanceTab, setAdvanceTab] = useState<"salary" | "work">("salary"),
     [people, setPeople] = useState<{ id: string; name: string; employeeCode: string | null; position: string | null }[] | null>(null);
   const uploadedCount = useRef(0);
+  // A changed file list starts the count again: the next send goes through the whole list and the server answers "already
+  // there" for files it has, so removing or adding a file after a half-finished "Lưu nháp" never skips one.
+  const pickFiles = (files: File[]) => { uploadedCount.current = 0; setPendingFiles(files); };
   const listSequence = useRef(0),
     detailSequence = useRef(0),
     authGeneration = useRef(0);
@@ -402,19 +406,27 @@ export default function AccountingWorkspace() {
     setBusy(true);
     setError("");
     try {
-      // One-screen form: "Lưu nháp" sends no file, so a new expense says "thiếu chứng từ" as with "Ghi" ("Ghi nhận" is not refused later).
-      // The step form keeps its own "lý do chưa có chứng từ" field.
-      const body = toRequestBody(!editing && quickModeOf(draft.kind) ? withMissingDocumentReason(draft, 0) : draft, editing ? detail!.entry.version : undefined);
+      // One-screen form: a new expense with no file and no typed reason says "thiếu chứng từ", as with "Ghi" ("Ghi nhận" is not
+      // refused later). The step form keeps its own "lý do chưa có chứng từ" field.
+      const body = toRequestBody(!editing && quickModeOf(draft.kind) ? withMissingDocumentReason(draft, pendingFiles.length) : draft, editing ? detail!.entry.version : undefined);
       const res = await request(editing ? `/entries/${draft.id}` : "/entries", {
         method: editing ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
       const result = await res.json();
-      const filesLeft = !editing && pendingFiles.length ? " Tệp đã chọn chưa được gửi: đính kèm ở tab Chứng từ của hồ sơ." : "";
+      // A new draft takes the picked files along, like "Ghi": one by one; pressing "Lưu nháp" again continues, never twice.
+      if (!editing) {
+        try {
+          await attachFiles(request, draft.id, pendingFiles, uploadedCount.current, (n) => { uploadedCount.current = n; });
+        } catch (e) {
+          throw Error(`Đã lưu bản nháp nhưng mới gửi được ${uploadedCount.current}/${pendingFiles.length} tệp: ${errorText(e)} Bấm “Lưu nháp” lần nữa để gửi tiếp; tệp đã gửi không bị gửi lại.`);
+        }
+      }
+      const attached = !editing && pendingFiles.length ? ` Đã đính kèm ${pendingFiles.length} chứng từ.` : "";
       setNotice(
         (draft.kind === "PAYROLL"
           ? "Đã lưu bản nháp hồ sơ lương. Kiểm tra rồi bấm “Kiểm tra & gửi duyệt” để chủ duyệt."
-          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.") + filesLeft,
+          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.") + attached,
       );
       clearLocalDraft(actor, draft.id);
       await load();
@@ -451,14 +463,7 @@ export default function AccountingWorkspace() {
           await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(body)) });
           clearLocalDraft(actor, id);
         } else if (step === "documents") {
-          for (let i = uploadedCount.current; i < pendingFiles.length; i++) {
-            const d = await current();
-            const body = new FormData();
-            body.append("file", pendingFiles[i]);
-            body.append("version", String(d.entry.version));
-            await request(`/entries/${id}/documents`, { method: "POST", body });
-            uploadedCount.current = i + 1;
-          }
+          await attachFiles(request, id, pendingFiles, uploadedCount.current, (n) => { uploadedCount.current = n; });
         } else if (step === "post") {
           const d = await current();
           if (d.entry.status !== "APPROVED")
@@ -1168,7 +1173,7 @@ export default function AccountingWorkspace() {
               busy={busy}
               request={request}
               files={pendingFiles}
-              setFiles={setPendingFiles}
+              setFiles={pickFiles}
               bankAccounts={bankAccounts}
               people={people}
               progress={progress}
@@ -1186,7 +1191,7 @@ export default function AccountingWorkspace() {
               busy={busy}
               request={request}
               files={pendingFiles}
-              setFiles={setPendingFiles}
+              setFiles={pickFiles}
               bankAccounts={bankAccounts}
               progress={progress}
               onRecord={() => void recordEntry()}

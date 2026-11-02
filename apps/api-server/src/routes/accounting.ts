@@ -702,9 +702,17 @@ router.post(
     const id = uuid(req.params.id),
       user = actor(req),
       digest = createHash("sha256").update(b).digest("hex");
+    let already = false;
     await prisma.$transaction(async (tx) => {
       const e = await workflow.entry(tx, user, id, Number(req.body.version));
       if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
+      // The same content is already on this record (sent again after a lost answer): nothing to add, as when a stored
+      // file is linked twice. The unique index ("entryId","sha256") still refuses any second copy.
+      const same = await tx.$queryRaw<any[]>`SELECT 1 FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId} AND "sha256"=${digest} LIMIT 1`;
+      if (same.length) {
+        already = true;
+        return;
+      }
       const count = await tx.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId}`;
@@ -732,7 +740,7 @@ router.post(
         sha256: digest,
       });
     });
-    return res.status(201).json({ success: true });
+    return res.status(already ? 200 : 201).json({ success: true, already });
   }),
 );
 // Sổ quỹ ACB + đọc ảnh chứng từ (giữ nguyên hành vi bản 02/11).
