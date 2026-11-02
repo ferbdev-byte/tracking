@@ -8,9 +8,9 @@ import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAcc
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
-import { PAY_DEFAULTS, recordSteps, payVerb, needsDocumentToPost, paidLaterByDefault, type RecordStepId } from "./recordPlan";
+import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
 import QuickEntryForm from "./QuickEntryForm";
-import { quickModeOf, MISSING_DOCUMENT_LATER, autoPaymentReference } from "./quickEntry";
+import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
@@ -402,16 +402,19 @@ export default function AccountingWorkspace() {
     setBusy(true);
     setError("");
     try {
-      const body = toRequestBody(draft, editing ? detail!.entry.version : undefined);
+      // One-screen form: "Lưu nháp" sends no file, so a new expense says "thiếu chứng từ" as with "Ghi" ("Ghi nhận" is not refused later).
+      // The step form keeps its own "lý do chưa có chứng từ" field.
+      const body = toRequestBody(!editing && quickModeOf(draft.kind) ? withMissingDocumentReason(draft, 0) : draft, editing ? detail!.entry.version : undefined);
       const res = await request(editing ? `/entries/${draft.id}` : "/entries", {
         method: editing ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
       const result = await res.json();
+      const filesLeft = !editing && pendingFiles.length ? " Tệp đã chọn chưa được gửi: đính kèm ở tab Chứng từ của hồ sơ." : "";
       setNotice(
-        draft.kind === "PAYROLL"
+        (draft.kind === "PAYROLL"
           ? "Đã lưu bản nháp hồ sơ lương. Kiểm tra rồi bấm “Kiểm tra & gửi duyệt” để chủ duyệt."
-          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.",
+          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.") + filesLeft,
       );
       clearLocalDraft(actor, draft.id);
       await load();
@@ -431,7 +434,7 @@ export default function AccountingWorkspace() {
     if (!draft || editing) return;
     const pay = payOf(draft);
     // saved without a file: the record says "thiếu chứng từ" (owner: save now, add the document later); no typed reference: a slip number
-    const body = needsDocumentToPost(draft.kind) && !pendingFiles.length && !draft.missingDocumentReason.trim() ? { ...draft, missingDocumentReason: MISSING_DOCUMENT_LATER } : draft;
+    const body = withMissingDocumentReason(draft, pendingFiles.length);
     const reference = pay.payReference.trim() || autoPaymentReference(draft.kind, draft.id, pay.payDate || draft.date);
     const steps = recordSteps(draft.kind, pendingFiles.length, pay).map((s) => s.id);
     const done: RecordStepId[] = progress?.done ? [...progress.done] : [];
@@ -637,7 +640,7 @@ export default function AccountingWorkspace() {
       (key !== "SETTLEMENT" ||
         module === "overview" ||
         module === "advances") &&
-      (key !== "OVERDUE" || module === "overview" || module === "debts"),
+      (!["OVERDUE", "DUE_SOON"].includes(key) || module === "overview" || module === "debts"),
   );
   // ── Hành động quy trình (AC-152…166): mỗi nút một closure, dùng chung cho tab "Thao tác tiếp theo" và nút ghim chân drawer ──
   const act = e
@@ -815,7 +818,7 @@ export default function AccountingWorkspace() {
           recent={loading && !rows.length ? null : rows.slice(0, 6)}
           summary={summary}
           onOpenEntry={(id) => void openDetail(id)}
-          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : key === "OVERDUE" ? "debts" : "cash", key as keyof typeof filters)}
+          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters)}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
           onWant={(w: Start) => {
@@ -1199,7 +1202,7 @@ export default function AccountingWorkspace() {
               <div role="status" className="acct-notice" style={{ marginBottom: 12 }}>
                 <p className="acct-strong" style={{ margin: 0 }}>✓ {recorded.text}</p>
                 <p className="acct-caption" style={{ margin: "4px 0 0" }}>
-                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Tạm ứng" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
+                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Ứng tiền › Ứng tiền công việc" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
                 </p>
                 <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
                   <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>

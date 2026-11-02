@@ -11,7 +11,7 @@ import { NO_BANK_ACCOUNT, type AccountChoice } from "../src/components/accountin
 import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
 import { quickProblems, quickModeOf, autoPaymentReference, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
 import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE } from "../src/components/accounting/salaryAdvanceLogic";
-import type { Entry, Summary } from "../src/components/accounting/types";
+import { today, type Entry, type Summary } from "../src/components/accounting/types";
 import type { Metrics } from "../src/components/accounting/moneyLogic";
 
 let passed = 0;
@@ -151,13 +151,14 @@ test("'Việc hôm nay' never writes; the old second menu is gone; job screens c
 
 test("written quick guide: covers the daily jobs, names the real buttons, never claims the system moves money", () => {
   const all = JSON.stringify(QUICK_GUIDE);
-  for (const s of ["Việc hôm nay", "Ghi khoản chi", "Đưa tạm ứng", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
+  for (const s of ["Việc hôm nay", "Ghi khoản chi", "Ứng tiền công việc", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
   assert.match(all, /không chuyển tiền ngân hàng/);
   assert.ok(!/sếp|co-founder|S\d{1,2}\b/i.test(all));
 });
 
 // ── Giai đoạn 1 (master plan): one-screen forms and "Ứng lương" ──
-const draftOf = (over: Record<string, unknown> = {}) => ({ id: "11111111-1111-4111-8111-111111111111", kind: "EXPENSE", title: "Mua dầu", party: "Nhà xe", partyId: "", noParty: false, category: "", workplace: "", amount: "150000", date: "2026-11-05", dueDate: "", note: "", missingDocumentReason: "", payrollSlipId: "", paidNow: "yes", payMethod: "CASH", payAccountId: "", payReference: "", payDate: "2026-11-05", ...over } as any);
+// Paid today (a fixed date failed whenever the machine clock was earlier than it: "paid money is never in the future").
+const draftOf = (over: Record<string, unknown> = {}) => ({ id: "11111111-1111-4111-8111-111111111111", kind: "EXPENSE", title: "Mua dầu", party: "Nhà xe", partyId: "", noParty: false, category: "", workplace: "", amount: "150000", date: today(), dueDate: "", note: "", missingDocumentReason: "", payrollSlipId: "", paidNow: "yes", payMethod: "CASH", payAccountId: "", payReference: "", payDate: today(), ...over } as any);
 test("one-screen form: every everyday kind has it; payroll and transfers keep the step form", () => {
   assert.equal(quickModeOf("EXPENSE"), "money"); assert.equal(quickModeOf("INCOME"), "money");
   assert.equal(quickModeOf("PAYABLE"), "debt"); assert.equal(quickModeOf("RECEIVABLE"), "debt");

@@ -39,11 +39,13 @@ export default function QuickEntryForm({
   const uid = useId();
   const [showErrors, setShowErrors] = useState(false);
   const [dups, setDups] = useState<Duplicate[]>([]);
+  // what is typed in the party search box but not chosen yet
+  const [partyText, setPartyText] = useState("");
   const pay = payOf(draft);
   const bank = accountChoice(bankAccounts);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
   const locked = !!progress && progress.done.length > 0;
-  const problems = quickProblems(mode, draft, bank);
+  const problems = quickProblems(mode, draft, bank, partyText);
   const v = payVerb(draft.kind);
   const kinds = QUICK_KIND[mode];
   const incoming = ["INCOME", "RECEIVABLE"].includes(draft.kind);
@@ -90,7 +92,7 @@ export default function QuickEntryForm({
           {err("party") && <p className="acct-error">{err("party")}</p>}
         </div>
       ) : (
-        <PartyPicker draft={draft} set={set} request={request} error={err("party")} uid={uid} />
+        <PartyPicker draft={draft} set={set} request={request} error={err("party")} uid={uid} onQuery={setPartyText} />
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -213,7 +215,7 @@ export default function QuickEntryForm({
       <footer className="flex flex-wrap items-center justify-between gap-3" style={{ borderTop: "1px solid var(--calm-line)", paddingTop: 16 }}>
         <div className="flex flex-wrap gap-2">
           <button type="button" className={buttonStyle} disabled={busy || locked} onClick={onCancel}>Hủy</button>
-          {!locked && <button type="button" className={`${buttonStyle} acct-btn--ghost`} disabled={busy} onClick={() => { if (quickProblems(mode, { ...draft, paidNow: draft.paidNow || "no" }, bank).filter((p) => p.field !== "paidNow").length) { setShowErrors(true); return; } onSave(); }}>Lưu nháp</button>}
+          {!locked && <button type="button" className={`${buttonStyle} acct-btn--ghost`} disabled={busy} onClick={() => { if (quickProblems(mode, { ...draft, paidNow: draft.paidNow || "no" }, bank, partyText).filter((p) => p.field !== "paidNow").length) { setShowErrors(true); return; } onSave(); }}>Lưu nháp</button>}
         </div>
         <button type="submit" className={primaryStyle} disabled={busy}>
           {busy ? "Đang ghi…" : `${kinds.find((k) => k.kind === draft.kind)?.verb ?? "Ghi"}${validAmount(draft.amount) ? ` ${money(draft.amount)}` : ""}`}

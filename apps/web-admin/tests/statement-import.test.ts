@@ -152,7 +152,7 @@ test("unmatch: matched rows offer 'Gỡ khớp'; it needs a reason and an explic
   // act() reloads the list after success; a server refusal (e.g. 409 record created from this line) is shown verbatim inside the open drawer.
   assert.match(recon, /async function act\(fn:\(\)=>Promise<void>\)\{[^}]*await fn\(\);await load\(\);/);
   assert.match(recon, /throw Error\(data\.error\|\|/);
-  assert.equal((recon.match(/\{error&&<p role="alert" className="acct-alert">\{error\}<\/p>\}/g) || []).length, 2, "both drawers show the server error as-is");
+  assert.equal((recon.match(/\{error&&<p role="alert" className="acct-alert">\{error\}<\/p>\}/g) || []).length, 3, "the three drawers (gỡ khớp, khớp, khoản riêng) show the server error as-is");
 });
 
 console.log(`\n${passed} tests passed (statement import)`);
