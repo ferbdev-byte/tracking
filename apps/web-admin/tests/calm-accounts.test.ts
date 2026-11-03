@@ -108,7 +108,7 @@ assert.ok(html.includes('src="http://api.test/uploads/a.png"') && html.includes(
 assert.ok(html.includes('aria-label="Sao chép #NV001"') && html.includes('title="Sao chép mã nhân viên"') && html.includes('aria-label="Sao chép @admin1"') && html.includes('title="Sao chép username"'));
 assert.ok(html.includes('Kinh doanh') && html.includes('>Miền Bắc</span>') && html.includes('Phòng Kinh doanh (cũ)'), 'phòng theo id + chip đội + dự phòng legacy');
 assert.ok(html.includes('<span class="calm-org-cap">—</span>'), 'không phòng/đội → —');
-assert.ok(html.includes('SUPER ADMIN</span>') && html.includes('ADMIN</span>') && html.includes('class="calm-org-shield calm-org-shield--plain"') && html.includes('USER</span>') && !html.includes('EMPLOYEE'));
+assert.ok(html.includes('SUPER ADMIN</span>') && html.includes('ADMIN</span>') && html.includes('class="calm-org-shield calm-org-shield--plain calm-acc calm-acc-chip"') && html.includes('USER</span>') && !html.includes('EMPLOYEE'));
 assert.equal(count(html, '>ACTIVE</span>'), 2);
 assert.equal(count(html, '>DISABLED</span>'), 1);
 assert.ok(/<a href="\/employees\/u-sa"[^>]*title="Hồ sơ nhân viên"/.test(html));

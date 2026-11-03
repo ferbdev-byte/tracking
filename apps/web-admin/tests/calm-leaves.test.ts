@@ -62,7 +62,7 @@ assert.equal(count(html, 'aria-pressed="true"'), 1);
 assert.ok(/Chờ xử lý<\/span><span[^>]*>1</.test(html) && /Tất cả đơn<\/span><span[^>]*>4</.test(html));
 html = r(React.createElement(LeaveStatusTiles, { pending: 1, approved: 1, total: 4, loading: true, filterStatus: 'ALL', onPick: noop }));
 assert.equal(count(html, '>…<'), 3, 'đang tải → …');
-assert.ok(/Tất cả đơn<\/span>/.test(html) && /aria-pressed="true"[^>]*><span class="hr-tile-label">Tất cả đơn/.test(html));
+assert.ok(/Tất cả đơn<\/span>/.test(html) && /aria-pressed="true"[^>]*>(?:(?!<\/button>).)*?<span class="hr-tile-label">Tất cả đơn/.test(html));
 console.log('✓ 2. Thẻ Chờ xử lý / Đã duyệt / Tất cả đơn: số đếm, "…" khi tải, aria-pressed');
 
 // 3. Bảng đơn (LR-027…037): cột, checkbox (title), tên + mã hoa, loại, Từ/Đến ISO, lý do + tooltip, Từ chối:, pill, nút Duyệt/Từ chối chỉ PENDING
