@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kế toán › Dòng tiền - mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+.m .btn{min-height:44px}
+.m .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.m .seg button{min-height:44px;white-space:nowrap}
+.m .inp{min-height:44px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);text-decoration:none;font:500 12px/16px Geist,sans-serif;gap:2px;padding:4px 2px;box-sizing:border-box;text-align:center}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+.tabbtn{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);font:500 12px/16px Geist,sans-serif;gap:2px;box-sizing:border-box}
+.tabbtn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.chips a{flex:none;min-height:44px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:22px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;box-sizing:border-box}
+.chips a[aria-current="page"]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.sheet{position:sticky;bottom:56px;background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.16);padding:16px;display:flex;flex-direction:column;gap:12px;max-height:72vh;overflow:auto;z-index:4}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.sub{color:var(--ink2)}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.lnk{color:var(--navy)}
+.amber{background:var(--wb);color:var(--wt);border-radius:6px;padding:8px 12px;font-size:12px;line-height:16px}
+.in{color:var(--okt)}.out{color:var(--dt)}
+a.btn{text-decoration:none;justify-content:center}
+.lab{min-height:44px;padding:0 14px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink);font-weight:500}
+.lab[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.item{all:unset;cursor:pointer;display:flex;width:100%;box-sizing:border-box;align-items:center;gap:12px;padding:12px 16px;min-height:44px;border-top:1px solid var(--line)}
+.item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.item[aria-current="true"]{background:var(--tint)}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
+.kv:first-child{border-top:0}
+</style>
+</helmet>
+<div class="m" style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <header style="padding:12px 16px 8px;display:flex;flex-direction:column;gap:8px;background:var(--surface);border-bottom:1px solid var(--line)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="min-width:0"><div class="note">Kế toán nội bộ</div><h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Dòng tiền</h1></div>
+      <span class="chip {{syncTone}}" role="status">{{syncChip}}</span>
+    </div>
+    <span class="sample" style="align-self:flex-start">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+      <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+      <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+      <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+      <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + dev</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+      <button aria-pressed="{{sNormal}}" onClick="{{setNormal}}">Bình thường</button>
+      <button aria-pressed="{{sLoading}}" onClick="{{setLoading}}">Đang tải</button>
+      <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{sError}}" onClick="{{setError}}">Lỗi</button>
+      <button aria-pressed="{{sDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+    </div>
+  </header>
+
+  <nav class="chips" aria-label="Kế toán">
+    <a href="OverviewMobile.dc.html">Tổng quan</a>
+    <a href="WorklistMobile.dc.html">Cần xử lý <span class="chip warn">12</span></a>
+    <a href="CashflowMobile.dc.html" aria-current="page">Dòng tiền</a>
+    <a href="EntriesMobile.dc.html">Hồ sơ</a>
+    <a href="ReconcileMobile.dc.html">Đối soát</a>
+    <a href="AccountingReports.dc.html">Báo cáo</a>
+    <a href="AccountingSettings.dc.html">Thiết lập</a>
+  </nav>
+
+  <main style="flex:1;padding:16px;display:flex;flex-direction:column;gap:16px">
+    <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+      <section class="card" aria-labelledby="h-denied" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-denied" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Không có quyền truy cập</h2>
+        <div class="sub">Chỉ Kế toán và SUPER_ADMIN được xem dòng tiền. IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính.</div>
+        <div class="note">Vai trò đang xem: {{roleLabel}}</div>
+        <a class="btn" href="DashboardMobile.dc.html">Về Bảng điều khiển</a>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+      <section aria-label="Đang tải" aria-busy="true" style="display:flex;flex-direction:column;gap:12px">
+        <div role="status" class="sub">Đang tải…</div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="width:40%"></div><div class="sk" style="width:70%;height:20px"></div><div class="sk" style="width:45%"></div><div class="sk" style="width:65%;height:20px"></div></div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="width:90%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:80%"></div></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{body}}" hint-placeholder-val="{{ true }}">
+      <div class="sub">{{liveText}}</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn pri" onClick="{{syncNow}}" disabled="{{syncing}}" style="flex:1" aria-label="Đồng bộ ngay kết nối ACB kế toán">Đồng bộ ngay</button>
+        <button class="btn" onClick="{{toggleFilter}}" aria-expanded="{{filterOpen}}" style="flex:1">Bộ lọc</button>
+        <button class="btn" onClick="{{toggleMore}}" aria-expanded="{{moreOpen}}" style="flex:1">Thêm</button>
+      </div>
+      <sc-if value="{{sandbox}}" hint-placeholder-val="{{ false }}"><div class="amber" role="status" style="font-size:14px;line-height:20px">Đang xem dữ liệu THỬ NGHIỆM hoặc chưa xác minh. Không dùng các số này để quyết định tiền thật.</div></sc-if>
+      <sc-if value="{{isError}}" hint-placeholder-val="{{ false }}">
+        <div class="card" role="alert" style="border-color:var(--dt);padding:12px;display:flex;flex-direction:column;gap:8px"><div style="font-weight:600;color:var(--dt)">Không tải được dòng tiền: 502 Nhà cung cấp không phản hồi (mẫu)</div><div class="sub">Đồng bộ ngay trả 409 khi một lượt đang chạy, 502 khi nhà cung cấp lỗi.</div><button class="btn">Thử lại</button></div>
+      </sc-if>
+      <sc-if value="{{notice}}" hint-placeholder-val="{{ false }}">
+        <div class="card" role="status" style="border-color:var(--okt);padding:12px;display:flex;gap:8px;align-items:center"><span class="chip ok">Xong</span><span style="flex:1">{{noticeText}}</span><button class="btn ghost" onClick="{{clearNotice}}" aria-label="Ẩn thông báo" style="min-width:44px;padding:0">×</button></div>
+      </sc-if>
+
+      <section aria-labelledby="h-stats" class="card">
+        <div style="padding:12px 16px 4px;display:flex;flex-direction:column;gap:2px"><h2 id="h-stats" class="h2">Số liệu kỳ này</h2><span class="note">Luôn tháng hiện tại, không có bộ chọn kỳ<span class="mk ask">? C-11</span></span></div>
+        <div class="kv"><span class="sub">Tiền vào trong kỳ</span><span class="amt in">{{tIn}}</span></div>
+        <div class="kv"><span class="sub">Tiền ra trong kỳ</span><span class="amt out">{{tOut}}</span></div>
+        <div class="kv"><span class="sub">Tiền đã cấp cho kế toán (đã xác nhận)</span><span class="amt">{{tFunded}}</span></div>
+        <div style="padding:0 16px 8px" class="note">{{tFundedHint}}</div>
+        <div class="kv"><span class="sub">Các khoản chi đã xác minh</span><span class="amt">{{tSpent}}</span></div>
+        <div style="padding:0 16px 8px" class="note">{{tSpentHint}}</div>
+        <div class="kv"><span class="sub">Còn chưa quyết toán</span><span class="amt">{{tUnsettled}}</span></div>
+        <div style="padding:0 16px 8px" class="note">= đã cấp − đã chi; khác "Chưa quyết toán" ở Tổng quan</div>
+        <a class="kv" href="WorklistMobile.dc.html" style="text-decoration:none;color:inherit"><span class="sub">Giao dịch chưa phân loại →</span><span class="amt">{{tUnclassified}}</span></a>
+        <a class="kv" href="ReconcileMobile.dc.html" style="text-decoration:none;color:inherit"><span class="sub">Giao dịch chưa khớp →</span><span class="amt">{{tUnmatched}}</span></a>
+      </section>
+
+      <section aria-labelledby="h-sync" class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-sync" class="h2">Trạng thái đồng bộ ngân hàng</h2>
+        <div class="sub">{{freshness}}</div>
+        <sc-if value="{{noConn}}" hint-placeholder-val="{{ false }}"><div class="sub">Chưa có kết nối nào. Giao dịch hiện chỉ đến từ sao kê nhập tay.</div></sc-if>
+        <sc-for list="{{conns}}" as="c" hint-placeholder-count="2">
+          <div style="border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px">
+            <div><span style="font-weight:600">{{c.name}}</span> <span class="chip mute">{{c.env}}</span> <span class="chip {{c.tone}}">{{c.status}}</span></div>
+            <div class="note">Nhà cung cấp: {{c.provider}} · Cập nhật gần nhất: {{c.updated}} · {{c.mode}}{{c.held}}</div>
+            <sc-if value="{{c.alert}}" hint-placeholder-val="{{ false }}"><span class="chip warn" style="align-self:flex-start">{{c.alert}}</span></sc-if>
+            <sc-if value="{{c.paused}}" hint-placeholder-val="{{ false }}"><span class="note">Không bù kỳ tạm dừng khi bật lại<span class="mk role">THEO QUYỀN · SUPER_ADMIN ở Thiết lập</span></span></sc-if>
+          </div>
+        </sc-for>
+        <a class="lnk" href="AccountingSettings.dc.html">Quản trị kết nối ở Thiết lập →</a>
+      </section>
+
+      <div class="seg" role="group" aria-label="Lọc giao dịch">
+        <button aria-pressed="{{fAll}}" onClick="{{setAll}}">Tất cả</button>
+        <button aria-pressed="{{fTodo}}" onClick="{{setTodo}}">Cần xử lý</button>
+        <button aria-pressed="{{fDone}}" onClick="{{setDone}}">Đã khớp</button>
+        <button aria-pressed="{{fFund}}" onClick="{{setFund}}">Tiền cấp</button>
+        <button aria-pressed="{{fInt}}" onClick="{{setInt}}">Chuyển nội bộ</button>
+      </div>
+      <div class="note">{{countText}} · {{filterSummary}}</div>
+
+      <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+        <div class="card" style="padding:24px 16px;text-align:center"><div style="font-weight:600;font-size:16px;line-height:24px">Chưa có giao dịch nào trong kỳ.</div><div class="sub" style="margin-top:4px">Giao dịch đến từ kết nối ngân hàng hoặc sao kê nhập tay.</div><a class="btn" href="ReconcileMobile.dc.html" style="margin-top:12px">Nhập sao kê</a></div>
+      </sc-if>
+      <sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
+        <ul style="list-style:none;margin:0;padding:0" class="card">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+            <li>
+              <button class="item" onClick="{{r.pick}}" aria-current="{{r.cur}}" aria-label="Mở chi tiết giao dịch {{r.ref}}: {{r.desc}}">
+                <span style="flex:1;min-width:0">
+                  <span style="display:block;font-weight:500">{{r.desc}}</span>
+                  <span class="chip {{r.tone}}" style="margin-top:4px">{{r.chip}}</span>
+                  <span class="note" style="margin-left:6px">{{r.date}} · {{r.account}}</span>
+                </span>
+                <span class="amt {{r.dirCls}}" style="font-size:13px;white-space:nowrap">{{r.amount}}</span>
+              </button>
+            </li>
+          </sc-for>
+        </ul>
+        <div class="note">Dòng giữ kín vô hình · Tiền cấp / Chuyển nội bộ chỉ đọc, không tạo hồ sơ.</div>
+      </sc-if>
+
+      <section aria-labelledby="h-bal" class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-bal" class="h2">Số dư: ngân hàng và sổ là hai việc khác nhau</h2>
+        <div class="amber">Số dư theo sổ không tính ở đây; xem Báo cáo › Số dư sổ.</div>
+        <div><div style="font-weight:600">ACB kế toán (mẫu)</div><div class="note">Số dư ngân hàng: Ngân hàng chưa báo số dư · Vào <span class="amt in">15.600.000 ₫</span> · Ra <span class="amt out">8.830.000 ₫</span></div></div>
+        <div><div style="font-weight:600">VCB dự án (mẫu)</div><div class="note">Số dư ngân hàng: Không hiển thị: tài khoản giữ kín giao dịch riêng tư · Vào <span class="amt in">2.000.000 ₫</span></div></div>
+      </section>
+
+      <section aria-labelledby="h-diff" class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-diff" class="h2">Chênh lệch và giao dịch thiếu</h2>
+        <div class="amber">Chưa so sánh được số dư: ngân hàng chưa báo số dư.</div>
+        <ul style="margin:0;padding-left:18px" class="sub"><li>0 chỗ đứt chuỗi số dư</li><li>0 dòng nhà cung cấp chưa xác minh</li><li>1 sự kiện thử nghiệm bị loại</li><li>2 giao dịch chưa khớp, 2 chưa phân loại: đây là việc duy nhất cần kế toán xử lý, các giao dịch còn lại tự cập nhật.</li></ul>
+      </section>
+
+      <section aria-labelledby="h-fund" class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-fund" class="h2">Đề xuất ghép tiền cấp (cần bạn xác nhận)</h2>
+        <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" onChange="{{toggleWeak}}" checked="{{weak}}">Hiện cả gợi ý yếu (chỉ trùng số tiền và thời gian)</label>
+        <sc-if value="{{noPairs}}" hint-placeholder-val="{{ false }}"><div class="sub">Chưa có cặp giao dịch nào để đề xuất.</div></sc-if>
+        <sc-for list="{{pairs}}" as="p" hint-placeholder-count="2">
+          <div style="border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px">
+            <div><span class="amt" style="font-size:16px">{{p.amount}}</span> <span class="chip {{p.tone}}">{{p.evidence}}</span></div>
+            <div class="sub">Chuyển đi: {{p.out}} · Nhận: {{p.in}}</div>
+            <div class="note">Bằng chứng: {{p.labels}}</div>
+            <button class="btn pri" onClick="{{p.open}}">Xem và xác nhận</button>
+          </div>
+        </sc-for>
+        <div class="note">1 giao dịch tiền ra đã gắn nhãn tiền cấp nhưng chưa có chân nhận.</div>
+      </section>
+
+      <section aria-labelledby="h-trans" class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <h2 id="h-trans" class="h2">Tiền cấp đã ghi nhận</h2>
+        <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><div class="sub">Chưa có khoản tiền cấp nào.</div></sc-if>
+        <sc-if value="{{notEmpty}}" hint-placeholder-val="{{ true }}">
+          <div style="border-top:1px solid var(--line);padding-top:8px"><span class="amt">10.000.000 ₫</span> · Quỹ co-founder (mẫu) → ACB kế toán (mẫu) · đã xác nhận 01/11/2026<div style="margin-top:8px"><button class="btn dng" onClick="{{openDissolve}}">Gỡ ghép tiền cấp<span class="mk new">ĐỀ XUẤT</span></button></div></div>
+          <div style="border-top:1px solid var(--line);padding-top:8px"><span class="amt">2.000.000 ₫</span> · chưa có chân chuyển đi → VCB dự án (mẫu) · <span class="chip warn">chờ xác minh chân còn lại</span><div style="margin-top:8px;display:flex;gap:8px"><button class="btn" style="flex:1" onClick="{{openComplete}}">Gắn chân còn lại<span class="mk new">ĐỀ XUẤT</span></button><button class="btn dng" style="flex:1" onClick="{{openDissolve}}">Gỡ ghép<span class="mk new">ĐỀ XUẤT</span></button></div></div>
+        </sc-if>
+      </section>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Chi tiết giao dịch {{sel.ref}}">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Chi tiết giao dịch</h2><span class="chip {{sel.tone}}">{{sel.chip}}</span><button class="btn" onClick="{{close}}" aria-label="Đóng chi tiết" style="min-width:44px;padding:0">×</button></div>
+      <div><div class="sub">{{sel.desc}}</div><div class="amt {{sel.dirCls}}" style="font-size:24px;line-height:32px">{{sel.amount}}</div><div class="note">{{sel.date}} · {{sel.account}} · {{sel.ref}}</div><div class="note">Bước: {{sel.stage}}</div></div>
+      <sc-if value="{{sel.warn}}" hint-placeholder-val="{{ false }}"><div class="amber">Tài khoản này chưa được SUPER_ADMIN xác định là tính vào sổ công ty: chưa tạo được hồ sơ thu/chi từ giao dịch này và không tính vào số liệu của co-founder.</div></sc-if>
+      <sc-if value="{{sel.matched}}" hint-placeholder-val="{{ false }}"><div style="font-weight:600">{{sel.matchText}}</div><div class="note">Phân loại: Theo hồ sơ thu/chi · không có "gỡ khớp"<span class="mk ask">? C-07</span></div><div style="display:flex;gap:8px"><a class="btn" style="flex:1" href="EntriesMobile.dc.html">Mở hồ sơ</a><button class="btn" style="flex:1">Gỡ khớp<span class="mk new">ĐỀ XUẤT</span></button></div></sc-if>
+      <sc-if value="{{sel.readOnly}}" hint-placeholder-val="{{ false }}">
+        <div class="sub">Chỉ đọc: tiền cấp và chuyển nội bộ không bao giờ tạo hồ sơ/dòng tiền (NOT_POSTABLE).</div>
+        <sc-if value="{{sel.pendingLeg}}" hint-placeholder-val="{{ false }}"><div class="amber">Chờ xác minh chân còn lại</div><button class="btn" onClick="{{openComplete}}">Gắn chân còn lại<span class="mk new">ĐỀ XUẤT</span></button></sc-if>
+        <button class="btn dng" onClick="{{openDissolve}}">Gỡ ghép tiền cấp<span class="mk new">ĐỀ XUẤT</span></button>
+      </sc-if>
+      <sc-if value="{{sel.canClassify}}" hint-placeholder-val="{{ true }}">
+        <div style="font-weight:600">Loại giao dịch <span class="note">({{sel.dirText}}; áp dụng ngay)</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px"><sc-for list="{{labels}}" as="l" hint-placeholder-count="4"><button class="lab" aria-pressed="{{l.on}}" onClick="{{l.pick}}">{{l.name}}</button></sc-for></div>
+        <div class="sub">{{meaning}}</div>
+        <label><span class="lbl">Ghi chú phân loại (tùy chọn)<span class="mk new">ĐỀ XUẤT</span></span><input class="inp" placeholder="Vì sao chọn loại này"></label>
+        <button class="btn pri" onClick="{{applyCls}}" disabled="{{noPick}}">Phân loại</button>
+        <sc-if value="{{sel.isClassified}}" hint-placeholder-val="{{ false }}"><button class="btn" onClick="{{reclassify}}">Đưa về chưa phân loại</button></sc-if>
+      </sc-if>
+      <sc-if value="{{sel.isClassified}}" hint-placeholder-val="{{ false }}">
+        <div style="font-weight:600">Ghi nhận</div>
+        <div class="note">Một hồ sơ cho mỗi dòng sao kê, mãi mãi. Ghi nhận trực tiếp hiện lỗi 500 trên DB dựng từ migration (tài liệu 30).</div>
+        <button class="btn pri" onClick="{{openCreate}}" disabled="{{sel.warn}}">Ghi nhận thành hồ sơ<span class="mk broken">ĐANG HỎNG</span></button>
+        <div style="display:flex;gap:8px"><a class="btn" style="flex:1" href="ReconcileMobile.dc.html">Khớp hồ sơ có sẵn</a><button class="btn" style="flex:1" onClick="{{close}}">Để sau</button></div>
+      </sc-if>
+      <sc-if value="{{createOpen}}" hint-placeholder-val="{{ false }}">
+        <form aria-label="Tạo hồ sơ từ giao dịch" style="display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px" onSubmit="{{submitCreate}}">
+          <div style="font-weight:600">Tạo hồ sơ {{sel.cls}}: {{sel.amount}} ({{sel.ref}})</div>
+          <label><span class="lbl">Nội dung (≤ 200)</span><input class="inp" value="{{sel.desc}}"></label>
+          <label><span class="lbl">Mục đích / nhóm (tùy chọn)</span><input class="inp"></label>
+          <label><span class="lbl">Đối tượng</span><select class="inp"><option>Không có đối tượng</option><option>Nguyễn Văn A (mẫu)</option><option>Nhà cung cấp B (mẫu)</option><option>Nhập tên khác…</option></select></label>
+          <label><span class="lbl">Tên đối tượng (tạm ứng bắt buộc có người nhận)</span><input class="inp"></label>
+          <label><span class="lbl">Ghi chú (tùy chọn)</span><textarea class="inp" rows="2"></textarea></label>
+          <sc-if value="{{sel.isOut}}" hint-placeholder-val="{{ true }}"><label><span class="lbl">Lý do chưa có chứng từ (tùy chọn)</span><input class="inp" placeholder="Mặc định: Chưa có chứng từ khi ghi nhận từ sao kê ngân hàng."></label></sc-if>
+          <div style="display:flex;gap:8px"><button type="button" class="btn" style="flex:1" onClick="{{closeCreate}}">Hủy</button><button type="submit" class="btn pri" style="flex:1">Tạo hồ sơ và ghi sổ</button></div>
+        </form>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{hasFund}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Xác nhận tiền cấp">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Xác nhận đây là cùng một lần chuyển tiền cấp</h2><button class="btn" onClick="{{closeFund}}" aria-label="Đóng" style="min-width:44px;padding:0">×</button></div>
+      <div><span class="amt" style="font-size:20px">{{fund.amount}}</span>: {{fund.out}} → {{fund.in}}</div>
+      <div class="note">Bằng chứng: {{fund.labels}} · chân giữ kín sẽ chuyển sang chia sẻ khi xác nhận; không tạo hồ sơ hay dòng tiền.</div>
+      <sc-if value="{{fund.weak}}" hint-placeholder-val="{{ false }}"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" onChange="{{toggleAck}}" checked="{{ack}}"><span>Tôi hiểu đây chỉ là trùng số tiền và thời gian, và tôi đã tự kiểm chứng (ví dụ hỏi co-founder).</span></label></sc-if>
+      <label><span class="lbl">Ghi căn cứ (bắt buộc)</span><input class="inp" aria-label="Căn cứ" placeholder="Ví dụ: co-founder xác nhận đã chuyển cấp quỹ" onChange="{{setFundNote}}"></label>
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" onChange="{{toggleTick}}" checked="{{tick}}"><span>Tôi đã kiểm tra hai giao dịch là cùng một lần chuyển. Tiền cấp không phải doanh thu hay chi phí.</span></label>
+      <div style="display:flex;gap:8px"><button class="btn pri" style="flex:1" onClick="{{confirmFund}}" disabled="{{fundLocked}}">Xác nhận</button><button class="btn" style="flex:1" onClick="{{closeFund}}">Đóng</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{hasAux}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="{{aux.title}}">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">{{aux.title}}<span class="mk new">ĐỀ XUẤT</span></h2><button class="btn" onClick="{{closeAux}}" aria-label="Đóng" style="min-width:44px;padding:0">×</button></div>
+      <div class="sub">{{aux.text}}</div>
+      <sc-if value="{{aux.isComplete}}" hint-placeholder-val="{{ true }}"><label><span class="lbl">Chọn giao dịch làm chân chuyển đi</span><select class="inp"><option>Chọn giao dịch tiền ra cùng số tiền…</option><option>25/10 · −2.000.000 ₫ · Quỹ co-founder (mẫu) · giữ kín</option></select></label></sc-if>
+      <label><span class="lbl">Lý do (bắt buộc)</span><input class="inp"></label>
+      <div style="display:flex;gap:8px"><button class="btn {{aux.btnCls}}" style="flex:1" onClick="{{closeAux}}">{{aux.btn}}</button><button class="btn" style="flex:1" onClick="{{closeAux}}">Đóng</button></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{filterOpen}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Bộ lọc nâng cao">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Bộ lọc</h2><button class="btn" onClick="{{toggleFilter}}" aria-label="Đóng" style="min-width:44px;padding:0">×</button></div>
+      <label><span class="lbl">Từ ngày</span><input class="inp" type="date" value="2026-11-01"></label>
+      <label><span class="lbl">Đến ngày</span><input class="inp" type="date" value="2026-11-03"></label>
+      <label><span class="lbl">Tài khoản (gồm ngừng dùng)</span><select class="inp"><option>Mọi tài khoản</option><option>ACB kế toán (mẫu) · …1234</option><option>VCB dự án (mẫu) · …5678</option><option>Quỹ tiền mặt (mẫu) · ngừng dùng</option></select></label>
+      <label><span class="lbl">Chiều</span><select class="inp"><option>Tiền vào và ra</option><option>Chỉ tiền vào</option><option>Chỉ tiền ra</option></select></label>
+      <label><span class="lbl">Loại</span><select class="inp"><option>Mọi loại</option><option>Chưa phân loại</option><option>Tiền co-founder cấp</option><option>Doanh thu kinh doanh</option><option>Chi phí kinh doanh</option><option>Mua hàng</option><option>Tạm ứng</option><option>Chuyển nội bộ</option></select></label>
+      <label><span class="lbl">Trạng thái</span><select class="inp"><option>Tất cả</option><option>Chưa phân loại</option><option>Chưa ghi sổ</option><option>Đã khớp</option><option>Cần kiểm tra · đã đảo</option><option>Chờ xác minh</option></select></label>
+      <button class="btn pri" onClick="{{toggleFilter}}">Áp dụng</button>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Thao tác khác">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Thêm</h2><button class="btn" onClick="{{toggleMore}}" aria-label="Đóng" style="min-width:44px;padding:0">×</button></div>
+      <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" onChange="{{toggleSandbox}}" checked="{{sandbox}}">Xem dữ liệu thử nghiệm / chưa xác minh (không phải dữ liệu thật)</label>
+      <button class="btn">Tải lại</button>
+      <a class="btn" href="AccountingSettings.dc.html">Quản trị kết nối ngân hàng (Thiết lập)</a>
+      <a class="btn" href="AccountingReports.dc.html">Số dư sổ và xuất Excel (Báo cáo)</a>
+      <a class="btn" href="ReconcileMobile.dc.html">Nhập sao kê (Đối soát)</a>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{navOpen}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Thêm mục điều hướng">
+      <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Thêm</h2><button class="btn" onClick="{{toggleNav}}" aria-label="Đóng" style="min-width:44px;padding:0">×</button></div>
+      <sc-for list="{{navMore}}" as="n" hint-placeholder-count="4"><a class="btn" href="{{n.href}}" style="justify-content:flex-start">{{n.label}}</a></sc-for>
+      <button class="btn dng">Đăng xuất</button>
+    </section>
+  </sc-if>
+
+  <nav aria-label="Điều hướng chính" style="position:sticky;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);z-index:5">
+    <sc-for list="{{navTabs}}" as="n" hint-placeholder-count="4">
+      <a class="tab" href="{{n.href}}" aria-current="{{n.cur}}"><span class="chip mute" aria-hidden="true">{{n.mono}}</span>{{n.label}}</a>
+    </sc-for>
+    <button class="tabbtn" onClick="{{toggleNav}}" aria-expanded="{{navOpen}}" aria-label="Thêm mục điều hướng"><span class="chip mute" aria-hidden="true">…</span>Thêm</button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', st: 'normal', f: 'all', sandbox: false, weak: false, sel: null, pick: null, cls: {}, booked: {}, create: false, fund: null, ack: false, tick: false, fnote: '', confirmed: {}, aux: null, notice: '', syncing: false, filter: false, more: false, nav: false };
+  }
+  renderVals() {
+    const role = this.state.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { label: 'Bảng điều khiển', href: 'DashboardMobile.dc.html', mono: 'BĐ', roles: 'all' },
+      { label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { label: 'Kế toán', href: 'OverviewMobile.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], cur: 'page' },
+      { label: 'Công & Lương', href: 'TimesheetsMobile.dc.html', mono: 'CL', roles: 'all' },
+      { label: 'Đơn nghỉ phép', href: 'LeavesMobile.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles)).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur || false }));
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const allowed = baseRole === 'ACCOUNTANT' || baseRole === 'SUPER_ADMIN';
+    const st = this.state.st;
+    const denied = !allowed || st === 'denied';
+    const loading = !denied && st === 'loading';
+    const body = !denied && !loading;
+    const isEmpty = body && st === 'empty';
+    const isError = body && st === 'error';
+    const sandbox = this.state.sandbox;
+    const LABELS = {
+      IN: [{ k: 'FUNDING', name: 'Tiền co-founder cấp', m: 'Không phải doanh thu, không tạo hồ sơ.' }, { k: 'REVENUE', name: 'Doanh thu kinh doanh', m: 'Có thể ghi nhận thành hồ sơ Thu.' }, { k: 'INTERNAL_TRANSFER', name: 'Chuyển nội bộ', m: 'Không vào thu/chi.' }],
+      OUT: [{ k: 'EXPENSE', name: 'Chi phí kinh doanh', m: 'Có thể ghi nhận thành hồ sơ Chi.' }, { k: 'PURCHASE', name: 'Mua hàng', m: 'Có thể ghi nhận thành hồ sơ Chi.' }, { k: 'ADVANCE', name: 'Tạm ứng', m: 'Cần quyết toán sau; bắt buộc có người nhận.' }, { k: 'INTERNAL_TRANSFER', name: 'Chuyển nội bộ', m: 'Không vào thu/chi.' }]
+    };
+    const data = [
+      { id: 'a1', date: '03/11', dir: 'OUT', desc: 'Mua vật tư văn phòng (mẫu)', amount: '−2.500.000 ₫', ref: 'MAU-0001', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: 'PURCHASE', matched: 'Mua vật tư văn phòng (HS-0101)' },
+      { id: 'a2', date: '02/11', dir: 'OUT', desc: 'Chi tạm ứng (mẫu)', amount: '−3.000.000 ₫', ref: 'MAU-0002', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: 'ADVANCE' },
+      { id: 'a3', date: '02/11', dir: 'OUT', desc: 'Không rõ nội dung (mẫu)', amount: '−780.000 ₫', ref: 'MAU-0003', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: null },
+      { id: 'a8', date: '02/11', dir: 'IN', desc: 'Chuyển tiền cấp dự án (mẫu)', amount: '+2.000.000 ₫', ref: 'MAU-0101', account: 'VCB dự án (mẫu)', company: false, verify: 'Đã xác minh với nhà cung cấp', cls0: 'FUNDING', pendingLeg: true },
+      { id: 'a4', date: '01/11', dir: 'IN', desc: 'Co-founder cấp tiền (mẫu)', amount: '+10.000.000 ₫', ref: 'MAU-0004', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: 'FUNDING' },
+      { id: 'a5', date: '01/11', dir: 'IN', desc: 'Thu tiền khách hàng (mẫu)', amount: '+5.600.000 ₫', ref: 'MAU-0005', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: 'REVENUE', matched: 'Thu tiền khách hàng D (HS-0099)' },
+      { id: 'a6', date: '01/11', dir: 'OUT', desc: 'Chi phí đi lại (mẫu)', amount: '−1.200.000 ₫', ref: 'MAU-0006', account: 'ACB kế toán (mẫu)', company: true, verify: 'Nhập từ sao kê', cls0: 'EXPENSE', matched: 'Chi phí đi lại tháng 10 (HS-0097)' },
+      { id: 'a7', date: '01/11', dir: 'OUT', desc: 'Không rõ nội dung (mẫu)', amount: '−450.000 ₫', ref: 'AUTO-5f2a (tự sinh)', account: 'ACB kế toán (mẫu)', company: true, verify: 'Nhập từ sao kê', cls0: null },
+      { id: 'a9', date: '01/11', dir: 'OUT', desc: 'Thanh toán sửa xe (mẫu)', amount: '−900.000 ₫', ref: 'MAU-0008', account: 'ACB kế toán (mẫu)', company: true, verify: 'Đã xác minh với nhà cung cấp', cls0: 'EXPENSE', matched: 'Thanh toán sửa xe (HS-0095)', reversed: true },
+      { id: 'i1', date: '25/10', dir: 'OUT', desc: 'Chuyển sang VCB dự án (mẫu)', amount: '−1.000.000 ₫', ref: 'MAU-0010', account: 'ACB kế toán (mẫu)', company: true, verify: 'Nhập từ sao kê', cls0: 'INTERNAL_TRANSFER' },
+      { id: 't1', date: '02/11', dir: 'IN', desc: 'Giao dịch thử nghiệm (mẫu)', amount: '+500.000 ₫', ref: 'TEST-0001', account: 'Mô phỏng (mẫu)', company: false, verify: 'Chưa xác minh', cls0: null, sandbox: true }
+    ];
+    const nameOf = (k, dir) => { const f = LABELS[dir].find(l => l.k === k); return f ? f.name : 'Chưa phân loại'; };
+    const clsOf = (l) => (Object.prototype.hasOwnProperty.call(this.state.cls, l.id) ? this.state.cls[l.id] : l.cls0);
+    const stateOf = (l) => {
+      const c = clsOf(l);
+      if (this.state.booked[l.id]) return { chip: 'Đã khớp', tone: 'ok', key: 'done', recon: 'Đã đối soát với hồ sơ', book: 'Đã ghi sổ' };
+      if (l.reversed) return { chip: 'Cần kiểm tra · đã đảo', tone: 'dng', key: 'todo', recon: 'Đã đối soát với hồ sơ', book: 'Hồ sơ đã bị đảo' };
+      if (l.matched) return { chip: 'Đã khớp', tone: 'ok', key: 'done', recon: 'Đã đối soát với hồ sơ', book: 'Đã ghi sổ' };
+      if (c === 'FUNDING') return { chip: l.pendingLeg ? 'Chờ xác minh' : 'Tiền cấp', tone: l.pendingLeg ? 'warn' : 'mute', key: 'fund', recon: 'Chưa đối soát', book: 'Không ghi sổ' };
+      if (c === 'INTERNAL_TRANSFER') return { chip: 'Chuyển nội bộ', tone: 'mute', key: 'int', recon: 'Chưa đối soát', book: 'Không ghi sổ' };
+      if (c) return { chip: 'Chưa ghi sổ', tone: 'info', key: 'todo', recon: 'Chưa đối soát', book: 'Chưa ghi sổ' };
+      return { chip: 'Chưa phân loại', tone: 'warn', key: 'todo', recon: 'Chưa đối soát', book: 'Chưa ghi sổ' };
+    };
+    const mkRow = (l) => { const s = stateOf(l); return { id: l.id, date: l.date, desc: l.desc, amount: l.amount, ref: l.ref, account: l.account, dirCls: l.dir === 'IN' ? 'in' : 'out', cls: l.matched ? 'Theo hồ sơ thu/chi' : nameOf(clsOf(l), l.dir), stage: l.verify + ' · ' + nameOf(clsOf(l), l.dir) + ' · ' + s.recon + ' · ' + s.book, chip: s.chip, tone: s.tone, key: s.key, cur: this.state.sel === l.id, pick: () => this.setState({ sel: l.id, pick: null, create: false, fund: null, aux: null, filter: false, more: false, nav: false }) }; };
+    const f = this.state.f;
+    const pool = isEmpty ? [] : data.filter(d => !!d.sandbox === sandbox);
+    const rows = pool.map(mkRow).filter(r => f === 'all' || (f === 'todo' && r.key === 'todo') || (f === 'done' && r.key === 'done') || (f === 'fund' && r.key === 'fund') || (f === 'int' && r.key === 'int'));
+    const selRow = data.find(d => d.id === this.state.sel && !!d.sandbox === sandbox && !isEmpty);
+    const selCls = selRow ? clsOf(selRow) : null;
+    const labels = selRow && !selRow.matched ? LABELS[selRow.dir] : [];
+    const picked = this.state.pick || selCls;
+    const pickedObj = labels.find(l => l.k === picked);
+    const readOnly = !!selRow && (selCls === 'FUNDING' || selCls === 'INTERNAL_TRANSFER');
+    const matched = !!selRow && (!!selRow.matched || !!this.state.booked[selRow.id]);
+    const isClassified = !!selRow && !!selCls && !readOnly && !matched;
+    const pairsAll = [
+      { id: 'p1', amount: '2.000.000 ₫', weak: false, evidence: 'Bằng chứng chắc chắn', tone: 'ok', out: 'Quỹ co-founder (mẫu) (nội dung được giữ kín)', in: 'VCB dự án (mẫu)', labels: 'Cùng mã tham chiếu của ngân hàng · Cùng số tiền' },
+      { id: 'p2', amount: '1.000.000 ₫', weak: true, evidence: 'Gợi ý yếu: cần tự kiểm chứng', tone: 'warn', out: 'ACB kế toán (mẫu)', in: 'VCB dự án (mẫu)', labels: 'Cùng số tiền · Gần nhau về thời gian · Cùng ngày' }
+    ];
+    const pairs = (isEmpty ? [] : pairsAll).filter(p => (this.state.weak || !p.weak) && !this.state.confirmed[p.id]).map(p => Object.assign({}, p, { open: () => this.setState({ fund: p.id, ack: false, tick: false, fnote: '', sel: null, aux: null, filter: false, more: false, nav: false }) }));
+    const fundPair = pairsAll.find(p => p.id === this.state.fund);
+    const auxKind = this.state.aux;
+    const aux = auxKind === 'complete'
+      ? { title: 'Gắn chân còn lại', text: 'Chuyển tiền đang PENDING_VERIFICATION (một chân). Chọn giao dịch còn thiếu; API POST /bank-integration/funding/:id/complete.', isComplete: true, btn: 'Gắn chân', btnCls: 'pri' }
+      : { title: 'Gỡ ghép tiền cấp', text: 'Gỡ liên kết hai chân; nhãn "Tiền co-founder cấp" giữ nguyên; audit BANK_FUNDING_REJECT. API POST /bank-integration/funding/:id/dissolve.', isComplete: false, btn: 'Gỡ ghép', btnCls: 'dng' };
+    const conns = isEmpty ? [] : [
+      { name: 'ACB kế toán (mẫu)', env: 'Thật', status: 'Đang hoạt động', tone: 'ok', provider: 'SePay', updated: this.state.syncing ? 'đang đồng bộ…' : '09:42 (2 phút trước)', mode: 'Đồng bộ trực tiếp', held: '', alert: false, paused: false },
+      { name: 'VCB dự án (mẫu)', env: 'Thật', status: 'Tạm dừng', tone: 'warn', provider: 'SePay', updated: '1 ngày trước', mode: 'Tạm dừng', held: ' · Giao dịch riêng tư được giữ kín', alert: 'TOKEN_WARNING', paused: true },
+      { name: 'Mô phỏng (mẫu)', env: 'Thử nghiệm', status: 'Đang hoạt động', tone: 'mute', provider: 'Mô phỏng nội bộ', updated: '2 phút trước', mode: 'Chỉ dữ liệu thử nghiệm', held: '', alert: false, paused: false }
+    ];
+    return {
+      navTabs: visible.slice(0, 4), navMore: visible.slice(4), navOpen: this.state.nav, toggleNav: () => this.setState({ nav: !this.state.nav, filter: false, more: false, sel: null, fund: null, aux: null }),
+      roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN' }), setAD: () => this.setState({ role: 'ADMIN' }), setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT' }), setDV: () => this.setState({ role: 'IT_DEV' }),
+      sNormal: st === 'normal', sLoading: st === 'loading', sEmpty: st === 'empty', sError: st === 'error', sDenied: st === 'denied',
+      setNormal: () => this.setState({ st: 'normal' }), setLoading: () => this.setState({ st: 'loading' }), setEmpty: () => this.setState({ st: 'empty' }), setError: () => this.setState({ st: 'error' }), setDenied: () => this.setState({ st: 'denied' }),
+      denied, loading, body, isEmpty, isError, notEmpty: !isEmpty,
+      liveText: isEmpty ? 'Chưa có kết nối ngân hàng nào được xác minh. Số liệu bên dưới chỉ gồm giao dịch bạn nhập từ sao kê.' : 'Có ít nhất một tài khoản đồng bộ trực tiếp đã được xác minh. Tự làm mới 30 s khi tab hiện.',
+      sandbox, toggleSandbox: () => this.setState({ sandbox: !sandbox, sel: null }),
+      weak: this.state.weak, toggleWeak: () => this.setState({ weak: !this.state.weak }),
+      syncing: this.state.syncing, syncTone: this.state.syncing ? 'info' : 'ok', syncChip: this.state.syncing ? 'Đang đồng bộ…' : 'Đã đồng bộ 09:42',
+      syncNow: () => this.setState({ syncing: true, notice: 'Đã gửi yêu cầu đồng bộ ngay cho ACB kế toán (mẫu). 409 nếu đang chạy, 502 nếu nhà cung cấp lỗi.' }),
+      tIn: isEmpty ? '0 ₫' : (sandbox ? '500.000 ₫' : '17.600.000 ₫'), tOut: isEmpty ? '0 ₫' : (sandbox ? '0 ₫' : '8.830.000 ₫'),
+      tFunded: isEmpty || sandbox ? '0 ₫' : '10.000.000 ₫', tFundedHint: isEmpty || sandbox ? '0 khoản còn chờ xác minh' : '1 khoản còn chờ xác minh (2.000.000 ₫)',
+      tSpent: isEmpty ? 'Chưa tính' : (sandbox ? '0 ₫' : '4.600.000 ₫'), tSpentHint: isEmpty ? 'Chưa có tài khoản nào được khai báo tính vào sổ công ty' : '3 giao dịch đã phân loại chi phí hoặc đã đối soát',
+      tUnsettled: isEmpty ? '—' : (sandbox ? '0 ₫' : '5.400.000 ₫'),
+      tUnclassified: isEmpty ? '0' : (sandbox ? '1' : '2'), tUnmatched: isEmpty ? '0' : (sandbox ? '1' : '2'),
+      freshness: isEmpty ? 'Chưa có kết nối ngân hàng nào đang chạy: số liệu chỉ từ sao kê bạn nhập.' : 'Lần cập nhật thành công gần nhất của kết nối cũ nhất: 1 ngày trước (quy tắc "kết nối cũ nhất").',
+      noConn: conns.length === 0, conns,
+      fAll: f === 'all', fTodo: f === 'todo', fDone: f === 'done', fFund: f === 'fund', fInt: f === 'int',
+      setAll: () => this.setState({ f: 'all' }), setTodo: () => this.setState({ f: 'todo' }), setDone: () => this.setState({ f: 'done' }), setFund: () => this.setState({ f: 'fund' }), setInt: () => this.setState({ f: 'int' }),
+      filterSummary: '01/11 → 03/11 · Mọi tài khoản' + (sandbox ? ' · THỬ NGHIỆM' : ''),
+      countText: rows.length + ' giao dịch · 50/trang',
+      rows,
+      hasSel: !!selRow,
+      sel: selRow ? Object.assign(mkRow(selRow), { dirText: selRow.dir === 'IN' ? 'tiền vào' : 'tiền ra', isOut: selRow.dir === 'OUT', warn: !selRow.company, readOnly, matched, matchText: selRow.reversed ? 'Cần kiểm tra: khoản đã đảo · ' + selRow.matched : 'Đã khớp · ' + (selRow.matched || 'hồ sơ vừa tạo'), isClassified, canClassify: !readOnly && !matched, pendingLeg: !!selRow.pendingLeg }) : {},
+      close: () => this.setState({ sel: null, pick: null, create: false }),
+      labels: labels.map(l => ({ name: l.name, on: picked === l.k, pick: () => this.setState({ pick: l.k }) })),
+      meaning: pickedObj ? pickedObj.m : 'Chọn loại…',
+      noPick: !picked || picked === selCls,
+      applyCls: () => { if (!selRow || !picked) return; this.setState({ cls: Object.assign({}, this.state.cls, { [selRow.id]: picked }), pick: null, notice: 'Đã phân loại “' + nameOf(picked, selRow.dir) + '”. Chưa tạo khoản thu/chi.' }); },
+      reclassify: () => { if (!selRow) return; this.setState({ cls: Object.assign({}, this.state.cls, { [selRow.id]: null }), pick: null, create: false, notice: 'Đã đưa về chưa phân loại.' }); },
+      createOpen: this.state.create && isClassified, openCreate: () => this.setState({ create: true }), closeCreate: () => this.setState({ create: false }),
+      submitCreate: (e) => { if (e && e.preventDefault) e.preventDefault(); if (!selRow) return; this.setState({ booked: Object.assign({}, this.state.booked, { [selRow.id]: true }), create: false, notice: 'Đã tạo hồ sơ và ghi sổ. Giao dịch đã được đối soát với hồ sơ này. (bản mẫu — production hiện lỗi 500)' }); },
+      noPairs: pairs.length === 0, pairs,
+      hasFund: !!fundPair, fund: fundPair || {}, closeFund: () => this.setState({ fund: null }),
+      ack: this.state.ack, toggleAck: () => this.setState({ ack: !this.state.ack }), tick: this.state.tick, toggleTick: () => this.setState({ tick: !this.state.tick }),
+      setFundNote: (e) => this.setState({ fnote: (e && e.target && e.target.value) || '' }),
+      fundLocked: !fundPair || !this.state.tick || !this.state.fnote || (fundPair.weak && !this.state.ack),
+      confirmFund: () => { if (!fundPair) return; this.setState({ confirmed: Object.assign({}, this.state.confirmed, { [fundPair.id]: true }), fund: null, notice: 'Đã xác nhận tiền cấp. Đây không phải doanh thu hay chi phí, và chưa tạo khoản thu/chi nào.' }); },
+      hasAux: !!auxKind, aux, openComplete: () => this.setState({ aux: 'complete', sel: null, fund: null }), openDissolve: () => this.setState({ aux: 'dissolve', sel: null, fund: null }), closeAux: () => this.setState({ aux: null }),
+      filterOpen: this.state.filter, toggleFilter: () => this.setState({ filter: !this.state.filter, more: false, sel: null, nav: false }),
+      moreOpen: this.state.more, toggleMore: () => this.setState({ more: !this.state.more, filter: false, sel: null, nav: false }),
+      notice: !!this.state.notice, noticeText: this.state.notice, clearNotice: () => this.setState({ notice: '', syncing: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

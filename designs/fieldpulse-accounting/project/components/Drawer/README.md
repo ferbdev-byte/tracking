@@ -1,0 +1,1 @@
+Drawer holds the detail and secondary states of a selected record so the main screen stays quiet. Right side on desktop (340-440px), bottom sheet with radius-lg on mobile. Esc and the Đóng button close it; focus moves in and returns to the row. The consumer provides the content and actions.

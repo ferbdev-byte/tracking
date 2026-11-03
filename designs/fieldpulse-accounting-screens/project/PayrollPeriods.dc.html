@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kỳ lương /payroll</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng màn Kỳ lương (PY-PER) */
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.menu a{display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+.menu a:hover{background:var(--sunk)}
+.ov{position:absolute;inset:0;background:rgba(18,26,43,.32);z-index:7;display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;box-sizing:border-box}
+.dlg{background:var(--surface);border-radius:12px;width:min(620px,100%);box-shadow:0 16px 48px rgba(18,26,43,.24);padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.flow{display:flex;flex-wrap:wrap;gap:8px}
+.flow .st{flex:1 1 180px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--canvas)}
+.flow .st .n{font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.err{border:1px solid var(--dt);background:var(--db);color:var(--dt);border-radius:8px;padding:10px 12px}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Tài chính · Quản lý công và lương</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Công &amp; Lương</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="false" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <!-- Khung workspace PY-WS (vẽ lại để tab "Lập & gửi lương" có ngữ cảnh; chi tiết tab Kiểm tra chấm công ở Timesheets.dc.html) -->
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)">
+      <nav class="tabs" aria-label="Khu vực Công và Lương" style="border-bottom:0;flex:1 1 320px">
+        <a href="Timesheets.dc.html"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Kiểm tra chấm công</a>
+        <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+          <a href="PayrollPeriods.dc.html" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle></svg>Lập &amp; gửi lương</a>
+        </sc-if>
+      </nav>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0">
+        <label for="py-month" class="lbl" style="margin:0">Kỳ làm việc</label>
+        <button class="btn sm" onClick="{{prevMonth}}" aria-label="Tháng trước">‹</button>
+        <input id="py-month" class="inp" type="month" value="{{monthIso}}" min="2000-01" max="2100-12" style="width:150px">
+        <button class="btn sm" onClick="{{nextMonth}}" aria-label="Tháng sau">›</button>
+        <a class="btn" href="PayrollImport.dc.html" aria-haspopup="dialog" title="Hướng dẫn bằng hình ảnh: Công &amp; Lương · Từ Excel đến gửi phiếu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>Xem hướng dẫn bằng hình ảnh</a>
+      </div>
+    </div>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+      </div>
+
+      <!-- Không có quyền (PY-072): hiện khi vai trò không phải ACCOUNTANT/SUPER_ADMIN -->
+      <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+        <section class="card" role="alert" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h2 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Quyền truy cập bị từ chối</h2>
+          <div style="color:var(--ink2)">Mục "Lập &amp; gửi lương" chỉ dành cho tài khoản Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN) hoặc IT được cấp quyền<span class="mk ask">? PY-C09 · IT thực tế bị loại</span>. Vai trò đang xem: <strong>{{roleLabel}}</strong> — bị từ chối (ADMIN, IT, IT + developer).</div>
+          <div class="note">Máy chủ trả 403 <code>PAYROLL_ACCOUNTANT_REQUIRED</code> cho mọi route payroll; tab "Lập &amp; gửi lương" cũng ẩn khỏi thanh tab.</div>
+          <div><a class="btn" href="Dashboard.dc.html">Quay lại Bảng điều khiển</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+        <header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div style="flex:1 1 360px;min-width:0">
+            <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Lập &amp; gửi lương</h1>
+            <div style="color:var(--ink2)">Kỳ công đã nhập từ Excel và phiếu lương. Không tự lấy số giờ từ app để ghi đè công đã duyệt.</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative">
+            <a class="btn pri" href="PayrollImport.dc.html">Bắt đầu · Tải Excel chấm công</a>
+            <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm<span aria-hidden="true">▾</span></button>
+            <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="menu" role="menu" aria-label="Thiết lập &amp; thao tác khác" style="right:0;top:40px">
+                <a role="menuitem" href="PayrollImport.dc.html">Hồ sơ lương nhân viên</a>
+                <sc-if value="{{isSA}}" hint-placeholder-val="{{ true }}">
+                  <button role="menuitem" onClick="{{openCreate}}">Tạo kỳ trống thủ công</button>
+                </sc-if>
+                <sc-if value="{{notSA}}" hint-placeholder-val="{{ false }}">
+                  <button role="menuitem" disabled title="Chỉ SUPER_ADMIN được tạo kỳ trống">Tạo kỳ trống thủ công<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></button>
+                </sc-if>
+                <a role="menuitem" href="PayrollAdjust.dc.html">Điều chỉnh lương sau phát hành<span class="mk new">ĐỀ XUẤT</span></a>
+                <a role="menuitem" href="PayrollImport.dc.html">Xem hướng dẫn bằng hình ảnh</a>
+              </div>
+            </sc-if>
+          </div>
+        </header>
+
+        <div class="card" style="padding:10px 14px;color:var(--ink2);border-style:dashed">
+          <strong>Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <em>Tiếp tục lập lương</em> bên dưới để sửa khoản, đính kèm và phát hành phiếu lương. Không cần tạo kỳ trước khi nhập Excel.
+        </div>
+
+        <!-- Luồng duyệt độc lập (PY-R14 — không được đổi) -->
+        <section class="card" aria-labelledby="h-flow" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <h2 id="h-flow" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Luồng duyệt độc lập · người lập ≠ người duyệt</h2>
+            <span class="chip mute">Quy tắc hiện hành — không đổi</span>
+          </div>
+          <div class="flow">
+            <div class="st"><div class="n">1 · Lập lương</div><div>ACCOUNTANT hoặc SUPER_ADMIN: nhập Excel, hồ sơ lương, sửa khoản, đính kèm phiếu.</div></div>
+            <div class="st"><div class="n">2 · Chốt bảng công</div><div>Phát hành · thu hồi · mở lại · xóa kỳ: <strong>chỉ SUPER_ADMIN</strong>.<span class="mk role">THEO QUYỀN</span></div></div>
+            <div class="st"><div class="n">3 · Phát hành phiếu lương</div><div>Người lập tự phát hành, không có người duyệt thứ hai.<span class="mk ask">? PY-C03</span></div></div>
+            <div class="st"><div class="n">4 · Thanh toán</div><div>Hồ sơ PAYROLL ở <a href="Entries.dc.html">Kế toán › Hồ sơ</a>: gửi duyệt → người <strong>khác</strong> duyệt (kể cả SUPER_ADMIN) → ghi tiền. Hệ thống không chuyển tiền.</div></div>
+            <div class="st"><div class="n">5 · Điều chỉnh sau phát hành</div><div>Phiếu đã phát hành bị khóa; lập yêu cầu ở <a href="PayrollAdjust.dc.html">Điều chỉnh lương</a>, SUPER_ADMIN duyệt, không tự duyệt.<span class="mk new">ĐỀ XUẤT</span></div></div>
+          </div>
+        </section>
+
+        <!-- Banner 4 bước PayrollWorkflow (PY-239, chưa mount — cần làm rõ) -->
+        <section class="card" aria-labelledby="h-wf" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;border-style:dashed">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <h2 id="h-wf" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Chuẩn bị phiếu lương · 4 bước<span class="mk ask">? PY-239 · PayrollWorkflow chưa mount</span></h2>
+            <span class="chip info">{{wfState}}</span>
+          </div>
+          <div class="flow">
+            <div class="st"><div class="n">1 · Nhập Excel</div><div>Bảng công tháng từ file đã kiểm tra.</div></div>
+            <div class="st"><div class="n">2 · Kiểm tra &amp; tính lương</div><div>Công chuẩn, khoản tiền, cảnh báo theo từng nhân viên.</div></div>
+            <div class="st"><div class="n">3 · Gửi phiếu lương</div><div>Nhân viên xem phiếu trong app đúng tháng.</div></div>
+            <div class="st"><div class="n">4 · Chuyển tiền</div><div>Kế toán chuyển khoản ngoài hệ thống sau khi gửi phiếu.</div></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <a class="btn sm" href="PayrollImport.dc.html">Nhập Excel chấm công →</a>
+            <a class="btn sm" href="PayrollDetail.dc.html">Lập / kiểm tra phiếu lương →</a>
+            <a class="btn sm" href="PayrollDetail.dc.html">Bước 3 · Kiểm tra &amp; gửi phiếu lương →</a>
+          </div>
+          <details>
+            <summary style="cursor:pointer;font-weight:500">Cần sửa công hoặc mức lương?</summary>
+            <div style="color:var(--ink2);padding-top:6px">Sửa mức lương ở <a href="PayrollImport.dc.html">Hồ sơ lương nhân viên</a> rồi nhập lại bảng công; sửa khoản từng phiếu trong <a href="PayrollDetail.dc.html">chi tiết kỳ</a>.</div>
+          </details>
+          <div class="note">Thanh toán: hệ thống chưa ghi nhận xác nhận chuyển khoản. · 8 giờ = 1 công · chuẩn 28 công khi đi từ danh sách kỳ.<span class="mk broken">ĐANG HỎNG · PY-097/PY-C05 chính sách 28 vs tháng−2</span></div>
+        </section>
+
+        <!-- Toolbar -->
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+          <label for="py-q" class="lbl" style="margin:0;position:absolute;left:-9999px">Tìm kỳ công</label>
+          <input id="py-q" class="inp" type="search" placeholder="Tìm theo tên kỳ công hoặc ghi chú..." style="flex:1 1 280px;max-width:420px">
+          <div class="seg" role="group" aria-label="Lọc trạng thái bảng công">
+            <button aria-pressed="{{fAll}}" onClick="{{setAll}}">Tất cả trạng thái</button>
+            <button aria-pressed="{{fDraft}}" onClick="{{setDraft}}">Đang chuẩn bị</button>
+            <button aria-pressed="{{fPub}}" onClick="{{setPub}}">Đã gửi cho nhân viên</button>
+            <button aria-pressed="{{fRev}}" onClick="{{setRev}}">Đã thu hồi</button>
+          </div>
+          <span class="note" style="flex:1 1 200px">Chỉ hiện kỳ của tháng đang chọn ({{monthLabel}}) — mỗi tháng có tối đa một kỳ; đổi "Kỳ làm việc" để xem tháng khác. Lọc theo trạng thái bảng công, không phải phiếu lương.</span>
+        </div>
+
+        <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+          <div role="status" class="card" style="padding:10px 12px;border-color:var(--okt);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ok">Thành công</span><span style="flex:1">{{toast}}</span><a class="btn sm" href="PayrollDetail.dc.html">Mở kỳ /payroll/{id}</a><button class="btn sm ghost" onClick="{{clearToast}}" aria-label="Đóng thông báo">×</button></div>
+        </sc-if>
+
+        <!-- Đang tải (PY-040, PY-084) -->
+        <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px" role="status" aria-label="Đang mở các kỳ lương…">
+            <div class="note">Đang mở các kỳ lương…</div>
+            <div style="display:flex;gap:16px"><div class="sk" style="flex:3"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:2"></div><div class="sk" style="flex:1"></div></div>
+            <div style="display:flex;gap:16px"><div class="sk" style="flex:3"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:2"></div><div class="sk" style="flex:1"></div></div>
+            <div style="display:flex;gap:16px"><div class="sk" style="flex:3"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:2"></div><div class="sk" style="flex:1"></div></div>
+            <div style="display:flex;gap:16px"><div class="sk" style="flex:3"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:2"></div><div class="sk" style="flex:1"></div></div>
+            <div style="display:flex;gap:16px"><div class="sk" style="flex:3"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:1"></div><div class="sk" style="flex:2"></div><div class="sk" style="flex:1"></div></div>
+          </div>
+        </sc-if>
+
+        <!-- Lỗi (PY-080) -->
+        <sc-if value="{{error}}" hint-placeholder-val="{{ false }}">
+          <div class="err" role="alert" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span style="flex:1">Lỗi khi tải danh sách kỳ lương — nguyên văn lỗi máy chủ (hoặc <code>err.message</code>) hiện ở đây. Tham số trạng thái sai cũng gây lỗi 500 từ máy chủ.</span>
+            <button class="btn sm" onClick="{{setNormal}}">Thử lại</button>
+          </div>
+        </sc-if>
+
+        <!-- Trống (PY-085, PY-086, PY-087) -->
+        <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="padding:32px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center">
+            <div style="font-weight:600;font-size:16px">Chưa có kỳ công nào</div>
+            <div style="color:var(--ink2);max-width:520px">{{emptyDesc}}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+              <button class="btn" onClick="{{clearFilters}}">Xóa tất cả bộ lọc</button>
+              <a class="btn pri" href="PayrollImport.dc.html">Nhập Excel để bắt đầu</a>
+            </div>
+            <div class="note">Nút "Chờ người có quyền lập kỳ" (disabled) tồn tại trong mã nhưng không tới được với ACCOUNTANT/SUPER_ADMIN.</div>
+          </div>
+        </sc-if>
+
+        <!-- Bảng kỳ (PY-088 … PY-092) -->
+        <sc-if value="{{normal}}" hint-placeholder-val="{{ true }}">
+          <div class="card" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;min-width:980px">
+              <thead><tr><th scope="col">Tên kỳ công</th><th scope="col">Thời gian</th><th scope="col">Số phiếu</th><th scope="col">Trạng thái</th><th scope="col">Người tạo · Người phát hành</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody>
+                <sc-for list="{{rows}}" as="r" hint-placeholder-count="1">
+                  <tr>
+                    <td><a href="PayrollDetail.dc.html" style="font-weight:600;color:var(--ink);text-decoration:none">{{r.name}}</a><div class="note" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px">{{r.note}}</div></td>
+                    <td style="white-space:nowrap">{{r.time}}</td>
+                    <td style="white-space:nowrap">{{r.slips}}</td>
+                    <td><span class="chip {{r.tone}}">{{r.chip}}</span><div class="note" style="margin-top:4px">{{r.sal}}<sc-if value="{{r.salRevokedNote}}" hint-placeholder-val="{{ false }}"><span class="mk ask">? PY-H05 "Đã thu hồi" không tới được</span></sc-if></div></td>
+                    <td><div>Lập: {{r.creator}}</div><div class="note">Phát hành bảng công: {{r.publisher}}</div></td>
+                    <td>
+                      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+                        <a class="btn sm" href="PayrollDetail.dc.html">{{r.action}}</a>
+                        <sc-if value="{{r.sa}}" hint-placeholder-val="{{ true }}">
+                          <sc-if value="{{r.isDraft}}" hint-placeholder-val="{{ true }}">
+                            <button class="btn sm" onClick="{{r.doPublish}}">Phát hành bảng công</button>
+                            <button class="btn sm dng" onClick="{{r.doDelete}}">Xóa kỳ công</button>
+                          </sc-if>
+                          <sc-if value="{{r.isPub}}" hint-placeholder-val="{{ false }}">
+                            <button class="btn sm dng" onClick="{{r.doRevoke}}">Thu hồi bảng công</button>
+                          </sc-if>
+                          <sc-if value="{{r.isRev}}" hint-placeholder-val="{{ false }}">
+                            <button class="btn sm" onClick="{{r.doReopen}}">Mở lại bản nháp</button>
+                          </sc-if>
+                        </sc-if>
+                        <sc-if value="{{r.notSa}}" hint-placeholder-val="{{ false }}">
+                          <span class="mk role" style="margin:0">Phát hành · thu hồi · mở lại · xóa: THEO QUYỀN · SUPER_ADMIN</span>
+                        </sc-if>
+                      </div>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div class="note">Cả dòng bấm được → <code>/payroll/{id}</code>; nhãn "Tiếp tục lập lương ›" khi bản nháp, "Xem kỳ đã xử lý ›" khi khác. Trạng thái bảng công và phiếu lương là hai trạng thái độc lập. Hành động cấp kỳ của SUPER_ADMIN đặt thêm ở dòng (cũng có trong chi tiết kỳ) — mở cùng hộp xác nhận.</div>
+        </sc-if>
+      </sc-if>
+    </main>
+  </div>
+
+  <!-- Modal "Tạo kỳ công mới" (PY-093 … PY-096) — chỉ SUPER_ADMIN -->
+  <sc-if value="{{createOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-create">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="h-create" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Tạo kỳ công mới<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2>
+          <button class="btn sm" onClick="{{closeCreate}}" aria-label="Đóng hộp tạo kỳ công">×</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <div><label class="lbl" for="c-month">Tháng</label><input id="c-month" class="inp" type="number" min="1" max="12" value="{{month}}"></div>
+          <div><label class="lbl" for="c-year">Năm</label><input id="c-year" class="inp" type="number" min="2020" max="2050" value="{{year}}"><div class="note">HTML 2020–2050, JS kiểm tra 2000–2100</div></div>
+        </div>
+        <div><label class="lbl" for="c-name">Tên kỳ công *</label><input id="c-name" class="inp" type="text" value="{{createName}}"><div class="note">Đổi tháng/năm sẽ ghi đè tên theo mẫu "Bảng công Tháng {m}/{y}".</div></div>
+        <div><label class="lbl" for="c-note">Ghi chú bổ sung</label><textarea id="c-note" class="inp" rows="2" placeholder="Ghi chú cho kỳ công (không bắt buộc)"></textarea></div>
+        <div class="err" style="font-size:13px"><strong>Hộp lỗi (logic — không đổi):</strong> "Tên kỳ công không được để trống" · "Tháng phải nằm trong khoảng từ 1 đến 12" · "Năm không hợp lệ" · máy chủ: "Kỳ lương tháng {m}/{y} đã tồn tại trong tổ chức".</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" onClick="{{closeCreate}}">Hủy bỏ</button>
+          <button class="btn pri" onClick="{{submitCreate}}">Tạo kỳ công</button>
+        </div>
+        <div class="note">POST /admin/payroll/periods · audit PAYROLL_PERIOD_CREATE · thành công: toast + chuyển tới /payroll/{id}.</div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Hộp xác nhận hành động cấp kỳ (dùng chung với PY-DET: PY-141, PY-143, PY-144, PY-145) -->
+  <sc-if value="{{confirmOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-confirm">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="h-confirm" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">{{dlg.title}}<span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></h2>
+          <button class="btn sm" onClick="{{closeConfirm}}" aria-label="Đóng hộp xác nhận">×</button>
+        </div>
+        <div style="color:var(--ink2)">{{dlg.body}}</div>
+        <sc-if value="{{dlg.hasReason}}" hint-placeholder-val="{{ false }}">
+          <div><label class="lbl" for="rv-reason">Lý do thu hồi *</label><textarea id="rv-reason" class="inp" rows="3" placeholder="VD: Phát hiện sai sót trong bảng công…"></textarea><div class="note">Tối thiểu 3 ký tự (máy chủ 3–500). Lỗi: "Lý do thu hồi là bắt buộc và phải có ít nhất 3 ký tự". Không đóng bằng Esc/backdrop.</div></div>
+        </sc-if>
+        <div class="note">{{dlg.note}}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" onClick="{{closeConfirm}}">Hủy bỏ</button>
+          <button class="btn {{dlg.cls}}" onClick="{{okConfirm}}">{{dlg.ok}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', view: 'normal', collapsed: null, menu: false, more: false, month: 11, year: 2026, status: 'all', create: false, confirm: null, toast: '' };
+  }
+  renderVals() {
+    const s = this.state;
+    const role = s.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all', cur: 'page' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = s.collapsed === null ? !!this.props.collapsed : s.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+
+    const isFin = baseRole === 'SUPER_ADMIN' || baseRole === 'ACCOUNTANT';
+    const isSA = baseRole === 'SUPER_ADMIN';
+    const periods = [
+      { m: 11, y: 2026, name: 'Bảng công Tháng 11/2026', note: 'Nhập từ Excel ngày 02/11 · 24 dòng khớp (mẫu)', slips: 24, status: 'DRAFT', salary: 'NONE', creator: 'Trần Thị B (mẫu) · ACCOUNTANT', publisher: '' },
+      { m: 10, y: 2026, name: 'Bảng công Tháng 10/2026', note: 'Đã gửi phiếu lương 05/10 (mẫu)', slips: 24, status: 'PUBLISHED', salary: 'PUBLISHED', creator: 'Trần Thị B (mẫu) · ACCOUNTANT', publisher: 'Nguyễn Văn A (mẫu) · SUPER_ADMIN' },
+      { m: 9, y: 2026, name: 'Bảng công Tháng 9/2026', note: 'Thu hồi 08/09: sai công 3 nhân viên (mẫu)', slips: 23, status: 'REVOKED', salary: 'NONE', creator: 'Nguyễn Văn A (mẫu) · SUPER_ADMIN', publisher: 'Nguyễn Văn A (mẫu) · SUPER_ADMIN' },
+      { m: 8, y: 2026, name: 'Bảng công Tháng 8/2026', note: '', slips: 22, status: 'PUBLISHED', salary: 'UNKNOWN', creator: 'Hệ thống', publisher: 'Nguyễn Văn A (mẫu) · SUPER_ADMIN' }
+    ];
+    const mm = (s.month < 10 ? '0' : '') + s.month;
+    const monthIso = s.year + '-' + mm;
+    const monthLabel = 'Tháng ' + s.month + '/' + s.year;
+    const inMonth = periods.filter(p => p.m === s.month && p.y === s.year);
+    const shown = inMonth.filter(p => s.status === 'all' || p.status === s.status);
+    const denied = s.view === 'denied' || !isFin;
+    const loading = !denied && s.view === 'loading';
+    const error = !denied && s.view === 'error';
+    const empty = !denied && !loading && !error && (s.view === 'empty' || shown.length === 0);
+    const normal = !denied && !loading && !error && !empty;
+    const labelMap = { DRAFT: ['Công: Bản nháp', 'info'], PUBLISHED: ['Công: Đã phát hành', 'ok'], REVOKED: ['Công: Đã thu hồi', 'dng'] };
+    const salMap = { PUBLISHED: 'Phiếu lương: Đã gửi', NONE: 'Phiếu lương: Chưa gửi', UNKNOWN: 'Phiếu lương: Chưa có thông tin' };
+    const cur = shown[0] || inMonth[0] || periods[0];
+    const rows = shown.map(p => ({
+      name: p.name, note: p.note || '—', time: 'Tháng ' + p.m + ' / ' + p.y, slips: p.slips + ' phiếu',
+      chip: labelMap[p.status][0], tone: labelMap[p.status][1], sal: salMap[p.salary], salRevokedNote: p.status === 'REVOKED',
+      creator: p.creator, publisher: p.publisher || '—',
+      action: p.status === 'DRAFT' ? 'Tiếp tục lập lương ›' : 'Xem kỳ đã xử lý ›',
+      sa: isSA, notSa: !isSA, isDraft: p.status === 'DRAFT', isPub: p.status === 'PUBLISHED', isRev: p.status === 'REVOKED',
+      doPublish: () => this.setState({ confirm: 'publish' }), doDelete: () => this.setState({ confirm: 'delete' }),
+      doRevoke: () => this.setState({ confirm: 'revoke' }), doReopen: () => this.setState({ confirm: 'reopen' })
+    }));
+    const dialogs = {
+      publish: { title: 'Xác nhận phát hành bảng công', body: 'Sau khi phát hành, toàn bộ ' + cur.slips + ' nhân viên trong kỳ ' + cur.name + ' sẽ có thể xem bảng công trên ứng dụng di động.', note: 'Thông báo đẩy tới nhân viên: "Bảng công đã có - Bảng công tháng ' + cur.m + '/' + cur.y + ' đã có". POST /periods/:id/publish · audit PAYROLL_PERIOD_PUBLISH.', ok: 'Xác nhận phát hành', cls: 'pri', hasReason: false, toast: 'Phát hành bảng công thành công! (' + cur.slips + ' nhân viên đã có thể xem bảng công)' },
+      revoke: { title: 'Thu hồi bảng công', body: 'Khi thu hồi, nhân viên sẽ không còn nhìn thấy bảng công ' + cur.name + ' trên ứng dụng. Phiếu lương là trạng thái riêng, không bị thu hồi theo.', note: 'POST /periods/:id/revoke {reason} · audit PAYROLL_PERIOD_REVOKE.', ok: 'Xác nhận thu hồi', cls: 'dng', hasReason: true, toast: 'Đã thu hồi bảng công thành công. Nhân viên sẽ không còn thấy bảng công.' },
+      reopen: { title: 'Mở lại kỳ công thành bản nháp', body: 'Bạn có chắc muốn mở lại kỳ công ' + cur.name + ' về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?', note: 'UI luôn gửi lý do "Quản trị viên mở lại để hiệu chỉnh". Nếu phiếu lương đã phát hành, các thao tác ghi sau khi mở lại vẫn bị máy chủ từ chối 409 (PY-C23).', ok: 'Mở lại bản nháp', cls: 'pri', hasReason: false, toast: 'Đã chuyển bảng công về bản nháp thành công để tiếp tục chỉnh sửa.' },
+      delete: { title: 'Xác nhận xóa kỳ công', body: 'Bạn có chắc chắn muốn xóa kỳ công ' + cur.name + '? Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.', note: 'Chỉ khi bản nháp và phiếu lương chưa phát hành (409 PAYROLL_PUBLISHED_LOCKED). Không gõ xác nhận, không hoàn tác. DELETE /periods/:id · audit PAYROLL_PERIOD_DELETE.', ok: 'Xóa kỳ công', cls: 'dng', hasReason: false, toast: 'Đã xóa kỳ công thành công' }
+    };
+    const dlg = s.confirm ? dialogs[s.confirm] : dialogs.publish;
+    const wfState = cur.status === 'DRAFT' ? 'BƯỚC TIẾP THEO: 2 · Kiểm tra & tính lương' : cur.status === 'PUBLISHED' ? (cur.salary === 'PUBLISHED' ? 'BƯỚC TIẾP THEO: 4 · Chuyển tiền' : 'BƯỚC TIẾP THEO: 3 · Gửi phiếu lương') : 'KỲ ĐÃ KHÓA BẢN NHÁP';
+    const emptyDesc = s.status === 'all'
+      ? 'Nhập Excel chấm công đã kiểm tra. Hệ thống sẽ tạo kỳ nháp cho tháng trong file, bạn chỉ cần xem lại số liệu rồi tiếp tục lập lương.'
+      : 'Không có kỳ công nào khớp bộ lọc trạng thái cho ' + monthLabel + '. Thử xóa bộ lọc hoặc chọn tháng khác.';
+    const setMonth = (d) => { let m = s.month + d, y = s.year; if (m < 1) { m = 12; y -= 1; } if (m > 12) { m = 1; y += 1; } this.setState({ month: m, year: y, confirm: null }); };
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN', more: false }), setAD: () => this.setState({ role: 'ADMIN', more: false }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT', more: false }), setIT: () => this.setState({ role: 'IT', more: false }), setDV: () => this.setState({ role: 'IT_DEV', more: false }),
+      menuOpen: s.menu, toggleMenu: () => this.setState({ menu: !s.menu }),
+      vNormal: s.view === 'normal', vEmpty: s.view === 'empty', vError: s.view === 'error', vDenied: s.view === 'denied', vLoading: s.view === 'loading',
+      setNormal: () => this.setState({ view: 'normal' }), setEmpty: () => this.setState({ view: 'empty' }), setError: () => this.setState({ view: 'error' }),
+      setDenied: () => this.setState({ view: 'denied' }), setLoading: () => this.setState({ view: 'loading' }),
+      isFin, isSA, notSA: !isSA, denied, allowed: !denied, loading, error, empty, normal,
+      monthIso, monthLabel, month: s.month, year: s.year,
+      prevMonth: () => setMonth(-1), nextMonth: () => setMonth(1),
+      moreOpen: s.more, toggleMore: () => this.setState({ more: !s.more }),
+      fAll: s.status === 'all', fDraft: s.status === 'DRAFT', fPub: s.status === 'PUBLISHED', fRev: s.status === 'REVOKED',
+      setAll: () => this.setState({ status: 'all' }), setDraft: () => this.setState({ status: 'DRAFT' }), setPub: () => this.setState({ status: 'PUBLISHED' }), setRev: () => this.setState({ status: 'REVOKED' }),
+      clearFilters: () => this.setState({ status: 'all', view: 'normal' }),
+      rows, emptyDesc, wfState,
+      createOpen: s.create && isSA, openCreate: () => this.setState({ create: true, more: false }), closeCreate: () => this.setState({ create: false }),
+      createName: 'Bảng công Tháng ' + s.month + '/' + s.year,
+      submitCreate: () => this.setState({ create: false, toast: 'Đã tạo kỳ công "Bảng công Tháng ' + s.month + '/' + s.year + '" thành công' }),
+      confirmOpen: !!s.confirm && isSA, dlg, closeConfirm: () => this.setState({ confirm: null }),
+      okConfirm: () => this.setState({ confirm: null, toast: dlg.toast }),
+      toastOn: !!s.toast, toast: s.toast, clearToast: () => this.setState({ toast: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bảng điều khiển</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng màn Bảng điều khiển */
+.small{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.sec{font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.row{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px}
+.row[aria-pressed="true"]{background:var(--tint)}
+.row:hover{background:var(--sunk)}
+.av{flex:none;width:32px;height:32px;border-radius:50%;background:var(--sunk);font:600 11px/32px Geist,sans-serif;text-align:center;position:relative;color:var(--ink)}
+.av.on{background:var(--navy);color:#fff}
+.av .dot{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;border:2px solid var(--surface)}
+.mapbox{position:relative;background:var(--sunk);border-radius:10px;overflow:hidden;min-height:440px}
+.mkr{all:unset;cursor:pointer;position:absolute;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;border:3px solid var(--bc);background:var(--surface);font:600 11px/1 Geist,sans-serif;color:var(--ink);box-shadow:0 2px 8px rgba(18,26,43,.25);display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;z-index:2}
+.mkr:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.mkr[aria-pressed="true"]{transform:translate(-50%,-50%) scale(1.25);box-shadow:0 0 0 6px rgba(47,91,211,.25);z-index:3}
+.mkr.live{border-color:var(--okt)}.mkr.stale{border-color:var(--wt)}.mkr.bg{border-color:#C79A1B}
+.mkr.co{background:var(--navy);color:#fff;border-color:var(--navy);border-radius:8px}
+.mkr.chk{width:16px;height:16px;border:2px solid #fff;background:var(--okt)}
+.pin{position:absolute;z-index:2}
+.pop{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:230px;z-index:4;text-align:left;padding:10px 12px;box-shadow:0 8px 32px rgba(18,26,43,.2)}
+.mctl{position:absolute;display:flex;gap:6px;z-index:3;flex-wrap:wrap}
+.fence-lbl{position:absolute;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font:500 11px/16px Geist,sans-serif;color:var(--dt);z-index:1}
+.overlay{position:absolute;inset:0;background:rgba(18,26,43,.45);display:flex;align-items:center;justify-content:center;z-index:8;padding:24px;box-sizing:border-box}
+.dlg{background:var(--surface);border-radius:12px;width:min(720px,100%);max-height:100%;overflow:auto;box-shadow:0 16px 48px rgba(18,26,43,.3);display:flex;flex-direction:column;box-sizing:border-box}
+.kv{display:flex;justify-content:space-between;gap:8px;padding:4px 0}
+.kv span:first-child{color:var(--ink2)}
+.alert-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.alert-row:hover{background:var(--sunk)}
+.icon{flex:none;width:20px;height:20px}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Bảng điều khiển</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" onClick="{{toggleNoti}}" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="{{notiOpen}}" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px;position:relative">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem khung với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Đang tải</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vNoPerm}}" onClick="{{setNoPerm}}">Không có quyền</button>
+        </div>
+        <button class="btn sm" aria-pressed="{{privacy}}" onClick="{{togglePrivacy}}" title="Mô phỏng ngoài 07:30–11:30 / 13:00–17:30 giờ Việt Nam">Mô phỏng ngoài cửa sổ GPS</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+        <div style="min-width:0">
+          <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Bảng điều khiển</h1>
+          <div style="color:var(--ink2)">Theo dõi trực tiếp nhân viên hiện trường: bản đồ, danh sách và cảnh báo trong giờ làm việc (07:30–11:30, 13:00–17:30).</div>
+        </div>
+        <div style="position:relative;display:flex;gap:8px;align-items:center">
+          <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm</button>
+          <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+            <div class="menu" role="menu" aria-label="Thêm" style="right:0;top:40px">
+              <button role="menuitem" onClick="{{toggleHero}}">Hiện không gian 3D</button>
+              <button role="menuitem">Xin quyền thông báo trình duyệt<span class="mk ask">?</span></button>
+              <button role="menuitem">Chất lượng đồ họa 3D (Tự động / Cao / Thấp / Tắt)</button>
+              <button role="menuitem" onClick="{{toggleDraw}}">Công cụ vẽ geofence (Leaflet-Draw)<span class="mk ask">?</span></button>
+            </div>
+          </sc-if>
+        </div>
+      </div>
+
+      <!-- DB-HERO: banner 3D thu gọn thành một hàng -->
+      <section class="card" aria-label="Không gian mạng lưới GPS thời gian thực" style="padding:6px 12px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:32px">
+          <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:var(--okt);flex:none"></span>
+          <span style="font:600 12px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink2)">KHÔNG GIAN MẠNG LƯỚI GPS THỜI GIAN THỰC</span>
+          <span class="small">Beacon theo KPI: live / trễ / ngoại tuyến / vào ca · mặc định gọn, lựa chọn được lưu</span>
+          <span style="flex:1"></span>
+          <button class="btn sm" onClick="{{toggleHero}}" aria-expanded="{{heroOpen}}">{{heroLabel}}</button>
+        </div>
+        <sc-if value="{{heroOpen}}" hint-placeholder-val="{{ false }}">
+          <div style="height:104px;border-radius:8px;background:var(--navy);position:relative;overflow:hidden">
+            <svg viewBox="0 0 800 104" preserveAspectRatio="none" width="100%" height="104" aria-hidden="true" style="display:block">
+              <path d="M0 80 Q200 20 400 60 T800 50 L800 104 L0 104 Z" fill="#2A4480"></path>
+              <path d="M0 95 Q250 60 500 85 T800 70 L800 104 L0 104 Z" fill="#355494"></path>
+              <circle cx="180" cy="48" r="4" fill="#9BE2BF"></circle><circle cx="330" cy="40" r="4" fill="#9BE2BF"></circle><circle cx="470" cy="56" r="4" fill="#F5C77A"></circle><circle cx="610" cy="44" r="4" fill="#C4CBD6"></circle><circle cx="700" cy="62" r="4" fill="#9BE2BF"></circle>
+            </svg>
+            <span class="small" style="position:absolute;left:12px;bottom:8px;color:#fff">Cảnh 3D WebGL (mờ theo thẻ KPI đang trỏ) · fallback SVG khi đồ họa tắt / giảm chuyển động · tạm dừng khi tab ẩn</span>
+          </div>
+        </sc-if>
+      </section>
+
+      <!-- DB-KPI: 4 thẻ lọc, giảm nhấn mạnh -->
+      <sc-if value="{{noPerm}}" hint-placeholder-val="{{ false }}">
+        <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px" aria-label="Không có quyền">
+          <div style="font-weight:600">Không có quyền xem bảng điều khiển</div>
+          <div style="color:var(--ink2)">Vai trò <strong>{{deniedRole}}</strong> qua được màn đăng nhập nhưng máy chủ trả dữ liệu rỗng (<code>DENY_UNKNOWN_ROLE</code>) và không nhận sự kiện realtime. Hôm nay màn hiện rỗng/số 0 không báo gì<span class="mk ask">?</span></div>
+          <div><a class="btn sm" href="Timesheets.dc.html" style="text-decoration:none">Đi tới Công &amp; Lương</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{hasPerm}}" hint-placeholder-val="{{ true }}">
+      <section aria-label="Chỉ số theo dõi" style="display:flex;flex-wrap:wrap;gap:8px">
+        <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="flex:1 1 100px;padding:8px 10px" aria-busy="true"><div class="sk" style="width:40%"></div><div class="sk" style="width:30%;margin-top:8px;height:20px"></div></div>
+          <div class="card" style="flex:1 1 100px;padding:8px 10px" aria-busy="true"><div class="sk" style="width:40%"></div><div class="sk" style="width:30%;margin-top:8px;height:20px"></div></div>
+          <div class="card" style="flex:1 1 100px;padding:8px 10px" aria-busy="true"><div class="sk" style="width:40%"></div><div class="sk" style="width:30%;margin-top:8px;height:20px"></div></div>
+          <div class="card" style="flex:1 1 100px;padding:8px 10px" aria-busy="true"><div class="sk" style="width:40%"></div><div class="sk" style="width:30%;margin-top:8px;height:20px"></div></div>
+        </sc-if>
+        <sc-if value="{{notLoading}}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+            <button class="tile" aria-pressed="{{k.on}}" onClick="{{k.pick}}" title="{{k.title}}" style="border-color:{{k.border}}">
+              <span style="display:flex;align-items:center;gap:6px"><span class="small">{{k.name}}</span><sc-if value="{{k.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask" style="margin:0">?</span></sc-if></span>
+              <span class="amt" style="font-size:20px;line-height:28px;display:block" aria-live="polite" aria-label="{{k.aria}}">{{k.count}}</span>
+              <span class="small">Máy chủ: {{k.server}}<span class="mk new">ĐỀ XUẤT</span></span>
+            </button>
+          </sc-for>
+        </sc-if>
+      </section>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+        <!-- DB-LIST: panel trái -->
+        <section class="card" aria-label="Danh sách nhân viên" style="flex:1 1 300px;max-width:360px;display:flex;flex-direction:column;gap:10px;padding:12px;box-sizing:border-box">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="chip mute" title="Cập nhật theo REST 15 s và mọi sự kiện socket">Cập nhật lúc 09:42:15</span>
+            <span class="chip ok" title="Chỉ báo kết nối socket (đang đồng bộ)">Socket: trực tuyến<span class="mk new" style="margin-left:4px">ĐỀ XUẤT</span></span>
+            <span style="flex:1"></span>
+            <button class="btn sm" aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu" disabled="{{isLoading}}"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:16px;height:16px"><path d="M21 12a9 9 0 1 1-3-6.7"></path><path d="M21 3v6h-6"></path></svg></button>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Chế độ xem danh sách">
+            <button role="tab" aria-selected="{{tList}}" onClick="{{setTList}}">Danh sách ({{listCount}})</button>
+            <button role="tab" aria-selected="{{tGroup}}" onClick="{{setTGroup}}">Theo điểm</button>
+            <button role="tab" aria-selected="{{tFeed}}" onClick="{{setTFeed}}" aria-label="Hoạt động, {{feedCount}} mục">Hoạt động <span class="chip mute">{{feedCount}}</span></button>
+          </div>
+
+          <sc-if value="{{notFeed}}" hint-placeholder-val="{{ true }}">
+            <div>
+              <label class="lbl" for="db-q">Tìm kiếm</label>
+              <div style="position:relative">
+                <input id="db-q" class="inp" type="search" placeholder="Tìm theo tên, mã NV hoặc ID..." value="{{q}}" onChange="{{setQ}}" style="padding-right:36px">
+                <sc-if value="{{hasQ}}" hint-placeholder-val="{{ false }}">
+                  <button class="btn ghost sm" onClick="{{clearQ}}" aria-label="Xóa tìm kiếm" style="position:absolute;right:2px;top:4px;min-width:28px;padding:0">×</button>
+                </sc-if>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div style="flex:1 1 120px">
+                <label class="lbl" for="db-point">Lọc theo điểm</label>
+                <select id="db-point" class="inp" title="Lọc theo điểm" onChange="{{setPoint}}">
+                  <option value="ALL">Tất cả điểm</option>
+                  <option value="Kho Bình Tân">Kho Bình Tân</option>
+                  <option value="Văn phòng Rạch Giá">Văn phòng Rạch Giá</option>
+                  <option value="Vùng cũ (inactive)">Vùng cũ (inactive)</option>
+                  <option value="OTHER">Khác (ngoài điểm)</option>
+                </select>
+              </div>
+              <div style="flex:1 1 120px">
+                <label class="lbl" for="db-status">Lọc theo trạng thái<span class="mk broken">ĐANG HỎNG</span></label>
+                <select id="db-status" class="inp" title="Lọc theo trạng thái" onChange="{{setStatus}}">
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="WORKING">Đang hoạt động / Trong ca</option>
+                  <option value="ENDED">Đã kết thúc ca</option>
+                  <option value="OFFLINE">Mất kết nối</option>
+                  <option value="ATTENTION">Cần chú ý</option>
+                </select>
+              </div>
+              <button class="btn sm" onClick="{{toggleAdv}}" aria-expanded="{{advOpen}}" style="align-self:flex-end">Bộ lọc</button>
+            </div>
+            <sc-if value="{{advOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:10px;display:flex;gap:8px;flex-wrap:wrap;background:var(--canvas)">
+                <div style="flex:1 1 120px">
+                  <label class="lbl" for="db-dept">Phòng ban<span class="mk ask">?</span><span class="mk new">ĐỀ XUẤT</span></label>
+                  <select id="db-dept" class="inp" onChange="{{setDept}}"><option value="ALL">Tất cả phòng</option><option value="Kho">Kho</option><option value="Kinh doanh">Kinh doanh</option></select>
+                </div>
+                <div style="flex:1 1 120px">
+                  <label class="lbl" for="db-team">Nhóm<span class="mk ask">?</span><span class="mk new">ĐỀ XUẤT</span></label>
+                  <select id="db-team" class="inp" onChange="{{setTeam}}"><option value="ALL">Tất cả nhóm</option><option value="Kho Bình Tân">Kho Bình Tân</option><option value="Tuyến 3">Tuyến 3</option><option value="Văn phòng">Văn phòng</option></select>
+                </div>
+                <div class="small" style="flex-basis:100%">Bộ lọc tổ hợp AND: tìm kiếm · phòng · nhóm · KPI · trạng thái · điểm. "Đã kết thúc ca" không bao giờ khớp, "Cần chú ý" rỗng ở tab Theo điểm.</div>
+              </div>
+            </sc-if>
+          </sc-if>
+
+          <!-- Trạng thái lỗi REST (DB-003) -->
+          <sc-if value="{{isError}}" hint-placeholder-val="{{ false }}">
+            <div class="card" role="alert" style="padding:12px;border-color:var(--dt);display:flex;flex-direction:column;gap:6px">
+              <div style="font-weight:600;color:var(--dt)">Lỗi tải dữ liệu<span class="mk broken">ĐANG HỎNG</span></div>
+              <div style="color:var(--ink2)">403 Forbidden từ /admin/employees. Hôm nay lỗi này trông như "không có nhân viên", không có banner/thử lại. Geofence lỗi → danh sách rỗng, không báo.</div>
+              <div><button class="btn sm">Thử lại</button></div>
+            </div>
+          </sc-if>
+
+          <!-- Tab Danh sách -->
+          <sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div aria-busy="true" style="display:flex;flex-direction:column;gap:10px">
+                <div class="sk" style="width:90%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:70%"></div><div class="sk" style="width:88%"></div><div class="sk" style="width:75%"></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{listEmptyNoData}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:20px;text-align:center;color:var(--ink2);background:var(--canvas)">{{emptyText}}</div>
+            </sc-if>
+            <sc-if value="{{listEmptyFiltered}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px;background:var(--canvas)">
+                <div style="font-weight:600">Không tìm thấy nhân viên</div>
+                <div style="color:var(--ink2)">Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn.</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px">
+                  <sc-for list="{{suggests}}" as="s" hint-placeholder-count="2">
+                    <button class="btn sm" onClick="{{s.drop}}" aria-label="Bỏ lọc {{s.label}}, hiển thị thêm {{s.gain}} kết quả" title="Bỏ bộ lọc này">{{s.label}} (+{{s.gain}} kết quả)</button>
+                  </sc-for>
+                </div>
+                <sc-if value="{{manySuggests}}" hint-placeholder-val="{{ false }}">
+                  <div><button class="btn sm pri" onClick="{{resetAll}}">Xóa toàn bộ bộ lọc</button></div>
+                </sc-if>
+              </div>
+            </sc-if>
+            <sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+              <sc-if value="{{hasAttn}}" hint-placeholder-val="{{ true }}">
+                <div class="sec" style="display:flex;gap:6px;align-items:center">Cần chú ý <span class="chip warn">{{attnCount}}</span></div>
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <sc-for list="{{attnRows}}" as="r" hint-placeholder-count="2">
+                    <button class="rowbtn row" aria-pressed="{{r.on}}" onClick="{{r.pick}}" disabled="{{r.disabled}}">
+                      <span class="av {{r.avCls}}">{{r.ini}}<span class="dot" style="background:{{r.dotc}}" aria-hidden="true"></span></span>
+                      <span style="flex:1;min-width:0">
+                        <span style="display:block;font-weight:600">{{r.name}}</span>
+                        <span class="small" style="display:block">{{r.dept}} · {{r.team}} · {{r.last}}</span>
+                      </span>
+                      <span class="chip warn"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-1px"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path></svg> {{r.attnMin}}</span>
+                      <sc-if value="{{r.attnBroken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if>
+                    </button>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <div class="sec" style="display:flex;gap:6px;align-items:center">Nhân viên <span class="chip mute">{{normCount}}</span></div>
+              <div style="display:flex;flex-direction:column;gap:2px">
+                <sc-for list="{{normRows}}" as="r" hint-placeholder-count="4">
+                  <button class="rowbtn row" aria-pressed="{{r.on}}" onClick="{{r.pick}}" disabled="{{r.disabled}}">
+                    <span class="av {{r.avCls}}">{{r.ini}}<span class="dot" style="background:{{r.dotc}}" aria-hidden="true"></span></span>
+                    <span style="flex:1;min-width:0">
+                      <span style="display:block;font-weight:600">{{r.name}}</span>
+                      <span class="small" style="display:block">{{r.dept}} · {{r.team}} · {{r.last}}</span>
+                    </span>
+                    <span class="chip {{r.tone}}">{{r.badge}}</span>
+                    <sc-if value="{{r.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if>
+                    <sc-if value="{{r.on}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="color:var(--navy)">›</span></sc-if>
+                  </button>
+                </sc-for>
+              </div>
+            </sc-if>
+          </sc-if>
+
+          <!-- Tab Theo điểm -->
+          <sc-if value="{{showGroup}}" hint-placeholder-val="{{ false }}">
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div aria-busy="true" style="display:flex;flex-direction:column;gap:12px"><div class="sk" style="width:60%;height:16px"></div><div class="sk" style="width:60%;height:16px"></div><div class="sk" style="width:60%;height:16px"></div></div>
+            </sc-if>
+            <sc-if value="{{groupEmpty}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:16px;background:var(--canvas)"><div style="font-weight:600">Không tìm thấy nhân viên</div><div style="color:var(--ink2)">{{groupEmptyText}}</div></div>
+            </sc-if>
+            <sc-if value="{{hasGroups}}" hint-placeholder-val="{{ true }}">
+              <sc-for list="{{groupsList}}" as="g" hint-placeholder-count="3">
+                <div class="card" style="overflow:hidden">
+                  <button class="rowbtn" onClick="{{g.toggle}}" aria-expanded="{{g.open}}" style="display:flex;gap:8px;align-items:center;padding:8px 10px">
+                    <span style="font-weight:600;flex:1">{{g.name}}</span>
+                    <span class="small">{{g.count}} thành viên</span>
+                    <span class="chip ok" title="Đang làm">● {{g.working}}</span>
+                    <span aria-hidden="true">{{g.chev}}</span>
+                  </button>
+                  <sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+                    <div style="border-top:1px solid var(--line);padding:4px">
+                      <sc-if value="{{g.empty}}" hint-placeholder-val="{{ false }}"><div class="small" style="padding:8px 10px">Chưa có nhân viên tại điểm này</div></sc-if>
+                      <sc-for list="{{g.members}}" as="m" hint-placeholder-count="2">
+                        <button class="rowbtn row" aria-pressed="{{m.on}}" onClick="{{m.pick}}">
+                          <span class="av {{m.avCls}}">{{m.ini}}</span>
+                          <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{m.name}}</span><span class="small amt" style="display:block">{{m.code}} · {{m.chk}}</span></span>
+                          <span class="chip {{m.gtone}}">{{m.gchip}}</span>
+                          <sc-if value="{{m.gbroken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if>
+                        </button>
+                      </sc-for>
+                    </div>
+                  </sc-if>
+                </div>
+              </sc-for>
+              <div class="small">Nhóm theo geofence active (khóa theo tên) + "Khác" · điểm = check-in mới nhất → vị trí check-in → vị trí cuối · lọc KPI bị bỏ qua<span class="mk broken">ĐANG HỎNG</span></div>
+            </sc-if>
+          </sc-if>
+
+          <!-- Tab Hoạt động -->
+          <sc-if value="{{showFeed}}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="sec" aria-label="Hoạt động gần đây">Hoạt động</span><span class="chip mute">{{feedCount}}</span>
+              <span style="flex:1"></span>
+              <span class="small">sự kiện window toggle-activity-feed<span class="mk broken">ĐANG HỎNG</span></span>
+            </div>
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div aria-busy="true" style="display:flex;flex-direction:column;gap:10px"><div class="small">Đang tải...</div><div class="sk" style="width:90%"></div><div class="sk" style="width:70%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:60%"></div><div class="sk" style="width:80%"></div></div>
+            </sc-if>
+            <sc-if value="{{feedEmpty}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:16px;background:var(--canvas)"><div style="font-weight:600">Chưa có hoạt động</div><div style="color:var(--ink2)">Hôm nay chưa có hoạt động check-in hoặc vào ca nào.</div></div>
+            </sc-if>
+            <sc-if value="{{hasFeed}}" hint-placeholder-val="{{ true }}">
+              <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">
+                <sc-for list="{{feed}}" as="a" hint-placeholder-count="5">
+                  <li style="display:flex;gap:8px;align-items:flex-start;padding:6px 4px;border-bottom:1px solid var(--line)">
+                    <span aria-hidden="true" style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:{{a.dot}}"></span>
+                    <span style="flex:1;min-width:0">
+                      <button class="rowbtn" onClick="{{a.pick}}" style="font-weight:600;width:auto;display:inline">{{a.name}}</button>
+                      <span style="display:block;color:var(--ink2)">{{a.text}}
+                        <sc-if value="{{a.hasLoc}}" hint-placeholder-val="{{ false }}"><span class="chip {{a.locTone}}">{{a.loc}}</span></sc-if>
+                        <sc-if value="{{a.photo}}" hint-placeholder-val="{{ false }}"><button class="btn sm ghost" onClick="{{openPhoto}}" aria-label="Xem ảnh check-in" style="min-height:24px;padding:0 6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg> Ảnh</button></sc-if>
+                        <sc-if value="{{a.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if>
+                      </span>
+                    </span>
+                    <span class="small amt">{{a.time}}</span>
+                  </li>
+                </sc-for>
+              </ul>
+              <div class="small">Tối đa 25 dòng · gộp mục liên tiếp cùng người cùng loại · tọa độ bị che ngoài cửa sổ GPS · mục chỉ có từ socket (vượt rào, nghỉ giải lao, tăng ca) biến mất sau poll 15 s<span class="mk ask">?</span></div>
+            </sc-if>
+          </sc-if>
+        </section>
+
+        <!-- Cột phải: bản đồ + trợ lý cảnh báo -->
+        <div style="flex:999 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px">
+          <!-- DB-MAP -->
+          <section class="card mapbox" aria-label="Bản đồ trực tiếp">
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 12px/16px Geist,sans-serif;letter-spacing:.08em;color:var(--ink3)">{{mapLoadingText}}</div>
+            </sc-if>
+            <sc-if value="{{notLoading}}" hint-placeholder-val="{{ true }}">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true" style="position:absolute;inset:0;display:block">
+                <path d="M0 30 L100 22" stroke="#DADFE7" stroke-width=".6"></path><path d="M0 58 L100 52" stroke="#DADFE7" stroke-width=".6"></path><path d="M0 86 L100 80" stroke="#DADFE7" stroke-width=".6"></path>
+                <path d="M30 0 L34 100" stroke="#DADFE7" stroke-width=".6"></path><path d="M64 0 L60 100" stroke="#DADFE7" stroke-width=".6"></path>
+                <polygon points="22,48 44,40 50,68 28,76" fill="rgba(168,38,31,.15)" stroke="#A8261F" stroke-width=".5" stroke-dasharray="1.5 1" vector-effect="non-scaling-stroke"></polygon>
+                <polygon points="40,16 62,14 66,34 46,38" fill="rgba(168,38,31,.15)" stroke="#A8261F" stroke-width=".5" stroke-dasharray="1.5 1" vector-effect="non-scaling-stroke"></polygon>
+              </svg>
+              <span class="fence-lbl" style="left:24%;top:44%">Kho Bình Tân</span>
+              <span class="fence-lbl" style="left:42%;top:10%">Văn phòng Rạch Giá</span>
+
+              <sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}">
+                <div class="pin" style="left:52%;top:24%">
+                  <button class="mkr co" aria-label="Văn phòng công ty" aria-pressed="{{coOpen}}" onClick="{{toggleCo}}">VP</button>
+                  <sc-if value="{{coOpen}}" hint-placeholder-val="{{ false }}">
+                    <div class="card pop"><div style="font-weight:600">Văn phòng</div><div style="color:var(--ink2)">Rạch Giá, An Giang<span class="mk ask">?</span></div><div class="small">Chữ cứng; tọa độ từ env hoặc mặc định</div></div>
+                  </sc-if>
+                </div>
+                <div class="pin" style="left:30%;top:56%">
+                  <button class="mkr chk" aria-label="Check-in Nguyễn Văn A (mẫu) lúc 08:02" aria-pressed="{{chkOpen}}" onClick="{{toggleChk}}"></button>
+                  <span class="mk broken" style="position:absolute;left:10px;top:-6px">ĐANG HỎNG</span>
+                  <sc-if value="{{chkOpen}}" hint-placeholder-val="{{ false }}">
+                    <div class="card pop"><div style="font-weight:600">Check-in</div><div class="amt" style="font-size:12px">6f1c…9a2e (UUID thô)<span class="mk broken">ĐANG HỎNG</span></div><div class="small">08:02 · marker bị xóa ở poll kế (15 s), rỗng sau tải lại trang</div></div>
+                  </sc-if>
+                </div>
+                <sc-for list="{{markers}}" as="m" hint-placeholder-count="4">
+                  <div class="pin" style="left:{{m.x}}%;top:{{m.y}}%">
+                    <button class="mkr {{m.cls}}" aria-label="{{m.aria}}" aria-pressed="{{m.open}}" onClick="{{m.toggle}}">{{m.ini}}</button>
+                    <sc-if value="{{m.open}}" hint-placeholder-val="{{ false }}">
+                      <div class="card pop">
+                        <div style="display:flex;gap:8px;align-items:center"><span class="av" style="width:24px;height:24px;line-height:24px;font-size:10px">{{m.ini}}</span><span style="font-weight:600;flex:1">{{m.name}}</span><span class="chip {{m.tone}}">{{m.badge}}</span></div>
+                        <div class="small" style="margin-top:4px">{{m.dept}} · {{m.team}}</div>
+                        <div class="kv"><span>Thời gian</span><span>Vị trí cuối lúc {{m.time}}</span></div>
+                        <div class="kv"><span>Độ chính xác</span><span>{{m.acc}}</span></div>
+                        <div class="kv"><span>Tọa độ</span><span class="amt" style="font-size:12px">{{m.lat5}}, {{m.lng5}}</span></div>
+                        <div class="small">Bấm marker không chọn nhân viên (chỉ mở popup)</div>
+                      </div>
+                    </sc-if>
+                  </div>
+                </sc-for>
+              </sc-if>
+
+              <sc-if value="{{privacy}}" hint-placeholder-val="{{ false }}">
+                <div role="status" style="position:absolute;inset:0;background:rgba(246,247,249,.85);display:flex;align-items:center;justify-content:center;z-index:5;text-align:center;padding:24px;font-weight:600;color:var(--ink2)">Định vị đang tạm dừng để bảo vệ quyền riêng tư.</div>
+              </sc-if>
+
+              <div class="mctl" style="left:12px;top:12px">
+                <div class="seg" role="group" aria-label="Lớp bản đồ">
+                  <button aria-pressed="{{lSat}}" onClick="{{setSat}}" title="Chế độ Vệ tinh">Vệ tinh</button>
+                  <button aria-pressed="{{lHyb}}" onClick="{{setHyb}}" title="Chế độ Hybrid">Hybrid</button>
+                  <button aria-pressed="{{lStreet}}" onClick="{{setStreet}}" title="Chế độ Phố">Phố</button>
+                </div>
+                <button class="btn sm" title="Đưa bản đồ về vị trí công ty" style="background:var(--surface)">Về Công ty</button>
+                <sc-if value="{{showMarkers}}" hint-placeholder-val="{{ true }}"><button class="btn sm" title="Hiển thị tất cả nhân viên" style="background:var(--surface)">Fit tất cả</button></sc-if>
+              </div>
+              <div class="mctl" style="right:12px;top:12px;flex-direction:column">
+                <button class="btn sm" aria-label="Phóng to" style="min-width:32px;padding:0;justify-content:center;background:var(--surface)">+</button>
+                <button class="btn sm" aria-label="Thu nhỏ" style="min-width:32px;padding:0;justify-content:center;background:var(--surface)">−</button>
+              </div>
+
+              <sc-if value="{{drawOpen}}" hint-placeholder-val="{{ false }}">
+                <div class="mctl card" style="right:12px;top:96px;flex-direction:column;padding:8px;gap:6px;background:var(--surface)">
+                  <div class="sec">Leaflet-Draw</div>
+                  <button class="btn sm" aria-label="Vẽ vùng geofence đa giác">Vẽ đa giác<span class="mk ask">?</span></button>
+                  <button class="btn sm" aria-label="Sửa hoặc xóa vùng đã vẽ">Sửa / Xóa<span class="mk broken">ĐANG HỎNG</span></button>
+                  <div class="small" style="max-width:180px">Hoàn thành → POST tên tự sinh "Vùng kiểm soát NNNN", lỗi im lặng<span class="mk ask">?</span>. Hiện cho mọi người xem dù BE cần system.manage<span class="mk role">THEO QUYỀN · IT/SUPER_ADMIN</span></div>
+                  <a class="btn sm" href="Organization.dc.html" style="text-decoration:none">Quản lý vùng<span class="mk new">ĐỀ XUẤT</span></a>
+                </div>
+              </sc-if>
+
+              <div class="card" style="position:absolute;left:12px;bottom:12px;padding:8px 10px;z-index:3;display:flex;flex-direction:column;gap:4px;background:var(--surface)">
+                <div class="sec">Trạng thái</div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--okt);margin-right:6px"></span>GPS cập nhật gần đây</div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--wt);margin-right:6px"></span>Điểm cũ / chờ cập nhật</div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--navy);margin-right:6px"></span>Văn phòng</div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bc);margin-right:6px"></span>Chưa có cập nhật</div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#C79A1B;margin-right:6px"></span>Chạy nền (BACKGROUND)<span class="mk new">ĐỀ XUẤT</span></div>
+                <div class="small" style="color:var(--ink)"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--focus);margin-right:6px"></span>Đang chọn<span class="mk new">ĐỀ XUẤT</span></div>
+                <div class="small">{{markerCount}} nhân viên · geofence đỏ nét đứt (chỉ đa giác; vùng tròn không vẽ<span class="mk ask">?</span>)</div>
+              </div>
+
+              <div style="position:absolute;right:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+                <sc-if value="{{isMaplibre}}" hint-placeholder-val="{{ false }}">
+                  <div class="card" style="padding:8px 10px;background:var(--surface);display:flex;gap:8px;align-items:center;max-width:320px">
+                    <span class="small">Khi trình duyệt không hỗ trợ WebGL: thẻ "Trình duyệt không hỗ trợ WebGL"</span>
+                    <button class="btn sm" onClick="{{setLeaflet}}">Chuyển về Leaflet</button>
+                  </div>
+                </sc-if>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <span class="small" style="background:var(--surface);padding:2px 6px;border-radius:4px">Leaflet mặc định · MapLibre theo cờ</span>
+                  <div class="seg" role="group" aria-label="Chọn engine bản đồ" title="Chỉ hiện khi có ?map= hoặc ngoài production">
+                    <button aria-pressed="{{isLeaflet}}" onClick="{{setLeaflet}}" title="Bản đồ mặc định (Leaflet)">Leaflet</button>
+                    <button aria-pressed="{{isMaplibre}}" onClick="{{setMaplibre}}" title="Bản đồ Vector (MapLibre Beta)">MapLibre<span class="mk ask">?</span></button>
+                  </div>
+                </div>
+              </div>
+            </sc-if>
+          </section>
+
+          <!-- DB-ALERT: card -->
+          <section class="card" aria-labelledby="h-alert" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:{{alertDot}};flex:none"></span>
+              <h2 id="h-alert" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Trợ lý AI</h2>
+              <span class="chip warn" aria-label="{{alertCount}} cảnh báo">{{alertCount}}</span>
+              <span style="flex:1"></span>
+              <sc-if value="{{hasAlerts}}" hint-placeholder-val="{{ true }}"><button class="btn sm" onClick="{{openAlertModal}}" title="Mở rộng danh sách cảnh báo">Xem hết</button></sc-if>
+            </div>
+            <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+              <div aria-busy="true"><div class="small">Đang quét...</div><div class="sk" style="width:80%;margin-top:8px"></div><div class="sk" style="width:60%;margin-top:8px"></div></div>
+            </sc-if>
+            <sc-if value="{{notLoading}}" hint-placeholder-val="{{ true }}">
+              <div style="color:{{summaryColor}}">{{alertSummary}}<span class="mk ask" title="Loại trừ ADMIN/SUPER_ADMIN (không loại IT); dải KPI không loại ai">?</span></div>
+              <sc-if value="{{alertEmpty}}" hint-placeholder-val="{{ false }}">
+                <div class="card" style="padding:14px;background:var(--canvas);color:var(--ink2)">{{alertEmptyText}}</div>
+              </sc-if>
+              <sc-if value="{{hasAlerts}}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <sc-for list="{{topAlerts}}" as="al" hint-placeholder-count="2">
+                    <div class="alert-row">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{al.color}}"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+                      <div style="flex:1;min-width:0">
+                        <button class="rowbtn" onClick="{{al.pick}}" style="font-weight:600">{{al.name}} <span class="small amt">{{al.code}}</span></button>
+                        <div style="color:var(--ink2)">{{al.reason}}<sc-if value="{{al.broken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if><sc-if value="{{al.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></div>
+                      </div>
+                      <span class="chip {{al.sevTone}}">{{al.sev}}</span>
+                      <sc-if value="{{al.isLeave}}" hint-placeholder-val="{{ false }}"><a class="btn sm" href="Leaves.dc.html" title="Mở trang đơn xin phép" style="text-decoration:none">Mở đơn</a></sc-if>
+                      <sc-if value="{{al.isEmp}}" hint-placeholder-val="{{ true }}">
+                        <a class="btn sm" href="Employee.dc.html" title="Xem lộ trình hôm nay" style="text-decoration:none">Lộ trình</a>
+                        <button class="btn sm" onClick="{{al.pick}}" title="Xem chi tiết nhân viên" disabled="{{privacy}}">Chi tiết</button>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <div class="small">Nguồn phụ: /leaves và /reports?date=hôm nay (backend bỏ qua date, 403 → quy tắc 6 bắn cho tất cả)<span class="mk broken">ĐANG HỎNG</span> · tự làm mới ngầm 60 s khi tab hiển thị</div>
+            </sc-if>
+          </section>
+        </div>
+      </div>
+      </sc-if>
+    </main>
+  </div>
+
+  <!-- DB-DRW: drawer nhân viên -->
+  <sc-if value="{{drawerOpen}}" hint-placeholder-val="{{ true }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-label="Chi tiết nhân viên {{sel.name}}" style="width:min(420px,100%)">
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="av on" style="width:40px;height:40px;line-height:40px">{{sel.ini}}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:16px;line-height:24px">{{sel.name}}</div>
+          <div class="small"><span class="amt">{{sel.code}}</span> • {{sel.role}}</div>
+        </div>
+        <button class="btn sm" onClick="{{closeDrawer}}" aria-label="Đóng" style="min-width:32px;padding:0;justify-content:center">×</button>
+      </div>
+      <div class="small">Mở từ: dòng danh sách · nhóm · feed · cảnh báo · bảng lệnh · ngăn thông báo (sự kiện window) · <code>?employee=</code><span class="mk broken">ĐANG HỎNG</span> · chỉ trong cửa sổ GPS, tự đóng khi hết cửa sổ · Escape/focus trap<span class="mk new">ĐỀ XUẤT</span></div>
+
+      <div class="card" style="padding:10px 12px;display:flex;gap:8px;align-items:center;background:{{sel.bannerBg}}">
+        <span style="font:600 12px/16px Geist,sans-serif;letter-spacing:.06em;color:{{sel.bannerFg}}">{{sel.bannerText}}</span>
+        <span class="small">Cập nhật: {{sel.secAgo}}s trước</span>
+        <span style="flex:1"></span>
+        <sc-if value="{{sel.stale}}" hint-placeholder-val="{{ false }}"><span class="chip warn">STALE</span></sc-if>
+        <span class="mk ask">?</span>
+      </div>
+
+      <sc-if value="{{sel.exempt}}" hint-placeholder-val="{{ true }}">
+        <div class="card" style="padding:10px 12px;display:flex;gap:8px;align-items:center;background:var(--tint)">
+          <div style="flex:1"><div style="font-weight:600">Chế độ: Miễn chấm công</div><div class="small">Founder duyệt - Làm việc linh hoạt</div></div>
+          <span class="chip info">EXEMPT</span>
+        </div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <div style="font-weight:600;flex:1">Ngày nghỉ linh hoạt<span class="mk ask" title="Hiện mà không kiểm users.manage">?</span></div>
+            <span class="chip warn">1 / 2 ngày</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:end">
+            <div><label class="lbl" for="drw-month">Tháng:</label><input id="drw-month" class="inp" type="month" value="2026-11"></div>
+            <span class="small" style="padding-bottom:10px">Chuẩn: 24 công</span>
+          </div>
+          <div class="sec">Ngày nghỉ đã chọn (1)</div>
+          <div style="display:flex;gap:8px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:8px">
+            <div style="flex:1"><div style="font-weight:600">05/11/2026</div><div class="small">Việc gia đình (mẫu) · Đặt bởi: Quản trị viên (mẫu) lúc 08:12 03/11/2026</div></div>
+            <button class="btn sm dng" title="Xóa ngày nghỉ" aria-label="Xóa ngày nghỉ 05/11/2026">Xóa<span class="mk ask">?</span></button>
+          </div>
+          <div class="sec">Ngày nghỉ bù tự động (1)</div>
+          <div class="small" style="padding:6px 8px;border:1px dashed var(--line);border-radius:8px">09/11/2026 · Chủ nhật mặc định</div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="font-weight:600">+ Thêm ngày nghỉ (còn 1 ngày)<span class="mk ask">?</span></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <div style="flex:1 1 130px"><label class="lbl" for="drw-add-date">Ngày</label><input id="drw-add-date" class="inp" type="date" min="2026-11-01" max="2026-11-31" required="required"></div>
+              <div style="flex:2 1 140px"><label class="lbl" for="drw-add-note">Ghi chú (tùy chọn)</label><input id="drw-add-note" class="inp" type="text" placeholder="Ghi chú (tùy chọn)"></div>
+              <button class="btn sm pri" style="align-self:flex-end;min-height:36px">Thêm</button>
+            </div>
+            <div class="small">Lỗi hiển thị inline/toast thay alert() · 400 khi sai ngày / không EXEMPT / vượt hạn mức 2 ngày</div>
+          </div>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;gap:8px">
+        <div class="card" style="flex:1;padding:8px 10px"><div class="small">Phòng ban</div><div style="font-weight:600">{{sel.dept}}</div></div>
+        <div class="card" style="flex:1;padding:8px 10px"><div class="small">Nhóm</div><div style="font-weight:600">{{sel.team}}</div></div>
+      </div>
+
+      <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:4px">
+        <div style="display:flex;gap:8px;align-items:center"><span style="font-weight:600;flex:1">Ca làm việc hôm nay</span><span class="chip {{sel.shiftTone}}">{{sel.shiftChip}}</span><span class="mk broken">ĐANG HỎNG</span></div>
+        <div class="kv"><span>Check-in</span><span class="amt">{{sel.checkIn}}</span></div>
+        <div class="kv"><span>Check-out</span><span class="amt">{{sel.checkOut}}</span></div>
+        <div class="kv"><span>Heartbeat:</span><span class="amt">{{sel.heartbeat}}</span></div>
+        <div class="small">Ca REST là ACTIVE/ON_BREAK/OVERTIME nên ca đang hoạt động hiện "CHƯA VÀO CA" trừ khi socket ghi đè</div>
+      </div>
+
+      <div class="sec">Dữ liệu Vị trí</div>
+      <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:2px">
+        <div style="font-weight:600">Vị trí Check-in</div>
+        <sc-if value="{{sel.hasChk}}" hint-placeholder-val="{{ true }}">
+          <div class="kv"><span>Giờ</span><span class="amt">{{sel.chkTime}}</span></div>
+          <div class="kv"><span>Lat/Lng</span><span class="amt">{{sel.chkLat}}, {{sel.chkLng}}</span></div>
+          <div class="kv"><span>Sai số</span><span>±14m</span></div>
+        </sc-if>
+        <sc-if value="{{sel.noChk}}" hint-placeholder-val="{{ false }}"><div class="small">Chưa có vị trí check-in</div></sc-if>
+      </div>
+      <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:2px">
+        <div style="font-weight:600">{{sel.curTitle}}</div>
+        <sc-if value="{{sel.hasGps}}" hint-placeholder-val="{{ true }}">
+          <div class="kv"><span>Giờ</span><span class="amt">{{sel.time}}</span></div>
+          <div class="kv"><span>Lat/Lng</span><span class="amt">{{sel.lat}}, {{sel.lng}}</span></div>
+          <div class="kv"><span>Sai số</span><span>{{sel.acc}}</span></div>
+          <div class="kv"><span>Tốc độ</span><span>{{sel.speed}}</span></div>
+        </sc-if>
+        <sc-if value="{{sel.noGps}}" hint-placeholder-val="{{ false }}"><div class="small">Không có dữ liệu GPS</div></sc-if>
+      </div>
+
+      <div class="sec">Nhật ký Hoạt động</div>
+      <div class="card" style="padding:4px 12px">
+        <sc-for list="{{drwLog}}" as="l" hint-placeholder-count="3">
+          <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)">
+            <span class="amt" style="font-size:12px;color:var(--ink2)">{{l.t}}</span>
+            <span style="flex:1;font-weight:500">{{l.ev}}</span>
+            <sc-if value="{{l.photo}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{openPhoto}}" aria-label="Xem ảnh check-in {{l.t}}">Xem ảnh</button></sc-if>
+          </div>
+        </sc-for>
+        <div class="small" style="padding:8px 0">GET /admin/employees/:id/history?date=hôm nay · lỗi: "Không tìm thấy dữ liệu" (404) / "Không thể tải lịch sử" · rỗng: "Không có hoạt động nào hôm nay"</div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:auto">
+        <a class="btn pri" href="Employee.dc.html" style="text-decoration:none;flex:1;justify-content:center">Xem lộ trình / Chi tiết</a>
+      </div>
+    </aside>
+  </sc-if>
+
+  <!-- DB-ALERT: modal Bảng cảnh báo thông minh -->
+  <sc-if value="{{alertModal}}" hint-placeholder-val="{{ false }}">
+    <div class="overlay">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-alert-modal">
+        <div style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
+          <h2 id="h-alert-modal" style="margin:0;font-size:18px;line-height:24px;font-weight:600;flex:1">Bảng cảnh báo thông minh</h2>
+          <span class="chip warn">{{alertCount}} cảnh báo</span>
+          <button class="btn sm" onClick="{{closeAlertModal}}" aria-label="Đóng bảng cảnh báo" style="min-width:32px;padding:0;justify-content:center">×</button>
+        </div>
+        <div style="padding:12px 20px;display:flex;flex-direction:column;gap:8px">
+          <div style="color:{{summaryColor}}">{{alertSummary}}</div>
+          <sc-if value="{{alertEmpty}}" hint-placeholder-val="{{ false }}"><div class="card" style="padding:14px;color:var(--ink2)">Không có cảnh báo nào trong hôm nay.</div></sc-if>
+          <sc-for list="{{allAlerts}}" as="al" hint-placeholder-count="7">
+            <div class="alert-row">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:{{al.color}}"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+              <div style="flex:1;min-width:0">
+                <button class="rowbtn" onClick="{{al.pickClose}}" style="font-weight:600">{{al.name}} <span class="small amt">{{al.code}}</span> <span class="chip mute">{{al.dept}}</span></button>
+                <div style="color:var(--ink2)">{{al.reason}}<sc-if value="{{al.broken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG</span></sc-if><sc-if value="{{al.ask}}" hint-placeholder-val="{{ false }}"><span class="mk ask">?</span></sc-if></div>
+                <div class="small">{{al.rule}}</div>
+              </div>
+              <span class="chip {{al.sevTone}}">{{al.sev}}</span>
+              <sc-if value="{{al.isLeave}}" hint-placeholder-val="{{ false }}"><a class="btn sm" href="Leaves.dc.html" title="Mở trang đơn xin phép" style="text-decoration:none">Mở đơn</a></sc-if>
+              <sc-if value="{{al.isEmp}}" hint-placeholder-val="{{ true }}">
+                <a class="btn sm" href="Employee.dc.html" title="Xem lộ trình hôm nay" style="text-decoration:none">Lộ trình</a>
+                <button class="btn sm" onClick="{{al.pickClose}}" title="Xem chi tiết nhân viên" disabled="{{privacy}}">Chi tiết</button>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;padding:12px 20px;border-top:1px solid var(--line)">
+          <span class="small">Tự làm mới mỗi 30 giây<span class="mk ask" title="Thực tế 60 s">?</span></span>
+          <span style="flex:1"></span>
+          <button class="btn" onClick="{{closeAlertModal}}">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- DB-PHOTO: modal ảnh check-in -->
+  <sc-if value="{{photoOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="overlay">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-photo" style="width:min(560px,100%)">
+        <div style="display:flex;gap:8px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
+          <h2 id="h-photo" style="margin:0;font-size:18px;line-height:24px;font-weight:600;flex:1">Ảnh Check-in</h2>
+          <button class="btn sm" onClick="{{closePhoto}}" aria-label="Đóng ảnh check-in" style="min-width:32px;padding:0;justify-content:center">×</button>
+        </div>
+        <div style="padding:12px 20px;display:flex;flex-direction:column;gap:10px">
+          <div class="seg" role="group" aria-label="Trạng thái ảnh (bản mẫu)">
+            <button aria-pressed="{{pOk}}" onClick="{{setPOk}}">Có ảnh</button>
+            <button aria-pressed="{{pLoad}}" onClick="{{setPLoad}}">Đang tải</button>
+            <button aria-pressed="{{p404}}" onClick="{{setP404}}">Lỗi 404</button>
+            <button aria-pressed="{{p403}}" onClick="{{setP403}}">Lỗi 403</button>
+          </div>
+          <sc-if value="{{pOk}}" hint-placeholder-val="{{ true }}">
+            <div style="height:280px;border-radius:8px;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--ink3)" role="img" aria-label="Ảnh check-in của Nguyễn Văn A (mẫu) lúc 08:02">Ảnh check-in (mẫu) · tối đa 60 vh</div>
+            <div class="small">Nguyễn Văn A (mẫu) · 08:02 · URL ký 60 s từ GET /files/checkins/:id/url · Escape/bấm nền đóng<span class="mk new">ĐỀ XUẤT</span></div>
+          </sc-if>
+          <sc-if value="{{pLoad}}" hint-placeholder-val="{{ false }}"><div style="height:120px;display:flex;align-items:center;justify-content:center;color:var(--ink2)" aria-busy="true">Đang tải ảnh...</div></sc-if>
+          <sc-if value="{{p404}}" hint-placeholder-val="{{ false }}">
+            <div class="card" role="alert" style="padding:12px;border-color:var(--dt)"><div style="font-weight:600;color:var(--dt)">Lỗi tải ảnh</div><div style="color:var(--ink2)">Ảnh không khả dụng hoặc đã bị xóa.</div><div style="margin-top:8px"><button class="btn sm">Thử tải lại</button></div></div>
+          </sc-if>
+          <sc-if value="{{p403}}" hint-placeholder-val="{{ false }}">
+            <div class="card" role="alert" style="padding:12px;border-color:var(--dt)"><div style="font-weight:600;color:var(--dt)">Lỗi tải ảnh</div><div style="color:var(--ink2)">Bạn không có quyền xem ảnh này.</div><div class="small">Khác: "Không thể tải ảnh. Vui lòng thử lại sau." · sai định dạng: "Dữ liệu trả về không hợp lệ." · liên kết hết hạn: "Liên kết có thể đã hết hạn…"</div><div style="margin-top:8px"><button class="btn sm">Thử tải lại</button></div></div>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'SUPER_ADMIN', collapsed: null, menu: false, noti: false, more: false,
+      view: 'normal', privacy: false, hero: false, engine: 'leaflet', layer: 'sat', draw: false,
+      tab: 'list', q: '', point: 'ALL', status: 'ALL', kpi: 'ALL', adv: false, dept: 'ALL', team: 'ALL',
+      closed: {}, sel: 'e1', popup: null, photo: null, alertModal: false };
+  }
+  renderVals() {
+    const S = this.state;
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all', cur: 'page' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+
+    // ----- trạng thái màn -----
+    const view = S.view;
+    const noPerm = view === 'noperm' || role === 'ACCOUNTANT';
+    const isLoading = !noPerm && view === 'loading';
+    const isEmpty = !noPerm && view === 'empty';
+    const isError = !noPerm && view === 'error';
+    const privacy = S.privacy;
+    const readVal = (e, fallback) => (e && e.target && typeof e.target.value === 'string') ? e.target.value : fallback;
+
+    // ----- dữ liệu mẫu -----
+    const emps = [
+      { id: 'e1', name: 'Nguyễn Văn A (mẫu)', code: 'NV001', ini: 'NA', dept: 'Chưa phân phòng', team: 'Kho Bình Tân', cat: 'LIVE', badge: 'Trực tuyến', tone: 'ok', last: 'Vừa xong', gps: true, x: 58, y: 42, fence: 'Kho Bình Tân', chk: '08:02', gchip: 'Đang làm', gtone: 'ok', working: true, role: 'Nhân viên', exempt: true, acc: '±12 m', lat: '9.978700', lng: '105.103272', lat5: '9.97870', lng5: '105.10327', time: '09:41', speed: '4 km/h', mk: 'live', dotc: 'var(--okt)', banner: 'TRỰC TUYẾN', bBg: 'var(--okb)', bFg: 'var(--okt)', sec: 12, shift: 'ACTIVE', checkIn: '07:58:03', checkOut: '—', hb: '09:41:50' },
+      { id: 'e2', name: 'Trần Thị B (mẫu)', code: 'NV002', ini: 'TB', dept: 'Kho', team: 'Kho Bình Tân', cat: 'STALE', badge: 'Trễ tín hiệu', tone: 'warn', last: '18 phút trước', attn: true, attnMin: '18m', gps: true, x: 36, y: 62, fence: 'Kho Bình Tân', chk: '07:58', gchip: 'Offline', gtone: 'mute', gbroken: true, working: true, role: 'Nhân viên', acc: '±35 m', lat: '9.976120', lng: '105.108840', lat5: '9.97612', lng5: '105.10884', time: '09:24', speed: '0 km/h', mk: 'stale', dotc: 'var(--wt)', banner: 'TRỄ TÍN HIỆU', bBg: 'var(--wb)', bFg: 'var(--wt)', sec: 1080, stale: true, shift: 'ACTIVE', checkIn: '07:55:40', checkOut: '—', hb: '09:40:02' },
+      { id: 'e3', name: 'Lê Văn C (mẫu)', code: 'NV003', ini: 'LC', dept: 'Kinh doanh', team: 'Tuyến 3', cat: 'RECENT', badge: 'Gần đây', tone: 'ok', last: '3 phút trước', gps: true, x: 74, y: 66, fence: 'Khác', chk: '08:10', gchip: 'Offline', gtone: 'mute', gbroken: true, working: true, role: 'Nhân viên', acc: '±20 m', lat: '9.981400', lng: '105.112300', lat5: '9.98140', lng5: '105.11230', time: '09:39', speed: '21 km/h', mk: 'live', dotc: 'var(--okt)', banner: 'GẦN ĐÂY', bBg: 'var(--okb)', bFg: 'var(--okt)', sec: 180, shift: 'OVERTIME', checkIn: '08:10:15', checkOut: '—', hb: '09:41:10' },
+      { id: 'e4', name: 'Phạm D (mẫu)', code: 'NV004', ini: 'PD', dept: 'Kinh doanh', team: 'Văn phòng', cat: 'LIVE', badge: 'Chưa vào ca', tone: 'mute', ask: true, last: '1 phút trước', gps: true, x: 48, y: 30, fence: 'Văn phòng Rạch Giá', chk: '08:05', gchip: 'Đang làm', gtone: 'ok', working: true, role: 'Nhân viên', acc: '±9 m', lat: '9.979900', lng: '105.101100', lat5: '9.97990', lng5: '105.10110', time: '09:41', speed: '0 km/h', mk: 'bg', dotc: '#C79A1B', banner: 'CHƯA VÀO CA', bBg: 'var(--sunk)', bFg: 'var(--ink2)', sec: 60, shift: 'ACTIVE', checkIn: '08:05:22', checkOut: '—', hb: '09:42:01' },
+      { id: 'e5', name: 'Hoàng E (mẫu)', code: 'NV005', ini: 'HE', dept: 'Kinh doanh', team: 'Tuyến 3', cat: 'STALE', badge: 'Mất GPS', tone: 'dng', last: 'Chưa có tín hiệu', attn: true, attnMin: 'NaNm', attnBroken: true, gps: false, fence: 'Khác', chk: '', gchip: 'Offline', gtone: 'mute', working: false, role: 'Nhân viên', banner: 'MẤT GPS', bBg: 'var(--db)', bFg: 'var(--dt)', sec: 0, shift: 'NOT_STARTED', checkIn: '—', checkOut: '—', hb: '—' },
+      { id: 'e6', name: 'Võ F (mẫu)', code: 'NV006', ini: 'VF', dept: 'Kho', team: 'Kho Bình Tân', cat: 'OFFLINE', badge: 'Ngoại tuyến', tone: 'mute', last: 'Mất tín hiệu', gps: false, fence: 'Kho Bình Tân', chk: '07:55', gchip: 'Đã check-out', gtone: 'mute', working: false, role: 'Nhân viên', banner: 'NGOẠI TUYẾN', bBg: 'var(--sunk)', bFg: 'var(--ink2)', sec: 0, shift: 'ENDED', checkIn: '07:55:10', checkOut: '09:20:00', hb: '09:19:48' },
+      { id: 'e7', name: 'Quản trị viên (mẫu)', code: 'AD001', ini: 'QT', dept: 'Chưa phân phòng', team: '—', cat: 'LIVE', badge: 'Trực tuyến', tone: 'ok', last: 'Vừa xong', gps: true, x: 62, y: 54, fence: 'Văn phòng Rạch Giá', chk: '08:00', gchip: 'Đang làm', gtone: 'ok', working: true, admin: true, role: 'ADMIN', acc: '±8 m', lat: '9.978300', lng: '105.104000', lat5: '9.97830', lng5: '105.10400', time: '09:42', speed: '0 km/h', mk: 'live', dotc: 'var(--okt)', banner: 'TRỰC TUYẾN', bBg: 'var(--okb)', bFg: 'var(--okt)', sec: 5, shift: 'ACTIVE', checkIn: '08:00:00', checkOut: '—', hb: '09:42:10' }
+    ];
+    const source = (isEmpty || isError) ? [] : emps;
+    const isLive = e => e.cat === 'LIVE' || e.cat === 'RECENT';
+    const isStale = e => e.cat === 'STALE';
+    const isOff = e => e.cat === 'OFFLINE';
+    const kpiMatch = (e, k) => k === 'ALL' || (k === 'CHECKED_IN' && e.working) || (k === 'LIVE' && isLive(e)) || (k === 'STALE' && isStale(e)) || (k === 'OFFLINE' && isOff(e));
+    const statusMatch = (e, s) => s === 'ALL' || (s === 'WORKING' && e.working) || (s === 'ENDED' && false) || (s === 'OFFLINE' && isOff(e)) || (s === 'ATTENTION' && !!e.attn);
+    const pointMatch = (e, p) => p === 'ALL' || (p === 'OTHER' ? e.fence === 'Khác' : e.fence === p);
+    const qMatch = (e, q) => !q || (e.name + ' ' + e.code + ' ' + e.id).toLowerCase().indexOf(q.toLowerCase().trim()) >= 0;
+    const teamMatch = (e, t) => t === 'ALL' || e.team === t;
+    const deptMatch = (e, d) => d === 'ALL' || e.dept === d;
+    const base = (S.kpi !== 'ALL' || S.status === 'OFFLINE') ? source : source.filter(e => e.gps);
+    const applyFilters = (f) => privacy ? [] : base.filter(e => qMatch(e, f.q) && pointMatch(e, f.point) && statusMatch(e, f.status) && kpiMatch(e, f.kpi) && teamMatch(e, f.team) && deptMatch(e, f.dept));
+    const cur = { q: S.q, point: S.point, status: S.status, kpi: S.kpi, team: S.team, dept: S.dept };
+    const filtered = applyFilters(cur);
+    const statusLabels = { WORKING: 'Đang hoạt động / Trong ca', ENDED: 'Đã kết thúc ca', OFFLINE: 'Mất kết nối', ATTENTION: 'Cần chú ý' };
+    const suggests = [];
+    const addSug = (key, label, resetVal) => {
+      const alt = Object.assign({}, cur); alt[key] = resetVal;
+      const gain = applyFilters(alt).length;
+      suggests.push({ label, gain, drop: () => { const st = {}; st[key] = resetVal; this.setState(st); } });
+    };
+    if (S.q) addSug('q', 'Từ khóa "' + S.q + '"', '');
+    if (S.dept !== 'ALL') addSug('dept', 'Phòng ' + S.dept, 'ALL');
+    if (S.status !== 'ALL') addSug('status', 'Trạng thái: ' + statusLabels[S.status], 'ALL');
+    if (S.point !== 'ALL') addSug('point', 'Vị trí: ' + (S.point === 'OTHER' ? 'OTHER' : 'gf_' + S.point.toLowerCase().replace(/\s+/g, '_')), 'ALL');
+    if (S.kpi !== 'ALL') addSug('kpi', 'Theo dõi: ' + S.kpi, 'ALL');
+    const hasAnyFilter = suggests.length > 0;
+    const sel = emps.find(e => e.id === S.sel);
+    const pick = (e) => () => { if (!privacy) this.setState({ sel: e.id, popup: null }); };
+    const rowOf = e => ({ ini: e.ini, name: e.name, dept: e.dept, team: e.team, last: e.last, badge: e.badge, tone: e.tone, ask: !!e.ask, attnMin: e.attnMin || '', attnBroken: !!e.attnBroken, dotc: e.dotc || 'var(--bc)', avCls: S.sel === e.id ? 'on' : '', on: S.sel === e.id, disabled: privacy, pick: pick(e) });
+    const attnRows = filtered.filter(e => e.attn).map(rowOf);
+    const normRows = filtered.filter(e => !e.attn).map(rowOf);
+
+    // KPI
+    const counts = { CHECKED_IN: source.filter(e => e.working).length, LIVE: source.filter(isLive).length, STALE: source.filter(isStale).length, OFFLINE: source.filter(isOff).length };
+    const kpiDefs = [
+      { k: 'CHECKED_IN', name: 'Vào ca', title: 'Lọc nhân viên vào ca', aria: 'Số nhân viên vào ca', ask: true, server: 5 },
+      { k: 'LIVE', name: 'Trực tuyến', title: 'Lọc nhân viên trực tuyến', aria: 'Số nhân viên GPS trực tuyến', ask: false, server: 4 },
+      { k: 'STALE', name: 'Trễ tín hiệu', title: 'Lọc nhân viên trễ tín hiệu', aria: 'Số nhân viên trễ tín hiệu', ask: false, server: 2, warn: true },
+      { k: 'OFFLINE', name: 'Ngoại tuyến', title: 'Lọc nhân viên ngoại tuyến', aria: 'Số nhân viên ngoại tuyến', ask: true, server: 1, dng: true }
+    ];
+    const kpis = kpiDefs.map(d => ({ name: d.name, title: d.title, aria: d.aria, ask: d.ask, count: counts[d.k], server: d.server, on: S.kpi === d.k,
+      border: (d.warn && counts[d.k] > 0) ? 'var(--wt)' : ((d.dng && counts[d.k] > 0) ? 'var(--dt)' : 'var(--line)'),
+      pick: () => this.setState({ kpi: S.kpi === d.k ? 'ALL' : d.k }) }));
+
+    // Theo điểm
+    const gBase = privacy ? [] : source.filter(e => qMatch(e, S.q) && pointMatch(e, S.point) && (S.status === 'ATTENTION' ? false : statusMatch(e, S.status)));
+    const fenceNames = ['Kho Bình Tân', 'Văn phòng Rạch Giá', 'Khác'];
+    const groupsList = fenceNames.map(name => {
+      const members = gBase.filter(e => e.fence === name);
+      const open = !S.closed[name];
+      return { name, count: members.length, working: members.filter(e => e.working).length, open, chev: open ? '⌃' : '⌄', empty: members.length === 0,
+        toggle: () => { const c = Object.assign({}, S.closed); c[name] = !c[name]; this.setState({ closed: c }); },
+        members: members.map(e => ({ ini: e.ini, name: e.name, code: e.code, chk: e.chk ? e.chk : 'Chưa check-in', gchip: e.gchip, gtone: e.gtone, gbroken: !!e.gbroken, on: S.sel === e.id, avCls: S.sel === e.id ? 'on' : '', pick: pick(e) })) };
+    }).filter(g => !(hasAnyFilter && g.empty));
+    const groupEmptyText = isEmpty ? 'Chưa có nhân viên nào tại các điểm hôm nay.' : (privacy ? 'Chưa có dữ liệu vị trí.' : 'Không có nhân viên nào phù hợp bộ lọc đang chọn.');
+
+    // Hoạt động
+    const feedAll = [
+      { name: 'Nguyễn Văn A (mẫu) (NV001)', emp: 'e1', text: 'Check-in', loc: 'Kho Bình Tân', locTone: 'ok', photo: true, time: '09:15', dot: 'var(--navy)' },
+      { name: 'Phạm D (mẫu) (NV004)', emp: 'e4', text: 'Vượt rào Geofence', ask: true, time: '09:05', dot: 'var(--navy)' },
+      { name: 'Lê Văn C (mẫu) (NV003)', emp: 'e3', text: 'Check-in', loc: 'Ngoài vùng', locTone: 'dng', photo: false, time: '08:40', dot: 'var(--navy)' },
+      { name: 'Trần Thị B (mẫu) (NV002)', emp: 'e2', text: '', ask: true, time: '08:30', dot: 'var(--navy)' },
+      { name: 'Hoàng E (mẫu) (NV005)', emp: 'e5', text: 'Check-in', loc: 'Không có GPS', locTone: 'mute', photo: true, time: '08:12', dot: 'var(--navy)' },
+      { name: 'Nguyễn Văn A (mẫu) (NV001)', emp: 'e1', text: 'Bắt đầu ca', time: '07:58', dot: 'var(--okt)' },
+      { name: 'Võ F (mẫu) (NV006)', emp: 'e6', text: 'Kết thúc ca', time: '09:20', dot: 'var(--bc)' }
+    ];
+    const feedSrc = (isEmpty || isError) ? [] : feedAll;
+    const feed = feedSrc.map(a => ({ name: a.name, text: a.text, loc: a.loc || '', locTone: a.locTone || 'mute', hasLoc: !!a.loc, photo: !!a.photo, ask: !!a.ask, time: a.time, dot: a.dot, pick: () => { if (!privacy) this.setState({ sel: a.emp }); } }));
+
+    // Marker bản đồ (không bị lọc)
+    const markers = (privacy || isEmpty || isError) ? [] : emps.filter(e => e.gps).map(e => ({ x: e.x, y: e.y, ini: e.ini, cls: e.mk, name: e.name, dept: e.dept, team: e.team, badge: e.badge, tone: e.tone, time: e.time, acc: e.acc, lat5: e.lat5, lng5: e.lng5,
+      aria: e.name + ', ' + e.badge, open: S.popup === e.id, toggle: () => this.setState({ popup: S.popup === e.id ? null : e.id }) }));
+
+    // Cảnh báo
+    const alertsAll = [
+      { id: 'a1', emp: 'e2', name: 'Trần Thị B (mẫu)', code: '#NV002', dept: 'Kho', reason: 'Đang làm nhưng mất tín hiệu > 15 phút (Trễ tín hiệu)', sev: 'Cao', sevTone: 'dng', color: 'var(--dt)', ask: true, rule: 'Quy tắc 2 LOST_HEARTBEAT · kích hoạt từ >300 s' },
+      { id: 'a2', emp: 'e4', name: 'Phạm D (mẫu)', code: '#NV004', dept: 'Kinh doanh', reason: 'Check-in ngoài vùng geofence cho phép', sev: 'Cao', sevTone: 'dng', color: 'var(--dt)', broken: true, rule: 'Quy tắc 3 GEOFENCE_VIOLATION · chỉ sáng thoáng qua vì recentCheckins rỗng' },
+      { id: 'a3', emp: 'e3', name: 'Lê Văn C (mẫu)', code: '#NV003', dept: 'Kinh doanh', reason: 'Quá 17:30 chưa kết thúc ca (nghi quên kết thúc ca)', sev: 'Cao', sevTone: 'dng', color: 'var(--dt)', rule: 'Quy tắc 4 FORGOT_END_SHIFT · server tự đóng ca 17:30 / 22:00' },
+      { id: 'a4', emp: 'e5', name: 'Hoàng E (mẫu)', code: '#NV005', dept: 'Kinh doanh', reason: 'Chưa vào ca sau 08:15 (chưa có phép đã duyệt)', sev: 'Vừa', sevTone: 'warn', color: 'var(--wt)', ask: true, rule: 'Quy tắc 1 LATE_OR_ABSENT · bắn cả ngày, không loại cuối tuần/lễ/EXEMPT' },
+      { id: 'a5', leave: true, name: '2 đơn xin phép', code: '', dept: 'Đơn nghỉ', reason: 'Có đơn nghỉ phép đang chờ quản lý phê duyệt', sev: 'Vừa', sevTone: 'warn', color: 'var(--wt)', rule: 'Quy tắc 5 PENDING_LEAVE · mọi đơn PENDING trong scope leave.view' },
+      { id: 'a6', emp: 'e6', name: 'Võ F (mẫu)', code: '#NV006', dept: 'Kho', reason: 'Đã qua 17:30 nhưng chưa nộp báo cáo ngày', sev: 'Vừa', sevTone: 'warn', color: 'var(--wt)', broken: true, rule: 'Quy tắc 6 MISSING_DAILY_REPORT · /reports?date= bị backend bỏ qua' },
+      { id: 'a7', emp: 'e3', name: 'Lê Văn C (mẫu)', code: '#NV003', dept: 'Kinh doanh', reason: 'Đang làm việc tăng ca sau 17:30', sev: 'Tin', sevTone: 'info', color: 'var(--navy)', ask: true, rule: 'Quy tắc 7 OVERTIME · có thể trùng quy tắc 4, không tính vào "cần chú ý"' }
+    ];
+    const alertsSrc = (isEmpty || isError) ? [] : alertsAll;
+    const mapAlert = (a, closeAfter) => ({ name: a.name, code: a.code, dept: a.dept, reason: a.reason, sev: a.sev, sevTone: a.sevTone, color: a.color, broken: !!a.broken, ask: !!a.ask, rule: a.rule, isLeave: !!a.leave, isEmp: !a.leave,
+      pick: () => { if (a.emp && !privacy) this.setState({ sel: a.emp }); },
+      pickClose: () => { if (a.emp && !privacy) this.setState({ sel: a.emp, alertModal: false }); else if (a.leave) this.setState({ alertModal: false }); } });
+    const attention = alertsSrc.filter(a => a.sev !== 'Tin').length;
+    const alertSummary = alertsSrc.length === 0 ? 'Mọi thứ ổn' : ('Hôm nay: 4 đang làm, 1 trễ, ' + attention + ' cần chú ý');
+
+    const tab = S.tab;
+    const showList = tab === 'list' && !isError;
+    const showGroup = tab === 'group' && !isError;
+    const showFeed = tab === 'feed' && !isError;
+    const listCount = privacy ? 0 : filtered.length;
+    const photo = S.photo;
+
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN' }), setAD: () => this.setState({ role: 'ADMIN' }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT' }), setDV: () => this.setState({ role: 'IT_DEV' }),
+      menuOpen: S.menu, toggleMenu: () => this.setState({ menu: !S.menu, more: false }),
+      notiOpen: S.noti, toggleNoti: () => this.setState({ noti: !S.noti }),
+      moreOpen: S.more, toggleMore: () => this.setState({ more: !S.more, menu: false }),
+      vNormal: view === 'normal', vLoading: view === 'loading', vEmpty: view === 'empty', vError: view === 'error', vNoPerm: view === 'noperm',
+      setNormal: () => this.setState({ view: 'normal' }), setLoading: () => this.setState({ view: 'loading' }), setEmpty: () => this.setState({ view: 'empty' }),
+      setError: () => this.setState({ view: 'error' }), setNoPerm: () => this.setState({ view: 'noperm' }),
+      noPerm, hasPerm: !noPerm, deniedRole: role === 'ACCOUNTANT' ? 'ACCOUNTANT' : 'ACCOUNTANT (hoặc vai trò ngoài ADMIN / IT / SUPER_ADMIN)',
+      isLoading, notLoading: !isLoading, isError,
+      privacy, togglePrivacy: () => this.setState({ privacy: !privacy, popup: null }),
+      heroOpen: S.hero, heroLabel: S.hero ? 'Thu gọn' : 'Hiện không gian 3D', toggleHero: () => this.setState({ hero: !S.hero, more: false }),
+      kpis,
+      tList: tab === 'list', tGroup: tab === 'group', tFeed: tab === 'feed',
+      setTList: () => this.setState({ tab: 'list' }), setTGroup: () => this.setState({ tab: 'group' }), setTFeed: () => this.setState({ tab: 'feed' }),
+      notFeed: tab !== 'feed', listCount, feedCount: feed.length,
+      q: S.q, hasQ: !!S.q, setQ: (e) => this.setState({ q: readVal(e, S.q) }), clearQ: () => this.setState({ q: '' }),
+      setPoint: (e) => this.setState({ point: readVal(e, 'ALL') }), setStatus: (e) => this.setState({ status: readVal(e, 'ALL') }),
+      setDept: (e) => this.setState({ dept: readVal(e, 'ALL') }), setTeam: (e) => this.setState({ team: readVal(e, 'ALL') }),
+      advOpen: S.adv, toggleAdv: () => this.setState({ adv: !S.adv }),
+      showList, showGroup, showFeed,
+      listEmptyNoData: showList && !isLoading && filtered.length === 0 && !hasAnyFilter,
+      emptyText: isEmpty ? 'Chưa có nhân viên nào vào ca hôm nay' : (privacy ? 'Danh sách (0) — ngoài cửa sổ hiển thị GPS' : 'Không có nhân viên trong danh sách'),
+      listEmptyFiltered: showList && !isLoading && filtered.length === 0 && hasAnyFilter,
+      suggests, manySuggests: suggests.length >= 2,
+      resetAll: () => this.setState({ q: '', dept: 'ALL', status: 'ALL', point: 'ALL', kpi: 'ALL' }),
+      hasRows: showList && !isLoading && filtered.length > 0,
+      hasAttn: attnRows.length > 0, attnCount: attnRows.length, attnRows, normCount: normRows.length, normRows,
+      groupEmpty: showGroup && !isLoading && groupsList.every(g => g.empty), groupEmptyText,
+      hasGroups: showGroup && !isLoading && !groupsList.every(g => g.empty), groupsList,
+      feedEmpty: showFeed && !isLoading && feed.length === 0, hasFeed: showFeed && !isLoading && feed.length > 0, feed,
+      mapLoadingText: S.engine === 'maplibre' ? 'Loading MapLibre…' : 'Loading Map…',
+      showMarkers: !privacy && markers.length > 0, markers, markerCount: markers.length,
+      coOpen: S.popup === 'co', toggleCo: () => this.setState({ popup: S.popup === 'co' ? null : 'co' }),
+      chkOpen: S.popup === 'chk', toggleChk: () => this.setState({ popup: S.popup === 'chk' ? null : 'chk' }),
+      lSat: S.layer === 'sat', lHyb: S.layer === 'hyb', lStreet: S.layer === 'street',
+      setSat: () => this.setState({ layer: 'sat' }), setHyb: () => this.setState({ layer: 'hyb' }), setStreet: () => this.setState({ layer: 'street' }),
+      isLeaflet: S.engine === 'leaflet', isMaplibre: S.engine === 'maplibre',
+      setLeaflet: () => this.setState({ engine: 'leaflet' }), setMaplibre: () => this.setState({ engine: 'maplibre' }),
+      drawOpen: S.draw, toggleDraw: () => this.setState({ draw: !S.draw, more: false }),
+      alertDot: alertsSrc.length ? 'var(--wt)' : 'var(--okt)', alertCount: alertsSrc.length, hasAlerts: !isLoading && alertsSrc.length > 0,
+      alertEmpty: !isLoading && alertsSrc.length === 0, alertEmptyText: isEmpty ? 'Chưa có dữ liệu nhân viên hôm nay.' : 'Hệ thống bình thường, chưa có cảnh báo phát sinh.',
+      alertSummary, summaryColor: attention > 0 ? 'var(--wt)' : 'var(--okt)',
+      topAlerts: alertsSrc.slice(0, 2).map(a => mapAlert(a, false)), allAlerts: alertsSrc.map(a => mapAlert(a, true)),
+      alertModal: S.alertModal, openAlertModal: () => this.setState({ alertModal: true }), closeAlertModal: () => this.setState({ alertModal: false }),
+      drawerOpen: !!sel && !privacy && !noPerm,
+      sel: sel ? { name: sel.name, ini: sel.ini, code: sel.code || 'No ID', role: sel.role, bannerText: sel.banner, bannerBg: sel.bBg, bannerFg: sel.bFg, secAgo: sel.sec, stale: !!sel.stale, exempt: !!sel.exempt,
+        dept: sel.dept, team: sel.team, shiftChip: sel.shift === 'WORKING' ? 'ĐANG LÀM' : (sel.shift === 'ENDED' ? 'KẾT THÚC' : 'CHƯA VÀO CA'), shiftTone: sel.shift === 'WORKING' ? 'ok' : 'mute',
+        checkIn: sel.checkIn, checkOut: sel.checkOut, heartbeat: sel.hb,
+        hasChk: !!sel.chk, noChk: !sel.chk, chkTime: sel.chk ? sel.chk + ':11' : '', chkLat: sel.lat || '', chkLng: sel.lng || '',
+        curTitle: sel.stale ? 'Vị trí Lần cuối' : 'Vị trí Hiện tại', hasGps: !!sel.gps, noGps: !sel.gps, time: sel.time || '', lat: sel.lat || '', lng: sel.lng || '', acc: sel.acc || '', speed: sel.speed || '' } : {},
+      closeDrawer: () => this.setState({ sel: null }),
+      drwLog: [ { t: '09:15:20', ev: 'Check-in', photo: true }, { t: '08:02:11', ev: 'Check-in', photo: true }, { t: '07:58:03', ev: 'Bắt đầu ca', photo: false } ],
+      photoOpen: !!photo, openPhoto: () => this.setState({ photo: 'ok' }), closePhoto: () => this.setState({ photo: null }),
+      pOk: photo === 'ok', pLoad: photo === 'load', p404: photo === 'e404', p403: photo === 'e403',
+      setPOk: () => this.setState({ photo: 'ok' }), setPLoad: () => this.setState({ photo: 'load' }), setP404: () => this.setState({ photo: 'e404' }), setP403: () => this.setState({ photo: 'e403' })
+    };
+  }
+}
+</script>
+</body>
+</html>

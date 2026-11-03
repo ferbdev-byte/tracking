@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phiên đăng nhập /sessions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* --- riêng màn Phiên đăng nhập --- */
+.menu.more{right:auto;left:0;top:40px}
+.av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--navy);font:600 12px/32px Geist,sans-serif;flex:none;position:relative}
+.av .dot{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--okt);border:2px solid var(--surface)}
+.stat{flex:1 1 180px;padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+.stat .n{font-family:"Geist Mono",ui-monospace,monospace;font-size:24px;line-height:32px;font-weight:500}
+.scrim{position:absolute;inset:0;background:rgba(18,26,43,.4);z-index:8;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 48px rgba(18,26,43,.24);width:min(520px,100%);padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;max-height:100%;overflow:auto}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;display:flex;align-items:center;gap:10px;z-index:9;box-shadow:0 8px 32px rgba(18,26,43,.24)}
+.toast button{all:unset;cursor:pointer;color:#fff;font-weight:600;padding:0 4px}
+.toast button:focus-visible{outline:2px solid #fff}
+.pingdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--okt);margin-right:6px;vertical-align:middle}
+.code{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Phiên đăng nhập</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" onClick="{{toggleNoti}}" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="{{notiOpen}}" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{sNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{sError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{sDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{sLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+      </div>
+
+      <sc-if value="{{boundary}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-boundary" style="padding:24px;display:flex;flex-direction:column;gap:10px;max-width:680px">
+          <h2 id="h-boundary" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Không có quyền — DeveloperRouteBoundary</h2>
+          <p role="status" style="margin:0;color:var(--ink2)">Trang này yêu cầu quyền nhà phát triển đã xác minh.</p>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Bị chặn: SUPER_ADMIN, ADMIN, ACCOUNTANT và IT không có cờ developer (cờ = DEV_TOOLS_ENABLED + IT + username + id trong DEV_USER_IDS). MANAGER/EMPLOYEE không vào được web-admin. Sau boundary, trang còn kiểm JWT role ≠ IT → về Bảng điều khiển. Máy chủ: GET /admin/sessions/active 404 khi cờ tắt, 403 "Chỉ có vai trò IT mới có quyền xem danh sách phiên hoạt động".</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px"><a class="btn" href="Dashboard.dc.html" style="text-decoration:none">Về Bảng điều khiển</a><a class="btn ghost" href="AuditLog.dc.html" style="text-decoration:none">Mở Nhật ký</a></div>
+          <sc-if value="{{isPlainIT}}" hint-placeholder-val="{{ false }}">
+            <div class="card" style="padding:12px 14px;border-style:dashed;display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-weight:600">IT thường: thu hồi phiên theo tài khoản</span><span class="mk new" style="margin:0">ĐỀ XUẤT</span><span class="mk ask" style="margin:0">?</span></div>
+              <div style="color:var(--ink2)">Máy chủ cho phép mọi IT gọi POST /admin/sessions/:userId/revoke (không cần developer, không bị DEV_TOOLS_ENABLED chặn) nhưng hôm nay chỉ developer có nút. Nếu chốt giữ BE như hiện tại, IT thường cần cột "Thao tác IT" này (SY-090 / SY-EP-03).</div>
+            </div>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+        <header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div style="flex:1 1 320px;min-width:0">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Quản lý phiên đăng nhập</h1><span class="chip dng">IT Exclusive</span><span class="mk role" style="margin:0">THEO QUYỀN · IT + developer</span></div>
+            <div style="color:var(--ink2)">Giám sát kết nối trực tiếp, ca làm việc và quyền lực cưỡng chế thu hồi token tức thời</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative">
+            <button class="btn" onClick="{{refresh}}" disabled="{{isLoading}}" aria-label="Làm mới dữ liệu phiên"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg>{{refreshLabel}}</button>
+            <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="menu more" role="menu" aria-label="Hành động phụ của Phiên đăng nhập">
+                <a role="menuitem" href="ShellDialogs.dc.html" style="display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none">Thiết bị &amp; phiên của tôi (dialog)</a>
+                <a role="menuitem" href="AuditLog.dc.html" style="display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none">Xem nhật ký USER_FORCE_LOGOUT</a>
+                <a role="menuitem" href="SystemHealth.dc.html" style="display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none">Sức khỏe hệ thống</a>
+              </div>
+            </sc-if>
+          </div>
+        </header>
+
+        <div class="tabs" role="tablist" aria-label="Khu vực phiên">
+          <button role="tab" aria-selected="{{tabActive}}" onClick="{{setTabActive}}">Phiên đang hoạt động <span class="code" style="color:var(--ink3)">/admin/sessions/active</span></button>
+          <button role="tab" aria-selected="{{tabDevices}}" onClick="{{setTabDevices}}">Theo thiết bị (AuthSession)<span class="mk ask">?</span></button>
+        </div>
+
+        <sc-if value="{{tabDevices}}" hint-placeholder-val="{{ false }}">
+          <section class="card" style="padding:24px;border-style:dashed;display:flex;flex-direction:column;gap:8px;max-width:680px">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><h2 style="margin:0;font-size:16px;line-height:24px;font-weight:600">Phiên theo thiết bị của một tài khoản</h2><span class="mk ask" style="margin:0">?</span></div>
+            <div style="color:var(--ink2)">Trang hôm nay liệt kê USER (socket/ca/GPS), không phải thiết bị/AuthSession; chưa có endpoint quản trị theo thiết bị. Chỉ có dialog tự quản "Thiết bị &amp; phiên đăng nhập" (tối đa 50 phiên của chính mình). Câu hỏi SY-CL-07: có cần màn này không?</div>
+            <div><a class="btn" href="ShellDialogs.dc.html" style="text-decoration:none">Xem dialog tự quản phiên</a></div>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{tabActive}}" hint-placeholder-val="{{ true }}">
+          <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink2)"><span class="sk" style="width:12px;height:12px;border-radius:50%;background:var(--navy)"></span>Đang xác minh quyền nhà phát triển và tải danh sách phiên…<span class="mk new" style="margin:0">ĐỀ XUẤT</span><span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">(hôm nay boundary không có trạng thái tải, nhấp nháy khi tải lại cứng)</span></div>
+          </sc-if>
+
+          <sc-if value="{{showError}}" hint-placeholder-val="{{ false }}">
+            <div class="card" role="alert" style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-color:var(--dt);background:var(--db);color:var(--dt)">
+              <span style="font-weight:600">Không thể tải dữ liệu</span>
+              <span>Bạn không có quyền truy cập trang Quản lý phiên (Chỉ dành cho vai trò IT). — hoặc "Yêu cầu thất bại (status)".</span>
+              <span class="mk ask" style="margin:0">?</span>
+              <span style="font:500 12px/16px Geist,sans-serif">401/403/404 qua devFetch tắt toàn bộ UI developer tới lần /auth/me kế (SY-121)</span>
+              <span style="flex:1"></span>
+              <button class="btn sm" onClick="{{retry}}">Thử lại</button>
+            </div>
+          </sc-if>
+
+          <div style="display:flex;flex-wrap:wrap;gap:12px" aria-label="Thống kê phiên">
+            <div class="card stat"><span class="lbl" style="margin:0">Tổng tài khoản hoạt động</span><span class="n">{{statTotal}}</span><span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">isActive = true, tối đa 200 dòng</span></div>
+            <div class="card stat"><span class="lbl" style="margin:0">Đang trực tuyến (Socket)</span><span class="n"><span class="pingdot" aria-hidden="true"></span>{{statOnline}}</span><span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">room org:{org}:user:{user} &gt; 0</span></div>
+            <div class="card stat"><span class="lbl" style="margin:0">Đang trong ca làm việc</span><span class="n">{{statShift}}</span><span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Attendance mới nhất endTime = null (đếm phía client)</span></div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+            <div style="flex:1 1 320px;position:relative">
+              <label class="lbl" for="s-q">Tìm kiếm</label>
+              <input class="inp" id="s-q" type="search" placeholder="Tìm theo tên, @username, mã NV, phòng ban..." value="{{q}}" onChange="{{changeQ}}" style="padding-right:36px">
+              <sc-if value="{{hasQ}}" hint-placeholder-val="{{ false }}">
+                <button class="btn sm ghost" onClick="{{clearQ}}" aria-label="Xoá từ khoá tìm kiếm" style="position:absolute;right:4px;bottom:4px;min-width:28px;padding:0">×</button>
+              </sc-if>
+            </div>
+            <div class="seg" role="group" aria-label="Lọc nhanh theo trạng thái">
+              <button aria-pressed="{{pAll}}" onClick="{{setAll}}">Tất cả ({{cAll}})</button>
+              <button aria-pressed="{{pOnline}}" onClick="{{setOnline}}">Trực tuyến ({{cOnline}})</button>
+              <button aria-pressed="{{pShift}}" onClick="{{setShift}}">Trong ca ({{cShift}})</button>
+            </div>
+          </div>
+
+          <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+            <section class="card" aria-label="Đang tải danh sách phiên" aria-busy="true" style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;min-width:960px">
+                <thead><tr><th scope="col">Người dùng</th><th scope="col">Vai trò / Phòng ban</th><th scope="col">Kết nối Socket</th><th scope="col">Ca làm việc</th><th scope="col">Vị trí gần nhất</th><th scope="col">Thao tác IT</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{skRows}}" as="s" hint-placeholder-count="6">
+                    <tr><td><div style="display:flex;gap:10px;align-items:center"><div class="sk" style="width:32px;height:32px;border-radius:50%"></div><div class="sk" style="width:140px"></div></div></td><td><div class="sk" style="width:120px"></div></td><td><div class="sk" style="width:90px"></div></td><td><div class="sk" style="width:150px"></div></td><td><div class="sk" style="width:160px"></div></td><td><div class="sk" style="width:110px"></div></td></tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </section>
+          </sc-if>
+
+          <sc-if value="{{showEmptyNone}}" hint-placeholder-val="{{ false }}">
+            <section class="card" aria-labelledby="h-empty1" style="padding:40px 24px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--bc)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"></path><path d="M3 7l9 4 9-4"></path><path d="M12 11v10"></path></svg>
+              <h2 id="h-empty1" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Chưa có phiên làm việc nào</h2>
+              <div style="color:var(--ink2)">Danh sách các tài khoản trong tổ chức sẽ xuất hiện tại đây.</div>
+            </section>
+          </sc-if>
+
+          <sc-if value="{{showEmptyFiltered}}" hint-placeholder-val="{{ false }}">
+            <section class="card" aria-labelledby="h-empty2" style="padding:40px 24px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--bc)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+              <h2 id="h-empty2" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Không tìm thấy người dùng phù hợp</h2>
+              <div style="color:var(--ink2)">Thử thay đổi từ khóa tìm kiếm hoặc bỏ bớt bộ lọc để hiển thị kết quả.</div>
+              <div><button class="btn sm" onClick="{{resetFilters}}">Đặt lại bộ lọc</button></div>
+            </section>
+          </sc-if>
+
+          <sc-if value="{{showTable}}" hint-placeholder-val="{{ true }}">
+            <section class="card" aria-labelledby="h-table" style="overflow:hidden">
+              <h2 id="h-table" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Bảng phiên đang hoạt động</h2>
+              <div style="overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;min-width:1000px">
+                  <thead><tr><th scope="col">Người dùng</th><th scope="col">Vai trò / Phòng ban</th><th scope="col">Kết nối Socket</th><th scope="col">Ca làm việc</th><th scope="col">Vị trí gần nhất <span class="mk role">THEO QUYỀN · developer</span></th><th scope="col">Thao tác IT</th></tr></thead>
+                  <tbody>
+                    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                      <tr>
+                        <td style="white-space:nowrap">
+                          <div style="display:flex;gap:10px;align-items:center">
+                            <span class="av" aria-hidden="true">{{r.init}}<sc-if value="{{r.online}}" hint-placeholder-val="{{ true }}"><span class="dot" title="Đang kết nối Socket"></span></sc-if></span>
+                            <div>
+                              <div style="display:flex;gap:6px;align-items:center"><span style="font-weight:600">{{r.name}}</span><sc-if value="{{r.self}}" hint-placeholder-val="{{ false }}"><span class="chip info">Bạn</span></sc-if></div>
+                              <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">@{{r.user}} · Mã: {{r.code}}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td><div><span class="chip {{r.roleTone}}">{{r.role}}</span></div><div style="color:var(--ink2);margin-top:4px">{{r.dept}}</div></td>
+                        <td style="white-space:nowrap">
+                          <sc-if value="{{r.online}}" hint-placeholder-val="{{ true }}"><span class="chip ok"><span class="pingdot" aria-hidden="true"></span>Trực tuyến{{r.sockN}}</span></sc-if>
+                          <sc-if value="{{r.offline}}" hint-placeholder-val="{{ false }}"><span class="chip mute">Ngoại tuyến</span></sc-if>
+                        </td>
+                        <td style="white-space:nowrap">
+                          <sc-if value="{{r.inShift}}" hint-placeholder-val="{{ true }}"><div>Trong ca từ <span class="amt" style="font-size:13px">{{r.shiftFrom}}</span></div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Heartbeat: <span class="amt">{{r.heartbeat}}</span></div></sc-if>
+                          <sc-if value="{{r.noShift}}" hint-placeholder-val="{{ false }}"><span style="color:var(--ink3)">-</span></sc-if>
+                        </td>
+                        <td style="white-space:nowrap">
+                          <sc-if value="{{r.hasLoc}}" hint-placeholder-val="{{ true }}"><div class="amt" style="font-size:13px">{{r.loc}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{r.locAt}}</div></sc-if>
+                          <sc-if value="{{r.noLoc}}" hint-placeholder-val="{{ false }}"><span style="color:var(--ink3)">-</span></sc-if>
+                        </td>
+                        <td style="white-space:nowrap">
+                          <sc-if value="{{r.canRevoke}}" hint-placeholder-val="{{ true }}"><button class="btn sm dng" onClick="{{r.revoke}}" title="Buộc tài khoản này đăng xuất ngay lập tức">Buộc đăng xuất</button><span class="mk ask">?</span></sc-if>
+                          <sc-if value="{{r.self}}" hint-placeholder-val="{{ false }}"><span class="chip mute" title="Không thể tự buộc đăng xuất chính mình">Chính mình</span></sc-if>
+                          <sc-if value="{{r.isIT}}" hint-placeholder-val="{{ false }}"><span class="chip warn" title="Không được phép tác động tài khoản IT">Tài khoản IT</span></sc-if>
+                        </td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);color:var(--ink3);font:500 12px/16px Geist,sans-serif">
+                <span>Hiển thị {{shownCount}} / {{statTotal}} tài khoản</span>
+                <span style="flex:1"></span>
+                <span>Dữ liệu chỉ cập nhật khi ấn Làm mới · mỗi lần đọc ghi 1 dòng audit DEV_VIEW/DevSessions (lộ GPS thô)</span>
+              </div>
+            </section>
+          </sc-if>
+        </sc-if>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{modalOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="scrim">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="h-modal" aria-describedby="d-modal">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1"><h2 id="h-modal" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Xác nhận buộc đăng xuất</h2><div id="d-modal" style="color:var(--ink2)">Thu hồi phiên hoạt động của người dùng</div></div>
+          <button class="btn sm" onClick="{{closeModal}}" disabled="{{revoking}}" aria-label="Đóng hộp thoại buộc đăng xuất">×</button>
+        </div>
+        <div class="card" style="padding:12px 14px;display:flex;gap:10px;align-items:center;background:var(--canvas)">
+          <span class="av" aria-hidden="true">{{target.init}}</span>
+          <div><div style="font-weight:600">{{target.name}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">@{{target.user}} • Vai trò: {{target.role}}</div></div>
+        </div>
+        <ul style="margin:0;padding-left:18px;color:var(--ink2);display:flex;flex-direction:column;gap:2px">
+          <li>Token hiện tại bị vô hiệu trên mọi thiết bị (kể cả mobile) — User.sessionsRevokedAt = now</li>
+          <li>Ngắt mọi kết nối Socket ngay lập tức (sự kiện force_logout)</li>
+          <li>Người dùng bị đẩy về màn đăng nhập ở lần gọi kế tiếp</li>
+          <li>Ghi Audit Log USER_FORCE_LOGOUT kèm lý do</li>
+        </ul>
+        <div>
+          <label class="lbl" for="s-reason">Lý do buộc đăng xuất (tùy chọn)</label>
+          <textarea class="inp" id="s-reason" rows="3" maxlength="200" placeholder="Ví dụ: Thiết bị bị thất lạc, nghi ngờ truy cập trái phép..." value="{{reason}}" onChange="{{changeReason}}" disabled="{{revoking}}" style="padding:8px 10px;min-height:72px;resize:vertical"></textarea>
+          <div style="display:flex;justify-content:space-between;color:var(--ink3);font:500 12px/16px Geist,sans-serif;margin-top:4px"><span>Để trống → máy chủ ghi "Quản trị viên IT buộc đăng xuất"</span><span class="amt">{{reasonLen}} / 200 ký tự</span></div>
+        </div>
+        <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Backdrop không đóng · Esc đóng (bổ sung) · lỗi: 400 tự thu hồi mình, 403 tài khoản IT, 404 "Không tìm thấy người dùng trong tổ chức"</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" onClick="{{closeModal}}" disabled="{{revoking}}">Hủy bỏ</button>
+          <button class="btn pri" onClick="{{confirmRevoke}}" disabled="{{revoking}}" style="background:var(--dt);border-color:var(--dt)">{{confirmLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{toastOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="toast" role="status">{{toastText}}<button onClick="{{closeToast}}" aria-label="Đóng thông báo">×</button></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'IT_DEV', collapsed: null, menu: false, noti: false, more: false, st: 'normal', tab: 'active',
+      q: '', pill: 'all', modal: null, reason: '', revoking: false, toast: null };
+  }
+  renderVals() {
+    const S = this.state;
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'], cur: 'page' }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+
+    const st = S.st;
+    const boundary = !isDev || st === 'denied';
+    const allowed = !boundary;
+    const users = [
+      { id: 'u1', name: 'vongoccuong (developer)', user: 'vongoccuong', code: 'NV-0001', role: 'IT', dept: 'Phòng CNTT', self: true, sockets: 2, shift: null, hb: null, loc: '10.77689, 106.70098', locAt: '09:41:50 03/11' },
+      { id: 'u2', name: 'Lê Văn C (mẫu)', user: 'levanc', code: 'NV-0007', role: 'IT', dept: 'Phòng CNTT', self: false, sockets: 1, shift: null, hb: null, loc: null, locAt: null },
+      { id: 'u3', name: 'Nguyễn Văn A (mẫu)', user: 'nguyenvana', code: 'NV-0012', role: 'ADMIN', dept: 'Vận hành', self: false, sockets: 1, shift: '07:58:12', hb: '09:40:05 03/11', loc: '10.76231, 106.60145', locAt: '09:40:05 03/11' },
+      { id: 'u4', name: 'Phạm D (mẫu)', user: 'phamd', code: 'NV-0031', role: 'MANAGER', dept: 'Kho Bình Tân', self: false, sockets: 1, shift: '08:10:40', hb: '09:41:12 03/11', loc: '10.75102, 106.59871', locAt: '09:41:12 03/11' },
+      { id: 'u5', name: 'Đặng G (mẫu)', user: 'dangg', code: 'NV-0088', role: 'EMPLOYEE', dept: 'Khảo sát tuyến 3', self: false, sockets: 3, shift: '07:45:00', hb: '09:39:48 03/11', loc: '10.80311, 106.65022', locAt: '09:39:48 03/11' },
+      { id: 'u6', name: 'Hoàng E (mẫu)', user: 'hoange', code: 'NV-0105', role: 'EMPLOYEE', dept: 'Kho Bình Tân', self: false, sockets: 0, shift: '08:02:00', hb: '08:55:30 03/11', loc: '10.75098, 106.59902', locAt: '08:55:30 03/11' },
+      { id: 'u7', name: 'Trần Thị B (mẫu)', user: 'tranthib', code: 'NV-0002', role: 'SUPER_ADMIN', dept: 'Ban giám đốc', self: false, sockets: 0, shift: null, hb: null, loc: null, locAt: null },
+      { id: 'u8', name: 'Võ F (mẫu)', user: 'vof', code: 'NV-0120', role: 'EMPLOYEE', dept: null, self: false, sockets: 0, shift: null, hb: null, loc: '10.79001, 106.66540', locAt: '17:12:09 02/11' }
+    ];
+    const base = st === 'empty' ? [] : users;
+    const q = S.q.trim().toLowerCase();
+    const matchQ = (u) => !q || [u.user, u.name, u.code, u.dept || '', u.role].some(v => v.toLowerCase().indexOf(q) >= 0);
+    const matchPill = (u) => S.pill === 'all' || (S.pill === 'online' && u.sockets > 0) || (S.pill === 'shift' && !!u.shift);
+    const filtered = base.filter(matchQ).filter(matchPill);
+    const cAll = base.length, cOnline = base.filter(u => u.sockets > 0).length, cShift = base.filter(u => !!u.shift).length;
+    const roleTone = { IT: 'dng', SUPER_ADMIN: 'info', ADMIN: 'warn', MANAGER: 'ok' };
+    const rows = filtered.map(u => ({
+      init: u.name.split(' ').slice(0, 2).map(w => w.charAt(0).toUpperCase()).join(''),
+      name: u.name, user: u.user, code: u.code, self: u.self, isIT: !u.self && u.role === 'IT', canRevoke: !u.self && u.role !== 'IT',
+      role: u.role, roleTone: roleTone[u.role] || 'mute', dept: u.dept || 'Chưa phân ban',
+      online: u.sockets > 0, offline: u.sockets === 0, sockN: u.sockets > 1 ? ' (' + u.sockets + ')' : '',
+      inShift: !!u.shift, noShift: !u.shift, shiftFrom: u.shift || '', heartbeat: u.hb || '',
+      hasLoc: !!u.loc, noLoc: !u.loc, loc: u.loc || '', locAt: u.locAt || '',
+      revoke: () => this.setState({ modal: u.id, reason: '', revoking: false })
+    }));
+    const targetSrc = users.find(u => u.id === S.modal);
+    const target = targetSrc ? { init: targetSrc.name.split(' ').slice(0, 2).map(w => w.charAt(0).toUpperCase()).join(''), name: targetSrc.name, user: targetSrc.user, role: targetSrc.role } : {};
+    const isLoading = st === 'loading';
+    const showTable = (st === 'normal' || st === 'error') && filtered.length > 0;
+    const showEmptyNone = st === 'empty' && !q && S.pill === 'all';
+    const showEmptyFiltered = (st === 'normal' || st === 'error' || st === 'empty') && filtered.length === 0 && !showEmptyNone;
+    const setSt = (v) => () => this.setState({ st: v });
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN' }), setAD: () => this.setState({ role: 'ADMIN' }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT' }), setDV: () => this.setState({ role: 'IT_DEV' }),
+      menuOpen: S.menu, toggleMenu: () => this.setState({ menu: !S.menu }),
+      notiOpen: S.noti, toggleNoti: () => this.setState({ noti: !S.noti }),
+      moreOpen: S.more, toggleMore: () => this.setState({ more: !S.more }),
+      sNormal: st === 'normal', sEmpty: st === 'empty', sError: st === 'error', sDenied: st === 'denied', sLoading: st === 'loading',
+      setNormal: setSt('normal'), setEmpty: setSt('empty'), setError: setSt('error'), setDenied: setSt('denied'), setLoading: setSt('loading'),
+      boundary, allowed, isPlainIT: role === 'IT',
+      tabActive: S.tab === 'active', tabDevices: S.tab === 'devices',
+      setTabActive: () => this.setState({ tab: 'active' }), setTabDevices: () => this.setState({ tab: 'devices' }),
+      isLoading, refreshLabel: isLoading ? 'Đang tải…' : 'Làm mới',
+      refresh: () => this.setState({ st: st === 'error' ? 'normal' : st }), retry: () => this.setState({ st: 'normal' }),
+      showError: st === 'error',
+      statTotal: st === 'error' && base.length === 0 ? 0 : cAll, statOnline: cOnline, statShift: cShift,
+      q: S.q, hasQ: S.q.length > 0, changeQ: (e) => this.setState({ q: e.target.value }), clearQ: () => this.setState({ q: '' }),
+      pAll: S.pill === 'all', pOnline: S.pill === 'online', pShift: S.pill === 'shift', cAll, cOnline, cShift,
+      setAll: () => this.setState({ pill: 'all' }), setOnline: () => this.setState({ pill: 'online' }), setShift: () => this.setState({ pill: 'shift' }),
+      resetFilters: () => this.setState({ q: '', pill: 'all' }),
+      skRows: [1, 2, 3, 4, 5, 6], showEmptyNone, showEmptyFiltered, showTable, rows, shownCount: filtered.length,
+      modalOpen: !!targetSrc, target, revoking: S.revoking, confirmLabel: S.revoking ? 'Đang thu hồi...' : 'Xác nhận thu hồi',
+      closeModal: () => this.setState({ modal: null }),
+      reason: S.reason, reasonLen: S.reason.length, changeReason: (e) => this.setState({ reason: e.target.value.slice(0, 200) }),
+      confirmRevoke: () => this.setState({ modal: null, toast: 'Đã buộc đăng xuất tài khoản @' + (targetSrc ? targetSrc.user : '') + ' thành công.' }),
+      toastOpen: !!S.toast, toastText: S.toast || '', closeToast: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

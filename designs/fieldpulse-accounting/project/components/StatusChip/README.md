@@ -1,0 +1,1 @@
+StatusChip states one fact about one record in two or three words. Text plus tint, never colour alone. At most three distinct chips per screen; if everything is flagged, nothing is. The consumer provides the status-to-tone mapping.
