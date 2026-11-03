@@ -23,6 +23,8 @@
     "react-native": "0.86.3"
   },
   "overrides": {
-    "react-native-svg": "15.15.4"
+    "react-native-svg": "15.15.4",
+    "@firebase/app-compat": "0.5.18",
+    "@firebase/app": "0.16.2"
   }
 }

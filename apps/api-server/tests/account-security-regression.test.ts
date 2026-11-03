@@ -127,7 +127,9 @@ describe('Server-enforced socket revocation', () => {
     const channel: any = { to: jest.fn().mockReturnThis(), emit: jest.fn() };
     const io = { to: jest.fn().mockReturnValue(channel) };
     const point = { userId: 'target', latitude: 10.1, longitude: 106.2, accuracy: 4, deviceTime: '2026-10-25T02:00:00.000Z' };
-    await new SocketService(io as any).emitToAuthorizedScope('user_location_update', point, 'org-a', 'target', 'dept-a', 'team-a');
+    // Location events follow the shared tracking rule; the owner is in a shift that started 08:00 VN.
+    const liveSubject = { shifts: [{ startTime: new Date('2026-10-25T01:00:00.000Z'), endTime: null, breaks: [] }] };
+    await new SocketService(io as any).emitToAuthorizedScope('user_location_update', point, 'org-a', 'target', 'dept-a', 'team-a', liveSubject);
     expect(io.to).toHaveBeenCalledWith('org:org-a:admins');
     expect(channel.to.mock.calls).toEqual([['org:org-a:user:target'], ['org:org-a:department:dept-a'], ['org:org-a:team:team-a']]);
     expect(channel.emit).toHaveBeenCalledWith('user_location_update', point);

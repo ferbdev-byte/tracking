@@ -370,3 +370,24 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 @media (prefers-reduced-motion: reduce) {
   .py-ws *, .py-modal * { transition: none !important; animation: none !important; }
 }
+
+/* ── Điểm nhấn (04/11/2026), cùng bảng màu với Kế toán: biểu tượng + màu riêng cho từng số liệu; chỉ là trình bày. ── */
+:is(.py-kpi, .py-pill)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
+:is(.py-kpi, .py-pill)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
+:is(.py-kpi, .py-pill)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
+:is(.py-kpi, .py-pill)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
+:is(.py-kpi, .py-pill)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
+.py-kpi[data-accent] {
+  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
+  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line)); border-radius: 10px; padding: 12px 14px;
+}
+.py-kpi[data-accent] .py-kpi-v { color: var(--acc); }
+.py-kpi-icon {
+  width: 32px; height: 32px; border-radius: 10px; margin-bottom: 8px;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--acc-bg); color: var(--acc);
+}
+.py-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9999px;
+  background: var(--acc-bg); color: var(--acc); font-size: 13px; font-weight: 500;
+}
+.py-pill .py-amt { font-size: 16px; font-weight: 600; color: inherit; }

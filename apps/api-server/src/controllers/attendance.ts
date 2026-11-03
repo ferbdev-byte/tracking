@@ -383,7 +383,10 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const resumeAt = new Date(validationResult.data.deviceTime || Date.now());
-    if (getTrackingPolicy(resumeAt) !== 'ALLOWED' || resumeAt.getTime() > Date.now() + 30000) return res.status(422).json({ error: 'Giờ tiếp tục làm việc không hợp lệ.', code: 'PRIVACY_WINDOW' });
+    const resumePolicy = getTrackingPolicy(resumeAt);
+    const privacyWindowError = { error: 'Giờ tiếp tục làm việc không hợp lệ.', code: 'PRIVACY_WINDOW' };
+    // AFTER_WORK chỉ hợp lệ khi ca đang tăng ca (kiểm tra sau khi tìm ca).
+    if ((resumePolicy !== 'ALLOWED' && resumePolicy !== 'AFTER_WORK') || resumeAt.getTime() > Date.now() + 30000) return res.status(422).json(privacyWindowError);
     const resumeBounds = privacyDay(resumeAt);
     // Offline confirmation belongs to the same day's shift and never reopens an ended shift.
     const shift = await prisma.attendance.findFirst({
@@ -397,8 +400,9 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
     if (!shift) {
       return res.status(400).json({ error: 'No active shift found' });
     }
+    if (resumePolicy === 'AFTER_WORK' && !(shift.overtimeStart && resumeAt.getTime() < resumeBounds.overtimeEnd)) return res.status(422).json(privacyWindowError);
 
-    // Kiểm tra hết hạn: ON_BREAK qua 17:30 thì đóng cả break và ca lúc 17:30:00
+    // Kiểm tra hết hạn: ON_BREAK qua 17:30 (22:00 nếu tăng ca) thì đóng cả break và ca tại mốc đó
     await closeExpiredShift(shift, new Date());
     if (shift.endTime !== null && !validationResult.data.deviceTime) {
       return res.status(400).json({ error: 'Shift has already expired and ended at 17:30' });

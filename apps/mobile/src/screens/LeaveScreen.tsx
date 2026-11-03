@@ -1,66 +1,195 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Alert, ActivityIndicator, RefreshControl, AppState, ScrollView } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, AppState, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Calendar, Plus, X, Clock, FileText } from 'lucide-react-native';
+import { Calendar, Plus, X, Clock, FileText, Check } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
-import DatePickerModal from '../components/DatePickerModal';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
+import DatePickerModal, { formatDay, formatVnTime } from '../components/DatePickerModal';
 import { useFocusEffect } from '@react-navigation/native';
-import FieldStatusBadge from '../components/FieldStatusBadge';
-import FieldEmptyState from '../components/FieldEmptyState';
-import Sheet from '../components/ui/Sheet';
-import Skeleton from '../components/ui/Skeleton';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
+import { Button, Card, Chip, ChipTone, ScreenHeader, Sheet, StateView, Toast, ToastType, errorStateKind, errorStatus } from '../components/ui';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { TEAM_ROLES } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
 
-const LEAVE_TYPES: Record<string, string> = {
+export const LEAVE_TYPES: Record<string, string> = {
   'SICK': 'Nghỉ ốm',
   'ANNUAL': 'Nghỉ phép năm',
   'UNPAID': 'Nghỉ không lương',
   'OTHER': 'Khác'
 };
 
+export const LEAVE_STATUS: Record<string, { label: string; tone: ChipTone }> = {
+  'PENDING': { label: 'Chờ duyệt', tone: 'warn' },
+  'APPROVED': { label: 'Đã duyệt', tone: 'ok' },
+  'REJECTED': { label: 'Từ chối', tone: 'danger' },
+  'CANCELLED': { label: 'Đã hủy', tone: 'mute' }
+};
+
+export const BULK_LIMIT = 50;
+const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
+
 const getErrorMsg = (e: any, url: string) => {
   if (__DEV__) {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
-  if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
+  if (isNetworkError(e)) {
     return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
 
-const LEAVE_STATUS: Record<string, { label: string; color: string }> = {
-  'PENDING': { label: 'Chờ duyệt', color: theme.colors.warning },
-  'APPROVED': { label: 'Đã duyệt', color: theme.colors.success },
-  'REJECTED': { label: 'Từ chối', color: theme.colors.danger },
-  'CANCELLED': { label: 'Đã hủy', color: theme.colors.textSecondary }
-};
+/** Roles that get the approval queue (IA §5.1–5.2); the server still enforces leave.approve and scope. */
+export const isApproverRole = (role?: string | null) => TEAM_ROLES.includes(String(role || '').toUpperCase());
 
-export default function LeaveScreen({ navigation }: any) {
+/** "Đơn của tôi" = the viewer's own requests only, whatever scope the server returned (MW-051). */
+export const myLeaves = (leaves: any[], userId: string | null) => (userId ? leaves.filter(l => l.userId === userId) : leaves);
+/** Approval queue = other people's PENDING requests in the returned scope; never the viewer's own. */
+export const approvalQueue = (leaves: any[], userId: string | null) => leaves.filter(l => l.status === 'PENDING' && !!userId && l.userId !== userId);
+
+/** Vietnamese summary of a bulk-decision response ({ data: { successIds, errors } }). */
+export function bulkResultMessage(status: 'APPROVED' | 'REJECTED', requested: number, successIds: string[], errors: { id: string; reason: string }[]): { message: string; type: ToastType } {
+  const verb = status === 'APPROVED' ? 'duyệt' : 'từ chối';
+  if (errors.length === 0) return { message: `Đã ${verb} thành công ${successIds.length} đơn`, type: 'success' };
+  if (successIds.length === 0) return { message: `Thất bại: ${errors[0]?.reason || 'Không thể xử lý đơn'} (${errors.length} đơn lỗi)`, type: 'danger' };
+  return { message: `Đã xử lý ${successIds.length}/${requested} đơn. ${errors.length} đơn bị bỏ qua (${errors[0].reason})`, type: 'warning' };
+}
+
+export type Decision = { status: 'APPROVED' | 'REJECTED'; ids: string[]; bulk: boolean };
+
+/**
+ * Same endpoints and payloads as web-admin /leaves: PUT /leaves/:id/status ({status} or
+ * {status:'REJECTED', rejectReason}) and POST /leaves/bulk-decision ({ids, status, rejectReason}).
+ * Resolves with the ids the server actually changed and the per-id refusals.
+ */
+export async function submitLeaveDecision(decision: Decision, rejectReason: string): Promise<{ successIds: string[]; errors: { id: string; reason: string }[] }> {
+  const token = await getAuthToken();
+  const config = { headers: { Authorization: `Bearer ${token}` }, timeout: 60000 };
+  if (!decision.bulk) {
+    const body = decision.status === 'REJECTED' ? { status: 'REJECTED', rejectReason } : { status: 'APPROVED' };
+    await axios.put(`${API_URL}/api/v1/leaves/${decision.ids[0]}/status`, body, config);
+    return { successIds: [decision.ids[0]], errors: [] };
+  }
+  const res = await axios.post(`${API_URL}/api/v1/leaves/bulk-decision`, {
+    ids: decision.ids,
+    status: decision.status,
+    rejectReason: decision.status === 'REJECTED' ? rejectReason : undefined,
+  }, config);
+  const result = res.data?.data || {};
+  return { successIds: result.successIds || [], errors: result.errors || [] };
+}
+
+export function LeaveCard({ item, onCancel }: { item: any; onCancel?: () => void }) {
+  const st = LEAVE_STATUS[item.status] || { label: item.status, tone: 'mute' as ChipTone };
+  return (
+    <Card style={styles.card}>
+      <View style={styles.cardHeader}>
+        <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
+        <Chip label={st.label} tone={st.tone} />
+      </View>
+      <View style={styles.row}>
+        <Clock size={14} color={theme.colors.inkMuted} />
+        <Text style={styles.cardDates}>Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
+      </View>
+      <View style={styles.row}>
+        <FileText size={14} color={theme.colors.inkMuted} />
+        <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
+      </View>
+      {item.status === 'REJECTED' && item.rejectReason ? (
+        <View style={styles.rejectBox}>
+          <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
+        </View>
+      ) : null}
+      {onCancel && item.status === 'PENDING' ? (
+        <Button title="Hủy đơn xin nghỉ" variant="danger" size="sm" onPress={onCancel} accessibilityLabel="Hủy đơn xin nghỉ phép" style={styles.cardBtn} />
+      ) : null}
+    </Card>
+  );
+}
+
+export function ApprovalCard({ item, selected, onToggle, onApprove, onReject, disabled }: {
+  item: any; selected: boolean; onToggle: () => void; onApprove: () => void; onReject: () => void; disabled?: boolean;
+}) {
+  const name = item.user?.fullName || 'Chưa cập nhật';
+  return (
+    <Card style={styles.card} variant={selected ? 'outlined' : 'surface'}>
+      <View style={styles.cardHeader}>
+        <TouchableOpacity
+          onPress={onToggle}
+          style={styles.checkHit}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: selected, disabled }}
+          aria-checked={selected}
+          accessibilityLabel={`Chọn đơn của ${name}`}
+          disabled={disabled}
+        >
+          <View style={[styles.checkbox, selected && styles.checkboxOn]}>{selected ? <Check size={14} color={theme.colors.onNavy} /> : null}</View>
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.cardType}>{name}</Text>
+          <Text style={styles.meta}>{item.user?.employeeCode ? `Mã NV: ${item.user.employeeCode}` : 'Chưa có mã'}</Text>
+        </View>
+        <Chip label={LEAVE_STATUS.PENDING.label} tone="warn" />
+      </View>
+      <Text style={styles.cardDates}>{LEAVE_TYPES[item.type] || item.type} · Từ {formatDay(item.startDate)} — Đến {formatDay(item.endDate)}</Text>
+      <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
+      {item.createdAt ? <Text style={styles.meta}>Gửi {formatVnTime(item.createdAt)} (giờ VN)</Text> : null}
+      <View style={styles.actionsRow}>
+        <Button title="Duyệt" size="sm" onPress={onApprove} disabled={disabled} accessibilityLabel={`Duyệt đơn của ${name}`} style={{ flex: 1 }} />
+        <Button title="Từ chối" size="sm" variant="danger" onPress={onReject} disabled={disabled} accessibilityLabel={`Từ chối đơn của ${name}`} style={{ flex: 1 }} />
+      </View>
+    </Card>
+  );
+}
+
+export default function LeaveScreen({ navigation, route }: any) {
   const [leaves, setLeaves] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [me, setMe] = useState<{ id: string | null; role: string | null }>({ id: null, role: null });
+  const [tabChoice, setTabChoice] = useState<'mine' | 'approve'>(route?.params?.tab === 'approve' ? 'approve' : 'mine');
+
   const [showForm, setShowForm] = useState(false);
   const [type, setType] = useState('ANNUAL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showStartPicker, setShowStartPicker] = useState(false);
-  const [showEndPicker, setShowEndPicker] = useState(false);
+  const [picker, setPicker] = useState<'start' | 'end' | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const [cancelTarget, setCancelTarget] = useState<any>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [decision, setDecision] = useState<Decision | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState(false);
+
+  const [toast, setToast] = useState<{ message: string; type: ToastType } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  useEffect(() => {
+    AsyncStorage.getItem('user').then(raw => {
+      const u = raw ? JSON.parse(raw) : null;
+      setMe({ id: u?.id || null, role: u?.role ? String(u.role).toUpperCase() : null });
+    }).catch(() => {});
+  }, []);
 
   useFocusEffect(
-    React.useCallback(() => {
+    useCallback(() => {
       fetchLeaves();
     }, [])
   );
@@ -84,6 +213,7 @@ export default function LeaveScreen({ navigation }: any) {
     };
   }, []);
 
+  // Failures (also from the 20 s poll) only update the in-screen state — never a repeating dialog (MW-042).
   const fetchLeaves = async (isRetry = false) => {
     try {
       const token = await getAuthToken();
@@ -91,17 +221,23 @@ export default function LeaveScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
       });
+      if (!mounted.current) return;
       setLeaves(response.data.data || []);
+      setLoadError(null);
+      setLoadedOnce(true);
+      setUpdatedAt(formatVnTime(Date.now()));
       setLoading(false);
       setRefreshing(false);
     } catch (e: any) {
-      if (!isRetry && (e.message === 'Network Error' || e.code === 'ECONNABORTED')) {
+      if (!isRetry && isNetworkError(e)) {
         setTimeout(() => fetchLeaves(true), 2000);
         return;
       }
+      if (!mounted.current) return;
+      getErrorMsg(e, `${API_URL}/api/v1/leaves`);
+      setLoadError(e);
       setLoading(false);
       setRefreshing(false);
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves`));
     }
   };
 
@@ -110,11 +246,22 @@ export default function LeaveScreen({ navigation }: any) {
     fetchLeaves();
   };
 
+  const resetForm = () => {
+    setStartDate('');
+    setEndDate('');
+    setReason('');
+    setFormError(null);
+    setSubmitError(null);
+  };
+
   const handleSubmit = async (retryCount = 0) => {
-    if (!startDate || !endDate || !reason) {
-      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ từ ngày, đến ngày và lý do');
+    if (!startDate || !endDate || !reason.trim()) {
+      hapticFeedback.warning();
+      setFormError('Vui lòng nhập đầy đủ từ ngày, đến ngày và lý do');
       return;
     }
+    setFormError(null);
+    setSubmitError(null);
     setSubmitting(true);
     try {
       const token = await getAuthToken();
@@ -128,171 +275,300 @@ export default function LeaveScreen({ navigation }: any) {
         timeout: 90000
       });
       setShowForm(false);
-      setStartDate('');
-      setEndDate('');
-      setReason('');
+      resetForm();
       fetchLeaves();
-      Alert.alert('Thành công', 'Đã tạo đơn xin phép');
+      hapticFeedback.success();
+      setToast({ message: 'Đã tạo đơn xin phép', type: 'success' });
       setSubmitting(false);
     } catch (e: any) {
       console.warn(`[Leave Submit Error] status: ${e.response?.status}, data:`, e.response?.data);
       const status = e.response?.status;
-      const isNetworkOrTimeout = e.message === 'Network Error' || e.code === 'ECONNABORTED';
+      const isNetworkOrTimeout = isNetworkError(e);
       const isRetryableServerErr = status === 502 || status === 503 || status === 504;
-      
+
       if ((isNetworkOrTimeout || isRetryableServerErr) && retryCount < 2) {
         const backoff = (retryCount + 1) * 2000;
         setTimeout(() => handleSubmit(retryCount + 1), backoff);
       } else if (status === 409 && retryCount > 0) {
         setShowForm(false);
-        setStartDate('');
-        setEndDate('');
-        setReason('');
+        resetForm();
         fetchLeaves();
-        Alert.alert('Thành công', 'Đã tạo đơn xin phép (từ lần gửi trước)');
+        setToast({ message: 'Đã tạo đơn xin phép (từ lần gửi trước)', type: 'success' });
         setSubmitting(false);
       } else {
         let msg = 'Không thể gửi đơn, vui lòng thử lại sau.';
         if (status === 409) {
-          msg = e.response?.data?.error || 'Trùng lịch nghỉ phép';
+          msg = 'Trùng ngày với đơn đang chờ duyệt hoặc đã duyệt.';
         } else if (status === 400) {
-          msg = e.response?.data?.error || 'Dữ liệu không hợp lệ';
+          msg = 'Dữ liệu không hợp lệ. Kiểm tra lại ngày (đến ngày không trước từ ngày) và lý do.';
         } else if (status === 401 || status === 403) {
           msg = 'Phiên đăng nhập hết hạn hoặc không có quyền';
+        } else if (status === 429) {
+          msg = 'Máy chủ đang bận, vui lòng thử lại sau ít phút.';
         } else if (isNetworkOrTimeout) {
           msg = 'Server đang khởi động hoặc mạng yếu, vui lòng thử lại.';
         }
-
-        Alert.alert(
-          'Lỗi gửi đơn',
-          msg,
-          [
-            { text: 'Đóng', style: 'cancel' },
-            { text: 'Thử lại', onPress: () => handleSubmit(0) }
-          ]
-        );
+        hapticFeedback.error();
+        setSubmitError(msg);
         setSubmitting(false);
       }
     }
   };
 
-  const handleCancel = async (id: string) => {
-    Alert.alert('Xác nhận', 'Bạn có chắc chắn muốn hủy đơn này?', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Đồng ý', style: 'destructive', onPress: async () => {
-          try {
-            const token = await getAuthToken();
-            await axios.post(`${API_URL}/api/v1/leaves/${id}/cancel`, {}, {
-              headers: { Authorization: `Bearer ${token}` },
-              timeout: 60000
-            });
-            fetchLeaves();
-            Alert.alert('Thành công', 'Đã hủy đơn xin phép');
-          } catch (e: any) {
-            Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/leaves/${id}/cancel`));
-          }
-      }}
-    ]);
+  const confirmCancel = async () => {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const token = await getAuthToken();
+      await axios.post(`${API_URL}/api/v1/leaves/${cancelTarget.id}/cancel`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 60000
+      });
+      setCancelTarget(null);
+      fetchLeaves();
+      setToast({ message: 'Đã hủy đơn xin phép', type: 'success' });
+    } catch (e: any) {
+      const status = errorStatus(e);
+      setCancelError(
+        status === 400 ? 'Không thể hủy đơn: đơn không còn ở trạng thái Chờ duyệt.'
+          : status === 403 ? 'Không thể hủy đơn: chỉ hủy được đơn của chính bạn.'
+          : isNetworkError(e) ? 'Không thể hủy đơn: server đang khởi động hoặc mạng yếu, vui lòng thử lại.'
+          : 'Không thể hủy đơn, vui lòng thử lại sau.'
+      );
+    } finally {
+      setCancelling(false);
+    }
   };
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => {
-    const statusVariant: 'success' | 'danger' | 'warning' | 'neutral' = 
-      item.status === 'APPROVED' ? 'success' : 
-      (item.status === 'REJECTED' ? 'danger' : 
-      (item.status === 'PENDING' ? 'warning' : 'neutral'));
+  const toggleSelect = (id: string) => {
+    hapticFeedback.selection();
+    if (!selected.has(id) && selected.size >= BULK_LIMIT) {
+      setToast({ message: `Tối đa ${BULK_LIMIT} đơn mỗi lần`, type: 'warning' });
+      return;
+    }
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
-    return (
-      <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardType}>{LEAVE_TYPES[item.type] || item.type}</Text>
-            <FieldStatusBadge
-              status={statusVariant}
-              label={LEAVE_STATUS[item.status]?.label || item.status}
-            />
-          </View>
+  const openDecision = (d: Decision) => {
+    setDecision(d);
+    setRejectReason('');
+    setReasonMissing(false);
+    setDecisionError(null);
+  };
 
-          <View style={styles.dateRow}>
-            <Clock size={14} color={theme.colors.textSecondary} />
-            <Text style={styles.cardDates}>
-              Từ: <Text style={styles.dateValue}>{item.startDate.split('T')[0]}</Text>  —  Đến: <Text style={styles.dateValue}>{item.endDate.split('T')[0]}</Text>
-            </Text>
-          </View>
+  const applyLocal = (ids: string[], status: 'APPROVED' | 'REJECTED', why: string) => {
+    const done = new Set(ids);
+    setLeaves(prev => prev.map(l => (done.has(l.id) ? { ...l, status, rejectReason: status === 'REJECTED' ? why : null } : l)));
+    setSelected(prev => new Set([...prev].filter(id => !done.has(id))));
+  };
 
-          <View style={styles.reasonBox}>
-            <FileText size={14} color={theme.colors.textSecondary} style={{ marginTop: 2 }} />
-            <Text style={styles.cardReason} numberOfLines={3}>{item.reason}</Text>
-          </View>
+  const executeDecision = async () => {
+    if (!decision) return;
+    const why = rejectReason.trim();
+    if (decision.status === 'REJECTED' && !why) {
+      hapticFeedback.warning();
+      setReasonMissing(true);
+      return;
+    }
+    setDeciding(true);
+    setDecisionError(null);
+    try {
+      const { successIds, errors } = await submitLeaveDecision(decision, why);
+      applyLocal(successIds, decision.status, why);
+      if (!decision.bulk) {
+        setToast({ message: decision.status === 'APPROVED' ? 'Đã duyệt đơn thành công' : 'Đã từ chối đơn', type: 'success' });
+      } else {
+        setToast(bulkResultMessage(decision.status, decision.ids.length, successIds, errors));
+        if (errors.length) fetchLeaves();
+      }
+      hapticFeedback.success();
+      setDecision(null);
+    } catch (e: any) {
+      const status = errorStatus(e);
+      if (!decision.bulk && (status === 400 || status === 409)) {
+        setToast({ message: 'Đơn này đã được xử lý trước đó', type: 'warning' });
+        setDecision(null);
+        fetchLeaves();
+      } else {
+        hapticFeedback.error();
+        const server = e?.response?.data?.error;
+        setDecisionError(
+          status === 403 ? 'Bạn không có quyền duyệt đơn này (cần leave.approve trong phạm vi được gán).'
+            : status === 429 ? 'Máy chủ đang bận, vui lòng thử lại sau ít phút.'
+            : isNetworkError(e) ? 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'
+            : (typeof server === 'string' && server) || 'Không thể xử lý đơn, vui lòng thử lại.'
+        );
+      }
+    } finally {
+      setDeciding(false);
+    }
+  };
 
-          {item.status === 'REJECTED' && item.rejectReason && (
-            <View style={styles.rejectBox}>
-              <Text style={styles.cardReject}>Từ chối: {item.rejectReason}</Text>
-            </View>
-          )}
+  const approver = isApproverRole(me.role);
+  const tab = approver ? tabChoice : 'mine';
+  const mine = myLeaves(leaves, me.id);
+  const queue = approver ? approvalQueue(leaves, me.id) : [];
+  const ownPending = mine.filter(l => l.status === 'PENDING').length;
+  const selectedInQueue = queue.filter(l => selected.has(l.id)).map(l => l.id);
+  const allSelected = queue.length > 0 && queue.slice(0, BULK_LIMIT).every(l => selected.has(l.id));
+  const errorKind = loadError ? errorStateKind(loadError) : null;
+  const loadErrorText = loadError ? `${getErrorMsg(loadError, '')} Đã tự thử lại 1 lần sau 2 giây.` : undefined;
 
-          {item.status === 'PENDING' && (
+  const header = (
+    <View style={{ gap: theme.spacing.s3, marginBottom: theme.spacing.s3 }}>
+      {approver ? (
+        <View style={styles.seg} accessibilityRole="tablist">
+          {([['mine', 'Đơn của tôi'], ['approve', `Chờ duyệt (${queue.length})`]] as const).map(([key, label]) => (
             <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() => handleCancel(item.id)}
-              accessibilityRole="button"
-              accessibilityLabel="Hủy đơn xin nghỉ phép"
+              key={key}
+              style={[styles.segItem, tab === key && styles.segItemOn]}
+              onPress={() => { hapticFeedback.selection(); setTabChoice(key); }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === key }}
+              aria-selected={tab === key}
             >
-              <Text style={styles.cancelText}>Hủy đơn xin nghỉ</Text>
+              <Text style={[styles.segText, tab === key && styles.segTextOn]}>{label}</Text>
             </TouchableOpacity>
-          )}
+          ))}
         </View>
-      </Animated.View>
-    );
-  };
+      ) : null}
+      <Text style={styles.hint}>{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}tự làm mới mỗi 20 giây khi mở app · kéo xuống để làm mới</Text>
+      {loadError && loadedOnce && errorKind !== 'noPermission' ? (
+        <StateView kind="error" error={loadError} title="Chưa làm mới được danh sách đơn" message={errorKind === 'error' ? loadErrorText : undefined} onRetry={onRefresh} />
+      ) : null}
+      {tab === 'approve' ? (
+        <>
+          <Text style={styles.hint}>{me.role === 'MANAGER' ? 'Phạm vi: phòng/đội bạn được gán.' : 'Phạm vi: toàn tổ chức.'} Không tự duyệt đơn của mình; từ chối phải có lý do.</Text>
+          {ownPending > 0 ? <Text style={styles.hint}>Bạn có {ownPending} đơn đang chờ — không tự duyệt được; người có quyền khác sẽ duyệt.</Text> : null}
+          {queue.length > 0 ? (
+            <Button
+              title={allSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả (${Math.min(queue.length, BULK_LIMIT)})`}
+              variant="ghost"
+              size="sm"
+              style={{ alignSelf: 'flex-start' }}
+              onPress={() => setSelected(allSelected ? new Set() : new Set(queue.slice(0, BULK_LIMIT).map(l => l.id)))}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </View>
+  );
 
-  return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => {
-            hapticFeedback.touch();
-            navigation.goBack();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <ArrowLeft size={24} color={theme.colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Nghỉ phép</Text>
-        <TouchableOpacity
-          style={[styles.addButton, showForm && styles.addButtonActive]}
-          onPress={() => {
-            hapticFeedback.touch();
-            setShowForm(!showForm);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={showForm ? "Đóng form tạo đơn" : "Tạo đơn xin nghỉ mới"}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          {showForm ? (
-            <X size={22} color={theme.colors.textPrimary} />
+  let content: React.ReactNode;
+  if (loading && !loadedOnce && !loadError) {
+    content = <StateView kind="loading" title="Đang tải đơn nghỉ…" style={styles.inset} />;
+  } else if (errorKind === 'noPermission') {
+    content = (
+      <StateView
+        kind="noPermission"
+        title="Không có quyền xem đơn nghỉ"
+        message="Tài khoản thiếu quyền leave.view, máy chủ trả 403. Tạo đơn cần leave.create; duyệt cần leave.approve."
+        action={{ label: 'Quay lại', onPress: () => navigation.goBack() }}
+        style={styles.inset}
+      />
+    );
+  } else if (loadError && !loadedOnce) {
+    content = <StateView kind="error" error={loadError} title="Không tải được danh sách đơn" message={errorKind === 'error' ? loadErrorText : undefined} onRetry={onRefresh} style={styles.inset} />;
+  } else {
+    const data = tab === 'approve' ? queue : mine;
+    content = (
+      <FlatList
+        data={data}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 50, 300))}>
+            {tab === 'approve' ? (
+              <ApprovalCard
+                item={item}
+                selected={selected.has(item.id)}
+                disabled={deciding}
+                onToggle={() => toggleSelect(item.id)}
+                onApprove={() => openDecision({ status: 'APPROVED', ids: [item.id], bulk: false })}
+                onReject={() => openDecision({ status: 'REJECTED', ids: [item.id], bulk: false })}
+              />
+            ) : (
+              <LeaveCard item={item} onCancel={() => { setCancelError(null); setCancelTarget(item); }} />
+            )}
+          </Animated.View>
+        )}
+        ListHeaderComponent={header}
+        contentContainerStyle={[styles.list, selectedInQueue.length && tab === 'approve' ? { paddingBottom: TAB_BAR_HEIGHT + 140 } : null]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.navy} />}
+        ListEmptyComponent={
+          tab === 'approve' ? (
+            <StateView kind="empty" title="Không có đơn chờ duyệt" message='Trong phạm vi bạn được gán, không còn đơn nào ở trạng thái "Chờ duyệt".' />
           ) : (
-            <Plus size={22} color="#FFFFFF" />
-          )}
-        </TouchableOpacity>
-      </View>
+            <StateView
+              kind="empty"
+              title="Chưa có đơn xin phép"
+              message="Bấm vào nút dấu cộng (+) ở góc phải trên để tạo đơn xin nghỉ mới."
+              action={{ label: 'Tạo đơn xin nghỉ', onPress: () => setShowForm(true) }}
+            />
+          )
+        }
+      />
+    );
+  }
+
+  const addButton = (
+    <TouchableOpacity
+      style={[styles.addButton, showForm && styles.addButtonActive]}
+      onPress={() => {
+        hapticFeedback.touch();
+        setShowForm(!showForm);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={showForm ? "Đóng form tạo đơn" : "Tạo đơn xin nghỉ mới"}
+    >
+      {showForm ? <X size={22} color={theme.colors.ink} /> : <Plus size={22} color={theme.colors.onNavy} />}
+    </TouchableOpacity>
+  );
+
+  const decisionCount = decision?.ids.length || 0;
+  return (
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <ScreenHeader
+        title="Nghỉ phép"
+        subtitle={approver ? 'Đơn của bạn và đơn chờ duyệt' : 'Tạo, theo dõi và hủy đơn của bạn'}
+        onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}
+        right={addButton}
+      />
+
+      {content}
+
+      {tab === 'approve' && selectedInQueue.length > 0 ? (
+        <View style={styles.bulkBar} accessibilityLabel={`Đã chọn ${selectedInQueue.length} đơn`}>
+          <Text style={styles.bulkText}>Đã chọn {selectedInQueue.length} đơn · tối đa {BULK_LIMIT} mỗi lần</Text>
+          <View style={styles.actionsRow}>
+            <Button title={`Duyệt (${selectedInQueue.length})`} size="sm" onPress={() => openDecision({ status: 'APPROVED', ids: selectedInQueue, bulk: true })} style={{ flex: 1 }} />
+            <Button title={`Từ chối (${selectedInQueue.length})`} size="sm" variant="danger" onPress={() => openDecision({ status: 'REJECTED', ids: selectedInQueue, bulk: true })} style={{ flex: 1 }} />
+            <Button title="Bỏ chọn" size="sm" variant="ghost" onPress={() => setSelected(new Set())} />
+          </View>
+        </View>
+      ) : null}
 
       <Sheet
         visible={showForm}
         onClose={() => setShowForm(false)}
         title="Tạo đơn xin nghỉ phép"
       >
-        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 520 }}>
-          <Text style={styles.label}>Loại nghỉ phép</Text>
-          <View style={styles.typeRow}>
+        <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 560 }} keyboardShouldPersistTaps="handled">
+          <Text style={styles.label} nativeID="leave-type-label">Loại nghỉ phép</Text>
+          <View style={styles.typeRow} accessibilityRole="radiogroup" accessibilityLabel="Loại nghỉ phép">
             {Object.entries(LEAVE_TYPES).map(([key, label]) => (
-              <TouchableOpacity 
-                key={key} 
+              <TouchableOpacity
+                key={key}
                 style={[styles.typeButton, type === key && styles.typeButtonActive]}
                 onPress={() => setType(key)}
-                accessibilityRole="button"
+                accessibilityRole="radio"
+                accessibilityState={{ checked: type === key }}
+                aria-checked={type === key}
                 accessibilityLabel={label}
               >
                 <Text style={[styles.typeText, type === key && styles.typeTextActive]}>{label}</Text>
@@ -301,43 +577,30 @@ export default function LeaveScreen({ navigation }: any) {
           </View>
 
           <Text style={styles.label}>Từ ngày</Text>
-          <TouchableOpacity
-            style={styles.inputPicker}
-            onPress={() => setShowStartPicker(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Chọn ngày bắt đầu"
-          >
-            <Calendar size={18} color={theme.colors.textSecondary} />
-            <Text style={{ color: startDate ? theme.colors.textPrimary : theme.colors.textSecondary, fontSize: 15, fontWeight: startDate ? '600' : '400' }}>
-              {startDate || "Chọn ngày bắt đầu"}
-            </Text>
+          <TouchableOpacity style={styles.inputPicker} onPress={() => setPicker('start')} accessibilityRole="button" accessibilityLabel={startDate ? `Từ ngày ${formatDay(startDate)}, đổi ngày bắt đầu` : 'Chọn ngày bắt đầu'}>
+            <Calendar size={18} color={theme.colors.inkMuted} />
+            <Text style={startDate ? styles.pickerValue : styles.pickerPlaceholder}>{startDate ? formatDay(startDate) : 'Chọn ngày bắt đầu'}</Text>
           </TouchableOpacity>
 
           <Text style={styles.label}>Đến ngày</Text>
-          <TouchableOpacity
-            style={styles.inputPicker}
-            onPress={() => setShowEndPicker(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Chọn ngày kết thúc"
-          >
-            <Calendar size={18} color={theme.colors.textSecondary} />
-            <Text style={{ color: endDate ? theme.colors.textPrimary : theme.colors.textSecondary, fontSize: 15, fontWeight: endDate ? '600' : '400' }}>
-              {endDate || "Chọn ngày kết thúc"}
-            </Text>
+          <TouchableOpacity style={styles.inputPicker} onPress={() => setPicker('end')} accessibilityRole="button" accessibilityLabel={endDate ? `Đến ngày ${formatDay(endDate)}, đổi ngày kết thúc` : 'Chọn ngày kết thúc'}>
+            <Calendar size={18} color={theme.colors.inkMuted} />
+            <Text style={endDate ? styles.pickerValue : styles.pickerPlaceholder}>{endDate ? formatDay(endDate) : 'Chọn ngày kết thúc'}</Text>
           </TouchableOpacity>
 
-          <DatePickerModal
-            visible={showStartPicker}
-            onClose={() => setShowStartPicker(false)}
-            onSelect={(date) => { setStartDate(date); if (endDate && date > endDate) setEndDate(''); }}
-          />
-
-          <DatePickerModal
-            visible={showEndPicker}
-            onClose={() => setShowEndPicker(false)}
-            onSelect={setEndDate}
-            minDate={startDate}
-          />
+          {picker ? (
+            <DatePickerModal
+              key={picker}
+              inline
+              visible
+              label={picker === 'start' ? 'Từ ngày' : 'Đến ngày'}
+              onClose={() => setPicker(null)}
+              onSelect={picker === 'start'
+                ? (date) => { setStartDate(date); if (endDate && date > endDate) setEndDate(''); }
+                : setEndDate}
+              minDate={picker === 'end' ? startDate : undefined}
+            />
+          ) : null}
 
           <Text style={styles.label}>Lý do xin nghỉ</Text>
           <TextInput
@@ -345,172 +608,135 @@ export default function LeaveScreen({ navigation }: any) {
             value={reason}
             onChangeText={setReason}
             placeholder="Nêu rõ lý do nghỉ phép..."
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={theme.colors.inkSubtle}
+            accessibilityLabel="Lý do xin nghỉ"
             multiline
           />
 
+          {formError ? <Text style={styles.fieldError} accessibilityRole="alert">{formError}</Text> : null}
+          {submitError ? (
+            <View style={styles.errorCard} accessibilityRole="alert">
+              <Text style={styles.errorTitle}>Lỗi gửi đơn</Text>
+              <Text style={styles.errorText}>{submitError}</Text>
+              <View style={styles.actionsRow}>
+                <Button title="Đóng" variant="ghost" size="sm" onPress={() => setSubmitError(null)} />
+                <Button title="Thử lại" variant="secondary" size="sm" onPress={() => handleSubmit(0)} />
+              </View>
+            </View>
+          ) : null}
+
           <Button
-            title="GỬI ĐƠN XIN NGHỈ"
+            title="Gửi đơn xin nghỉ"
             onPress={() => handleSubmit(0)}
             loading={submitting}
-            style={{ marginTop: 8, marginBottom: 16 }}
+            style={{ marginTop: theme.spacing.s3, marginBottom: theme.spacing.md }}
           />
         </ScrollView>
       </Sheet>
 
-      {loading ? (
-        <View style={{ padding: 16, gap: 14 }}>
-          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
-          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
-          <Skeleton width="100%" height={130} borderRadius={theme.radius.lg} />
+      <Sheet visible={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Xác nhận">
+        <Text style={styles.sheetText}>Bạn có chắc chắn muốn hủy đơn này?</Text>
+        {cancelTarget ? (
+          <Text style={styles.hint}>{LEAVE_TYPES[cancelTarget.type] || cancelTarget.type} · Từ {formatDay(cancelTarget.startDate)} — Đến {formatDay(cancelTarget.endDate)} · Không hoàn tác được sau khi hủy.</Text>
+        ) : null}
+        {cancelError ? <Text style={styles.fieldError} accessibilityRole="alert">{cancelError}</Text> : null}
+        <View style={[styles.actionsRow, styles.sheetActions]}>
+          <Button title="Hủy" variant="secondary" onPress={() => setCancelTarget(null)} style={{ flex: 1 }} accessibilityLabel="Không hủy đơn" />
+          <Button title="Đồng ý" variant="danger" onPress={confirmCancel} loading={cancelling} style={{ flex: 1 }} accessibilityLabel="Đồng ý hủy đơn" />
         </View>
-      ) : (
-        <FlatList
-          data={leaves}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={
-            <FieldEmptyState
-              title="Chưa có đơn xin phép"
-              description="Bấm vào nút dấu cộng (+) ở góc phải trên để tạo đơn xin nghỉ mới."
+      </Sheet>
+
+      <Sheet
+        visible={!!decision}
+        onClose={() => setDecision(null)}
+        title={decision?.status === 'REJECTED' ? (decision.bulk ? `Từ chối ${decisionCount} đơn` : 'Từ chối đơn') : (decision?.bulk ? `Duyệt ${decisionCount} đơn` : 'Duyệt đơn')}
+      >
+        <Text style={styles.sheetText}>
+          {decision?.bulk
+            ? `Gửi một lần ${decisionCount} đơn (tối đa ${BULK_LIMIT}). Đơn của bạn hoặc không còn "Chờ duyệt" được bỏ qua và báo lại số lượng.`
+            : decision?.status === 'REJECTED' ? 'Người gửi sẽ thấy lý do từ chối.' : 'Bạn có chắc chắn muốn duyệt đơn xin phép này?'}
+        </Text>
+        {!decision?.bulk && decision ? (() => {
+          const l = leaves.find(x => x.id === decision.ids[0]);
+          return l ? <Text style={styles.hint}>{l.user?.fullName || 'Chưa cập nhật'} · {LEAVE_TYPES[l.type] || l.type} · Từ {formatDay(l.startDate)} — Đến {formatDay(l.endDate)}</Text> : null;
+        })() : null}
+        {decision?.status === 'REJECTED' ? (
+          <>
+            <Text style={styles.label}>Lý do từ chối (bắt buộc, người gửi sẽ thấy)</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              value={rejectReason}
+              onChangeText={(t) => { setRejectReason(t); if (t.trim()) setReasonMissing(false); }}
+              placeholder="Nêu lý do từ chối..."
+              placeholderTextColor={theme.colors.inkSubtle}
+              accessibilityLabel="Lý do từ chối"
+              multiline
             />
-          }
-        />
-      )}
+            {reasonMissing ? <Text style={styles.fieldError} accessibilityRole="alert">Vui lòng nhập lý do từ chối</Text> : null}
+          </>
+        ) : null}
+        {decisionError ? <Text style={styles.fieldError} accessibilityRole="alert">{decisionError}</Text> : null}
+        <View style={[styles.actionsRow, styles.sheetActions]}>
+          <Button title="Hủy" variant="secondary" onPress={() => setDecision(null)} style={{ flex: 1 }} accessibilityLabel="Đóng, không xử lý đơn" />
+          <Button
+            title={decision?.status === 'REJECTED' ? `Xác nhận từ chối${decision?.bulk ? ` (${decisionCount})` : ''}` : `Xác nhận duyệt${decision?.bulk ? ` (${decisionCount})` : ''}`}
+            variant={decision?.status === 'REJECTED' ? 'danger' : 'primary'}
+            onPress={executeDecision}
+            loading={deciding}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Sheet>
+
+      <Toast visible={!!toast} message={toast?.message || ''} type={toast?.type} onDismiss={() => setToast(null)} />
     </SafeAreaView></ScreenReveal>
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'transparent' },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-    backgroundColor: '#1A2030',
-  },
-  backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  title: { fontSize: 18, fontWeight: '800', color: theme.colors.textPrimary },
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.primary,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...theme.shadows.card
-  },
-  addButtonActive: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderColor: theme.colors.borderStrong,
-    borderWidth: 1
-  },
-  
-  form: {
-    padding: 18,
-    backgroundColor: theme.colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.colors.border,
-    ...theme.shadows.card
-  },
-  formTitle: { fontSize: 13, fontWeight: '800', color: theme.colors.textSecondary, letterSpacing: 0.8, marginBottom: 14 },
-  label: { fontSize: 13, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 6, marginTop: 10 },
-  input: {
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    color: theme.colors.textPrimary
-  },
-  inputPicker: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    minHeight: 50
-  },
-  textArea: { minHeight: 80, textAlignVertical: 'top' },
-  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
-  typeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
-    minHeight: 40,
-    justifyContent: 'center'
-  },
-  typeButtonActive: {
-    backgroundColor: theme.colors.primaryGlow,
-    borderColor: theme.colors.primary,
-    borderWidth: 1.5
-  },
-  typeText: { fontSize: 13, color: theme.colors.textSecondary, fontWeight: '600' },
-  typeTextActive: { color: theme.colors.primary, fontWeight: '800' },
-  
-  submitButton: {
-    backgroundColor: theme.colors.primary,
-    paddingVertical: 15,
-    borderRadius: 14,
-    alignItems: 'center',
-    marginTop: 18,
-    minHeight: 52,
-    justifyContent: 'center'
-  },
-  submitButtonDisabled: { opacity: 0.7 },
-  submitText: { color: '#0E1119', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
-  
-  list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
-  card: {
-    backgroundColor: '#1A2030',
-    padding: 16,
-    borderRadius: 26,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  cardType: { fontSize: 16, fontWeight: '800', color: theme.colors.textPrimary },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
-  cardDates: { fontSize: 13, color: theme.colors.textSecondary },
-  dateValue: { fontWeight: '700', color: theme.colors.textPrimary },
-  reasonBox: { flexDirection: 'row', gap: 6, marginBottom: 6 },
-  cardReason: { fontSize: 14, color: theme.colors.textPrimary, flex: 1, lineHeight: 20 },
-  rejectBox: { backgroundColor: theme.colors.dangerLight, padding: 10, borderRadius: 10, marginTop: 8 },
-  cardReject: { fontSize: 13, color: theme.colors.danger, fontWeight: '600' },
-  
-  cancelButton: {
-    marginTop: 12,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.4)',
-    backgroundColor: theme.colors.dangerLight,
-    borderRadius: 12,
-    alignItems: 'center',
-    minHeight: 46,
-    justifyContent: 'center'
-  },
-  cancelText: { color: theme.colors.danger, fontWeight: '700', fontSize: 14 },
-  
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: c.canvas },
+  inset: { marginHorizontal: theme.spacing.md },
+  addButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: theme.brand.coral, justifyContent: 'center', alignItems: 'center' },
+  addButtonActive: { backgroundColor: c.surface, borderColor: c.borderControl, borderWidth: 1 },
+  seg: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.control, padding: theme.spacing.xxs },
+  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.control, alignItems: 'center', justifyContent: 'center' },
+  segItemOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  segTextOn: { color: c.navy },
+  hint: { ...theme.typography.caption, color: c.inkMuted },
+  label: { ...theme.typography.bodyStrong, color: c.ink, marginBottom: theme.spacing.xs, marginTop: theme.spacing.s3 },
+  input: { borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, ...theme.typography.body, backgroundColor: c.surface, color: c.ink },
+  inputPicker: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48, backgroundColor: c.surface },
+  pickerValue: { ...theme.typography.bodyStrong, color: c.ink },
+  pickerPlaceholder: { ...theme.typography.body, color: c.inkSubtle },
+  textArea: { minHeight: 88, textAlignVertical: 'top' },
+  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  typeButton: { paddingHorizontal: theme.spacing.s3, minHeight: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, justifyContent: 'center' },
+  typeButtonActive: { backgroundColor: c.navyTint, borderColor: c.navy },
+  typeText: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  typeTextActive: { color: c.navy },
+  fieldError: { ...theme.typography.body, color: c.dangerText, marginTop: theme.spacing.sm },
+  errorCard: { marginTop: theme.spacing.s3, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.dangerTint, gap: theme.spacing.xs },
+  errorTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
+  errorText: { ...theme.typography.body, color: c.ink },
+  list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30 },
+  card: { marginBottom: theme.spacing.s3 },
+  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
+  cardType: { ...theme.typography.sectionTitle, color: c.ink },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm, marginBottom: theme.spacing.xs },
+  cardDates: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.xs },
+  cardReason: { ...theme.typography.body, color: c.inkMuted, flex: 1 },
+  meta: { ...theme.typography.caption, color: c.inkMuted },
+  rejectBox: { backgroundColor: c.dangerTint, padding: theme.spacing.s3, borderRadius: theme.radius.control, marginTop: theme.spacing.sm },
+  cardReject: { ...theme.typography.bodyStrong, color: c.dangerText },
+  cardBtn: { marginTop: theme.spacing.s3 },
+  actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3, alignItems: 'center' },
+  checkHit: { width: 44, height: 44, marginLeft: -theme.spacing.s3, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
+  bulkBar: { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, ...theme.shadows.drawer },
+  bulkText: { ...theme.typography.bodyStrong, color: c.ink },
+  sheetText: { ...theme.typography.body, color: c.ink, marginBottom: theme.spacing.sm },
+  sheetActions: { marginBottom: theme.spacing.md },
 });

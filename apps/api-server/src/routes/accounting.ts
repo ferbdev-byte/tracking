@@ -167,12 +167,13 @@ router.get(
   safe(async (req, res) => {
     const m = month(req.query.month),
       org = actor(req).organizationId;
-    const cash = await prisma.$queryRaw<
+    // Two independent reads: sent together so the page waits one database round trip, not two.
+    const [cash, open] = await Promise.all([prisma.$queryRaw<
       any[]
-    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`;
-    const open = await prisma.$queryRaw<any[]>(
+    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`,
+    prisma.$queryRaw<any[]>(
       Prisma.sql`WITH rows AS (${overview(org)}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
-    );
+    )]);
     return res.json(serialize({ cash, open: open[0] }));
   }),
 );
@@ -250,12 +251,15 @@ router.get(
       if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
     };
 
+    // Every group is an independent read: start them all, then add them in the fixed order below (one wave of round trips, not ten).
+    const pending: Array<[string, string, string, Promise<{ total: number; items: any[] } | null>]> = [];
+    const queue = (id: string, title: string, hint: string, g: Promise<{ total: number; items: any[] } | null>) => { pending.push([id, title, hint, g]); };
     if (canApproveNow(role))
-      add("REVIEW", "Chờ duyệt", "Hồ sơ do người khác lập đang chờ quyết định. Duyệt chỉ cho phép chi/thu, không tạo bản ghi tiền.",
-        await entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
+      queue("REVIEW", "Chờ duyệt", "Hồ sơ do người khác lập đang chờ quyết định. Duyệt chỉ cho phép chi/thu, không tạo bản ghi tiền.",
+        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
 
-    add("ENTRY_ADJUSTMENT", "Điều chỉnh sổ chờ duyệt", "Yêu cầu sửa một bản ghi tiền đã ghi nhận. Bản gốc được giữ nguyên.",
-      await (async () => {
+    queue("ENTRY_ADJUSTMENT", "Điều chỉnh sổ chờ duyệt", "Yêu cầu sửa một bản ghi tiền đã ghi nhận. Bản gốc được giữ nguyên.",
+      (async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT a."id",a."entryId",a."targetType",a."reason",a."createdAt",e."title",e."party",e."kind",e."amount"::text AS amount,u."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingAdjustment" a JOIN "AccountingEntry" e ON e."id"=a."entryId" AND e."organizationId"=a."organizationId" JOIN "User" u ON u."id"=a."requestedBy" WHERE a."organizationId"=${org} AND a."status"='SUBMITTED' AND a."requestedBy"<>${me} ORDER BY a."createdAt" ASC LIMIT ${TASK_LIMIT}`;
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
@@ -268,8 +272,8 @@ router.get(
       })());
 
     if (canReviewPayrollAdjustment(role))
-      add("PAYROLL_ADJUSTMENT_REVIEW", "Điều chỉnh lương chờ duyệt", "Phiếu lương đã phát hành không sửa trực tiếp; điều chỉnh là chứng từ riêng và chưa tạo thanh toán.",
-        await optionalGroup("PAYROLL_ADJUSTMENT_REVIEW", async () => {
+      queue("PAYROLL_ADJUSTMENT_REVIEW", "Điều chỉnh lương chờ duyệt", "Phiếu lương đã phát hành không sửa trực tiếp; điều chỉnh là chứng từ riêng và chưa tạo thanh toán.",
+        optionalGroup("PAYROLL_ADJUSTMENT_REVIEW", async () => {
           const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,req."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" JOIN "User" req ON req."id"=pa."requestedById" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"<>${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
           return {
             total: rows.length ? Number(rows[0].groupTotal) : 0,
@@ -281,8 +285,8 @@ router.get(
           };
         }));
 
-    add("PAYROLL_ADJUSTMENT_WAITING", "Điều chỉnh lương bạn đã gửi", "Đang chờ SUPER_ADMIN quyết định.",
-      await optionalGroup("PAYROLL_ADJUSTMENT_WAITING", async () => {
+    queue("PAYROLL_ADJUSTMENT_WAITING", "Điều chỉnh lương bạn đã gửi", "Đang chờ SUPER_ADMIN quyết định.",
+      optionalGroup("PAYROLL_ADJUSTMENT_WAITING", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"=${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
@@ -294,20 +298,20 @@ router.get(
         };
       }));
 
-    add("RETURNED", "Bị trả lại, cần sửa", "Hồ sơ bạn lập đã bị trả lại kèm lý do.",
-      await entryGroup(org, Prisma.sql`"status"='REJECTED' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Sửa và gửi lại"));
+    queue("RETURNED", "Bị trả lại, cần sửa", "Hồ sơ bạn lập đã bị trả lại kèm lý do.",
+      entryGroup(org, Prisma.sql`"status"='REJECTED' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Sửa và gửi lại"));
 
-    add("PAYMENT", "Chờ ghi nhận thu/chi", "Hồ sơ đã duyệt còn số chưa thu/chi. Ghi nhận nghĩa là bạn xác nhận tiền đã chi/thu ngoài hệ thống; hệ thống không chuyển tiền.",
-      await entryGroup(org, Prisma.sql`"status"='APPROVED' AND "amount">paid AND "kind" NOT IN ('RECEIVABLE','PAYABLE')`, Prisma.sql`"dueDate" ASC NULLS LAST,"updatedAt" ASC,"id"`, "Ghi nhận"));
+    queue("PAYMENT", "Chờ ghi nhận thu/chi", "Hồ sơ đã duyệt còn số chưa thu/chi. Ghi nhận nghĩa là bạn xác nhận tiền đã chi/thu ngoài hệ thống; hệ thống không chuyển tiền.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "amount">paid AND "kind" NOT IN ('RECEIVABLE','PAYABLE')`, Prisma.sql`"dueDate" ASC NULLS LAST,"updatedAt" ASC,"id"`, "Ghi nhận"));
 
-    add("DEBT_DUE", "Công nợ đến hạn hoặc quá hạn", "Khoản phải thu/phải trả đã duyệt, còn lại > 0 và hạn trong 7 ngày tới hoặc đã qua.",
-      await entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
+    queue("DEBT_DUE", "Công nợ đến hạn hoặc quá hạn", "Khoản phải thu/phải trả đã duyệt, còn lại > 0 và hạn trong 7 ngày tới hoặc đã qua.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
 
-    add("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
-      await entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
+    queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
 
-    add("BANK_UNMATCHED", "Sao kê chưa khớp", "Dòng sao kê do bạn nhập chưa được ghép với bản ghi tiền. Hệ thống không kết nối ngân hàng.",
-      await optionalGroup("BANK_UNMATCHED", async () => {
+    queue("BANK_UNMATCHED", "Sao kê chưa khớp", "Dòng sao kê do bạn nhập chưa được ghép với bản ghi tiền. Hệ thống không kết nối ngân hàng.",
+      optionalGroup("BANK_UNMATCHED", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT b."id",b."account",b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE ORDER BY b."date" DESC,b."id" LIMIT ${TASK_LIMIT}`; // private (HELD) and test lines never reach a task list
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
@@ -319,8 +323,11 @@ router.get(
         };
       }));
 
-    add("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
-      await entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
+    queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
+      entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
+
+    const results = await Promise.all(pending.map((p) => p[3]));
+    pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
 
     res.setHeader("Cache-Control", "no-store");
     return res.json({

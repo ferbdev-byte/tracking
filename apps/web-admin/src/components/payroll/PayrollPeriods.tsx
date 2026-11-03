@@ -299,7 +299,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
                       </td>
 
                       <td className="py-r">
-                        <button type="button" onClick={event => { event.stopPropagation(); router.push(`/payroll/${period.id}`); }} className="calm-btn calm-btn--sm">
+                        <button type="button" onClick={event => { event.stopPropagation(); router.push(`/payroll/${period.id}`); }} className={`calm-btn calm-btn--sm${period.status === 'DRAFT' ? ' calm-btn--primary' : ''}`}>
                           {period.status === 'DRAFT' ? 'Tiếp tục lập lương' : 'Xem kỳ đã xử lý'}
                           <ChevronRight size={14} aria-hidden="true" />
                         </button>

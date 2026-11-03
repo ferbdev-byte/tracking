@@ -1,4 +1,5 @@
 import { initDatabase } from './Database';
+import { canCollectLocation } from './ShiftPrivacy';
 
 export { initDatabase };
 
@@ -12,12 +13,12 @@ export const insertLocation = async (
   heading: number | null,
   deviceTime: string
 ) => {
+  if (!await canCollectLocation(Date.parse(deviceTime), userId)) return false;
   const db = await initDatabase();
   await db.runAsync(
     'INSERT INTO locations (eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
     eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime
   );
-  console.log(`[SQLite Queue] Inserted loc: lat=${latitude}, lng=${longitude}, ts=${deviceTime}`);
 };
 
 export const getUnsyncedLocations = async (userId: string) => {
@@ -28,6 +29,13 @@ export const getUnsyncedLocations = async (userId: string) => {
     userId
   );
   return allRows;
+};
+
+/** Read-only count for Hôm nay: points this user recorded since `sinceIso` (synced rows stay 7 days). */
+export const countLocationsSince = async (userId: string, sinceIso: string): Promise<number> => {
+  const db = await initDatabase();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM locations WHERE userId = ? AND deviceTime >= ?', userId, sinceIso);
+  return Number(row?.n) || 0;
 };
 
 export const markAsSynced = async (eventIds: string[]) => {

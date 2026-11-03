@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { RefreshCw } from "lucide-react";
+import { Banknote, CalendarClock, ClipboardCheck, FilePen, FileText, HandCoins, Landmark, RefreshCw, Undo2, type LucideIcon } from "lucide-react";
 import { buttonStyle, dateLabel, kinds, money, statuses } from "./types";
 import { payrollHref } from "./worklistLogic";
 import GuidePanel from "../guide/GuidePanel";
@@ -49,6 +49,24 @@ interface TaskResponse {
   generatedAt: string;
   groups: TaskGroup[];
   total: number;
+}
+
+/** Visual accent per task group (colour family + icon) so each kind of work is recognisable at a glance. Purely presentational. */
+const GROUP_ACCENT: Record<string, [string, LucideIcon]> = {
+  REVIEW: ["blue", ClipboardCheck],
+  ENTRY_ADJUSTMENT: ["violet", FilePen],
+  PAYROLL_ADJUSTMENT_REVIEW: ["violet", FilePen],
+  PAYROLL_ADJUSTMENT_WAITING: ["violet", FilePen],
+  RETURNED: ["red", Undo2],
+  PAYMENT: ["green", Banknote],
+  DEBT_DUE: ["amber", CalendarClock],
+  SETTLEMENT: ["teal", HandCoins],
+  BANK_UNMATCHED: ["orange", Landmark],
+  DRAFT: ["slate", FileText],
+};
+function GroupIcon({ id }: { id: string }) {
+  const Icon = GROUP_ACCENT[id]?.[1] ?? FileText;
+  return <span className="acct-task-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>;
 }
 
 /** Groups that map to an existing list filter, so "Xem tất cả" can reuse the current list. */
@@ -150,10 +168,11 @@ export default function TaskInbox({
       {state === "ready" && data && data.groups.length > 0 && (
         <div className="flex flex-col gap-3">
           {data.groups.map((group) => (
-            <section key={group.id} className="acct-card acct-card--flat" aria-labelledby={`task-group-${group.id}`}>
+            <section key={group.id} className="acct-card acct-card--flat acct-task" data-accent={GROUP_ACCENT[group.id]?.[0] ?? "slate"} aria-labelledby={`task-group-${group.id}`}>
               <div className="acct-grph">
+                <GroupIcon id={group.id} />
                 <h3 id={`task-group-${group.id}`} className="acct-h3">{group.title}</h3>
-                <Chip tone="mute" aria-label={`${group.total} việc`}>{group.total}</Chip>
+                <span className="acct-task-count" aria-label={`${group.total} việc`}>{group.total}</span>
                 {group.owner && <span className="acct-caption">Bước tiếp theo do: <strong className="acct-strong">{group.owner}</strong></span>}
                 {group.total > group.items.length && SEE_ALL_FILTER[group.id] && (
                   <button
@@ -201,12 +220,12 @@ export default function TaskInbox({
                         {item.reason && <p className="acct-caption line-clamp-2" style={{ marginTop: 4 }}>Lý do: {item.reason}</p>}
                       </div>
                       {item.action.target.type === "PAYROLL_ADJUSTMENT" && (
-                        <Link href={payrollHref(item.action.target)} className={`${buttonStyle} acct-btn--sm`}>
+                        <Link href={payrollHref(item.action.target)} className={`${buttonStyle} acct-btn--sm acct-btn--primary`}>
                           {item.action.label}
                         </Link>
                       )}
                       {clickable && (
-                        <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => open(item)}>
+                        <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--primary`} onClick={() => open(item)}>
                           {item.action.label}
                         </button>
                       )}

@@ -13,7 +13,11 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
-        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4"
+        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:290877046083:web:21d8ad2bb1d25de6c043f6",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "290877046083-l15ju9fmr3i1v6qfj9altaliogkrel46.apps.googleusercontent.com"
       }
     },
     "development": {
@@ -25,14 +29,22 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
-        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4"
+        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:290877046083:web:21d8ad2bb1d25de6c043f6",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "290877046083-l15ju9fmr3i1v6qfj9altaliogkrel46.apps.googleusercontent.com"
       }
     },
     "production": {
       "channel": "production",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://tracking-ih70.onrender.com",
-        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4"
+        "EXPO_PUBLIC_GOOGLE_MAPS_API_KEY": "AIzaSyANVMdnkPqFSG8pnjQvT0b8NYHne4_nfg4",
+        "EXPO_PUBLIC_FIREBASE_API_KEY": "AIzaSyCtMAnvYhc8oXR317e9YAg8r1EmN2WfwSM",
+        "EXPO_PUBLIC_FIREBASE_PROJECT_ID": "fieldpulse-bao-long",
+        "EXPO_PUBLIC_FIREBASE_APP_ID": "1:290877046083:web:21d8ad2bb1d25de6c043f6",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "290877046083-l15ju9fmr3i1v6qfj9altaliogkrel46.apps.googleusercontent.com"
       }
     }
   },

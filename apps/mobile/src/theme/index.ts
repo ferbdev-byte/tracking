@@ -5,31 +5,35 @@ import { radius, Radius } from './radius';
 import { typography, Typography } from './typography';
 import { shadows, Shadows } from './shadows';
 import { motion } from './motion';
+import { brand } from './designTokens';
 
-export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 76;
+// Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT).
+export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
 
 export const theme = {
-  colors: darkColors,
+  colors: lightColors,
+  brand,
   spacing,
   radius,
   typography,
   shadows,
   motion,
   touchTarget: {
-    minHeight: 48,
-    buttonHeight: 52,
-    largeButtonHeight: 60,
-    iconButtonSize: 48,
+    minHeight: 44,
+    buttonHeight: 48,
+    largeButtonHeight: 56,
+    iconButtonSize: 44,
   },
 };
 
+// Dark theme is deferred (design system README); it resolves to the same Calm light values.
 export const darkTheme = {
   ...theme,
   colors: darkColors,
 };
 
 export function getTheme(mode: 'light' | 'dark' = 'light') {
-  return mode === 'dark' ? darkTheme : { ...theme, colors: lightColors };
+  return mode === 'dark' ? darkTheme : theme;
 }
 
 export function useAppTheme() {

@@ -27,6 +27,7 @@ import { syncAll, syncLocationsOnly } from './SyncService';
 import { LocationKalmanFilter } from './LocationKalmanFilter';
 import { ensureMigrated } from './StorageMigration';
 import { appendDiagnosticLog, recordDiagnosticTaskRun } from './DiagnosticHelper';
+import { canCollectLocation, enforceLocalPrivacy, privacyDay, readOvertimeStart, SHIFT_HOURS, SHIFT_TIMES, trackingWindowOpen } from './ShiftPrivacy';
 
 const logBgDiag = (msg: string) => {
   console.log(msg);
@@ -52,6 +53,17 @@ try {
   TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }: any) => {
   if (error) {
     console.error('[BACKGROUND GPS] Task error:', error.message);
+    return;
+  }
+
+  if (!await canCollectLocation()) {
+    const paused = await AsyncStorage.getItem('attendance_shift_status');
+    const policy = getTrackingPolicy(Date.now());
+    const reason = paused === 'ON_BREAK' ? 'SHIFT_ON_BREAK' : policy === 'ALLOWED' ? 'AFTERNOON_NOT_CONFIRMED' : `POLICY_${policy}`;
+    const points = Array.isArray(data?.locations) ? data.locations : [];
+    await recordDiagnosticTaskRun({ received: points.length, valid: 0, inserted: 0, dropped: points.map(() => ({ reason, timestamp: new Date().toISOString() })) }).catch(() => {});
+    await enforceLocalPrivacy();
+    await Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(() => {});
     return;
   }
 
@@ -105,9 +117,11 @@ try {
     return;
   }
 
+  // Ca đã đăng ký tăng ca: điểm 17:30–22:00 cùng ngày vẫn hợp lệ (quyết định §5.3).
+  const overtimeStart = await readOvertimeStart();
   const latestLoc = locations[locations.length - 1];
   const latestPolicy = getTrackingPolicy(latestLoc.timestamp, shiftStatus || undefined);
-  if (latestPolicy === 'AFTER_WORK') {
+  if (latestPolicy === 'AFTER_WORK' && !trackingWindowOpen(latestLoc.timestamp, overtimeStart)) {
     console.log('[BACKGROUND GPS] Outside working hours / past cutoff, forcibly stopping GPS tracking.');
     Location.stopLocationUpdatesAsync(LOCATION_TRACKING_TASK).catch(console.error);
   }
@@ -116,7 +130,7 @@ try {
   const validLocations: Location.LocationObject[] = [];
   for (const loc of locations) {
     const policy = getTrackingPolicy(loc.timestamp, shiftStatus || undefined);
-    if (policy === 'ALLOWED') {
+    if (policy === 'ALLOWED' || trackingWindowOpen(loc.timestamp, overtimeStart)) {
       validLocations.push(loc);
     } else {
       const reason = `POLICY_${policy}`;
@@ -206,7 +220,7 @@ try {
         `acc=${accuracy}m ts=${isoTime}`
       );
 
-      await insertLocation(
+      const inserted = await insertLocation(
         eventId,
         userId,
         smoothed.latitude,
@@ -216,7 +230,7 @@ try {
         loc.coords.heading ?? 0,
         isoTime
       );
-      insertedCount++;
+      if (inserted !== false) insertedCount++;
     } catch (insertError) {
       console.error('[BACKGROUND GPS] Failed to insert location:', insertError);
       const isoTime = new Date(loc.timestamp).toISOString();
@@ -278,24 +292,29 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
       return true;
     }
 
-    const policy = getTrackingPolicy(Date.now());
+    const shiftStatus = await AsyncStorage.getItem('attendance_shift_status');
+    if (shiftStatus === 'ON_BREAK' || !await canCollectLocation()) return false;
+    const policy = getTrackingPolicy(Date.now(), shiftStatus || undefined);
+    const overtimeStart = await readOvertimeStart();
 
-    if (policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') {
+    if ((policy === 'BEFORE_WORK' || policy === 'AFTER_WORK') && !trackingWindowOpen(Date.now(), overtimeStart)) {
       console.log(`[BackgroundTask] Outside working hours (${policy}), forcibly blocking GPS tracking.`);
-      Alert.alert('Khung giờ làm việc', 'Chỉ có thể chấm công và bật định vị trong khung giờ 08:00 - 17:30.');
+      Alert.alert('Khung giờ làm việc', `Chỉ có thể chấm công và bật định vị trong khung giờ ${SHIFT_HOURS.gps}; ca đã đăng ký tăng ca được ghi tới ${SHIFT_HOURS.overtimeEnd}.`);
       return false;
     }
 
     const isAlreadyRunning = await Location.hasStartedLocationUpdatesAsync(LOCATION_TRACKING_TASK)
       .catch(() => false);
 
-    if (isAlreadyRunning) {
-      console.log('[BackgroundTask] Already running, skipping start.');
+    if (isAlreadyRunning && AppState.currentState !== 'active') {
       return true;
     }
 
+    // Android requires the app to be visible when (re)starting its foreground service.
+    if (Platform.OS === 'android' && AppState.currentState !== 'active') return false;
+
     // Reset Kalman filter state when a new tracking session starts
-    bgKalman.reset();
+    if (!isAlreadyRunning) bgKalman.reset();
 
     await Location.startLocationUpdatesAsync(LOCATION_TRACKING_TASK, {
       // BestForNavigation = sensor fusion: GPS + WiFi + Cell tower (same as Google Maps)
@@ -310,7 +329,9 @@ export const startBackgroundTracking = async (): Promise<boolean> => {
         notificationColor: '#fa5d19',
       },
       pausesUpdatesAutomatically: false,
-    });
+      // Android (plugins/withGpsPrivacyDeadline): hạn chót native kéo tới 22:00 chỉ cho ca đã đăng ký tăng ca.
+      ...(overtimeStart != null ? { fieldPulseOvertimeDeadline: privacyDay(overtimeStart) + SHIFT_TIMES.overtimeEnd } : {}),
+    } as Location.LocationTaskOptions);
 
     console.log('[BackgroundTask] Background tracking started.');
     return true;

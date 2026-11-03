@@ -489,3 +489,40 @@ select.acct-input { padding-right: 28px; }
 .acct .bg-orange-500\/15, .acct .bg-orange-500\/20 { background-color: var(--calm-navy-tint); }
 .acct .hover\:border-orange-400:hover { border-color: var(--calm-navy); }
 .acct .focus-visible\:outline-orange-400:focus-visible { outline-color: var(--calm-focus); }
+
+/* ── Điểm nhấn (04/11/2026): mỗi loại việc / số liệu có màu + biểu tượng riêng để nhận ra ngay; chỉ là trình bày. ── */
+:is(.acct-task, .acct-metric)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
+:is(.acct-task, .acct-metric)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
+:is(.acct-task, .acct-metric)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
+:is(.acct-task, .acct-metric)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
+:is(.acct-task, .acct-metric)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
+:is(.acct-task, .acct-metric)[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #D7F5EF; }
+:is(.acct-task, .acct-metric)[data-accent="orange"] { --acc: #C2410C; --acc-bg: #FFE7DA; }
+:is(.acct-task, .acct-metric)[data-accent="slate"]  { --acc: #475467; --acc-bg: #EEF1F6; }
+
+.acct-task { border-color: color-mix(in srgb, var(--acc) 24%, var(--calm-line)); }
+.acct-task .acct-grph { align-items: center; background: color-mix(in srgb, var(--acc-bg) 60%, var(--calm-surface)); }
+.acct-task-icon {
+  flex: none; width: 32px; height: 32px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--acc-bg); color: var(--acc);
+}
+.acct-task .acct-h3 { color: var(--calm-ink); }
+.acct-task-count {
+  min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 9999px;
+  background: var(--acc); color: #fff; font: 600 12px/22px var(--calm-font-sans); text-align: center;
+}
+.acct-task .acct-rows > li { transition: background-color .15s ease; }
+.acct-task .acct-rows > li:hover { background: color-mix(in srgb, var(--acc-bg) 35%, var(--calm-surface)); }
+
+.acct-metric[data-accent] {
+  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
+  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line));
+}
+.acct-metric-icon {
+  width: 32px; height: 32px; border-radius: 10px; margin-bottom: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--acc-bg); color: var(--acc);
+}
+.acct-metric[data-accent] .acct-metric-value { color: var(--acc); }
+@media (prefers-reduced-motion: reduce) { .acct-task .acct-rows > li { transition: none; } }

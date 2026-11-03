@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mobile - Đăng nhập và điều khoản</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F3F5FA;--surface:#FFFFFF;--sunk:#EEF1F6;--line:#E3E7EF;--bc:#98A2B3;--ink:#101828;--ink2:#475467;--ink3:#556275;--navy:#16295A;--navyh:#0F1F47;--tint:#E2EBFF;--focus:#2F5BD3;--okt:#0F6B45;--okb:#DDF5E8;--wt:#92400E;--wb:#FFF0D6;--dt:#B42318;--db:#FEE4E2;--coral:#C2410C;--coralh:#9A3412;--coralb:#FFE7DA;--sky:#B9D1FF}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px "Be Vietnam Pro",sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px "Be Vietnam Pro",sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px "Be Vietnam Pro",sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px "Be Vietnam Pro",sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* App mobile FieldPulse: chạm ≥ 44 px, sheet đáy */
+.m .btn{min-height:44px}
+.m .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.m .seg button{min-height:44px;white-space:nowrap}
+.m .inp{min-height:44px;font-size:16px}
+a.btn{text-decoration:none;justify-content:center}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);position:relative;flex:none}
+.ibtn:hover{background:var(--sunk)}
+.ibtn:focus-visible{outline:2px solid var(--focus)}
+.ctl{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:var(--sunk);border-bottom:1px solid var(--line)}
+.ctl .seg{background:var(--surface)}
+.ctl .seg button[aria-pressed="true"]{background:var(--tint)}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.sub{color:var(--ink2)}
+.note{color:var(--ink3);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.lnk{color:var(--navy);font-weight:500}
+.linkbtn{all:unset;cursor:pointer;color:var(--navy);font-weight:500;min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}
+.linkbtn:focus-visible{outline:2px solid var(--focus)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--navy)}
+.alert{padding:10px 12px;border-radius:8px}
+.alert.dng{background:var(--db);color:var(--dt)}.alert.warn{background:var(--wb);color:var(--wt)}.alert.ok{background:var(--okb);color:var(--okt)}.alert.info{background:var(--tint);color:var(--navy)}
+.sec{padding:12px 16px;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0}
+/* Hướng A — Xanh thương hiệu (chủ sản phẩm chọn 04/11/2026) */
+.h2{font-weight:700}
+.card{border-radius:18px}
+.btn{border-radius:12px}
+.btn.pri{background:var(--coral);border-color:var(--coral);color:#fff}
+.btn.pri:hover{background:var(--coralh)}
+.chip{border-radius:999px;padding:3px 10px}
+.alert{border-radius:12px}
+.sheet{border-radius:24px 24px 0 0}
+.sc{border-radius:16px}
+header:not(.lg){background:var(--navy)!important;color:#fff;border-bottom:0!important;border-radius:0 0 24px 24px;padding-top:12px!important;padding-bottom:16px!important}
+header:not(.lg) .sub,header:not(.lg) .note,header:not(.lg) .cap{color:var(--sky)}
+header:not(.lg) .lnk{color:#fff}
+header:not(.lg) .ibtn{color:#fff;background:rgba(255,255,255,.12)}
+header:not(.lg) .ibtn:hover{background:rgba(255,255,255,.2)}
+header:not(.lg) .ibtn[style*="--navy"]{background:var(--coral)!important}
+header:not(.lg) :focus-visible{outline-color:#fff}
+.tabbar{margin:0 12px 12px;border:0!important;border-radius:22px;padding:6px;gap:4px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.tab{border-radius:16px;min-height:56px}
+.tab[aria-current]{background:var(--navy);color:#fff}
+.tab[aria-current] .ico{background:transparent}
+</style>
+</helmet>
+<div class="m" style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <div class="ctl">
+    <span class="sample" style="align-self:flex-start">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <div class="seg" role="group" aria-label="Vai trò của tài khoản đăng nhập (bản mẫu)">
+      <button aria-pressed="{{rUS}}" onClick="{{setUS}}">Nhân viên</button>
+      <button aria-pressed="{{rMG}}" onClick="{{setMG}}">MANAGER</button>
+      <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+      <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+    </div>
+    <div class="seg" role="group" aria-label="Màn (bản mẫu)">
+      <button aria-pressed="{{vLogin}}" onClick="{{goLogin}}">Đăng nhập</button>
+      <button aria-pressed="{{vReg}}" onClick="{{goReg}}">Đăng ký</button>
+      <button aria-pressed="{{vTerms}}" onClick="{{goTerms}}">Điều khoản</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+      <button aria-pressed="{{sOk}}" onClick="{{setOk}}">Bình thường</button>
+      <button aria-pressed="{{sLoad}}" onClick="{{setLoad}}">Đang tải</button>
+      <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{sErr}}" onClick="{{setErr}}">Lỗi</button>
+      <button aria-pressed="{{sDeny}}" onClick="{{setDeny}}">Không có quyền</button>
+      <button aria-pressed="{{sOff}}" onClick="{{setOff}}">Offline/đang chờ đồng bộ</button>
+    </div>
+    <div class="seg" role="group" aria-label="Đăng ký tự phục vụ - cờ cấu hình bản cài (bản mẫu)">
+      <button aria-pressed="{{regOn}}" onClick="{{setRegOn}}">Đăng ký: bật</button>
+      <button aria-pressed="{{regOff}}" onClick="{{setRegOff}}">Đăng ký: tắt</button>
+    </div>
+  </div>
+
+  <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--wb);color:var(--wt);font:500 13px/18px "Be Vietnam Pro",sans-serif">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"></path><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M5 12.9a10 10 0 0 1 5.2-2.8"></path><path d="M19 12.9a10 10 0 0 0-2.3-1.7"></path><path d="M12 20h.01"></path></svg>
+      <span>Không có kết nối mạng. Đăng nhập cần mạng; dữ liệu chờ đồng bộ vẫn được giữ trên máy.</span>
+    </div>
+  </sc-if>
+
+  <main style="flex:1;padding:24px 16px 32px;display:flex;flex-direction:column;gap:20px">
+    <!-- Đầu trang thương hiệu (MS-058, MS-162) -->
+    <header class="lg" style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3c-5.5 0-10 4.3-10 9.7C6 20 16 29 16 29s10-9 10-16.3C26 7.3 21.5 3 16 3Z" fill="#1B2F5B"></path><path d="M13 9h7M13 9v10M13 13.5h5.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg>
+        <span style="font-weight:600;font-size:18px;line-height:24px">FieldPulse</span>
+      </div>
+      <div class="note" style="letter-spacing:.06em">KHÔNG GIAN LÀM VIỆC CỦA BẠN</div>
+      <h1 style="margin:0;font-size:28px;line-height:36px;font-weight:600">Chào ngày mới.</h1>
+      <div class="sub">Một không gian cho mỗi ngày làm việc.</div>
+    </header>
+
+    <!-- ======================= ĐĂNG NHẬP ======================= -->
+    <sc-if value="{{vLogin}}" hint-placeholder-val="{{ true }}">
+      <section class="card" aria-labelledby="h-login" style="padding:16px;display:flex;flex-direction:column;gap:14px">
+        <h2 id="h-login" class="h2">Đăng nhập</h2>
+
+        <sc-if value="{{showEmptyErr}}" hint-placeholder-val="{{ false }}">
+          <div class="alert dng" role="alert">Vui lòng nhập đầy đủ thông tin.</div>
+        </sc-if>
+        <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
+          <div class="alert dng" role="alert" style="display:flex;flex-direction:column;gap:4px">
+            <strong>Đăng nhập thất bại</strong>
+            <span>Tên đăng nhập hoặc mật khẩu không chính xác.</span>
+            <span class="note" style="color:var(--dt)">Cùng chỗ, theo mã lỗi: "Đã có lỗi xảy ra từ hệ thống. Vui lòng thử lại sau." (5xx) · "Kết nối quá hạn. Vui lòng kiểm tra mạng (Wi-Fi/5G)." (timeout) · lỗi riêng của đăng nhập email/Google.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{sDeny}}" hint-placeholder-val="{{ false }}">
+          <div class="alert dng" role="alert" style="display:flex;flex-direction:column;gap:4px">
+            <strong>Đăng nhập thất bại</strong>
+            <span>Tài khoản của bạn đã bị vô hiệu hóa.</span>
+            <span class="note" style="color:var(--dt)">Máy chủ trả 403. Email đã có tài khoản cũ / sai tổ chức cũng hiện ở đây khi đăng nhập bằng email.</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
+          <div class="alert dng" role="alert">Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại mạng.</div>
+        </sc-if>
+
+        <label style="display:block"><span class="lbl">Tài khoản</span>
+          <input class="inp" type="text" autocomplete="username" placeholder="Tên đăng nhập hoặc email" value="{{user}}" onChange="{{setUser}}" disabled="{{busy}}">
+        </label>
+        <sc-if value="{{isEmail}}" hint-placeholder-val="{{ false }}">
+          <div class="note" style="margin-top:-8px">Có "@": đăng nhập bằng email đã xác minh.</div>
+        </sc-if>
+        <sc-if value="{{emailNoReg}}" hint-placeholder-val="{{ false }}">
+          <div class="alert warn" role="status" style="margin-top:-4px">Đăng nhập mới chưa được cấu hình trên bản cài này.</div>
+        </sc-if>
+
+        <div>
+          <label for="pw" class="lbl">Mật khẩu</label>
+          <div style="display:flex;gap:4px;align-items:center">
+            <input id="pw" class="inp" type="{{pwType}}" autocomplete="current-password" placeholder="Nhập mật khẩu..." value="{{pw}}" onChange="{{setPw}}" disabled="{{busy}}" style="flex:1">
+            <button class="ibtn" onClick="{{togglePw}}" aria-label="{{pwAria}}" aria-pressed="{{pwShown}}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="chk"><input type="checkbox" checked="{{remember}}" onChange="{{toggleRemember}}" disabled="{{busy}}"><span>Duy trì đăng nhập</span></label>
+          <div class="note">{{rememberHint}}</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <button class="btn sm" onClick="{{reopen}}" style="min-height:44px">Mô phỏng: đóng rồi mở lại app</button>
+          </div>
+          <sc-if value="{{reopened}}" hint-placeholder-val="{{ false }}">
+            <div class="alert {{reopenTone}}" role="status" style="margin-top:8px">{{reopenText}}</div>
+          </sc-if>
+        </div>
+
+        <sc-if value="{{showBtnIdle}}" hint-placeholder-val="{{ true }}">
+          <button class="btn pri" onClick="{{submit}}" style="justify-content:center;font-weight:600">Đăng nhập</button>
+        </sc-if>
+        <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}">
+          <button class="btn pri" disabled aria-busy="true" style="justify-content:center;font-weight:600">ĐANG XÁC THỰC...</button>
+          <div class="alert warn" role="status">Máy chủ đang khởi động, vui lòng đợi (có thể mất tới 1 phút)</div>
+          <div class="note">Cảnh báo này chỉ hiện khi chờ quá 5 giây.</div>
+        </sc-if>
+        <sc-if value="{{success}}" hint-placeholder-val="{{ false }}">
+          <div class="alert ok" role="status" style="font-weight:600;text-align:center">ĐĂNG NHẬP THÀNH CÔNG</div>
+          <button class="btn pri" onClick="{{goTerms}}" style="justify-content:center">Tiếp tục</button>
+          <div class="note">Lần đầu trên máy này (chưa có xác nhận điều khoản) → Cổng điều khoản. Đã có xác nhận → vào thẳng {{landName}}.</div>
+        </sc-if>
+
+        <sc-if value="{{regOn}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;align-items:center;gap:8px;color:var(--ink3)"><span style="flex:1;height:1px;background:var(--line)"></span><span class="note">hoặc</span><span style="flex:1;height:1px;background:var(--line)"></span></div>
+          <button class="btn" disabled="{{busy}}" style="justify-content:center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 12h8"></path></svg>
+            Tiếp tục bằng Google
+          </button>
+          <div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center">
+            <button class="linkbtn" onClick="{{goReg}}" disabled="{{busy}}">Chưa có tài khoản? Đăng ký</button>
+            <sc-if value="{{isEmail}}" hint-placeholder-val="{{ false }}">
+              <button class="linkbtn">Gửi lại email xác minh</button>
+            </sc-if>
+          </div>
+        </sc-if>
+        <sc-if value="{{regOff}}" hint-placeholder-val="{{ false }}">
+          <div class="note">Bản cài này chưa bật đăng nhập Google / đăng ký tự phục vụ: nút Google và liên kết Đăng ký không hiện. Bấm Google khi thiếu cấu hình sẽ báo "Đăng nhập Google chưa được cấu hình trên bản cài này."</div>
+        </sc-if>
+      </section>
+
+      <div class="note">Đăng nhập bằng tên đăng nhập hoặc mã nhân viên (không phân biệt hoa thường) hoặc email. Chạm ngoài ô để ẩn bàn phím; trên iOS form tự đẩy lên khi bàn phím mở. Chuyển động xuất hiện và rung phản hồi tắt khi bật Giảm chuyển động<span class="mk ask">?</span></div>
+    </sc-if>
+
+    <!-- ======================= ĐĂNG KÝ ======================= -->
+    <sc-if value="{{vReg}}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{regOff}}" hint-placeholder-val="{{ false }}">
+        <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+          <h2 class="h2">Đăng ký chưa mở trên bản cài này</h2>
+          <div class="sub">Đăng nhập mới chưa được cấu hình trên bản cài này. Liên hệ quản trị viên để được cấp tài khoản.</div>
+          <button class="btn" onClick="{{goLogin}}" style="justify-content:center">Về đăng nhập</button>
+        </section>
+      </sc-if>
+      <sc-if value="{{regForm}}" hint-placeholder-val="{{ true }}">
+        <section class="card" aria-labelledby="h-reg" style="padding:16px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <h2 id="h-reg" class="h2" style="flex:1">Bắt đầu cùng đội ngũ</h2>
+            <button class="ibtn" onClick="{{goLogin}}" aria-label="Đóng đăng ký" disabled="{{busy}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          </div>
+          <div class="sub">Tạo tài khoản nhân viên. Mã nhân viên được hệ thống cấp; quyền quản lý do quản trị viên phân công.</div>
+          <sc-if value="{{regEmptyErr}}" hint-placeholder-val="{{ false }}"><div class="alert dng" role="alert">Vui lòng nhập đầy đủ thông tin.</div></sc-if>
+          <sc-if value="{{regErr}}" hint-placeholder-val="{{ false }}"><div class="alert dng" role="alert"><strong>Chưa đăng ký được</strong> · Email đã được dùng cho tài khoản khác. (mẫu)</div></sc-if>
+          <label style="display:block"><span class="lbl">Họ và tên</span><input class="inp" type="text" autocomplete="name" value="Nguyễn Văn A (mẫu)" disabled="{{busy}}"></label>
+          <label style="display:block"><span class="lbl">Email</span><input class="inp" type="email" autocomplete="email" value="nhanvien.a@example.com" disabled="{{busy}}"></label>
+          <label style="display:block"><span class="lbl">Mật khẩu · ít nhất 8 ký tự</span><input class="inp" type="password" autocomplete="new-password" value="matkhau-mau" disabled="{{busy}}"></label>
+          <label style="display:block"><span class="lbl">Nhập lại mật khẩu</span><input class="inp" type="password" autocomplete="new-password" value="matkhau-mau" disabled="{{busy}}"></label>
+          <sc-if value="{{showBtnIdle}}" hint-placeholder-val="{{ true }}">
+            <button class="btn pri" onClick="{{register}}" style="justify-content:center">Tạo tài khoản</button>
+          </sc-if>
+          <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}">
+            <button class="btn pri" disabled aria-busy="true" style="justify-content:center">Đang tạo tài khoản…</button>
+          </sc-if>
+          <div class="note">Nút Android "Quay lại" cũng đóng đăng ký; mật khẩu đã gõ bị xoá khi đóng.</div>
+        </section>
+      </sc-if>
+      <sc-if value="{{regSent}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-sent" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:8px">
+            <h2 id="h-sent" class="h2" style="flex:1">Kiểm tra email của bạn</h2>
+            <button class="ibtn" onClick="{{goLogin}}" aria-label="Đóng đăng ký"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+          </div>
+          <div class="sub">Mở email xác minh gửi tới nhanvien.a@example.com, bấm liên kết, rồi quay lại đăng nhập.</div>
+          <button class="btn pri" onClick="{{backFromSent}}" style="justify-content:center">Đã xác minh · Về đăng nhập</button>
+          <button class="btn" onClick="{{resend}}" style="justify-content:center">Gửi lại email xác minh</button>
+          <sc-if value="{{resent}}" hint-placeholder-val="{{ false }}"><div class="alert ok" role="status"><strong>Đã gửi lại</strong> · Kiểm tra hộp thư (cả mục Spam).</div></sc-if>
+        </section>
+      </sc-if>
+    </sc-if>
+
+    <!-- ======================= CỔNG ĐIỀU KHOẢN ======================= -->
+    <sc-if value="{{vTerms}}" hint-placeholder-val="{{ false }}">
+      <section class="card" aria-labelledby="h-terms" style="display:flex;flex-direction:column">
+        <div style="padding:16px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)">
+          <div style="display:flex;align-items:center;gap:8px;color:var(--navy)">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span class="note" style="color:var(--navy);letter-spacing:.06em">FIELDPULSE / QUYỀN RIÊNG TƯ</span>
+          </div>
+          <h2 id="h-terms" style="margin:0;font-size:22px;line-height:28px;font-weight:600;white-space:pre-line">Minh bạch trước.
+Đồng hành sau.</h2>
+          <div class="sub">Điều khoản sử dụng &amp; thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</div>
+        </div>
+
+        <sc-if value="{{tLoading}}" hint-placeholder-val="{{ false }}">
+          <div role="status" aria-busy="true" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div class="sub">Đang tải điều khoản…</div>
+            <div class="sk" style="width:60%"></div><div class="sk" style="width:95%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:50%"></div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{tError}}" hint-placeholder-val="{{ false }}">
+          <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+            <div class="alert dng" role="alert">{{tErrorText}}</div>
+            <div class="note">{{tErrorNote}}</div>
+            <button class="btn pri" style="justify-content:center">Thử tải lại điều khoản</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{tBody}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column">
+            <sc-for list="{{sections}}" as="s" hint-placeholder-count="6">
+              <div class="sec">
+                <div style="font-weight:600">{{s.title}}</div>
+                <div class="sub" style="margin-top:2px">{{s.body}}</div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:12px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;background:var(--canvas)">
+            <div class="note">Phiên bản 2026-10-25.1 · Xác nhận được lưu theo tài khoản trên máy chủ.</div>
+            <sc-if value="{{tOffline}}" hint-placeholder-val="{{ false }}">
+              <div class="alert info" role="status">Ngoại tuyến: tài khoản này đã đồng ý bản 2026-10-25.1 trên máy này, nên app mở khoá bằng xác nhận đã lưu. Chưa từng đồng ý thì vẫn khoá tới khi có mạng.</div>
+            </sc-if>
+            <sc-if value="{{tSaveErr}}" hint-placeholder-val="{{ false }}">
+              <div class="alert dng" role="alert">Chưa lưu được xác nhận. Bạn chưa được mở khóa; vui lòng thử lại.</div>
+            </sc-if>
+            <label class="chk" style="align-items:flex-start"><input type="checkbox" checked="{{agreed}}" onChange="{{toggleAgree}}" style="margin-top:2px"><span>Tôi đã đọc, hiểu và đồng ý với điều khoản cùng phạm vi xử lý dữ liệu nêu trên.</span></label>
+            <sc-if value="{{agreed}}" hint-placeholder-val="{{ false }}">
+              <a class="btn pri" href="{{landHref}}" style="font-weight:600">Đồng ý và tiếp tục</a>
+            </sc-if>
+            <sc-if value="{{notAgreed}}" hint-placeholder-val="{{ true }}">
+              <button class="btn pri" disabled style="justify-content:center;font-weight:600">Đồng ý và tiếp tục</button>
+            </sc-if>
+            <div class="note">Đồng ý xong mở {{landName}} (tab đầu của vai trò {{roleLabel}}). Khi đang lưu, nút đổi thành "Đang lưu xác nhận…". (Bản mẫu: tích ô rồi chọn "Lỗi" để xem lỗi lưu xác nhận.)</div>
+          </div>
+        </sc-if>
+
+        <div style="padding:12px 16px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px">
+          <button class="btn dng" onClick="{{goLogin}}" style="justify-content:center">Không đồng ý · Đăng xuất</button>
+          <div class="note">Khi chưa đồng ý: chấm công, GPS, đồng bộ, heartbeat và thông báo đẩy đều chưa chạy. Cổng điều khoản đứng trước thanh tab của mọi vai trò.</div>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"selfRegistration":{"editor":"boolean","default":true,"section":"Bản cài"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'USER', view: 'login', st: 'ok', reg: null, user: '', pw: '', pwShown: false, remember: true, reopened: false, emptyErr: false, success: false, regStage: 'form', regEmpty: false, resent: false, agreed: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const st = s.st;
+    const role = s.role;
+    const regEnabled = s.reg === null ? (this.props.selfRegistration ?? true) : s.reg;
+    const roleLabels = { USER: 'Nhân viên', MANAGER: 'MANAGER', ADMIN: 'ADMIN', SUPER_ADMIN: 'SUPER_ADMIN', IT: 'IT' };
+    const isStaff = role === 'USER';
+    const landHref = isStaff ? 'MobileHome.dc.html' : 'MobileTeam.dc.html';
+    const landName = isStaff ? 'Hôm nay' : 'Đội';
+    const busy = st === 'loading';
+    const isEmail = (s.user || '').indexOf('@') >= 0;
+    const vTerms = s.view === 'terms';
+    const tLoading = vTerms && st === 'loading';
+    const tError = vTerms && ((st === 'error' && !s.agreed) || st === 'empty' || st === 'denied');
+    const tErrorText = st === 'denied' ? 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.' : 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
+    const tErrorNote = st === 'empty' ? 'Máy chủ trả tài liệu rỗng hoặc sai phiên bản → coi như lỗi, app vẫn khoá (không bao giờ hiện như "không có điều khoản").' : (st === 'denied' ? 'Thiếu tài khoản/token trên máy (NO_ACCOUNT) hoặc máy chủ từ chối 401/403: không dùng xác nhận đã lưu; app khoá và đưa về đăng nhập.' : 'Lỗi 404/5xx/mạng khi tải /auth/terms. Lỗi mạng hoặc 5xx mà tài khoản đã từng đồng ý trên máy → mở khoá bằng xác nhận đã lưu.');
+    const sections = [
+      { title: '1. Mục đích và dữ liệu được xử lý', body: 'Thông tin tài khoản, thời gian làm việc, vị trí GPS, ảnh check-in bạn chủ động gửi… (nội dung đầy đủ do máy chủ trả)' },
+      { title: '2. Phạm vi ghi nhận vị trí', body: 'Vị trí có thể được ghi khi app chạy nền hoặc màn hình tắt, trong phạm vi theo dõi công việc được cấu hình…' },
+      { title: '3. Cam kết bảo vệ quyền riêng tư', body: 'Không thu thập ngoài phạm vi đã thông báo, không bán dữ liệu cá nhân…' },
+      { title: '4. Người được tiếp cận và thời gian lưu', body: 'Đơn vị sử dụng quản lý dữ liệu của tổ chức; người được phân quyền xử lý trong phạm vi công việc…' },
+      { title: '5. Quyền của bạn và pháp luật áp dụng', body: 'Quyền được biết, xem, sửa, xoá, hạn chế xử lý hoặc rút lại đồng ý…' },
+      { title: '6. Xác nhận sử dụng', body: 'Chỉ bấm Đồng ý khi đã đọc và hiểu; xác nhận lưu theo tài khoản, phiên bản và thời gian máy chủ…' }
+    ];
+    const setSt = (v) => () => this.setState({ st: v, emptyErr: false, success: false, regEmpty: false });
+    const setRole = (r) => () => this.setState({ role: r });
+    return {
+      rUS: role === 'USER', rMG: role === 'MANAGER', rAD: role === 'ADMIN', rSA: role === 'SUPER_ADMIN', rIT: role === 'IT',
+      setUS: setRole('USER'), setMG: setRole('MANAGER'), setAD: setRole('ADMIN'), setSA: setRole('SUPER_ADMIN'), setIT: setRole('IT'),
+      roleLabel: roleLabels[role], landHref, landName,
+      vLogin: s.view === 'login', vReg: s.view === 'reg', vTerms,
+      goLogin: () => this.setState({ view: 'login', regStage: 'form', pw: '', success: false }),
+      goReg: () => this.setState({ view: 'reg', regStage: 'form', resent: false }),
+      goTerms: () => this.setState({ view: 'terms', success: false }),
+      sOk: st === 'ok', sLoad: st === 'loading', sEmpty: st === 'empty', sErr: st === 'error', sDeny: st === 'denied', sOff: st === 'offline',
+      setOk: setSt('ok'), setLoad: setSt('loading'), setEmpty: setSt('empty'), setErr: setSt('error'), setDeny: setSt('denied'), setOff: setSt('offline'),
+      regOn: regEnabled, regOff: !regEnabled,
+      setRegOn: () => this.setState({ reg: true }), setRegOff: () => this.setState({ reg: false }),
+      user: s.user, pw: s.pw,
+      setUser: (e) => this.setState({ user: (e && e.target) ? e.target.value : '', emptyErr: false }),
+      setPw: (e) => this.setState({ pw: (e && e.target) ? e.target.value : '', emptyErr: false }),
+      isEmail, emailNoReg: isEmail && !regEnabled,
+      pwType: s.pwShown ? 'text' : 'password', pwShown: s.pwShown, pwAria: s.pwShown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+      togglePw: () => this.setState({ pwShown: !s.pwShown }),
+      remember: s.remember,
+      toggleRemember: () => this.setState({ remember: !s.remember, reopened: false }),
+      rememberHint: s.remember ? 'Bật: lần sau mở app sẽ vào thẳng, không cần đăng nhập lại.' : 'Tắt: khi đóng hẳn app và mở lại, phiên trên máy này bị xoá và phải đăng nhập lại.',
+      reopen: () => this.setState({ reopened: true }),
+      reopened: s.reopened,
+      reopenTone: s.remember ? 'ok' : 'info',
+      reopenText: s.remember ? 'Mở lại app: phiên còn hiệu lực → vào thẳng ' + landName + '.' : 'Mở lại app: phiên trên máy đã xoá, socket ngắt → hiện màn Đăng nhập. Hàng đợi chấm công/GPS chưa gửi vẫn được giữ.',
+      busy,
+      showBtnIdle: !busy && !s.success,
+      success: s.success && !busy,
+      showEmptyErr: (s.emptyErr || st === 'empty') && s.view === 'login',
+      submit: () => {
+        if (!(s.user || '').trim() || !s.pw) { this.setState({ emptyErr: true }); return; }
+        this.setState({ success: true, emptyErr: false });
+      },
+      regForm: regEnabled && s.regStage === 'form',
+      regSent: regEnabled && s.regStage === 'sent',
+      regEmptyErr: st === 'empty' || s.regEmpty,
+      regErr: st === 'error' || st === 'denied',
+      register: () => this.setState({ regStage: 'sent', resent: false }),
+      backFromSent: () => this.setState({ view: 'login', regStage: 'form', user: 'nhanvien.a@example.com', pw: '' }),
+      resend: () => this.setState({ resent: true }),
+      resent: s.resent,
+      tLoading, tError, tErrorText, tErrorNote,
+      tBody: vTerms && !tLoading && !tError,
+      tOffline: st === 'offline',
+      tSaveErr: st === 'error' && s.agreed,
+      sections,
+      agreed: s.agreed, notAgreed: !s.agreed,
+      toggleAgree: () => this.setState({ agreed: !s.agreed })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -185,7 +185,7 @@ export async function flowSummary(db: DB, org: string, opts: { from: string; to:
   const sandbox = opts.sandbox === true;
   const from = date(opts.from), to = date(opts.to);
   const base = Prisma.sql`b."organizationId"=${org} AND b."isSandbox"=${sandbox} AND b."visibility"='SHARED' AND b."date">=${from}::date AND b."date"<=${to}::date`;
-  const [flow] = await db.$queryRaw<any[]>(
+  const flowP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='IN'),0)::text AS "inflow",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='OUT'),0)::text AS "outflow",
       COUNT(*) FILTER (WHERE b."classification"='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS "unclassified",
       COUNT(*) FILTER (WHERE b."movementId" IS NULL AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE'))::int AS "unmatched",COUNT(*)::int AS "lines"
@@ -193,7 +193,7 @@ export async function flowSummary(db: DB, org: string, opts: { from: string; to:
   );
   // Privacy: a balance that follows private (HELD) activity would reveal that activity by inference, so a bank balance is only
   // shown for accounts whose provider connection shares EVERYTHING (or that have no connection: statements typed by a person).
-  const perAccount = await db.$queryRaw<any[]>(
+  const perAccountP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT a."id" AS "accountId",a."name",a."bookTreatment",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='IN'),0)::text AS "inflow",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='OUT'),0)::text AS "outflow",
       (c."id" IS NULL OR c."shareScope"='ALL') AS "balanceShareable",
       CASE WHEN c."id" IS NULL OR c."shareScope"='ALL' THEN (SELECT b2."balanceAfter"::text FROM "AccountingBankTransaction" b2 WHERE b2."accountId"=a."id" AND b2."isSandbox"=${sandbox} AND b2."visibility"='SHARED' AND b2."balanceAfter" IS NOT NULL ORDER BY COALESCE(b2."occurredAt",b2."date"::timestamptz) DESC,b2."id" DESC LIMIT 1) END AS "bankBalance",
@@ -203,28 +203,30 @@ export async function flowSummary(db: DB, org: string, opts: { from: string; to:
       WHERE ${base} GROUP BY a."id",a."name",a."bookTreatment",c."id",c."shareScope",c."environment" ORDER BY a."name"`,
   );
   // Missing-transaction signal: every reported balance must equal the previous one plus the line's signed amount.
-  const gaps = await db.$queryRaw<any[]>(
+  const gapsP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT "accountId",COUNT(*)::int AS "breaks" FROM (
       SELECT b."accountId",b."balanceAfter",b."amount",b."direction",LAG(b."balanceAfter") OVER (PARTITION BY b."accountId" ORDER BY COALESCE(b."occurredAt",b."date"::timestamptz),b."id") AS prev
       FROM "AccountingBankTransaction" b LEFT JOIN "BankConnection" c ON c."accountId"=b."accountId" AND c."organizationId"=b."organizationId" AND c."status"<>'REVOKED'
       WHERE ${base} AND b."balanceAfter" IS NOT NULL AND (c."id" IS NULL OR c."shareScope"='ALL')) t
       WHERE prev IS NOT NULL AND prev + CASE WHEN "direction"='IN' THEN "amount" ELSE -"amount" END <> "balanceAfter" GROUP BY "accountId"`,
   );
-  const gapOf = new Map(gaps.map((g) => [g.accountId, g.breaks]));
-  const [quality] = await db.$queryRaw<any[]>(
+  const qualityP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT COUNT(*) FILTER (WHERE b."verification"='UNVERIFIED')::int AS "unverified",COUNT(*) FILTER (WHERE b."verification"='TEST_EXCLUDED')::int AS "testExcluded"
       FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."visibility"='SHARED' AND b."source"='PROVIDER' AND b."date">=${from}::date AND b."date"<=${to}::date`,
   );
-  const [funding] = await db.$queryRaw<any[]>(
+  const fundingP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT COALESCE(SUM(f."amount") FILTER (WHERE f."status"='CONFIRMED'),0)::text AS "funded",COALESCE(SUM(f."amount") FILTER (WHERE f."status"='PENDING_VERIFICATION'),0)::text AS "pending",COUNT(*) FILTER (WHERE f."status"='PENDING_VERIFICATION')::int AS "pendingCount"
       FROM "AccountingFundingTransfer" f LEFT JOIN "AccountingBankTransaction" i ON i."id"=f."inTxId" LEFT JOIN "AccountingBankTransaction" o ON o."id"=f."outTxId"
       WHERE f."organizationId"=${org} AND COALESCE(i."isSandbox",o."isSandbox")=${sandbox} AND COALESCE(i."date",o."date")>=${from}::date AND COALESCE(i."date",o."date")<=${to}::date`,
   );
   // "Spent" counts only money-out on accounts a SUPER_ADMIN has declared as company books, that a person classified as expense or reconciled to a record.
-  const [spent] = await db.$queryRaw<any[]>(
+  const spentP = db.$queryRaw<any[]>(
     Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS "spent",COUNT(*)::int AS "lines" FROM "AccountingBankTransaction" b JOIN "AccountingAccount" a ON a."id"=b."accountId"
       WHERE ${base} AND b."direction"='OUT' AND a."bookTreatment"='COMPANY' AND (b."classification"='EXPENSE' OR b."movementId" IS NOT NULL)`,
   );
+  // The reads above are independent and already in flight: one wave of database round trips instead of six.
+  const [[flow], perAccount, gaps, [quality], [funding], [spent]] = await Promise.all([flowP, perAccountP, gapsP, qualityP, fundingP, spentP]);
+  const gapOf = new Map(gaps.map((g) => [g.accountId, g.breaks]));
   const companyAccounts = perAccount.filter((a) => a.bookTreatment === "COMPANY").length;
   const funded = BigInt(funding.funded);
   const spentAmount = BigInt(spent.spent);

@@ -4,7 +4,9 @@ const Module = require('module');
 const original = Module.prototype.require;
 const requests: { url: string; signal: AbortSignal }[] = [];
 let deny = false, delay = false, release: (() => void) | undefined;
+const deviceReads: string[] = [];
 Module.prototype.require = function(id: string) {
+  if (id === './DeveloperDeviceProbe') return { readDeveloperDeviceProbe: async (kind: string) => { deviceReads.push(kind); return [['Probe', kind]]; } };
   if (id === './TokenStorage') return { getAuthToken: async () => 'test-token' };
   if (id === 'axios') return { isAxiosError: (error: any) => !!error?.response, get: async (url: string, options: any) => {
     requests.push({ url, signal: options.signal });
@@ -15,7 +17,6 @@ Module.prototype.require = function(id: string) {
   return original.apply(this, arguments);
 };
 const { runDeveloperProbe } = require('../src/services/DeveloperTools');
-Module.prototype.require = original;
 const grant = () => applyDeveloperUser({ id: 'dev', username: 'vongoccuong', role: 'IT', isDeveloper: true }, getDeveloperGeneration());
 async function run() {
   resetDeveloperAccess();
@@ -30,6 +31,16 @@ async function run() {
   const timer = await runDeveloperProbe('js', new AbortController());
   assert.equal(timer.rows.length, 2);
   assert.equal(requests.length, 2, 'JS timing test does not access the network or GPS');
+  for (const kind of ['gps', 'network', 'sync']) {
+    const result = await runDeveloperProbe(kind, new AbortController());
+    assert.equal(result.rows[0][1], kind);
+    assert.ok(requests.at(-1)!.url.endsWith('/dev/overview'), 'local technical read first verifies server authority');
+  }
+  assert.equal(deviceReads.length, 3);
+  deny = true;
+  await assert.rejects(runDeveloperProbe('gps', new AbortController()));
+  assert.equal(deviceReads.length, 3, 'server rejection prevents even local device probe');
+  deny = false; grant();
   delay = true;
   const controller = new AbortController();
   const pending = runDeveloperProbe('server', controller);
@@ -42,6 +53,7 @@ async function run() {
   grant();
   const pendingTimer = runDeveloperProbe('js', new AbortController());
   resetDeveloperAccess(); await assert.rejects(pendingTimer, /ACCESS_REVOKED/);
+  Module.prototype.require = original;
   console.log('Developer tools authority, aggregate-only results, read-only probes and logout cancellation passed');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

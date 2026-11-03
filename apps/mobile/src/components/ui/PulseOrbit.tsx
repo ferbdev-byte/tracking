@@ -31,6 +31,6 @@ function PulseOrbit({ size = 180, muted = false }: { size?: number; muted?: bool
 const styles = StyleSheet.create({
   guide: { position: 'absolute', borderWidth: 1, borderColor: theme.colors.border },
   axis: { position: 'absolute', height: 1, backgroundColor: theme.colors.border, opacity: 0.45 },
-  pin: { backgroundColor: theme.colors.workSurface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.borderStrong },
+  pin: { backgroundColor: theme.colors.primaryGlow, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.border },
 });
 export default memo(PulseOrbit);

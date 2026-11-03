@@ -21,26 +21,31 @@ const lineFrom = Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "Accoun
 export async function worklist(db: DB, org: string, opts: { accountId?: string | null } = {}) {
   const acct = opts.accountId ?? null;
   const scope = Prisma.sql`b."organizationId"=${org} AND ${SHOWN} AND (${acct}::text IS NULL OR b."accountId"=${acct})`;
+  // All reads below are independent: they are sent together (one wave of database round trips instead of ten).
   const bucket = async (where: Prisma.Sql) => {
-    const [t] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='IN'),0)::text AS "in",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='OUT'),0)::text AS "out" ${lineFrom} WHERE ${scope} AND ${where}`);
-    const items = await db.$queryRaw<any[]>(Prisma.sql`SELECT ${LINE_COLS} ${lineFrom} WHERE ${scope} AND ${where} ORDER BY b."date" ASC,b."id" LIMIT 20`);
+    const [[t], items] = await Promise.all([
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='IN'),0)::text AS "in",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='OUT'),0)::text AS "out" ${lineFrom} WHERE ${scope} AND ${where}`),
+      db.$queryRaw<any[]>(Prisma.sql`SELECT ${LINE_COLS} ${lineFrom} WHERE ${scope} AND ${where} ORDER BY b."date" ASC,b."id" LIMIT 20`),
+    ]);
     return { count: t.n, in: t.in, out: t.out, items };
   };
-  const unclassified = await bucket(Prisma.sql`b."movementId" IS NULL AND b."classification"='UNCLASSIFIED'`);
-  const classifiedNotBooked = await bucket(Prisma.sql`b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE')`);
-  const funding = await bucket(Prisma.sql`b."classification"='FUNDING'`);
-  const internal = await bucket(Prisma.sql`b."classification"='INTERNAL_TRANSFER'`);
   // Records the accountant booked as bank payments that never showed up on a statement/feed (older than STALE_DAYS): possible missing line or wrong record.
-  const missingOnBank = await db.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."reference",m."date",e."title",e."party"
+  const [unclassified, classifiedNotBooked, funding, internal, missingOnBank, [missingCount]] = await Promise.all([
+  bucket(Prisma.sql`b."movementId" IS NULL AND b."classification"='UNCLASSIFIED'`),
+  bucket(Prisma.sql`b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE')`),
+  bucket(Prisma.sql`b."classification"='FUNDING'`),
+  bucket(Prisma.sql`b."classification"='INTERNAL_TRANSFER'`),
+  db.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."reference",m."date",e."title",e."party"
     FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
     WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND (${acct}::text IS NULL OR m."accountId"=${acct})
       AND m."date" < (CURRENT_DATE - ${STALE_DAYS}::int)
       AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id")
       AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")
-    ORDER BY m."date" ASC LIMIT 20`;
-  const [missingCount] = await db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
+    ORDER BY m."date" ASC LIMIT 20`,
+  db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
     WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND (${acct}::text IS NULL OR m."accountId"=${acct}) AND m."date" < (CURRENT_DATE - ${STALE_DAYS}::int)
-      AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id") AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")`;
+      AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id") AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")`,
+  ]);
   return serialize({ unclassified, classifiedNotBooked, funding, internalTransfers: internal, recordsMissingOnBank: { count: missingCount.n, items: missingOnBank, staleAfterDays: STALE_DAYS } });
 }
 
@@ -49,31 +54,33 @@ export async function worklist(db: DB, org: string, opts: { accountId?: string |
  * called that. It is only produced when the data is complete; otherwise the reasons are listed and no number is invented.
  */
 export async function bookBalances(db: DB, org: string) {
-  const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."bookTreatment",a."openingBalance"::text AS opening,a."openingDate"::text AS "openingDate" FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."isActive"=TRUE AND a."bookTreatment"='COMPANY' ORDER BY a."name"`;
-  const [orphans] = await db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."accountId" IS NULL AND m."kind"<>'REVERSAL' AND e."status"='APPROVED'`;
-  const out: any[] = [];
-  for (const a of accounts) {
+  // Independent reads are sent together; accounts are computed concurrently and returned in the same (name) order.
+  const [accounts, [orphans]] = await Promise.all([
+    db.$queryRaw<any[]>`SELECT a."id",a."name",a."bookTreatment",a."openingBalance"::text AS opening,a."openingDate"::text AS "openingDate" FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."isActive"=TRUE AND a."bookTreatment"='COMPANY' ORDER BY a."name"`,
+    db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."accountId" IS NULL AND m."kind"<>'REVERSAL' AND e."status"='APPROVED'`,
+  ]);
+  return Promise.all(accounts.map(async (a: any) => {
     const blockers: { code: string; count?: number; message: string }[] = [];
     if (a.opening === null || a.openingDate === null) blockers.push({ code: "NO_OPENING", message: "Chưa có số dư đầu kỳ và ngày bắt đầu theo dõi của tài khoản này." });
     if (orphans.n) blockers.push({ code: "MOVEMENTS_WITHOUT_ACCOUNT", count: orphans.n, message: `${orphans.n} khoản thu/chi qua ngân hàng chưa gắn với tài khoản nào nên chưa biết thuộc tài khoản nào.` });
     let net = BigInt(0), funding = BigInt(0), transfer = BigInt(0);
     if (a.openingDate) {
-      const [m] = await db.$queryRaw<any[]>`SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS net
+      const [[m], [l], [open], [early]] = await Promise.all([db.$queryRaw<any[]>`SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS net
         FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId"
-        WHERE m."organizationId"=${org} AND COALESCE(m."accountId",o."accountId")=${a.id} AND COALESCE(o."date",m."date")>=${a.openingDate}::date`;
-      net = BigInt(m.net);
+        WHERE m."organizationId"=${org} AND COALESCE(m."accountId",o."accountId")=${a.id} AND COALESCE(o."date",m."date")>=${a.openingDate}::date`,
       // money a person labelled as co-founder funding or internal transfer is a bank fact that moved this account's balance but is not income/expense
-      const [l] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount") FILTER (WHERE b."classification"='FUNDING' AND b."direction"='IN'),0)::text AS funding,
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount") FILTER (WHERE b."classification"='FUNDING' AND b."direction"='IN'),0)::text AS funding,
           COALESCE(SUM(CASE WHEN b."direction"='IN' THEN b."amount" ELSE -b."amount" END) FILTER (WHERE b."classification"='INTERNAL_TRANSFER'),0)::text AS transfer
-        FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date`);
+        FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date`),
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE','PURCHASE','ADVANCE')`),
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."visibility"='HELD' AND b."date">=${a.openingDate}::date`)]);
+      net = BigInt(m.net);
       funding = BigInt(l.funding); transfer = BigInt(l.transfer);
-      const [open] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE','PURCHASE','ADVANCE')`);
       if (open.n) blockers.push({ code: "LINES_NOT_BOOKED", count: open.n, message: `${open.n} giao dịch ngân hàng của tài khoản này chưa phân loại hoặc chưa ghi sổ.` });
-      const [early] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."visibility"='HELD' AND b."date">=${a.openingDate}::date`);
       if (early.n) blockers.push({ code: "PRIVATE_LINES", message: "Tài khoản có giao dịch đang giữ kín nên sổ không thể đầy đủ." }); // no count: a count would reveal private activity
     }
     const complete = blockers.length === 0;
-    out.push({
+    return {
       accountId: a.id,
       name: a.name,
       openingBalance: a.opening,
@@ -82,9 +89,8 @@ export async function bookBalances(db: DB, org: string) {
       bookBalance: complete ? (BigInt(a.opening) + net + funding + transfer).toString() : null,
       blockers,
       label: "Số dư theo sổ (tính từ hồ sơ trong Tracking). Không phải số dư thực tế tại ngân hàng.",
-    });
-  }
-  return out;
+    };
+  }));
 }
 
 const bigSum = (xs: string[]) => xs.reduce((n, x) => n + BigInt(x), BigInt(0)).toString();
@@ -95,44 +101,38 @@ const bigSum = (xs: string[]) => xs.reduce((n, x) => n + BigInt(x), BigInt(0)).t
  */
 export async function cofounderSummary(db: DB, org: string, opts: { from: string; to: string; now?: Date }) {
   const from = date(opts.from), to = date(opts.to);
-  const flow = await flowSummary(db, org, { from, to, sandbox: false });
+  const flowP = flowSummary(db, org, { from, to, sandbox: false });
   const range = Prisma.sql`b."organizationId"=${org} AND ${SHOWN} AND b."date">=${from}::date AND b."date"<=${to}::date`;
   const company = Prisma.sql`EXISTS (SELECT 1 FROM "AccountingAccount" a WHERE a."id"=b."accountId" AND a."organizationId"=b."organizationId" AND a."bookTreatment"='COMPANY')`;
 
-  const [funded] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*)::int AS lines FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='IN' AND ${company} AND b."classification"='FUNDING'`);
-  const spentRows = await db.$queryRaw<any[]>(Prisma.sql`SELECT b."classification",COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*) FILTER (WHERE b."movementId" IS NOT NULL)::int AS booked
+  const fundedP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*)::int AS lines FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='IN' AND ${company} AND b."classification"='FUNDING'`);
+  const spentRowsP = db.$queryRaw<any[]>(Prisma.sql`SELECT b."classification",COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*) FILTER (WHERE b."movementId" IS NOT NULL)::int AS booked
     FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification" IN ('EXPENSE','PURCHASE','ADVANCE') GROUP BY b."classification"`);
-  const by = (k: string) => spentRows.find((r) => r.classification === k) ?? { lines: 0, amount: "0", booked: 0 };
-  const [unclassOut] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification"='UNCLASSIFIED'`);
-  const [unclassIn] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='IN' AND ${company} AND b."classification"='UNCLASSIFIED'`);
+  const unclassOutP = db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification"='UNCLASSIFIED'`);
+  const unclassInP = db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS lines,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='IN' AND ${company} AND b."classification"='UNCLASSIFIED'`);
 
   // Who and what: the record's own party/category when the line is booked, otherwise the label only (never a guess).
-  const byParty = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(NULLIF(e."party",''),'Chưa gán đối tượng') AS party,COUNT(*)::int AS lines,SUM(b."amount")::text AS amount
+  const byPartyP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(NULLIF(e."party",''),'Chưa gán đối tượng') AS party,COUNT(*)::int AS lines,SUM(b."amount")::text AS amount
     FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m."id"=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=b."organizationId"
     WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification" IN ('EXPENSE','PURCHASE','ADVANCE') GROUP BY 1 ORDER BY SUM(b."amount") DESC LIMIT 20`);
-  const byPurpose = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(e."category",CASE b."classification" WHEN 'PURCHASE' THEN 'Mua hàng' WHEN 'ADVANCE' THEN 'Tạm ứng' ELSE 'Chi phí (chưa ghi sổ)' END) AS purpose,b."classification",COUNT(*)::int AS lines,SUM(b."amount")::text AS amount
+  const byPurposeP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(e."category",CASE b."classification" WHEN 'PURCHASE' THEN 'Mua hàng' WHEN 'ADVANCE' THEN 'Tạm ứng' ELSE 'Chi phí (chưa ghi sổ)' END) AS purpose,b."classification",COUNT(*)::int AS lines,SUM(b."amount")::text AS amount
     FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m."id"=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=b."organizationId"
     WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification" IN ('EXPENSE','PURCHASE','ADVANCE') GROUP BY 1,2 ORDER BY SUM(b."amount") DESC LIMIT 30`);
 
   // Advances: paid out but not an expense until settled. Outstanding = paid - returned - settled-as-expense, over advance records created from these lines.
-  const [adv] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(t.paid),0)::text AS paid,COALESCE(SUM(t.returned),0)::text AS returned,COALESCE(SUM(t.expensed),0)::text AS expensed FROM (
+  const advP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(t.paid),0)::text AS paid,COALESCE(SUM(t.returned),0)::text AS returned,COALESCE(SUM(t.expensed),0)::text AS expensed FROM (
       SELECT e."id",
         COALESCE((SELECT SUM(CASE WHEN m."kind"='PAYMENT' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='PAYMENT' THEN -m."amount" ELSE 0 END) FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId"),0) AS paid,
         COALESCE((SELECT SUM(CASE WHEN m."kind"='ADVANCE_RETURN' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='ADVANCE_RETURN' THEN -m."amount" ELSE 0 END) FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId"),0) AS returned,
         COALESCE((SELECT SUM(s."amount") FROM "AccountingSettlement" s WHERE s."entryId"=e."id" AND s."organizationId"=e."organizationId" AND s."kind"='EXPENSE' AND s."status"='RECORDED'),0) AS expensed
       FROM "AccountingEntry" e WHERE e."organizationId"=${org} AND e."kind"='ADVANCE' AND e."status"='APPROVED' AND e."createdFromBankTxId" IN (SELECT b."id" FROM "AccountingBankTransaction" b WHERE ${range})) t`);
   // An advance that left the account but has no record yet (classified only) is still money out and still unexplained: count it, and say it is not booked.
-  const [advUnbooked] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*)::int AS lines FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification"='ADVANCE' AND b."movementId" IS NULL`);
-  const advBooked = BigInt(adv.paid) - BigInt(adv.returned) - BigInt(adv.expensed);
-  const advancesOutstanding = (advBooked + BigInt(advUnbooked.amount)).toString();
+  const advUnbookedP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount,COUNT(*)::int AS lines FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification"='ADVANCE' AND b."movementId" IS NULL`);
   // Money that left the company accounts for something other than a move between its own accounts (internal transfers stay inside the company).
-  const [outAll] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification" IN ('EXPENSE','PURCHASE','ADVANCE','UNCLASSIFIED')`);
-  const finalSpend = (BigInt(by("EXPENSE").amount) + BigInt(by("PURCHASE").amount) + BigInt(adv.expensed)).toString();
-  const hasCompany = flow.spent !== null;
-  const fundedAmount = BigInt(funded.amount);
+  const outAllP = db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE ${range} AND b."direction"='OUT' AND ${company} AND b."classification" IN ('EXPENSE','PURCHASE','ADVANCE','UNCLASSIFIED')`);
 
   // Pipeline: the five different things a bank line can be. They are NOT the same and are never merged into one "done".
-  const [pipe] = await db.$queryRaw<any[]>(Prisma.sql`SELECT
+  const pipeP = db.$queryRaw<any[]>(Prisma.sql`SELECT
       COUNT(*) FILTER (WHERE b."verification"='VERIFIED')::int AS "verified",COUNT(*) FILTER (WHERE b."verification"='MANUAL')::int AS "typed",
       COUNT(*) FILTER (WHERE b."classification"='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS "unclassified",
       COUNT(*) FILTER (WHERE b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE') AND b."movementId" IS NULL)::int AS "classified",
@@ -142,26 +142,33 @@ export async function cofounderSummary(db: DB, org: string, opts: { from: string
       COUNT(*)::int AS "total" FROM "AccountingBankTransaction" b WHERE ${range} AND ${company}`);
 
   // Things needing attention, as of NOW (not limited to the date range): a gap does not disappear because the range moved.
-  const discrepancies: { code: string; count: number; amount?: string; message: string }[] = [];
-  const [staleLines] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND ${SHOWN} AND b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE') AND b."date"<(CURRENT_DATE-${STALE_DAYS}::int)`);
-  if (staleLines.n) discrepancies.push({ code: "CLASSIFIED_NOT_BOOKED", count: staleLines.n, amount: staleLines.amount, message: "Đã phân loại thu/chi nhưng quá 3 ngày chưa ghi sổ hoặc chưa đối soát với hồ sơ." });
-  const [oldUnclass] = await db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND ${SHOWN} AND b."movementId" IS NULL AND b."classification"='UNCLASSIFIED' AND b."direction"='OUT' AND b."date"<(CURRENT_DATE-${STALE_DAYS}::int)`);
-  if (oldUnclass.n) discrepancies.push({ code: "OUT_UNCLASSIFIED_OLD", count: oldUnclass.n, amount: oldUnclass.amount, message: "Tiền ra quá 3 ngày vẫn chưa được phân loại: chưa biết đã chi vào việc gì." });
-  const [missing] = await db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n,COALESCE(SUM(m."amount"),0)::text AS amount FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
+  const staleLinesP = db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND ${SHOWN} AND b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE') AND b."date"<(CURRENT_DATE-${STALE_DAYS}::int)`);
+  const oldUnclassP = db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount"),0)::text AS amount FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND ${SHOWN} AND b."movementId" IS NULL AND b."classification"='UNCLASSIFIED' AND b."direction"='OUT' AND b."date"<(CURRENT_DATE-${STALE_DAYS}::int)`);
+  const missingP = db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n,COALESCE(SUM(m."amount"),0)::text AS amount FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
     WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND m."date"<(CURRENT_DATE-${STALE_DAYS}::int)
       AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id") AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")`;
+  const conflictsP = db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "BankWebhookInbox" i JOIN "BankConnection" c ON c."id"=i."connectionId" WHERE i."organizationId"=${org} AND i."status"='CONFLICT' AND c."shareScope"='ALL'`;
+
+
+  // Every read above is independent and already in flight: wait for all of them together (one wave of round trips).
+  const [flow, [funded], spentRows, [unclassOut], [unclassIn], byParty, byPurpose, [adv], [advUnbooked], [outAll], [pipe], [staleLines], [oldUnclass], [missing], [conflicts], connectionRows, balances] = await Promise.all([flowP, fundedP, spentRowsP, unclassOutP, unclassInP, byPartyP, byPurposeP, advP, advUnbookedP, outAllP, pipeP, staleLinesP, oldUnclassP, missingP, conflictsP, listConnections(db, org), bookBalances(db, org)]);
+  const by = (k: string) => spentRows.find((r) => r.classification === k) ?? { lines: 0, amount: "0", booked: 0 };
+  const advBooked = BigInt(adv.paid) - BigInt(adv.returned) - BigInt(adv.expensed);
+  const advancesOutstanding = (advBooked + BigInt(advUnbooked.amount)).toString();
+  const finalSpend = (BigInt(by("EXPENSE").amount) + BigInt(by("PURCHASE").amount) + BigInt(adv.expensed)).toString();
+  const hasCompany = flow.spent !== null;
+  const fundedAmount = BigInt(funded.amount);
+  const discrepancies: { code: string; count: number; amount?: string; message: string }[] = [];
+  if (staleLines.n) discrepancies.push({ code: "CLASSIFIED_NOT_BOOKED", count: staleLines.n, amount: staleLines.amount, message: "Đã phân loại thu/chi nhưng quá 3 ngày chưa ghi sổ hoặc chưa đối soát với hồ sơ." });
+  if (oldUnclass.n) discrepancies.push({ code: "OUT_UNCLASSIFIED_OLD", count: oldUnclass.n, amount: oldUnclass.amount, message: "Tiền ra quá 3 ngày vẫn chưa được phân loại: chưa biết đã chi vào việc gì." });
   if (missing.n) discrepancies.push({ code: "RECORD_NOT_ON_BANK", count: missing.n, amount: missing.amount, message: "Hồ sơ ghi là đã chuyển khoản nhưng quá 3 ngày chưa thấy giao dịch ngân hàng tương ứng." });
-  const [conflicts] = await db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "BankWebhookInbox" i JOIN "BankConnection" c ON c."id"=i."connectionId" WHERE i."organizationId"=${org} AND i."status"='CONFLICT' AND c."shareScope"='ALL'`;
   if (conflicts.n) discrepancies.push({ code: "PROVIDER_CONFLICT", count: conflicts.n, message: "Có giao dịch từ nhà cung cấp trùng mã nhưng khác nội dung so với dữ liệu đã có." });
   if (flow.quality.unverifiedProviderLines) discrepancies.push({ code: "UNVERIFIED_LINES", count: flow.quality.unverifiedProviderLines, message: "Có giao dịch nhận được nhưng nhà cung cấp chưa xác nhận: chưa được tính vào số liệu." });
   if (flow.quality.balanceGaps) discrepancies.push({ code: "BALANCE_GAP", count: flow.quality.balanceGaps, message: "Số dư sau giao dịch không liền mạch: có thể thiếu giao dịch." });
   if (flow.funding.pendingCount) discrepancies.push({ code: "FUNDING_PENDING", count: flow.funding.pendingCount, amount: flow.funding.pendingVerification, message: "Tiền cấp đang chờ xác minh với chân bên kia." });
-
-  const connections = (await listConnections(db, org)).map((c: any) => ({
+  const connections = connectionRows.map((c: any) => ({
     id: c.id, accountName: c.accountName, provider: c.provider, environment: c.environment, status: c.status, state: c.health.state, verified: c.health.verified, sync: c.health.sync, alerts: c.health.alerts.map((a: any) => ({ code: a.code, level: a.level })),
   }));
-
-  const balances = await bookBalances(db, org);
   return serialize({
     range: { from, to },
     funded: { amount: funded.amount, lines: funded.lines, pendingVerification: flow.funding.pendingVerification },

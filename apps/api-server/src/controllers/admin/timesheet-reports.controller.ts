@@ -17,7 +17,7 @@ import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
 import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 import { privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
-import { privateLiveDashboard } from '../../utils/liveTrackingPrivacy';
+import { privateLiveDashboard, canTrackLiveAt, liveSegmentStart } from '../../utils/liveTrackingPrivacy';
 
 const dashboardCache = new LRUCache<string, any>({
   max: 100,
@@ -29,7 +29,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const cacheKey = `dashboard_${authUser.id}_${authUser.organizationId}`;
     if (dashboardCache.has(cacheKey)) {
-      return res.json(await privateDeveloperDashboard(privateLiveDashboard(dashboardCache.get(cacheKey)), authUser.organizationId));
+      const cached = dashboardCache.get(cacheKey);
+      return res.json(await privateDeveloperDashboard(privateLiveDashboard(cached.data, Date.now(), cached.computedAt), authUser.organizationId));
     }
 
     const reqStart = Date.now();
@@ -67,7 +68,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
         const s = Date.now();
         const r = await prisma.user.findMany({
           where: userWhere,
-          select: { id: true }
+          select: { id: true, allowTrackingWithoutShift: true }
         });
         usersMs = Date.now() - s;
         return r;
@@ -82,7 +83,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
               attendanceScope
             ]
           },
-          select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true },
+          select: { id: true, userId: true, startTime: true, endTime: true, lastHeartbeatAt: true, overtimeStart: true, breaks: true },
           orderBy: { startTime: 'desc' }
         });
         attendanceMs = Date.now() - s;
@@ -217,7 +218,9 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 
     // Pre-index active attendances for O(1) lookup
     const activeAttendanceMap = new Map<string, typeof attendancesToday[0]>();
+    const shiftsByUser = new Map<string, typeof attendancesToday>();
     for (const att of attendancesToday) {
+      shiftsByUser.set(att.userId, [...(shiftsByUser.get(att.userId) || []), att]);
       if (!att.endTime && !activeAttendanceMap.has(att.userId)) {
         activeAttendanceMap.set(att.userId, att);
       }
@@ -242,11 +245,16 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       const latestGps = locMap.get(u.id);
       const latestGpsTimeMs = latestGps?.deviceTime ? latestGps.deviceTime.getTime() : null;
       const latestServerReceiptTimeMs = latestGps?.serverTime ? latestGps.serverTime.getTime() : null;
+      // Shared tracking rule (canTrackLiveAt): live counts only for users trackable right now
+      // (shift / overtime until 22:00 / allowTrackingWithoutShift in working hours).
+      const liveAllowed = canTrackLiveAt({ allowTrackingWithoutShift: u.allowTrackingWithoutShift, shifts: shiftsByUser.get(u.id) || [] }, now);
+      const shiftless = liveAllowed && !uAttendance;
+      const trackingStartMs = shiftless ? liveSegmentStart(now) : uAttendance ? uAttendance.startTime.getTime() : null;
 
       const status = calculateEmployeeStatus(
         now,
         latestGpsTimeMs,
-        uAttendance ? uAttendance.startTime.getTime() : null,
+        trackingStartMs,
         uAttendance && uAttendance.endTime ? uAttendance.endTime.getTime() : null,
         latestServerReceiptTimeMs
       );
@@ -254,7 +262,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       const detailed = calculateDetailedTrackingStatus(
         now,
         latestGpsTimeMs,
-        uAttendance ? uAttendance.startTime.getTime() : null,
+        trackingStartMs,
         uAttendance && uAttendance.endTime ? uAttendance.endTime.getTime() : null,
         uAttendance && uAttendance.lastHeartbeatAt ? uAttendance.lastHeartbeatAt.getTime() : null,
         latestServerReceiptTimeMs
@@ -264,7 +272,9 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       else if (status.status === 'IDLE') idle++;
       else offline++;
 
-      if (detailed.trackingStatus === 'LIVE') liveCount++;
+      const liveStatus = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT'].includes(detailed.trackingStatus);
+      if (liveStatus && !liveAllowed) { /* hidden: lunch, break, after hours (except overtime), not tracked */ }
+      else if (detailed.trackingStatus === 'LIVE') liveCount++;
       else if (detailed.trackingStatus === 'RECENT') recentCount++;
       else if (detailed.trackingStatus === 'STALE' || detailed.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') staleCount++;
       else if (detailed.trackingStatus === 'OFFLINE') offlineTrackingCount++;
@@ -295,8 +305,8 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] dashboard: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    dashboardCache.set(cacheKey, responseData);
-    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData), authUser.organizationId));
+    dashboardCache.set(cacheKey, { data: responseData, computedAt: now });
+    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData, now, now), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

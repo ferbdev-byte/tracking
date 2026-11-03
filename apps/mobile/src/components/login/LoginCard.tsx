@@ -1,27 +1,13 @@
 import { useReduceMotion } from '../../theme/motion';
 import React, { useState, forwardRef, useImperativeHandle } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  Platform,
-  ActivityIndicator,
-} from 'react-native';
-import Animated, {
-  FadeInDown,
-  useSharedValue,
-  useAnimatedStyle,
-  withSequence,
-  withTiming,
-  withRepeat,
-  Easing,
-} from 'react-native-reanimated';
-import { User, KeySquare, Eye, EyeOff, Check, ArrowRight } from 'lucide-react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withSequence, withTiming } from 'react-native-reanimated';
+import { Eye, EyeOff, Check } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { theme } from '../../theme';
 import Button from '../ui/Button';
+
+export interface LoginNotice { tone: 'danger' | 'warn' | 'ok' | 'info'; title?: string; message: string }
 
 export interface LoginCardProps {
   username: string;
@@ -34,375 +20,175 @@ export interface LoginCardProps {
   onLogin: () => void;
   showSlowWarning?: boolean;
   isSuccess?: boolean;
+  /** Inline result of the last attempt (replaces the old Alert boxes). */
+  notice?: LoginNotice | null;
+  /** Google / Đăng ký / Gửi lại email xác minh, rendered inside the card under the main button. */
+  children?: React.ReactNode;
 }
 
 export interface LoginCardRef {
   triggerShake: () => void;
 }
 
+/** Calm inline message box (alert role for errors, status otherwise). */
+export function NoticeBox({ notice }: { notice: LoginNotice }) {
+  const tone = noticeTone[notice.tone];
+  return (
+    <View style={[form.notice, { backgroundColor: tone.bg }]} accessibilityRole={notice.tone === 'danger' ? 'alert' : undefined} accessibilityLiveRegion={notice.tone === 'danger' ? 'assertive' : 'polite'}>
+      {notice.title ? <Text style={[form.noticeTitle, { color: tone.fg }]}>{notice.title}</Text> : null}
+      <Text style={[form.noticeText, { color: tone.fg }]}>{notice.message}</Text>
+    </View>
+  );
+}
+
 const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
-  {
-    username,
-    setUsername,
-    password,
-    setPassword,
-    rememberMe,
-    setRememberMe,
-    loading,
-    onLogin,
-    showSlowWarning = false,
-    isSuccess = false,
-  },
+  { username, setUsername, password, setPassword, rememberMe, setRememberMe, loading, onLogin, showSlowWarning = false, isSuccess = false, notice, children },
   ref
 ) {
   const reduceMotion = useReduceMotion();
   const [showPassword, setShowPassword] = useState(false);
-  const [userFocused, setUserFocused] = useState(false);
-  const [passFocused, setPassFocused] = useState(false);
-
-  // Shake animation for error
+  const [focused, setFocused] = useState<'user' | 'pass' | null>(null);
   const shakeX = useSharedValue(0);
-
-  // Shimmer effect for button when loading
-  const shimmerPos = useSharedValue(-100);
-
-  React.useEffect(() => {
-    if (loading && !reduceMotion) {
-      shimmerPos.value = withRepeat(
-        withTiming(300, { duration: 1100, easing: Easing.linear }),
-        -1,
-        false
-      );
-    } else {
-      shimmerPos.value = -100;
-    }
-  }, [loading, reduceMotion]);
-
-  const animatedShimmerStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shimmerPos.value }],
-  }));
-
-  const animatedShakeStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: shakeX.value }],
-  }));
+  const animatedShakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
 
   useImperativeHandle(ref, () => ({
     triggerShake: () => {
-      // Haptic error
-      try {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      } catch {}
-
-      // Shake animation sequence
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch {}
       if (reduceMotion) return;
-      shakeX.value = withSequence(
-        withTiming(-12, { duration: 50 }),
-        withTiming(12, { duration: 50 }),
-        withTiming(-9, { duration: 50 }),
-        withTiming(9, { duration: 50 }),
-        withTiming(-4, { duration: 50 }),
-        withTiming(0, { duration: 50 })
-      );
+      shakeX.value = withSequence(withTiming(-8, { duration: 50 }), withTiming(8, { duration: 50 }), withTiming(-4, { duration: 50 }), withTiming(0, { duration: 50 }));
     },
   }));
 
   const handlePressLogin = () => {
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
     onLogin();
   };
+  const editable = !loading && !isSuccess;
 
   return (
-    <Animated.View style={[styles.cardOuter, animatedShakeStyle]}>
-      <View style={styles.blurCard}>
-        <View style={styles.formHeading}><Text style={styles.formEyebrow}>ĐĂNG NHẬP</Text><Text style={styles.formCaption}>Tài khoản nhân sự</Text></View>
-        {/* Username Field */}
-        <Animated.View
-          entering={reduceMotion ? undefined : FadeInDown.delay(160).duration(450)}
-          style={styles.inputGroup}
-        >
-          <Text style={styles.inputLabel}>Tài khoản</Text>
-          <View
-            style={[
-              styles.inputWrapper,
-              userFocused && styles.inputWrapperFocused,
-            ]}
-          >
-            <User
-              size={19}
-              color={userFocused ? theme.colors.primary : 'rgba(255, 255, 255, 0.5)'}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Nhập tên đăng nhập..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              editable={!loading && !isSuccess}
-              autoCorrect={false}
-              onFocus={() => setUserFocused(true)}
-              onBlur={() => setUserFocused(false)}
-              accessibilityLabel="Tên đăng nhập"
-            />
-          </View>
-        </Animated.View>
+    <Animated.View style={[form.card, animatedShakeStyle]}>
+      <Text accessibilityRole="header" style={form.h2}>Đăng nhập</Text>
+      {notice ? <NoticeBox notice={notice} /> : null}
 
-        {/* Password Field */}
-        <Animated.View
-          entering={reduceMotion ? undefined : FadeInDown.delay(240).duration(450)}
-          style={styles.inputGroup}
-        >
-          <Text style={styles.inputLabel}>Mật khẩu</Text>
-          <View
-            style={[
-              styles.inputWrapper,
-              passFocused && styles.inputWrapperFocused,
-            ]}
-          >
-            <KeySquare
-              size={19}
-              color={passFocused ? theme.colors.primary : 'rgba(255, 255, 255, 0.5)'}
-              style={styles.inputIcon}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Nhập mật khẩu..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry={!showPassword}
-              editable={!loading && !isSuccess}
-              autoCapitalize="none"
-              onFocus={() => setPassFocused(true)}
-              onBlur={() => setPassFocused(false)}
-              accessibilityLabel="Mật khẩu"
-            />
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
-              style={styles.eyeBtn}
-              activeOpacity={0.7}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            >
-              {showPassword ? (
-                <EyeOff size={19} color="rgba(255, 255, 255, 0.65)" />
-              ) : (
-                <Eye size={19} color="rgba(255, 255, 255, 0.65)" />
-              )}
-            </TouchableOpacity>
-          </View>
-        </Animated.View>
-
-        {/* Remember Me Checkbox */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(320).duration(450)}>
-          <TouchableOpacity
-            style={styles.rememberRow}
-            activeOpacity={0.75}
-            onPress={() => setRememberMe(!rememberMe)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: rememberMe }}
-            accessibilityLabel="Duy trì đăng nhập"
-          >
-            <View style={[styles.checkbox, rememberMe && styles.checkboxActive]}>
-              {rememberMe && <Check size={14} color={theme.colors.textInverted} strokeWidth={3} />}
-            </View>
-            <Text style={styles.rememberText}>Duy trì đăng nhập</Text>
-          </TouchableOpacity>
-        </Animated.View>
-
-        {/* Login Button with Shimmer Sweep and Success Tick */}
-        <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(400).duration(450)}>
-          {isSuccess ? (
-            <View style={styles.successBtn}>
-              <Check size={24} color={theme.colors.textInverted} strokeWidth={3} style={{ marginRight: 8 }} />
-              <Text style={styles.loginBtnText}>ĐĂNG NHẬP THÀNH CÔNG</Text>
-            </View>
-          ) : (
-            <View style={styles.buttonContainer}>
-              <Button
-                onPress={handlePressLogin}
-                disabled={loading}
-                loading={false}
-                variant="primary"
-                size="lg"
-                style={styles.submitBtn}
-                accessibilityLabel="Đăng nhập"
-              >
-                {loading ? (
-                  <View style={styles.loadingRow}>
-                    <ActivityIndicator color={theme.colors.textInverted} size="small" style={{ marginRight: 10 }} />
-                    <Text style={styles.loginBtnText}>ĐANG XÁC THỰC...</Text>
-                  </View>
-                ) : (
-                  <View style={styles.loadingRow}>
-                    <Text style={styles.loginBtnText}>Đăng nhập</Text>
-                    <ArrowRight size={20} color={theme.colors.textInverted} strokeWidth={2.4} style={{ marginLeft: 8 }} />
-                  </View>
-                )}
-              </Button>
-
-              {/* Shimmer sweep effect when loading */}
-              {loading && (
-                <View style={styles.shimmerTrack} pointerEvents="none">
-                  <Animated.View style={[styles.shimmerBar, animatedShimmerStyle]} />
-                </View>
-              )}
-            </View>
-          )}
-        </Animated.View>
-
-        {/* Slow Server Warning */}
-        {showSlowWarning && (
-          <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(300)} style={styles.slowWarningBox}>
-            <Text style={styles.slowWarningText}>
-              Máy chủ đang khởi động, vui lòng đợi (có thể mất tới 1 phút)
-            </Text>
-          </Animated.View>
-        )}
+      <View style={form.field}>
+        <Text style={form.label} nativeID="login-user-label">Tài khoản</Text>
+        <TextInput
+          style={[form.input, focused === 'user' && form.inputFocused]}
+          placeholder="Tên đăng nhập hoặc email"
+          placeholderTextColor={theme.colors.inkSubtle}
+          value={username}
+          onChangeText={setUsername}
+          autoCapitalize="none"
+          autoComplete="username"
+          editable={editable}
+          autoCorrect={false}
+          onFocus={() => setFocused('user')}
+          onBlur={() => setFocused(null)}
+          accessibilityLabel="Tên đăng nhập hoặc email"
+        />
+        {username.includes('@') ? <Text style={form.note}>Có "@": đăng nhập bằng email đã xác minh.</Text> : null}
       </View>
+
+      <View style={form.field}>
+        <Text style={form.label}>Mật khẩu</Text>
+        <View style={form.inline}>
+          <TextInput
+            style={[form.input, form.grow, focused === 'pass' && form.inputFocused]}
+            placeholder="Nhập mật khẩu..."
+            placeholderTextColor={theme.colors.inkSubtle}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!showPassword}
+            editable={editable}
+            autoCapitalize="none"
+            autoComplete="current-password"
+            onFocus={() => setFocused('pass')}
+            onBlur={() => setFocused(null)}
+            accessibilityLabel="Mật khẩu"
+          />
+          <TouchableOpacity
+            onPress={() => setShowPassword(!showPassword)}
+            style={form.iconButton}
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            accessibilityState={{ selected: showPassword }}
+          >
+            {showPassword ? <EyeOff size={20} color={theme.colors.inkMuted} /> : <Eye size={20} color={theme.colors.inkMuted} />}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View>
+        <TouchableOpacity
+          style={form.checkRow}
+          activeOpacity={0.75}
+          disabled={!editable}
+          onPress={() => setRememberMe(!rememberMe)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: rememberMe, disabled: !editable }}
+          accessibilityLabel="Duy trì đăng nhập"
+        >
+          <View style={[form.checkbox, rememberMe && form.checkboxOn]}>
+            {rememberMe ? <Check size={14} color={theme.colors.onNavy} strokeWidth={3} /> : null}
+          </View>
+          <Text style={form.checkLabel}>Duy trì đăng nhập</Text>
+        </TouchableOpacity>
+        <Text style={form.note}>{rememberMe
+          ? 'Bật: lần sau mở app sẽ vào thẳng, không cần đăng nhập lại.'
+          : 'Tắt: khi đóng hẳn app và mở lại, phiên trên máy này bị xoá và phải đăng nhập lại. Đang có ca hoặc dữ liệu chờ gửi thì giữ phiên tới khi xong.'}</Text>
+      </View>
+
+      {isSuccess ? (
+        <NoticeBox notice={{ tone: 'ok', message: 'ĐĂNG NHẬP THÀNH CÔNG' }} />
+      ) : (
+        <Button onPress={handlePressLogin} disabled={loading} variant="primary" size="lg" accessibilityLabel="Đăng nhập" haptic={false}>
+          {loading ? (
+            <View style={form.inline}>
+              <ActivityIndicator color={theme.colors.onNavy} size="small" />
+              <Text style={form.buttonText}>ĐANG XÁC THỰC...</Text>
+            </View>
+          ) : <Text style={form.buttonText}>Đăng nhập</Text>}
+        </Button>
+      )}
+
+      {showSlowWarning ? <NoticeBox notice={{ tone: 'warn', message: 'Máy chủ đang khởi động, vui lòng đợi (có thể mất tới 1 phút)' }} /> : null}
+      {children}
     </Animated.View>
   );
 });
 
 export default LoginCard;
 
-const styles = StyleSheet.create({
-  cardOuter: {
-    borderRadius: 0,
-    overflow: 'hidden',
-    backgroundColor: 'transparent',
-  },
-  blurCard: {
-    padding: 0,
-    borderRadius: 0,
-  },
-  formHeading: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 16, marginBottom: 22, borderTopWidth: 1, borderTopColor: theme.colors.borderStrong },
-  formEyebrow: { color: theme.colors.primary, fontSize: 10, letterSpacing: 1.1 },
-  formCaption: { color: theme.colors.textTertiary, fontSize: 11 },
-  inputGroup: {
-    marginBottom: 18,
-  },
-  inputLabel: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginBottom: 8,
-    marginLeft: 2,
-    letterSpacing: 0.2,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.backgroundSubtle,
-    borderWidth: 0,
-    borderBottomWidth: 1,
-    borderColor: theme.colors.borderStrong,
-    borderRadius: 17,
-    minHeight: 56,
-    paddingHorizontal: 16,
-  },
-  inputWrapperFocused: {
-    borderColor: theme.colors.primary,
-    backgroundColor: theme.colors.accentSubtle,
-  },
-  inputIcon: {
-    marginRight: 12,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15.5,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    height: '100%',
-  },
-  eyeBtn: {
-    padding: 6,
-    marginLeft: 4,
-  },
-  rememberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-    marginTop: 2,
-    paddingVertical: 6,
-    minHeight: 48,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.8,
-    borderColor: 'rgba(255, 255, 255, 0.35)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    marginRight: 12,
-  },
-  checkboxActive: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  rememberText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.75)',
-  },
-  buttonContainer: {
-    position: 'relative',
-    borderRadius: 17,
-    overflow: 'hidden',
-  },
-  submitBtn: {
-    height: 54,
-    borderRadius: 17,
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loginBtnText: {
-    fontSize: 16,
-    color: theme.colors.textInverted,
-    fontWeight: '800',
-    letterSpacing: 0,
-  },
-  shimmerTrack: {
-    ...StyleSheet.absoluteFill,
-    overflow: 'hidden',
-    borderRadius: 17,
-  },
-  shimmerBar: {
-    width: 80,
-    height: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.28)',
-    transform: [{ skewX: '-25deg' }],
-  },
-  successBtn: {
-    height: 54,
-    borderRadius: 17,
-    backgroundColor: theme.colors.success,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...theme.shadows.float,
-  },
-  slowWarningBox: {
-    marginTop: 16,
-    padding: 12,
-    backgroundColor: 'rgba(245, 158, 11, 0.18)',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.35)',
-  },
-  slowWarningText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#fbbf24',
-    textAlign: 'center',
-    lineHeight: 18,
-  },
+const c = theme.colors;
+const noticeTone = {
+  danger: { bg: c.dangerTint, fg: c.dangerText },
+  warn: { bg: c.warningTint, fg: c.warningText },
+  ok: { bg: c.successTint, fg: c.successText },
+  info: { bg: c.navyTint, fg: c.navy },
+};
+
+/** Shared Calm form styles for the login and registration panels. */
+export const form = StyleSheet.create({
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, padding: theme.spacing.md, gap: 14 },
+  h2: { ...theme.typography.routeTitle, color: c.ink },
+  field: { gap: 6 },
+  label: { ...theme.typography.bodyStrong, color: c.ink },
+  input: { minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, backgroundColor: c.surface, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
+  inputFocused: { borderColor: c.focus, borderWidth: 2 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  grow: { flex: 1 },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.control },
+  note: { ...theme.typography.caption, color: c.inkMuted },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 44 },
+  checkbox: { width: 22, height: 22, borderRadius: 4, borderWidth: 1.5, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
+  checkLabel: { ...theme.typography.body, color: c.ink, flex: 1 },
+  buttonText: { ...theme.typography.bodyStrong, fontSize: 16, color: c.onNavy, marginLeft: theme.spacing.xs },
+  notice: { borderRadius: theme.radius.control, paddingVertical: 10, paddingHorizontal: theme.spacing.s3, gap: 2 },
+  noticeTitle: { ...theme.typography.bodyStrong },
+  noticeText: { ...theme.typography.body },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  rule: { flex: 1, height: 1, backgroundColor: c.line },
+  link: { minHeight: 44, justifyContent: 'center' },
+  linkText: { ...theme.typography.bodyStrong, color: c.navy },
 });

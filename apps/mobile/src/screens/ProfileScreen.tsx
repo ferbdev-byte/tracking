@@ -1,45 +1,98 @@
 import DiagnosticModal from '../components/DiagnosticModal';
+import AccountSessionsSheet from '../components/AccountSessionsSheet';
+import AppReleaseInfo from '../components/AppReleaseInfo';
+import ScreenReveal from '../components/ui/ScreenReveal';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import { logout } from '../services/SyncService';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Animated, Easing, Modal, TextInput, ActivityIndicator, Image } from 'react-native';
+import { readPushPermission } from '../services/PushNotifications';
+import { loadTerms, TermsDocument } from '../services/TermsService';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { LogOut, User, MapPin, Calendar, Clock, ShieldCheck, ChevronRight, Bell, Settings, UserCog, Lock, X, Save, Mail, Phone, IdCard, Building2, Briefcase, Users, Banknote, FileSpreadsheet } from 'lucide-react-native';
+import { CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
+import SupportModal from './SupportModal';
 import { theme } from '../theme';
-import Sheet from '../components/ui/Sheet';
-import Button from '../components/ui/Button';
-import * as Updates from 'expo-updates';
-import Constants from 'expo-constants';
-import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
+import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
+import { tabsForRole } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+
+// MS-077: the server sends the effective role in upper case (rbacRole.name or legacy role).
+const ROLE_LABELS: Record<string, string> = {
+  USER: 'Nhân viên', STAFF: 'Nhân viên', EMPLOYEE: 'Nhân viên', MANAGER: 'Quản lý', ADMIN: 'Quản trị viên',
+  SUPER_ADMIN: 'Quản trị cấp cao', IT: 'Kỹ thuật viên IT', ACCOUNTANT: 'Kế toán',
+};
+export function roleLabel(role?: string | null) {
+  const key = String(role || '').trim().toUpperCase();
+  return ROLE_LABELS[key] || (key ? key : 'Nhân viên');
+}
+/** "Nguyễn Văn A" → "NA" (first + last word), "nguyenvana" → "N". */
+export function initialsOf(name?: string | null) {
+  const words = String(name || 'U').trim().split(/\s+/);
+  return ((words[0]?.charAt(0) || 'U') + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
+}
+/** Roles whose RBAC grants `users.view` (GET /admin/employees); the server still decides the scope. */
+export const DIRECTORY_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'ACCOUNTANT'];
+
+type Push = 'on' | 'off' | 'unknown';
+const PUSH_COPY: Record<Push, { chip: string; tone: 'ok' | 'warn' | 'mute'; sub: string }> = {
+  on: { chip: 'Đang bật', tone: 'ok', sub: 'Theo quyền thông báo thật của máy' },
+  off: { chip: 'Đã tắt', tone: 'warn', sub: 'Đã tắt trong cài đặt máy — bạn sẽ không nhận tin lương, nhắc ca' },
+  unknown: { chip: 'Không xác định', tone: 'mute', sub: 'Thiết bị này không cho đọc quyền thông báo' },
+};
+
+type IconType = typeof Bell;
+// Hook-free row helpers: a tappable row (chevron) or a read-only label/value row.
+function Row({ icon: Icon, title, subtitle, onPress, right, label }: { icon?: IconType; title: string; subtitle?: string; onPress?: () => void; right?: React.ReactNode; label?: string }) {
+  const body = <>
+    {Icon ? <View style={st.ri}><Icon size={20} color={c.navy} /></View> : null}
+    <View style={st.rt}><Text style={st.rowTitle}>{title}</Text>{subtitle ? <Text style={st.cap}>{subtitle}</Text> : null}</View>
+    {right}
+    {onPress ? <ChevronRight size={18} color={c.inkSubtle} /> : null}
+  </>;
+  if (!onPress) return <View style={st.row}>{body}</View>;
+  return <TouchableOpacity accessibilityRole="button" accessibilityLabel={label || title} onPress={() => { hapticFeedback.touch(); onPress(); }} style={st.row}>{body}</TouchableOpacity>;
+}
+function Info({ label, value, note }: { label: string; value: string; note?: string }) {
+  return <View style={st.row} accessible accessibilityLabel={`${label}: ${value}`}>
+    <View style={st.rt}><Text style={st.cap}>{label}</Text><Text style={st.value}>{value}</Text>{note ? <Text style={st.cap}>{note}</Text> : null}</View>
+  </View>;
+}
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  return <View style={st.section}>
+    <Text accessibilityRole="header" style={st.sec}>{title}</Text>
+    <View style={st.grp}>{items.map((child, i) => <View key={i} style={i ? st.sep : undefined}>{child}</View>)}</View>
+  </View>;
+}
 
 export default function ProfileScreen({ navigation }: any) {
   const isDeveloper = useDeveloperAccess();
   const [developerToolsVisible, setDeveloperToolsVisible] = useState(false);
+  const [sheet, setSheet] = useState<null | 'password' | 'privacy' | 'logout' | 'sessions' | 'edit' | 'exempt' | 'support'>(null);
   useEffect(() => { if (!isDeveloper) setDeveloperToolsVisible(false); }, [isDeveloper]);
   const [profile, setProfile] = useState<any>(null);
-  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
-  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
-  const [isExemptDaysModalVisible, setIsExemptDaysModalVisible] = useState(false);
-  
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [push, setPush] = useState<Push>('unknown');
+  const [terms, setTerms] = useState<TermsDocument | null>(null);
+  const [termsState, setTermsState] = useState<'idle' | 'busy' | 'error'>('idle');
+
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordLoading, setPasswordLoading] = useState(false);
   const [hasUnreadSlip, setHasUnreadSlip] = useState(false);
   const [hasUnreadSalarySlip, setHasUnreadSalarySlip] = useState(false);
-
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(20)).current;
 
   const checkPayrollUnread = async () => {
     try {
@@ -56,12 +109,13 @@ export default function ProfileScreen({ navigation }: any) {
 
   const reloadProfile = async () => {
     const authGeneration = getDeveloperGeneration();
+    setLoading(true); setLoadError(null);
     try {
       const data = await AsyncStorage.getItem('user');
       if (data) setProfile(JSON.parse(data));
       const token = await getAuthToken();
       if (token) {
-        const res = await axios.get(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/me`, {
+        const res = await axios.get(`${API_URL}/api/v1/auth/me`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         const serverUser = res.data?.user || res.data;
@@ -70,24 +124,21 @@ export default function ProfileScreen({ navigation }: any) {
         setProfile(newData);
         await AsyncStorage.setItem('user', JSON.stringify(newData));
       }
-    } catch (e) {}
+    } catch (e) {
+      // 401 is handled app-wide (back to Đăng nhập); other failures keep the stored profile and say so.
+      if (errorStatus(e) !== 401) setLoadError(e);
+    } finally { setLoading(false); }
     checkPayrollUnread();
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      checkPayrollUnread();
-    }, [])
-  );
-
+  // MS-091: the push row reflects the OS permission; re-read after returning from Settings.
+  const refreshPush = useCallback(() => { void readPushPermission().then(setPush); }, []);
+  useFocusEffect(useCallback(() => { checkPayrollUnread(); refreshPush(); }, [refreshPush]));
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 600, useNativeDriver: true, easing: Easing.out(Easing.ease) }),
-      Animated.timing(slideAnim, { toValue: 0, duration: 600, useNativeDriver: true, easing: Easing.out(Easing.ease) })
-    ]).start();
-
-    reloadProfile();
-  }, [fadeAnim, slideAnim]);
+    void reloadProfile();
+    const sub = AppState.addEventListener('change', state => { if (state === 'active') refreshPush(); });
+    return () => sub.remove();
+  }, [refreshPush]);
 
   const handleChangePassword = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -109,7 +160,7 @@ export default function ProfileScreen({ navigation }: any) {
       hapticFeedback.action();
       setPasswordLoading(true);
       const token = await getAuthToken();
-      await axios.post(`${process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com'}/api/v1/auth/password/change`, {
+      await axios.post(`${API_URL}/api/v1/auth/password/change`, {
         currentPassword, newPassword
       }, {
         headers: { Authorization: `Bearer ${token}` },
@@ -117,7 +168,7 @@ export default function ProfileScreen({ navigation }: any) {
       });
       hapticFeedback.success();
       Alert.alert('Thành công', 'Đổi mật khẩu thành công');
-      setIsPasswordModalVisible(false);
+      setSheet(null);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -129,307 +180,230 @@ export default function ProfileScreen({ navigation }: any) {
     }
   };
 
-  const handleLogout = async () => {
-    hapticFeedback.warning();
-    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất?', [
-      { text: 'Hủy', style: 'cancel' },
-      { text: 'Đăng xuất', style: 'destructive', onPress: async () => {
-        hapticFeedback.action();
-        await logout();
-        await AsyncStorage.removeItem('remember_me');
-        navigation.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Login' }],
-          })
-        );
-      }}
-    ]);
+  const confirmLogout = async () => {
+    setSheet(null);
+    hapticFeedback.action();
+    await logout();
+    await AsyncStorage.removeItem('remember_me');
+    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Login' }] }));
   };
 
-  const C = {
-    bg: 'transparent',
-    surface: '#1A2030',
-    text: theme.colors.textPrimary,
-    subText: theme.colors.textSecondary,
-    border: 'rgba(255, 255, 255, 0.12)',
-    borderStrong: 'rgba(255, 255, 255, 0.22)',
-    accent: theme.colors.primary,
-    accentLight: 'rgba(255, 130, 72, 0.18)',
-    danger: theme.colors.danger,
-    dangerLight: 'rgba(255, 69, 58, 0.18)',
-    shadow: '#000000'
+  const readTerms = async () => {
+    setTermsState('busy');
+    try {
+      const token = await getAuthToken();
+      if (!token || typeof profile?.id !== 'string') throw new Error('NO_ACCOUNT');
+      const document = await loadTerms(token, profile.id);
+      if (!document.sections.length) throw new Error('OFFLINE_RECEIPT_ONLY');
+      setTerms(document); setTermsState('idle');
+    } catch { setTermsState('error'); }
   };
 
-  const renderSettingItem = (icon: any, title: string, subtitle?: string, value?: string, onPress?: () => void, isDestructive = false) => (
-    <TouchableOpacity
-      activeOpacity={onPress ? 0.7 : 1}
-      onPress={() => {
-        if (onPress) {
-          hapticFeedback.touch();
-          onPress();
-        }
-      }}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={title}
-      style={[styles.settingItem, { borderBottomColor: C.border }]}
-    >
-      <View style={styles.settingItemLeft}>
-        <View style={[styles.iconBox, { backgroundColor: isDestructive ? C.dangerLight : (onPress ? C.accentLight : 'rgba(255, 255, 255, 0.05)') }]}>
-          {icon}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.settingTitle, { color: isDestructive ? C.danger : C.text }]}>{title}</Text>
-          {subtitle && <Text style={[styles.settingSubtitle, { color: C.subText }]}>{subtitle}</Text>}
-        </View>
-      </View>
-      <View style={styles.settingItemRight}>
-        {value && <Text style={[styles.settingValue, { color: C.text }]}>{value}</Text>}
-        {onPress && !isDestructive && <ChevronRight size={18} color={C.subText} />}
-      </View>
-    </TouchableOpacity>
-  );
+  const go = (route: string) => navigation.navigate(route);
+  const role = String(profile?.role || '').toUpperCase();
+  const label = roleLabel(role);
+  const hasPayTab = tabsForRole(role).some(tab => tab.key === 'pay');
+  const name = profile?.fullName || profile?.username || 'Chưa cập nhật';
+  const initials = initialsOf(profile?.fullName || profile?.username);
+  const pushCopy = PUSH_COPY[push];
+  const loadKind = loadError ? errorStateKind(loadError) : null;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: C.bg }]} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
-          
-          <Text style={[styles.screenTitle, { color: C.text }]}>Hồ sơ cá nhân</Text>
+    <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
+      <ScreenReveal>
+        <ScrollView style={st.scroll} contentContainerStyle={st.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScreenHeader title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />
 
-          {/* Profile Header Card */}
-          <View style={[styles.profileCard, { backgroundColor: C.surface, borderColor: C.border, shadowColor: C.shadow }]}>
-            <View style={styles.profileHeader}>
-              <View style={[styles.avatarBig, { backgroundColor: C.accentLight, borderColor: C.borderStrong, borderWidth: 1, overflow: "hidden" }]}>
+          {loadError ? <StateView kind="error" error={loadError} style={st.block}
+            title={loadKind === 'error' ? 'Chưa tải được hồ sơ mới nhất' : undefined}
+            message={loadKind === 'error' ? 'Đang hiện thông tin lưu trên máy từ lần trước. Kiểm tra mạng rồi thử lại.' : undefined}
+            onRetry={() => void reloadProfile()} /> : null}
+
+          {!profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
+            <View style={[st.card, st.profile]}>
+              <View style={st.avatar}>
                 {profile?.avatarUrl ? (
-                  <Image 
-                    source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes("token=") ? "" : (profile.avatarUrl.includes("?") ? "&" : "?") + "v=" + (profile.avatarVersion || "1")) }} 
-                    style={{ width: "100%", height: "100%" }} 
-                  />
-                ) : (
-                  <Text style={[styles.avatarTextBig, { color: C.accent }]}>
-                    {profile?.fullName?.charAt(0) || profile?.username?.charAt(0) || "U"}
-                  </Text>
-                )}
+                  <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
+                ) : <Text style={st.avatarText}>{initials}</Text>}
               </View>
-              <View style={styles.profileInfo}>
-                <Text style={[styles.profileName, { color: C.text }]}>{profile?.fullName || profile?.username || 'Chưa cập nhật'}</Text>
-                <Text style={[styles.profileRole, { color: C.accent }]}>{profile?.role === 'admin' ? 'Quản trị viên' : (profile?.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                  <View style={[styles.idBadge, { backgroundColor: C.bg, borderColor: C.border, borderWidth: 1 }]}>
-                    <Text style={[styles.idBadgeText, { color: C.subText }]}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
-                  </View>
+              <View style={st.rt}>
+                <Text style={st.name}>{name}</Text>
+                <Text style={st.code}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
+                <View style={st.chips}>
+                  <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
+                  {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
                 </View>
               </View>
             </View>
-          </View>
+          )}
 
-          {/* Info Section */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>TÀI KHOẢN & BẢO MẬT</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(<UserCog size={20} color={C.text} />, 'Chỉnh sửa hồ sơ', 'Cập nhật thông tin cá nhân', undefined, () => setIsEditModalVisible(true))}
-              {renderSettingItem(<Lock size={20} color={C.text} />, 'Đổi mật khẩu', 'Tăng cường bảo mật', undefined, () => setIsPasswordModalVisible(true))}
+          <Group title="Việc của tôi">
+            <Row icon={CalendarDays} title="Nghỉ phép" subtitle={role === 'MANAGER' ? 'Tạo đơn của bạn; duyệt đơn trong phạm vi đội' : 'Tạo, hủy đơn và xem trạng thái'} onPress={() => go('LeaveScreen')} />
+            <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
+            <Row icon={History} title="Lịch sử check-in" subtitle="Check-in và ca theo ngày, có ảnh và vị trí" onPress={() => go('CheckinHistory')} />
+            {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" subtitle="Tìm theo tên, mã NV, SĐT; gọi điện" onPress={() => go('StaffScreen')} /> : null}
+          </Group>
+
+          <View style={st.section}>
+            <Text accessibilityRole="header" style={st.sec}>Lương</Text>
+            {!hasPayTab ? <Text style={[st.cap, st.secNote]}>Vai trò {label} không có tab Lương — xem phiếu của chính bạn tại đây.</Text> : null}
+            <View style={st.grp}>
+              <Row icon={Banknote} title="Phiếu lương của tôi" subtitle="Xem chi tiết phiếu lương hàng tháng từ kế toán"
+                label={'Phiếu lương của tôi' + (hasUnreadSalarySlip ? ', có mục mới' : '')}
+                right={hasUnreadSalarySlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('SalaryList')} />
+              <View style={st.sep}>
+                <Row icon={FileSpreadsheet} title="Bảng công của tôi" subtitle="Xem chi tiết ngày công, nghỉ & tăng ca"
+                  label={'Bảng công của tôi' + (hasUnreadSlip ? ', có mục mới' : '')}
+                  right={hasUnreadSlip ? <Chip tone="danger" label="MỚI" /> : null} onPress={() => go('PayrollList')} />
+              </View>
             </View>
           </View>
 
-          {/* Contact Info Section */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN LIÊN HỆ</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(<Mail size={20} color={C.accent} />, 'Email', undefined, profile?.email || 'Chưa cập nhật')}
-              {renderSettingItem(<Phone size={20} color={C.accent} />, 'Số điện thoại', undefined, profile?.phone || 'Chưa cập nhật')}
-              {renderSettingItem(<IdCard size={20} color={C.accent} />, 'Mã nhân viên', undefined, profile?.employeeCode ? profile.employeeCode.toUpperCase() : 'Chưa cập nhật')}
+          <Group title="Thông tin công việc">
+            <Info label="Phòng ban" value={profile?.department || profile?.departmentName || 'Chưa thiết lập'} />
+            <Info label="Chức vụ" value={profile?.position || 'Chưa thiết lập'} />
+            <Info label="Đội nhóm" value={profile?.teamName || profile?.team?.name || 'Không có'} />
+            {!profile?.hideAttendanceMode && profile?.attendanceMode === 'EXEMPT' ? <Info label="Giờ làm việc" value="Linh hoạt, không giới hạn khung giờ" /> : null}
+            {!profile?.hideAttendanceMode && profile?.attendanceMode === 'EXEMPT'
+              ? <Row icon={Calendar} title="Ngày nghỉ" subtitle="Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)" right={<Chip tone="mute" label="Chỉ xem" />} onPress={() => setSheet('exempt')} /> : null}
+            {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT' ? <Info label="Khu vực hoạt động" value="Rạch Giá - An Giang" /> : null}
+            {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT' ? <Info label="Lịch làm việc" value="Thứ 2 - Thứ 6" /> : null}
+            {!profile?.hideAttendanceMode && profile?.attendanceMode && profile.attendanceMode !== 'EXEMPT'
+              ? <Info label="Giờ tiêu chuẩn" value="Vào ca 07:30–08:15 · nghỉ trưa 11:30–13:00 · kết thúc 17:30" note="GPS ghi từ 07:30 khi đang trong ca; tăng ca theo dõi tới 22:00." /> : null}
+          </Group>
+
+          <Group title="Thông tin liên hệ">
+            <Info label="Email" value={profile?.email || 'Chưa cập nhật'} />
+            <Info label="Số điện thoại" value={profile?.phone || 'Chưa cập nhật'} />
+            <Info label="Mã nhân viên" value={profile?.employeeCode ? profile.employeeCode.toUpperCase() : 'Chưa cập nhật'} />
+          </Group>
+
+          <Group title="Tài khoản & bảo mật">
+            <Row icon={UserCog} title="Chỉnh sửa hồ sơ" subtitle="Cập nhật thông tin cá nhân" onPress={() => setSheet('edit')} />
+            <Row icon={Lock} title="Đổi mật khẩu" subtitle="Tăng cường bảo mật" onPress={() => setSheet('password')} />
+            <Row icon={Smartphone} title="Thiết bị & phiên đăng nhập" subtitle="Xem và đăng xuất riêng từng phiên" onPress={() => setSheet('sessions')} />
+          </Group>
+
+          <Group title="Cài đặt ứng dụng">
+            <View>
+              <Row icon={Bell} title="Thông báo đẩy" subtitle={pushCopy.sub} right={<Chip tone={pushCopy.tone} label={pushCopy.chip} accessibilityLabel={`Thông báo đẩy: ${pushCopy.chip}`} />} />
+              {push === 'off' ? <View style={st.rowAction}><Button variant="secondary" title="Mở cài đặt thông báo của máy" onPress={() => { void Linking.openSettings(); }} /></View> : null}
             </View>
+            <Row icon={ShieldCheck} title="Quyền riêng tư" subtitle="Bảo vệ vị trí sau giờ làm" onPress={() => setSheet('privacy')} />
+            <Row icon={LifeBuoy} title="Hỗ trợ & báo lỗi" subtitle="Gửi mô tả lỗi kèm thông tin máy" onPress={() => setSheet('support')} />
+          </Group>
+
+          <View style={st.section}>
+            <Text accessibilityRole="header" style={st.sec}>Phiên bản & cập nhật</Text>
+            <AppReleaseInfo />
           </View>
 
-          {/* Work Info Section */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>THÔNG TIN CÔNG VIỆC</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(
-                <Banknote size={20} color="#52D6A0" />,
-                'Phiếu lương của tôi',
-                'Xem chi tiết phiếu lương hàng tháng từ kế toán',
-                hasUnreadSalarySlip ? 'MỚI' : undefined,
-                () => {
-                  hapticFeedback.touch();
-                  navigation.navigate('SalaryList');
-                }
-              )}
-              {renderSettingItem(
-                <FileSpreadsheet size={20} color="#FF986A" />,
-                'Bảng công của tôi',
-                'Xem chi tiết ngày công, nghỉ & tăng ca',
-                hasUnreadSlip ? 'MỚI' : undefined,
-                () => {
-                  hapticFeedback.touch();
-                  navigation.navigate('PayrollList');
-                }
-              )}
-              {renderSettingItem(<Building2 size={20} color={C.accent} />, 'Phòng ban', undefined, profile?.department || profile?.departmentName || 'Chưa thiết lập')}
-              {renderSettingItem(<Briefcase size={20} color={C.accent} />, 'Chức vụ', undefined, profile?.position || 'Chưa thiết lập')}
-              {renderSettingItem(<Users size={20} color={C.accent} />, 'Đội nhóm', undefined, profile?.teamName || profile?.team?.name || 'Không có')}
-              {profile?.hideAttendanceMode || !profile?.attendanceMode ? null : profile?.attendanceMode === 'EXEMPT' ? (
-                <>
-                  {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
-                  {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ', 'Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)', undefined, () => setIsExemptDaysModalVisible(true))}
-                </>
-              ) : (
-                <>
-                  {renderSettingItem(<MapPin size={20} color={C.accent} />, 'Khu vực hoạt động', 'Rạch Giá - An Giang')}
-                  {renderSettingItem(<Calendar size={20} color={C.accent} />, 'Lịch làm việc', 'Thứ 2 - Thứ 6')}
-                  {renderSettingItem(<Clock size={20} color={C.accent} />, 'Giờ tiêu chuẩn', undefined, '08:00 - 17:30')}
-                </>
-              )}
-            </View>
-          </View>
+          {isDeveloper ? <Group title="Dành riêng cho IT">
+            <Row icon={Wrench} title="Phòng kỹ thuật" subtitle="Thông số hệ thống · kiểm tra API, DB và JS" onPress={() => setDeveloperToolsVisible(true)} />
+          </Group> : null}
 
-          {/* Settings Section */}
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: C.subText }]}>CÀI ĐẶT ỨNG DỤNG</Text>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(<Bell size={20} color={C.text} />, 'Thông báo đẩy', undefined, 'Bật')}
-              {renderSettingItem(<ShieldCheck size={20} color={C.text} />, 'Quyền riêng tư', 'Bảo vệ vị trí sau giờ làm')}
-              {renderSettingItem(<Settings size={20} color={C.text} />, 'Phiên bản ứng dụng', undefined, Constants.expoConfig?.version || 'Không xác định')}
-            </View>
-          </View>
-
-          {isDeveloper && <View style={styles.section}><Text style={[styles.sectionTitle, { color: C.subText }]}>DÀNH RIÊNG CHO IT</Text><View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>{renderSettingItem(<Settings size={20} color={C.accent} />, 'Phòng kỹ thuật', 'Thông số hệ thống · kiểm tra API, DB và JS', undefined, () => setDeveloperToolsVisible(true))}</View></View>}
-
-          {/* Logout Section */}
-          <View style={[styles.section, { marginTop: 12 }]}>
-            <View style={[styles.sectionCard, { backgroundColor: C.surface, borderColor: C.border }]}>
-              {renderSettingItem(<LogOut size={20} color={C.danger} />, 'Đăng xuất khỏi thiết bị', 'Dữ liệu chưa đồng bộ sẽ được giữ lại', undefined, handleLogout, true)}
-            </View>
-          </View>
-
-          {/* Updates Debug Info */}
-          {isDeveloper && <View style={{ alignItems: 'center', marginTop: 14, marginBottom: 20 }}>
-            <Text style={{ fontSize: 11, color: C.subText, letterSpacing: 0.3 }}>
-              OTA: {Updates.updateId ? Updates.updateId.substring(0, 8) : 'embedded'} | Runtime: {Updates.runtimeVersion || 'N/A'}
-            </Text>
-          </View>}
-          
-        </Animated.View>
-      </ScrollView>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Đăng xuất khỏi thiết bị. Dữ liệu chưa đồng bộ sẽ được giữ lại"
+            onPress={() => { hapticFeedback.warning(); setSheet('logout'); }} style={st.logout}>
+            <Text style={st.logoutTitle}>Đăng xuất khỏi thiết bị</Text>
+            <Text style={st.logoutSub}>Dữ liệu chưa đồng bộ sẽ được giữ lại</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </ScreenReveal>
 
       {isDeveloper && developerToolsVisible && <DiagnosticModal visible={developerToolsVisible} onClose={() => setDeveloperToolsVisible(false)} />}
-      {/* Edit Profile Modal */}
-      {isEditModalVisible && (
-        <EditProfileModal
-          visible={isEditModalVisible}
-          onClose={() => setIsEditModalVisible(false)}
-          profile={profile}
-          onSuccess={() => {
-            reloadProfile();
-            setIsEditModalVisible(false);
-          }}
-        />
+      <AccountSessionsSheet visible={sheet === 'sessions'} onClose={() => setSheet(null)} />
+      {sheet === 'edit' && (
+        <EditProfileModal visible onClose={() => setSheet(null)} profile={profile} onSuccess={() => { void reloadProfile(); setSheet(null); }} />
       )}
+      <SupportModal visible={sheet === 'support'} onClose={() => setSheet(null)} profile={profile} />
+      <ExemptDaysModal visible={sheet === 'exempt'} onClose={() => setSheet(null)} onSuccess={() => void reloadProfile()} />
 
-      {/* Password Change Bottom Sheet */}
-      <Sheet
-        visible={isPasswordModalVisible}
-        onClose={() => setIsPasswordModalVisible(false)}
-        title="Đổi mật khẩu"
-      >
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 12 }}>
-          <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu hiện tại</Text>
-            <TextInput
-              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-              placeholder="Nhập mật khẩu hiện tại"
-              placeholderTextColor={C.subText}
-              secureTextEntry
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-            />
-          </View>
-          <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: C.text }]}>Mật khẩu mới</Text>
-            <TextInput
-              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-              placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
-              placeholderTextColor={C.subText}
-              secureTextEntry
-              value={newPassword}
-              onChangeText={setNewPassword}
-            />
-          </View>
-          <View style={styles.inputGroup}>
-            <Text style={[styles.inputLabel, { color: C.text }]}>Nhập lại mật khẩu mới</Text>
-            <TextInput
-              style={[styles.input, { borderColor: C.borderStrong, backgroundColor: C.bg, color: C.text }]}
-              placeholder="Nhập lại mật khẩu mới"
-              placeholderTextColor={C.subText}
-              secureTextEntry
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-            />
-          </View>
-          <Button
-            title="CẬP NHẬT MẬT KHẨU"
-            onPress={handleChangePassword}
-            loading={passwordLoading}
-            variant="accent"
-            style={{ marginTop: 12, marginBottom: 16 }}
-          />
+      <Sheet visible={sheet === 'password'} onClose={() => setSheet(null)} title="Đổi mật khẩu" closeLabel="Đóng đổi mật khẩu">
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={st.sheetBody}>
+          {([['Mật khẩu hiện tại', currentPassword, setCurrentPassword, 'Nhập mật khẩu hiện tại', 'current-password'],
+            ['Mật khẩu mới', newPassword, setNewPassword, 'Nhập mật khẩu mới (tối thiểu 8 ký tự)', 'new-password'],
+            ['Nhập lại mật khẩu mới', confirmPassword, setConfirmPassword, 'Nhập lại mật khẩu mới', 'new-password']] as const).map(([fieldLabel, value, set, placeholder, auto]) => (
+            <View key={fieldLabel} style={st.field}>
+              <Text style={st.label}>{fieldLabel}</Text>
+              <TextInput style={st.input} accessibilityLabel={fieldLabel} placeholder={placeholder} placeholderTextColor={c.inkSubtle}
+                secureTextEntry autoComplete={auto} value={value} onChangeText={set} />
+            </View>
+          ))}
+          <Button title="Cập nhật mật khẩu" onPress={handleChangePassword} loading={passwordLoading} />
+          <Text style={st.cap}>Tối thiểu 8 ký tự, khác mật khẩu cũ; tối đa 5 lần thử / 10 phút. Thiết bị khác vẫn giữ đăng nhập — đăng xuất từng phiên ở "Thiết bị & phiên đăng nhập".</Text>
         </ScrollView>
       </Sheet>
 
-      {/* Exempt Days Off Modal */}
-      <ExemptDaysModal
-        visible={isExemptDaysModalVisible}
-        onClose={() => setIsExemptDaysModalVisible(false)}
-        onSuccess={() => reloadProfile()}
-      />
+      <Sheet visible={sheet === 'privacy'} onClose={() => setSheet(null)} title="Quyền riêng tư" closeLabel="Đóng quyền riêng tư">
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={st.sheetBody}>
+          <Text style={st.body}>Bảo vệ vị trí sau giờ làm: ứng dụng chỉ ghi vị trí khi bạn đang trong ca.</Text>
+          <View style={st.grp}>
+            <Info label="GPS bắt đầu ghi" value="từ 07:30, khi đã vào ca (vào ca 07:30–08:15)" />
+            <View style={st.sep}><Info label="Nghỉ trưa" value="11:30–13:00 dừng ghi; 13:00 nhắc tiếp tục làm việc" /></View>
+            <View style={st.sep}><Info label="Kết thúc ca" value="17:30 tự dừng ghi" /></View>
+            <View style={st.sep}><Info label="Tăng ca" value={'chỉ khi bạn bấm "Bắt đầu tăng ca", ghi tới 22:00'} /></View>
+          </View>
+          {!terms ? <Button variant="secondary" title="Đọc lại điều khoản quyền riêng tư" loading={termsState === 'busy'} onPress={readTerms} /> : null}
+          {termsState === 'error' ? <Text accessibilityRole="alert" style={st.error}>Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.</Text> : null}
+          {terms ? <View style={st.terms}>
+            {terms.sections.map(section => <View key={section.title} style={st.field}><Text style={st.rowTitle}>{section.title}</Text><Text style={st.body}>{section.body}</Text></View>)}
+            <Text style={st.cap}>Phiên bản {terms.version}{terms.acceptedAt ? ` · Bạn đã đồng ý lúc ${new Date(terms.acceptedAt).toLocaleString('vi-VN')}` : ''}</Text>
+          </View> : null}
+        </ScrollView>
+      </Sheet>
+
+      <Sheet visible={sheet === 'logout'} onClose={() => setSheet(null)} title="Đăng xuất" closeLabel="Hủy đăng xuất">
+        <View style={st.sheetBody}>
+          <Text style={st.rowTitle}>Bạn có chắc chắn muốn đăng xuất?</Text>
+          <Text style={st.body}>Dữ liệu chưa đồng bộ sẽ được giữ lại trên máy và gửi khi bạn đăng nhập lại.</Text>
+          <View style={st.pair}>
+            <Button variant="secondary" title="Hủy" onPress={() => setSheet(null)} style={st.half} />
+            <Button variant="danger" title="Đăng xuất" onPress={() => void confirmLogout()} style={st.half} />
+          </View>
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
-  screenTitle: { fontSize: 28, lineHeight: 36, fontWeight: '800', letterSpacing: -0.5, marginBottom: 20 },
-  
-  profileCard: { borderRadius: 26, padding: 20, marginBottom: 24, borderWidth: 1, elevation: 2, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 },
-  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 18 },
-  avatarBig: { width: 72, height: 72, borderRadius: 36, justifyContent: 'center', alignItems: 'center' },
-  avatarTextBig: { fontSize: 28, fontWeight: '800' },
-  profileInfo: { flex: 1 },
-  profileName: { fontSize: 23, lineHeight: 29, fontWeight: '700', marginBottom: 4 },
-  profileRole: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
-  idBadge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  idBadgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
-  
-  section: { marginBottom: 20 },
-  sectionTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, marginBottom: 10, marginLeft: 4 },
-  sectionCard: { borderRadius: 26, overflow: 'hidden', borderWidth: 1 },
-  
-  settingItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, minHeight: 56, borderBottomWidth: 1 },
-  settingItemLeft: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
-  iconBox: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
-  settingTitle: { fontSize: 15, fontWeight: '600', marginBottom: 2 },
-  settingSubtitle: { fontSize: 12, fontWeight: '400' },
-  settingItemRight: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 8 },
-  settingValue: { fontSize: 13, fontWeight: '600' },
-
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.65)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '90%', paddingBottom: 24 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1 },
-  modalTitle: { fontSize: 18, fontWeight: '700' },
-  closeBtn: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
-  inputGroup: { marginBottom: 16 },
-  inputLabel: { fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  input: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, fontSize: 15, minHeight: 50 },
-  saveBtn: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 15, borderRadius: 14, marginTop: 12, minHeight: 52, gap: 8 },
-  saveBtnText: { color: '#0E1119', fontSize: 15, fontWeight: '700', letterSpacing: 0.3 }
+const c = theme.colors;
+const st = StyleSheet.create({
+  // Navy behind the status bar (direction A header); the scroll area keeps the canvas.
+  container: { flex: 1, backgroundColor: c.navy },
+  scroll: { flex: 1, backgroundColor: c.canvas },
+  scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl, gap: theme.spacing.s3 },
+  header: { marginHorizontal: -theme.spacing.md },
+  block: { marginBottom: 0 },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: theme.spacing.md },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  avatarImage: { width: '100%', height: '100%' },
+  avatarText: { fontSize: 22, fontWeight: '600', color: c.navy },
+  name: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: c.ink },
+  code: { ...theme.typography.amount, fontSize: 12, color: c.inkSubtle },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  section: { gap: theme.spacing.sm },
+  sec: { ...theme.typography.overline, color: c.inkMuted, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.sm },
+  secNote: { paddingHorizontal: theme.spacing.xs },
+  grp: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
+  sep: { borderTopWidth: 1, borderTopColor: c.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 },
+  rowAction: { paddingHorizontal: 14, paddingBottom: theme.spacing.s3 },
+  ri: { width: 36, height: 36, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  rt: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { ...theme.typography.body, fontWeight: '500', color: c.ink },
+  value: { ...theme.typography.body, color: c.ink },
+  cap: { ...theme.typography.caption, color: c.inkMuted },
+  body: { ...theme.typography.body, color: c.inkMuted },
+  error: { ...theme.typography.body, color: c.dangerText },
+  logout: { minHeight: 56, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
+  logoutTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
+  logoutSub: { ...theme.typography.caption, color: c.dangerText },
+  sheetBody: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
+  field: { gap: 6 },
+  label: { ...theme.typography.bodyStrong, color: c.ink },
+  input: { minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 16, color: c.ink, backgroundColor: c.surface },
+  terms: { gap: theme.spacing.s3 },
+  pair: { flexDirection: 'row', gap: theme.spacing.sm },
+  half: { flex: 1 },
 });
-
-
-
-
-
-

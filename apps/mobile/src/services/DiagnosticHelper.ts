@@ -5,6 +5,13 @@ export const DIAGNOSTIC_STORAGE_KEY = 'last_gps_diagnostic';
 export const DIAGNOSTIC_LOGS_KEY = 'gps_diagnostic_logs';
 const MAX_LOGS = 200;
 
+let diagnosticWrites: Promise<void> = Promise.resolve();
+const serializeDiagnosticWrite = (write: () => Promise<void>): Promise<void> => {
+  const pending = diagnosticWrites.then(write);
+  diagnosticWrites = pending.catch(() => {});
+  return pending;
+};
+
 export interface DroppedPointInfo {
   reason: string;
   timestamp: string;
@@ -48,7 +55,7 @@ export interface GpsDiagnosticSummary {
 /**
  * Ghi 1 dòng log chẩn đoán vào hàng đợi (tối đa 50 dòng)
  */
-export const appendDiagnosticLog = async (line: string): Promise<void> => {
+export const appendDiagnosticLog = (line: string): Promise<void> => serializeDiagnosticWrite(async () => {
   try {
     const timeStr = new Date().toLocaleTimeString('vi-VN', { hour12: false });
     const formattedLine = `[${timeStr}] ${line}`;
@@ -60,7 +67,7 @@ export const appendDiagnosticLog = async (line: string): Promise<void> => {
     }
     await AsyncStorage.setItem(DIAGNOSTIC_LOGS_KEY, JSON.stringify(list));
   } catch {}
-};
+});
 
 /**
  * Đọc 50 dòng log chẩn đoán gần nhất
@@ -77,11 +84,11 @@ export const getDiagnosticLogs = async (): Promise<string[]> => {
 /**
  * Xóa toàn bộ dữ liệu log chẩn đoán
  */
-export const clearDiagnosticData = async (): Promise<void> => {
+export const clearDiagnosticData = (): Promise<void> => serializeDiagnosticWrite(async () => {
   try {
     await AsyncStorage.multiRemove([DIAGNOSTIC_STORAGE_KEY, DIAGNOSTIC_LOGS_KEY]);
   } catch {}
-};
+});
 
 /**
  * Lấy số lượng bản ghi locations hiện tại trong SQLite theo trạng thái synced (0: chờ, 1: đã gửi, -1: cách ly)
@@ -163,7 +170,7 @@ export const getGpsDiagnostic = async (): Promise<GpsDiagnosticSummary> => {
 /**
  * Ghi nhận mỗi lần background task thức dậy
  */
-export const recordDiagnosticTaskRun = async (info: TaskRunInfo): Promise<void> => {
+export const recordDiagnosticTaskRun = (info: TaskRunInfo): Promise<void> => serializeDiagnosticWrite(async () => {
   try {
     const current = await getGpsDiagnostic();
     const counts = await getGpsDatabaseCounts();
@@ -184,12 +191,12 @@ export const recordDiagnosticTaskRun = async (info: TaskRunInfo): Promise<void> 
   } catch (err) {
     console.warn('[DiagnosticHelper] Failed to save task run diagnostic:', err);
   }
-};
+});
 
 /**
  * Ghi nhận mỗi lần syncLocations chạy hoặc gặp lỗi
  */
-export const recordDiagnosticSync = async (info: SyncInfo): Promise<void> => {
+export const recordDiagnosticSync = (info: SyncInfo): Promise<void> => serializeDiagnosticWrite(async () => {
   try {
     const current = await getGpsDiagnostic();
     const counts = await getGpsDatabaseCounts();
@@ -207,4 +214,4 @@ export const recordDiagnosticSync = async (info: SyncInfo): Promise<void> => {
   } catch (err) {
     console.warn('[DiagnosticHelper] Failed to save sync diagnostic:', err);
   }
-};
+});
