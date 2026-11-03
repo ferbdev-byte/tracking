@@ -17,6 +17,7 @@ import LucianPermissionMatrix from '@/components/ui/LucianPermissionMatrix';
 import { LucianScheduleConflictResolver } from '@/components/ui/LucianScheduleConflictResolver';
 import { LucianWeeklyAvailability } from '@/components/ui/LucianWeeklyAvailability';
 import { type Department, type Team } from '@/lib/organizationApi';
+import { accentFor, roleAccent } from '@/components/calm/accent';
 
 export interface AccountsTableProps {
   /** Danh sách ĐÃ lọc (thứ tự `createdAt desc` từ API, không sort/phân trang). */
@@ -123,7 +124,7 @@ export function AccountsTable({
                         {acc.avatarUrl ? (
                           <img src={resolveAvatarUrl(apiUrl, acc.avatarUrl)} alt={acc.username} loading="lazy" decoding="async" className="calm-org-avatar-img" />
                         ) : (
-                          <span className="calm-org-av calm-org-av--round" aria-hidden="true">{accountInitials(acc)}</span>
+                          <span className="calm-org-av calm-org-av--round calm-acc calm-acc-avatar" data-accent={accentFor(acc.username)} aria-hidden="true">{accountInitials(acc)}</span>
                         )}
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 600 }}>{acc.fullName || acc.username}</div>
@@ -156,11 +157,11 @@ export function AccountsTable({
 
                     <td>
                       {isAdminLikeRole(acc.role) ? (
-                        <span className="calm-org-shield">
+                        <span className="calm-org-shield calm-acc calm-acc-chip" data-accent={roleAccent(acc.role)}>
                           <ShieldAlert size={12} aria-hidden="true" /> {roleDisplayText(acc.role)}
                         </span>
                       ) : (
-                        <span className="calm-org-shield calm-org-shield--plain">
+                        <span className="calm-org-shield calm-org-shield--plain calm-acc calm-acc-chip" data-accent={roleAccent(acc.role)}>
                           <Users size={12} aria-hidden="true" /> {roleDisplayText(acc.role)}
                         </span>
                       )}

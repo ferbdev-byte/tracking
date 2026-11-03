@@ -32,6 +32,7 @@ import {
   type DatePreset,
 } from '@/components/calm/sys/auditLogic';
 import '@/components/calm/sys/calm-sys.css';
+import { accentFor } from '@/components/calm/accent';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -420,7 +421,7 @@ export default function AuditLogPage() {
                             <td className="sys-nowrap">
                               {log.actor ? (
                                 <span className="sys-row" style={{ flexWrap: 'nowrap' }}>
-                                  <span className="sys-av" aria-hidden="true">
+                                  <span className="sys-av calm-acc calm-acc-avatar" data-accent={accentFor(log.actor.username || log.actor.fullName)} aria-hidden="true">
                                     {log.actor.avatarUrl ? <img src={log.actor.avatarUrl} alt="" /> : actorInitial(log.actor)}
                                   </span>
                                   <span className="sys-truncate sys-strong" style={{ maxWidth: 140 }} title={log.actor.fullName || log.actor.username}>
