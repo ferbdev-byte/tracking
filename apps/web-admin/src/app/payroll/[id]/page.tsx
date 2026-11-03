@@ -24,7 +24,11 @@ import {
   FileImage,
   Sparkles,
   RefreshCw,
-  Edit2
+  Edit2,
+  Users,
+  FileCheck2,
+  Clock3,
+  CalendarX2,
 } from 'lucide-react';
 import { getUserInfo, canViewPayroll, canPreparePayroll } from '@/lib/auth';
 import {
@@ -534,12 +538,14 @@ export default function PayrollPeriodDetailPage() {
 
       {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
       <div className="py-kpis">
-        <div className="py-kpi">
+        <div className="py-kpi" data-accent="blue">
+          <span className="py-kpi-icon" aria-hidden="true"><Users size={18} /></span>
           <span className="py-kpi-k">Tổng số nhân viên</span>
           <div className="py-kpi-v">{totals.slipCount}<small>nhân sự</small></div>
         </div>
 
-        <div className="py-kpi py-kpi--navy">
+        <div className="py-kpi py-kpi--navy" data-accent="green">
+          <span className="py-kpi-icon" aria-hidden="true"><FileCheck2 size={18} /></span>
           <span className="py-kpi-k">Phiếu lương sẵn sàng</span>
           <div className="py-kpi-v">{totals.readySalaryCount}<small>/ {totals.slipCount}</small></div>
           {totals.missingProfileCount > 0 && (
@@ -549,17 +555,20 @@ export default function PayrollPeriodDetailPage() {
           )}
         </div>
 
-        <div className="py-kpi py-kpi--navy">
+        <div className="py-kpi py-kpi--navy" data-accent="violet">
+          <span className="py-kpi-icon" aria-hidden="true"><Paperclip size={18} /></span>
           <span className="py-kpi-k">Phiếu lương đính kèm</span>
           <div className="py-kpi-v">{totals.withFileCount}<small>/ {totals.slipCount} có file</small></div>
         </div>
 
-        <div className="py-kpi py-kpi--warn">
+        <div className="py-kpi py-kpi--warn" data-accent="amber">
+          <span className="py-kpi-icon" aria-hidden="true"><Clock3 size={18} /></span>
           <span className="py-kpi-k">Tổng giờ tăng ca</span>
           <div className="py-kpi-v">{totals.totalOvertimeHours}<small>giờ</small></div>
         </div>
 
-        <div className="py-kpi py-kpi--danger">
+        <div className="py-kpi py-kpi--danger" data-accent="red">
+          <span className="py-kpi-icon" aria-hidden="true"><CalendarX2 size={18} /></span>
           <span className="py-kpi-k">Tổng ngày nghỉ</span>
           <div className="py-kpi-v">{totals.totalLeaveDays}<small>ngày</small></div>
         </div>

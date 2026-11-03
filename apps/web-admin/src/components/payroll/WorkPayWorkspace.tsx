@@ -5,7 +5,7 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore, useRef } fro
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarDays, Banknote, ArrowRight, Download, RefreshCw } from 'lucide-react';
+import { CalendarDays, Banknote, ArrowRight, Download, RefreshCw, Users, AlertTriangle } from 'lucide-react';
 import { authFetch, getUserInfo, canViewPayroll } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import type { TimesheetExportData, TimesheetDetailItem } from '@/lib/timesheetExporter';
@@ -166,8 +166,8 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
       {!data && !error && <StateBlock kind="loading" title={`Đang tổng hợp công tháng ${month}…`} lines={6} />}
       {data && <>
         <div className="py-card py-card--pad py-row" style={{ gap: '12px 24px', alignItems: 'baseline' }}>
-          <span><strong className="py-amt" style={{ fontSize: 16 }}>{data.summary.length}</strong> nhân viên</span>
-          <span><strong className="py-amt" style={{ fontSize: 16 }}>{reviewDayCount}</strong> ngày cần xác nhận</span>
+          <span className="py-pill" data-accent="blue"><Users size={16} aria-hidden="true" /><strong className="py-amt">{data.summary.length}</strong> nhân viên</span>
+          <span className="py-pill" data-accent={reviewDayCount > 0 ? 'amber' : 'green'}><AlertTriangle size={16} aria-hidden="true" /><strong className="py-amt">{reviewDayCount}</strong> ngày cần xác nhận</span>
           <span className="py-muted" style={{ flex: '1 1 240px' }}>{tab === 'month' && dayColumns ? 'Đơn vị trong ô: giờ làm · Bấm ô để xem chi tiết' : 'Chọn nhân viên hoặc mục cần xác nhận để xem bằng chứng.'}</span>
         </div>
 

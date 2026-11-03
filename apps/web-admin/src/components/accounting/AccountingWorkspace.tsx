@@ -20,15 +20,7 @@ import {
   useWorklistCount,
   takeRequestedModule,
 } from "./AccountingShell";
-import {
-  ArrowLeft,
-  BookOpenText,
-  Check,
-  FileText,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, BookOpenText, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
 import {
   Entry,
   Detail,
@@ -740,24 +732,29 @@ export default function AccountingWorkspace() {
             <div className="acct-metrics">
               <Metric
                 label="Thu ghi sổ trong kỳ"
+                accent="green"
                 value={summary ? money(cashTotal("IN")) : "—"}
                 note="Tiền mặt + chuyển khoản"
               />
               <Metric
                 label="Chi ghi sổ trong kỳ"
+                accent="orange"
                 value={summary ? money(cashTotal("OUT")) : "—"}
                 note="Đảo bút toán trừ vào chiều gốc"
               />
               <Metric
                 label="Phải thu đã duyệt · mọi kỳ"
+                accent="blue"
                 value={summary ? money(summary.open.receivable) : "—"}
               />
               <Metric
                 label="Phải trả đã duyệt · mọi kỳ"
+                accent="amber"
                 value={summary ? money(summary.open.payable) : "—"}
               />
               <Metric
                 label="Ứng chưa quyết toán · mọi kỳ"
+                accent="violet"
                 value={summary ? money(summary.open.advanceBalance) : "—"}
               />
             </div>
@@ -1937,9 +1934,12 @@ export default function AccountingWorkspace() {
     </>,
   );
 }
-function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
+const METRIC_ICON = { green: ArrowDownLeft, orange: ArrowUpRight, blue: HandCoins, amber: Receipt, violet: Wallet } as const;
+function Metric({ label, value, note, accent }: { label: string; value: string; note?: string; accent?: keyof typeof METRIC_ICON }) {
+  const Icon = accent ? METRIC_ICON[accent] : null;
   return (
-    <div className="acct-metric">
+    <div className="acct-metric" data-accent={accent}>
+      {Icon && <span className="acct-metric-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>}
       <p className="acct-metric-label" style={{ margin: 0 }}>{label}</p>
       <p className="acct-metric-value" style={{ margin: "4px 0 0", fontSize: 16, lineHeight: "22px" }}>
         {value}

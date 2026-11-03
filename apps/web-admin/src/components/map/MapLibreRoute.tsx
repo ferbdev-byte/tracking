@@ -24,7 +24,8 @@ import { getCompanyLocation } from '@/config/mapConfig';
 import { useRouteReplay } from '../../hooks/useRouteReplay';
 import { normalizeRoute, splitRoute } from '../../lib/routeTimeline';
 import RouteReplayControl from '../RouteReplayControl';
-import { Building2, Camera, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Camera, AlertTriangle, RefreshCw } from 'lucide-react';
+import OfficeMarker from './OfficeMarker';
 
 export interface LocationRecord {
   id?: string;
@@ -203,11 +204,7 @@ const StaticMarkersLayer = memo(function StaticMarkersLayer({
       {companyLngLat && (
         <MapMarker longitude={companyLngLat[0]} latitude={companyLngLat[1]}>
           <MarkerContent>
-            <div className="relative w-8 h-8 flex items-center justify-center">
-              <div className="w-7 h-7 bg-white dark:bg-slate-900 rounded-full border-2 border-red-500 shadow-md flex items-center justify-center text-red-500">
-                <Building2 className="w-4 h-4" />
-              </div>
-            </div>
+            <OfficeMarker size={38} />
           </MarkerContent>
           <MarkerPopup closeButton>
             <div className="text-xs font-sans">
