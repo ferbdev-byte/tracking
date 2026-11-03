@@ -75,6 +75,8 @@ Module.prototype.require = function(id: string) {
     };
   }
 
+  if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async () => 'mock-jwt-token', setItemAsync: async () => {}, deleteItemAsync: async () => {} };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === 'axios') {
     return {
       interceptors: { request: { use: () => 0 }, response: { use: () => 0 } },

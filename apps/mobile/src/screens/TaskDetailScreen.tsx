@@ -1,19 +1,27 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Check, MapPin, Play } from 'lucide-react-native';
 import { theme } from '../theme';
-import { Task, TaskPoint, queueTaskUpdate, syncTaskUpdates } from '../services/TaskQueue';
-import { CheckCircle2, Circle, MapPin, Play, Check } from 'lucide-react-native';
-import AnimatedButton from '../components/AnimatedButton';
-import FieldHeader from '../components/FieldHeader';
-import FieldStatusBadge from '../components/FieldStatusBadge';
+import { Button, Card, Chip, ScreenHeader, StateView } from '../components/ui';
+import { formatVnDate } from '../components/DatePickerModal';
+import {
+  Task, TaskPoint, PendingTaskUpdate, RejectedTaskUpdate, queueTaskUpdate, syncTaskUpdates,
+  listPendingTaskUpdates, getRejectedTaskUpdates, retryRejectedTaskUpdate, dismissRejectedTaskUpdate,
+} from '../services/TaskQueue';
+import { taskStatus, updateBelongsTo, RejectedUpdateCard } from './TasksScreen';
+
+const coord = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(5) : '—');
 
 export default function TaskDetailScreen({ route, navigation }: any) {
   const [task, setTask] = useState<Task>(route.params.task);
   const [userId, setUserId] = useState<string | null>(route.params?.userId || null);
+  const [pending, setPending] = useState<PendingTaskUpdate[]>([]);
+  const [rejected, setRejected] = useState<RejectedTaskUpdate[]>([]);
+  const [failure, setFailure] = useState<{ title: string; retry: () => void } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) {
@@ -28,271 +36,169 @@ export default function TaskDetailScreen({ route, navigation }: any) {
     }
   }, [userId]);
 
+  const refreshQueueState = useCallback(async () => {
+    if (!userId) return;
+    const [p, r] = await Promise.all([listPendingTaskUpdates(userId).catch(() => []), getRejectedTaskUpdates(userId)]);
+    setPending(p.filter(u => updateBelongsTo(task, u)));
+    setRejected(r.filter(u => updateBelongsTo(task, u)));
+  }, [userId, task]);
+
+  useEffect(() => { refreshQueueState(); }, [refreshQueueState]);
+
+  const sendNow = () => { syncTaskUpdates(userId).catch(() => {}).finally(() => { refreshQueueState(); }); };
+
   const handleUpdateTaskStatus = async (newStatus: string) => {
     try {
       await queueTaskUpdate('TASK', task.id, newStatus, userId);
+      setFailure(null);
       setTask({ ...task, status: newStatus });
-      syncTaskUpdates(userId).catch(() => {});
+      sendNow();
     } catch (e) {
-      Alert.alert('Lỗi', 'Không thể cập nhật trạng thái');
+      setFailure({ title: 'Không thể cập nhật trạng thái', retry: () => handleUpdateTaskStatus(newStatus) });
     }
   };
 
   const handleUpdatePointStatus = async (pointId: string, newStatus: string) => {
     try {
       await queueTaskUpdate('POINT', pointId, newStatus, userId);
+      setFailure(null);
       const newPoints = task.points.map(p => p.id === pointId ? { ...p, status: newStatus } : p);
       setTask({ ...task, points: newPoints });
-      syncTaskUpdates(userId).catch(() => {});
+      sendNow();
     } catch (e) {
-      Alert.alert('Lỗi', 'Không thể cập nhật điểm đến');
+      setFailure({ title: 'Không thể cập nhật điểm đến', retry: () => handleUpdatePointStatus(pointId, newStatus) });
     }
   };
 
+  const act = async (id: string, fn: (uid: string, id: string) => Promise<unknown>) => {
+    if (!userId) return;
+    setBusyId(id);
+    try { await fn(userId, id); } catch {} finally { setBusyId(null); refreshQueueState(); }
+  };
+
+  const points = [...(task.points || [])].sort((a, b) => a.order - b.order);
+  const done = points.filter(p => p.status === 'COMPLETED').length;
+  const st = taskStatus(task.status);
+  const taskPending = pending.some(u => u.type === 'TASK');
+
   const renderPoint = (point: TaskPoint, index: number) => {
     const isCompleted = point.status === 'COMPLETED';
+    const isQueued = pending.some(u => u.type === 'POINT' && u.targetId === point.id);
     return (
       <View key={point.id} style={styles.pointRow}>
         <View style={styles.timelineCol}>
-          {isCompleted ? (
-            <View style={styles.iconCircleCompleted}>
-              <CheckCircle2 size={20} color={theme.colors.textInverted} strokeWidth={2.4} />
-            </View>
-          ) : (
-            <View style={styles.iconCirclePending}>
-              <Circle size={16} color={theme.colors.textTertiary} strokeWidth={2} />
-            </View>
-          )}
-          {index < task.points.length - 1 && <View style={styles.timelineLine} />}
+          <View style={[styles.mark, isCompleted && styles.markDone]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {isCompleted ? <Check size={16} color={theme.colors.onNavy} strokeWidth={2.4} /> : <Text style={styles.markText}>{index + 1}</Text>}
+          </View>
+          {index < points.length - 1 && <View style={styles.timelineLine} />}
         </View>
         <View style={styles.pointContent}>
           <Text style={styles.pointName}>{point.name}</Text>
-          <Text style={styles.pointCoords}>
-            {point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}
-          </Text>
+          <Text style={styles.pointCoords}>{coord(point.latitude)}, {coord(point.longitude)}</Text>
+          <View style={styles.chipRow}>
+            {isCompleted ? <Chip label="Đã đến" tone="ok" /> : null}
+            {isQueued ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
+          </View>
           {!isCompleted && (
-            <AnimatedButton 
-              style={styles.checkinBtnWrapper}
+            <Button
+              title="Đánh dấu đã đến"
+              variant="secondary"
+              size="sm"
+              icon={<MapPin size={16} color={theme.colors.navy} />}
               onPress={() => handleUpdatePointStatus(point.id, 'COMPLETED')}
-              accessibilityRole="button"
               accessibilityLabel={`Đánh dấu đã đến điểm ${point.name}`}
-            >
-              <View style={styles.checkinBtn}>
-                <MapPin size={14} color={theme.colors.primary} style={{ marginRight: 6 }} />
-                <Text style={styles.checkinBtnText}>Đánh dấu đã đến</Text>
-              </View>
-            </AnimatedButton>
+              style={styles.pointBtn}
+            />
           )}
         </View>
       </View>
     );
   };
 
-  let badgeStatus: 'success' | 'info' | 'neutral' = 'neutral';
-  let badgeLabel = 'Chờ xử lý';
-  if (task.status === 'COMPLETED') {
-    badgeStatus = 'success';
-    badgeLabel = 'Hoàn thành';
-  } else if (task.status === 'IN_PROGRESS') {
-    badgeStatus = 'info';
-    badgeLabel = 'Đang thực hiện';
-  }
-
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FieldHeader 
-        title="Chi tiết công việc"
-        subtitle={task.name}
-        onBack={() => navigation.goBack()}
-      />
+      <ScreenHeader title="Chi tiết công việc" subtitle={task.name} onBack={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Info Card */}
-        <View style={styles.infoCard}>
-          <View style={styles.statusRow}>
-            <FieldStatusBadge label={badgeLabel} status={badgeStatus} />
+        {failure ? (
+          <StateView kind="error" title={failure.title} message="Không ghi được thao tác vào bộ nhớ máy, nên trạng thái chưa đổi. Bấm lại để thử." onRetry={failure.retry} />
+        ) : null}
+        {rejected.map(item => (
+          <RejectedUpdateCard
+            key={item.id}
+            item={item}
+            busy={busyId === item.id}
+            onRetry={() => act(item.id, retryRejectedTaskUpdate)}
+            onDismiss={() => act(item.id, dismissRejectedTaskUpdate)}
+          />
+        ))}
+        {pending.length > 0 ? (
+          <StateView kind="offline" title={`${pending.length} thao tác đang chờ đồng bộ`} message="Ứng dụng tự gửi theo thứ tự khi có mạng." />
+        ) : null}
+
+        <Card>
+          <View style={styles.chipRow}>
+            <Chip label={st.label} tone={st.tone} />
+            {taskPending ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
           </View>
           <Text style={styles.taskName}>{task.name}</Text>
           {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
-          
-          <View style={styles.statusActions}>
-            {task.status === 'PENDING' && (
-              <AnimatedButton 
-                style={styles.actionBtnWrapper}
-                onPress={() => handleUpdateTaskStatus('IN_PROGRESS')}
-                accessibilityRole="button"
-                accessibilityLabel="Bắt đầu làm nhiệm vụ"
-              >
-                <LinearGradient
-                  colors={[theme.colors.primary, theme.colors.primaryDark]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtn, theme.shadows.float]}
-                >
-                  <Play size={18} color={theme.colors.textInverted} fill="#FFFFFF" style={{ marginRight: 8 }} />
-                  <Text style={styles.actionBtnText}>BẮT ĐẦU LÀM</Text>
-                </LinearGradient>
-              </AnimatedButton>
-            )}
-            {task.status === 'IN_PROGRESS' && (
-              <AnimatedButton 
-                style={styles.actionBtnWrapper}
-                onPress={() => handleUpdateTaskStatus('COMPLETED')}
-                accessibilityRole="button"
-                accessibilityLabel="Hoàn thành nhiệm vụ"
-              >
-                <LinearGradient
-                  colors={[theme.colors.success, theme.colors.successDark]}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-                  style={[styles.actionBtn, { ...theme.shadows.soft }]}
-                >
-                  <Check size={20} color={theme.colors.textInverted} strokeWidth={2.4} style={{ marginRight: 8 }} />
-                  <Text style={styles.actionBtnText}>HOÀN THÀNH VIỆC</Text>
-                </LinearGradient>
-              </AnimatedButton>
-            )}
-          </View>
-        </View>
+          <Text style={styles.meta}>{done}/{points.length} điểm hẹn · Tạo {formatVnDate(task.createdAt)}</Text>
 
-        <Text style={styles.sectionTitle}>Các điểm cần đến ({task.points?.length || 0})</Text>
-        <View style={styles.timelineContainer}>
-          {task.points?.sort((a, b) => a.order - b.order).map(renderPoint)}
-        </View>
+          {task.status === 'PENDING' && (
+            <Button
+              title="Bắt đầu làm"
+              size="lg"
+              icon={<Play size={18} color={theme.colors.onNavy} />}
+              onPress={() => handleUpdateTaskStatus('IN_PROGRESS')}
+              accessibilityLabel="Bắt đầu làm nhiệm vụ"
+              style={styles.mainBtn}
+            />
+          )}
+          {task.status === 'IN_PROGRESS' && (
+            <Button
+              title="Hoàn thành việc"
+              size="lg"
+              icon={<Check size={18} color={theme.colors.onNavy} />}
+              onPress={() => handleUpdateTaskStatus('COMPLETED')}
+              accessibilityLabel="Hoàn thành nhiệm vụ"
+              style={styles.mainBtn}
+            />
+          )}
+          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành. Không có thao tác lùi trạng thái.</Text>}
+          <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>
+        </Card>
+
+        <Text style={styles.sectionTitle} accessibilityRole="header">Các điểm cần đến ({points.length})</Text>
+        {points.length === 0 ? (
+          <StateView kind="empty" title="Nhiệm vụ này không có điểm cần đến" message="Vẫn bắt đầu và hoàn thành được như bình thường." />
+        ) : (
+          <Card>{points.map(renderPoint)}</Card>
+        )}
       </ScrollView>
     </SafeAreaView></ScreenReveal>
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 100 },
-  infoCard: {
-    backgroundColor: theme.colors.surface,
-    padding: 20,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    marginBottom: 20,
-    ...theme.shadows.card,
-  },
-  statusRow: {
-    marginBottom: 10,
-  },
-  taskName: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginBottom: 8,
-    letterSpacing: -0.3,
-  },
-  taskDesc: {
-    fontSize: 14.5,
-    fontWeight: '500',
-    color: theme.colors.textSecondary,
-    lineHeight: 22,
-    marginBottom: 18,
-  },
-  statusActions: {
-    flexDirection: 'row',
-    marginTop: 4,
-  },
-  actionBtnWrapper: {
-    flex: 1,
-  },
-  actionBtn: {
-    height: 52,
-    borderRadius: theme.radius.md,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  actionBtnText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: theme.colors.textInverted,
-    letterSpacing: 0.5,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: theme.colors.textPrimary,
-    marginBottom: 12,
-    letterSpacing: -0.2,
-  },
-  timelineContainer: {
-    backgroundColor: theme.colors.surface,
-    padding: 20,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    ...theme.shadows.soft,
-  },
-  pointRow: {
-    flexDirection: 'row',
-    minHeight: 76,
-  },
-  timelineCol: {
-    width: 36,
-    alignItems: 'center',
-  },
-  iconCircleCompleted: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.success,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  iconCirclePending: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.colors.surfaceElevated,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderStrong,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  timelineLine: {
-    flex: 1,
-    width: 2,
-    backgroundColor: theme.colors.borderStrong,
-    marginVertical: 4,
-  },
-  pointContent: {
-    flex: 1,
-    paddingBottom: 20,
-    paddingLeft: 8,
-  },
-  pointName: {
-    fontSize: 15.5,
-    fontWeight: '700',
-    color: theme.colors.textPrimary,
-    marginBottom: 4,
-  },
-  pointCoords: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: theme.colors.textTertiary,
-    marginBottom: 10,
-    fontFamily: theme.typography.mono.fontFamily,
-  },
-  checkinBtnWrapper: {
-    alignSelf: 'flex-start',
-  },
-  checkinBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.primaryGlow,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 130, 72, 0.3)',
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: theme.radius.full,
-    minHeight: 38,
-  },
-  checkinBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
+  container: { flex: 1, backgroundColor: c.canvas },
+  scrollContent: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: 100, gap: theme.spacing.s3 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  taskName: { ...theme.typography.routeTitle, color: c.ink, marginTop: theme.spacing.sm, marginBottom: theme.spacing.xs },
+  taskDesc: { ...theme.typography.body, color: c.inkMuted, marginBottom: theme.spacing.sm },
+  meta: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
+  note: { ...theme.typography.caption, color: c.inkSubtle, marginTop: theme.spacing.s3 },
+  mainBtn: { marginTop: theme.spacing.md },
+  sectionTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
+  pointRow: { flexDirection: 'row', minHeight: 76 },
+  timelineCol: { width: 36, alignItems: 'center' },
+  mark: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  markDone: { backgroundColor: c.successText, borderColor: c.successText },
+  markText: { ...theme.typography.caption, color: c.inkMuted },
+  timelineLine: { flex: 1, width: 2, backgroundColor: c.line, marginVertical: theme.spacing.xs },
+  pointContent: { flex: 1, paddingBottom: theme.spacing.md, paddingLeft: theme.spacing.sm, gap: theme.spacing.xs },
+  pointName: { ...theme.typography.bodyStrong, color: c.ink },
+  pointCoords: { ...theme.typography.mono, color: c.inkMuted },
+  pointBtn: { alignSelf: 'flex-start', marginTop: theme.spacing.xs },
 });

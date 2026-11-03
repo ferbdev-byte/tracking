@@ -1,454 +1,327 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Calendar,
-  ChevronRight,
-  Clock,
-  Sparkles,
-  FileSpreadsheet,
-  AlertCircle,
-  CheckCircle2,
-} from 'lucide-react-native';
+import { ChevronRight, RefreshCw } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import NetInfo from '@react-native-community/netinfo';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   getMyPayrollSlips,
   PayrollSlipSummary,
+  LAST_SEEN_PAYROLL_SLIP_KEY,
+  periodLine,
+  serverErrorText,
 } from '../api/payroll';
+import { Card, Chip, StateView, ScreenHeader, errorStatus } from '../components/ui';
+import type { StateKind } from '../components/ui';
 import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
-import FieldEmptyState from '../components/FieldEmptyState';
 
-const LAST_SEEN_SLIP_KEY = 'last_seen_payroll_slip_id';
+// M-PAY building blocks shared by the four pay screens (Bảng công here; Lương shell, slip and
+// timesheet details import from this file). Artboards: MobilePay, MobilePayDetail.
 
-export default function PayrollListScreen({ navigation }: any) {
-  const [slips, setSlips] = useState<PayrollSlipSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+const c = theme.colors;
+
+export const PAY_OFFLINE = {
+  title: 'Cần mạng để xem lương',
+  message: 'Phiếu lương và bảng công không được lưu trên máy (bảo mật), nên khi mất mạng không hiển thị được. Kết nối mạng rồi thử lại.',
+};
+
+function isNetworkError(error: unknown) {
+  const e = error as { isAxiosError?: boolean; message?: unknown; code?: unknown } | undefined;
+  return !!e && (e.isAxiosError === true || e.message === 'Network Error' || e.code === 'ECONNABORTED');
+}
+
+/** MP-017/040/029/052: a failed load is an error (network · 429 · server), offline is its own state — never "empty". */
+export function payErrorState(error: unknown, offline: boolean, fallbackTitle: string): { kind: StateKind; title: string; message?: string } {
+  if (offline) return { kind: 'offline', ...PAY_OFFLINE };
+  const status = errorStatus(error);
+  const server = serverErrorText(error);
+  if (status === 429) return { kind: 'rateLimited', title: 'Tạm thời không xem được', message: server ?? 'Bạn đã xem phiếu lương quá nhiều lần. Vui lòng thử lại sau 15 phút.' };
+  if (status === 403) return { kind: 'noPermission', title: 'Bạn không có quyền xem mục này', message: server };
+  if (status === 404) return { kind: 'error', title: server ?? 'Không tìm thấy phiếu lương', message: 'Phiếu này không thuộc về bạn, chưa phát hành hoặc đã thu hồi.' };
+  if (status == null && isNetworkError(error)) return { kind: 'error', title: 'Không kết nối được máy chủ', message: 'Kiểm tra mạng rồi thử lại. Phiếu lương không lưu trên máy nên cần mạng để xem.' };
+  if (status != null && status >= 500) return { kind: 'error', title: 'Máy chủ đang gặp sự cố', message: server ?? `${fallbackTitle}. Vui lòng thử lại sau ít phút.` };
+  return { kind: 'error', title: server ?? fallbackTitle };
+}
+
+/** True when the device reports no connection (used to pick the offline state after a failure). */
+export async function isOffline(): Promise<boolean> {
+  const state = await NetInfo.fetch().catch(() => null);
+  return state?.isConnected === false;
+}
+
+export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('vi-VN');
+export const days = (value: number | null | undefined) => (value != null ? `${value} công` : '--');
+
+export function StatusChip({ isNew }: { isNew: boolean }) {
+  return isNew ? <Chip label="MỚI" tone="info" style={styles.newChip} /> : <Chip label="Đã phát hành" tone="ok" />;
+}
+
+export function Kv({ label, value, tone }: { label: string; value: string; tone?: 'ok' | 'warn' }) {
+  return (
+    <View style={styles.kv}>
+      <Text style={styles.kvLabel}>{label}</Text>
+      <Text style={[styles.kvValue, tone === 'warn' && { color: c.warningText }, tone === 'ok' && { color: c.successText }]}>{value}</Text>
+    </View>
+  );
+}
+
+export function CardFooter({ left }: { left: string }) {
+  return (
+    <View style={styles.footer}>
+      <Text style={styles.caption}>{left}</Text>
+      <View style={styles.footerLink}>
+        <Text style={styles.footerLinkText}>Xem chi tiết</Text>
+        <ChevronRight size={14} color={c.navy} />
+      </View>
+    </View>
+  );
+}
+
+export function PayIconButton({ icon, label, onPress }: { icon: React.ReactNode; label: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity onPress={onPress} style={styles.iconButton} accessibilityRole="button" accessibilityLabel={label}>
+      {icon}
+    </TouchableOpacity>
+  );
+}
+
+type SlipLike = { id: string; month: number; year: number };
+export interface SlipTarget { slipId?: string; month?: number | string; year?: number | string; notificationId?: string }
+
+/** Deep-link target (Hôm nay notice / push): by slip id, else by month + year. -1 when absent. */
+export function findSlip(items: SlipLike[], target?: SlipTarget | null): number {
+  if (!target) return -1;
+  if (target.slipId) return items.findIndex(item => item.id === target.slipId);
+  if (target.month && target.year) return items.findIndex(item => item.month === Number(target.month) && item.year === Number(target.year));
+  return -1;
+}
+
+export interface SlipListCopy { loading: string; emptyTitle: string; emptyBody: string; errorTitle: string; refreshLabel: string }
+
+export interface SlipListViewProps<T extends SlipLike> {
+  items: T[];
+  lastSeenId: string | null;
+  status: 'loading' | 'ready' | 'error';
+  error?: unknown;
+  offline?: boolean;
+  refreshing: boolean;
+  updatedAt?: Date | null;
+  title?: string;
+  copy: SlipListCopy;
+  renderItem: (item: T, isNew: boolean, index: number) => React.ReactElement;
+  onRefresh: () => void;
+  onRetry: () => void;
+}
+
+/** List body: header row (title, "Kéo xuống để làm mới", Làm mới) + cards, or one StateView. Pull-to-refresh in every state. */
+export function SlipListView<T extends SlipLike>({ items, lastSeenId, status, error, offline, refreshing, updatedAt, title, copy, renderItem, onRefresh, onRetry }: SlipListViewProps<T>) {
+  const stamp = status === 'ready' && updatedAt ? ` · Cập nhật lúc ${updatedAt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '';
+  const empty =
+    status === 'loading' ? <StateView kind="loading" title={copy.loading} skeletonRows={4} />
+    : status === 'error' ? <StateView {...payErrorState(error, !!offline, copy.errorTitle)} onRetry={onRetry} />
+    : <StateView kind="empty" title={copy.emptyTitle} message={copy.emptyBody} action={{ label: 'Làm mới', onPress: onRefresh, accessibilityLabel: copy.refreshLabel }} />;
+  return (
+    <FlatList
+      data={status === 'ready' ? items : []}
+      keyExtractor={item => item.id}
+      renderItem={({ item, index }) => renderItem(item, index === 0 && lastSeenId !== item.id, index)}
+      ItemSeparatorComponent={Separator}
+      ListHeaderComponent={
+        <View style={styles.listHead}>
+          <View style={styles.listHeadText}>
+            {title ? <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text> : null}
+            <Text style={styles.caption}>{`Kéo xuống để làm mới${stamp}`}</Text>
+          </View>
+          <PayIconButton icon={<RefreshCw size={20} color={c.ink} />} label={copy.refreshLabel} onPress={onRefresh} />
+        </View>
+      }
+      ListEmptyComponent={empty}
+      contentContainerStyle={styles.listContent}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.navy} colors={[c.navy]} />}
+    />
+  );
+}
+const Separator = () => <View style={styles.separator} />;
+
+export interface SlipListProps<T extends SlipLike> {
+  load: () => Promise<T[]>;
+  seenKey: string;
+  detailRoute: 'PayrollDetail' | 'SalaryDetail';
+  navigation: any;
+  params?: SlipTarget | null;
+  title?: string;
+  copy: SlipListCopy;
+  renderCard: (item: T, isNew: boolean, onPress: () => void) => React.ReactElement;
+  onNewChange?: (isNew: boolean) => void;
+}
+
+/** Loads on focus, keeps the "MỚI" rule (newest slip vs. last opened, same AsyncStorage key) and opens a deep-link target. */
+export function SlipList<T extends SlipLike>({ load, seenKey, detailRoute, navigation, params, title, copy, renderCard, onNewChange }: SlipListProps<T>) {
+  const [items, setItems] = useState<T[]>([]);
+  const [lastSeenId, setLastSeenId] = useState<string | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [failure, setFailure] = useState<{ error: unknown; offline: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [lastSeenSlipId, setLastSeenSlipId] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const latest = useRef({ load, seenKey, detailRoute, navigation, params });
+  latest.current = { load, seenKey, detailRoute, navigation, params };
 
-  const fetchSlips = async () => {
+  const open = useCallback(async (item: T, index: number, notificationId?: string) => {
+    const { seenKey: key, detailRoute: route, navigation: nav } = latest.current;
+    hapticFeedback.action();
+    if (index === 0) {
+      await AsyncStorage.setItem(key, item.id).catch(() => {});
+      setLastSeenId(item.id);
+    }
+    nav.navigate(route, { slipId: item.id, latest: index === 0, ...(notificationId ? { notificationId } : {}) });
+  }, []);
+
+  const fetchList = useCallback(async () => {
+    const { load: fetcher, seenKey: key, navigation: nav, params: target } = latest.current;
     try {
-      const [data, seenId] = await Promise.all([
-        getMyPayrollSlips(),
-        AsyncStorage.getItem(LAST_SEEN_SLIP_KEY),
-      ]);
-      setSlips(data);
-      setLastSeenSlipId(seenId);
-    } catch (err: any) {
-      if (__DEV__) console.warn('[PayrollList] Error fetching slips:', err);
+      const [data, seen] = await Promise.all([fetcher(), AsyncStorage.getItem(key).catch(() => null)]);
+      const list = Array.isArray(data) ? data : [];
+      setItems(list);
+      setLastSeenId(seen);
+      setFailure(null);
+      setStatus('ready');
+      setUpdatedAt(new Date());
+      if (target && (target.slipId || (target.month && target.year))) {
+        nav.setParams?.({ slipId: undefined, month: undefined, year: undefined, notificationId: undefined });
+        const index = findSlip(list, target);
+        if (index >= 0) void open(list[index], index, target.notificationId);
+      }
+    } catch (error) {
+      if (__DEV__) console.warn('[Pay] list failed:', error);
+      setFailure({ error, offline: await isOffline() });
+      setStatus('error');
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [open]);
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchSlips();
-    }, [])
-  );
+  useFocusEffect(useCallback(() => { void fetchList(); }, [fetchList]));
 
-  const handleRefresh = () => {
-    hapticFeedback.touch();
-    setRefreshing(true);
-    fetchSlips();
-  };
-
-  const handleOpenSlip = async (slip: PayrollSlipSummary) => {
-    hapticFeedback.action();
-    // Nếu đây là phiếu mới nhất, lưu đã xem để tắt badge
-    if (slips.length > 0 && slips[0].id === slip.id) {
-      await AsyncStorage.setItem(LAST_SEEN_SLIP_KEY, slip.id);
-      setLastSeenSlipId(slip.id);
-    }
-    navigation.navigate('PayrollDetail', { slipId: slip.id });
-  };
-
-  const renderSlipItem = ({ item, index }: { item: PayrollSlipSummary; index: number }) => {
-    const isNew = index === 0 && lastSeenSlipId !== item.id;
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => handleOpenSlip(item)}
-        style={[
-          styles.card,
-          isNew && styles.cardHighlight,
-        ]}
-      >
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            <View style={styles.iconCircle}>
-              <FileSpreadsheet size={20} color="#FF986A" />
-            </View>
-            <View style={styles.headerTextContainer}>
-              <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
-                Bảng công tháng {item.month}/{item.year}
-              </Text>
-              <Text style={styles.periodSub} numberOfLines={1} ellipsizeMode="tail">
-                {(item.periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công')}
-              </Text>
-            </View>
-          </View>
-
-          {isNew ? (
-            <View style={styles.newBadge}>
-              <Sparkles size={11} color="#ffffff" style={{ marginRight: 3 }} />
-              <Text style={styles.newBadgeText}>MỚI</Text>
-            </View>
-          ) : (
-            <View style={styles.statusBadge}>
-              <CheckCircle2 size={12} color="#52D6A0" style={{ marginRight: 3 }} />
-              <Text style={styles.statusText}>Đã phát hành</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Effective Work Days Highlight */}
-        <View style={styles.effectiveRow}>
-          <View>
-            <Text style={styles.effectiveLabel}>CÔNG TÍNH</Text>
-            <Text style={styles.effectiveSub}>min(thực tế, chuẩn)</Text>
-          </View>
-          <View style={styles.effectiveValueContainer}>
-            <Text style={styles.effectiveValue}>
-              {item.effectiveWorkDays != null ? item.effectiveWorkDays : '--'}
-            </Text>
-            <Text style={styles.effectiveUnit}>công</Text>
-          </View>
-        </View>
-
-        {/* Work Metrics Chips */}
-        <View style={styles.metricsContainer}>
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Công chuẩn</Text>
-            <Text style={styles.metricValue}>
-              {item.standardWorkDays != null ? item.standardWorkDays : '--'}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Công thực tế</Text>
-            <Text style={styles.metricValue}>
-              {item.actualWorkDays != null ? item.actualWorkDays : '--'}
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Nghỉ</Text>
-            <Text style={[styles.metricValue, { color: '#F4C46A' }]}>
-              {item.leaveDays ?? 0} ngày ({item.leaveHours ?? 0}h)
-            </Text>
-          </View>
-
-          <View style={styles.metricDivider} />
-
-          <View style={styles.metricItem}>
-            <Text style={styles.metricLabel}>Tăng ca</Text>
-            <Text style={[styles.metricValue, { color: '#52D6A0' }]}>
-              {item.overtimeHours != null ? `${item.overtimeHours}h` : '0h'}
-            </Text>
-          </View>
-        </View>
-
-        {/* Footer / CTA */}
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerDate}>
-            {item.publishedAt
-              ? `Phát hành: ${new Date(item.publishedAt).toLocaleDateString('vi-VN')}`
-              : 'Đã hoàn tất'}
-          </Text>
-          <View style={styles.viewDetailBtn}>
-            <Text style={styles.viewDetailText}>Xem chi tiết</Text>
-            <ChevronRight size={14} color="#FF986A" />
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const hasNew = status === 'ready' && items.length > 0 && items[0].id !== lastSeenId;
+  const notify = useRef(onNewChange);
+  notify.current = onNewChange;
+  useEffect(() => { notify.current?.(hasNew); }, [hasNew]);
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Header Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => {
-            hapticFeedback.touch();
-            navigation.goBack();
-          }}
-          style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <ArrowLeft size={22} color="#ffffff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Bảng công của tôi</Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <SlipListView
+      items={items}
+      lastSeenId={lastSeenId}
+      status={status}
+      error={failure?.error}
+      offline={failure?.offline}
+      refreshing={refreshing}
+      updatedAt={updatedAt}
+      title={title}
+      copy={copy}
+      renderItem={(item, isNew, index) => renderCard(item, isNew, () => void open(item, index))}
+      onRefresh={() => { hapticFeedback.touch(); setRefreshing(true); void fetchList(); }}
+      onRetry={() => { setStatus('loading'); void fetchList(); }}
+    />
+  );
+}
 
-      {/* Main Body */}
-      {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#FF986A" />
-          <Text style={styles.loadingText}>Đang tải bảng công...</Text>
+export function PayrollCard({ item, isNew, onPress }: { item: PayrollSlipSummary; isNew: boolean; onPress: () => void }) {
+  const title = `Bảng công tháng ${item.month}/${item.year}`;
+  const paid = item.effectiveWorkDays != null ? String(item.effectiveWorkDays) : '--';
+  return (
+    <Card variant={isNew ? 'outlined' : 'surface'} onPress={onPress} accessibilityLabel={`${title}, công tính ${paid} công${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết bảng công">
+      <View style={styles.cardBody}>
+        <View style={styles.head}>
+          <View style={styles.headText}>
+            <Text style={styles.cardTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.caption} numberOfLines={1}>{periodLine(item.periodName)}</Text>
+          </View>
+          <StatusChip isNew={isNew} />
         </View>
-      ) : slips.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <FieldEmptyState
-            title="Chưa có bảng công"
-            description="Khi kỳ công được phát hành, bảng công của bạn sẽ xuất hiện tại đây kèm thông báo chi tiết."
-          />
+        <View style={styles.figureRow}>
+          <View>
+            <Text style={styles.overline}>CÔNG TÍNH</Text>
+            <Text style={styles.caption}>min(thực tế, chuẩn)</Text>
+          </View>
+          <Text style={styles.figure}>{paid}<Text style={styles.unit}> công</Text></Text>
         </View>
-      ) : (
-        <FlatList
-          data={slips}
-          keyExtractor={(item) => item.id}
-          renderItem={renderSlipItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor="#FF986A"
-              colors={['#0A7EA4']}
-            />
-          }
-        />
-      )}
+        <View style={styles.kvGrid}>
+          <Kv label="Công chuẩn" value={days(item.standardWorkDays)} />
+          <Kv label="Công thực tế" value={days(item.actualWorkDays)} />
+          <Kv label="Nghỉ" value={`${item.leaveDays ?? 0} ngày (${item.leaveHours ?? 0}h)`} tone="warn" />
+          <Kv label="Tăng ca" value={`${item.overtimeHours ?? 0}h`} tone="ok" />
+        </View>
+        <CardFooter left={item.publishedAt ? `Phát hành: ${fmtDate(item.publishedAt)}` : 'Đã hoàn tất'} />
+      </View>
+    </Card>
+  );
+}
+
+const PAYROLL_COPY: SlipListCopy = {
+  loading: 'Đang tải bảng công...',
+  emptyTitle: 'Chưa có bảng công',
+  emptyBody: 'Khi kỳ công được phát hành, bảng công của bạn sẽ xuất hiện tại đây kèm thông báo chi tiết.',
+  errorTitle: 'Không tải được bảng công',
+  refreshLabel: 'Làm mới danh sách bảng công',
+};
+
+export function PayrollSection({ navigation, params, title, onNewChange }: { navigation: any; params?: SlipTarget | null; title?: string; onNewChange?: (isNew: boolean) => void }) {
+  return (
+    <SlipList<PayrollSlipSummary>
+      load={getMyPayrollSlips}
+      seenKey={LAST_SEEN_PAYROLL_SLIP_KEY}
+      detailRoute="PayrollDetail"
+      navigation={navigation}
+      params={params}
+      title={title}
+      copy={PAYROLL_COPY}
+      onNewChange={onNewChange}
+      renderCard={(item, isNew, onPress) => <PayrollCard item={item} isNew={isNew} onPress={onPress} />}
+    />
+  );
+}
+
+/** Route `PayrollList` (Hôm nay shortcut, Tôi › "Bảng công của tôi", push without a slip id). */
+export default function PayrollListScreen({ navigation, route }: any) {
+  return (
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <ScreenHeader
+        title="Bảng công của tôi"
+        subtitle="Chỉ bảng công của bạn, đã phát hành"
+        onBack={() => { hapticFeedback.touch(); navigation.goBack(); }}
+      />
+      <PayrollSection navigation={navigation} params={route?.params} />
     </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0E1119',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  backBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#ffffff',
-    letterSpacing: 0.3,
-  },
-  listContent: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  card: {
-    backgroundColor: '#1A2030',
-    borderRadius: 26,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 16,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  cardHighlight: {
-    borderColor: 'rgba(16, 185, 129, 0.4)',
-    backgroundColor: 'rgba(24, 30, 28, 0.9)',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  cardHeaderLeft: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginRight: 8,
-  },
-  headerTextContainer: {
-    flex: 1,
-    minWidth: 0,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 130, 72, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 130, 72, 0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  periodSub: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginTop: 1,
-  },
-  newBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FF986A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  newBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#0E1119',
-    letterSpacing: 0.5,
-  },
-  statusBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#52D6A0',
-  },
-  effectiveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 12,
-  },
-  effectiveLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0A7EA4',
-    letterSpacing: 0.5,
-  },
-  effectiveSub: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.45)',
-    marginTop: 1,
-  },
-  effectiveValueContainer: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  effectiveValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#ffffff',
-  },
-  effectiveUnit: {
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.6)',
-    fontWeight: '600',
-  },
-  metricsContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    marginBottom: 12,
-  },
-  metricItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  metricLabel: {
-    fontSize: 10,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginBottom: 3,
-  },
-  metricValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  metricDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 2,
-  },
-  footerDate: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
-  },
-  viewDetailBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  viewDetailText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#0A7EA4',
-  },
+  safeArea: { flex: 1, backgroundColor: c.canvas },
+  listContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, flexGrow: 1 },
+  listHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.sm },
+  listHeadText: { flex: 1, minWidth: 0, gap: 2 },
+  sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
+  separator: { height: theme.spacing.s3 },
+  iconButton: { width: 44, height: 44, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
+  cardBody: { gap: theme.spacing.s3 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+  headText: { flex: 1, minWidth: 0 },
+  cardTitle: { ...theme.typography.bodyStrong, color: c.ink },
+  caption: { ...theme.typography.caption, color: c.inkMuted },
+  overline: { ...theme.typography.overline, color: c.inkMuted },
+  newChip: { borderWidth: 1, borderColor: c.navy },
+  figureRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  figure: { ...theme.typography.figureLg, color: c.ink },
+  unit: { ...theme.typography.body, color: c.inkMuted },
+  kvGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  kv: { flexGrow: 1, flexBasis: '45%', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: 10, gap: 2 },
+  kvLabel: { ...theme.typography.caption, color: c.inkMuted },
+  kvValue: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
+  footerLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  footerLinkText: { ...theme.typography.captionBold, color: c.navy },
 });

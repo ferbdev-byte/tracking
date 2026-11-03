@@ -9,17 +9,22 @@ let cleanups = [];
 const configs = [];
 const react = { memo: component => component, useCallback: callback => callback, useRef: value => ({ current: value }), useState: value => [value, () => {}], useEffect: effect => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); } };
 const native = { AppState: { get currentState() { return active; }, addEventListener: () => ({ remove: () => removals++ }) },
-  Easing: { linear: value => value }, View: 'View', StyleSheet: { create: styles => styles, absoluteFill: {} },
+  Easing: { linear: value => value }, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', Platform: { OS: 'android' }, StyleSheet: { create: styles => styles, absoluteFill: {} },
   Animated: { Value: class { setValue() {} interpolate() { return 0; } }, View: 'AnimatedView',
-    timing: (_value, config) => { configs.push(config); return { start: () => starts++, stop: () => stops++ }; }, loop: () => ({ start: () => starts++, stop: () => stops++ }) } };
+    timing: (_value, config) => { configs.push(config); return { start: () => starts++, stop: () => stops++ }; }, sequence: steps => steps, loop: () => ({ start: () => starts++, stop: () => stops++ }) } };
 Module._load = function(id, parent, main) {
   if (id === 'react') return react;
   if (id === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
   if (id === 'react-native') return native;
-  if (id === 'lucide-react-native') return { MapPin: 'MapPin', Check: 'Check' };
+  if (id === 'lucide-react-native') return new Proxy({}, { get: (_target, key) => String(key) });
   if (id === '@react-navigation/native') return { useIsFocused: () => focused, useFocusEffect: callback => { const cleanup = callback(); if (cleanup) cleanups.push(cleanup); } };
-  if (id === '../../theme/motion') return { useReduceMotion: () => reduced };
-  if (id === '../../theme') return { theme: { colors: { border: '#293447', primary: '#FF8248', primaryLight: '#FFAE86', background: '#0B0E14' } } };
+  if (id === '../../theme/motion' || id === '../theme/motion') return { useReduceMotion: () => reduced };
+  if (id === '../../theme' || id === '../theme') return { motionSpec: { tabDuration: 260 }, theme: { colors: { border: '#E1E5EB', primary: '#1B2F5B', primaryGlow: '#E8EDF7', background: '#F6F7F9', skeletonBase: '#EEF0F4' },
+    radius: { sm: 6 }, motion: { durations: { shimmer: 1200 }, easing: { linear: value => value } } } };
+  // Navigator dependencies that the tab icon does not use.
+  if (/^@react-navigation\/(native-stack|bottom-tabs)$/.test(id)) return { createNativeStackNavigator: () => ({}), createBottomTabNavigator: () => ({}) };
+  if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ bottom: 0 }) };
+  if (id === '@react-native-async-storage/async-storage' || /^\.\.\/(screens|services|api|components|utils)\//.test(id)) return { __esModule: true, default: () => null };
   return original.call(this, id, parent, main);
 };
 const Orbit = require('../src/components/ui/PulseOrbit.tsx').default;
@@ -43,5 +48,23 @@ before = stops; unmount(); assert.equal(stops, before + 1, 'stop reveal on blur/
 reduced = true; cleanups = []; before = starts;
 Reveal({ children: 'content', delay: 100 });
 assert.equal(starts, before, 'reduced motion skips entrance and stagger delay');
+const Skeleton = require('../src/components/ui/Skeleton.tsx').default;
+reduced = false; cleanups = []; before = starts; let firstConfig = configs.length;
+Skeleton({});
+assert.equal(starts, before + 1, 'skeleton shimmer runs when motion is allowed');
+assert.ok(configs.slice(firstConfig).every(config => config.useNativeDriver === true && config.isInteraction === false));
+before = stops; unmount(); assert.equal(stops, before + 1, 'skeleton shimmer stops on unmount');
+reduced = true; cleanups = []; before = starts;
+Skeleton({});
+assert.equal(starts, before, 'reduced motion: skeleton is static');
+const { TabIcon } = require('../src/navigation/AppNavigator.tsx');
+reduced = false; cleanups = []; before = starts; firstConfig = configs.length;
+TabIcon({ focused: true, children: 'icon' });
+assert.equal(starts, before + 1, 'selected tab settles with motion allowed');
+assert.deepEqual([configs.at(-1).duration, configs.at(-1).useNativeDriver, configs.at(-1).isInteraction], [260, true, false]);
+before = stops; unmount(); assert.equal(stops, before + 1, 'tab motion stops on change/unmount');
+reduced = true; cleanups = []; before = starts;
+TabIcon({ focused: true, children: 'icon' });
+assert.equal(starts, before, 'reduced motion: tab selection is static');
 Module._load = original;
-console.log('PASS: floating icon lifecycle, native-driver stagger cleanup and reduced motion');
+console.log('PASS: floating icon lifecycle, native-driver stagger cleanup, skeleton shimmer, tab selection and reduced motion');

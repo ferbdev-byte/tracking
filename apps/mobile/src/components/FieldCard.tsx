@@ -43,25 +43,23 @@ export default function FieldCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: theme.radius.lg,
+    borderRadius: theme.radius.card,
     overflow: 'hidden',
   },
   default: {
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadows.card,
   },
   elevated: {
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    ...theme.shadows.float,
   },
   outlined: {
     backgroundColor: theme.colors.surface,
-    borderWidth: 1.5,
-    borderColor: theme.colors.borderStrong,
+    borderWidth: 1,
+    borderColor: theme.colors.navy,
   },
   subtle: {
     backgroundColor: theme.colors.surfaceElevated,

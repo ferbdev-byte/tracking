@@ -1,29 +1,49 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Clock, Play, ShieldCheck } from 'lucide-react-native';
-import AnimatedButton from '../AnimatedButton';
-import PulseOrbit from '../ui/PulseOrbit';
+import { StyleSheet, Text, View } from 'react-native';
+import { ShieldCheck } from 'lucide-react-native';
+import { Button, Card, Chip } from '../ui';
+import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
 import { theme } from '../../theme';
 
-export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWithoutShift, motion, bottomInset, onStart }: {
+export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWithoutShift, canStart = true, isIT = false, ended = false, bottomInset, onStart, onHistory }: {
   loading: boolean; loadingStep: string; allowTrackingWithoutShift: boolean;
-  motion: boolean; bottomInset: number; onStart: () => void | Promise<void>;
+  /** Khung vào ca 07:30–08:15 đang mở (IT luôn mở). */
+  canStart?: boolean; isIT?: boolean; ended?: boolean;
+  motion?: boolean; bottomInset: number; onStart: () => void | Promise<void>; onHistory?: () => void;
 }) {
+  const H = SHIFT_HOURS;
+  const rows: [string, string][] = [
+    ['Vào ca', `${H.admission} · ${isIT ? 'IT không giới hạn' : 'sau 08:15 tính đi muộn (chấm công linh hoạt không tính)'}`],
+    ['GPS ghi', `${H.morning}, ${H.afternoon}`],
+    ['Nghỉ trưa', `${H.lunch} · GPS và chấm công tạm nghỉ; buổi chiều cần bấm "Tiếp tục làm việc"`],
+    ['Kết thúc', `${H.end} · ca tự kết thúc, GPS dừng`],
+    ['Tăng ca', `đăng ký ${H.overtime}, GPS ghi tới ${H.overtimeEnd}`],
+  ];
   return <View style={[s.page, { paddingBottom: bottomInset + 24 }]}>
-    <View style={s.hero}><View style={{ flex: 1 }}><Text style={s.eyebrow}>Ca làm của bạn</Text><Text style={s.title}>Bắt đầu ca khi bạn sẵn sàng.</Text></View><PulseOrbit size={80} muted={!motion} /></View>
-    <AnimatedButton onPress={onStart} disabled={loading} style={s.startButton} accessibilityRole="button" accessibilityLabel="Bắt đầu ca làm" accessibilityState={{ busy: loading }}>
-      {loading ? <ActivityIndicator size="small" color={c.textInverted} /> : <Play size={20} color={c.textInverted} />}<Text style={s.startText}>{loading ? loadingStep || 'Đang xử lý…' : 'Bắt đầu ca làm'}</Text>
-    </AnimatedButton>
-    <View style={s.infoCard} testID="shift-privacy-card"><View style={s.infoHeader}><View style={s.iconBox}><ShieldCheck size={22} color={c.success} /></View><Text style={s.infoTitle}>Ca làm & quyền riêng tư</Text></View>
-      <View style={s.infoRow}><Clock size={19} color={c.textSecondary} /><Text style={s.infoText}>Giờ hành chính: 08:00 - 17:30</Text></View>
-      <View style={s.infoRow}><ShieldCheck size={19} color={c.success} /><Text style={s.infoText}>Bảo vệ quyền riêng tư</Text></View>
-      <Text style={s.note}>{allowTrackingWithoutShift ? 'Hệ thống tự động theo dõi vị trí trong khung giờ làm việc (08:00 - 17:30).' : 'Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.'}</Text>
-    </View>
+    {ended && <Card><View style={s.stack}>
+      <View style={s.row}><Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Ca gần nhất đã kết thúc</Text><Chip label="Đã kết thúc" tone="mute" /></View>
+      {onHistory && <Button title="Xem lịch sử check-in & ca" variant="ghost" size="sm" style={s.left} onPress={onHistory} />}
+    </View></Card>}
+    <Card><View style={s.stack}>
+      <View><Text style={s.note}>Ca làm của bạn</Text><Text style={s.title} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text></View>
+      <Button title={loading ? loadingStep || 'Đang xử lý…' : 'Bắt đầu ca làm'} onPress={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" size="lg" />
+      {canStart ? <Text style={s.note}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
+        : <Text style={s.warn} accessibilityRole="alert">Chỉ được bắt đầu ca từ {H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
+    </View></Card>
+    <Card><View style={s.stack} testID="shift-privacy-card">
+      <Text style={s.h2} accessibilityRole="header">Ca làm & quyền riêng tư</Text>
+      {rows.map(([k, v]) => <View key={k} style={s.kv}><Text style={s.k}>{k}</Text><Text style={s.v}>{v}</Text></View>)}
+      <View style={[s.row, s.divider]}><ShieldCheck size={20} color={c.successText} /><View style={{ flex: 1 }}><Text style={s.bodyStrong}>Bảo vệ quyền riêng tư</Text>
+        <Text style={s.sub}>{allowTrackingWithoutShift ? `Tài khoản của bạn được bật theo dõi không cần ca: hệ thống tự động theo dõi vị trí trong ${H.morning} và ${H.afternoon} kể cả khi chưa vào ca; ngoài các khung này GPS luôn tắt.` : 'Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.'}</Text></View></View>
+    </View></Card>
   </View>;
 }
-const c = theme.colors;
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
-  page: { paddingHorizontal: 20, paddingTop: 24 }, hero: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 28 }, eyebrow: { fontSize: 13, lineHeight: 20, color: c.primary, marginBottom: 8 }, title: { fontSize: 28, lineHeight: 36, letterSpacing: -0.6, fontWeight: '700', color: c.textPrimary },
-  startButton: { minHeight: 56, borderRadius: 17, backgroundColor: c.primary, paddingVertical: 16, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginBottom: 24 }, startText: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: c.textInverted, flexShrink: 1 },
-  infoCard: { padding: 20, borderRadius: 26, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface }, infoHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 18, marginBottom: 18, borderBottomWidth: 1, borderColor: c.border }, iconBox: { width: 42, height: 42, borderRadius: 15, backgroundColor: c.successLight, alignItems: 'center', justifyContent: 'center' }, infoTitle: { flex: 1, color: c.textPrimary, fontSize: 17, lineHeight: 25, fontWeight: '700' }, infoRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 18 }, infoText: { flex: 1, fontSize: 14, lineHeight: 22, color: c.textPrimary }, note: { fontSize: 13, lineHeight: 21, color: c.textSecondary, marginTop: 4 },
+  page: { paddingHorizontal: sp.s4, gap: sp.s4 }, stack: { gap: sp.s3 }, row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
+  left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  title: { ...t.pageTitle, color: c.ink }, h2: { ...t.sectionTitle, color: c.ink }, note: { ...t.caption, color: c.inkSubtle }, sub: { ...t.body, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
+  warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  kv: { flexDirection: 'row', gap: sp.s3 }, k: { ...t.caption, color: c.inkSubtle, width: 72, paddingTop: 2 }, v: { ...t.body, color: c.ink, flex: 1 },
+  divider: { borderTopWidth: 1, borderColor: c.line, paddingTop: sp.s3, alignItems: 'flex-start' },
 });

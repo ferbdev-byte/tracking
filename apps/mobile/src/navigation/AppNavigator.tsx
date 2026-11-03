@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Animated,
@@ -6,18 +6,24 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Home, MapPin, User, LayoutDashboard, ClipboardList } from 'lucide-react-native';
+import { Home, Clock, User, Users, ClipboardList, Receipt } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
-import { theme, motionSpec } from '../theme';
-import { isReduceMotionEnabled, useReduceMotion } from '../theme/motion';
+import { getAuthToken } from '../services/TokenStorage';
+import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
+import { theme, motionSpec, TAB_BAR_HEIGHT } from '../theme';
+import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
+import PushNotificationsBridge from '../components/PushNotificationsBridge';
+import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
 
 // Screens
 import TermsGate from '../components/TermsGate';
@@ -42,118 +48,139 @@ const Tab = createBottomTabNavigator();
 
 // Height constant including margin for screens to add bottom padding
 // Chiều cao thanh điều hướng dưới để các màn hình tính toán paddingBottom
-export const CUSTOM_TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
+export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 
-function TabContent({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+// MOBILE-TARGET-IA §1 / §5.1. Route names are stable: deep links and navigate('...') depend on them.
+export type TabKey = 'team' | 'home' | 'shift' | 'tasks' | 'pay' | 'me';
+export interface TabSpec { key: TabKey; name: string; title: string; payBadge: boolean }
+const TAB_META: Record<TabKey, { name: string; title: string }> = {
+  team: { name: 'ManagerDashboardTab', title: 'Đội' },
+  home: { name: 'HomeTab', title: 'Hôm nay' },
+  shift: { name: 'TrackingTab', title: 'Ca làm' },
+  tasks: { name: 'TasksTab', title: 'Công việc' },
+  pay: { name: 'PayTab', title: 'Lương' },
+  me: { name: 'ProfileTab', title: 'Tôi' },
+};
+const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
+  team: ManagerDashboardScreen, home: HomeScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
+};
+const TAB_ICONS: Record<string, typeof Home> = {
+  ManagerDashboardTab: Users, HomeTab: Home, TrackingTab: Clock, TasksTab: ClipboardList, PayTab: Receipt, ProfileTab: User,
+};
+export const TEAM_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
+export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
+
+/** Staff (USER/STAFF/EMPLOYEE/…): Hôm nay · Ca làm · Công việc · Lương · Tôi. Team roles: Đội first, Lương inside Tôi. */
+export function tabsForRole(role?: string | null): TabSpec[] {
+  const team = TEAM_ROLES.includes(String(role || '').toUpperCase());
+  const keys: TabKey[] = team ? ['team', 'home', 'shift', 'tasks', 'me'] : ['home', 'shift', 'tasks', 'pay', 'me'];
+  // The "new payslip" dot sits on the tab that leads to Lương: the tab itself, or Tôi for team roles.
+  return keys.map(key => ({ key, ...TAB_META[key], payBadge: key === (team ? 'me' : 'pay') }));
+}
+
+function isNewer(slips: unknown, lastSeenId: string | null) {
+  return Array.isArray(slips) && slips.length > 0 && slips[0]?.id !== lastSeenId;
+}
+
+// The current tab's icon pill settles 2 px upward; static under Reduce Motion (MS-028).
+export function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
-    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, useNativeDriver: true });
+    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [focused, progress, reduceMotion]);
-  return <Animated.View style={[styles.tabContent, focused && styles.tabContentActive, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }] }]}>{children}</Animated.View>;
+  return (
+    <Animated.View style={[styles.tabIcon, focused && styles.tabIconActive, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }] }]}>
+      {children}
+    </Animated.View>
+  );
 }
 
-function BottomTabBar({ state, descriptors, navigation }: any) {
+export function BottomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReduceMotion();
-  const [barWidth, setBarWidth] = useState(0);
-  const selection = useRef(new Animated.Value(state.index)).current;
-  useEffect(() => {
-    if (reduceMotion) { selection.setValue(state.index); return; }
-    const animation = Animated.spring(selection, { toValue: state.index, useNativeDriver: true, speed: 18, bounciness: 4, isInteraction: false });
-    animation.start(); return () => animation.stop();
-  }, [state.index, selection, reduceMotion]);
-  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'ios' ? 10 : 6);
-
   return (
-    <View
-      style={[
-        styles.tabBarContainer,
-        {
-          paddingBottom: bottomPadding,
-        },
-      ]}
-      accessibilityRole="tablist"
-    >
-      <View style={styles.tabBarInner} onLayout={event => setBarWidth(event.nativeEvent.layout.width)}>
-        {barWidth > 0 && <Animated.View pointerEvents="none" style={[styles.tabHighlight, { width: (barWidth - 12) / state.routes.length, transform: [{ translateX: selection.interpolate({ inputRange: [0, state.routes.length - 1], outputRange: [0, (barWidth - 12) * (state.routes.length - 1) / state.routes.length] }) }] }]} />}
-        {state.routes.map((route: any, index: number) => {
-          const { options } = descriptors[route.key];
-          const isFocused = state.index === index;
+    <View style={[styles.tabBar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+      {state.routes.map((route: any, index: number) => {
+        const { options } = descriptors[route.key];
+        const isFocused = state.index === index;
+        const badge = options.tabBarBadge != null;
+        const Icon = TAB_ICONS[route.name] || Home;
+        const color = isFocused ? theme.colors.navy : theme.colors.inkMuted;
 
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!isFocused && !event.defaultPrevented) {
+            hapticFeedback.selection();
+            navigation.navigate(route.name, route.params);
+          }
+        };
 
-            if (!isFocused && !event.defaultPrevented) {
-              hapticFeedback.selection();
-              navigation.navigate(route.name, route.params);
-            }
-          };
-
-          let Icon = Home;
-          if (route.name === 'ManagerDashboardTab') Icon = LayoutDashboard;
-          if (route.name === 'TasksTab') Icon = ClipboardList;
-          if (route.name === 'TrackingTab') Icon = MapPin;
-          if (route.name === 'ProfileTab') Icon = User;
-
-          const iconColor = isFocused ? theme.colors.primary : theme.colors.textTertiary;
-          const textColor = iconColor;
-
-          return (
-            <TouchableOpacity
-              key={route.key}
-              onPress={onPress}
-              style={styles.tabItem}
-              activeOpacity={0.75}
-              accessibilityRole="tab"
-              accessibilityLabel={options.title}
-              accessibilityState={{ selected: isFocused }}
-            >
-              <TabContent focused={isFocused}>
-                <Icon
-                  color={iconColor}
-                  size={20}
-                  strokeWidth={isFocused ? 2.2 : 1.8}
-                />
-                <Text
-                  style={[
-                    styles.tabText,
-                    {
-                      color: textColor,
-                      fontWeight: isFocused ? '600' : '500',
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {options.title}
-                </Text>
-              </TabContent>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+        return (
+          <TouchableOpacity
+            key={route.key}
+            onPress={onPress}
+            style={styles.tabItem}
+            activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityLabel={options.title + (badge ? PAY_BADGE_SUFFIX : '')}
+            accessibilityState={{ selected: isFocused }}
+            aria-selected={isFocused}
+            testID={`tab-${route.name}`}
+          >
+            <TabIcon focused={isFocused}>
+              <Icon color={color} size={22} strokeWidth={isFocused ? 2 : 1.75} />
+              {badge ? <View style={styles.tabDot} /> : null}
+            </TabIcon>
+            <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1}>
+              {options.title}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
 
 function TabNavigator() {
-  const [role, setRole] = useState<string>('USER');
+  // null until the stored role is read, so a manager never lands on the staff tab set first.
+  const [role, setRole] = useState<string | null>(null);
+  const [payUnread, setPayUnread] = useState(false);
+  const isFocused = useIsFocused();
+
+  // Same rule as Home/Tôi: the newest slip differs from the last one the user opened.
+  const checkPayUnread = useCallback(async () => {
+    try {
+      if (!(await getAuthToken())) return;
+      const [slips, salarySlips, lastSeenId, lastSeenSalaryId] = await Promise.all([
+        getMyPayrollSlips().catch(() => []),
+        getMySalarySlips().catch(() => []),
+        AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
+        AsyncStorage.getItem('last_seen_salary_slip_id').catch(() => null),
+      ]);
+      setPayUnread(isNewer(slips, lastSeenId) || isNewer(salarySlips, lastSeenSalaryId));
+    } catch (e) {}
+  }, []);
+
+  // Re-check when MainTabs regains focus, e.g. back from a slip detail.
+  useEffect(() => { if (isFocused) void checkPayUnread(); }, [isFocused, checkPayUnread]);
 
   useEffect(() => {
+    let active = true;
+    let restoring = false;
     const checkRole = async () => {
+      if (!active || restoring) return;
+      restoring = true;
       const t0 = Date.now();
       if (__DEV__) console.log(`[PERF][${t0}] AppNavigator checkRole started`);
       try {
+        const token = await getAuthToken();
+        if (!token) return;
         const userData = await AsyncStorage.getItem('user');
         if (userData) {
           const user = JSON.parse(userData);
-          if (user.role) setRole(user.role.toUpperCase());
+          setRole(prev => (user.role ? String(user.role).toUpperCase() : prev ?? 'USER'));
 
           // Try to sync with server in case local data was cleared
           if (user.id) {
@@ -161,7 +188,8 @@ function TabNavigator() {
           }
 
           const status = await AsyncStorage.getItem('attendance_shift_status');
-          if (status === 'ACTIVE' && user.id) {
+          if (!active || await getAuthToken() !== token) return;
+          if ((status === 'ACTIVE' || status === 'OVERTIME') && user.id && AppState.currentState === 'active') {
             await restoreActiveShiftRuntime(user.id);
           }
         }
@@ -173,56 +201,46 @@ function TabNavigator() {
           );
       } catch (e) {
         console.warn('[AppNavigator] restore failed:', e);
+      } finally {
+        restoring = false;
+        // No token, no stored user or a read failure: fall back to the staff tab set, as before.
+        setRole(prev => prev ?? 'USER');
       }
     };
     checkRole();
     connectSocket();
-  }, []);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') { void checkRole(); void checkPayUnread(); }
+    });
+    return () => { active = false; subscription.remove(); };
+  }, [checkPayUnread]);
 
-  const isManagerOrAdmin = role === 'MANAGER' || role === 'ADMIN';
+  if (!role) return null;
+  const tabs = tabsForRole(role);
 
   return (
     <Tab.Navigator
+      key={tabs[0].key}
       tabBar={(props) => <BottomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: 'transparent' },
       }}
     >
-      {isManagerOrAdmin ? (
+      {tabs.map(tab => (
         <Tab.Screen
-          name="ManagerDashboardTab"
-          component={ManagerDashboardScreen}
-          options={{ title: 'Giám sát' }}
+          key={tab.name}
+          name={tab.name}
+          component={TAB_SCREENS[tab.key]}
+          options={{ title: tab.title, tabBarBadge: tab.payBadge && payUnread ? 'MỚI' : undefined }}
         />
-      ) : (
-        <Tab.Screen
-          name="HomeTab"
-          component={HomeScreen}
-          options={{ title: 'Trang chủ' }}
-        />
-      )}
-      <Tab.Screen
-        name="TrackingTab"
-        component={TrackingScreen}
-        options={{ title: 'Ca làm' }}
-      />
-      <Tab.Screen
-        name="TasksTab"
-        component={TasksScreen}
-        options={{ title: 'Công việc' }}
-      />
-      <Tab.Screen
-        name="ProfileTab"
-        component={ProfileScreen}
-        options={{ title: 'Cá nhân' }}
-      />
+      ))}
     </Tab.Navigator>
   );
 }
 
-function ConsentedTabs() {
-  return <TermsGate><TabNavigator /></TermsGate>;
+function ConsentedTabs({ navigation }: { navigation: any }) {
+  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><TabNavigator /></TermsGate>;
 }
 
 export default function AppNavigator({
@@ -252,6 +270,7 @@ export default function AppNavigator({
       >
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="MainTabs" component={ConsentedTabs} />
+        {/* Reachable for every role (IA §0.4); entry buttons live on Hôm nay / Tôi / Đội. */}
         <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
         <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
@@ -266,54 +285,15 @@ export default function AppNavigator({
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  appRoot: {
-    flex: 1,
-    backgroundColor: '#0E1119',
-  },
-  tabBarContainer: {
-    marginHorizontal: 16,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
-    borderRadius: 22,
-    backgroundColor: '#1A2030',
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 5,
-    elevation: 3,
-  },
-  tabBarInner: {
-    flexDirection: 'row',
-    height: 56,
-    alignItems: 'center',
-    paddingHorizontal: 6,
-  },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: '100%',
-    paddingHorizontal: 1,
-  },
-  tabContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-  },
-  tabContentActive: {
-    backgroundColor: 'transparent',
-  },
-  tabHighlight: { position: 'absolute', left: 6, top: 4, height: 48, borderRadius: 20, backgroundColor: theme.colors.primaryGlow, borderWidth: 1, borderColor: 'rgba(255, 152, 106, 0.12)' },
-  tabText: {
-    fontSize: 11,
-    marginTop: 2,
-    letterSpacing: 0,
-  },
+  appRoot: { flex: 1, backgroundColor: c.canvas },
+  // Calm bottom bar: surface with a `line` hairline above, 60 px tabs, navy-tint pill on the current icon.
+  tabBar: { flexDirection: 'row', backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line },
+  tabItem: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2, gap: 2 },
+  tabIcon: { width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tabIconActive: { backgroundColor: c.navyTint },
+  tabDot: { position: 'absolute', top: 0, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
+  tabText: { fontSize: 11, lineHeight: 14, fontWeight: '500', textAlign: 'center' },
+  tabTextActive: { fontWeight: '600' },
 });

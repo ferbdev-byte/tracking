@@ -1,10 +1,46 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import { BlurView } from 'expo-blur';
-import { X, Send, Bug, Smartphone, Globe } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TextInput, ScrollView, Platform, TouchableOpacity } from 'react-native';
+import axios from 'axios';
 import * as Updates from 'expo-updates';
+import Constants from 'expo-constants';
+import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
-import AnimatedButton from '../components/AnimatedButton';
+import { Button, Sheet, errorStatus } from '../components/ui';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+export type SupportCategory = 'BUG' | 'FEEDBACK' | 'ACCOUNT' | 'OTHER';
+// Same labels as the server (SUPPORT_CATEGORY_LABELS); BUG is the default.
+export const SUPPORT_CATEGORIES: Array<[SupportCategory, string]> = [['BUG', 'Báo lỗi'], ['FEEDBACK', 'Góp ý'], ['ACCOUNT', 'Tài khoản'], ['OTHER', 'Hỗ trợ khác']];
+export const SUPPORT_MAX_LENGTH = 2000;
+
+/** POST /api/v1/support/report — 201 { success, receivedAt }. */
+export async function sendSupportReport(category: SupportCategory, message: string): Promise<{ receivedAt?: string }> {
+  const token = await getAuthToken();
+  if (!token) throw Object.assign(new Error('NO_SESSION'), { response: { status: 401 } });
+  const ota = Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded';
+  const { data } = await axios.post(`${API_URL}/api/v1/support/report`, {
+    category,
+    message: message.trim(),
+    appVersion: `${Constants.expoConfig?.version || '?'} · OTA ${ota} · ${Updates.channel || 'không kênh'}`.slice(0, 100),
+    platform: `${Platform.OS} ${Platform.Version ?? ''}`.trim().slice(0, 50),
+  }, { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 });
+  return data ?? {};
+}
+
+/** 429 keeps the server's own words (5 reports / 10 minutes); 400 shows the field rule; never a fake success. */
+export function supportError(error: unknown): { tone: 'warn' | 'danger'; title: string; message: string } {
+  const status = errorStatus(error);
+  const data = (error as { response?: { data?: { error?: unknown; details?: Array<{ path?: unknown[]; message?: unknown }> } } })?.response?.data;
+  const serverText = typeof data?.error === 'string' && data.error.trim() ? data.error : '';
+  if (status === 429) return { tone: 'warn', title: 'Tạm dừng gửi báo cáo', message: serverText || 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau ít phút.' };
+  if (status === 400) {
+    const detail = data?.details?.find(d => Array.isArray(d.path) && d.path[0] === 'message')?.message;
+    return { tone: 'danger', title: 'Chưa gửi được báo cáo', message: typeof detail === 'string' ? detail : 'Nội dung báo cáo chưa hợp lệ. Kiểm tra lại rồi gửi.' };
+  }
+  if (status === 401) return { tone: 'danger', title: 'Chưa gửi được báo cáo', message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' };
+  if (!status) return { tone: 'danger', title: 'Chưa gửi được báo cáo', message: 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.' };
+  return { tone: 'danger', title: 'Chưa gửi được báo cáo', message: serverText || 'Chưa gửi được báo cáo. Vui lòng thử lại.' };
+}
 
 interface SupportModalProps {
   visible: boolean;
@@ -13,164 +49,108 @@ interface SupportModalProps {
 }
 
 export default function SupportModal({ visible, onClose, profile }: SupportModalProps) {
-  const [bugDescription, setBugDescription] = useState('');
+  const [category, setCategory] = useState<SupportCategory>('BUG');
+  const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{ tone: 'ok' | 'warn' | 'danger'; title: string; message: string } | null>(null);
+  useEffect(() => { if (visible) setResult(null); }, [visible]);
 
-  const handleSubmit = () => {
-    if (!bugDescription.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng mô tả lỗi hoặc góp ý của bạn trước khi gửi.');
+  const handleSubmit = async () => {
+    if (loading) return;
+    if (!message.trim()) {
+      setResult({ tone: 'danger', title: 'Thiếu nội dung', message: 'Vui lòng mô tả lỗi hoặc góp ý của bạn trước khi gửi.' });
       return;
     }
-
-    setLoading(true);
-    // Simulate API call for bug reporting
-    setTimeout(() => {
-      setLoading(false);
-      setBugDescription('');
-      Alert.alert(
-        'Thành công 🎉', 
-        'Cảm ơn bạn! Báo cáo lỗi của bạn đã được gửi đến nhóm phát triển.',
-        [{ text: 'Đóng', onPress: onClose }]
-      );
-    }, 1200);
+    setLoading(true); setResult(null);
+    try {
+      const data = await sendSupportReport(category, message);
+      const at = data.receivedAt ? new Date(data.receivedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+      setMessage('');
+      setResult({ tone: 'ok', title: 'Đã gửi báo cáo', message: `Bộ phận IT đã nhận${at ? ` lúc ${at}` : ''} và sẽ liên hệ nếu cần thêm thông tin.` });
+    } catch (error) {
+      setResult(supportError(error));
+    } finally { setLoading(false); }
   };
 
-  const getSystemInfo = () => {
-    return [
-      { label: 'Người báo cáo', value: profile?.fullName || profile?.username || 'Unknown' },
-      { label: 'Hệ điều hành', value: `${Platform.OS.toUpperCase()} ${Platform.Version}` },
-      { label: 'Kênh cập nhật', value: Updates.channel || 'development' },
-      { label: 'Mã phiên bản (OTA)', value: Updates.isEmbeddedLaunch ? 'Bản gốc (APK/IPA)' : (Updates.updateId ? Updates.updateId.substring(0,8) : 'Không có') },
-    ];
-  };
+  const info = [
+    ['Người báo cáo', profile?.fullName || profile?.username || 'Không rõ'],
+    ['Hệ điều hành', `${Platform.OS} ${Platform.Version ?? ''}`.trim()],
+    ['Kênh cập nhật', Updates.channel || 'development'],
+    ['Mã phiên bản (OTA)', Updates.isEmbeddedLaunch ? 'Bản gốc (APK/IPA)' : (Updates.updateId ? Updates.updateId.substring(0, 8) : 'Không có')],
+  ];
+  const tone = result ? toneColors[result.tone] : null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <BlurView intensity={20} tint="light" style={styles.overlay}>
-          <View style={styles.modalContent}>
-            
-            <View style={styles.header}>
-              <View style={styles.titleRow}>
-                <Bug size={24} color={theme.colors.primary} />
-                <Text style={styles.title}>Hỗ trợ & Báo lỗi</Text>
-              </View>
-              <AnimatedButton onPress={onClose} style={styles.closeBtn}>
-                <X size={24} color={theme.colors.textSecondary} />
-              </AnimatedButton>
-            </View>
+    <Sheet visible={visible} onClose={onClose} title="Hỗ trợ & báo lỗi" closeLabel="Đóng hỗ trợ">
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Text style={styles.label}>Loại báo cáo</Text>
+        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Loại báo cáo">
+          {SUPPORT_CATEGORIES.map(([value, text]) => {
+            const selected = value === category;
+            return <TouchableOpacity key={value} accessibilityRole="radio" accessibilityState={{ selected, checked: selected, disabled: loading }} disabled={loading}
+              onPress={() => setCategory(value)} style={[styles.choice, selected && styles.choiceOn]}>
+              <Text style={[styles.choiceText, selected && styles.choiceTextOn]}>{text}</Text>
+            </TouchableOpacity>;
+          })}
+        </View>
 
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-              
-              <View style={styles.infoBox}>
-                <Text style={styles.infoTitle}>THÔNG TIN HỆ THỐNG GỬI KÈM</Text>
-                {getSystemInfo().map((info, idx) => (
-                  <View key={idx} style={styles.infoRow}>
-                    <Text style={styles.infoLabel}>{info.label}</Text>
-                    <Text style={styles.infoValue}>{info.value}</Text>
-                  </View>
-                ))}
-              </View>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Thông tin hệ thống gửi kèm</Text>
+        <View style={styles.grid}>
+          {info.map(([label, value]) => <View key={label} style={styles.kv}><Text style={styles.caption}>{label}</Text><Text selectable style={styles.value}>{value}</Text></View>)}
+        </View>
 
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Mô tả chi tiết vấn đề / Góp ý</Text>
-                <TextInput
-                  style={styles.textArea}
-                  placeholder="Bạn đang gặp khó khăn gì? Có tính năng nào hoạt động không đúng ý muốn không?"
-                  placeholderTextColor={theme.colors.textTertiary}
-                  value={bugDescription}
-                  onChangeText={setBugDescription}
-                  multiline
-                  numberOfLines={6}
-                  textAlignVertical="top"
-                />
-              </View>
+        <View style={styles.field}>
+          <Text style={styles.label}>Mô tả chi tiết vấn đề / Góp ý</Text>
+          <TextInput
+            style={styles.textArea}
+            accessibilityLabel="Mô tả chi tiết vấn đề / Góp ý"
+            placeholder="Bạn gặp lỗi gì, ở màn nào, lúc mấy giờ?"
+            placeholderTextColor={theme.colors.inkSubtle}
+            value={message}
+            onChangeText={text => { setMessage(text); if (result?.tone !== 'warn') setResult(null); }}
+            editable={!loading}
+            maxLength={SUPPORT_MAX_LENGTH}
+            multiline
+            numberOfLines={6}
+            textAlignVertical="top"
+          />
+          <Text style={[styles.caption, styles.counter]}>{message.length}/{SUPPORT_MAX_LENGTH}</Text>
+        </View>
 
-            </ScrollView>
-
-            <View style={styles.footer}>
-              <AnimatedButton
-                onPress={handleSubmit}
-                disabled={loading}
-                style={styles.submitBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Gửi báo cáo hỗ trợ"
-              >
-                {loading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Text style={styles.submitBtnText}>GỬI BÁO CÁO</Text>
-                    <Send size={18} color="#FFFFFF" />
-                  </>
-                )}
-              </AnimatedButton>
-            </View>
-
-          </View>
-        </BlurView>
-      </KeyboardAvoidingView>
-    </Modal>
+        {result && tone ? <View style={[styles.result, { backgroundColor: tone.bg }]} accessibilityRole={result.tone === 'ok' ? undefined : 'alert'} accessibilityLiveRegion="polite">
+          <Text style={[styles.resultTitle, { color: tone.fg }]}>{result.title}</Text>
+          <Text style={[styles.resultText, { color: tone.fg }]}>{result.message}</Text>
+        </View> : null}
+        <Button title="Gửi báo cáo" accessibilityLabel="Gửi báo cáo hỗ trợ" loading={loading} onPress={handleSubmit} />
+        <Text style={styles.caption}>Báo cáo gửi tới quản trị cấp cao và IT của tổ chức. Không kèm vị trí hay nhật ký trên máy.</Text>
+      </ScrollView>
+    </Sheet>
   );
 }
 
+const c = theme.colors;
+const toneColors = {
+  ok: { bg: c.successTint, fg: c.successText },
+  warn: { bg: c.warningTint, fg: c.warningText },
+  danger: { bg: c.dangerTint, fg: c.dangerText },
+};
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  modalContent: {
-    backgroundColor: theme.colors.background,
-    borderTopLeftRadius: theme.radius.xl,
-    borderTopRightRadius: theme.radius.xl,
-    borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1,
-    borderColor: theme.colors.border,
-    height: '85%',
-    ...theme.shadows.float,
-  },
-  header: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    padding: theme.spacing.xl,
-    borderBottomWidth: 1, borderBottomColor: theme.colors.border,
-  },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  title: { ...theme.typography.h2, color: theme.colors.textPrimary },
-  closeBtn: { padding: 4 },
-  
-  scrollContent: { padding: theme.spacing.xl, paddingBottom: 40 },
-  
-  infoBox: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.radius.lg,
-    borderWidth: 1, borderColor: theme.colors.border,
-    marginBottom: theme.spacing.xl,
-  },
-  infoTitle: { ...theme.typography.caption, color: theme.colors.primary, marginBottom: theme.spacing.md },
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
-  infoLabel: { ...theme.typography.body, color: theme.colors.textSecondary },
-  infoValue: { ...theme.typography.body, color: theme.colors.textPrimary, fontWeight: '600' },
-
-  inputGroup: { gap: 8 },
-  inputLabel: { ...theme.typography.bodyLg, color: theme.colors.textPrimary, fontWeight: '600' },
-  textArea: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1, borderColor: theme.colors.border,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
-    ...theme.typography.body,
-    color: theme.colors.textPrimary,
-    minHeight: 140,
-  },
-
-  footer: {
-    padding: theme.spacing.xl,
-    borderTopWidth: 1, borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-  },
-  submitBtn: {
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12,
-    paddingVertical: 16,
-    borderRadius: theme.radius.lg,
-    minHeight: 52,
-  },
-  submitBtnText: { ...theme.typography.h3, color: '#0E1119', fontSize: 15, fontWeight: '700' },
+  body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
+  label: { ...theme.typography.bodyStrong, color: c.ink },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  choice: { minHeight: 44, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, justifyContent: 'center' },
+  choiceOn: { borderColor: c.navy, backgroundColor: c.navyTint },
+  choiceText: { ...theme.typography.body, color: c.ink },
+  choiceTextOn: { color: c.navy, fontWeight: '600' },
+  sectionTitle: { ...theme.typography.overline, color: c.inkMuted, marginTop: theme.spacing.xs },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  kv: { width: '48%', flexGrow: 1, gap: 2, padding: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  caption: { ...theme.typography.caption, color: c.inkMuted },
+  value: { ...theme.typography.body, color: c.ink },
+  field: { gap: 6 },
+  textArea: { minHeight: 140, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, fontSize: 16, lineHeight: 22, color: c.ink, backgroundColor: c.surface },
+  counter: { alignSelf: 'flex-end' },
+  result: { borderRadius: theme.radius.control, padding: theme.spacing.s3, gap: 2 },
+  resultTitle: { ...theme.typography.bodyStrong },
+  resultText: { ...theme.typography.body },
 });

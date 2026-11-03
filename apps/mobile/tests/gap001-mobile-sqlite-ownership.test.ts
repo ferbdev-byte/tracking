@@ -82,6 +82,7 @@ const mockTaskManager = {
 // OVERRIDE REQUIRE CACHE
 const Module = require('module');
 const originalRequire = Module.prototype.require;
+const secureItems = new Map<string, string>();
 Module.prototype.require = function(id: string) {
   if (id === '@react-native-async-storage/async-storage') return mockAsyncStorage;
   if (id === 'expo-sqlite') return mockSQLite;
@@ -92,6 +93,9 @@ Module.prototype.require = function(id: string) {
   if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
   if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
   if (id === 'expo-file-system/legacy') return { deleteAsync: async () => {} };
+  if (id === './ShiftPrivacy') return { ...originalRequire.apply(this, arguments), canCollectLocation: async () => true };
+  if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async (k: string) => secureItems.get(k) ?? null, setItemAsync: async (k: string, v: string) => { secureItems.set(k, v); }, deleteItemAsync: async (k: string) => { secureItems.delete(k); } };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === 'axios') return {
     interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {
@@ -133,7 +137,7 @@ const runTests = async () => {
     (global as any).networkRequests = [];
 
     // User A login
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
     
     // A creates offline events
@@ -150,7 +154,7 @@ const runTests = async () => {
     await logout();
 
     // B logins
-    await mockAsyncStorage.setItem('auth_token', 'tokenB');
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userB' }));
 
     // B runs sync
@@ -174,14 +178,14 @@ const runTests = async () => {
     await insertLocation('locA', 'userA', 1, 1, 10, 0, 0, new Date().toISOString());
     await insertLocation('locB', 'userB', 1, 1, 10, 0, 0, new Date().toISOString());
     
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
     let reqsForA = (global as any).networkRequests;
     let bDataInA = reqsForA.some((req: any) => JSON.stringify(req.data).includes('userB'));
     assert(!bDataInA, 'sync(A) ONLY gets A data, completely ignores B data');
     
     (global as any).networkRequests = [];
-    await mockAsyncStorage.setItem('auth_token', 'tokenB');
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
     await syncAll('userB');
     let reqsForB = (global as any).networkRequests;
     let aDataInB = reqsForB.some((req: any) => JSON.stringify(req.data).includes('userA'));
@@ -200,7 +204,7 @@ const runTests = async () => {
     // Simulate App Kill (reload AsyncStorage from disk)
     loadAsyncStorage();
     
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
     const restartedLocs = (global as any).networkRequests.filter((req: any) => req.url.includes('/location/batch'));
     assert(restartedLocs.length > 0 && restartedLocs[0].data.locations[0].userId === 'userA', 'userId is preserved via real SQLite persistence across app restarts');
@@ -218,7 +222,7 @@ const runTests = async () => {
       .run('legacyLoc', null, 1, 1, 10, 0, 0, new Date().toISOString());
 
     // Login A
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
 
     const hasLegacyData = (global as any).networkRequests.some((req: any) => JSON.stringify(req.data).includes('legacyLoc'));
@@ -245,7 +249,7 @@ const runTests = async () => {
     await initTaskQueue();
 
     // 1. User A tạo task update
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
     await queueTaskUpdate('TASK', 'task_A1', 'COMPLETED', 'userA');
 
@@ -255,7 +259,7 @@ const runTests = async () => {
     ).run(null, 'TASK', 'task_legacy', 'IN_PROGRESS', new Date().toISOString());
 
     // 3. User B đăng nhập và sync
-    await mockAsyncStorage.setItem('auth_token', 'tokenB');
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userB' }));
     await syncTaskUpdates('userB');
 
@@ -274,7 +278,7 @@ const runTests = async () => {
 
     // 5. User A đăng nhập lại và sync
     (global as any).networkRequests = [];
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
     await syncTaskUpdates('userA');
 

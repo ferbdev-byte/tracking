@@ -8,14 +8,15 @@ import {
   TextStyle,
   StyleProp,
   ActivityIndicator,
-  Vibration,
-  Platform,
   View,
 } from 'react-native';
-import { theme } from '../../theme';
+import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
+// Calm: primary = navy fill; secondary = surface + control border; ghost = no chrome;
+// danger = outlined in danger-text (status colours are never large fills). `accent` and
+// `outline` are kept for existing callers and render as primary / navy-outlined.
 export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
@@ -33,7 +34,12 @@ export interface ButtonProps {
   children?: React.ReactNode;
   haptic?: boolean;
   accessibilityLabel?: string;
+  accessibilityHint?: string;
+  testID?: string;
 }
+
+const c = theme.colors;
+const FILLED: ButtonVariant[] = ['primary', 'accent'];
 
 export default function Button({
   onPress,
@@ -49,35 +55,21 @@ export default function Button({
   children,
   haptic = true,
   accessibilityLabel,
+  accessibilityHint,
+  testID,
 }: ButtonProps) {
   const scale = useRef(new Animated.Value(1)).current;
+  const isDisabled = disabled || loading;
 
-  const triggerHaptic = () => {
-    if (!haptic) return;
-    hapticFeedback.touch();
+  const springTo = (toValue: number) => {
+    if (isDisabled || isReduceMotionEnabled()) return;
+    Animated.spring(scale, { toValue, useNativeDriver: true, friction: 8, tension: 60 }).start();
   };
 
   const handlePressIn = () => {
-    if (disabled || loading) return;
-    triggerHaptic();
-    if (isReduceMotionEnabled()) return;
-    Animated.spring(scale, {
-      toValue: 0.96,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 60,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    if (disabled || loading) return;
-    if (isReduceMotionEnabled()) return;
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 50,
-    }).start();
+    if (isDisabled) return;
+    if (haptic) hapticFeedback.touch();
+    springTo(motionSpec.pressScale);
   };
 
   const variantStyle = styles[variant] || styles.primary;
@@ -85,43 +77,25 @@ export default function Button({
   const textVariantStyle = styles[`text_${variant}`] || styles.text_primary;
   const textSizeStyle = styles[`textSize_${size}`] || styles.textSize_md;
 
-  const isDisabled = disabled || loading;
-
   return (
     <TouchableWithoutFeedback
       onPress={isDisabled ? undefined : onPress}
       onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
+      onPressOut={() => springTo(1)}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      testID={testID}
     >
-      <Animated.View
-        style={[
-          styles.base,
-          sizeStyle,
-          variantStyle,
-          isDisabled && styles.disabled,
-          style,
-          { transform: [{ scale }] },
-        ]}
-      >
+      <Animated.View style={[styles.base, sizeStyle, variantStyle, isDisabled && styles.disabled, style, { transform: [{ scale }] }]}>
         {loading ? (
-          <ActivityIndicator
-            size="small"
-            color={variant === 'primary' || variant === 'accent' || variant === 'danger' ? theme.colors.textInverted : theme.colors.textPrimary}
-          />
+          <ActivityIndicator size="small" color={FILLED.includes(variant) ? c.onNavy : c.navy} />
         ) : (
           <View style={styles.contentRow}>
             {icon && iconPosition === 'left' && <View style={styles.iconLeft}>{icon}</View>}
-            {title ? (
-              <Text style={[styles.textBase, textSizeStyle, textVariantStyle, textStyle]}>
-                {title}
-              </Text>
-            ) : (
-              children
-            )}
+            {title ? <Text style={[styles.textBase, textSizeStyle, textVariantStyle, textStyle]}>{title}</Text> : children}
             {icon && iconPosition === 'right' && <View style={styles.iconRight}>{icon}</View>}
           </View>
         )}
@@ -131,99 +105,31 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: {
-    borderRadius: theme.radius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  contentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconLeft: {
-    marginRight: theme.spacing.sm,
-  },
-  iconRight: {
-    marginLeft: theme.spacing.sm,
-  },
-  disabled: {
-    opacity: 0.55,
-  },
-  // Sizes
-  size_sm: {
-    minHeight: 38,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.xs,
-  },
-  size_md: {
-    minHeight: theme.touchTarget.buttonHeight,
-    paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm + 2,
-  },
-  size_lg: {
-    minHeight: theme.touchTarget.largeButtonHeight,
-    paddingHorizontal: theme.spacing.xl,
-    paddingVertical: theme.spacing.md,
-  },
+  base: { borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
+  contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  iconLeft: { marginRight: theme.spacing.sm },
+  iconRight: { marginLeft: theme.spacing.sm },
+  disabled: { opacity: 0.5 },
+  // Sizes: every size keeps the 44 px mobile touch target.
+  size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.xs },
+  size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
+  size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants
-  primary: {
-    backgroundColor: theme.colors.primary,
-    ...theme.shadows.soft,
-  },
-  secondary: {
-    backgroundColor: theme.colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: theme.colors.borderStrong,
-  },
-  accent: {
-    backgroundColor: theme.colors.accent,
-    ...theme.shadows.accent,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: theme.colors.primary,
-  },
-  danger: {
-    backgroundColor: theme.colors.danger,
-    ...theme.shadows.danger,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-  // Text Styles
-  textBase: {
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    textAlign: 'center',
-  },
-  textSize_sm: {
-    fontSize: 13,
-  },
-  textSize_md: {
-    fontSize: 15,
-  },
-  textSize_lg: {
-    fontSize: 16.5,
-  },
-  text_primary: {
-    color: theme.colors.textInverted,
-  },
-  text_secondary: {
-    color: theme.colors.textPrimary,
-  },
-  text_accent: {
-    color: theme.colors.textInverted,
-  },
-  text_outline: {
-    color: theme.colors.primary,
-  },
-  text_danger: {
-    color: theme.colors.textInverted,
-  },
-  text_ghost: {
-    color: theme.colors.textPrimary,
-  },
+  primary: { backgroundColor: c.navy, borderColor: c.navy },
+  accent: { backgroundColor: c.navy, borderColor: c.navy },
+  secondary: { backgroundColor: c.surface, borderColor: c.borderControl },
+  outline: { backgroundColor: c.surface, borderColor: c.navy },
+  danger: { backgroundColor: c.surface, borderColor: c.dangerText },
+  ghost: { backgroundColor: 'transparent' },
+  // Text
+  textBase: { fontWeight: '600', textAlign: 'center' },
+  textSize_sm: { fontSize: 14, lineHeight: 20 },
+  textSize_md: { fontSize: 14, lineHeight: 20 },
+  textSize_lg: { fontSize: 16, lineHeight: 24 },
+  text_primary: { color: c.onNavy },
+  text_accent: { color: c.onNavy },
+  text_secondary: { color: c.ink },
+  text_outline: { color: c.navy },
+  text_danger: { color: c.dangerText },
+  text_ghost: { color: c.navy },
 });

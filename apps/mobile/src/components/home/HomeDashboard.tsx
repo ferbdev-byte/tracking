@@ -1,78 +1,154 @@
+import WeatherCard from './WeatherCard';
 import FieldPulseLogo from '../FieldPulseLogo';
 import React from 'react';
-import { Image, StyleSheet, Text, View, ScrollView } from 'react-native';
-import { Activity, Play, ArrowUpRight, ArrowRight, ShieldCheck, Cloud, CloudOff, Banknote, FileSpreadsheet, CalendarDays, BarChart2, Users, MapPin } from 'lucide-react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChevronRight, ShieldCheck, Cloud, CloudOff, Banknote, FileSpreadsheet, CalendarDays, PenLine, Users, MapPinOff, FileText } from 'lucide-react-native';
 import AnimatedButton from '../AnimatedButton';
-import PulseOrbit from '../ui/PulseOrbit';
-import Skeleton from '../ui/Skeleton';
+import { Button, Card, Chip, ChipTone, Skeleton, StateView } from '../ui';
 import ScreenReveal from '../ui/ScreenReveal';
+import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
 import { theme } from '../../theme';
 
-interface Notice { id: string; title: string; body?: string; onPress: () => void }
+interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
+export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
 export interface HomeDashboardProps {
-  name: string; employeeCode?: string; avatarUrl?: string; status: string; elapsed: string;
+  ownerId?: string; name: string; avatarUrl?: string; status: string; elapsed: string;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
-  stage: 'idle' | 'processing' | 'success'; salaryUnread: boolean; payrollUnread: boolean;
-  showStaff: boolean; notices: Notice[]; onWork: () => void; onNavigate: (route: string) => void;
+  /** Khung vào ca đang mở (07:30–08:15) hoặc vai trò IT. */
+  canStart: boolean;
+  salaryUnread: boolean; payrollUnread: boolean; showStaff: boolean;
+  notices: Notice[]; noticeError?: unknown; onRetryNotices?: () => void;
+  /** null = đang tải; todoError = mọi nguồn đều lỗi (không che lỗi thành trống). */
+  todos: Todo[] | null; todoError?: boolean; onRetryTodos?: () => void;
+  onStart: () => void; onRefresh: () => void; onNavigate: (route: string) => void;
 }
+
+const SHIFT_CHIP: Record<string, [string, ChipTone, string]> = {
+  ACTIVE: ['Trong ca', 'ok', 'Ca làm đang mở'],
+  ON_BREAK: ['Tạm nghỉ', 'warn', 'Đang tạm nghỉ · mở ca để tiếp tục'],
+  OVERTIME: ['Tăng ca', 'info', `Đang tăng ca · GPS ghi tới ${SHIFT_HOURS.overtimeEnd}`],
+  ENDED: ['Đã kết thúc', 'mute', 'Ca gần nhất đã kết thúc'],
+};
+
 export default function HomeDashboard(p: HomeDashboardProps) {
   const active = ['ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(p.status);
-  const status = p.status === 'ON_BREAK' ? 'Tạm nghỉ' : p.status === 'OVERTIME' ? 'Tăng ca' : active ? 'Trong ca' : 'Chưa vào ca';
+  const [label, tone, hint] = SHIFT_CHIP[p.status] || ['Chưa vào ca', 'mute' as ChipTone, 'Chưa bắt đầu ca'];
+  const first = p.name.trim().split(' ').at(-1) || p.name;
+  const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const syncText = !p.online ? `Ngoại tuyến · Dữ liệu được giữ trên thiết bị${p.pending ? ` · ${p.pending} mục đang chờ đồng bộ` : ''}` : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ';
   const actions = [
-    { title: 'Phiếu lương', sub: 'Phiếu lương của bạn', route: 'SalaryList', Icon: Banknote, unread: p.salaryUnread },
-    { title: 'Bảng công', sub: 'Ngày công & tăng ca', route: 'PayrollList', Icon: FileSpreadsheet, unread: p.payrollUnread },
-    { title: 'Xin phép', sub: 'Sắp xếp thời gian', route: 'LeaveScreen', Icon: CalendarDays, unread: false },
-    { title: 'Báo cáo', sub: 'Ghi nhận công việc', route: 'ReportScreen', Icon: BarChart2, unread: false },
-    ...(p.showStaff ? [{ title: 'Nhân sự', sub: 'Kết nối đồng đội', route: 'StaffScreen', Icon: Users, unread: false }] : []),
+    { title: 'Phiếu lương', route: 'SalaryList', Icon: Banknote, unread: p.salaryUnread, unreadLabel: 'có phiếu mới chưa xem' },
+    { title: 'Bảng công', route: 'PayrollList', Icon: FileSpreadsheet, unread: p.payrollUnread, unreadLabel: 'có bảng công mới chưa xem' },
+    { title: 'Xin phép', route: 'LeaveScreen', Icon: CalendarDays, unread: false, unreadLabel: '' },
+    { title: 'Báo cáo', route: 'ReportScreen', Icon: PenLine, unread: false, unreadLabel: '' },
+    ...(p.showStaff ? [{ title: 'Nhân sự', route: 'StaffScreen', Icon: Users, unread: false, unreadLabel: '' }] : []),
   ];
-  return <View style={s.page}>
-    <View style={s.masthead}><View style={s.brand}><FieldPulseLogo size={34} /><Text style={s.wordmark}>FieldPulse</Text></View>
-      <AnimatedButton onPress={() => p.onNavigate('ProfileTab')} accessibilityRole="button" accessibilityLabel="Mở hồ sơ cá nhân" style={s.avatar}>
-        {p.avatarUrl ? <Image source={{ uri: p.avatarUrl }} style={s.avatarImage} /> : <Text style={s.avatarLetter}>{p.name.charAt(0).toUpperCase()}</Text>}
+  return <View>
+    {!p.online && <View style={s.offline} accessibilityRole="alert"><CloudOff size={18} color={c.warningText} /><Text style={s.offlineText}>Ngoại tuyến{p.pending ? ` · ${p.pending} mục chờ đồng bộ` : ''}. Dữ liệu được giữ trên thiết bị.</Text></View>}
+    <View style={s.masthead}>
+      <FieldPulseLogo size={28} /><Text style={s.wordmark}>FieldPulse</Text>
+      <AnimatedButton onPress={() => p.onNavigate('ProfileTab')} accessibilityRole="button" accessibilityLabel="Mở hồ sơ cá nhân" style={s.avatarHit}>
+        {p.avatarUrl ? <Image source={{ uri: p.avatarUrl }} style={s.avatar} /> : <View style={s.avatar}><Text style={s.avatarLetter}>{p.name.charAt(0).toUpperCase()}</Text></View>}
       </AnimatedButton>
     </View>
-    <View style={s.greetingRow}><View style={{ flex: 1 }}><Text style={s.greeting}>Chào {p.name.trim().split(' ').at(-1)} 👋</Text><Text style={s.headline}>{active ? 'Công việc đang vào nhịp.' : 'Một ngày mới, một nhịp làm việc mới.'}</Text></View><Text style={s.date}>{new Date().toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })}</Text></View>
-    <ScreenReveal fill={false} delay={40}>
-    <View style={s.session}>
-      <View style={s.sessionTop}><View style={s.status}><View style={[s.dot, { backgroundColor: active ? theme.colors.success : theme.colors.primary }]} /><Text style={s.statusText}>{status}</Text></View><Text style={s.serial}>Ca làm hôm nay</Text></View>
-      <View style={s.sessionBottom}><View style={{ flex: 1 }}>{p.loading ? <Skeleton width="90%" height={54} /> : <Text adjustsFontSizeToFit minimumFontScale={0.65} numberOfLines={1} style={s.timer}>{active ? p.elapsed : '00h 00m'}</Text>}<Text style={s.sessionLabel}>Thời gian làm việc</Text></View>
-        <View style={s.orbitCrop}><PulseOrbit size={100} muted={p.status === 'ON_BREAK'} /></View>
+    <View style={s.page}>
+      <View>
+        <Text style={s.sub}>Chào {first},</Text>
+        <Text style={s.headline} accessibilityRole="header">{active ? 'Công việc đang vào nhịp.' : 'Một ngày mới, một nhịp làm việc mới.'}</Text>
+        <Text style={s.note}>{today}</Text>
       </View>
-      <Text style={s.sessionHint}>{p.status === 'ON_BREAK' ? 'Đang tạm nghỉ · mở ca để tiếp tục' : active ? 'Ca làm đang mở' : 'Chưa bắt đầu ca'}</Text>
-      <AnimatedButton onPress={p.onWork} disabled={p.loading || (p.stage !== 'idle' && !active)} accessibilityRole="button" accessibilityLabel={active ? 'Mở ca làm việc' : 'Bắt đầu làm việc'} accessibilityState={{ busy: p.loading || p.stage === 'processing' }} style={s.mainAction}>
-        <Text style={s.mainActionText}>{p.stage === 'processing' ? 'Đang chuẩn bị…' : p.stage === 'success' ? 'Sẵn sàng làm việc' : active ? 'Mở ca làm việc' : 'Vào ca làm'}</Text><Play size={20} color={theme.colors.textInverted} />
-      </AnimatedButton>
-    </View>
-    </ScreenReveal>
-    <View style={s.connection}>
-      {p.online ? <Cloud size={15} color={theme.colors.textSecondary} /> : <CloudOff size={15} color={theme.colors.warning} />}
-      <Text style={s.connectionText}>{!p.online ? 'Ngoại tuyến · Dữ liệu được giữ trên thiết bị' : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ'}</Text>
-      {p.online && !p.pending && <View style={[s.dot, { backgroundColor: theme.colors.success }]} />}
-    </View>
-    {!p.locationPermission && <View style={s.warning}><MapPin size={18} color={theme.colors.warning} /><Text style={s.warningText}>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca.</Text></View>}
+      <View style={s.row}>
+        <Text style={[s.note, { flex: 1 }]}>Kéo xuống để làm mới · tự làm mới khi quay lại màn và khi có thông báo lương mới</Text>
+        <Button title="Làm mới" variant="secondary" size="sm" onPress={p.onRefresh} accessibilityLabel="Làm mới Hôm nay" />
+      </View>
 
-    <View style={s.sectionHead}><Text style={s.sectionTitle}>Lối tắt của bạn</Text><Text style={s.micro}>Vuốt để xem →</Text></View>
-    <ScreenReveal fill={false} delay={100}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.actionGrid}>{actions.map((action, index) => <AnimatedButton key={action.route} onPress={() => p.onNavigate(action.route)} style={s.actionTile} accessibilityRole="button" accessibilityLabel={action.title}>
-      <View style={[s.tileTop, { backgroundColor: ['#273C36', '#3F3030', '#32334A', '#29394A'][index % 4] }]}><action.Icon size={23} color={['#9BE1BC', '#FFC091', '#C1B9F5', '#A4D0F4'][index % 4]} />{action.unread && <View style={s.unread} />}</View>
-      <Text style={s.tileTitle}>{action.title}</Text>
-    </AnimatedButton>)}</ScrollView></ScreenReveal>
-    <ScreenReveal fill={false} delay={160}><View style={s.sectionHead}><Text style={s.sectionTitle}>Nhịp hoạt động</Text></View>
-    {p.notices.map(notice => <AnimatedButton key={notice.id} onPress={notice.onPress} style={s.notice} accessibilityRole="button" accessibilityLabel={notice.title}><View style={{ flex: 1 }}><Text style={s.noticeTitle}>{notice.title}</Text><Text style={s.noticeBody}>{notice.body}</Text></View><ArrowUpRight size={20} color={theme.colors.primary} /></AnimatedButton>)}
-    {!p.notices.length && <View style={s.notice}><View style={[s.dot, { backgroundColor: c.primary }]} /><View style={{ flex: 1 }}><Text style={s.noticeTitle}>{active ? 'Ca làm của bạn đang mở' : 'Mọi thứ đã sẵn sàng'}</Text><Text style={s.noticeBody}>{p.status === 'ON_BREAK' ? 'Bạn đang tạm nghỉ. Mở ca để xem các thao tác.' : active ? 'Xem trạng thái và thao tác trong mục Ca làm.' : 'Vào ca khi bạn muốn bắt đầu.'}</Text></View></View>}
-    </ScreenReveal>
-    <AnimatedButton onPress={() => p.onNavigate('TrackingTab')} style={s.privacy} accessibilityRole="button" accessibilityLabel="Xem ca làm và quyền riêng tư"><ShieldCheck size={20} color={theme.colors.primary} /><View style={{ flex: 1 }}><Text style={s.privacyTitle}>Công việc có nhịp. Riêng tư có ranh giới.</Text><Text style={s.privacySub}>Xem trạng thái ca và chính sách ghi nhận vị trí.</Text></View><ArrowRight size={18} color={theme.colors.textTertiary} /></AnimatedButton>
-    
+      <ScreenReveal fill={false} delay={40}>
+        <Card><View style={s.stack}>
+          <View style={s.row}><Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Ca làm hôm nay</Text><Chip label={label} tone={tone} /></View>
+          <View>
+            <Text style={s.note}>Thời gian làm việc</Text>
+            {p.loading ? <Skeleton width="55%" height={36} /> : <Text style={s.timer} accessibilityLabel={`Thời gian làm việc ${active ? p.elapsed : '00h 00m'}`}>{active ? p.elapsed : '00h 00m'}</Text>}
+            <Text style={s.sub}>{hint}</Text>
+          </View>
+          {active ? <Button title={p.status === 'ON_BREAK' ? 'Mở Ca làm để tiếp tục' : 'Mở Ca làm'} onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel={p.status === 'ON_BREAK' ? 'Mở Ca làm để tiếp tục' : 'Mở Ca làm'} />
+            : <>
+              <Button title="Bắt đầu ca" onPress={p.onStart} disabled={p.loading || !p.canStart} accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />
+              {p.canStart ? <Text style={s.note}>Bắt đầu ca thật ngay tại đây (cùng luồng với tab Ca làm), rồi mở Ca làm.</Text>
+                : <Text style={s.warn} accessibilityRole="text">Chỉ được bắt đầu ca từ {SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
+            </>}
+          {p.status === 'ENDED' && <Button title="Xem lịch sử check-in & ca" variant="secondary" onPress={() => p.onNavigate('CheckinHistory')} />}
+          {!p.locationPermission && <View style={s.warnBox}><MapPinOff size={18} color={c.warningText} /><Text style={[s.warnText, { flex: 1 }]}>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca.</Text></View>}
+          <View style={[s.row, s.divider]} accessibilityRole="text">
+            {p.online ? <Cloud size={18} color={c.inkMuted} /> : <CloudOff size={18} color={c.warningText} />}
+            <Text style={[s.sub, { flex: 1 }, !p.online && { color: c.warningText }]}>{syncText}</Text>
+          </View>
+          <Text style={s.note}>Vào ca {SHIFT_HOURS.admission} · GPS ghi {SHIFT_HOURS.morning} và {SHIFT_HOURS.afternoon} · ca tự kết thúc {SHIFT_HOURS.end} · tăng ca (đăng ký {SHIFT_HOURS.overtime}) GPS tới {SHIFT_HOURS.overtimeEnd}. Giờ làm tính từ lúc vào ca, chặn ở {SHIFT_HOURS.end} (tăng ca: {SHIFT_HOURS.overtimeEnd}), trừ thời gian tạm rời ca.</Text>
+        </View></Card>
+      </ScreenReveal>
+
+      <View style={s.section}>
+        <Text style={s.h2} accessibilityRole="header">Việc hôm nay</Text>
+        {p.todos === null ? <StateView kind="loading" skeletonRows={2} title="Đang tải việc hôm nay…" />
+          : p.todoError ? <StateView kind="error" title="Chưa tải được việc hôm nay." onRetry={p.onRetryTodos} />
+          : !p.todos.length ? <Card><Text style={s.sub}>Không có việc nào đang chờ bạn hôm nay.</Text></Card>
+          : <Card padding="xs">{p.todos.map(todo => <Pressable key={todo.key} onPress={() => p.onNavigate(todo.route)} accessibilityRole="button" accessibilityLabel={`${todo.title}, ${todo.count}. ${todo.sub}`} style={({ pressed }) => [s.listRow, pressed && s.pressed]}>
+              <Chip label={String(todo.count)} tone={todo.tone} />
+              <View style={{ flex: 1, minWidth: 0 }}><Text style={s.bodyStrong}>{todo.title}</Text><Text style={s.note}>{todo.sub}</Text></View>
+              <ChevronRight size={18} color={c.inkSubtle} />
+            </Pressable>)}</Card>}
+      </View>
+
+      <ScreenReveal fill={false} delay={100}><View style={s.section}>
+        <Text style={s.h2} accessibilityRole="header">Nhịp hoạt động</Text>
+        {p.noticeError !== undefined && <StateView kind="error" error={p.noticeError} title="Chưa tải được thông báo lương và bảng công." onRetry={p.onRetryNotices} />}
+        {p.notices.length > 0 && <Card padding="xs">{p.notices.map(notice => <Pressable key={notice.id} onPress={notice.onPress} accessibilityRole="button" accessibilityLabel={`${notice.title}, đánh dấu đã đọc và mở`} style={({ pressed }) => [s.listRow, pressed && s.pressed]}>
+          <View style={s.iconTile}><FileText size={20} color={c.navy} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>{notice.kind ? <Chip label={notice.kind} tone="info" /> : null}<Text style={s.bodyStrong}>{notice.title}</Text>{notice.body ? <Text style={s.sub}>{notice.body}</Text> : null}</View>
+          <ChevronRight size={18} color={c.inkSubtle} />
+        </Pressable>)}</Card>}
+        {!p.notices.length && p.noticeError === undefined && <Card><Text style={s.bodyStrong}>{active ? 'Ca làm của bạn đang mở' : 'Mọi thứ đã sẵn sàng'}</Text><Text style={s.sub}>{p.status === 'ON_BREAK' ? 'Bạn đang tạm nghỉ. Mở ca để xem các thao tác.' : active ? 'Xem trạng thái và thao tác trong mục Ca làm.' : 'Vào ca khi bạn muốn bắt đầu.'}</Text></Card>}
+      </View></ScreenReveal>
+
+      <ScreenReveal fill={false} delay={160}><View style={s.section}>
+        <Text style={s.h2} accessibilityRole="header">Lối tắt của bạn</Text>
+        <View style={s.grid}>{actions.map(action => <AnimatedButton key={action.route} onPress={() => p.onNavigate(action.route)} style={s.tile} accessibilityRole="button" accessibilityLabel={action.unread ? `${action.title}, ${action.unreadLabel}` : action.title}>
+          <View style={s.iconTile}><action.Icon size={20} color={c.navy} />{action.unread && <View style={s.unread} />}</View>
+          <Text style={s.tileTitle}>{action.title}</Text>
+        </AnimatedButton>)}</View>
+        <Text style={s.note}>Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất.</Text>
+      </View></ScreenReveal>
+
+      <WeatherCard ownerId={p.ownerId} />
+      <Card onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Xem ca làm và quyền riêng tư">
+        <View style={s.row}><ShieldCheck size={22} color={c.navy} /><View style={{ flex: 1 }}><Text style={s.bodyStrong}>Công việc có nhịp. Riêng tư có ranh giới.</Text><Text style={s.sub}>Xem trạng thái ca và chính sách ghi nhận vị trí.</Text></View><ChevronRight size={18} color={c.inkSubtle} /></View>
+      </Card>
+    </View>
   </View>;
 }
-const c = theme.colors;
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
-  page: { paddingHorizontal: 21, paddingTop: 14, paddingBottom: 20 }, masthead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandGlyph: { width: 32, height: 32, borderRadius: 11, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }, wordmark: { fontSize: 20, fontWeight: '700', color: c.textPrimary, letterSpacing: -0.7 }, orange: { color: c.primary }, avatar: { height: 48, width: 48, borderRadius: 24, backgroundColor: '#384035', justifyContent: 'center', alignItems: 'center' }, avatarImage: { width: 48, height: 48, borderRadius: 24 }, avatarLetter: { fontSize: 16, color: '#E2EACF', fontWeight: '700' },
-  greetingRow: { flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 24 }, greeting: { color: c.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.8 }, headline: { color: c.textSecondary, fontSize: 13, lineHeight: 20, marginTop: 5 }, date: { padding: 8, borderRadius: 14, backgroundColor: c.surface, color: c.textSecondary, fontSize: 11 }, micro: { color: c.textSecondary, fontSize: 11 },
-  session: { backgroundColor: c.workSurface, borderRadius: 26, borderWidth: 1, borderColor: c.workBorder, padding: 20, overflow: 'hidden' }, sessionTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', gap: 8, alignItems: 'center' }, status: { flexDirection: 'row', gap: 6, alignItems: 'center' }, dot: { width: 5, height: 5, borderRadius: 3 }, statusText: { color: c.textSecondary, fontSize: 11 }, serial: { color: c.textSecondary, fontSize: 11 },
-  timer: { color: c.workText, fontSize: 40, lineHeight: 54, letterSpacing: -1.7, fontWeight: '600', marginTop: 0, fontVariant: ['tabular-nums'] }, sessionBottom: { flexDirection: 'row', alignItems: 'center', minHeight: 126, marginBottom: 4 }, sessionLabel: { color: c.textSecondary, fontSize: 11, marginBottom: 7 }, sessionHint: { color: c.textSecondary, fontSize: 12, lineHeight: 19, marginBottom: 16, paddingTop: 12, borderTopWidth: 1, borderColor: c.workBorder }, orbitCrop: { width: 90, height: 88, justifyContent: 'center', alignItems: 'center' },
-  mainAction: { minHeight: 52, paddingHorizontal: 16, backgroundColor: c.primary, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', borderRadius: 17, gap: 9 }, mainActionText: { color: c.textInverted, fontSize: 15, fontWeight: '700', flexShrink: 1 }, connection: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 16 }, connectionText: { fontSize: 11, color: c.textSecondary, flex: 1, lineHeight: 16 },
-  warning: { flexDirection: 'row', gap: 10, borderRadius: 17, backgroundColor: c.warningLight, padding: 14, marginBottom: 12 }, warningText: { color: c.warning, flex: 1, fontSize: 13, lineHeight: 19 }, notice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginBottom: 10, backgroundColor: c.surface, borderRadius: 22, borderWidth: 1, borderColor: c.border }, noticeTitle: { color: c.textPrimary, fontSize: 14, fontWeight: '600' }, noticeBody: { color: c.textSecondary, fontSize: 12, marginTop: 5, lineHeight: 18 },
-  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 16 }, sectionTitle: { color: c.textPrimary, fontSize: 18, letterSpacing: -0.4, fontWeight: '700' }, actionGrid: { gap: 12, paddingBottom: 4 }, actionTile: { width: 86, minHeight: 100, paddingVertical: 10, backgroundColor: c.surface, borderRadius: 22, alignItems: 'center' }, tileTop: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }, unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.primary, position: 'absolute', top: -2, right: -2 }, tileTitle: { fontSize: 11, color: c.textPrimary, fontWeight: '600' },
-  privacy: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 20, marginTop: 12 }, privacyTitle: { fontSize: 12, color: c.textPrimary, lineHeight: 18 }, privacySub: { fontSize: 11, color: c.textSecondary, marginTop: 4, lineHeight: 17 },
+  offline: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s4, paddingVertical: sp.s3, backgroundColor: c.warningTint },
+  offlineText: { ...t.bodyStrong, color: c.warningText, flex: 1 },
+  masthead: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, backgroundColor: c.surface, borderBottomWidth: 1, borderColor: c.line },
+  wordmark: { ...t.sectionTitle, color: c.ink, flex: 1 },
+  avatarHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { ...t.bodyStrong, color: c.navy },
+  page: { padding: sp.s4, gap: sp.s6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
+  stack: { gap: sp.s3 }, divider: { borderTopWidth: 1, borderColor: c.line, paddingTop: sp.s3 },
+  section: { gap: sp.s2 },
+  headline: { ...t.pageTitle, color: c.ink }, h2: { ...t.sectionTitle, color: c.ink },
+  sub: { ...t.body, color: c.inkMuted }, note: { ...t.caption, color: c.inkSubtle }, bodyStrong: { ...t.bodyStrong, color: c.ink },
+  timer: { ...t.figureLg, fontSize: 32, lineHeight: 40, color: c.ink },
+  warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  warnBox: { flexDirection: 'row', gap: sp.s2, alignItems: 'flex-start', backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  warnText: { ...t.body, color: c.warningText },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: sp.s3, minHeight: 56, paddingHorizontal: sp.s3, paddingVertical: sp.s3, borderRadius: theme.radius.control },
+  pressed: { backgroundColor: c.surfaceSunken },
+  iconTile: { width: 36, height: 36, borderRadius: theme.radius.card, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.s2 },
+  tile: { width: '31.5%', minHeight: 84, gap: sp.s2, alignItems: 'center', justifyContent: 'center', padding: sp.s3, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card },
+  unread: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText, position: 'absolute', top: -2, right: -2 },
+  tileTitle: { ...t.caption, color: c.ink, textAlign: 'center' },
 });

@@ -5,6 +5,7 @@ import { startHeartbeatService } from './HeartbeatService';
 import { startSyncInterval } from './SyncService';
 import { startBackgroundTracking } from './BackgroundTasks';
 import { getAuthToken } from './TokenStorage';
+import { privacyDay } from './ShiftPrivacy';
 
 export const NAV_BOOT_KEY = 'nav_boot_in_progress';
 export const NAV_BOOT_STEP_KEY = 'nav_boot_last_step';
@@ -42,6 +43,8 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
     if (!response.ok) return false;
 
     const json = await response.json();
+    const currentUser = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+    if (await getAuthToken() !== token || currentUser?.id !== userId) return false;
     const shift = json?.data;
     if (shift && shift.startTime && !shift.endTime) {
       // Server has an open shift — restore local state with server truth (ACTIVE / ON_BREAK / OVERTIME)
@@ -51,6 +54,12 @@ export async function syncShiftFromServer(userId: string): Promise<boolean> {
       await AsyncStorage.setItem(ATTENDANCE_START_TIME_KEY, startMs.toString());
       if (shift.breaks) {
         await AsyncStorage.setItem('attendance_shift_breaks', JSON.stringify(shift.breaks));
+        const afternoon = privacyDay(startMs) + 46800000;
+        const resumed = shift.breaks.find((b: { endTime?: string }) => b.endTime && Date.parse(b.endTime) >= afternoon);
+        if (resumed) {
+          const confirmedAt = resumed.reason?.startsWith('PRIVACY_LUNCH|') ? Date.parse(resumed.reason.slice('PRIVACY_LUNCH|'.length)) : Date.parse(resumed.endTime);
+          await AsyncStorage.setItem(`privacy_resume_${userId}_${privacyDay(startMs)}`, String(confirmedAt));
+        }
       }
       if (shift.overtimeStart) {
         await AsyncStorage.setItem('attendance_shift_overtime_start', shift.overtimeStart);

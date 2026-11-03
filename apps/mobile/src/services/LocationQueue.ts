@@ -1,4 +1,5 @@
 import { initDatabase } from './Database';
+import { canCollectLocation } from './ShiftPrivacy';
 
 export { initDatabase };
 
@@ -12,12 +13,12 @@ export const insertLocation = async (
   heading: number | null,
   deviceTime: string
 ) => {
+  if (!await canCollectLocation(Date.parse(deviceTime), userId)) return false;
   const db = await initDatabase();
   await db.runAsync(
     'INSERT INTO locations (eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime, synced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)',
     eventId, userId, latitude, longitude, accuracy, speed, heading, deviceTime
   );
-  console.log(`[SQLite Queue] Inserted loc: lat=${latitude}, lng=${longitude}, ts=${deviceTime}`);
 };
 
 export const getUnsyncedLocations = async (userId: string) => {
