@@ -1,6 +1,8 @@
 import { prisma } from '../db';
 import { socketService } from '../services/SocketService';
+import { isPausedAt } from '../services/DeveloperGpsPrivacy';
 import { AttendanceStatus } from '@prisma/client';
+import { LUNCH_PRIVACY_REASON, privacyDay } from './shiftPrivacy';
 
 export interface ExpiredShiftCandidate {
   id: string;
@@ -65,18 +67,13 @@ export function isWithinOvertimeWindow(now: Date = new Date(), shiftStartTime: D
 /**
  * Kiểm tra xem ca làm việc đã vượt quá mốc hết hạn tự động hay chưa.
  * - Ca thường (ACTIVE / ON_BREAK): Hết hạn lúc 17:30:00 (nếu startTime < 17:30).
- * - Ca tăng ca (OVERTIME): Hết hạn lúc 22:00:00.
+ * - Ca tăng ca (OVERTIME): cũng ngắt lúc 17:30 để bảo vệ riêng tư.
  */
 export function isShiftExpired(
-  startTime: Date, 
-  now: Date = new Date(), 
+  startTime: Date,
+  now: Date = new Date(),
   status?: AttendanceStatus | string | null
 ): boolean {
-  if (status === 'OVERTIME') {
-    const otCutoff = getShiftOvertimeCutoff(startTime);
-    return now.getTime() >= otCutoff.getTime();
-  }
-
   const cutoffTime = getShiftAutoEndCutoff(startTime);
   if (startTime.getTime() >= cutoffTime.getTime()) {
     return false;
@@ -101,6 +98,17 @@ export interface CloseShiftParams {
  */
 export async function closeShiftInTransaction(params: CloseShiftParams): Promise<boolean> {
   return await prisma.$transaction(async (tx) => {
+    const owner = params.endLatitude != null || params.endLongitude != null ? await tx.attendance.findUnique({ where: { id: params.attendanceId }, select: { userId: true, organizationId: true } }) : null;
+    if (owner && (params.endLatitude != null || params.endLongitude != null)) {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${owner.userId} AND "organizationId" = ${owner.organizationId} FOR UPDATE`;
+      const events = await tx.auditLog.findMany({ where: { organizationId: owner.organizationId, actorUserId: owner.userId, resourceType: 'DeveloperGpsPrivacy', resourceId: owner.userId, action: { in: ['DEV_GPS_PAUSE', 'DEV_GPS_RESUME'] } }, orderBy: [{ timestamp: 'asc' }, { id: 'asc' }], select: { action: true, timestamp: true } });
+      if (events.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(events, params.endTime.getTime())) params = { ...params, endLatitude: null, endLongitude: null, endAccuracy: null };
+    }
+    const automaticLunch = await tx.attendanceBreak.findMany({ where: { attendanceId: params.attendanceId, endTime: null, reason: LUNCH_PRIVACY_REASON } });
+    for (const pause of automaticLunch) {
+      const end = Math.max(pause.startTime.getTime(), Math.min(params.endTime.getTime(), privacyDay(pause.startTime).afternoon));
+      await tx.attendanceBreak.updateMany({ where: { id: pause.id, endTime: null }, data: { endTime: new Date(end) } });
+    }
     // 1. Đóng mọi break còn đang mở của ca này
     await tx.attendanceBreak.updateMany({
       where: {
@@ -133,7 +141,7 @@ export async function closeShiftInTransaction(params: CloseShiftParams): Promise
 }
 
 /**
- * Hàm dùng chung đóng ca đã hết hạn tự động lúc 17:30:00 (hoặc 22:00:00 đối với ca OVERTIME).
+ * Hàm dùng chung đóng ca đã hết hạn tự động lúc 17:30:00 cho mọi loại ca.
  * - Idempotent: Sử dụng closeShiftInTransaction.
  * - endLatitude/Longitude/Accuracy = null.
  * - Ca có startTime >= 17:30 ngày bắt đầu không thuộc OT được giữ nguyên.
@@ -149,13 +157,10 @@ export async function closeExpiredShift(
     return { closed: false, cutoffTime: normalCutoff };
   }
 
-  const isOvertime = attendance.status === 'OVERTIME' || !!attendance.overtimeStart;
-  const cutoffTime = isOvertime 
-    ? getShiftOvertimeCutoff(attendance.startTime)
-    : getShiftAutoEndCutoff(attendance.startTime);
+  const cutoffTime = getShiftAutoEndCutoff(attendance.startTime);
 
   // Ca thường có startTime >= 17:30 của ngày bắt đầu: không bị đóng cưỡng chế bởi mốc 17:30
-  if (!isOvertime && attendance.startTime.getTime() >= cutoffTime.getTime()) {
+  if (attendance.startTime.getTime() >= cutoffTime.getTime()) {
     return { closed: false, cutoffTime };
   }
 
@@ -227,4 +232,3 @@ export async function closeExpiredShift(
 
   return { closed: false, cutoffTime };
 }
-

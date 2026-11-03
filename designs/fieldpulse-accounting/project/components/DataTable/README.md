@@ -1,0 +1,1 @@
+DataTable is the transaction table: date, description, status, amount. Amounts are monospace and right-aligned; the header row uses surface-sunken; the selected row uses navy-tint and opens the Drawer. No zebra stripes, at most four columns by default. On mobile it becomes a list of two-line rows.

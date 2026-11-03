@@ -60,6 +60,11 @@ export function getUnifiedEmployeeStatus(
   },
   nowMs: number = Date.now()
 ): UnifiedStatusResult {
+  if (['PRIVACY_PAUSED', 'AFTERNOON_PENDING', 'GPS_PENDING'].includes(emp.trackingStatus || '')) {
+    const start = Date.parse(emp.shift?.startTime || '');
+    const working = ['WORKING', 'ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(emp.shift?.status || '') && !emp.shift?.endTime && Math.floor((start + 25200000) / 86400000) === Math.floor((nowMs + 25200000) / 86400000);
+    return { category: working ? 'CHECKED_IN' : 'OFFLINE', trackingStatus: emp.trackingStatus!, statusLabel: emp.trackingStatus === 'AFTERNOON_PENDING' ? 'Chưa xác nhận làm việc' : emp.trackingStatus === 'GPS_PENDING' ? 'Chờ điểm GPS mới' : 'Tạm dừng để bảo vệ riêng tư', badgeClass: 'badge-offline', dotColor: 'var(--fp-offline)', isWorking: working, isAttention: false };
+  }
 
   const shiftStatus = emp.shift?.status || (emp.status === 'WORKING' ? 'WORKING' : 'NOT_STARTED');
   const isWorking =
@@ -95,19 +100,6 @@ export function getUnifiedEmployeeStatus(
     };
   }
 
-  // Tăng ca: hiển thị nhãn Tăng ca
-  if (shiftStatus === 'OVERTIME') {
-    return {
-      category: 'LIVE',
-      trackingStatus: 'OVERTIME',
-      statusLabel: 'Tăng ca',
-      badgeClass: 'badge-overtime',
-      dotColor: '#c084fc',
-      isWorking: true,
-      isAttention: false,
-    };
-  }
-
   // Xác định thời gian GPS cuối cùng
   const gpsTimeStr =
     emp.lastKnownLocation?.timestamp ||
@@ -115,11 +107,10 @@ export function getUnifiedEmployeeStatus(
     emp.lastSeen ||
     null;
   const gpsTimeMs = gpsTimeStr ? new Date(gpsTimeStr).getTime() : null;
-  const secondsSinceGps =
-    emp.secondsSinceLastGps != null
-      ? emp.secondsSinceLastGps
-      : gpsTimeMs
-      ? Math.max(0, Math.floor((nowMs - gpsTimeMs) / 1000))
+  const secondsSinceGps = gpsTimeMs != null && Number.isFinite(gpsTimeMs)
+    ? Math.max(0, Math.floor((nowMs - gpsTimeMs) / 1000))
+    : emp.secondsSinceLastGps != null && Number.isFinite(emp.secondsSinceLastGps)
+      ? Math.max(0, emp.secondsSinceLastGps)
       : null;
 
   // Kiểm tra heartbeat gần đây (trong 3 phút)
@@ -146,12 +137,25 @@ export function getUnifiedEmployeeStatus(
 
   const effectiveSec = secondsSinceGps ?? 999999;
 
+  // Tăng ca: hiển thị nhãn Tăng ca
+  if (shiftStatus === 'OVERTIME' && effectiveSec <= 300) {
+    return {
+      category: 'LIVE',
+      trackingStatus: 'OVERTIME',
+      statusLabel: 'Tăng ca',
+      badgeClass: 'badge-overtime',
+      dotColor: '#c084fc',
+      isWorking: true,
+      isAttention: false,
+    };
+  }
+
   // Nếu app đang chạy nền và có tín hiệu trong vòng 5 phút
   if ((emp.status === 'BACKGROUND' || emp.trackingStatus === 'BACKGROUND') && effectiveSec <= 300) {
     return {
       category: 'LIVE',
       trackingStatus: 'BACKGROUND',
-      statusLabel: 'Chạy nền',
+      statusLabel: 'Điểm GPS gần nhất',
       badgeClass: 'badge-recent',
       dotColor: '#eab308',
       isWorking: true,
@@ -163,7 +167,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'LIVE',
       trackingStatus: 'LIVE',
-      statusLabel: 'Trực tuyến',
+      statusLabel: 'GPS mới cập nhật',
       badgeClass: 'badge-live',
       dotColor: 'var(--fp-live)',
       isWorking: true,
@@ -175,7 +179,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'LIVE',
       trackingStatus: 'RECENT',
-      statusLabel: 'Vừa cập nhật',
+      statusLabel: 'GPS trong 5 phút gần đây',
       badgeClass: 'badge-recent',
       dotColor: 'var(--fp-recent)',
       isWorking: true,
@@ -187,7 +191,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'STALE',
       trackingStatus: 'GPS_STALE_HEARTBEAT_RECENT',
-      statusLabel: 'Đợi GPS (có tín hiệu)',
+      statusLabel: 'App còn tín hiệu · GPS cũ',
       badgeClass: 'badge-stale',
       dotColor: 'var(--fp-stale)',
       isWorking: true,
@@ -199,7 +203,7 @@ export function getUnifiedEmployeeStatus(
     return {
       category: 'STALE',
       trackingStatus: 'STALE',
-      statusLabel: 'Trễ tín hiệu',
+      statusLabel: 'Điểm GPS cũ · chờ cập nhật',
       badgeClass: 'badge-stale',
       dotColor: 'var(--fp-stale)',
       isWorking: true,
@@ -211,7 +215,7 @@ export function getUnifiedEmployeeStatus(
   return {
     category: 'OFFLINE',
     trackingStatus: 'OFFLINE',
-    statusLabel: 'Mất kết nối',
+    statusLabel: 'Chưa có cập nhật mới',
     badgeClass: 'badge-offline',
     dotColor: 'var(--fp-offline)',
     isWorking: true,

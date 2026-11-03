@@ -17,9 +17,9 @@ interface LucianPasswordStrengthProps {
 
 const STRENGTH_LEVELS = [
   { label: 'Chưa nhập', color: 'var(--ux-line-2, #3f3f46)' },
-  { label: 'Yếu', color: '#ef4444' },
-  { label: 'Trung bình', color: '#f97316' },
-  { label: 'Khá', color: '#eab308' },
+  { label: 'Yếu', color: 'var(--fp-offline, #ef4444)' },
+  { label: 'Trung bình', color: 'var(--fp-attention, #f97316)' },
+  { label: 'Khá', color: 'var(--fp-stale, #eab308)' },
   { label: 'Mạnh', color: 'var(--ux-mint, #22c55e)' },
 ];
 

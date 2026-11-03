@@ -1,0 +1,1 @@
+SyncState covers the four honest states of data: synced (with time), loading, empty and failed (with retry). Never show a zero or an invented balance in place of a failure. The consumer provides the timestamp and the retry handler.

@@ -4,7 +4,16 @@ import { EmployeeDetail, LocationData } from '../../hooks/useRealtimeTracking';
 import { EmployeeRow, EmptyState } from './DashboardUI';
 import { LucianEmployeeListSkeleton } from '../ui/LucianBloomSkeleton';
 import { LucianPullToRefresh } from '../ui/LucianPullToRefresh';
-import LucianEmptySearchState, { FilterSuggestion } from '../ui/LucianEmptySearchState';
+import { Chip } from '../calm/Chip';
+import { StateBlock } from '../calm/StateBlock';
+import '../calm/dashboard/calm-dashboard.css';
+
+export interface FilterSuggestion {
+  filterKey: string;
+  label: string;
+  gainCount?: number;
+  onRemove: () => void;
+}
 
 export interface EmployeeListProps {
   attentionMarkers: LocationData[];
@@ -19,6 +28,54 @@ export interface EmployeeListProps {
   filterSuggestions?: FilterSuggestion[];
   onResetFilters?: () => void;
   onRefresh?: () => Promise<void> | void;
+}
+
+/** DB-098/099/100 · trạng thái rỗng có lọc: chip gợi ý bỏ từng bộ lọc + "Xóa toàn bộ bộ lọc" khi ≥ 2 gợi ý. */
+export function FilteredEmptyState({
+  suggestions,
+  onResetAll,
+}: {
+  suggestions: FilterSuggestion[];
+  onResetAll?: () => void;
+}) {
+  const active = suggestions.filter((s) => Boolean(s.label));
+  return (
+    <div role="status" aria-live="polite">
+      <StateBlock
+        kind="empty"
+        title="Không tìm thấy nhân viên"
+        message={
+          <>
+            <div>Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn.</div>
+            {active.length > 0 && (
+              <div className="calm-db-suggests" role="group" aria-label="Gợi ý nới lỏng bộ lọc" style={{ marginTop: 8 }}>
+                {active.map((sug) => (
+                  <button
+                    key={sug.filterKey}
+                    type="button"
+                    className="calm-btn calm-btn--sm"
+                    onClick={sug.onRemove}
+                    title="Bỏ bộ lọc này"
+                    aria-label={`Bỏ lọc ${sug.label}${sug.gainCount !== undefined ? `, hiển thị thêm ${sug.gainCount} kết quả` : ''}`}
+                  >
+                    {sug.label}
+                    {sug.gainCount !== undefined && sug.gainCount > 0 ? ` (+${sug.gainCount} kết quả)` : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+            {onResetAll && active.length > 1 && (
+              <div style={{ marginTop: 8 }}>
+                <button type="button" className="calm-btn calm-btn--sm calm-btn--primary" onClick={onResetAll}>
+                  Xóa toàn bộ bộ lọc
+                </button>
+              </div>
+            )}
+          </>
+        }
+      />
+    </div>
+  );
 }
 
 export const EmployeeList = memo(function EmployeeList({
@@ -40,17 +97,12 @@ export const EmployeeList = memo(function EmployeeList({
     return <LucianEmployeeListSkeleton count={6} />;
   }
 
-  // Empty state handling: Centered, overflow hidden, no redundant headers or scrollbars
+  // Empty state handling
   if (filteredMarkers.length === 0) {
     const emptyNode = (
-      <div className="flex-1 h-full min-h-0 overflow-hidden flex flex-col items-center justify-center">
+      <div className="calm-db-center">
         {hasActiveFilters && filterSuggestions.length > 0 ? (
-          <LucianEmptySearchState
-            title="Không tìm thấy nhân viên"
-            description="Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn."
-            suggestions={filterSuggestions}
-            onResetAll={onResetFilters}
-          />
+          <FilteredEmptyState suggestions={filterSuggestions} onResetAll={onResetFilters} />
         ) : (
           <EmptyState
             message={
@@ -76,18 +128,14 @@ export const EmployeeList = memo(function EmployeeList({
   }
 
   const listContent = (
-    <div className="flex-1 overflow-y-auto min-h-0">
+    <div className="calm-db-list">
       {/* Attention section */}
       {attentionMarkers.length > 0 && (
         <div>
-          <div className="section-header attention">
-            <span className="flex items-center gap-1.5">
-              <AlertTriangle size={11} aria-hidden="true" />
-              Cần chú ý
-            </span>
-            <span className="section-badge bg-orange-500/15 text-orange-500 border-orange-500/25">
-              {attentionMarkers.length}
-            </span>
+          <div className="calm-db-sechead calm-sec is-attention">
+            <AlertTriangle size={12} aria-hidden="true" />
+            Cần chú ý
+            <Chip tone="warn">{attentionMarkers.length}</Chip>
           </div>
           {attentionMarkers.map((m, idx) => (
             <EmployeeRow
@@ -106,12 +154,10 @@ export const EmployeeList = memo(function EmployeeList({
 
       {/* Active section */}
       <div>
-        <div className="section-header">
-          <span className="flex items-center gap-1.5">
-            <Users size={11} aria-hidden="true" />
-            Nhân viên
-          </span>
-          <span className="section-badge">{normalMarkers.length}</span>
+        <div className="calm-db-sechead calm-sec">
+          <Users size={12} aria-hidden="true" />
+          Nhân viên
+          <Chip tone="mute">{normalMarkers.length}</Chip>
         </div>
         {normalMarkers.map((m, idx) => (
           <EmployeeRow

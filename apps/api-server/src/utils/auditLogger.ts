@@ -7,7 +7,15 @@ const SENSITIVE_KEYS = new Set([
   'hashedpassword',
   'token',
   'secret',
-  'authorization'
+  'authorization',
+  'accesstoken',
+  'refreshtoken',
+  'pushtoken',
+  'passwordhash',
+  'apikey',
+  'clientsecret',
+  'cookie',
+  'setcookie'
 ]);
 
 /**
@@ -23,7 +31,7 @@ export function sanitizeAuditMetadata(metadata: any): string | null {
 
       const cleaned: Record<string, any> = {};
       for (const [key, val] of Object.entries(obj)) {
-        if (SENSITIVE_KEYS.has(key.toLowerCase())) {
+        if (SENSITIVE_KEYS.has(key.toLowerCase().replace(/[_-]/g, ''))) {
           continue;
         }
         cleaned[key] = typeof val === 'object' ? sanitizeObject(val) : val;
@@ -37,7 +45,7 @@ export function sanitizeAuditMetadata(metadata: any): string | null {
         const parsed = JSON.parse(metadata);
         serialized = JSON.stringify(sanitizeObject(parsed));
       } catch {
-        serialized = metadata;
+        serialized = '[unstructured metadata omitted]';
       }
     } else {
       serialized = JSON.stringify(sanitizeObject(metadata));
@@ -45,7 +53,7 @@ export function sanitizeAuditMetadata(metadata: any): string | null {
 
     // Limit to max 2KB (2048 bytes)
     if (Buffer.byteLength(serialized, 'utf8') > 2048) {
-      serialized = serialized.slice(0, 2000) + '...[truncated]';
+      serialized = Buffer.from(serialized, 'utf8').subarray(0, 2000).toString('utf8') + '...[truncated]';
     }
     return serialized;
   } catch (err) {

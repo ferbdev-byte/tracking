@@ -1,0 +1,174 @@
+"use client";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  ArrowLeftRight,
+  BarChart3,
+  FileText,
+  GitCompareArrows,
+  LayoutDashboard,
+  ListTodo,
+  Settings,
+} from "lucide-react";
+import { Chip } from "../calm/Chip";
+import { StateBlock } from "../calm/StateBlock";
+import { getUserInfo } from "@/lib/auth";
+import { operationalFetch } from "@/lib/operationalCache";
+import type { Module } from "./types";
+import "../calm/calm-primitives.css";
+import "./accounting-calm.css";
+
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+
+/** Vai trò được vào Kế toán phía client — giữ đúng hôm nay (AC-001, AC-R06); IT không có. */
+export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
+export const isAccountingRole = (role: string | null | undefined) => !!role && ACCOUNTING_ROLES.includes(role);
+
+/** Bảy mục của thanh tab phụ Kế toán (TARGET-IA §2.3). URL không đổi; "Báo cáo" = /accounting/cofounder, "Thiết lập" = /accounting/accounts (+ /accounting/guide). */
+export type AccountingSection = "overview" | "worklist" | "cashflow" | "entries" | "bank" | "reports" | "settings";
+
+interface SectionItem {
+  id: AccountingSection;
+  label: string;
+  href: string;
+  icon: React.ElementType;
+  /** Các tiền tố đường dẫn làm mục này active (khi không có onSelect). */
+  match: string[];
+}
+export const ACCOUNTING_SECTIONS: SectionItem[] = [
+  { id: "overview", label: "Tổng quan", href: "/accounting", icon: LayoutDashboard, match: ["/accounting"] },
+  { id: "worklist", label: "Cần xử lý", href: "/accounting/worklist", icon: ListTodo, match: ["/accounting/worklist"] },
+  { id: "cashflow", label: "Dòng tiền", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
+  { id: "entries", label: "Hồ sơ", href: "/accounting", icon: FileText, match: [] },
+  { id: "bank", label: "Đối soát", href: "/accounting/bank", icon: GitCompareArrows, match: ["/accounting/bank"] },
+  { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
+  { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide"] },
+];
+
+/* ── "Hồ sơ" từ màn khác: /accounting không có query (AC-001 giữ state nội bộ), nên mục module cần mở
+   được truyền qua bộ nhớ module-level, AccountingWorkspace đọc một lần khi mount. ── */
+let requestedModule: Module | null = null;
+export function requestAccountingModule(module: Module) { requestedModule = module; }
+export function takeRequestedModule(): Module | null { const m = requestedModule; requestedModule = null; return m; }
+
+/** Số việc cho chip "Cần xử lý (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
+export function useWorklistCount(enabled: boolean): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    operationalFetch(`${API}/api/v1/accounting/tasks`, undefined, 30_000)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d && typeof d.total === "number") setCount(d.total); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [enabled]);
+  return count;
+}
+
+/** Vai trò đọc từ JWT sau khi mount (an toàn hydration). null = chưa đọc. */
+export function useClientRole(): string | null {
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => { setRole(getUserInfo()?.role ?? null); }, []);
+  return role;
+}
+
+export interface AccountingSubTabsProps {
+  active?: AccountingSection;
+  count?: number | null;
+  /** Khi có: "Tổng quan"/"Hồ sơ" là nút đổi module tại chỗ (trên /accounting), các mục khác vẫn là liên kết. */
+  onSelect?: (section: "overview" | "entries") => void;
+  pathname?: string;
+}
+
+/**
+ * Thanh tab phụ Kế toán (Calm Enterprise · SubTabs). Dùng cùng CSS `calm-subtabs` của primitive SubTabs;
+ * khác SubTabs ở chỗ hai mục "Tổng quan" / "Hồ sơ" cùng trỏ /accounting (không thêm query) nên là nút đổi module tại chỗ.
+ */
+export function AccountingSubTabs({ active, count, onSelect, pathname }: AccountingSubTabsProps) {
+  const routerPath = usePathname();
+  const current = pathname ?? routerPath ?? "";
+  return (
+    <nav aria-label="Kế toán" className="calm-subtabs">
+      <ul className="calm-subtabs-list">
+        {ACCOUNTING_SECTIONS.map((item) => {
+          const Icon = item.icon;
+          const isActive = active ? active === item.id : item.match.some((m) => current === m || current.startsWith(`${m}/`));
+          const hasCount = item.id === "worklist" && typeof count === "number";
+          const label = hasCount ? `${item.label}, ${count} việc` : undefined;
+          const inner = (
+            <>
+              <Icon size={16} aria-hidden="true" />
+              <span>{item.label}</span>
+              {hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}
+            </>
+          );
+          const inPage = onSelect && (item.id === "overview" || item.id === "entries");
+          return (
+            <li key={item.id} className="calm-subtabs-li">
+              {inPage ? (
+                <button type="button" className="calm-subtab" aria-current={isActive ? "page" : undefined} onClick={() => onSelect(item.id as "overview" | "entries")}>
+                  {inner}
+                </button>
+              ) : (
+                <Link
+                  href={item.href}
+                  className="calm-subtab"
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={label}
+                  onClick={item.id === "entries" ? () => requestAccountingModule("cash") : item.id === "overview" ? () => requestAccountingModule("overview") : undefined}
+                >
+                  {inner}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export interface AccountingShellProps {
+  section: AccountingSection;
+  children: React.ReactNode;
+  onSelectSection?: (section: "overview" | "entries") => void;
+  /** Mặc định: đếm việc khi vai trò được phép. Truyền false để tắt (ví dụ màn chưa xác định quyền). */
+  countEnabled?: boolean;
+}
+
+/** Khung chung 7 màn Kế toán: thanh tab phụ + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay. */
+export default function AccountingShell({ section, children, onSelectSection, countEnabled }: AccountingShellProps) {
+  const role = useClientRole();
+  const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
+  return (
+    <div className="acct" data-accounting-section={section}>
+      <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
+      <div className="acct-page">{children}</div>
+    </div>
+  );
+}
+
+/** Trạng thái "Không có quyền" dùng chung (AC-009): nêu vai trò bị từ chối + câu riêng của màn + câu IT nguyên văn. */
+export function AccountingForbidden({ role, sentence, error }: { role: string | null; sentence?: string; error?: string }) {
+  return (
+    <StateBlock
+      kind="forbidden"
+      title="Không có quyền truy cập"
+      role={role ?? undefined}
+      message={
+        <>
+          {`Vai trò ${role ?? "hiện tại"} không được xem mục này. `}
+          {sentence ?? "Chỉ Kế toán và SUPER_ADMIN được truy cập."} IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính.
+          {error && <span role="alert" className="acct-danger-text"> {error}</span>}
+        </>
+      }
+    />
+  );
+}
+
+/** Chữ chờ quyền chung (AC-008). */
+export function AccountingChecking({ title = "Đang kiểm tra quyền kế toán…" }: { title?: string }) {
+  return <StateBlock kind="loading" title={title} lines={3} />;
+}

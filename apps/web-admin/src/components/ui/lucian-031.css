@@ -75,7 +75,7 @@
   border-radius: 12px;
   background: var(--ux-surface, #18181b);
   border: 1px solid var(--ux-line-2, #3f3f46);
-  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 12px 32px -8px var(--ux-shadow-strong, rgba(0, 0, 0, 0.7));
   max-height: 260px;
   overflow-y: auto;
   outline: none;

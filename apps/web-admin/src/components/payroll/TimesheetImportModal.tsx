@@ -21,13 +21,15 @@ import {
   importTimesheetApi,
   getPayrollPeriods,
   PayrollPeriodSummary,
-  getDefaultStandardWorkDays,
   PayrollApiError,
   formatPeriodName
 } from '@/lib/payrollApi';
 import { authFetch } from '@/lib/auth';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
+import { standardWorkDays, STANDARD_WORK_DAYS_RULE } from './standardWorkDays';
+import '@/components/calm/payroll/calm-payroll.css';
+import '@/components/calm/calm-primitives.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -152,7 +154,10 @@ export default function TimesheetImportModal({
     setAckDuplicateOverwrite(false);
 
     try {
-      const result = await parseTimesheetFile(file);
+      // Đọc lần đầu để biết tháng/năm của file, rồi áp công chuẩn của đúng tháng đó (số ngày trong tháng − 4).
+      const probe = await parseTimesheetFile(file);
+      const result = await parseTimesheetFile(file, { standardWorkDays: standardWorkDays(probe.year, probe.month) });
+      parseRun.current += 1;
       setSelectedFile(file);
       setParsedData(result);
       setSelectedMonth(result.month);
@@ -164,6 +169,29 @@ export default function TimesheetImportModal({
       setParsedData(null);
     } finally {
       setParsing(false);
+    }
+  };
+
+  // Đổi kỳ áp dụng sau khi đọc file: tính lại công chuẩn / ngày nghỉ theo tháng mới (bỏ kết quả đọc cũ hơn).
+  const parseRun = useRef(0);
+  const changePeriod = async (month: number, year: number) => {
+    setSelectedMonth(month);
+    setSelectedYear(year);
+    if (!selectedFile) return;
+    const run = ++parseRun.current;
+    setParsing(true);
+    setParseError(null);
+    try {
+      const result = await parseTimesheetFile(selectedFile, { standardWorkDays: standardWorkDays(year, month) });
+      if (run === parseRun.current) setParsedData(result);
+    } catch (err: any) {
+      if (run === parseRun.current) {
+        setParseError(err.message || 'Không thể đọc lại file Excel theo kỳ đã chọn');
+        setParsedData(null);
+        setSelectedFile(null);
+      }
+    } finally {
+      if (run === parseRun.current) setParsing(false);
     }
   };
 
@@ -310,39 +338,38 @@ export default function TimesheetImportModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="py-modal-bg">
       <div
-        className="w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-[var(--fp-border)]"
-        style={{ background: 'var(--fp-surface)' }}
+        className="py-modal py-modal--wide max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* Header Modal */}
-        <div className="flex items-center justify-between p-5 border-b border-[var(--fp-border)] shrink-0 bg-[var(--fp-bg-base)]/50">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--calm-line)] shrink-0">
           <div className="flex items-center gap-3">
-            <span className="p-2.5 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
+            <span className="p-2.5 rounded-[8px] bg-[var(--calm-navy-tint)] text-[var(--calm-navy)] border border-[var(--calm-line)]">
               <FileSpreadsheet size={22} />
             </span>
             <div>
-              <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+              <h2 className="text-lg font-semibold text-[var(--calm-ink)] tracking-tight flex items-center gap-2">
                 Nhập bảng chấm công từ Excel
               </h2>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                Đọc dữ liệu chấm công từ file .xlsx để cập nhật ngày công và giờ tăng ca cho kỳ lương
+                Đọc Excel → đối soát mã nhân viên → xem trước → xác nhận lưu. Công chuẩn = {STANDARD_WORK_DAYS_RULE} (Tháng {selectedMonth}/{selectedYear}: {standardWorkDays(selectedYear, selectedMonth)} công); giờ tăng ca lấy riêng từ file.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-[6px] text-[var(--calm-ink-muted)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)] transition-colors"
           >
             <X size={20} />
           </button>
         </div>
 
         {/* Nội dung Modal (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-5">
           {/* Lỗi chung nếu có */}
           {(parseError || submitError) && (
-            <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-3">
+            <div className="py-alert text-xs flex items-center gap-3">
               <AlertCircle size={20} className="shrink-0" />
               <div className="flex-1 font-medium">{parseError || submitError}</div>
               <button
@@ -351,7 +378,7 @@ export default function TimesheetImportModal({
                   setParseError(null);
                   setSubmitError(null);
                 }}
-                className="text-red-400/80 hover:text-red-300"
+                className="text-[var(--calm-danger-text)] opacity-80 hover:opacity-100"
               >
                 <X size={16} />
               </button>
@@ -365,10 +392,10 @@ export default function TimesheetImportModal({
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-4 ${
+              className={`border-2 border-dashed rounded-[10px] p-8 sm:p-12 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-4 ${
                 isDragging
-                  ? 'border-[var(--fp-accent)] bg-[var(--fp-accent)]/5 scale-[0.99]'
-                  : 'border-[var(--fp-border)] hover:border-slate-500 bg-[var(--fp-bg-base)]/40'
+                  ? 'border-[var(--calm-navy)] bg-[var(--calm-navy-tint)]'
+                  : 'border-[var(--calm-border-control)] hover:border-[var(--calm-navy)] bg-[var(--calm-canvas)]'
               }`}
             >
               <input
@@ -383,25 +410,25 @@ export default function TimesheetImportModal({
                 }}
               />
 
-              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shadow-inner">
+              <div className="w-16 h-16 rounded-[12px] bg-[var(--calm-navy-tint)] border border-[var(--calm-line)] text-[var(--calm-navy)] flex items-center justify-center">
                 {parsing ? <RefreshCw size={28} className="animate-spin" /> : <Upload size={28} />}
               </div>
 
               <div>
-                <h3 className="text-base font-semibold text-white">
+                <h3 className="text-base font-semibold text-[var(--calm-ink)]">
                   {parsing ? 'Đang phân tích bảng chấm công...' : 'Kéo thả file bảng chấm công vào đây'}
                 </h3>
                 <p className="text-xs text-[var(--fp-text-muted)] mt-1">
-                  hoặc bấm vào khung để chọn file từ máy tính (định dạng <strong className="text-slate-300">.xlsx</strong>, tối đa 5MB)
+                  hoặc bấm vào khung để chọn file từ máy tính (định dạng <strong className="text-[var(--calm-ink)]">.xlsx</strong>, tối đa 5MB)
                 </p>
               </div>
 
-              <div className="text-[11px] text-[var(--fp-text-muted)] max-w-md bg-slate-900/60 p-3 rounded-xl border border-slate-800 text-left space-y-1">
-                <div className="font-semibold text-slate-300 flex items-center gap-1.5">
-                  <HelpCircle size={13} className="text-[var(--fp-accent)]" /> Cấu trúc file hỗ trợ:
+              <div className="py-card py-card--pad text-[11px] text-[var(--fp-text-muted)] max-w-md text-left space-y-1">
+                <div className="font-semibold text-[var(--calm-ink)] flex items-center gap-1.5">
+                  <HelpCircle size={13} className="text-[var(--calm-navy)]" /> Cấu trúc file hỗ trợ:
                 </div>
                 <div>• Tiêu đề có "THÁNG MM NĂM YYYY" (tự động nhận diện kỳ lương)</div>
-                <div>• Bảng chứa cột: <span className="font-mono text-slate-300">STT, Mã NV, Họ tên, Tổng công, Công chuẩn, Tăng ca</span></div>
+                <div>• Bảng chứa cột: <span className="py-mono text-[var(--calm-ink)]">STT, Mã NV, Họ tên, Tổng công, Công chuẩn, Tăng ca</span></div>
                 <div>• Bảng 2 bên dưới: hỗ trợ giờ tăng ca từng ngày nếu Bảng 1 thiếu</div>
               </div>
             </div>
@@ -409,28 +436,27 @@ export default function TimesheetImportModal({
             <div className="space-y-5">
               {/* Thông tin tệp & Kỳ lương áp dụng */}
               <div
-                className="p-4 rounded-xl border border-[var(--fp-border)] flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-                style={{ background: 'var(--fp-bg-base)' }}
+                className="py-card py-card--pad py-card--sunken flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                  <div className="p-2 rounded-[6px] bg-[var(--calm-success-tint)] border border-[var(--calm-line)] text-[var(--calm-success-text)]">
                     <FileSpreadsheet size={20} />
                   </div>
                   <div>
-                    <div className="text-sm font-semibold text-white flex items-center gap-2">
+                    <div className="text-sm font-semibold text-[var(--calm-ink)] flex items-center gap-2">
                       <span>{parsedData.fileName}</span>
-                      <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                      <span className="calm-chip calm-chip--mute">
                         {summaryStats.total} dòng nhân sự
                       </span>
                     </div>
                     <div className="text-xs text-[var(--fp-text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
                       <span>
-                        Công chuẩn mặc định: <strong className="text-white">{parsedData.defaultStandardWorkDays}</strong> công
+                        Công chuẩn mặc định: <strong className="text-[var(--calm-ink)]">{parsedData.defaultStandardWorkDays}</strong> công
                       </span>
                       {parsedData.extractedFromTitle ? (
-                        <span className="text-emerald-400">✓ Tự động nhận diện từ tiêu đề file</span>
+                        <span className="text-[var(--calm-success-text)]">✓ Tự động nhận diện từ tiêu đề file</span>
                       ) : (
-                        <span className="text-amber-400">⚠️ Chọn thủ công tháng/năm</span>
+                        <span className="text-[var(--calm-warning-text)]">⚠️ Chọn thủ công tháng/năm</span>
                       )}
                     </div>
                   </div>
@@ -442,8 +468,8 @@ export default function TimesheetImportModal({
                   <div className="flex items-center gap-1.5">
                     <select
                       value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
-                      className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-[var(--fp-accent)]"
+                      onChange={(e) => void changePeriod(parseInt(e.target.value, 10), selectedYear)}
+                      className="h-8 px-2.5 bg-[var(--calm-surface)] border border-[var(--calm-border-control)] rounded-[6px] text-xs text-[var(--calm-ink)] focus:border-[var(--calm-navy)]"
                     >
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                         <option key={m} value={m}>
@@ -454,8 +480,8 @@ export default function TimesheetImportModal({
 
                     <select
                       value={selectedYear}
-                      onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-                      className="px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-[var(--fp-accent)]"
+                      onChange={(e) => void changePeriod(selectedMonth, parseInt(e.target.value, 10))}
+                      className="h-8 px-2.5 bg-[var(--calm-surface)] border border-[var(--calm-border-control)] rounded-[6px] text-xs text-[var(--calm-ink)] focus:border-[var(--calm-navy)]"
                     >
                       {[selectedYear - 1, selectedYear, selectedYear + 1].map((y) => (
                         <option key={y} value={y}>
@@ -472,7 +498,7 @@ export default function TimesheetImportModal({
                       setParsedData(null);
                       setAckDuplicateOverwrite(false);
                     }}
-                    className="p-1.5 text-xs text-[var(--fp-text-muted)] hover:text-white transition-colors ml-2"
+                    className="calm-btn calm-btn--sm ml-2"
                     title="Chọn file khác"
                   >
                     Đổi file
@@ -483,24 +509,24 @@ export default function TimesheetImportModal({
               {/* Thông báo tình trạng Kỳ công theo tháng/năm đã chọn */}
               <div>
                 {!targetPeriod ? (
-                  <div className="p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/20 text-sky-300 text-xs flex items-center gap-2.5">
-                    <Info size={16} className="shrink-0 text-sky-400" />
+                  <div className="py-alert py-alert--info text-xs flex items-center gap-2.5">
+                    <Info size={16} className="shrink-0 text-[var(--calm-navy)]" />
                     <div>
-                      Kỳ công chưa tồn tại trên hệ thống: <strong className="text-white font-semibold">Sẽ tự động tạo kỳ "Bảng công Tháng {selectedMonth}/{selectedYear}" (Bản nháp DRAFT)</strong> và nạp các bảng công nhân viên khớp.
+                      Kỳ công chưa tồn tại trên hệ thống: <strong className="text-[var(--calm-ink)] font-semibold">Sẽ tự động tạo kỳ "Bảng công Tháng {selectedMonth}/{selectedYear}" (Bản nháp DRAFT)</strong> và nạp các bảng công nhân viên khớp.
                     </div>
                   </div>
                 ) : targetPeriod.status === 'DRAFT' ? (
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center gap-2.5">
-                    <AlertTriangle size={16} className="shrink-0 text-amber-400" />
+                  <div className="py-alert py-alert--warn text-xs flex items-center gap-2.5">
+                    <AlertTriangle size={16} className="shrink-0 text-[var(--calm-warning-text)]" />
                     <div>
-                      Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod.name)}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-white">cập nhật các trường Công chuẩn, Công thực tế, Nghỉ, Tăng ca</strong> cho nhân viên khớp.
+                      Kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(targetPeriod.name)}</strong> đã tồn tại (hiện có {targetPeriod.slipCount} bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ <strong className="text-[var(--calm-ink)]">cập nhật các trường Công chuẩn, Công thực tế, Nghỉ, Tăng ca</strong> cho nhân viên khớp.
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-xs flex items-center gap-2.5">
-                    <AlertCircle size={16} className="shrink-0 text-red-400" />
+                  <div className="py-alert text-xs flex items-center gap-2.5">
+                    <AlertCircle size={16} className="shrink-0 text-[var(--calm-danger-text)]" />
                     <div>
-                      Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod.name)}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
+                      Kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(targetPeriod.name)}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
                     </div>
                   </div>
                 )}
@@ -508,19 +534,19 @@ export default function TimesheetImportModal({
 
               {/* Cảnh báo Mã NV trùng lặp trong file và yêu cầu xác nhận ghi đè */}
               {parsedData.duplicateCodesInFile.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs space-y-2.5">
+                <div className="py-alert py-alert--warn text-xs space-y-2.5">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle size={16} className="shrink-0 text-amber-400 mt-0.5" />
+                    <AlertTriangle size={16} className="shrink-0 text-[var(--calm-warning-text)] mt-0.5" />
                     <div>
-                      Phát hiện <strong className="text-white font-semibold">{parsedData.duplicateCodesInFile.length} mã nhân viên</strong> xuất hiện nhiều lần trong Bảng 1 ({parsedData.duplicateCodesInFile.join(', ')}). Theo quy tắc, <span className="text-white underline font-medium">dòng sau sẽ ghi đè dòng trước</span>.
+                      Phát hiện <strong className="text-[var(--calm-ink)] font-semibold">{parsedData.duplicateCodesInFile.length} mã nhân viên</strong> xuất hiện nhiều lần trong Bảng 1 ({parsedData.duplicateCodesInFile.join(', ')}). Theo quy tắc, <span className="text-[var(--calm-ink)] underline font-medium">dòng sau sẽ ghi đè dòng trước</span>.
                     </div>
                   </div>
-                  <label className="flex items-center gap-2.5 cursor-pointer pt-0.5 text-white font-medium select-none bg-amber-500/15 p-2 rounded-lg border border-amber-500/25 hover:bg-amber-500/20 transition-colors">
+                  <label className="flex items-center gap-2.5 cursor-pointer text-[var(--calm-ink)] font-medium select-none bg-[var(--calm-surface)] p-2 rounded-[6px] border border-[var(--calm-line)] hover:bg-[var(--calm-surface-sunken)] transition-colors">
                     <input
                       type="checkbox"
                       checked={ackDuplicateOverwrite}
                       onChange={(e) => setAckDuplicateOverwrite(e.target.checked)}
-                      className="w-4 h-4 rounded border-amber-400 bg-slate-900 text-amber-500 focus:ring-amber-400 accent-amber-500 cursor-pointer"
+                      className="w-4 h-4 rounded accent-[var(--calm-navy)] cursor-pointer"
                     />
                     <span>Tôi xác nhận: Dòng sau sẽ ghi đè dòng trước</span>
                   </label>
@@ -533,10 +559,10 @@ export default function TimesheetImportModal({
                   <button
                     type="button"
                     onClick={() => setPreviewTab('ALL')}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+                    className={`px-3 py-1 rounded-[6px] text-xs font-medium border transition-colors ${
                       previewTab === 'ALL'
-                        ? 'bg-slate-700 text-white shadow-sm'
-                        : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                        ? 'bg-[var(--calm-navy)] text-[var(--calm-on-navy)] border-[var(--calm-navy)]'
+                        : 'bg-[var(--calm-surface)] text-[var(--calm-ink-muted)] border-[var(--calm-line)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)]'
                     }`}
                   >
                     Tất cả ({summaryStats.total})
@@ -544,141 +570,141 @@ export default function TimesheetImportModal({
                   <button
                     type="button"
                     onClick={() => setPreviewTab('MATCHED')}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-[6px] text-xs font-medium border transition-colors flex items-center gap-1.5 ${
                       previewTab === 'MATCHED'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                        : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                        ? 'bg-[var(--calm-success-tint)] text-[var(--calm-success-text)] border-[var(--calm-success-text)]'
+                        : 'bg-[var(--calm-surface)] text-[var(--calm-ink-muted)] border-[var(--calm-line)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)]'
                     }`}
                   >
-                    <CheckCircle2 size={13} className="text-emerald-400" />
+                    <CheckCircle2 size={13} className="text-[var(--calm-success-text)]" />
                     Khớp ({summaryStats.matched})
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewTab('UNMATCHED')}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                    className={`px-3 py-1 rounded-[6px] text-xs font-medium border transition-colors flex items-center gap-1.5 ${
                       previewTab === 'UNMATCHED'
-                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                        : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                        ? 'bg-[var(--calm-warning-tint)] text-[var(--calm-warning-text)] border-[var(--calm-warning-text)]'
+                        : 'bg-[var(--calm-surface)] text-[var(--calm-ink-muted)] border-[var(--calm-line)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)]'
                     }`}
                   >
-                    <AlertTriangle size={13} className="text-amber-400" />
+                    <AlertTriangle size={13} className="text-[var(--calm-warning-text)]" />
                     Không khớp ({summaryStats.unmatched})
                   </button>
                   {summaryStats.hasWarnings > 0 && (
                     <button
                       type="button"
                       onClick={() => setPreviewTab('WARNINGS')}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                      className={`px-3 py-1 rounded-[6px] text-xs font-medium border transition-colors flex items-center gap-1.5 ${
                         previewTab === 'WARNINGS'
-                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/30'
-                          : 'bg-slate-800/60 text-slate-400 hover:text-white'
+                          ? 'bg-[var(--calm-navy-tint)] text-[var(--calm-navy)] border-[var(--calm-navy)]'
+                          : 'bg-[var(--calm-surface)] text-[var(--calm-ink-muted)] border-[var(--calm-line)] hover:text-[var(--calm-ink)] hover:bg-[var(--calm-surface-sunken)]'
                       }`}
                     >
-                      <Info size={13} className="text-sky-400" />
+                      <Info size={13} className="text-[var(--calm-navy)]" />
                       Cảnh báo ({summaryStats.hasWarnings})
                     </button>
                   )}
                 </div>
 
                 <div className="relative w-full sm:w-60">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--calm-ink-subtle)]" />
                   <input
                     type="text"
                     value={previewSearch}
                     onChange={(e) => setPreviewSearch(e.target.value)}
                     placeholder="Lọc mã NV, họ tên..."
-                    className="w-full pl-8 pr-3 py-1 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[var(--fp-accent)]"
+                    className="w-full h-8 pl-8 pr-3 bg-[var(--calm-surface)] border border-[var(--calm-border-control)] rounded-[6px] text-xs text-[var(--calm-ink)] placeholder:text-[var(--calm-ink-subtle)] focus:border-[var(--calm-navy)]"
                   />
                 </div>
               </div>
 
               {/* BẢNG XEM TRƯỚC (Preview Table) */}
-              <div className="border border-[var(--fp-border)] rounded-xl overflow-hidden">
-                <div className="max-h-72 overflow-y-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 bg-[var(--fp-bg-base)] text-[11px] font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider border-b border-[var(--fp-border)] z-10">
+              <div className="py-card overflow-hidden">
+                <div className="py-table-wrap max-h-72 overflow-y-auto">
+                  <table className="py-table">
+                    <thead className="sticky top-0 bg-[var(--calm-surface-sunken)] border-b border-[var(--calm-line)] z-10">
                       <tr>
-                        <th className="p-3">Mã NV</th>
-                        <th className="p-3">Họ tên</th>
-                        <th className="p-3 text-center">Công chuẩn</th>
-                        <th className="p-3 text-center">Công thực tế</th>
-                        <th className="p-3 text-center">Công tính</th>
-                        <th className="p-3 text-center">Nghỉ (ngày/giờ)</th>
-                        <th className="p-3 text-center">Tăng ca (h)</th>
-                        <th className="p-3 text-center">Trạng thái khớp</th>
-                        <th className="p-3">Cảnh báo / Ghi chú</th>
+                        <th className="text-left">Mã NV</th>
+                        <th className="text-left">Họ tên</th>
+                        <th className="py-c">Công chuẩn</th>
+                        <th className="py-c">Công thực tế</th>
+                        <th className="py-c">Công tính</th>
+                        <th className="py-c">Nghỉ (ngày/giờ)</th>
+                        <th className="py-c">Tăng ca (h)</th>
+                        <th className="py-c">Trạng thái khớp</th>
+                        <th className="text-left">Cảnh báo / Ghi chú</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--fp-border)] bg-[var(--fp-surface)]">
+                    <tbody className="text-xs bg-[var(--calm-surface)]">
                       {filteredPreviewRows.length === 0 ? (
                         <tr>
-                          <td colSpan={9} className="p-6 text-center text-slate-400">
+                          <td colSpan={9} className="py-c text-[var(--calm-ink-muted)]">
                             Không có dòng nào khớp với bộ lọc hiện tại.
                           </td>
                         </tr>
                       ) : (
                         filteredPreviewRows.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-800/40 transition-colors">
-                            <td className="p-3 font-mono font-semibold text-white whitespace-nowrap">
+                          <tr key={idx} className="transition-colors">
+                            <td className="py-mono font-semibold text-[var(--calm-ink)] whitespace-nowrap">
                               {row.employeeCode}
                             </td>
-                            <td className="p-3 whitespace-nowrap">
-                              <div className="font-medium text-slate-200">{row.fullName || '-'}</div>
+                            <td className="whitespace-nowrap">
+                              <div className="font-medium text-[var(--calm-ink)]">{row.fullName || '-'}</div>
                               {row.department && (
                                 <div className="text-[10px] text-[var(--fp-text-muted)]">{row.department}</div>
                               )}
                             </td>
-                            <td className="p-3 text-center text-slate-300 font-mono">
+                            <td className="py-c py-amt text-[var(--calm-ink)]">
                               {row.standardWorkDays}
                               {!row.hasStandardWorkDaysInFile && (
-                                <span className="text-[10px] text-slate-500 ml-1" title="Tự động tính theo tháng - 2">*</span>
+                                <span className="text-[10px] text-[var(--calm-ink-subtle)] ml-1" title={`Công chuẩn = ${STANDARD_WORK_DAYS_RULE}`}>*</span>
                               )}
                             </td>
-                            <td className="p-3 text-center font-mono font-semibold text-white">
+                            <td className="py-c py-mono font-semibold text-[var(--calm-ink)]">
                               {row.actualWorkDays}
                             </td>
-                            <td className="p-3 text-center font-mono text-emerald-400 font-bold">
+                            <td className="py-c py-mono font-bold text-[var(--calm-success-text)]">
                               {row.effectiveWorkDays}
                             </td>
-                            <td className="p-3 text-center font-mono text-slate-300 whitespace-nowrap">
+                            <td className="py-c py-amt text-[var(--calm-ink)] whitespace-nowrap">
                               {row.leaveDays > 0 || row.leaveHours > 0 ? (
                                 <span>
-                                  {row.leaveDays} ngày <span className="text-slate-500">({row.leaveHours}h)</span>
+                                  {row.leaveDays} ngày <span className="text-[var(--calm-ink-subtle)]">({row.leaveHours}h)</span>
                                 </span>
                               ) : (
-                                <span className="text-slate-500">0</span>
+                                <span className="text-[var(--calm-ink-subtle)]">0</span>
                               )}
                             </td>
-                            <td className="p-3 text-center font-mono text-amber-300">
+                            <td className="py-c py-amt text-[var(--calm-warning-text)]">
                               {row.overtimeHours > 0 ? `${row.overtimeHours}h` : '-'}
                             </td>
-                            <td className="p-3 text-center whitespace-nowrap">
+                            <td className="py-c whitespace-nowrap">
                               {row.matchStatus === 'MATCHED' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <span className="calm-chip calm-chip--ok">
                                   <Check size={11} /> Khớp
                                 </span>
                               ) : row.matchStatus === 'INACTIVE' ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/10 text-red-400 border border-red-500/20">
+                                <span className="calm-chip calm-chip--danger">
                                   <X size={11} /> Vô hiệu hóa
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                                <span className="calm-chip calm-chip--warn">
                                   Không tìm thấy
                                 </span>
                               )}
                             </td>
-                            <td className="p-3 text-[11px] leading-tight">
+                            <td className="text-[11px] leading-tight">
                               {row.warnings.length === 0 ? (
-                                <span className="text-slate-500 text-[10px]">—</span>
+                                <span className="text-[var(--calm-ink-subtle)] text-[10px]">—</span>
                               ) : (
                                 <div className="space-y-1">
                                   {row.warnings.map((w, wIdx) => (
                                     <div
                                       key={wIdx}
-                                      className="flex items-center gap-1 text-[10px] text-sky-300/90"
+                                      className="flex items-center gap-1 text-[10px] text-[var(--calm-navy)]"
                                     >
-                                      <Info size={11} className="shrink-0 text-sky-400" />
+                                      <Info size={11} className="shrink-0 text-[var(--calm-navy)]" />
                                       <span>{w}</span>
                                     </div>
                                   ))}
@@ -694,9 +720,9 @@ export default function TimesheetImportModal({
               </div>
 
               {/* Ghi chú chân bảng */}
-              <div className="text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between flex-wrap gap-2 pt-1">
+              <div className="py-note flex items-center justify-between flex-wrap gap-2 pt-1">
                 <div>
-                  * Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-slate-300">Số ngày trong tháng - 2</strong>.
+                  Công chuẩn áp dụng: <strong className="text-[var(--calm-ink)]">{standardWorkDays(selectedYear, selectedMonth)} công</strong> ({STANDARD_WORK_DAYS_RULE}, Tháng {selectedMonth}/{selectedYear}); công chuẩn ghi trong file không được dùng.
                 </div>
                 <div>
                   Backend sẽ tự động kiểm tra lại tính hợp lệ của từng nhân viên trước khi ghi vào cơ sở dữ liệu.
@@ -707,24 +733,24 @@ export default function TimesheetImportModal({
         </div>
 
         {/* Footer Modal Buttons */}
-        <div className="p-4 border-t border-[var(--fp-border)] shrink-0 bg-[var(--fp-bg-base)]/60 flex items-center justify-between gap-3">
+        <div className="pt-4 border-t border-[var(--calm-line)] shrink-0 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--fp-text-muted)] hover:text-white hover:bg-slate-800 transition-colors"
+            className="calm-btn"
           >
             Đóng
           </button>
 
           {parsedData && (
             <div className="flex items-center gap-3">
-              <span className="text-xs text-slate-400">
-                Sẵn sàng cập nhật <strong className="text-emerald-400">{summaryStats.matched}</strong> nhân viên khớp
+              <span className="text-xs text-[var(--calm-ink-muted)]">
+                Sẵn sàng cập nhật <strong className="text-[var(--calm-success-text)]">{summaryStats.matched}</strong> nhân viên khớp
               </span>
 
               {parsedData.duplicateCodesInFile.length > 0 && !ackDuplicateOverwrite && (
-                <span className="text-[11px] text-amber-400 hidden sm:inline-block">
+                <span className="text-[11px] text-[var(--calm-warning-text)] hidden sm:inline-block">
                   ⚠️ Cần tích xác nhận ghi đè mã trùng
                 </span>
               )}
@@ -743,8 +769,7 @@ export default function TimesheetImportModal({
                     ? 'Vui lòng tích chọn xác nhận quy tắc "Dòng sau sẽ ghi đè dòng trước" phía trên để tiếp tục'
                     : undefined
                 }
-                className="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition-all shadow-lg flex items-center gap-2 hover:brightness-110 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ background: 'var(--fp-accent)' }}
+                className="calm-btn calm-btn--primary"
               >
                 {submitting ? (
                   <>
@@ -768,12 +793,12 @@ export default function TimesheetImportModal({
         open={isConfirmOpen}
         title="Xác nhận cập nhật bảng chấm công"
         message={
-          <div className="space-y-2 text-xs text-slate-300">
+          <div className="space-y-2 text-xs text-[var(--calm-ink-muted)]">
             <p>
-              Kỳ công <strong className="text-white">{formatPeriodName(targetPeriod?.name)}</strong> đã có sẵn <strong className="text-amber-400">{targetPeriod?.slipCount} bảng công</strong>.
+              Kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(targetPeriod?.name)}</strong> đã có sẵn <strong className="text-[var(--calm-warning-text)]">{targetPeriod?.slipCount} bảng công</strong>.
             </p>
-            <p className="bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20 text-amber-300">
-              ⚠️ Hành động này sẽ cập nhật lại <strong className="text-white">các trường: Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca</strong> cho <strong className="text-white">{summaryStats.matched} nhân viên</strong> có trong file.
+            <p className="py-alert py-alert--warn">
+              ⚠️ Hành động này sẽ cập nhật lại <strong className="text-[var(--calm-ink)]">các trường: Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca</strong> cho <strong className="text-[var(--calm-ink)]">{summaryStats.matched} nhân viên</strong> có trong file.
             </p>
             <p>Bạn có chắc chắn muốn tiếp tục áp dụng?</p>
           </div>

@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chi tiết kỳ lương /payroll/[id]</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng màn Chi tiết kỳ (PY-DET) */
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.menu a{display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none}
+.menu a:hover{background:var(--sunk)}
+.ov{position:absolute;inset:0;background:rgba(18,26,43,.32);z-index:7;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;box-sizing:border-box;overflow:auto}
+.dlg{background:var(--surface);border-radius:12px;width:min(680px,100%);box-shadow:0 16px 48px rgba(18,26,43,.24);padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.err{border:1px solid var(--dt);background:var(--db);color:var(--dt);border-radius:8px;padding:10px 12px}
+.warn{border:1px solid var(--wt);background:var(--wb);color:var(--wt);border-radius:8px;padding:10px 12px}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.kpi{flex:1 1 150px;min-width:0;padding:12px 14px}
+.kpi .k{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.kpi .v{font-size:20px;line-height:28px;font-weight:600}
+.av{display:inline-flex;width:32px;height:32px;border-radius:50%;background:var(--tint);color:var(--navy);font:600 12px/32px Geist,sans-serif;justify-content:center;flex:none}
+.ibtn{min-width:32px;min-height:32px;padding:0 6px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);display:inline-flex;align-items:center;justify-content:center}
+.vh{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.drop{border:2px dashed var(--bc);border-radius:10px;padding:20px;text-align:center;color:var(--ink2);background:var(--canvas)}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Tài chính · Quản lý công và lương</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Công &amp; Lương</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="false" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)">
+      <nav class="tabs" aria-label="Khu vực Công và Lương" style="border-bottom:0;flex:1 1 320px">
+        <a href="Timesheets.dc.html">Kiểm tra chấm công</a>
+        <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+          <a href="PayrollPeriods.dc.html" aria-current="page">Lập &amp; gửi lương</a>
+        </sc-if>
+      </nav>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0">
+        <a class="btn" href="PayrollImport.dc.html" aria-haspopup="dialog" title="Hướng dẫn bằng hình ảnh: Công &amp; Lương · Sửa lương và gửi phiếu"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>Xem hướng dẫn bằng hình ảnh</a>
+      </div>
+    </div>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái bảng công của kỳ (bản mẫu)">
+          <button aria-pressed="{{pDraft}}" onClick="{{setDraft}}">Bản nháp</button>
+          <button aria-pressed="{{pPub}}" onClick="{{setPub}}">Đã phát hành</button>
+          <button aria-pressed="{{pRev}}" onClick="{{setRev}}">Đã thu hồi</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" onChange="{{toggleSalPub}}" checked="{{salPub}}">Phiếu lương đã phát hành (bản mẫu)</label>
+      </div>
+
+      <!-- Không có quyền (PY-099) -->
+      <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+        <section class="card" role="alert" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h2 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Quyền truy cập bị từ chối</h2>
+          <div style="color:var(--ink2)">Chỉ tài khoản Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN) mới xem được chi tiết kỳ lương. Vai trò đang xem: <strong>{{roleLabel}}</strong> — bị từ chối (ADMIN, IT, IT + developer). Trang không gọi máy chủ.</div>
+          <div><a class="btn" href="Dashboard.dc.html">Quay lại trang chủ</a></div>
+        </section>
+      </sc-if>
+
+      <!-- Đang tải (PY-100) -->
+      <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+        <div role="status" aria-label="Đang tải kỳ lương" style="display:flex;flex-direction:column;gap:16px">
+          <div class="sk" style="width:40%;height:28px"></div>
+          <div style="display:flex;gap:12px"><div class="card kpi"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%;margin-top:8px;height:20px"></div></div><div class="card kpi"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%;margin-top:8px;height:20px"></div></div><div class="card kpi"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%;margin-top:8px;height:20px"></div></div><div class="card kpi"><div class="sk" style="width:60%"></div><div class="sk" style="width:40%;margin-top:8px;height:20px"></div></div></div>
+          <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><div class="sk" style="width:90%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:88%"></div></div>
+        </div>
+      </sc-if>
+
+      <!-- Lỗi (PY-101 + banner hành động PY-114) -->
+      <sc-if value="{{error}}" hint-placeholder-val="{{ false }}">
+        <div class="err" role="alert" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <span style="flex:1"><strong>Banner lỗi hành động:</strong> "Không thể phát hành: Có 2 phiếu lương có tổng tiền không khớp các khoản mục…" — chỉ hiện <code>message</code>; <code>code</code>/<code>details</code> không render<span class="mk ask">? PY-H04 · chặn net âm đã bỏ</span></span>
+          <button class="btn sm" onClick="{{setNormal}}">Đóng</button>
+        </div>
+        <section class="card" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px;border-color:var(--dt)">
+          <h2 style="margin:0;font-size:20px;line-height:28px;font-weight:600;color:var(--dt)">Không tìm thấy kỳ công yêu cầu</h2>
+          <div style="color:var(--ink2)">Kỳ công có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu. (Tiêu đề thay bằng nguyên văn lỗi máy chủ nếu có — 404 "Không tìm thấy kỳ lương".)</div>
+          <div style="display:flex;gap:8px"><a class="btn" href="PayrollPeriods.dc.html">Quay lại danh sách kỳ công</a><button class="btn pri" onClick="{{setNormal}}">Thử lại</button></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
+        <!-- Header kỳ (PY-104 … PY-113) -->
+        <a href="PayrollPeriods.dc.html" style="color:var(--ink2);text-decoration:none;display:inline-flex;gap:6px;align-items:center;align-self:flex-start">‹ Danh sách kỳ công<span class="note">(/timesheets?month=2026-11&amp;tab=payroll)</span></a>
+        <header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+          <div style="flex:1 1 360px;min-width:0;display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="chip {{pTone}}">{{pBadge}}</span><span class="chip {{sTone}}">{{sBadge}}</span><span class="mk ask" style="margin:0">? PY-C08 · trạng thái phiếu lương cấp kỳ hôm nay không hiện</span></div>
+            <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Bảng công Tháng 11/2026</h1>
+            <div style="color:var(--ink2)">Tháng 11/2026 • Tạo bởi: Trần Thị B (mẫu) • {{pubMeta}}</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative">
+            <a class="btn" href="PayrollImport.dc.html">Hồ sơ lương</a>
+            <button class="btn" onClick="{{openAttach}}" disabled="{{noSlips}}" title="Đính kèm nhiều file PDF/ảnh, tự khớp mã NV trong tên file">Đính kèm phiếu lương</button>
+            <button class="btn pri" onClick="{{openPubSal}}" disabled="{{pubSalDisabled}}" title="{{pubSalTitle}}">Phát hành phiếu lương ({{ready19}}/{{total}})<span class="mk ask" style="background:var(--surface)">? PY-C04</span></button>
+            <sc-if value="{{isSA}}" hint-placeholder-val="{{ true }}">
+              <sc-if value="{{pDraft}}" hint-placeholder-val="{{ true }}">
+                <button class="btn" onClick="{{openPublish}}" disabled="{{noSlips}}">Phát hành bảng công</button>
+                <button class="btn dng" onClick="{{openDelete}}">Xóa kỳ công</button>
+              </sc-if>
+              <sc-if value="{{pPub}}" hint-placeholder-val="{{ false }}">
+                <button class="btn dng" onClick="{{openRevoke}}">Thu hồi bảng công</button>
+              </sc-if>
+              <sc-if value="{{pRev}}" hint-placeholder-val="{{ false }}">
+                <button class="btn" onClick="{{openReopen}}">Mở lại bản nháp</button>
+              </sc-if>
+            </sc-if>
+            <sc-if value="{{notSA}}" hint-placeholder-val="{{ false }}">
+              <span class="mk role" style="margin:0">Phát hành · thu hồi · mở lại · xóa kỳ: THEO QUYỀN · SUPER_ADMIN</span>
+            </sc-if>
+            <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm<span aria-hidden="true">▾</span></button>
+            <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="menu" role="menu" aria-label="Thao tác khác của kỳ" style="right:0;top:40px;min-width:320px">
+                <a role="menuitem" href="PayrollAdjust.dc.html">Điều chỉnh lương sau phát hành<span class="mk new">ĐỀ XUẤT</span></a>
+                <button role="menuitem" onClick="{{togglePrep}}">Chuẩn bị phiếu lương (luồng chưa mount)<span class="mk ask">?</span><span class="mk broken">ĐANG HỎNG</span></button>
+                <sc-if value="{{isSA}}" hint-placeholder-val="{{ true }}">
+                  <button role="menuitem" disabled="{{notDraft}}">Sửa tên / ghi chú kỳ (chỉ bản nháp)<span class="mk new">ĐỀ XUẤT</span><span class="mk role">SUPER_ADMIN</span></button>
+                </sc-if>
+                <button role="menuitem" title="Cảnh báo: endpoint xóa và tạo lại mọi khoản kể cả khoản chỉnh tay — cần quyết định trước khi lộ ra UI">Thêm / sửa phiếu thủ công<span class="mk new">ĐỀ XUẤT</span><span class="mk ask">?</span></button>
+                <button role="menuitem" title="POST /salary-slips và /salary-slips/batch — thay toàn bộ khoản kể cả chỉnh tay">Lưu phiếu lương theo mã NV / hàng loạt<span class="mk new">ĐỀ XUẤT</span><span class="mk ask">?</span></button>
+              </div>
+            </sc-if>
+          </div>
+        </header>
+
+        <sc-if value="{{lockNote}}" hint-placeholder-val="{{ false }}">
+          <div class="warn">Phiếu lương của kỳ đã phát hành: mọi ghi trực tiếp (nhập lại, sửa/đặt lại khoản, đính kèm/thay file, xóa kỳ) bị máy chủ từ chối 409 <code>PAYROLL_PUBLISHED_LOCKED</code> — "Thay đổi sau phát hành cần quy trình điều chỉnh có phê duyệt." → <a href="PayrollAdjust.dc.html">Điều chỉnh lương</a>. Các nút ghi vẫn hiện như hôm nay<span class="mk ask">? PY-C23 · UI có nên khóa/giải thích</span></div>
+        </sc-if>
+
+        <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+          <div role="status" class="card" style="padding:10px 12px;border-color:var(--okt);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ok">Thành công</span><span style="flex:1">{{toast}}</span><sc-if value="{{toastBroken}}" hint-placeholder-val="{{ false }}"><span class="mk broken">ĐANG HỎNG · PY-147 toast đọc readySlips/missingSlips không tồn tại → "undefined"</span></sc-if><button class="btn sm ghost" onClick="{{clearToast}}" aria-label="Đóng thông báo">×</button></div>
+        </sc-if>
+
+        <!-- Dải thẻ tóm tắt (PY-115 … PY-120) -->
+        <div style="display:flex;flex-wrap:wrap;gap:12px">
+          <div class="card kpi"><div class="k">Tổng số nhân viên</div><div class="v">{{total}} nhân sự</div></div>
+          <div class="card kpi"><div class="k">Phiếu lương sẵn sàng</div><div class="v">{{ready19}} / {{total}}</div><div class="note">{{missingProfile}} chưa có hồ sơ lương · sẵn sàng = có file ∨ có hồ sơ ∨ ≥1 khoản</div></div>
+          <div class="card kpi"><div class="k">Phiếu lương đính kèm</div><div class="v">{{withFile}} / {{total}} có file</div></div>
+          <div class="card kpi"><div class="k">Tổng giờ tăng ca</div><div class="v">{{otTotal}} giờ</div><div class="note">Tổng float không làm tròn (có thể hiện 0.30000000000000004)</div></div>
+          <div class="card kpi"><div class="k">Tổng ngày nghỉ</div><div class="v">{{leaveTotal}} ngày</div></div>
+        </div>
+        <div class="note">Tổng luôn tính trên mọi phiếu của kỳ, không theo ô tìm kiếm.</div>
+
+        <!-- Danh sách bảng công nhân viên (PY-121 … PY-139) -->
+        <section class="card" aria-labelledby="h-slips" style="display:flex;flex-direction:column">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)">
+            <div style="flex:1 1 300px;min-width:0">
+              <h2 id="h-slips" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Danh sách bảng công nhân viên</h2>
+              <div class="note">Công, nghỉ, tăng ca từ Excel; khoản tiền từ hồ sơ lương. Lương thực lãnh chỉ hiển thị tại đây.</div>
+            </div>
+            <label for="d-q" class="vh">Tìm nhân viên trong kỳ</label>
+            <input id="d-q" class="inp" type="search" placeholder="Tìm tên, mã NV, phòng ban..." style="flex:0 1 260px">
+            <sc-if value="{{pDraft}}" hint-placeholder-val="{{ true }}">
+              <a class="btn" href="PayrollImport.dc.html">Nhập bảng chấm công</a>
+            </sc-if>
+            <sc-if value="{{notDraft}}" hint-placeholder-val="{{ false }}">
+              <span class="chip mute" title="Kỳ công đã phát hành/thu hồi, việc nhập chấm công đã bị khóa.">Đã khóa chấm công</span>
+            </sc-if>
+          </div>
+
+          <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+            <div style="padding:32px;text-align:center;color:var(--ink2);display:flex;flex-direction:column;gap:8px;align-items:center">
+              <div>Chưa có bảng công nào trong kỳ này hoặc không khớp với từ khóa tìm kiếm.</div>
+              <sc-if value="{{pDraft}}" hint-placeholder-val="{{ true }}"><div class="warn" style="display:inline-block">Lưu ý: Kỳ phải có ít nhất 1 bảng công của nhân viên để có thể phát hành.</div></sc-if>
+              <div><a class="btn pri" href="PayrollImport.dc.html">Nhập bảng chấm công</a></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{hasRows}}" hint-placeholder-val="{{ true }}">
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;min-width:1180px">
+                <thead><tr>
+                  <th scope="col">Nhân viên</th>
+                  <th scope="col">Lương thực lãnh &amp; Khoản</th>
+                  <th scope="col">Phiếu lương (File)</th>
+                  <th scope="col" title="Công chuẩn mặc định = Số ngày trong tháng - 2 (có thể chỉnh trong file Excel)">Công chuẩn / Thực (min)<span class="mk broken">ĐANG HỎNG · tooltip "tháng − 2" vs luồng 28</span></th>
+                  <th scope="col">Nghỉ</th>
+                  <th scope="col">Tăng ca</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
+                </tr></thead>
+                <tbody>
+                  <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+                    <tr style="background:{{r.bg}}">
+                      <td>
+                        <div style="display:flex;gap:10px;align-items:center">
+                          <span class="av" aria-hidden="true">{{r.ini}}</span>
+                          <div style="min-width:0">
+                            <div style="font-weight:600">{{r.name}}</div>
+                            <div class="amt" style="font-size:12px;color:var(--ink3)">{{r.code}} • {{r.dept}}</div>
+                            <sc-if value="{{r.noProfile}}" hint-placeholder-val="{{ false }}"><span class="chip warn" style="margin-top:4px">Chưa có hồ sơ lương</span></sc-if>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <div class="amt" style="font-size:15px">{{r.net}}</div>
+                        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">
+                          <sc-if value="{{r.manual}}" hint-placeholder-val="{{ false }}"><span class="chip warn">Đã chỉnh tay</span></sc-if>
+                          <sc-if value="{{r.hasItems}}" hint-placeholder-val="{{ true }}"><span class="chip mute">{{r.nItems}} khoản</span></sc-if>
+                        </div>
+                      </td>
+                      <td>
+                        <sc-if value="{{r.hasFile}}" hint-placeholder-val="{{ true }}">
+                          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                            <span class="chip {{r.fileTone}}">{{r.fileKind}}</span><span class="mk broken" style="margin:0">ĐANG HỎNG · so 'pdf' với MIME → luôn "Ảnh"</span>
+                          </div>
+                          <div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+                            <button class="ibtn" aria-label="Xem trước file phiếu lương của {{r.name}}" title="Xem trước file phiếu lương (URL ký 600 s, mở tab mới)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button><span class="mk broken" style="margin:0">ĐANG HỎNG · đọc signedUrl, BE trả url</span>
+                            <label class="ibtn" for="f-{{r.id}}" title="Thay file phiếu lương" aria-label="Thay file phiếu lương của {{r.name}}" style="cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg></label>
+                          </div>
+                        </sc-if>
+                        <sc-if value="{{r.noFile}}" hint-placeholder-val="{{ false }}">
+                          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                            <label class="btn sm" for="f-{{r.id}}" title="Đính kèm file cho nhân viên này" style="cursor:pointer">Đính kèm</label>
+                            <span class="note">Chưa có file</span>
+                          </div>
+                        </sc-if>
+                        <input class="vh" type="file" id="f-{{r.id}}" accept=".pdf,.png,.jpg,.jpeg,.webp">
+                      </td>
+                      <td>
+                        <div class="amt">{{r.std}} / {{r.actual}}</div>
+                        <div class="note">Tính: <strong>{{r.eff}}</strong> công<sc-if value="{{r.over}}" hint-placeholder-val="{{ false }}"> <span class="chip info" title="{{r.overTitle}}">i · vượt {{r.overDays}} công → Tăng ca</span></sc-if></div>
+                      </td>
+                      <td style="white-space:nowrap">{{r.leave}}</td>
+                      <td style="white-space:nowrap">{{r.ot}}</td>
+                      <td>
+                        <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">
+                          <span class="chip {{r.stTone}}">{{r.st}}</span>
+                          <sc-if value="{{r.hasFile}}" hint-placeholder-val="{{ true }}"><span class="chip {{r.salTone}}">{{r.sal}}</span></sc-if>
+                          <sc-if value="{{r.noFile}}" hint-placeholder-val="{{ false }}"><span class="mk ask" style="margin:0">? PY-C08 · không file → không hiện "Lương: …"</span></sc-if>
+                        </div>
+                      </td>
+                      <td>
+                        <div style="display:flex;flex-wrap:wrap;gap:6px">
+                          <button class="btn sm" onClick="{{r.open}}" title="Xem chi tiết các khoản tự tính và chỉnh sửa tay">Xem &amp; Sửa khoản</button>
+                          <sc-if value="{{r.canDelete}}" hint-placeholder-val="{{ false }}"><button class="btn sm dng" title="DELETE /slips/:slipId — chỉ bản nháp, có xác nhận">Xóa phiếu<span class="mk new">ĐỀ XUẤT</span></button></sc-if>
+                        </div>
+                      </td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+            <div class="note" style="padding:10px 16px;border-top:1px solid var(--line)">Hiển thị 5 / {{total}} dòng (mẫu) · không sắp xếp, không phân trang (như hôm nay). Ô công: chuẩn = công chuẩn phiếu hoặc số ngày trong tháng − 2; tính = min(thực, chuẩn); vượt làm tròn 2 chữ số.</div>
+          </sc-if>
+        </section>
+
+        <!-- Chuẩn bị phiếu lương — chưa mount (PY-231 … PY-242) -->
+        <sc-if value="{{prepOpen}}" hint-placeholder-val="{{ false }}">
+          <section class="card" aria-labelledby="h-prep" style="padding:16px;display:flex;flex-direction:column;gap:10px;border-style:dashed">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <h2 id="h-prep" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Chuẩn bị phiếu lương · BƯỚC 2 / KIỂM TRA BẢNG LƯƠNG<span class="mk ask">? PY-C10 · thuộc thiết kế mới?</span><span class="mk broken">ĐANG HỎNG · POST /prepare-salary chưa có route</span></h2>
+              <button class="btn sm" onClick="{{togglePrep}}">Đóng</button>
+            </div>
+            <div class="note">Chuẩn 28 công · 8 giờ/công · tăng ca và thưởng do kế toán nhập. Đích của tham số <code>?prepare=1</code> (ghi sau import, hôm nay không ai đọc). Pha: sửa → BƯỚC 3 / XEM TRƯỚC &amp; GỬI → BƯỚC 4 / HOÀN TẤT. Guard dự kiến admit cả IT — nếu mount phải đặt sau router payroll (loại IT).</div>
+            <div class="warn">Cần bổ sung dữ liệu trước khi tính lương — Xem lý do ở dòng nhân viên. Nếu thiếu mức lương, bổ sung hồ sơ một lần; các tháng sau dùng lại. <a href="PayrollImport.dc.html">Bổ sung mức lương ngay tại đây</a><span class="mk ask">?</span></div>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;min-width:900px">
+                <thead><tr><th scope="col">Nhân viên</th><th scope="col">Lương theo công</th><th scope="col">Tiền tăng ca</th><th scope="col">Thưởng đủ ngày</th><th scope="col">Hỗ trợ khác</th><th scope="col">Khấu trừ kỳ này</th><th scope="col" style="text-align:right">Thực lãnh</th></tr></thead>
+                <tbody>
+                  <tr><td>Nguyễn Văn A (mẫu)<div class="note">NV001 · quy đổi 27 công · Tính lương 27/28 công · 4.5 giờ tăng ca</div></td><td class="amt">9.160.000 ₫</td><td><input class="inp amt" value="300.000" aria-label="Tiền tăng ca, VND · kế toán duyệt" inputmode="numeric"></td><td><input class="inp amt" value="0" aria-label="Thưởng đủ ngày" inputmode="numeric"></td><td><input class="inp amt" value="0" aria-label="Hỗ trợ khác" inputmode="numeric"></td><td><input class="inp amt" value="0" aria-label="Khấu trừ kỳ này" inputmode="numeric"></td><td class="amt" style="text-align:right">9.460.000 ₫</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="note">1 nhân viên · Bảng công Tháng 11/2026 · Tổng dự kiến: 9.460.000 ₫ · lỗi nhập "Nhập số tiền VND nguyên không âm, ví dụ 500.000; tối đa 1.000.000.000.000." · quy tắc tiền floor + chia phần dư khác thuật toán import<span class="mk ask">? PY-C13</span></div>
+            <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox">Tôi đã đối chiếu công chuẩn 28, các khoản tiền và cảnh báo. Tôi đồng ý gửi phiếu lương cho danh sách trên; tiền được kế toán chuyển thủ công sau đó.<span class="mk ask">?</span></label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button class="btn sm" disabled>Tính lại số tiền</button><button class="btn sm" disabled>Tiếp: Xem trước &amp; gửi →</button><button class="btn sm" disabled>← Quay lại sửa</button><button class="btn sm" disabled>Lưu 1 phiếu nháp</button><button class="btn sm pri" disabled>Tạo &amp; gửi 1 phiếu về app</button><button class="btn sm" disabled>Hoàn tất, về kỳ lương</button>
+            </div>
+            <div class="card" style="padding:12px;background:var(--canvas)">
+              <div style="font-weight:600">PHIẾU LƯƠNG THÁNG 11/2026 (xem trước PayrollReceipt)<span class="mk ask">? PY-C12 · dòng INCOME in mức tháng chưa prorate</span></div>
+              <div class="note">MÃ NHÂN VIÊN · NHÂN VIÊN · CHỨC VỤ · CÔNG CHUẨN "28 ngày" · CÔNG QUY ĐỔI TỪ EXCEL · CÔNG TÍNH LƯƠNG · GIỜ TĂNG CA · nhóm TIỀN LƯƠNG / CÁC KHOẢN KHÁC / CÁC KHOẢN GIẢM TRỪ · TẠM ỨNG CÒN (THEO DÕI) · LƯƠNG THỰC LÃNH · "Phát hành phiếu và chuyển tiền là hai bước riêng biệt."</div>
+            </div>
+            <div class="card" style="padding:12px;background:var(--okb);border-color:var(--okt)"><strong>Đã phát hành 1 phiếu lương</strong> — Nhân viên xem phiếu trong app, tại đúng tháng đã gửi. Tiếp theo: kế toán chuyển tiền thủ công và đối chiếu giao dịch ngân hàng. Hệ thống không chuyển tiền, chưa ghi nhận đã thanh toán.<span class="mk ask">?</span></div>
+          </section>
+        </sc-if>
+
+        <!-- Lịch sử thay đổi trạng thái (PY-140) -->
+        <section class="card" aria-labelledby="h-hist" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+          <h2 id="h-hist" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Lịch sử thay đổi trạng thái kỳ công</h2>
+          <sc-if value="{{histEmpty}}" hint-placeholder-val="{{ false }}">
+            <div style="color:var(--ink2)">Kỳ công này chưa có lịch sử thay đổi trạng thái (hiện đang ở trạng thái khởi tạo DRAFT).</div>
+          </sc-if>
+          <sc-if value="{{histHas}}" hint-placeholder-val="{{ true }}">
+            <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{hist}}" as="h" hint-placeholder-count="2">
+                <li style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px"><span class="amt" style="font-size:12px">{{h.from}} → {{h.to}}</span><span>bởi {{h.actor}}</span><span class="note" style="flex:1">Lý do: {{h.reason}}</span><span class="note">{{h.time}}</span></li>
+              </sc-for>
+            </ul>
+            <div class="note">Dùng chung cho bảng công và phiếu lương (phân biệt qua lý do); mới nhất trước; tên enum thô.</div>
+          </sc-if>
+        </section>
+      </sc-if>
+    </main>
+  </div>
+
+  <!-- Drawer phiếu: Chi tiết khoản lương (PY-205 … PY-212, PY-245, PY-262/263 đề xuất) -->
+  <sc-if value="{{drawerOpen}}" hint-placeholder-val="{{ true }}">
+    <aside class="panel" role="dialog" aria-modal="true" aria-labelledby="h-drawer">
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <div style="flex:1;min-width:0">
+          <h2 id="h-drawer" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Chi tiết khoản lương nhân viên</h2>
+          <div class="note">{{sel.name}} • Mã: {{sel.code}} • {{sel.dept}}</div>
+        </div>
+        <button class="btn sm" onClick="{{closeDrawer}}" aria-label="Đóng chi tiết khoản lương">×</button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Nội dung phiếu">
+        <button role="tab" aria-selected="{{tItems}}" onClick="{{setTItems}}">Khoản mục</button>
+        <button role="tab" aria-selected="{{tInfo}}" onClick="{{setTInfo}}">Thông tin<span class="mk new">ĐỀ XUẤT</span></button>
+        <button role="tab" aria-selected="{{tAdj}}" onClick="{{setTAdj}}">Điều chỉnh<span class="mk new">ĐỀ XUẤT</span></button>
+      </div>
+
+      <sc-if value="{{tItems}}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{sel.noProfile}}" hint-placeholder-val="{{ false }}">
+          <div class="warn"><strong>Chưa có hồ sơ lương:</strong> Nhân viên này chưa được thiết lập lương cơ bản và phụ cấp. Vui lòng dùng chức năng "Hồ sơ lương" ở danh sách kỳ công để cập nhật, sau đó nhập lại bảng công.</div>
+        </sc-if>
+        <div style="display:flex;gap:8px">
+          <div class="card kpi"><div class="k">Tổng thu nhập</div><div class="v amt" style="font-size:16px">{{sel.income}}</div></div>
+          <div class="card kpi"><div class="k">Tổng khấu trừ</div><div class="v amt" style="font-size:16px">{{sel.deduct}}</div></div>
+          <div class="card kpi"><div class="k">Thực lĩnh (Net)</div><div class="v amt" style="font-size:16px">{{sel.net}}</div></div>
+        </div>
+        <div class="note">net = INCOME + OTHER − DEDUCTION (BigInt); "Khác" (OTHER) nằm trong net nhưng không có thẻ riêng; tạm ứng còn chỉ hiển thị.</div>
+        <sc-if value="{{sel.hasItems}}" hint-placeholder-val="{{ true }}">
+          <div style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;min-width:460px">
+              <thead><tr><th scope="col">Tên khoản mục</th><th scope="col">Nhóm</th><th scope="col" style="text-align:right">Số tiền</th><th scope="col">Nguồn tính</th><th scope="col">Thao tác</th></tr></thead>
+              <tbody>
+                <sc-for list="{{sel.items}}" as="it" hint-placeholder-count="3">
+                  <tr>
+                    <td>{{it.name}}<sc-if value="{{it.manual}}" hint-placeholder-val="{{ false }}"><div class="note">Ghi chú sửa: {{it.note}}</div></sc-if></td>
+                    <td><span class="chip mute">{{it.group}}</span></td>
+                    <td class="amt" style="text-align:right;white-space:nowrap">{{it.amount}}</td>
+                    <td><span class="chip {{it.srcTone}}">{{it.src}}</span></td>
+                    <td>
+                      <sc-if value="{{slipDraft}}" hint-placeholder-val="{{ true }}">
+                        <div style="display:flex;gap:4px">
+                          <button class="btn sm" onClick="{{it.edit}}" title="Chỉnh sửa số tiền">Sửa</button>
+                          <sc-if value="{{it.manual}}" hint-placeholder-val="{{ false }}"><button class="ibtn" aria-label="Đặt lại {{it.name}} về giá trị tự tính ban đầu" title="Đặt lại về giá trị tự tính ban đầu"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4v6h6"></path><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"></path></svg></button></sc-if>
+                        </div>
+                      </sc-if>
+                    </td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+        <sc-if value="{{sel.noItems}}" hint-placeholder-val="{{ false }}">
+          <div style="color:var(--ink2);padding:12px;text-align:center">Chưa có khoản lương nào được tính cho nhân viên này.<br>Hãy import hồ sơ lương cho nhân viên này trước.</div>
+        </sc-if>
+        <sc-if value="{{editOpen}}" hint-placeholder-val="{{ false }}">
+          <form class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--canvas)" aria-labelledby="h-edit">
+            <div id="h-edit" style="font-weight:600">Sửa khoản: {{editName}}</div>
+            <div><label class="lbl" for="e-amt">Số tiền mới (VNĐ) *</label><input id="e-amt" class="inp amt" type="number" min="0" step="1000" value="{{editAmount}}"><div class="note">Hiển thị trực tiếp: {{editAmountFmt}} · lỗi "Số tiền không hợp lệ" khi NaN/&lt;0 · máy chủ ≤ 999.999.999.999</div></div>
+            <div><label class="lbl" for="e-note">Lý do / Ghi chú chỉnh sửa</label><input id="e-note" class="inp" type="text" placeholder="VD: Điều chỉnh theo thỏa thuận..."></div>
+            <div class="warn">Khoản này sẽ được đánh dấu "Đã chỉnh tay"; nhập lại bảng công sẽ giữ khoản tay, dựng lại khoản tự động.</div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sm" type="button" onClick="{{closeEdit}}">Hủy bỏ</button><button class="btn sm pri" type="button" onClick="{{saveEdit}}">Lưu thay đổi</button></div>
+          </form>
+        </sc-if>
+        <sc-if value="{{slipLocked}}" hint-placeholder-val="{{ false }}">
+          <div class="note">Kỳ lương đã phát hành hoặc đã thu hồi, không thể sửa tay các khoản mục. (Điều kiện thực tế: <code>salaryStatus !== 'PUBLISHED'</code>, bỏ qua trạng thái bảng công.)</div>
+          <a class="btn" href="PayrollAdjust.dc.html">Yêu cầu điều chỉnh phiếu đã phát hành<span class="mk new">ĐỀ XUẤT</span></a>
+        </sc-if>
+      </sc-if>
+
+      <sc-if value="{{tInfo}}" hint-placeholder-val="{{ false }}">
+        <div class="note">Tải qua GET /slips/:slipId (có audit PAYROLL_SLIP_VIEW — hỗ trợ câu hỏi PY-C17 về audit xem lương).<span class="mk new">ĐỀ XUẤT</span></div>
+        <dl style="margin:0;display:grid;grid-template-columns:140px 1fr;gap:6px 12px">
+          <dt class="note">Phiếu</dt><dd style="margin:0">{{sel.code}} · Bảng công Tháng 11/2026</dd>
+          <dt class="note">Công</dt><dd style="margin:0">{{sel.std}} chuẩn / {{sel.actual}} thực · tính {{sel.eff}}</dd>
+          <dt class="note">Nghỉ · Tăng ca</dt><dd style="margin:0">{{sel.leave}} · {{sel.ot}}</dd>
+          <dt class="note">File đính kèm</dt><dd style="margin:0">{{sel.fileText}}</dd>
+          <dt class="note">Trạng thái</dt><dd style="margin:0">{{sel.st}} · {{sel.sal}}</dd>
+        </dl>
+      </sc-if>
+
+      <sc-if value="{{tAdj}}" hint-placeholder-val="{{ false }}">
+        <div class="note">GET /slips/:slipId/adjustments — yêu cầu điều chỉnh của phiếu này.<span class="mk new">ĐỀ XUẤT</span></div>
+        <sc-if value="{{salPub}}" hint-placeholder-val="{{ true }}">
+          <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:4px"><div style="display:flex;gap:8px;align-items:center"><span class="chip warn">Chờ duyệt</span><span style="flex:1;font-weight:600">YC-0003 (mẫu) · Bổ sung tăng ca tháng 11</span><span class="amt">+300.000 ₫</span></div><div class="note">Lập bởi Trần Thị B (mẫu) · 05/11 · chờ SUPER_ADMIN duyệt</div></div>
+          <a class="btn pri" href="PayrollAdjust.dc.html">Lập yêu cầu điều chỉnh</a>
+          <div class="note">Chỉ tạo điều chỉnh cho phiếu đã phát hành; một phiếu chỉ có một yêu cầu chờ duyệt. Duyệt không đổi phiếu, không tạo thanh toán.</div>
+        </sc-if>
+        <sc-if value="{{salNotPub}}" hint-placeholder-val="{{ false }}">
+          <div style="color:var(--ink2)">Phiếu nháp được sửa trực tiếp ở tab Khoản mục — điều chỉnh chỉ áp dụng sau khi phiếu lương đã phát hành.</div>
+          <a class="btn" href="PayrollAdjust.dc.html">Mở danh sách điều chỉnh lương</a>
+        </sc-if>
+      </sc-if>
+
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{closeDrawer}}">Đóng</button></div>
+    </aside>
+  </sc-if>
+
+  <!-- Modal Đính kèm phiếu lương (PY-213 … PY-221) -->
+  <sc-if value="{{attachOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-attach">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1"><h2 id="h-attach" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Đính kèm phiếu lương cho nhân viên</h2><div class="note">Kỳ: Bảng công Tháng 11/2026 • Tự động khớp theo mã nhân viên trong tên file (VD: NV000025.pdf)</div></div>
+          <button class="btn sm" onClick="{{closeAttach}}" aria-label="Đóng hộp đính kèm">×</button>
+        </div>
+        <sc-if value="{{attachPick}}" hint-placeholder-val="{{ true }}">
+          <label class="drop" for="a-files" style="display:block;cursor:pointer">Nhấn để chọn file phiếu lương hoặc kéo thả vào đây<span class="mk broken">ĐANG HỎNG · copy "kéo thả" nhưng không có handler</span><div class="note" style="margin-top:4px">Chấp nhận nhiều file cùng lúc: PDF, PNG, JPG, JPEG, WEBP (Tối đa 5MB/file)</div></label>
+          <input class="vh" id="a-files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp">
+          <div class="note">Lọc client: đuôi sai → "{n} file không đúng định dạng (chỉ chấp nhận PDF, JPG, PNG, WEBP)"; &gt;5 MB → "{n} file vượt quá giới hạn 5MB: {tên}…"; không phát hiện trùng; máy chủ tối đa 100 file.</div>
+          <ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px">
+            <li style="display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:6px"><span class="chip dng">PDF</span><span class="amt" style="flex:1;font-size:12px">NV001.pdf</span><span class="note">(184 KB)</span><button class="ibtn" aria-label="Bỏ file NV001.pdf"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"></path></svg></button></li>
+            <li style="display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:6px"><span class="chip info">Ảnh</span><span class="amt" style="flex:1;font-size:12px">NV003_thang11.jpg</span><span class="note">(640 KB)</span><button class="ibtn" aria-label="Bỏ file NV003_thang11.jpg"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"></path></svg></button></li>
+            <li style="display:flex;gap:8px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:6px"><span class="chip dng">PDF</span><span class="amt" style="flex:1;font-size:12px">phieu-luong-hoang-e.pdf</span><span class="note">(120 KB)</span><button class="ibtn" aria-label="Bỏ file phieu-luong-hoang-e.pdf"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"></path></svg></button></li>
+          </ul>
+          <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button class="btn sm ghost">Xóa tất cả</button><div style="display:flex;gap:8px"><button class="btn" onClick="{{closeAttach}}">Hủy bỏ</button><button class="btn pri" onClick="{{attachUpload}}">Tải lên (3) file</button></div></div>
+          <div class="note">POST /periods/:id/salary-files (multipart, ≤100 × 5 MB) · khớp = tên file (upper) chứa mã NV hoạt động, mã dài trước · tạo phiếu nếu thiếu · phiếu lương đã phát hành → unassigned/ · audit PAYROLL_SALARY_FILES_UPLOAD + PAYROLL_SALARY_FILE_ASSIGN.</div>
+        </sc-if>
+        <sc-if value="{{attachResult}}" hint-placeholder-val="{{ false }}">
+          <div role="status" class="chip ok" style="align-self:flex-start">Đã tải lên 3 file. Tự động ghép thành công 2 nhân viên.</div>
+          <div style="display:flex;gap:8px">
+            <div class="card kpi"><div class="k">Khớp mã NV tự động</div><div class="v">2 nhân viên</div><span class="mk broken" style="margin:0">ĐANG HỎNG · đọc uploadResult.matched, BE trả matchedResults</span></div>
+            <div class="card kpi"><div class="k">Chưa nhận diện mã NV</div><div class="v">1 file cần ghép tay</div><span class="mk broken" style="margin:0">ĐANG HỎNG · bước này ném lỗi trước khi render</span></div>
+          </div>
+          <div style="font-weight:600">Đã tự động ghép cho 2 nhân viên:</div>
+          <ul style="margin:0;padding-left:18px;color:var(--ink2)"><li><span class="amt">[NV001]</span> Nguyễn Văn A (mẫu) — NV001.pdf</li><li><span class="amt">[NV003]</span> Lê Văn C (mẫu) — NV003_thang11.jpg</li></ul>
+          <div style="font-weight:600">Chưa khớp — ghép tay:</div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:6px">
+            <span class="amt" style="font-size:12px">phieu-luong-hoang-e.pdf</span>
+            <label class="vh" for="a-assign">Chọn nhân viên để gán</label>
+            <select id="a-assign" class="inp" style="flex:1 1 220px;width:auto"><option>-- Chọn nhân viên để gán --</option><option>[NV005] Hoàng E (mẫu)</option><option>[NV004] Phạm Thị D (mẫu) (Đã có file)</option></select>
+            <button class="btn sm" onClick="{{attachAssign}}">Gán file</button>
+            <span class="mk broken" style="margin:0">ĐANG HỎNG · gọi /salary-files/assign (404); đúng: /assign-salary-file {fileKey, mimeType, slipId}</span>
+          </div>
+          <div class="note">Toast: "Vui lòng chọn nhân viên cần gán file" · "Đã gán file {name} cho nhân viên thành công" · "Không thể gán file" · chip "Đã gán xong".</div>
+          <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{closeAttach}}">Hủy bỏ (không tải lại danh sách)</button><button class="btn pri" onClick="{{attachDone}}">Hoàn tất &amp; Cập nhật danh sách</button></div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Hộp xác nhận cấp kỳ và phát hành phiếu lương (PY-141, PY-143, PY-144, PY-145, PY-146) -->
+  <sc-if value="{{confirmOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-confirm">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="h-confirm" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">{{dlg.title}}<sc-if value="{{dlg.saOnly}}" hint-placeholder-val="{{ true }}"><span class="mk role">THEO QUYỀN · SUPER_ADMIN</span></sc-if></h2>
+          <button class="btn sm" onClick="{{closeConfirm}}" aria-label="Đóng hộp xác nhận">×</button>
+        </div>
+        <div style="color:var(--ink2)">{{dlg.body}}</div>
+        <sc-if value="{{dlg.isPubSal}}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;gap:8px">
+            <div class="card kpi"><div class="k">Tổng số nhân sự trong kỳ</div><div class="v">{{total}}</div></div>
+            <div class="card kpi"><div class="k">Số phiếu sẵn sàng phát hành</div><div class="v">{{ready19}}</div></div>
+            <div class="card kpi"><div class="k">Chưa có hồ sơ lương / file</div><div class="v">{{missingProfile}}</div></div>
+          </div>
+          <div class="warn">{{missingProfile}} nhân sự chưa có hồ sơ lương hoặc file đính kèm sẽ không nhận được phiếu lương đợt này. Bạn có thể bổ sung và phát hành lại sau.</div>
+          <div class="note">Thông báo đẩy: "Lương đã về - Lương tháng 11/2026 đã về". Đếm ở client, máy chủ tính lại. Người lập tự phát hành, không người duyệt thứ hai<span class="mk ask">? PY-C03</span></div>
+        </sc-if>
+        <sc-if value="{{dlg.hasReason}}" hint-placeholder-val="{{ false }}">
+          <div><label class="lbl" for="rv-reason">Lý do thu hồi *</label><textarea id="rv-reason" class="inp" rows="3" placeholder="VD: Phát hiện sai sót trong bảng công…"></textarea><div class="note">Tối thiểu 3 ký tự (máy chủ 3–500). Lỗi: "Lý do thu hồi là bắt buộc và phải có ít nhất 3 ký tự". Không đóng bằng Esc/backdrop.</div></div>
+        </sc-if>
+        <div class="note">{{dlg.note}}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn" onClick="{{closeConfirm}}">Hủy bỏ</button>
+          <button class="btn {{dlg.cls}}" onClick="{{okConfirm}}">{{dlg.ok}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', view: 'normal', collapsed: null, menu: false, more: false, pstatus: 'DRAFT', salPub: false, sel: 1, dtab: 'items', edit: null, attach: false, attachStep: 'pick', confirm: null, toast: '', toastBroken: false, prep: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const role = s.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all', cur: 'page' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = s.collapsed === null ? !!this.props.collapsed : s.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const isFin = baseRole === 'SUPER_ADMIN' || baseRole === 'ACCOUNTANT';
+    const isSA = baseRole === 'SUPER_ADMIN';
+    const vnd = (n) => n.toLocaleString('vi-VN') + ' ₫';
+
+    const pDraft = s.pstatus === 'DRAFT', pPub = s.pstatus === 'PUBLISHED', pRev = s.pstatus === 'REVOKED';
+    const denied = s.view === 'denied' || !isFin;
+    const loading = !denied && s.view === 'loading';
+    const error = !denied && s.view === 'error';
+    const ready = !denied && !loading && !error;
+    const empty = ready && s.view === 'empty';
+    const hasRows = ready && !empty;
+    const total = empty ? 0 : 24, ready19 = empty ? 0 : 19, missingProfile = empty ? 0 : 5, withFile = empty ? 0 : 14;
+
+    const slips = [
+      { id: 1, name: 'Nguyễn Văn A (mẫu)', code: 'NV001', dept: 'Kho Bình Tân', profile: true, netN: 9500000, file: 'pdf', std: 28, actual: 27, leave: 1, ot: 4.5, items: [
+        { name: 'Lương cơ bản', group: 'Thu nhập', amountN: 8000000, manual: false }, { name: 'Thưởng công việc', group: 'Thu nhập', amountN: 1000000, manual: false }, { name: 'Lương trách nhiệm', group: 'Thu nhập', amountN: 500000, manual: false } ] },
+      { id: 2, name: 'Trần Thị B (mẫu)', code: 'NV002', dept: 'Văn phòng', profile: true, netN: 11200000, file: null, std: 28, actual: 29.5, leave: 0, ot: 12, items: [
+        { name: 'Lương cơ bản', group: 'Thu nhập', amountN: 9000000, manual: false }, { name: 'Thưởng công việc', group: 'Thu nhập', amountN: 1000000, manual: false }, { name: 'Tăng ca', group: 'Khác', amountN: 1200000, manual: true, note: 'Điều chỉnh theo thỏa thuận (mẫu)' } ] },
+      { id: 3, name: 'Lê Văn C (mẫu)', code: 'NV003', dept: 'Tuyến 3', profile: false, netN: 0, file: 'image', std: 28, actual: 26, leave: 2, ot: 0, items: [] },
+      { id: 4, name: 'Phạm Thị D (mẫu)', code: 'NV004', dept: 'Kho Bình Tân', profile: true, netN: 8000000, file: null, std: 28, actual: 28, leave: 0, ot: 0, items: [
+        { name: 'Lương cơ bản', group: 'Thu nhập', amountN: 8500000, manual: false }, { name: 'Khấu trừ BHXH', group: 'Khấu trừ', amountN: 500000, manual: false } ] },
+      { id: 5, name: '', code: '', dept: 'Tuyến 3', profile: false, netN: 0, file: null, std: 28, actual: 20, leave: 8, ot: 0, items: [] }
+    ];
+    const stChip = pPub ? ['Công: Đã phát hành', 'ok'] : ['Công: Bản nháp', 'info'];
+    const salChip = s.salPub ? ['Lương: Đã phát hành', 'ok'] : ['Lương: Chưa phát hành', 'mute'];
+    const fmt = (sl) => {
+      const eff = Math.min(sl.actual, sl.std);
+      const over = Math.round((sl.actual - sl.std) * 100) / 100;
+      const name = sl.name || 'Chưa cập nhật tên';
+      return {
+        id: sl.id, name, code: sl.code || 'Không có mã', dept: sl.dept, ini: (name.split(' ').pop() || 'NV').slice(0, 2).toUpperCase(),
+        noProfile: !sl.profile, net: (sl.profile || sl.items.length) ? vnd(sl.netN) : 'Chưa tính',
+        manual: sl.items.some(i => i.manual), hasItems: sl.items.length > 0, noItems: sl.items.length === 0, nItems: sl.items.length,
+        hasFile: !!sl.file, noFile: !sl.file, fileKind: sl.file === 'pdf' ? 'PDF' : 'Ảnh', fileTone: sl.file === 'pdf' ? 'dng' : 'info',
+        fileText: sl.file ? (sl.file === 'pdf' ? 'application/pdf (hiện nhãn "Ảnh" vì so sánh sai)' : 'image/jpeg') : 'Chưa có file',
+        std: sl.std, actual: sl.actual, eff, over: over > 0, overDays: over,
+        overTitle: 'Công thực tế (' + sl.actual + ') > Công chuẩn (' + sl.std + '). Tính công: ' + eff + ' công. Phần vượt ' + over + ' công được chi trả qua Tăng ca.',
+        leave: sl.leave + ' ngày (' + (sl.leave * 8) + 'h)', ot: sl.ot ? sl.ot + 'h' : '-',
+        st: stChip[0], stTone: stChip[1], sal: salChip[0], salTone: salChip[1],
+        canDelete: isSA && pDraft, bg: s.sel === sl.id ? 'var(--tint)' : 'transparent',
+        open: () => this.setState({ sel: sl.id, dtab: 'items', edit: null }),
+        income: vnd(sl.items.filter(i => i.group === 'Thu nhập').reduce((a, i) => a + i.amountN, 0)),
+        deduct: vnd(sl.items.filter(i => i.group === 'Khấu trừ').reduce((a, i) => a + i.amountN, 0)),
+        items: sl.items.map((i, idx) => ({ name: i.name, group: i.group, amount: vnd(i.amountN), manual: i.manual, note: i.note || '', src: i.manual ? 'Đã chỉnh tay' : 'Tự động', srcTone: i.manual ? 'warn' : 'mute', edit: () => this.setState({ edit: { name: i.name, amount: i.amountN } }) }))
+      };
+    };
+    const rows = hasRows ? slips.map(fmt) : [];
+    const selRaw = slips.find(x => x.id === s.sel);
+    const sel = selRaw ? fmt(selRaw) : fmt(slips[0]);
+    const dialogs = {
+      publish: { title: 'Xác nhận phát hành bảng công', body: 'Sau khi phát hành, toàn bộ ' + total + ' nhân viên trong kỳ Bảng công Tháng 11/2026 sẽ có thể xem bảng công trên ứng dụng di động.', note: 'Thông báo đẩy: "Bảng công đã có - Bảng công tháng 11/2026 đã có". POST /periods/:id/publish · chỉ từ DRAFT; REVOKED phải mở lại trước. Lỗi → banner hành động.', ok: 'Xác nhận phát hành', cls: 'pri', saOnly: true, hasReason: false, isPubSal: false, toast: 'Phát hành bảng công thành công! (' + total + ' nhân viên đã có thể xem bảng công)', broken: false, after: { pstatus: 'PUBLISHED' } },
+      revoke: { title: 'Thu hồi bảng công', body: 'Khi thu hồi, nhân viên sẽ không còn nhìn thấy bảng công trên ứng dụng. Phiếu lương là trạng thái riêng.', note: 'POST /periods/:id/revoke {reason} · audit PAYROLL_PERIOD_REVOKE · nhân viên mất my-slips.', ok: 'Xác nhận thu hồi', cls: 'dng', saOnly: true, hasReason: true, isPubSal: false, toast: 'Đã thu hồi bảng công thành công. Nhân viên sẽ không còn thấy bảng công.', broken: false, after: { pstatus: 'REVOKED' } },
+      reopen: { title: 'Mở lại kỳ công thành bản nháp', body: 'Bạn có chắc muốn mở lại kỳ công này về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?', note: 'UI luôn gửi lý do "Quản trị viên mở lại để hiệu chỉnh"; giữ revokedAt/By đến lần phát hành kế.', ok: 'Mở lại bản nháp', cls: 'pri', saOnly: true, hasReason: false, isPubSal: false, toast: 'Đã chuyển bảng công về bản nháp thành công để tiếp tục chỉnh sửa.', broken: false, after: { pstatus: 'DRAFT' } },
+      delete: { title: 'Xác nhận xóa kỳ công', body: 'Bạn có chắc chắn muốn xóa kỳ công Bảng công Tháng 11/2026? Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.', note: 'Không gõ xác nhận, không hoàn tác; máy chủ từ chối nếu không DRAFT hoặc phiếu lương đã phát hành (409). Thành công → về /payroll.', ok: 'Xóa kỳ công', cls: 'dng', saOnly: true, hasReason: false, isPubSal: false, toast: 'Đã xóa kỳ công thành công → chuyển về danh sách kỳ', broken: false, after: {} },
+      pubsal: { title: 'Xác nhận phát hành phiếu lương', body: 'Chỉ phiếu sẵn sàng và chưa phát hành nhận trạng thái Đã phát hành; gọi lặp là idempotent. Máy chủ từ chối nếu có phiếu có tổng tiền không khớp các khoản mục.', note: 'POST /periods/:id/publish-salary · audit PAYROLL_PERIOD_PUBLISH_SALARY · lịch sử "Phát hành phiếu lương cho N nhân viên (Tổng có file: R, Thiếu: M)".', ok: 'Xác nhận phát hành (' + ready19 + ' phiếu)', cls: 'pri', saOnly: false, hasReason: false, isPubSal: true, toast: 'Đã phát hành ' + ready19 + ' phiếu lương (hiển thị đề xuất: đợt này ' + ready19 + ' · đã phát hành trước 0 · thiếu dữ liệu ' + missingProfile + ')', broken: true, after: { salPub: true } }
+    };
+    const dlg = s.confirm ? dialogs[s.confirm] : dialogs.publish;
+    const hist = pDraft && !s.salPub ? [] : [
+      s.salPub ? { from: 'DRAFT', to: 'PUBLISHED', actor: 'Trần Thị B (mẫu)', reason: 'Phát hành phiếu lương cho 19 nhân viên (Tổng có file: 14, Thiếu: 5)', time: '05/11 09:02' } : null,
+      pRev ? { from: 'PUBLISHED', to: 'REVOKED', actor: 'Nguyễn Văn A (mẫu)', reason: 'Sai công 3 nhân viên (mẫu)', time: '08/11 14:10' } : null,
+      (pPub || pRev) ? { from: 'DRAFT', to: 'PUBLISHED', actor: 'Nguyễn Văn A (mẫu)', reason: 'Phát hành bảng công cho nhân viên', time: '03/11 08:40' } : null
+    ].filter(Boolean);
+    const slipDraft = !s.salPub;
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN', more: false }), setAD: () => this.setState({ role: 'ADMIN', more: false }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT', more: false }), setIT: () => this.setState({ role: 'IT', more: false }), setDV: () => this.setState({ role: 'IT_DEV', more: false }),
+      menuOpen: s.menu, toggleMenu: () => this.setState({ menu: !s.menu }),
+      vNormal: s.view === 'normal', vEmpty: s.view === 'empty', vError: s.view === 'error', vDenied: s.view === 'denied', vLoading: s.view === 'loading',
+      setNormal: () => this.setState({ view: 'normal' }), setEmpty: () => this.setState({ view: 'empty', sel: null }), setError: () => this.setState({ view: 'error', sel: null }),
+      setDenied: () => this.setState({ view: 'denied', sel: null }), setLoading: () => this.setState({ view: 'loading', sel: null }),
+      pDraft, pPub, pRev, notDraft: !pDraft,
+      setDraft: () => this.setState({ pstatus: 'DRAFT' }), setPub: () => this.setState({ pstatus: 'PUBLISHED' }), setRev: () => this.setState({ pstatus: 'REVOKED' }),
+      salPub: s.salPub, salNotPub: !s.salPub, toggleSalPub: () => this.setState({ salPub: !s.salPub }),
+      isFin, isSA, notSA: !isSA, denied, loading, error, ready, empty, hasRows,
+      pBadge: pDraft ? 'Bản nháp (DRAFT)' : pPub ? 'Đã phát hành (PUBLISHED)' : 'Đã thu hồi (REVOKED)', pTone: pDraft ? 'info' : pPub ? 'ok' : 'dng',
+      sBadge: s.salPub ? 'Phiếu lương: Đã phát hành' : 'Phiếu lương: Chưa phát hành', sTone: s.salPub ? 'ok' : 'mute',
+      pubMeta: pPub ? 'Phát hành lúc: 03/11/2026 08:40' : pRev ? 'Thu hồi lúc: 08/11/2026 14:10' : 'Chưa phát hành bảng công',
+      lockNote: s.salPub,
+      total, ready19, missingProfile, withFile, otTotal: empty ? 0 : '36.5', leaveTotal: empty ? 0 : 12,
+      noSlips: empty, pubSalDisabled: empty, pubSalTitle: empty ? 'Cần ít nhất 1 nhân viên có hồ sơ lương hoặc file đính kèm để phát hành' : 'Phát hành phiếu lương cho các phiếu sẵn sàng (không bị chặn khi bảng công DRAFT/REVOKED — PY-C04)',
+      moreOpen: s.more, toggleMore: () => this.setState({ more: !s.more }),
+      prepOpen: s.prep, togglePrep: () => this.setState({ prep: !s.prep, more: false }),
+      rows,
+      drawerOpen: hasRows && !!selRaw, sel, closeDrawer: () => this.setState({ sel: null, edit: null }),
+      tItems: s.dtab === 'items', tInfo: s.dtab === 'info', tAdj: s.dtab === 'adj',
+      setTItems: () => this.setState({ dtab: 'items' }), setTInfo: () => this.setState({ dtab: 'info' }), setTAdj: () => this.setState({ dtab: 'adj' }),
+      slipDraft, slipLocked: !slipDraft,
+      editOpen: !!s.edit && slipDraft, editName: s.edit ? s.edit.name : '', editAmount: s.edit ? s.edit.amount : 0, editAmountFmt: s.edit ? vnd(s.edit.amount) : '',
+      closeEdit: () => this.setState({ edit: null }),
+      saveEdit: () => this.setState({ edit: null, toast: 'Đã cập nhật khoản "' + (s.edit ? s.edit.name : '') + '" thành công', toastBroken: false }),
+      attachOpen: s.attach, attachPick: s.attachStep === 'pick', attachResult: s.attachStep === 'result',
+      openAttach: () => this.setState({ attach: true, attachStep: 'pick' }), closeAttach: () => this.setState({ attach: false }),
+      attachUpload: () => this.setState({ attachStep: 'result' }), attachAssign: () => this.setState({ toast: 'Endpoint chưa tồn tại trên server (HTTP 404) — gán file thất bại (ĐANG HỎNG PY-219)', toastBroken: false }),
+      attachDone: () => this.setState({ attach: false, toast: 'Đã tải lên 3 file. Tự động ghép thành công 2 nhân viên. Danh sách đã được tải lại.', toastBroken: false }),
+      confirmOpen: !!s.confirm, dlg, closeConfirm: () => this.setState({ confirm: null }),
+      openPublish: () => this.setState({ confirm: 'publish' }), openRevoke: () => this.setState({ confirm: 'revoke' }), openReopen: () => this.setState({ confirm: 'reopen' }),
+      openDelete: () => this.setState({ confirm: 'delete' }), openPubSal: () => this.setState({ confirm: 'pubsal' }),
+      okConfirm: () => this.setState(Object.assign({ confirm: null, toast: dlg.toast, toastBroken: dlg.broken }, dlg.after)),
+      toastOn: !!s.toast, toast: s.toast, toastBroken: s.toastBroken, clearToast: () => this.setState({ toast: '' }),
+      hist, histEmpty: hist.length === 0, histHas: hist.length > 0
+    };
+  }
+}
+</script>
+</body>
+</html>

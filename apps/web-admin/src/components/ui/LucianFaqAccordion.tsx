@@ -18,16 +18,11 @@ interface LucianFaqAccordionProps {
 }
 
 /**
- * Lucian UX/UI #044 - FAQ Accordion
- * Mở từng đề mục câu hỏi mượt mà với chuyển động trượt êm ái,
- * icon dấu cộng xoay chuyển thành dấu trừ linh hoạt.
+ * Lucian UX/UI #044 - FAQ Accordion (trình bày Calm Enterprise).
+ * Mở từng đề mục câu hỏi với chuyển động trượt, icon dấu cộng xoay thành dấu trừ.
  * Hỗ trợ điều hướng bằng bàn phím (mũi tên Lên/Xuống, Home, End, Enter/Space).
  */
-export function LucianFaqAccordion({
-  items,
-  className = '',
-  defaultOpenIndex = 0,
-}: LucianFaqAccordionProps) {
+export function LucianFaqAccordion({ items, className = '', defaultOpenIndex = 0 }: LucianFaqAccordionProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(defaultOpenIndex);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const baseId = useId();
@@ -81,27 +76,22 @@ export function LucianFaqAccordion({
               <span className="u044-pm" aria-hidden="true" />
             </button>
 
-            <div
-              id={aId}
-              className="u044-body"
-              role="region"
-              aria-labelledby={qId}
-            >
+            <div id={aId} className="u044-body" role="region" aria-labelledby={qId}>
               <div>
                 <div className="u044-a">
                   <p>{item.answer}</p>
                   {(item.cause || item.solution) && (
-                    <div className="u044-detail-box space-y-1.5 mt-2.5 text-xs">
+                    <div className="u044-detail-box">
                       {item.cause && (
                         <div>
-                          <strong className="text-zinc-300">Nguyên nhân: </strong>
-                          <span className="text-zinc-400">{item.cause}</span>
+                          <strong className="u044-k">Nguyên nhân: </strong>
+                          <span className="u044-v">{item.cause}</span>
                         </div>
                       )}
                       {item.solution && (
                         <div>
-                          <strong className="text-[var(--fp-accent)]">Cách xử lý: </strong>
-                          <span className="text-zinc-300">{item.solution}</span>
+                          <strong className="u044-k u044-k--accent">Cách xử lý: </strong>
+                          <span className="u044-v">{item.solution}</span>
                         </div>
                       )}
                     </div>

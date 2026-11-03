@@ -1,4 +1,5 @@
 import { isDeveloper } from '../utils/developerAccess';
+import { PAYROLL_AUDIT_ACTIONS, FINANCIAL_AUDIT_PREFIXES, isFinancialAuditAction } from '../utils/payrollAudit';
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
@@ -82,6 +83,35 @@ function generateSummary(action: string, metadata: any): string {
       case 'GEOFENCE_UPDATE': return 'Cập nhật vùng chấm công';
       case 'GEOFENCE_DELETE': return 'Xóa vùng chấm công';
       case 'USER_FORCE_LOGOUT': return 'Buộc đăng xuất tài khoản';
+      case 'DATA_RETENTION_PURGE': return 'Xóa dữ liệu vị trí cũ';
+      case 'PAYROLL_ITEM_MANUAL_OVERRIDE': return 'Chỉnh tay khoản mục lương';
+      case 'PAYROLL_ITEM_OVERRIDE_RESET': return 'Đặt lại khoản mục lương về giá trị tự động';
+      case 'PAYROLL_SALARY_SLIP_SAVE': return 'Lưu phiếu lương';
+      case 'PAYROLL_SALARY_FILE_ASSIGN': return 'Gán file phiếu lương';
+      case 'PAYROLL_SALARY_FILE_REPLACE': return 'Thay file phiếu lương';
+      case 'PAYROLL_PERIOD_PUBLISH_SALARY': return 'Phát hành phiếu lương';
+      case 'PAYROLL_PERIOD_PUBLISH': return 'Phát hành bảng công';
+      case 'PAYROLL_PERIOD_REVOKE': return 'Thu hồi bảng công';
+      case 'PAYROLL_PERIOD_REOPEN': return 'Mở lại bảng công';
+      case 'ACCOUNTING_PARTY_CREATE': return 'Thêm đối tượng vào danh mục kế toán';
+      case 'ACCOUNTING_PARTY_UPDATE': return 'Sửa đối tượng trong danh mục kế toán';
+      case 'ACCOUNTING_ACCOUNT_CREATE': return 'Thêm tài khoản/quỹ vào danh mục kế toán';
+      case 'ACCOUNTING_ACCOUNT_UPDATE': return 'Sửa tài khoản/quỹ trong danh mục kế toán';
+      case 'ACCOUNTING_BANK_IMPORT': return 'Nhập sao kê ngân hàng';
+      case 'BANK_CONNECTION_CREATE': return 'Tạo kết nối ngân hàng (chờ chủ tài khoản cấp quyền)';
+      case 'BANK_CONNECTION_ACTIVATE': return 'Kích hoạt kết nối ngân hàng';
+      case 'BANK_CONNECTION_PAUSE': return 'Tạm dừng kết nối ngân hàng';
+      case 'BANK_CONNECTION_RESUME': return 'Bật lại kết nối ngân hàng';
+      case 'BANK_CONNECTION_REVOKE': return 'Thu hồi kết nối ngân hàng';
+      case 'BANK_CONNECTION_SHARE_SCOPE': return 'Đổi phạm vi chia sẻ giao dịch ngân hàng';
+      case 'BANK_CONNECTION_VERIFY_LIVE': return 'Xác minh kết nối ngân hàng với giao dịch thật';
+      case 'BANK_FUNDING_CONFIRM': return 'Xác nhận tiền cấp (ghép hai giao dịch)';
+      case 'BANK_FUNDING_REJECT': return 'Gỡ liên kết tiền cấp';
+      case 'ACCOUNTING_BANK_CLASSIFY': return 'Phân loại giao dịch sao kê';
+      case 'PAYROLL_ADJUSTMENT_REQUEST': return 'Yêu cầu điều chỉnh phiếu lương đã phát hành';
+      case 'PAYROLL_ADJUSTMENT_APPROVE': return 'Duyệt điều chỉnh phiếu lương';
+      case 'PAYROLL_ADJUSTMENT_REJECT': return 'Từ chối điều chỉnh phiếu lương';
+      case 'PAYROLL_ADJUSTMENT_CANCEL': return 'Hủy yêu cầu điều chỉnh phiếu lương';
       default: return action;
     }
   }
@@ -105,6 +135,8 @@ function generateSummary(action: string, metadata: any): string {
       return target 
         ? `Buộc đăng xuất tài khoản ${target}${metadata.reason ? ` (${metadata.reason})` : ''}` 
         : `Buộc đăng xuất tài khoản${metadata.reason ? ` (${metadata.reason})` : ''}`;
+    case 'DATA_RETENTION_PURGE':
+      return `Xóa ${metadata.deletedCount ?? 0} bản ghi vị trí cũ hơn ${metadata.days ?? '?'} ngày`;
     case 'LEAVE_APPROVE':
       return metadata.leaveType ? `Duyệt đơn nghỉ phép (${metadata.leaveType})` : 'Duyệt đơn nghỉ phép';
     case 'LEAVE_REJECT':
@@ -241,7 +273,7 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
     // Determine allowed actions based on role
     let allowedActions: string[] | null = null;
     if (userRole === 'SUPER_ADMIN') {
-      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS];
+      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS, ...PAYROLL_AUDIT_ACTIONS];
     } else if (userRole === 'ADMIN') {
       allowedActions = [...BUSINESS_ACTIONS];
     }
@@ -265,9 +297,14 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
         : null;
 
     if (userRole === 'IT') {
-      // IT: Maximum authority, can view all actions and all actors (including IT)
+      // IT is technical support: every non-financial action and actor, but never salary/payroll records.
       if (requestedAction) {
+        if (isFinancialAuditAction(requestedAction)) return res.json(emptyResponse);
         where.action = requestedAction;
+      } else {
+        // Exclude by prefix as well as by list: employee self-view rows and future financial actions are covered too.
+        where.action = { notIn: PAYROLL_AUDIT_ACTIONS };
+        where.NOT = FINANCIAL_AUDIT_PREFIXES.map((prefix) => ({ action: { startsWith: prefix } }));
       }
       if (requestedActorId) {
         where.actorUserId = requestedActorId;
@@ -291,18 +328,24 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
       // 3. Check actor filter intersection
       if (requestedActorId) {
         if (itUserIds.includes(requestedActorId)) {
-          // Requesting IT actor logs -> return empty, never leak data
-          return res.json(emptyResponse);
+          // IT actor logs stay hidden, except payroll/financial actions the owner must always be able to audit.
+          if (requestedAction && !PAYROLL_AUDIT_ACTIONS.includes(requestedAction)) return res.json(emptyResponse);
+          if (!requestedAction) where.action = { in: PAYROLL_AUDIT_ACTIONS.filter((a) => allowedActions!.includes(a)) };
         }
         where.actorUserId = requestedActorId;
       } else {
         if (itUserIds.length > 0) {
-          where.actorUserId = { notIn: itUserIds };
+          // Hide IT's technical activity, but never hide who touched payroll or financial records.
+          where.OR = [{ actorUserId: { notIn: itUserIds } }, { action: { in: PAYROLL_AUDIT_ACTIONS } }];
         }
       }
     }
 
-    if (!isDeveloper(authUser)) {
+    const developerViewer = isDeveloper(authUser) ? await prisma.user.findUnique({ where: { id: authUser.id }, include: { rbacRole: true } }) : null;
+    const canReadDeveloperAudit = !!developerViewer?.isActive && developerViewer.organizationId === authUser.organizationId &&
+      isDeveloper({ id: developerViewer.id, username: developerViewer.username, role: developerViewer.rbacRole?.name || developerViewer.role }) &&
+      (!developerViewer.sessionsRevokedAt || (req.user?.iat !== undefined && Math.floor(developerViewer.sessionsRevokedAt.getTime() / 1000) <= req.user.iat));
+    if (!canReadDeveloperAudit) {
       where.AND = [{ action: { not: { startsWith: 'DEV_' } } }];
     }
 
@@ -348,7 +391,8 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
         resourceId: log.resourceId,
         timestamp: log.timestamp,
         ipAddress: isIt ? log.ipAddress : null,
-        metadata: isIt ? parsedMeta : null,
+        // Before/after values of salary changes are visible to SUPER_ADMIN only for payroll actions.
+        metadata: isIt || (userRole === 'SUPER_ADMIN' && PAYROLL_AUDIT_ACTIONS.includes(log.action)) ? parsedMeta : null,
         summary,
         actor: log.actor
           ? {

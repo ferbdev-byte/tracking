@@ -1,0 +1,1 @@
+Button is the only control that acts. One primary per view (navy); everything else is secondary with a visible border. The label is a Vietnamese verb ("Ghi nhận", "Thử lại"). The consumer provides the handler and the busy state; a busy button shows its progress in the label and stays focusable.

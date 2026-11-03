@@ -217,7 +217,7 @@ export function LucianWeeklyAvailability({
               type="button"
               onClick={handleClear}
               disabled={loading || saving}
-              className="flex items-center gap-1 text-xs text-[var(--fp-text-muted)] hover:text-rose-400 px-2 py-1 rounded transition-colors disabled:opacity-50"
+              className="u109-clear"
               title="Xóa toàn bộ (Esc)"
             >
               <RotateCcw size={12} /> Đặt lại
@@ -230,7 +230,7 @@ export function LucianWeeklyAvailability({
       </div>
 
       {error && (
-        <div className="mb-3 p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs flex items-center gap-2">
+        <div className="u109-error" role="alert">
           <AlertCircle size={14} className="shrink-0" />
           <span>{error}</span>
         </div>
@@ -286,9 +286,9 @@ export function LucianWeeklyAvailability({
         <div className="mt-3 pt-3 border-t border-[var(--fp-border)] flex items-center justify-between">
           <span className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1">
             {hasChanges ? (
-              <span className="text-amber-400">● Có thay đổi chưa lưu</span>
+              <span className="u109-dirty">● Có thay đổi chưa lưu</span>
             ) : (
-              <span className="text-emerald-400 flex items-center gap-1">
+              <span className="u109-synced">
                 <CheckCircle2 size={12} /> Đã đồng bộ máy chủ
               </span>
             )}

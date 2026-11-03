@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
+import { rejectGpsPoint, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 import { prisma } from '../db';
 import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { attendanceSchema, breakStartSchema, breakEndSchema } from '../utils/validation';
-import { isLateStart } from '../utils/trackingPolicy';
+import { isLateStart, getTrackingPolicy, canStartAttendance } from '../utils/trackingPolicy';
+import { pauseForLunch, privacyDay, LUNCH_PRIVACY_REASON, canTrackShiftAt } from '../utils/shiftPrivacy';
 import { closeExpiredShift, closeShiftInTransaction, isWithinOvertimeWindow } from '../utils/shiftExpiry';
 
 export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => {
@@ -33,6 +35,7 @@ export const getCurrentShift = async (req: AuthorizedRequest, res: Response) => 
       return res.status(200).json({ success: true, data: null });
     }
 
+    await pauseForLunch(openShift);
     const isLate = openShift.user?.attendanceMode === 'EXEMPT' ? false : isLateStart(openShift.startTime);
     return res.status(200).json({ success: true, data: { ...openShift, isLate } });
   } catch (error) {
@@ -50,13 +53,14 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
 
     const validationResult = attendanceSchema.safeParse(req.body);
     if (!validationResult.success) {
-      return res.status(400).json({ 
-        error: 'Invalid input data', 
-        details: validationResult.error.errors 
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
       });
     }
 
     const { eventId, userId, latitude, longitude, accuracy, deviceTime } = validationResult.data;
+
 
     if (userId !== authUser.id) {
       return res.status(403).json({ error: 'Forbidden: userId mismatch' });
@@ -92,25 +96,32 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
       // Nếu ca cũ đã hết hạn và vừa được đóng, cho phép tiếp tục tạo ca mới
     }
 
-    const attendance = await prisma.attendance.create({
+    if (!canStartAttendance(deviceTime || Date.now(), authUser.role) || !canStartAttendance(Date.now(), authUser.role)) {
+      return res.status(422).json({ error: 'Chỉ được bắt đầu ca từ 07:30 đến 08:15 (giờ Việt Nam). Sự kiện ngoại tuyến cần đối soát, không tự bật ca.', code: 'ATTENDANCE_START_WINDOW' });
+    }
+    const outsidePrivacy = getTrackingPolicy(deviceTime || Date.now()) !== 'ALLOWED' || await rejectGpsPoint(authUser.organizationId, userId, new Date(deviceTime || Date.now()).getTime());
+    const attendance = await withGpsWrite(authUser.organizationId, [userId], async (tx, blocked) => {
+      const hideStart = outsidePrivacy || blocked(userId, new Date(deviceTime || Date.now()));
+      return tx.attendance.create({
       data: {
         startEventId: eventId || undefined,
         userId,
         organizationId: authUser.organizationId,
         startTime: new Date(deviceTime || Date.now()),
-        startLatitude: latitude,
-        startLongitude: longitude,
-        startAccuracy: accuracy || null,
+        startLatitude: hideStart ? 0 : latitude,
+        startLongitude: hideStart ? 0 : longitude,
+        startAccuracy: hideStart ? null : accuracy || null,
         status: 'ACTIVE',
       },
       include: {
         user: { select: { fullName: true, username: true, attendanceMode: true, attendanceExemptNote: true } },
         breaks: true,
       }
+      });
     });
 
     socketService.emitToAuthorizedScope(
-      'new_activity', 
+      'new_activity',
       {
         id: attendance.id + '_start',
         userId: attendance.userId,
@@ -125,7 +136,7 @@ export const startShift = async (req: AuthorizedRequest, res: Response) => {
     );
 
     // Emit the check-in location so the map updates immediately
-    socketService.emitToAuthorizedScope(
+    if (!outsidePrivacy && getTrackingPolicy(Date.now()) === 'ALLOWED') socketService.emitToAuthorizedScope(
       'user_location_update',
       {
         userId: attendance.userId,
@@ -159,9 +170,9 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
 
     const validationResult = attendanceSchema.safeParse(req.body);
     if (!validationResult.success) {
-      return res.status(400).json({ 
-        error: 'Invalid input data', 
-        details: validationResult.error.errors 
+      return res.status(400).json({
+        error: 'Invalid input data',
+        details: validationResult.error.errors
       });
     }
 
@@ -194,6 +205,7 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
       },
       include: {
         user: { select: { fullName: true, username: true } },
+        breaks: true,
       }
     });
 
@@ -202,15 +214,16 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const endAt = new Date(deviceTime || Date.now());
+    const captureEndLocation = canTrackShiftAt(openAttendance, endAt) && !await rejectGpsPoint(authUser.organizationId, userId, endAt.getTime());
 
     // Đóng ca và toàn bộ các break còn mở qua transaction thống nhất
     await closeShiftInTransaction({
       attendanceId: openAttendance.id,
       endTime: endAt,
       endEventId: eventId || undefined,
-      endLatitude: latitude,
-      endLongitude: longitude,
-      endAccuracy: accuracy || null,
+      endLatitude: captureEndLocation ? latitude : null,
+      endLongitude: captureEndLocation ? longitude : null,
+      endAccuracy: captureEndLocation ? accuracy || null : null,
     });
 
     const updatedAttendance = await prisma.attendance.findUnique({
@@ -223,7 +236,7 @@ export const endShift = async (req: AuthorizedRequest, res: Response) => {
 
     if (updatedAttendance) {
       socketService.emitToAuthorizedScope(
-        'new_activity', 
+        'new_activity',
         {
           id: updatedAttendance.id + '_end',
           userId: updatedAttendance.userId,
@@ -369,12 +382,15 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
       });
     }
 
-    // Tìm ca mở hiện tại
+    const resumeAt = new Date(validationResult.data.deviceTime || Date.now());
+    if (getTrackingPolicy(resumeAt) !== 'ALLOWED' || resumeAt.getTime() > Date.now() + 30000) return res.status(422).json({ error: 'Giờ tiếp tục làm việc không hợp lệ.', code: 'PRIVACY_WINDOW' });
+    const resumeBounds = privacyDay(resumeAt);
+    // Offline confirmation belongs to the same day's shift and never reopens an ended shift.
     const shift = await prisma.attendance.findFirst({
-      where: { userId: authUser.id, endTime: null },
+      where: { userId: authUser.id, organizationId: authUser.organizationId, startTime: { gte: new Date(resumeBounds.start - 27000000), lte: resumeAt }, OR: [{ endTime: null }, { endTime: { gte: resumeAt } }] },
       orderBy: { startTime: 'desc' },
       include: {
-        breaks: { where: { endTime: null }, orderBy: { startTime: 'desc' }, take: 1 },
+        breaks: { orderBy: { startTime: 'desc' } },
       },
     });
 
@@ -383,29 +399,36 @@ export const endBreak = async (req: AuthorizedRequest, res: Response) => {
     }
 
     // Kiểm tra hết hạn: ON_BREAK qua 17:30 thì đóng cả break và ca lúc 17:30:00
-    const closeResult = await closeExpiredShift(shift, new Date());
-    if (closeResult.closed || shift.endTime !== null) {
+    await closeExpiredShift(shift, new Date());
+    if (shift.endTime !== null && !validationResult.data.deviceTime) {
       return res.status(400).json({ error: 'Shift has already expired and ended at 17:30' });
     }
 
-    if (shift.status !== 'ON_BREAK') {
+    await pauseForLunch(shift, resumeAt);
+    const alreadyConfirmed = shift.breaks.find(b => b.reason?.startsWith(`${LUNCH_PRIVACY_REASON}|`));
+    if (alreadyConfirmed && validationResult.data.deviceTime && !shift.breaks.some(b => !b.endTime)) return res.status(200).json({ success: true, data: { status: shift.status, shift } });
+    if (shift.status !== 'ON_BREAK' && !shift.endTime) {
       return res.status(400).json({ error: 'Shift is not currently on break' });
     }
 
-    const activeBreak = shift.breaks[0];
-    if (!activeBreak) {
+    let activeBreak = shift.breaks.find(b => !b.endTime) || shift.breaks.find(b => b.reason === LUNCH_PRIVACY_REASON);
+    if (!activeBreak && shift.endTime && resumeAt.getTime() >= resumeBounds.afternoon && shift.startTime.getTime() < resumeBounds.lunch) {
+      activeBreak = await prisma.attendanceBreak.create({ data: { attendanceId: shift.id, startTime: new Date(resumeBounds.lunch), endTime: new Date(resumeBounds.afternoon), reason: LUNCH_PRIVACY_REASON } });
+    }
+    if (!activeBreak || resumeAt.getTime() < activeBreak.startTime.getTime()) {
       return res.status(400).json({ error: 'No active break found' });
     }
 
-    const now = new Date();
+    const now = resumeAt;
     // Quay lại OVERTIME nếu ca có overtimeStart, ngược lại quay lại ACTIVE
-    const nextStatus = shift.overtimeStart ? 'OVERTIME' : 'ACTIVE';
+    const nextStatus = shift.endTime ? 'ENDED' : shift.overtimeStart ? 'OVERTIME' : 'ACTIVE';
 
     const result = await prisma.$transaction(async (tx) => {
       const updatedBreak = await tx.attendanceBreak.update({
         where: { id: activeBreak.id },
         data: {
-          endTime: now,
+          endTime: activeBreak.reason === LUNCH_PRIVACY_REASON ? new Date(privacyDay(now).afternoon) : now,
+          ...(activeBreak.reason === LUNCH_PRIVACY_REASON ? { reason: `${LUNCH_PRIVACY_REASON}|${now.toISOString()}` } : {}),
         },
       });
 
@@ -533,4 +556,3 @@ export const startOvertime = async (req: AuthorizedRequest, res: Response) => {
     res.status(500).json({ error: 'Failed to start overtime' });
   }
 };
-

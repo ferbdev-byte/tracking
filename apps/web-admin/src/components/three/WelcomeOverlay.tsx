@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { getUserInfo } from '../../lib/auth';
 import { Radar } from 'lucide-react';
+import '@/components/calm/dialogs/calm-dialogs.css';
 
 const SceneCanvas = dynamic(() => import('./SceneCanvas'), { ssr: false });
 
@@ -34,15 +35,19 @@ function WelcomeParticles() {
       </bufferGeometry>
       <pointsMaterial
         size={0.065}
-        color="#fa5d19"
+        color="#E8EDF7"
         transparent
-        opacity={0.7}
+        opacity={0.6}
         sizeAttenuation
       />
     </points>
   );
 }
 
+/**
+ * Overlay chào (SH-303): một lần mỗi phiên trình duyệt (sessionStorage fp_welcome_shown), tự đóng ~1,5 s,
+ * phím bất kỳ / chạm để bỏ qua (phím không bị nuốt). Giao diện Calm Enterprise: nền ink tối, chữ trắng, Geist Mono.
+ */
 export default function WelcomeOverlay() {
   const [visible, setVisible] = useState(false);
   const [fading, setFading] = useState(false);
@@ -110,16 +115,12 @@ export default function WelcomeOverlay() {
   return (
     <div
       onClick={dismiss}
-      className={`fixed inset-0 z-[9999] flex flex-col items-center justify-center cursor-pointer transition-opacity duration-350 select-none ${
-        fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
-      style={{
-        background: 'rgba(9, 9, 11, 0.94)',
-        backdropFilter: 'blur(16px)',
-      }}
+      role="dialog"
+      aria-label="Chào mừng"
+      className={`calm-welcome${fading ? ' is-fading' : ''}`}
     >
       {/* 3D Dispersion Particle Canvas */}
-      <div className="absolute inset-0 pointer-events-none opacity-60">
+      <div className="calm-welcome-canvas">
         <SceneCanvas
           camera={{ position: [0, 0, 4.5], fov: 50 }}
           className="w-full h-full"
@@ -129,28 +130,22 @@ export default function WelcomeOverlay() {
         </SceneCanvas>
       </div>
 
-      {/* Futuristic Hero Logo Assembly */}
-      <div className="relative z-10 flex flex-col items-center text-center px-4">
-        <div
-          className="w-16 h-16 rounded-2xl flex items-center justify-center mb-5 animate-pulse"
-          style={{
-            background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
-            boxShadow: '0 0 35px rgba(250, 93, 25, 0.5)',
-          }}
-        >
-          <Radar size={32} className="text-white" strokeWidth={2.5} />
+      <div className="calm-welcome-inner">
+        <div className="calm-welcome-logo" aria-hidden="true">
+          <Radar size={28} strokeWidth={2.25} />
         </div>
 
-        <h2 className="text-2xl font-black tracking-tight text-white mb-2 flex items-center gap-1 font-mono">
+        <h2 className="calm-welcome-title">
           <span>{typedText}</span>
-          <span className="w-2 h-5 bg-orange-500 animate-ping inline-block ml-1" />
+          <span className="calm-welcome-caret" aria-hidden="true" />
+          <span className="calm-sr-only">{`Chào mừng, ${userName}`}</span>
         </h2>
 
-        <p className="text-xs font-mono uppercase tracking-widest text-zinc-400">
+        <p className="calm-welcome-sub">
           Khởi tạo Trung tâm Chỉ huy FieldPulse · Sẵn sàng
         </p>
 
-        <span className="mt-8 text-[11px] text-zinc-600 font-mono tracking-wider">
+        <span className="calm-welcome-hint">
           [Nhấn phím bất kỳ hoặc chạm để bỏ qua]
         </span>
       </div>

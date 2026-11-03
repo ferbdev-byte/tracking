@@ -1,3 +1,5 @@
+import { privateDeveloperEmployees } from '../../services/DeveloperGpsProjection';
+import { privateLiveEmployees } from '../../utils/liveTrackingPrivacy';
 import { Response } from 'express';
 import { prisma } from '../../db';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
@@ -6,6 +8,8 @@ import { AuthorizedRequest } from '../../middleware/authorization';
 import { authService } from './_shared';
 import { dateQuerySchema } from '../../utils/validation';
 import { sanitizeUserForViewer } from '../../utils/sanitizeUser';
+import { canTrackShiftAt, privacyDay } from '../../utils/shiftPrivacy';
+import { getTrackingPolicy } from '../../utils/trackingPolicy';
 
 export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
   const reqStart = Date.now();
@@ -28,7 +32,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
 
     const userWhere = {
       AND: [
-        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
+        { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN', 'IT'] } },
         userScope
       ]
     };
@@ -84,7 +88,8 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
             endLatitude: true,
             endLongitude: true,
             endAccuracy: true,
-            lastHeartbeatAt: true
+            lastHeartbeatAt: true,
+            status: true, breaks: true
           },
           orderBy: { startTime: 'desc' }
         });
@@ -264,7 +269,16 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
         checkinCountToday: checkinCount,
         lastCheckinTime: lastCheckinTime
       };
-      return sanitizeUserForViewer(empItem);
+      const confirmed = !!activeAttendance && canTrackShiftAt(activeAttendance, now);
+      const displayStart = now < privacyDay(now).afternoon ? privacyDay(now).start : privacyDay(now).afternoon;
+      const visible = confirmed && !!latestLoc && latestLoc.deviceTime.getTime() >= Math.max(displayStart, activeAttendance!.startTime.getTime()) && latestLoc.deviceTime.getTime() <= now;
+      if (!visible) {
+        const pending = getTrackingPolicy(now) === 'ALLOWED' && !!activeAttendance && !activeAttendance.endTime && !confirmed;
+        return sanitizeUserForViewer({ ...empItem, checkinLocation: null, checkoutLocation: null, lastKnownLocation: null, lastLocation: null, lastSeen: null,
+          trackingStatus: pending ? 'AFTERNOON_PENDING' : confirmed ? 'GPS_PENDING' : 'PRIVACY_PAUSED', trackingStatusLabel: pending ? 'Chưa xác nhận làm việc' : confirmed ? 'Chờ điểm GPS mới' : 'Tạm dừng để bảo vệ riêng tư',
+          shift: { ...empItem.shift, status: activeAttendance?.status || empItem.shift.status } });
+      }
+      return sanitizeUserForViewer({ ...empItem, shift: { ...empItem.shift, status: activeAttendance!.status } });
     });
 
     if (process.env.NODE_ENV === 'production' || process.env.PERF_LOG === '1') {
@@ -272,7 +286,7 @@ export const getEmployees = async (req: AuthorizedRequest, res: Response) => {
       console.log(`[perf] employees: users=${usersMs}ms attendance=${attendanceMs}ms location=${locationMs}ms checkin=${checkinMs}ms total=${totalMs}ms`);
     }
 
-    res.json(result);
+    res.json(await privateDeveloperEmployees(privateLiveEmployees(result), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });

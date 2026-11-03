@@ -1,13 +1,39 @@
 'use client';
 
-import { Search, User, Activity, Settings, HelpCircle, LogOut, Home } from 'lucide-react';
+import { Search, User, Activity, Settings, HelpCircle, LogOut, Home, MonitorSmartphone } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { getUserInfo } from '@/lib/auth';
+import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
+import MySessionsDialog from './MySessionsDialog';
 import { useGSAP, animateDropdownEnter } from '@/lib/motion';
 import SettingsModal from './SettingsModal';
 import SupportModal from './SupportModal';
 import NotificationCenter from './NotificationCenter';
+
+const ROUTE_TITLES: Record<string, string> = {
+  '/': 'Bảng điều khiển',
+  '/accounting': 'Kế toán nội bộ',
+  '/timesheets': 'Công & Lương',
+  '/payroll': 'Công & Lương',
+  '/leaves': 'Đơn nghỉ phép',
+  '/reports': 'Báo cáo',
+  '/organization': 'Phòng ban & Đội nhóm',
+  '/accounts': 'Tài khoản',
+  '/employees': 'Nhân viên',
+  '/audit-log': 'Nhật ký',
+  '/gallery': 'Thư viện ảnh',
+  '/help': 'Hướng dẫn',
+  '/sessions': 'Phiên đăng nhập',
+  '/system-health': 'Hệ thống',
+  '/reconciliation': 'Đối soát',
+  '/dev': 'Dev',
+};
+
+function getRouteTitle(pathname: string): string {
+  if (ROUTE_TITLES[pathname]) return ROUTE_TITLES[pathname];
+  const root = `/${pathname.split('/')[1] ?? ''}`;
+  return ROUTE_TITLES[root] ?? 'Bảng điều khiển';
+}
 
 export default function Header() {
   const [userInfo] = useState<{username: string, role: string} | null>(() => {
@@ -19,9 +45,19 @@ export default function Header() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [showSessions, setShowSessions] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!isProfileOpen) return;
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsProfileOpen(false);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isProfileOpen]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -47,16 +83,16 @@ export default function Header() {
         {pathname !== '/' && (
           <button 
             onClick={() => router.push('/')}
-            className="md:hidden p-2 -ml-2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-all"
+            className="md:hidden flex items-center justify-center w-11 h-11 -ml-2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-colors cursor-pointer"
             title="Về Trang chủ"
+            aria-label="Về Trang chủ"
           >
             <Home size={18} strokeWidth={2.5} />
           </button>
         )}
-        <div className="px-2 py-1 rounded-md bg-[var(--fp-border)]/50 text-[var(--fp-text-muted)] text-[11px] sm:text-[13px] font-mono font-medium flex items-center whitespace-nowrap overflow-hidden text-ellipsis">
-          <span className="hidden sm:inline">BẢNG ĐIỀU KHIỂN</span>
-          <span className="hidden sm:inline mx-2">/</span>
-          <span>TRỰC TUYẾN</span>
+        <div className="flex flex-col min-w-0 leading-tight">
+          <span className="hidden sm:block text-[11px] font-mono font-medium tracking-[.13em] uppercase text-[var(--fp-text-muted)]">Không gian làm việc</span>
+          <span className="text-sm font-semibold tracking-tight text-[var(--fp-text-primary)] truncate">{getRouteTitle(pathname)}</span>
         </div>
       </div>
 
@@ -66,12 +102,13 @@ export default function Header() {
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
-          className="hidden md:flex items-center gap-2 h-9 w-60 bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] hover:border-[var(--fp-border-strong)] rounded-full px-3 text-sm text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-all cursor-pointer group"
+          aria-label="Mở tìm kiếm nhanh"
+          className="hidden md:flex items-center gap-2 h-10 w-60 bg-[var(--fp-bg-panel)] hover:bg-[var(--fp-bg-hover)] border border-[var(--fp-border)] hover:border-[var(--fp-border-strong)] rounded-full px-3 text-sm text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-all cursor-pointer group"
           title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"
         >
           <Search size={15} className="text-[var(--fp-text-muted)] group-hover:text-[var(--fp-accent)] transition-colors shrink-0" />
           <span className="flex-1 text-left text-xs truncate">Tìm kiếm nhanh...</span>
-          <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold text-[var(--fp-text-muted)] bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded shadow-sm">
+          <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono font-bold text-[var(--fp-text-muted)] bg-[var(--fp-bg-card)] border border-[var(--fp-border)] rounded shadow-sm">
             Ctrl K
           </kbd>
         </button>
@@ -80,7 +117,7 @@ export default function Header() {
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
-          className="md:hidden p-2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-all"
+          className="md:hidden flex items-center justify-center w-11 h-11 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] rounded-xl transition-colors cursor-pointer"
           title="Tìm kiếm & Điều hướng (Ctrl+K)"
           aria-label="Mở tìm kiếm nhanh"
         >
@@ -92,7 +129,7 @@ export default function Header() {
           className="relative w-9 h-9 flex items-center justify-center"
           title="Hệ thống Real-time đang hoạt động"
         >
-          <Activity size={20} className="text-[var(--fp-accent)] ekg-monitor" />
+          <Activity size={20} className="text-[var(--fp-accent)] ekg-monitor" aria-hidden="true" />
         </div>
 
         {/* Real-time Notification Center */}
@@ -102,7 +139,10 @@ export default function Header() {
         <div className="relative" ref={profileRef}>
           <button 
             onClick={() => setIsProfileOpen(!isProfileOpen)}
-            className="flex items-center gap-2 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors border border-transparent hover:border-[var(--fp-border)]"
+            aria-haspopup="menu"
+            aria-expanded={isProfileOpen}
+            aria-label="Menu tài khoản"
+            className="flex items-center gap-2 min-h-11 hover:bg-[var(--fp-bg-hover)] p-1 pr-3 rounded-full transition-colors cursor-pointer border border-transparent hover:border-[var(--fp-border)]"
           >
             <div className="relative">
               {userInfo?.role === 'SUPER_ADMIN' && (
@@ -131,36 +171,44 @@ export default function Header() {
               }`}>
                 {userInfo?.username || 'Admin'}
               </span>
-              <span className="text-[10px] font-mono text-[var(--fp-text-muted)] uppercase tracking-widest">
+              <span className="text-[11px] font-mono text-[var(--fp-text-muted)] uppercase tracking-widest">
                 {userInfo?.role || 'ADMIN'}
               </span>
             </div>
           </button>
 
           {isProfileOpen && (
-            <div className="profile-dropdown absolute top-full right-0 mt-3 w-56 bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden z-[5000]">
+            <div role="menu" aria-label="Tài khoản" className="profile-dropdown absolute top-full right-0 mt-3 w-56 bg-[var(--fp-bg-panel)]/95 border border-[var(--fp-border)] rounded-2xl shadow-[var(--fp-shadow-lg)] backdrop-blur-md overflow-hidden z-[5000]">
               <div className="p-2 space-y-1">
-                <button 
+                <button role="menuitem" 
                   onClick={() => { setIsProfileOpen(false); setShowSettings(true); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
                 >
                   <Settings size={16} className="text-[var(--fp-text-secondary)]" />
                   Cài đặt hệ thống
                 </button>
-                <button 
+                <button role="menuitem" 
                   onClick={() => { setIsProfileOpen(false); setShowSupport(true); }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
                 >
                   <HelpCircle size={16} className="text-[var(--fp-text-secondary)]" />
                   Hỗ trợ & Tài liệu
                 </button>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={() => { setIsProfileOpen(false); setShowSessions(true); }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer text-sm font-medium text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-hover)] transition-colors"
+                >
+                  <MonitorSmartphone size={16} className="text-[var(--fp-text-secondary)]" />
+                  Thiết bị & phiên đăng nhập
+                </button>
                 <div className="h-px bg-[var(--fp-border)] my-1 mx-2" />
-                <button 
+                <button role="menuitem" 
                   onClick={() => {
-                    localStorage.removeItem('token');
-                    window.location.href = '/login';
+                    void logoutCurrentSession().finally(() => { window.location.href = '/login'; });
                   }}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors"
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors"
                 >
                   <LogOut size={16} />
                   Đăng xuất
@@ -171,6 +219,7 @@ export default function Header() {
         </div>
       </div>
       
+      <MySessionsDialog open={showSessions} onClose={() => setShowSessions(false)} />
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
       <SupportModal open={showSupport} onClose={() => setShowSupport(false)} />
     </header>

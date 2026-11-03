@@ -1,7 +1,12 @@
+import accountingRouter from './accounting';
+import bankIntegrationRouter from './bankIntegration';
+import { requireAuthSession } from '../middleware/authSession';
+import { getMySessions, revokeMySession } from '../controllers/mySessions';
+import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
-import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, changePassword } from '../controllers/auth';
+import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, removePushToken, changePassword } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
@@ -60,6 +65,7 @@ const loginLimiter = rateLimit({
 });
 
 router.post('/auth/login', loginLimiter, login);
+router.post('/auth/mobile-identity', loginLimiter, exchangeMobileIdentity);
 
 // Open route for serving local files (no auth required because the URL itself acts as a capability, just like signed URLs)
 router.get('/files/local/:bucket/*', serveLocalFile);
@@ -67,11 +73,18 @@ router.get('/files/local/:bucket/*', serveLocalFile);
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);
 router.use(loadAuthContext);
+router.use(requireAuthSession);
+router.use('/accounting', accountingRouter);
+router.use('/bank-integration', bankIntegrationRouter);
+router.get('/auth/me/sessions', getMySessions);
+router.delete('/auth/me/sessions/:id', revokeMySession);
+router.post('/auth/logout', revokeMySession);
 
 router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
 router.post('/auth/me/push-token', savePushToken);
+router.delete('/auth/me/push-token', removePushToken);
 router.post('/auth/password/change', changePassword);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
@@ -109,8 +122,11 @@ router.post('/exempt-days/my', createMyExemptDay);
 router.delete('/exempt-days/my/:date', deleteMyExemptDay);
 
 // In-App Notifications
-import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead } from '../controllers/notifications';
+import { getMyNotifications, markNotificationAsRead, markAllNotificationsAsRead, getWebNotificationReadState, markWebNotificationsRead } from '../controllers/notifications';
 router.get('/notifications/my', getMyNotifications);
+router.post('/notifications/web/read-state', getWebNotificationReadState);
+const webReadLimiter = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}` });
+router.post('/notifications/web/read', webReadLimiter, markWebNotificationsRead);
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
 

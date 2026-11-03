@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { X, FileSpreadsheet, Calendar, Users, Building, Download, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect, useId } from 'react';
+import { X, Calendar, Users, Building, Download, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { authFetch } from '../lib/auth';
 import { downloadTimesheetExcel, TimesheetExportData } from '../lib/timesheetExporter';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';
+import '@/components/calm/payroll/calm-payroll.css';
+import '@/components/calm/calm-primitives.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -16,6 +18,7 @@ interface TimesheetExportModalProps {
 export default function TimesheetExportModal({ open, onClose }: TimesheetExportModalProps) {
   const today = getTodayDateStringGMT7();
   const currentMonth = today.slice(0, 7); // YYYY-MM
+  const titleId = useId();
 
   const [mode, setMode] = useState<'MONTH' | 'RANGE'>('MONTH');
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -173,141 +176,87 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
 
 
   return (
-    <div className="fixed inset-0 z-[6000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fp-fade-in">
-      <div 
-        className="w-full max-w-lg bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-fp-scale-in"
+    <div className="py-modal-bg fp-calm" style={{ background: 'var(--calm-overlay)' }}>
+      <div
+        className="py-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[var(--fp-border)] flex items-center justify-between bg-[var(--fp-bg-panel)]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center border border-emerald-500/20">
-              <FileSpreadsheet size={20} />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-[var(--fp-text-primary)]">Xuất bảng công Excel</h2>
-              <p className="text-[11px] text-[var(--fp-text-muted)]">Tải file .xlsx gồm sheet Tổng hợp &amp; Chi tiết ngày</p>
-            </div>
+        <div className="py-modal-head">
+          <div>
+            <h2 id={titleId} className="py-modal-title">Xuất bảng công Excel</h2>
+            <p className="py-muted" style={{ margin: 0 }}>Tải file .xlsx gồm sheet Tổng hợp &amp; Chi tiết ngày</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] rounded-lg hover:bg-[var(--fp-bg-elevated)] transition-colors"
-          >
-            <X size={18} />
+          <button type="button" onClick={onClose} className="py-iconbtn" aria-label="Đóng xuất bảng công">
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 flex flex-col gap-4 text-xs">
-          {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/25 rounded-xl text-red-400 flex items-start gap-2">
-              <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-500" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {success && (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-xl text-emerald-400 flex items-center gap-2">
-              <CheckCircle2 size={16} className="shrink-0 text-emerald-500" />
-              <span>Đã xuất file thành công! Đang đóng cửa sổ...</span>
-            </div>
-          )}
-
-          {/* Mode Selector */}
-          <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
-            <button
-              type="button"
-              onClick={() => setMode('MONTH')}
-              className={`flex-1 py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                mode === 'MONTH'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              <Calendar size={13} />
-              Theo tháng
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('RANGE')}
-              className={`flex-1 py-1.5 px-3 rounded-lg font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                mode === 'RANGE'
-                  ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                  : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-              }`}
-            >
-              <Calendar size={13} />
-              Khoảng ngày (Tối đa 31 ngày)
-            </button>
+        {error && (
+          <div className="py-alert py-row" role="alert" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+            <AlertCircle size={15} aria-hidden="true" style={{ flex: 'none', marginTop: 2 }} />
+            <span>{error}</span>
           </div>
+        )}
 
-          {/* Date Picker Form */}
-          {mode === 'MONTH' ? (
-            <div className="flex flex-col gap-1.5">
-              <label className="text-[var(--fp-text-secondary)] font-medium">Chọn tháng</label>
-              <input
-                type="month"
-                value={selectedMonth}
-                onChange={e => setSelectedMonth(e.target.value)}
-                className="w-full bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] rounded-xl px-3 py-2 text-[var(--fp-text-primary)] font-semibold outline-none focus:border-[var(--fp-accent)]"
-                style={{ colorScheme: 'dark' }}
-              />
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[var(--fp-text-secondary)] font-medium">Từ ngày</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={e => setStartDate(e.target.value)}
-                  className="w-full bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] rounded-xl px-3 py-2 text-[var(--fp-text-primary)] font-semibold outline-none focus:border-[var(--fp-accent)]"
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[var(--fp-text-secondary)] font-medium">Đến ngày</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={e => setEndDate(e.target.value)}
-                  className="w-full bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] rounded-xl px-3 py-2 text-[var(--fp-text-primary)] font-semibold outline-none focus:border-[var(--fp-accent)]"
-                  style={{ colorScheme: 'dark' }}
-                />
-              </div>
-            </div>
-          )}
+        {success && (
+          <div className="py-alert py-alert--ok py-row" role="status" style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <CheckCircle2 size={16} aria-hidden="true" style={{ flex: 'none' }} />
+            <span>Đã xuất file thành công! Đang đóng cửa sổ...</span>
+          </div>
+        )}
 
-          {/* Filter: Department */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[var(--fp-text-secondary)] font-medium flex items-center gap-1.5">
-              <Building size={13} />
-              Phòng ban / Đơn vị
+        {/* Mode Selector */}
+        <div className="py-seg" role="group" aria-label="Chế độ xuất" style={{ alignSelf: 'flex-start' }}>
+          <button type="button" onClick={() => setMode('MONTH')} aria-pressed={mode === 'MONTH'}>
+            <Calendar size={13} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
+            Theo tháng
+          </button>
+          <button type="button" onClick={() => setMode('RANGE')} aria-pressed={mode === 'RANGE'}>
+            <Calendar size={13} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
+            Khoảng ngày (Tối đa 31 ngày)
+          </button>
+        </div>
+
+        {/* Date Picker Form */}
+        {mode === 'MONTH' ? (
+          <label className="py-field" style={{ maxWidth: 240 }}>
+            <span className="py-lbl">Chọn tháng</span>
+            <input type="month" className="py-inp" value={selectedMonth} onChange={e => setSelectedMonth(e.target.value)} />
+          </label>
+        ) : (
+          <div className="py-row">
+            <label className="py-field" style={{ flex: '1 1 180px' }}>
+              <span className="py-lbl">Từ ngày</span>
+              <input type="date" className="py-inp" value={startDate} onChange={e => setStartDate(e.target.value)} />
             </label>
-            <select
-              value={selectedDepartment}
-              onChange={e => setSelectedDepartment(e.target.value)}
-              className="w-full bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] rounded-xl px-3 py-2 text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)]"
-            >
+            <label className="py-field" style={{ flex: '1 1 180px' }}>
+              <span className="py-lbl">Đến ngày</span>
+              <input type="date" className="py-inp" value={endDate} onChange={e => setEndDate(e.target.value)} />
+            </label>
+          </div>
+        )}
+
+        <div className="py-row">
+          {/* Filter: Department */}
+          <label className="py-field" style={{ flex: '1 1 200px' }}>
+            <span className="py-lbl"><Building size={13} aria-hidden="true" style={{ marginRight: 4, verticalAlign: '-2px' }} />Phòng ban / Đơn vị</span>
+            <select className="py-inp" value={selectedDepartment} onChange={e => setSelectedDepartment(e.target.value)}>
               <option value="ALL">Tất cả phòng ban</option>
               {departments.map(dept => (
                 <option key={dept} value={dept}>{dept}</option>
               ))}
             </select>
-          </div>
+          </label>
 
           {/* Filter: Employee */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[var(--fp-text-secondary)] font-medium flex items-center gap-1.5">
-              <Users size={13} />
-              Nhân viên cụ thể
-            </label>
-            <select
-              value={selectedUserId}
-              onChange={e => setSelectedUserId(e.target.value)}
-              className="w-full bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] rounded-xl px-3 py-2 text-[var(--fp-text-primary)] outline-none focus:border-[var(--fp-accent)]"
-            >
+          <label className="py-field" style={{ flex: '1 1 200px' }}>
+            <span className="py-lbl"><Users size={13} aria-hidden="true" style={{ marginRight: 4, verticalAlign: '-2px' }} />Nhân viên cụ thể</span>
+            <select className="py-inp" value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)}>
               <option value="ALL">Tất cả nhân viên ({employees.length})</option>
               {employees
                 .filter(e => selectedDepartment === 'ALL' || e.department === selectedDepartment)
@@ -317,42 +266,34 @@ export default function TimesheetExportModal({ open, onClose }: TimesheetExportM
                   </option>
                 ))}
             </select>
-          </div>
+          </label>
+        </div>
 
-          {/* Business rules hint */}
-          <div className="bg-[var(--fp-bg-elevated)]/60 border border-[var(--fp-border)] rounded-xl p-3 text-[11px] text-[var(--fp-text-muted)] flex flex-col gap-1">
-            <span className="font-semibold text-[var(--fp-text-secondary)]">Quy tắc tính toán áp dụng:</span>
-            <span>• Giờ làm: 08:00 - 11:30 &amp; 13:00 - 17:30 (Trừ nghỉ trưa 1.5h, chuẩn 8.0h/ngày).</span>
-            <span>• Đi trễ: Bắt đầu ca sau 08:15. Ca tăng ca được miễn trễ.</span>
-            <span>• Ca thường tối đa tính đến 17:30. Sau 17:30 tính vào giờ tăng ca.</span>
-            <span>• Ngày nghỉ phép đã duyệt được đánh dấu "P". Toàn bộ theo giờ Asia/Ho_Chi_Minh.</span>
-          </div>
+        {/* Business rules hint */}
+        <div className="py-card py-card--pad py-card--sunken">
+          <div className="py-strong" style={{ marginBottom: 4 }}>Quy tắc tính toán áp dụng:</div>
+          <ul className="py-muted" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>Giờ làm: 08:00 - 11:30 &amp; 13:00 - 17:30 (Trừ nghỉ trưa 1.5h, chuẩn 8.0h/ngày).</li>
+            <li>Đi trễ: Bắt đầu ca sau 08:15. Ca tăng ca được miễn trễ.</li>
+            <li>Ca thường tối đa tính đến 17:30. Sau 17:30 tính vào giờ tăng ca.</li>
+            <li>Ngày nghỉ phép đã duyệt được đánh dấu "P". Toàn bộ theo giờ Asia/Ho_Chi_Minh.</li>
+          </ul>
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] hover:bg-[var(--fp-bg-elevated)] transition-colors disabled:opacity-50"
-          >
+        <div className="py-modal-foot">
+          <button type="button" onClick={onClose} disabled={loading} className="calm-btn">
             Hủy
           </button>
-          <button
-            type="button"
-            onClick={handleExport}
-            disabled={loading}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md flex items-center gap-1.5 transition-all disabled:opacity-50"
-          >
+          <button type="button" onClick={handleExport} disabled={loading} className="calm-btn calm-btn--primary" aria-busy={loading}>
             {loading ? (
               <>
-                <Loader2 size={14} className="animate-spin" />
+                <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                 Đang tạo file Excel...
               </>
             ) : (
               <>
-                <Download size={14} />
+                <Download size={14} aria-hidden="true" />
                 Tải file .xlsx
               </>
             )}

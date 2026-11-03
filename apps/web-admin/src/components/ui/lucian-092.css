@@ -1,4 +1,4 @@
-/* Lucian UX/UI Prompt #092 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#092 */
+/* Lucian UX/UI Prompt #092 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#092 — màu theo Calm Enterprise */
 
 .u092-empty-container {
   display: flex;
@@ -22,7 +22,7 @@
 }
 
 .u092-shelf {
-  stroke: var(--ux-line-2, #3f3f46);
+  stroke: var(--calm-line);
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-dasharray: 2 8;
@@ -34,28 +34,20 @@
 }
 
 @keyframes u092-scan {
-  0%, 100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  25% {
-    transform: translate(40px, 8px) rotate(8deg);
-  }
-  50% {
-    transform: translate(68px, -4px) rotate(-4deg);
-  }
-  75% {
-    transform: translate(24px, -6px) rotate(-8deg);
-  }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(40px, 8px) rotate(8deg); }
+  50% { transform: translate(68px, -4px) rotate(-4deg); }
+  75% { transform: translate(24px, -6px) rotate(-8deg); }
 }
 
 .u092-lens circle {
-  fill: color-mix(in srgb, var(--ux-accent, #fa5d19) 14%, transparent);
-  stroke: var(--ux-ink, #fafafa);
+  fill: var(--calm-navy-tint);
+  stroke: var(--calm-navy);
   stroke-width: 4;
 }
 
 .u092-lens path {
-  stroke: var(--ux-ink, #fafafa);
+  stroke: var(--calm-navy);
   stroke-width: 6;
   stroke-linecap: round;
 }
@@ -69,19 +61,18 @@
 
 .u092-nt {
   margin: 8px 0 0;
-  font-size: 15px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  color: var(--ux-ink, #fafafa);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--calm-ink);
 }
 
 .u092-ns {
   margin: 4px 0 0;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ux-ink-3, #71717a);
-  max-width: 320px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--calm-ink-muted);
+  max-width: 420px;
 }
 
 .u092-sgs {
@@ -100,56 +91,48 @@
   width: 100%;
   min-height: 44px;
   padding: 6px 14px 6px 10px;
-  border: 1px solid var(--ux-line, rgba(255, 255, 255, 0.08));
-  border-radius: 14px;
-  background: var(--ux-surface-2, #27272a);
+  border: 1px solid var(--calm-line);
+  border-radius: var(--calm-radius-md);
+  background: var(--calm-surface);
   font-size: 13px;
-  font-weight: 650;
-  color: var(--ux-ink-2, #a1a1aa);
+  font-weight: 500;
+  color: var(--calm-ink-muted);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s, transform 0.2s, border-color 0.2s;
+  transition: background-color 0.2s, border-color 0.2s;
 }
 
 .u092-sg:hover {
-  background: var(--ux-surface-3, #3f3f46);
-  border-color: var(--ux-line-2, #52525b);
-  color: var(--ux-ink, #fafafa);
-  transform: translateY(-1px);
-}
-
-.u092-sg:active {
-  transform: scale(0.98);
+  background: var(--calm-surface-sunken);
+  border-color: var(--calm-border-control);
+  color: var(--calm-ink);
 }
 
 .u092-sg:focus-visible {
-  outline: 2px solid var(--ux-accent);
+  outline: 2px solid var(--calm-focus);
   outline-offset: 2px;
 }
 
 .u092-sg s {
   height: 26px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
-  background: var(--ux-surface, #18181b);
-  box-shadow: inset 0 0 0 1px var(--ux-line-2, #3f3f46);
+  background: var(--calm-navy-tint);
   text-decoration: line-through;
-  text-decoration-color: var(--ux-danger, #ef4444);
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ux-ink, #fafafa);
+  text-decoration-color: var(--calm-danger-text);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--calm-navy);
   flex: none;
 }
 
-.u092-sg span {
-  flex: 1;
-}
+.u092-sg span { flex: 1; }
 
 .u092-sg b {
-  color: var(--ux-accent, #fa5d19);
-  font-weight: 750;
+  color: var(--calm-navy);
+  font-weight: 600;
   margin-left: 4px;
 }
 
@@ -161,16 +144,9 @@
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  transition: transform 0.2s;
   flex: none;
 }
 
-.u092-sg:hover svg {
-  transform: translateX(3px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .u092-lens {
-    animation: none !important;
-  }
+  .u092-lens { animation: none !important; }
 }

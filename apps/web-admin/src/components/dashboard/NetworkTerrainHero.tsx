@@ -8,6 +8,7 @@ import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';
 import ScrambleText from '../fx/ScrambleText';
 import { ChevronUp, ChevronDown } from 'lucide-react';
+import '../calm/dashboard/calm-dashboard.css';
 
 export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
 
@@ -803,40 +804,40 @@ export default function NetworkTerrainHero({
   const is3DDisabled = tier === 'off' || prefersReduced;
 
   return (
-    <div
+    <section
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
-      className="relative w-full border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] shrink-0 select-none transition-all duration-200"
+      className="calm-card calm-db-hero"
+      aria-label="Không gian mạng lưới GPS thời gian thực"
     >
-      {/* Top Title Bar: Always visible, exactly 32px high, perfectly flush with content below */}
-      <div className="h-8 px-3 sm:px-3.5 flex items-center justify-between bg-[var(--fp-bg-panel)]/80 backdrop-blur-sm border-b border-[var(--fp-border)]/40 text-[11px] font-mono">
-        <div className="flex items-center gap-2 truncate">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          {/* ScrambleText decoding once on mount */}
-          <ScrambleText
-            text="KHÔNG GIAN MẠNG LƯỚI GPS THỜI GIAN THỰC"
-            duration={1200}
-            loop={false}
-            monospace={false}
-            className="font-bold tracking-wider uppercase text-[var(--fp-text-primary)] text-xs truncate"
-          />
-        </div>
-
+      {/* DB-030 · hàng tiêu đề 32 px, luôn hiện (mặc định gọn) */}
+      <div className="calm-db-hero-row">
+        <span className="calm-db-hero-dot animate-pulse" aria-hidden="true" />
+        {/* ScrambleText decoding once on mount */}
+        <ScrambleText
+          text="KHÔNG GIAN MẠNG LƯỚI GPS THỜI GIAN THỰC"
+          duration={1200}
+          loop={false}
+          monospace={false}
+          className="calm-db-hero-title truncate"
+        />
+        <span style={{ flex: 1 }} />
+        {/* DB-031 · nút mở / thu gọn, lưu fp_hero_collapsed, phát resize */}
         <button
           type="button"
           onClick={toggleCollapsed}
-          className="flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-mono text-[var(--fp-text-muted)] hover:text-white hover:bg-[var(--fp-bg-hover)] transition-colors cursor-pointer shrink-0 ml-2"
-          title={collapsed ? 'Mở rộng dải 3D (104px)' : 'Thu gọn dải 3D'}
+          className="calm-btn calm-btn--sm"
+          title={collapsed ? 'Hiện không gian 3D (104px)' : 'Thu gọn dải 3D'}
           aria-expanded={!collapsed}
         >
-          <span>{collapsed ? 'Mở 3D' : 'Thu gọn'}</span>
-          {collapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          <span>{collapsed ? 'Hiện không gian 3D' : 'Thu gọn'}</span>
+          {collapsed ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
         </button>
       </div>
 
-      {/* Full-Width 3D Banner Band: Fixed height 72px (total 104px), covers 100% width */}
+      {/* DB-032/033 · dải 3D 72 px (tổng 104 px) khi mở; fallback SVG khi tắt đồ họa / giảm chuyển động */}
       {!collapsed && isClient && (
-        <div className="relative h-[72px] w-full overflow-hidden bg-gradient-to-r from-zinc-950 via-[var(--fp-bg-base)] to-zinc-950">
+        <div className="calm-db-hero-band">
           {is3DDisabled ? (
             /* Static SVG fallback for Off tier or reduced motion */
             <StaticHorizonSvg />
@@ -861,6 +862,6 @@ export default function NetworkTerrainHero({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

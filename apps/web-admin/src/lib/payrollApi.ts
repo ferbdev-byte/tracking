@@ -355,8 +355,9 @@ export async function deletePayrollSlip(slipId: string): Promise<{ id: string }>
  */
 export function getDefaultStandardWorkDays(year: number, month: number): number {
   if (!year || !month) return 26;
+  // Owner rule 2026-11-03: days in month minus 4 Sundays (same as components/payroll/standardWorkDays.ts).
   const daysInMonth = new Date(year, month, 0).getDate();
-  return Math.max(1, daysInMonth - 2);
+  return Math.max(1, daysInMonth - 4);
 }
 
 export interface EffectiveWorkDaysResult {
@@ -630,7 +631,10 @@ export async function getSalaryProfilesApi(options?: {
   if (options?.department) params.set('department', options.department);
   const query = params.toString() ? `?${params.toString()}` : '';
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles${query}`);
-  return handleResponse<{ data: SalaryProfileEmployee[]; total: number }>(res, 'Không thể lấy danh sách hồ sơ lương');
+  const result = await handleResponse<SalaryProfileEmployee[] | { data: SalaryProfileEmployee[]; total?: number }>(res, 'Không thể lấy danh sách hồ sơ lương');
+  if (Array.isArray(result)) return { data: result, total: result.length };
+  if (!result || !Array.isArray(result.data)) throw new Error('Dữ liệu danh sách hồ sơ lương không hợp lệ. Vui lòng thử tải lại.');
+  return { data: result.data, total: result.total ?? result.data.length };
 }
 
 export async function bulkUpsertSalaryProfilesApi(
@@ -640,7 +644,7 @@ export async function bulkUpsertSalaryProfilesApi(
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
-  return handleResponse<{ data: BulkUpsertSalaryProfilesResult }>(res, 'Không thể lưu hồ sơ lương');
+  return { data: await handleResponse<BulkUpsertSalaryProfilesResult>(res, 'Không thể lưu hồ sơ lương') };
 }
 
 export async function previewSalaryProfilesApi(
@@ -650,7 +654,7 @@ export async function previewSalaryProfilesApi(
     method: 'POST',
     body: JSON.stringify({ rows }),
   });
-  return handleResponse<{ data: PreviewSalaryProfilesResult }>(res, 'Không thể kiểm tra dữ liệu import');
+  return { data: await handleResponse<PreviewSalaryProfilesResult>(res, 'Không thể kiểm tra dữ liệu import') };
 }
 
 export async function importSalaryProfilesApi(
@@ -664,7 +668,7 @@ export async function deleteSalaryProfileApi(userId: string): Promise<{ data: { 
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/salary-profiles/${userId}`, {
     method: 'DELETE',
   });
-  return handleResponse<{ data: { success: boolean } }>(res, 'Không thể xóa hồ sơ lương');
+  return { data: await handleResponse<{ success: boolean }>(res, 'Không thể xóa hồ sơ lương') };
 }
 
 export async function overridePayrollItemApi(

@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Nhật ký /audit-log</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* --- riêng màn Nhật ký --- */
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.menu.more{right:auto;left:0;top:40px}
+.code{font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;background:var(--sunk);padding:1px 6px;border-radius:4px}
+.pill{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border:1px solid var(--line);border-radius:6px;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;background:var(--sunk)}
+.pill:focus-visible{outline:2px solid var(--focus)}
+.pre{margin:0;padding:12px;background:var(--ink);color:#E6EAF2;border-radius:8px;font:500 12px/18px "Geist Mono",ui-monospace,monospace;overflow:auto;white-space:pre}
+.av{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--navy);font:600 11px/28px Geist,sans-serif;flex:none}
+.kv{padding:10px 12px;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;gap:4px}
+.kv .k{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 14px;border-radius:8px;display:flex;align-items:center;gap:10px;z-index:7;box-shadow:0 8px 32px rgba(18,26,43,.24)}
+.toast button{all:unset;cursor:pointer;color:#fff;font-weight:600;padding:0 4px}
+.toast button:focus-visible{outline:2px solid #fff}
+.linkbtn{all:unset;cursor:pointer;color:var(--navy);font-weight:500;text-decoration:underline;min-height:28px;display:inline-flex;align-items:center}
+.linkbtn:focus-visible{outline:2px solid var(--focus)}
+tr.sel td{background:var(--tint)}
+tbody tr:hover td{background:var(--sunk)}
+tbody tr.sel:hover td{background:var(--tint)}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Không gian làm việc</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Nhật ký</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" onClick="{{toggleNoti}}" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="{{notiOpen}}" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{sNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{sError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{sDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{sLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+      </div>
+
+      <header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+        <div style="flex:1 1 320px;min-width:0">
+          <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Nhật ký thao tác (Audit Log)</h1>
+          <div style="color:var(--ink2)">Theo dõi và tra cứu toàn bộ hoạt động quản trị trong tổ chức</div>
+        </div>
+        <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative">
+            <button class="btn" onClick="{{refresh}}" disabled="{{isLoading}}" aria-label="Làm mới, tải lại trang 1 với bộ lọc hiện tại"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg>{{refreshLabel}}</button>
+            <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}">Thêm<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+              <div class="menu more" role="menu" aria-label="Hành động phụ của Nhật ký">
+                <button role="menuitem">Xuất nhật ký (CSV)<span class="mk ask">?</span></button>
+                <a role="menuitem" href="Help.dc.html" style="display:block;padding:8px 10px;border-radius:6px;color:var(--ink);text-decoration:none">Hướng dẫn tra cứu nhật ký</a>
+              </div>
+            </sc-if>
+          </div>
+        </sc-if>
+      </header>
+
+      <sc-if value="{{denied}}" hint-placeholder-val="{{ false }}">
+        <section class="card" role="alert" aria-labelledby="h-denied" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h2 id="h-denied" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Không có quyền</h2>
+          <div style="color:var(--ink2)">Bạn không có quyền truy cập nhật ký thao tác.</div>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Vai trò bị từ chối: ACCOUNTANT (máy chủ trả 403). MANAGER/EMPLOYEE không vào được web-admin. Hôm nay trang hiện thoáng qua rồi đẩy về Bảng điều khiển; bản mới chặn render bằng trạng thái này.</div>
+          <div><a class="btn" href="Dashboard.dc.html" style="text-decoration:none">Về Bảng điều khiển</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{allowed}}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{showBanner}}" hint-placeholder-val="{{ true }}">
+          <div class="card" role="status" style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-color:var(--wt);background:var(--wb);color:var(--wt)">
+            <span style="font-weight:600">Lưu ý: Bạn đang xem bản rút gọn.</span>
+            <span>{{bannerScope}}</span>
+            <span class="mk role" style="margin:0">THEO QUYỀN · {{roleLabel}}</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showError}}" hint-placeholder-val="{{ false }}">
+          <div class="card" role="alert" style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-color:var(--dt);background:var(--db);color:var(--dt)">
+            <span style="font-weight:600">Không thể tải nhật ký thao tác</span>
+            <span>Yêu cầu thất bại (500) — nguyên văn lỗi máy chủ hiện ở đây. Dữ liệu cũ vẫn giữ bên dưới; "Làm mới" là nút thử lại.</span>
+            <span style="flex:1"></span>
+            <button class="btn sm" onClick="{{closeError}}">Đóng</button>
+          </div>
+        </sc-if>
+
+        <section class="card" aria-labelledby="h-filter" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+            <h2 id="h-filter" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1 1 200px">Bộ lọc tra cứu</h2>
+            <div class="seg" role="group" aria-label="Khoảng ngày nhanh">
+              <button aria-pressed="{{pToday}}" onClick="{{setToday}}">Hôm nay<span class="mk ask">?</span></button>
+              <button aria-pressed="{{p7}}" onClick="{{set7}}">7 ngày qua</button>
+              <button aria-pressed="{{p30}}" onClick="{{set30}}">30 ngày qua</button>
+              <button aria-pressed="{{pCustom}}" onClick="{{setCustom}}">Tùy chọn</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+            <div>
+              <label class="lbl" for="f-from">Từ ngày (Giờ VN)</label>
+              <input class="inp amt" id="f-from" type="date" value="{{fromDate}}" onChange="{{changeFrom}}">
+            </div>
+            <div>
+              <label class="lbl" for="f-to">Đến ngày (Tối đa 90 ngày)</label>
+              <input class="inp amt" id="f-to" type="date" value="{{toDate}}" onChange="{{changeTo}}">
+            </div>
+            <div>
+              <label class="lbl" for="f-action">Loại thao tác <span class="mk ask">?</span></label>
+              <select class="inp" id="f-action" aria-label="Lọc theo loại thao tác" value="{{action}}" onChange="{{changeAction}}">
+                <sc-for list="{{actionOptions}}" as="o" hint-placeholder-count="8">
+                  <option value="{{o.v}}">{{o.label}}</option>
+                </sc-for>
+              </select>
+            </div>
+            <div>
+              <label class="lbl" for="f-actor">Người thực hiện <span class="mk ask">?</span></label>
+              <select class="inp" id="f-actor" aria-label="Lọc theo người thực hiện" value="{{actor}}" onChange="{{changeActor}}">
+                <sc-for list="{{actorOptions}}" as="o" hint-placeholder-count="5">
+                  <option value="{{o.v}}">{{o.label}}</option>
+                </sc-for>
+              </select>
+            </div>
+          </div>
+          <sc-if value="{{rangeErr}}" hint-placeholder-val="{{ false }}">
+            <div role="alert" style="color:var(--dt);font-weight:500">Khoảng thời gian tra cứu không được vượt quá 90 ngày. Vui lòng chọn lại.</div>
+          </sc-if>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--ink3);font:500 12px/16px Geist,sans-serif">
+            <span>Mặc định khi mở: 7 ngày qua. Đổi bộ lọc tự tải lại trang 1; không polling. Hành động tài chính (PAYROLL_*, ACCOUNTING_*, BANK_*) và USER_FORCE_LOGOUT chưa lọc được — tuỳ chọn "(đề xuất)" trong danh sách chờ quyết định SY-CL-08.</span>
+            <span class="mk new" style="margin:0">ĐỀ XUẤT</span>
+            <span style="flex:1"></span>
+            <button class="btn sm ghost" onClick="{{simulateRange}}" aria-label="Điều khiển của bản mẫu: mô phỏng khoảng ngày lớn hơn 90 ngày">Mô phỏng khoảng &gt; 90 ngày (bản mẫu)</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <sc-if value="{{filtersActive}}" hint-placeholder-val="{{ true }}">
+              <span class="mk broken" style="margin:0">ĐANG HỎNG</span>
+              <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Chip bộ lọc đang áp dụng (mã có sẵn, hôm nay chưa render):</span>
+              <sc-for list="{{chips}}" as="c" hint-placeholder-count="2">
+                <span class="chip info" style="display:inline-flex;align-items:center;gap:6px;padding-right:4px">{{c.label}}<button class="btn sm ghost" onClick="{{c.remove}}" aria-label="Bỏ bộ lọc {{c.label}}" style="min-height:20px;padding:0 4px;color:var(--navy)">×</button></span>
+              </sc-for>
+              <span style="flex:1"></span>
+              <button class="linkbtn" onClick="{{clearFilters}}">Xóa tất cả bộ lọc</button>
+            </sc-if>
+          </div>
+        </section>
+
+        <sc-if value="{{showLoading}}" hint-placeholder-val="{{ false }}">
+          <section class="card" aria-label="Đang tải nhật ký" aria-busy="true" style="overflow-x:auto">
+            <table style="width:100%;border-collapse:collapse;min-width:960px">
+              <thead><tr><th scope="col">Thời gian</th><th scope="col">Người thực hiện</th><th scope="col">Hành động</th><th scope="col">Đối tượng</th><th scope="col">Địa chỉ IP</th><th scope="col" style="text-align:right">Chi tiết</th></tr></thead>
+              <tbody>
+                <sc-for list="{{skRows}}" as="s" hint-placeholder-count="6">
+                  <tr><td><div class="sk" style="width:140px"></div></td><td><div class="sk" style="width:160px"></div></td><td><div class="sk" style="width:120px"></div></td><td><div class="sk" style="width:200px"></div></td><td><div class="sk" style="width:80px"></div></td><td><div class="sk" style="width:40px;margin-left:auto"></div></td></tr>
+                </sc-for>
+              </tbody>
+            </table>
+            <div style="padding:8px 16px;color:var(--ink3);font:500 12px/16px Geist,sans-serif">Khung xương 6 dòng cùng hình với bảng thật (LucianAuditTableSkeleton rows=6)</div>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
+          <section class="card" aria-labelledby="h-empty" style="padding:40px 24px;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--bc)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 20h8"></path><path d="M7 9h6"></path><path d="M7 13h10"></path></svg>
+            <h2 id="h-empty" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Không tìm thấy nhật ký thao tác</h2>
+            <div style="color:var(--ink2)">Không có sự kiện ghi nhận nào khớp với khoảng thời gian hoặc bộ lọc đã chọn.</div>
+            <sc-if value="{{filtersActive}}" hint-placeholder-val="{{ true }}">
+              <div><button class="btn sm" onClick="{{clearFilters}}">Xóa tất cả bộ lọc</button></div>
+            </sc-if>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{showTable}}" hint-placeholder-val="{{ true }}">
+          <section class="card" aria-labelledby="h-table" style="overflow:hidden">
+            <h2 id="h-table" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Bảng nhật ký thao tác</h2>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;min-width:960px">
+                <thead><tr><th scope="col">Thời gian</th><th scope="col">Người thực hiện</th><th scope="col">Hành động</th><th scope="col">Đối tượng</th><th scope="col">Địa chỉ IP<sc-if value="{{ipMasked}}" hint-placeholder-val="{{ false }}"><span class="mk role">THEO QUYỀN · IT</span></sc-if></th><th scope="col" style="text-align:right">Chi tiết</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                    <tr class="{{r.cls}}">
+                      <td class="amt" style="white-space:nowrap;font-size:13px"><button class="rowbtn" onClick="{{r.pick}}" aria-label="Mở chi tiết bản ghi {{r.code}} lúc {{r.when}}">{{r.when}}</button></td>
+                      <td style="white-space:nowrap">
+                        <sc-if value="{{r.actorNull}}" hint-placeholder-val="{{ false }}"><span style="font-style:italic;color:var(--ink3)">Hệ thống</span></sc-if>
+                        <sc-if value="{{r.actorHas}}" hint-placeholder-val="{{ true }}"><span style="display:inline-flex;align-items:center;gap:8px"><span class="av" aria-hidden="true">{{r.actorInit}}</span><span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="{{r.actorName}}">{{r.actorName}}</span></span></sc-if>
+                      </td>
+                      <td><span class="chip {{r.tone}}">{{r.actionLabel}}</span></td>
+                      <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.resType}} <code class="code">{{r.resId8}}...</code></td>
+                      <td class="amt" style="white-space:nowrap;font-size:13px">{{r.ip}}</td>
+                      <td style="text-align:right;white-space:nowrap"><button class="btn sm ghost" onClick="{{r.pick}}" aria-label="Xem chi tiết bản ghi {{r.code}}">Xem<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button></td>
+                    </tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)">
+              <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{countText}} · 20 dòng/trang (con trỏ theo thời gian, mới nhất trước)</span>
+              <span style="flex:1"></span>
+              <sc-if value="{{hasMore}}" hint-placeholder-val="{{ true }}">
+                <button class="btn" onClick="{{loadMore}}">Xem thêm các thao tác cũ hơn</button>
+              </sc-if>
+              <sc-if value="{{noMore}}" hint-placeholder-val="{{ false }}">
+                <span style="color:var(--ink3)">Đã hiện hết trong khoảng đã chọn</span>
+              </sc-if>
+            </div>
+          </section>
+        </sc-if>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{drawerOpen}}" hint-placeholder-val="{{ true }}">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="h-drawer">
+      <div style="display:flex;align-items:center;gap:8px">
+        <h2 id="h-drawer" style="margin:0;font-size:16px;line-height:24px;font-weight:600;flex:1">Chi tiết nhật ký thao tác</h2>
+        <button class="btn sm" onClick="{{closeDrawer}}" aria-label="Đóng chi tiết nhật ký">×</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <button class="pill" onClick="{{copyId}}" title="Sao chép Log ID" aria-label="Sao chép Log ID {{sel.id}}">Log ID: {{sel.id}}</button>
+        <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Esc đóng · bẫy focus · role="dialog" (bổ sung)</span>
+      </div>
+      <div class="card" style="padding:12px 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--canvas)">
+        <div style="flex:1 1 160px"><div class="lbl">Hành động thực hiện</div><span class="chip {{sel.tone}}">{{sel.actionLabel}}</span></div>
+        <div style="flex:1 1 160px"><div class="lbl">Mã sự kiện</div><span class="code">{{sel.code}}</span></div>
+      </div>
+      <sc-if value="{{sel.hasSummary}}" hint-placeholder-val="{{ true }}">
+        <div class="kv"><span class="k">Tóm tắt thao tác (máy chủ sinh)</span><span>{{sel.summary}}</span></div>
+      </sc-if>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <div class="kv"><span class="k">Thời gian (Giờ VN)</span><span class="amt" style="font-size:13px">{{sel.when}}</span></div>
+        <sc-if value="{{sel.ipShown}}" hint-placeholder-val="{{ true }}">
+          <div class="kv"><span class="k">Địa chỉ IP <span class="mk role">THEO QUYỀN · IT</span></span><button class="pill" onClick="{{copyIp}}" title="Click để sao chép" aria-label="Sao chép địa chỉ IP {{sel.ip}}">{{sel.ip}}</button></div>
+        </sc-if>
+        <div class="kv"><span class="k">Loại tài nguyên</span><span>{{sel.resType}}</span></div>
+        <div class="kv"><span class="k">Mã đối tượng</span>
+          <sc-if value="{{sel.hasRes}}" hint-placeholder-val="{{ true }}"><button class="pill" onClick="{{copyRes}}" title="Click để sao chép" aria-label="Sao chép mã đối tượng {{sel.resId}}">{{sel.resId}}</button></sc-if>
+          <sc-if value="{{sel.noRes}}" hint-placeholder-val="{{ false }}"><span>N/A</span></sc-if>
+        </div>
+      </div>
+      <div class="kv">
+        <span class="k">Người thực hiện</span>
+        <sc-if value="{{sel.actorHas}}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;align-items:center;gap:10px"><span class="av" aria-hidden="true">{{sel.actorInit}}</span><div><div style="font-weight:600">{{sel.actorName}}</div><div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">@{{sel.actorUser}} • {{sel.actorRole}} (cột User.role, không phải vai trò RBAC)</div></div></div>
+        </sc-if>
+        <sc-if value="{{sel.actorNull}}" hint-placeholder-val="{{ false }}">
+          <span style="font-style:italic;color:var(--ink3)">Hệ thống hoặc người dùng đã bị xóa</span>
+        </sc-if>
+      </div>
+      <sc-if value="{{sel.metaShown}}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="k" style="font:500 12px/16px Geist,sans-serif;color:var(--ink3);flex:1">Dữ liệu chi tiết (Metadata JSON) <span class="mk role">THEO QUYỀN · IT / SUPER_ADMIN (lương)</span></span>
+            <button class="btn sm" onClick="{{copyMeta}}">{{copyMetaLabel}}</button>
+          </div>
+          <pre class="pre" aria-label="Metadata JSON">{{sel.meta}}</pre>
+          <sc-if value="{{sel.hasDiff}}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+              <div><div class="lbl">Trước (before)</div><pre class="pre" aria-label="Dữ liệu trước">{{sel.before}}</pre></div>
+              <div><div class="lbl">Sau (after)</div><pre class="pre" aria-label="Dữ liệu sau">{{sel.after}}</pre></div>
+            </div>
+          </sc-if>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Khoá nhạy cảm (password/token/secret/cookie…) đã bị máy chủ loại; JSON cắt 2048 byte "...[truncated]".</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{sel.metaHidden}}" hint-placeholder-val="{{ false }}">
+        <div class="kv" style="border-style:dashed"><span class="k">Dữ liệu chi tiết (Metadata JSON)</span><span style="color:var(--ink3)">Máy chủ không trả metadata cho vai trò này (chỉ IT, hoặc SUPER_ADMIN với hành động lương). <span class="mk role" style="margin:0">THEO QUYỀN</span></span></div>
+      </sc-if>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{closeDrawer}}">Đóng</button></div>
+    </aside>
+  </sc-if>
+
+  <sc-if value="{{toastOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="toast" role="status">{{toastText}}<button onClick="{{closeToast}}" aria-label="Đóng thông báo">×</button></div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'IT', collapsed: null, menu: false, noti: false, more: false, st: 'normal',
+      preset: '7days', action: 'ALL', actor: 'ALL', fromDate: '2026-10-27', toDate: '2026-11-03',
+      page2: false, sel: 'r1', toast: null, errOpen: true, metaCopied: false };
+  }
+  renderVals() {
+    const S = this.state;
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'], cur: 'page' },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = S.collapsed === null ? !!this.props.collapsed : S.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+
+    const isIT = baseRole === 'IT';
+    const denied = S.st === 'denied' || role === 'ACCOUNTANT';
+    const allowed = !denied;
+
+    const ACTION = {
+      USER_CREATE: ['Tạo tài khoản', 'info'], USER_DELETE: ['Xóa tài khoản', 'dng'], USER_LOCK: ['Khóa tài khoản', 'warn'], USER_UNLOCK: ['Mở khóa tài khoản', 'ok'],
+      USER_ROLE_CHANGE: ['Đổi vai trò', 'info'], USER_PASSWORD_RESET: ['Đặt lại mật khẩu', 'warn'],
+      LEAVE_APPROVE: ['Duyệt đơn nghỉ phép', 'ok'], LEAVE_REJECT: ['Từ chối đơn nghỉ phép', 'dng'], LEAVE_BULK_APPROVED: ['Duyệt hàng loạt đơn', 'ok'], LEAVE_BULK_REJECTED: ['Từ chối hàng loạt đơn', 'dng'],
+      GEOFENCE_CREATE: ['Tạo vùng chấm công', 'info'], GEOFENCE_UPDATE: ['Cập nhật vùng chấm công', 'info'], GEOFENCE_DELETE: ['Xóa vùng chấm công', 'dng']
+    };
+    const people = {
+      nguyenvana: { name: 'Nguyễn Văn A (mẫu)', role: 'ADMIN', it: false },
+      tranthib: { name: 'Trần Thị B (mẫu)', role: 'SUPER_ADMIN', it: false },
+      levanc: { name: 'Lê Văn C (mẫu)', role: 'IT', it: true },
+      phamd: { name: 'Phạm D (mẫu)', role: 'ADMIN', it: false },
+      hoange: { name: 'Hoàng E (mẫu)', role: 'EMPLOYEE', it: false },
+      vongoccuong: { name: 'vongoccuong (developer)', role: 'IT', it: true }
+    };
+    // cat: biz (7 hành động nghiệp vụ) · acct (tài khoản) · pwd (đặt lại mật khẩu, chỉ IT) · it (mã chỉ IT đọc) · pay (lương/kế toán, chỉ SUPER_ADMIN) · dev (chỉ developer)
+    const data = [
+      { id: 'r1', d: 0, t: '09:12:04', by: 'nguyenvana', code: 'LEAVE_APPROVE', cat: 'biz', res: 'LeaveRequest', rid: '7f3a9c2e-1b44-4e0a-9d21-000000000001', ip: '10.0.0.12', meta: { status: 'APPROVED', targetUserId: '8c4d…', leaveType: 'ANNUAL', rejectReason: null }, sum: 'Duyệt đơn nghỉ phép của @tranthib (mẫu)' },
+      { id: 'r2', d: 0, t: '08:40:51', by: 'tranthib', code: 'USER_LOCK', cat: 'acct', res: 'User', rid: '2b1c8d7e-5f60-4a1b-8c2d-000000000002', ip: '10.0.0.21', meta: { isActive: false, username: 'levanc' }, sum: 'Khóa tài khoản @levanc' },
+      { id: 'r3', d: 0, t: '08:05:17', by: 'tranthib', code: 'PAYROLL_PERIOD_PUBLISH', cat: 'pay', res: 'PayrollPeriod', rid: '9e4d2f1a-7c3b-4d5e-a6f7-000000000003', ip: '10.0.0.21', meta: { role: 'SUPER_ADMIN', result: 'ok', reason: 'Phát hành kỳ 10/2026 (mẫu)', before: { status: 'DRAFT', slips: 24 }, after: { status: 'PUBLISHED', slips: 24 } }, sum: 'Phát hành kỳ lương 10/2026 (mẫu)' },
+      { id: 'r4', d: 1, t: '17:31:00', by: 'levanc', code: 'USER_PASSWORD_RESET', cat: 'pwd', res: 'User', rid: '4c8e9f0a-2d3b-4c5d-9e6f-000000000004', ip: '10.0.0.33', meta: { username: 'phamd' }, sum: 'Đặt lại mật khẩu @phamd' },
+      { id: 'r5', d: 1, t: '16:02:33', by: 'levanc', code: 'USER_FORCE_LOGOUT', cat: 'it', res: 'User', rid: '5d1f0a1b-3e4c-4d6e-8f70-000000000005', ip: '10.0.0.33', meta: { targetUserId: '6a2b…', targetUsername: 'hoange', reason: 'Thiết bị thất lạc (mẫu)' }, sum: 'Buộc đăng xuất tài khoản @hoange (Thiết bị thất lạc (mẫu))' },
+      { id: 'r6', d: 2, t: '10:20:45', by: 'nguyenvana', code: 'GEOFENCE_UPDATE', cat: 'biz', res: 'Geofence', rid: '6a2b1c2d-4f5e-4e7f-9081-000000000006', ip: '10.0.0.12', meta: { name: 'Kho Bình Tân (mẫu)', radius: 150 }, sum: 'Cập nhật vùng chấm công Kho Bình Tân (mẫu)' },
+      { id: 'r7', d: 3, t: '14:55:09', by: 'tranthib', code: 'USER_ROLE_CHANGE', cat: 'acct', res: 'User', rid: '7b3c2d3e-5a6f-4f80-a192-000000000007', ip: '10.0.0.21', meta: { oldRoleId: 'role_employee', newRoleId: 'role_manager', username: 'phamd' }, sum: 'Đổi vai trò @phamd' },
+      { id: 'r8', d: 5, t: '09:00:00', by: 'phamd', code: 'LEAVE_BULK_REJECTED', cat: 'biz', res: 'LeaveRequest', rid: '8c4d3e4f-6b70-4091-b2a3-000000000008', ip: '10.0.0.45', meta: { count: 3, ids: ['…1', '…2', '…3'] }, sum: 'Từ chối hàng loạt 3 đơn' },
+      { id: 'r9', d: 6, t: '11:11:11', by: 'hoange', code: 'MOBILE_TERMS_ACCEPTED', cat: 'it', res: 'TermsReceipt', rid: '9d5e4f50-7c81-41a2-c3b4-000000000009', ip: '113.161.0.9', meta: { version: '2026-10', platform: 'android' }, sum: '' },
+      { id: 'r10', d: 6, t: '07:58:20', by: 'vongoccuong', code: 'DEV_VIEW', cat: 'dev', res: 'DevSessions', rid: null, ip: '10.0.0.77', meta: null, sum: '' },
+      { id: 'r11', d: 12, t: '15:40:00', by: null, code: 'GEOFENCE_DELETE', cat: 'biz', res: 'Geofence', rid: 'b2c3d4e5-8d92-42b3-d4c5-00000000000b', ip: null, meta: { name: 'Điểm cũ (mẫu)', radius: 100 }, sum: 'Xóa vùng chấm công Điểm cũ (mẫu)' },
+      { id: 'r12', d: 20, t: '10:10:10', by: 'tranthib', code: 'ACCOUNTING_BANK_IMPORT', cat: 'pay', res: 'BankStatement', rid: 'c3d4e5f6-9ea3-43c4-e5d6-00000000000c', ip: '10.0.0.21', meta: { role: 'SUPER_ADMIN', result: 'ok', imported: 12, before: { rows: 0 }, after: { rows: 12 } }, sum: 'Nhập sao kê ngân hàng 12 dòng (mẫu)' },
+      { id: 'r13', d: 25, t: '09:30:00', by: 'nguyenvana', code: 'USER_CREATE', cat: 'acct', res: 'User', rid: 'd4e5f607-afb4-44d5-f6e7-00000000000d', ip: '10.0.0.12', meta: { username: 'hoange', role: 'EMPLOYEE', employeeCode: 'NV-0105', departmentId: 'dep_01' }, sum: 'Tạo tài khoản @hoange' },
+      { id: 'r14', d: 40, t: '16:20:00', by: 'levanc', code: 'EXEMPT_DAY_OFF_ADMIN_CREATE', cat: 'it', res: 'ExemptDayOff', rid: 'e5f60718-b0c5-45e6-a7f8-00000000000e', ip: '10.0.0.33', meta: { userId: '8c4d…', date: '2026-09-24' }, sum: '' }
+    ];
+    const visibleFor = (r) => {
+      const p = r.by ? people[r.by] : null;
+      const actorIT = !!(p && p.it);
+      if (baseRole === 'ADMIN') return r.cat === 'biz' && !actorIT;
+      if (baseRole === 'SUPER_ADMIN') return (r.cat === 'biz' || r.cat === 'acct' || r.cat === 'pay') && (!actorIT || r.cat === 'pay');
+      if (isDev) return r.cat !== 'pay';
+      return r.cat !== 'pay' && r.cat !== 'dev';
+    };
+    const pad = (n) => (n < 10 ? '0' : '') + n;
+    const dayOf = (d) => new Date(2026, 10, 3 - d);
+    const fmt = (d) => { const x = dayOf(d); return pad(x.getDate()) + '/' + pad(x.getMonth() + 1) + '/' + x.getFullYear(); };
+    const iso = (d) => { const x = dayOf(d); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+    const preset = S.preset;
+    const fromDate = preset === 'today' ? iso(0) : preset === '7days' ? iso(7) : preset === '30days' ? iso(30) : S.fromDate;
+    const toDate = preset === 'custom' ? S.toDate : iso(0);
+    const spanRaw = Math.round((Date.parse(toDate) - Date.parse(fromDate)) / 864e5);
+    const rangeErr = preset === 'custom' && spanRaw > 90;
+    const span = rangeErr ? 7 : (isNaN(spanRaw) ? 7 : spanRaw);
+
+    const list = data.filter(visibleFor).filter(r => r.d <= span)
+      .filter(r => S.action === 'ALL' || r.code === S.action)
+      .filter(r => S.actor === 'ALL' || r.by === S.actor);
+    const PAGE = 6;
+    const hasMore = list.length > PAGE && !S.page2;
+    const shown = S.page2 ? list : list.slice(0, PAGE);
+    const metaShownFor = (r) => isIT || (baseRole === 'SUPER_ADMIN' && r.cat === 'pay');
+    const toRow = (r) => {
+      const p = r.by ? people[r.by] : null;
+      const cfg = ACTION[r.code];
+      const metaOk = r.meta !== null && metaShownFor(r);
+      const hasDiff = metaOk && r.meta.before !== undefined && r.meta.after !== undefined;
+      return {
+        id: r.id + '-0000-4000-8000-' + ('00000000000' + r.d).slice(-12), code: r.code,
+        when: fmt(r.d) + ' ' + r.t,
+        actorHas: !!p, actorNull: !p, actorName: p ? p.name : '', actorInit: p ? p.name.charAt(0) : '', actorUser: r.by || '', actorRole: p ? p.role : '',
+        actionLabel: cfg ? cfg[0] : r.code, tone: cfg ? cfg[1] : 'mute',
+        resType: r.res, resId: r.rid || '', resId8: r.rid ? r.rid.slice(0, 8) : 'N/A', hasRes: !!r.rid, noRes: !r.rid,
+        ip: isIT && r.ip ? r.ip : '—', ipShown: isIT && !!r.ip,
+        summary: r.sum, hasSummary: !!r.sum,
+        metaShown: metaOk, metaHidden: r.meta !== null && !metaShownFor(r),
+        meta: metaOk ? JSON.stringify(r.meta, null, 2) : '',
+        hasDiff, before: hasDiff ? JSON.stringify(r.meta.before, null, 2) : '', after: hasDiff ? JSON.stringify(r.meta.after, null, 2) : '',
+        cls: r.id === S.sel ? 'sel' : '',
+        pick: () => this.setState({ sel: r.id, metaCopied: false })
+      };
+    };
+    const rows = shown.map(toRow);
+    const selSrc = S.st === 'normal' ? list.find(r => r.id === S.sel) : null;
+    const sel = selSrc ? toRow(selSrc) : {};
+
+    const baseOpts = [['ALL', 'Tất cả hành động']];
+    const acctOpts = [['USER_CREATE', 'Tạo tài khoản'], ['USER_LOCK', 'Khóa tài khoản'], ['USER_UNLOCK', 'Mở khóa tài khoản'], ['USER_ROLE_CHANGE', 'Đổi vai trò']];
+    const bizOpts = [['LEAVE_APPROVE', 'Duyệt đơn nghỉ phép'], ['LEAVE_REJECT', 'Từ chối đơn nghỉ phép'], ['LEAVE_BULK_APPROVED', 'Duyệt hàng loạt đơn'], ['LEAVE_BULK_REJECTED', 'Từ chối hàng loạt đơn'], ['GEOFENCE_CREATE', 'Tạo vùng chấm công'], ['GEOFENCE_UPDATE', 'Cập nhật vùng chấm công'], ['GEOFENCE_DELETE', 'Xóa vùng chấm công']];
+    let opts = baseOpts.slice();
+    if (isIT || baseRole === 'SUPER_ADMIN') opts = opts.concat(acctOpts);
+    if (isIT) opts.push(['USER_PASSWORD_RESET', 'Đặt lại mật khẩu']);
+    if (isIT || baseRole === 'SUPER_ADMIN') opts.push(['USER_DELETE', 'Xóa tài khoản']);
+    opts = opts.concat(bizOpts);
+    if (isIT) opts.push(['USER_FORCE_LOGOUT', 'Buộc đăng xuất (đề xuất)'], ['MOBILE_TERMS_ACCEPTED', 'Chấp nhận điều khoản mobile (đề xuất)'], ['EXEMPT_DAY_OFF_ADMIN_CREATE', 'Tạo ngày miễn (đề xuất)']);
+    if (baseRole === 'SUPER_ADMIN') opts.push(['PAYROLL_PERIOD_PUBLISH', 'Phát hành kỳ lương (đề xuất)'], ['ACCOUNTING_BANK_IMPORT', 'Nhập sao kê ngân hàng (đề xuất)']);
+    const actionOptions = opts.map(o => ({ v: o[0], label: o[1] }));
+    const actorOptions = [{ v: 'ALL', label: 'Tất cả người thực hiện' }].concat(
+      Object.keys(people).filter(u => isIT || !people[u].it).map(u => ({ v: u, label: people[u].name + ' (@' + u + ')' })));
+
+    const filtersActive = S.action !== 'ALL' || S.actor !== 'ALL' || preset !== '7days';
+    const chips = [];
+    if (S.action !== 'ALL') chips.push({ label: 'Hành động: ' + (ACTION[S.action] ? ACTION[S.action][0] : S.action), remove: () => this.setState({ action: 'ALL', page2: false }) });
+    if (S.actor !== 'ALL') chips.push({ label: 'Người thực hiện: @' + S.actor, remove: () => this.setState({ actor: 'ALL', page2: false }) });
+    if (preset !== '7days') chips.push({ label: 'Khoảng ngày: ' + fromDate + ' ~ ' + toDate, remove: () => this.setState({ preset: '7days', page2: false }) });
+
+    const st = S.st;
+    const showLoading = allowed && st === 'loading';
+    const showError = allowed && st === 'error' && S.errOpen;
+    const showEmpty = allowed && (st === 'empty' || (st === 'normal' && list.length === 0));
+    const showTable = allowed && (st === 'normal' || st === 'error') && !(st === 'normal' && list.length === 0);
+    const bannerScope = baseRole === 'ADMIN'
+      ? 'Phạm vi ADMIN: 7 hành động nghiệp vụ (nghỉ phép, vùng chấm công); không có hoạt động của IT, không có địa chỉ IP, không có metadata.'
+      : 'Phạm vi SUPER_ADMIN: nghiệp vụ + tài khoản (trừ đặt lại mật khẩu) + lương/kế toán/ngân hàng; không có hoạt động của IT, không có địa chỉ IP; metadata chỉ ở dòng lương.';
+    const setSt = (v) => () => this.setState({ st: v, errOpen: true, sel: v === 'normal' ? (S.sel || 'r1') : S.sel });
+    const copy = (text) => () => this.setState({ toast: 'Đã chép: ' + text });
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN', page2: false }), setAD: () => this.setState({ role: 'ADMIN', page2: false }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT', page2: false }), setDV: () => this.setState({ role: 'IT_DEV', page2: false }),
+      menuOpen: S.menu, toggleMenu: () => this.setState({ menu: !S.menu }),
+      notiOpen: S.noti, toggleNoti: () => this.setState({ noti: !S.noti }),
+      moreOpen: S.more, toggleMore: () => this.setState({ more: !S.more }),
+      sNormal: st === 'normal', sEmpty: st === 'empty', sError: st === 'error', sDenied: st === 'denied', sLoading: st === 'loading',
+      setNormal: setSt('normal'), setEmpty: setSt('empty'), setError: setSt('error'), setDenied: setSt('denied'), setLoading: setSt('loading'),
+      allowed, denied, showBanner: !isIT, bannerScope,
+      isLoading: st === 'loading', refreshLabel: st === 'loading' ? 'Đang tải…' : 'Làm mới',
+      refresh: () => this.setState({ page2: false, errOpen: true, st: st === 'error' ? 'normal' : st }),
+      showError, closeError: () => this.setState({ errOpen: false }),
+      pToday: preset === 'today', p7: preset === '7days', p30: preset === '30days', pCustom: preset === 'custom',
+      setToday: () => this.setState({ preset: 'today', page2: false }), set7: () => this.setState({ preset: '7days', page2: false }),
+      set30: () => this.setState({ preset: '30days', page2: false }), setCustom: () => this.setState({ preset: 'custom', fromDate, toDate, page2: false }),
+      fromDate, toDate, rangeErr,
+      changeFrom: (e) => this.setState({ preset: 'custom', fromDate: e.target.value, toDate, page2: false }),
+      changeTo: (e) => this.setState({ preset: 'custom', fromDate, toDate: e.target.value, page2: false }),
+      simulateRange: () => this.setState({ preset: 'custom', fromDate: '2026-07-01', toDate: iso(0), page2: false }),
+      action: S.action, actionOptions, changeAction: (e) => this.setState({ action: e.target.value, page2: false }),
+      actor: S.actor, actorOptions, changeActor: (e) => this.setState({ actor: e.target.value, page2: false }),
+      filtersActive, chips, clearFilters: () => this.setState({ action: 'ALL', actor: 'ALL', preset: '7days', page2: false }),
+      showLoading, skRows: [1, 2, 3, 4, 5, 6], showEmpty, showTable,
+      ipMasked: !isIT, rows,
+      countText: 'Hiện ' + rows.length + ' / ' + list.length + ' bản ghi trong khoảng ' + fromDate + ' → ' + toDate,
+      hasMore, noMore: !hasMore && list.length > 0, loadMore: () => this.setState({ page2: true }),
+      drawerOpen: !!selSrc, sel, closeDrawer: () => this.setState({ sel: null }),
+      copyId: copy('Log ID: ' + sel.id), copyIp: copy(sel.ip || ''), copyRes: copy(sel.resId || ''),
+      copyMeta: () => this.setState({ metaCopied: true, toast: 'Đã chép metadata JSON' }), copyMetaLabel: S.metaCopied ? 'Đã chép!' : 'Sao chép mã',
+      toastOpen: !!S.toast, toastText: S.toast || '', closeToast: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

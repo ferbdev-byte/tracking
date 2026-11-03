@@ -8,8 +8,13 @@
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "build": "tsc",
+    "test:financial-p0": "npx tsx tests/payroll-p0-hardening.test.ts && npx tsx tests/financial-rbac-p0.test.ts",
+    "test:financial-p0:realdb": "npx tsx tests/payroll-p0-realdb.test.ts && npx tsx tests/payroll-adjustments-http.test.ts && npx tsx tests/accounting-tasks-http.test.ts",
     "start": "node dist/index.js",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/safe-prisma.js db push",
+    "db:safe": "node scripts/safe-prisma.js",
+    "db:check-target": "node scripts/safe-prisma.js --check-only db push",
+    "db:audit-env": "node scripts/safe-prisma.js --audit-env",
     "db:generate": "prisma generate"
   },
   "dependencies": {
@@ -35,7 +40,8 @@
     "socket.io": "^4.7.2",
     "socket.io-client": "^4.8.4",
     "xss-clean": "^0.1.4",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "firebase-admin": "14.5.0"
   },
   "optionalDependencies": {
     "canvas": "^3.2.3"

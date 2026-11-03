@@ -274,7 +274,7 @@ export default function ProfileScreen({ navigation }: any) {
               {profile?.hideAttendanceMode || !profile?.attendanceMode ? null : profile?.attendanceMode === 'EXEMPT' ? (
                 <>
                   {renderSettingItem(<Clock size={20} color="#7C3AED" />, 'Giờ làm việc', 'Linh hoạt, không giới hạn khung giờ')}
-                  {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ linh hoạt', 'Tối đa 2 ngày/tháng (chạm để chọn)', undefined, () => setIsExemptDaysModalVisible(true))}
+                  {renderSettingItem(<Calendar size={20} color="#7C3AED" />, 'Ngày nghỉ', 'Nghỉ 4 Chủ nhật đầu tháng (chạm để xem)', undefined, () => setIsExemptDaysModalVisible(true))}
                 </>
               ) : (
                 <>

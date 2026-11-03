@@ -1,10 +1,12 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
+import { Image as ImageIcon, AlertCircle, RefreshCw, Loader2 } from 'lucide-react';
 import { authFetch } from '../lib/auth';
 import Image from 'next/image';
 import { useGSAP, animateModalEnter, gsap, isReducedMotion } from '../lib/motion';
+import { CalmDialog } from './calm/dashboard/CalmDialog';
+import './calm/dashboard/calm-dashboard.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -14,6 +16,7 @@ interface CheckinPhotoModalProps {
   onClose: () => void;
 }
 
+/** DB-240/241 · modal "Ảnh Check-in" dùng chung cho feed, drawer và trang nhân viên. */
 export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinPhotoModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +26,7 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
 
   const fetchPhotoUrl = async () => {
     if (!checkinId) return;
-    
+
     setLoading(true);
     setError(null);
     setPhotoUrl(null);
@@ -31,7 +34,7 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
 
     try {
       const res = await authFetch(`${API_URL}/api/v1/files/checkins/${checkinId}/url`);
-      
+
       if (!res.ok) {
         if (res.status === 404) {
           throw new Error('Ảnh không khả dụng hoặc đã bị xóa.');
@@ -40,7 +43,7 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
         }
         throw new Error('Không thể tải ảnh. Vui lòng thử lại sau.');
       }
-      
+
       const data = await res.json();
       if (data.success && data.url) {
         setPhotoUrl(data.url.startsWith('/') ? `${API_URL}${data.url}` : data.url);
@@ -81,82 +84,58 @@ export default function CheckinPhotoModal({ checkinId, open, onClose }: CheckinP
     }
   }, { scope: modalContainerRef, dependencies: [open] });
 
-  if (!open) return null;
-
   return (
-    <div 
-      ref={modalContainerRef}
-      className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center z-[3000] p-4"
+    <CalmDialog
+      open={open}
+      onClose={onClose}
+      title={<><ImageIcon size={20} aria-hidden="true" style={{ color: 'var(--calm-navy)' }} /> Ảnh Check-in</>}
+      closeLabel="Đóng ảnh check-in"
+      width={720}
+      panelClassName="modal-card"
+      containerRef={modalContainerRef}
     >
-      <div className="modal-card bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden border border-slate-200/60 flex flex-col max-h-[90vh]">
-        
-        {/* Header */}
-        <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">
-          <h3 className="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
-            <ImageIcon size={20} className="text-blue-500" /> 
-            Ảnh Check-in
-          </h3>
-          <button 
-            onClick={onClose} 
-            className="text-slate-400 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 p-2 rounded-xl transition-colors"
+      {loading && (
+        <div className="calm-photo-center" role="status" aria-busy="true">
+          <Loader2 size={32} className="animate-spin" aria-hidden="true" style={{ color: 'var(--calm-navy)' }} />
+          <p style={{ margin: 0, fontWeight: 500 }}>Đang tải ảnh...</p>
+        </div>
+      )}
+
+      {!loading && error && (
+        <div className="calm-card calm-photo-center" role="alert" style={{ borderColor: 'var(--calm-danger-text)', padding: 16 }}>
+          <AlertCircle size={28} aria-hidden="true" style={{ color: 'var(--calm-danger-text)' }} />
+          <h3 style={{ margin: 0, fontSize: 16, lineHeight: '24px', fontWeight: 600, color: 'var(--calm-danger-text)' }}>Lỗi tải ảnh</h3>
+          <p style={{ margin: 0 }}>{error}</p>
+          <button
+            type="button"
+            onClick={fetchPhotoUrl}
+            className="calm-btn"
           >
-            <X size={20} strokeWidth={2.5} />
+            <RefreshCw size={16} aria-hidden="true" /> Thử tải lại
           </button>
         </div>
-        
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto bg-slate-50 p-6 flex flex-col items-center justify-center min-h-[300px]">
-          
-          {loading && (
-            <div className="flex flex-col items-center justify-center text-slate-400 gap-3">
-              <Loader2 size={32} className="animate-spin text-blue-500" />
-              <p className="text-sm font-medium">Đang tải ảnh...</p>
-            </div>
-          )}
+      )}
 
-          {!loading && error && (
-            <div className="flex flex-col items-center justify-center text-center max-w-sm">
-              <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-500 mb-4 border-4 border-white shadow-sm">
-                <AlertCircle size={32} />
-              </div>
-              <h4 className="text-base font-bold text-slate-800 mb-2">Lỗi tải ảnh</h4>
-              <p className="text-sm text-slate-500 mb-6">{error}</p>
-              <button 
-                onClick={fetchPhotoUrl}
-                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-xl font-bold transition-colors text-sm shadow-md"
-              >
-                <RefreshCw size={16} /> Thử tải lại
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && photoUrl && (
-            <div className="relative w-full h-full flex items-center justify-center rounded-xl overflow-hidden bg-black/5">
-              {!imageError ? (
-                <div className="relative w-full h-[60vh]">
-                  <Image 
-                    src={photoUrl} 
-                    alt="Check-in" 
-                    fill
-                    className="object-contain rounded-lg shadow-sm"
-                    sizes="(max-width: 768px) 100vw, 800px"
-                    onError={() => setImageError(true)}
-                  />
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center text-center p-8 bg-white rounded-2xl shadow-sm border border-slate-200">
-                  <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mb-4 border-4 border-white shadow-sm">
-                    <ImageIcon size={32} />
-                  </div>
-                  <p className="text-sm font-bold text-slate-700">Ảnh không khả dụng hoặc đã bị xóa.</p>
-                  <p className="text-xs text-slate-400 mt-1">Liên kết có thể đã hết hạn hoặc ảnh không tồn tại.</p>
-                </div>
-              )}
-            </div>
-          )}
-          
-        </div>
-      </div>
-    </div>
+      {!loading && !error && photoUrl && (
+        !imageError ? (
+          <div className="calm-photo-box">
+            <Image
+              src={photoUrl}
+              alt="Check-in"
+              fill
+              className="object-contain"
+              sizes="(max-width: 768px) 100vw, 800px"
+              onError={() => setImageError(true)}
+            />
+          </div>
+        ) : (
+          <div className="calm-card calm-photo-center" style={{ padding: 24 }}>
+            <ImageIcon size={28} aria-hidden="true" />
+            <p style={{ margin: 0, fontWeight: 600, color: 'var(--calm-ink)' }}>Ảnh không khả dụng hoặc đã bị xóa.</p>
+            <p className="calm-small" style={{ margin: 0 }}>Liên kết có thể đã hết hạn hoặc ảnh không tồn tại.</p>
+          </div>
+        )
+      )}
+    </CalmDialog>
   );
 }

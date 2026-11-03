@@ -269,7 +269,7 @@ export function LucianPermissionMatrix() {
       <div className="u184-header">
         <div className="u184-title-group">
           <div className="flex items-center gap-2">
-            <Lock size={18} className="text-[#38bdf8]" />
+            <Lock size={18} className="text-[var(--fp-accent)]" />
             <h3 className="font-bold text-sm text-[var(--fp-text-primary)]">
               Ma trận Phân quyền Vai trò
             </h3>
@@ -287,10 +287,21 @@ export function LucianPermissionMatrix() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm tính năng..."
-            className="w-full h-8 pl-8 pr-3 text-xs rounded-lg bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-[var(--fp-text-primary)] placeholder-[var(--fp-text-muted)] focus:outline-none focus:border-[#38bdf8]"
+            className="w-full h-8 pl-8 pr-3 text-xs rounded-lg bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] text-[var(--fp-text-primary)] placeholder-[var(--fp-text-muted)] focus:outline-none focus:border-[var(--fp-accent)]"
+            aria-label="Tìm tính năng"
           />
         </div>
       </div>
+
+      {/* Trạng thái rỗng khi tìm không khớp (OA-121 — nguyên tắc 6; logic lọc không đổi) */}
+      {filteredData.length === 0 && (
+        <div className="u184-empty" role="status">
+          <span>Không có tính năng khớp &quot;{search.trim()}&quot;.</span>
+          <button type="button" className="u184-pill none" style={{ opacity: 1, cursor: 'pointer' }} onClick={() => setSearch('')}>
+            Xóa tìm kiếm
+          </button>
+        </div>
+      )}
 
       {/* Bảng ma trận */}
       <div className="u184-table-wrapper">
@@ -317,7 +328,7 @@ export function LucianPermissionMatrix() {
                       <div className="font-semibold text-[var(--fp-text-primary)]">{row.name}</div>
                       <div className="text-[11.5px] text-[var(--fp-text-muted)] mt-0.5">{row.description}</div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--fp-bg-card)] border border-[var(--fp-border)] text-sky-400">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--fp-bg-card)] border border-[var(--fp-border)] text-[var(--fp-recent)]">
                           {row.backendGuard}
                         </span>
                         <span className="text-[9.5px] font-mono text-[var(--fp-text-muted)]">
@@ -342,10 +353,10 @@ export function LucianPermissionMatrix() {
       <div className="u184-footer">
         <div className="u184-legend">
           <span className="font-semibold">Chú giải:</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-400" /> Toàn quyền</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-purple-400" /> Theo đơn vị (Department/Team)</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" /> Chỉ xem</span>
-          <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-500" /> Không quyền</span>
+          <span className="flex items-center gap-1.5"><span className="u184-legend-dot full" /> Toàn quyền</span>
+          <span className="flex items-center gap-1.5"><span className="u184-legend-dot scoped" /> Theo đơn vị (Department/Team)</span>
+          <span className="flex items-center gap-1.5"><span className="u184-legend-dot view" /> Chỉ xem</span>
+          <span className="flex items-center gap-1.5"><span className="u184-legend-dot none" /> Không quyền</span>
         </div>
         <div className="flex items-center gap-1 text-[var(--fp-text-muted)]">
           <Info size={13} />

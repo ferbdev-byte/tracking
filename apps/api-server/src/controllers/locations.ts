@@ -6,7 +6,9 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
+import { canTrackShiftAt } from '../utils/shiftPrivacy';
 import { closeExpiredShift, getShiftAutoEndCutoff } from '../utils/shiftExpiry';
+import { readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
   const authUser = req.authUser;
@@ -31,6 +33,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
   }
 
   try {
+    const gpsPrivacy = await readGpsPrivacyEvents(authUser.organizationId, authUser.id);
     // 2. PRIVACY ENFORCEMENT: Check attendance intervals
     // Optimize query by finding the min and max deviceTime in the batch
     const timestamps = locations.map(l => new Date(l.deviceTime).getTime());
@@ -77,6 +80,10 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
       const locDate = new Date(loc.deviceTime);
       const locTime = locDate.getTime();
+      if (getTrackingPolicy(loc.deviceTime) !== 'ALLOWED' || gpsPrivacy.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(gpsPrivacy, locTime)) {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+        continue;
+      }
 
       // 2. Điểm nằm trong một AttendanceBreak thì bỏ (báo accepted để mobile xóa queue, không lưu)
       let isInsideBreak = false;
@@ -103,14 +110,13 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       let isValid = false;
 
       // 3a. User có quyền tracking không cần ca và trong giờ cho phép
-      if (authUser.allowTrackingWithoutShift && getTrackingPolicy(loc.deviceTime) === 'ALLOWED') {
-        isValid = true;
-      } else {
+      {
         // 3b. Kiểm tra xem điểm có thuộc ca nào không
         for (const att of relevantAttendances) {
+          if (!canTrackShiftAt(att, locDate)) continue;
           const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-          const shiftEnd = att.endTime 
-            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS 
+          const shiftEnd = att.endTime
+            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS
             : Infinity;
 
           // Điểm ngoài break và trong cửa sổ ca (giữ quy tắc start-5ph..end+5ph) thì nhận, kể cả khi ca đã ENDED
@@ -221,13 +227,13 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       const geofences = await prisma.geofence.findMany({
         where: { organizationId: authUser.organizationId, isActive: true }
       });
-      
+
       if (geofences.length > 0) {
         // If they have active geofences, we check if the LATEST point is inside ANY of them
         // In a strict implementation, we'd check every point, but checking the latest is enough for realtime alert
         const latestPoint = validLocations[validLocations.length - 1];
         let isInsideAny = false;
-        
+
         for (const fence of geofences) {
           if (fence.polygon) {
             const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
@@ -237,7 +243,7 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
             }
           }
         }
-        
+
         if (!isInsideAny) {
           // Trigger violation alert via Socket!
           socketService.emitToAuthorizedScope(
@@ -261,16 +267,15 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     }
 
     // 3. Database Insertion (Duplicate events ignored)
-    await prisma.location.createMany({
-      data,
-      skipDuplicates: true
+    await withGpsWrite(authUser.organizationId, [authUser.id], async (tx, blocked) => {
+      const kept = data.filter(point => !blocked(point.userId, point.deviceTime));
+      await tx.location.createMany({ data: kept, skipDuplicates: true });
     });
     console.log(`[API Server] Inserted ${data.length} locations for user ${authUser.id}`);
 
     // 4. Determine latest point for real-time dashboard updates
     const sortedData = [...data].sort((a, b) => a.deviceTime.getTime() - b.deviceTime.getTime());
     const latestLoc = sortedData[sortedData.length - 1];
-    console.log(`[API Server] Emitting user_location_update: lat=${latestLoc.latitude}, lng=${latestLoc.longitude}`);
 
     // Emit the latest location for the dashboard (current GPS)
     const serverReceivedAt = new Date().toISOString();
