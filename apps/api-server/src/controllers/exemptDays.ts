@@ -3,7 +3,7 @@ import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { logAuditEvent } from '../utils/auditLogger';
 import { getTodayDateStringGMT7 } from '../utils/timezone';
-import { isExemptScheduledDayOff, getExemptStandardWorkDays, automaticExemptSeed } from '../utils/workMetrics';
+import { isExemptScheduledDayOff, getExemptStandardWorkDays, automaticExemptSeed, EXEMPT_DAYS_OFF_PER_MONTH } from '../utils/workMetrics';
 
 /**
  * Validate YYYY-MM-DD format and check if date is real
@@ -80,7 +80,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
     const declaredDates = daysOff.map(d => d.date);
 
-    // Compute fallback Sundays if declared count < 2
+    // Compute fallback Sundays if declared count < EXEMPT_DAYS_OFF_PER_MONTH
     const [year, month] = queryMonth.split('-').map(Number);
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const fallbackDates: string[] = [];
@@ -95,9 +95,9 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
     res.json({
       month: queryMonth,
-      maxAllowed: 2,
+      maxAllowed: EXEMPT_DAYS_OFF_PER_MONTH,
       usedCount: daysOff.length,
-      remainingCount: Math.max(0, 2 - daysOff.length),
+      remainingCount: Math.max(0, EXEMPT_DAYS_OFF_PER_MONTH - daysOff.length),
       standardWorkDays: getExemptStandardWorkDays(queryMonth),
       declaredDays: daysOff.map(d => ({
         id: d.id,
@@ -116,7 +116,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
 /**
  * POST /api/v1/exempt-days/my
- * User EXEMPT tự đặt ngày nghỉ (tối đa 2 ngày/tháng)
+ * User EXEMPT tự đặt ngày nghỉ (tối đa EXEMPT_DAYS_OFF_PER_MONTH ngày/tháng)
  */
 export const createMyExemptDay = async (req: AuthorizedRequest, res: Response) => {
   try {
@@ -152,9 +152,9 @@ export const createMyExemptDay = async (req: AuthorizedRequest, res: Response) =
     });
 
     const alreadyChosen = existingInMonth.some(d => d.date === date);
-    if (!alreadyChosen && existingInMonth.length >= 2) {
+    if (!alreadyChosen && existingInMonth.length >= EXEMPT_DAYS_OFF_PER_MONTH) {
       return res.status(400).json({
-        error: `Đã đạt hạn mức tối đa 2 ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn nếu muốn đổi.`
+        error: `Đã đạt hạn mức tối đa ${EXEMPT_DAYS_OFF_PER_MONTH} ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn nếu muốn đổi.`
       });
     }
 
@@ -296,7 +296,7 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
 
     const declaredDates = daysOff.map(d => d.date);
 
-    // Compute fallback Sundays if declared count < 2
+    // Compute fallback Sundays if declared count < EXEMPT_DAYS_OFF_PER_MONTH
     const [year, month] = queryMonth.split('-').map(Number);
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const fallbackDates: string[] = [];
@@ -318,9 +318,9 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
         attendanceExemptNote: targetUser.attendanceExemptNote
       },
       month: queryMonth,
-      maxAllowed: 2,
+      maxAllowed: EXEMPT_DAYS_OFF_PER_MONTH,
       usedCount: daysOff.length,
-      remainingCount: Math.max(0, 2 - daysOff.length),
+      remainingCount: Math.max(0, EXEMPT_DAYS_OFF_PER_MONTH - daysOff.length),
       standardWorkDays: getExemptStandardWorkDays(queryMonth),
       declaredDays: daysOff.map(d => ({
         id: d.id,
@@ -376,9 +376,9 @@ export const createAdminUserExemptDay = async (req: AuthorizedRequest, res: Resp
     });
 
     const alreadyChosen = existingInMonth.some(d => d.date === date);
-    if (!alreadyChosen && existingInMonth.length >= 2) {
+    if (!alreadyChosen && existingInMonth.length >= EXEMPT_DAYS_OFF_PER_MONTH) {
       return res.status(400).json({
-        error: `Nhân viên đã đạt hạn mức tối đa 2 ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn trước.`
+        error: `Nhân viên đã đạt hạn mức tối đa ${EXEMPT_DAYS_OFF_PER_MONTH} ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn trước.`
       });
     }
 

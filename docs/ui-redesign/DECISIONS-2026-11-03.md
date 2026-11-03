@@ -22,5 +22,4 @@ Trả lời các câu hỏi chặn ở `FEATURE-PARITY-MATRIX.md` §5.
 - #8: `standardWorkDays(year, month)` = ngày trong tháng − 4 ở `apps/api-server/src/utils/payrollRun.ts` và `apps/web-admin/src/components/payroll/standardWorkDays.ts` (+ `lib/payrollApi.ts`, hướng dẫn in). **Đổi số tiền** khi lập phiếu cho kỳ nháp (chia 24–27 thay vì 28); phiếu đã phát hành không bị sửa; phiếu nháp còn chuẩn 28/29 bị chặn, phải nhập lại Excel.
 - #9: `DELETE /admin/data/retention` ghi `DATA_RETENTION_PURGE` vào AuditLog trong cùng transaction với lệnh xóa.
 
-## Còn hỏi
-- Nhân viên chấm công linh hoạt (EXEMPT) có hạn mức tự chọn **2 ngày nghỉ/tháng**; công chuẩn giờ là ngày − 4. Nâng hạn mức lên 4 không?
+- #11 (hỏi thêm): hạn mức ngày nghỉ tự chọn của nhân viên chấm công linh hoạt (EXEMPT) **nâng từ 2 lên 4 ngày/tháng** để khớp công chuẩn = ngày − 4. Một hằng số `EXEMPT_DAYS_OFF_PER_MONTH = 4` (`apps/api-server/src/utils/workMetrics.ts`) dùng cho: chặn khi chọn quá hạn mức, `maxAllowed`/`remainingCount` trả về, tự bù Chủ nhật đầu tháng khi khai báo thiếu (tháng 5 Chủ nhật chỉ bù 4), cấp ngày tự động cho tài khoản IT. Web (`EmployeeDetailModal`) và mobile (`ExemptDaysModal`) hiển thị theo `maxAllowed` từ API thay vì "2" cứng. Ngày đã khai báo trước đây giữ nguyên; tháng nào đã có 2 ngày thì được chọn thêm 2.

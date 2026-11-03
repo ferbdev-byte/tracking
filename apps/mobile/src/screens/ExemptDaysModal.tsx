@@ -174,7 +174,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
             <View style={styles.quotaBanner}>
               <View style={styles.quotaLeft}>
                 <Text style={styles.quotaLabel}>Hạn mức tháng:</Text>
-                <Text style={styles.quotaValue}>{data.usedCount} / 2 ngày đã chọn</Text>
+                <Text style={styles.quotaValue}>{data.usedCount} / {data.maxAllowed ?? 4} ngày đã chọn</Text>
               </View>
               <View style={[styles.quotaBadge, { backgroundColor: data.remainingCount === 0 ? '#52D6A0' : '#7C3AED' }]}>
                 <Text style={styles.quotaBadgeText}>

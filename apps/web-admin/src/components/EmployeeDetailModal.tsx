@@ -286,7 +286,7 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
                 <span className="calm-drw-card-title">Ngày nghỉ linh hoạt</span>
                 {exemptData && (
                   <Chip tone={exemptData.usedCount === 2 ? 'info' : 'warn'}>
-                    {exemptData.usedCount} / 2 ngày
+                    {exemptData.usedCount} / {exemptData.maxAllowed ?? 4} ngày
                   </Chip>
                 )}
               </div>

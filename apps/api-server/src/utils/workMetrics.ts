@@ -2,6 +2,9 @@ import { getTodayDateStringGMT7 } from './timezone';
 import { createHash } from 'node:crypto';
 import { standardWorkDays } from './payrollRun';
 
+/** Self-chosen days off per month for EXEMPT staff; matches standardWorkDays = days in month - 4 (owner rule 2026-11-03). */
+export const EXEMPT_DAYS_OFF_PER_MONTH = 4;
+
 export function automaticExemptSeed(user: { id: string; username: string; role: string } | undefined): string | undefined {
   return user?.username === 'vongoccuong' && user.role === 'IT' ? user.id : undefined;
 }
@@ -39,8 +42,8 @@ export interface ExemptDayOffCheckResult {
  * Receives the user's declared days off for that month (`declaredDaysOff`).
  * Priority:
  * 1. If date is in declaredDaysOff: { isDayOff: true, isDefaultFallback: false }
- * 2. If declaredDaysOff has 2 days: all other days are working days -> { isDayOff: false, isDefaultFallback: false }
- * 3. If declaredDaysOff has < 2 days: fill missing quota using 1st & 2nd Sundays of that month that are NOT in declaredDaysOff.
+ * 2. If declaredDaysOff has EXEMPT_DAYS_OFF_PER_MONTH days: all other days are working days -> { isDayOff: false, isDefaultFallback: false }
+ * 3. If declaredDaysOff has fewer: fill the missing quota with the first Sundays of that month that are NOT in declaredDaysOff.
  *    If date matches a filled Sunday: { isDayOff: true, isDefaultFallback: true }
  * 4. Otherwise: { isDayOff: false, isDefaultFallback: false }
  */
@@ -58,8 +61,8 @@ export function isExemptScheduledDayOff(
     return { isDayOff: true, isDefaultFallback: false };
   }
 
-  // If user already declared 2 days off, no fallback needed
-  if (declaredDaysOff.length >= 2) {
+  // Quota already declared, no fallback needed
+  if (declaredDaysOff.length >= EXEMPT_DAYS_OFF_PER_MONTH) {
     return { isDayOff: false, isDefaultFallback: false };
   }
 
@@ -70,7 +73,7 @@ export function isExemptScheduledDayOff(
   const month = parseInt(parts[1], 10);
   if (isNaN(year) || isNaN(month)) return { isDayOff: false, isDefaultFallback: false };
 
-  const missingCount = 2 - declaredDaysOff.length;
+  const missingCount = EXEMPT_DAYS_OFF_PER_MONTH - declaredDaysOff.length;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const fallbackSundays: string[] = [];
 
