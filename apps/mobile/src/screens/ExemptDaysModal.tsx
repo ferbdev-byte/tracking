@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { X, Calendar, Plus, Trash2, Info, ChevronLeft, ChevronRight, Check } from 'lucide-react-native';
+import { X, Calendar, Info, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthToken } from '../services/TokenStorage';
@@ -15,7 +15,7 @@ interface ExemptDaysModalProps {
   onSuccess?: () => void;
 }
 
-export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptDaysModalProps) {
+export default function ExemptDaysModal({ visible, onClose }: ExemptDaysModalProps) {
   const getInitialMonth = () => {
     const d = new Date();
     const vnTime = new Date(d.getTime() + (7 * 60 + d.getTimezoneOffset()) * 60000);
@@ -27,9 +27,6 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
   const [month, setMonth] = useState(getInitialMonth);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
-  const [note, setNote] = useState('');
 
   const fetchExemptDays = useCallback(async (targetMonth: string) => {
     try {
@@ -43,8 +40,6 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
       });
 
       setData(res.data);
-      setSelectedDayNum(null);
-      setNote('');
     } catch (err: any) {
       Alert.alert('Lỗi', err.response?.data?.error || 'Không thể tải danh sách ngày nghỉ');
     } finally {
@@ -73,64 +68,7 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
     setMonth(nextMonthStr);
   };
 
-  const handleCreate = async () => {
-    if (!selectedDayNum) {
-      Alert.alert('Chưa chọn ngày', 'Vui lòng chọn ngày trong lịch bên dưới');
-      return;
-    }
-
-    const dateStr = `${month}-${String(selectedDayNum).padStart(2, '0')}`;
-    try {
-      setActionLoading(true);
-      const token = await getAuthToken();
-      await axios.post(
-        `${API_URL}/api/v1/exempt-days/my`,
-        { date: dateStr, note: note.trim() || undefined },
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 10000 }
-      );
-
-      Alert.alert('Thành công', `Đã đặt ngày nghỉ ${dateStr.split('-').reverse().join('/')}`);
-      await fetchExemptDays(month);
-      if (onSuccess) onSuccess();
-    } catch (err: any) {
-      Alert.alert('Lỗi', err.response?.data?.error || 'Không thể đặt ngày nghỉ');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleDelete = (dateStr: string) => {
-    const displayDate = dateStr.split('-').reverse().join('/');
-    Alert.alert('Xác nhận xóa', `Bạn có chắc muốn xóa ngày nghỉ ${displayDate}?`, [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Xóa',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setActionLoading(true);
-            const token = await getAuthToken();
-            await axios.delete(`${API_URL}/api/v1/exempt-days/my/${dateStr}`, {
-              headers: { Authorization: `Bearer ${token}` },
-              timeout: 10000
-            });
-            Alert.alert('Thành công', 'Đã xóa ngày nghỉ');
-            await fetchExemptDays(month);
-            if (onSuccess) onSuccess();
-          } catch (err: any) {
-            Alert.alert('Lỗi', err.response?.data?.error || 'Không thể xóa ngày nghỉ');
-          } finally {
-            setActionLoading(false);
-          }
-        }
-      }
-    ]);
-  };
-
-  // Build calendar days
   const [yearNum, monthNum] = month.split('-').map(Number);
-  const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
-  const declaredDates: string[] = data?.declaredDays?.map((d: any) => d.date) || [];
   const fallbackDates: string[] = data?.fallbackDays || [];
 
   return (
@@ -143,8 +81,8 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
               <Calendar size={18} color="#7C3AED" />
             </View>
             <View>
-              <Text style={styles.headerTitle}>Ngày nghỉ linh hoạt</Text>
-              <Text style={styles.headerSubtitle}>Tối đa 2 ngày / tháng</Text>
+              <Text style={styles.headerTitle}>Ngày nghỉ</Text>
+              <Text style={styles.headerSubtitle}>Nghỉ 4 Chủ nhật đầu tháng</Text>
             </View>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -169,17 +107,12 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
             </TouchableOpacity>
           </View>
 
-          {/* Quota Banner */}
+          {/* Rule banner: from 11/2026 the first 4 Sundays; staff no longer choose days off */}
           {data && (
             <View style={styles.quotaBanner}>
               <View style={styles.quotaLeft}>
-                <Text style={styles.quotaLabel}>Hạn mức tháng:</Text>
-                <Text style={styles.quotaValue}>{data.usedCount} / {data.maxAllowed ?? 4} ngày đã chọn</Text>
-              </View>
-              <View style={[styles.quotaBadge, { backgroundColor: data.remainingCount === 0 ? '#52D6A0' : '#7C3AED' }]}>
-                <Text style={styles.quotaBadgeText}>
-                  {data.remainingCount === 0 ? 'Đã đủ hạn mức' : `Còn lại ${data.remainingCount} ngày`}
-                </Text>
+                <Text style={styles.quotaLabel}>Quy tắc tháng này:</Text>
+                <Text style={styles.quotaValue}>{data.rule === 'LEGACY_DECLARED' ? 'Theo ngày đã chọn (tháng cũ)' : 'Nghỉ 4 Chủ nhật đầu tháng'}</Text>
               </View>
             </View>
           )}
@@ -191,15 +124,11 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
             </View>
           ) : (
             <>
-              {/* Danh sách ngày đã chọn */}
-              <View style={styles.section}>
-                <Text style={styles.sectionHeader}>NGÀY NGHỈ ĐÃ CHỌN ({data?.declaredDays?.length || 0})</Text>
-                {data?.declaredDays?.length === 0 ? (
-                  <View style={styles.emptyBox}>
-                    <Text style={styles.emptyText}>Chưa có ngày nghỉ nào được chọn trong tháng này</Text>
-                  </View>
-                ) : (
-                  data?.declaredDays?.map((item: any) => (
+              {/* Ngày đã chọn trước 11/2026 (chỉ xem) */}
+              {data?.declaredDays?.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionHeader}>NGÀY NGHỈ ĐÃ CHỌN ({data.declaredDays.length})</Text>
+                  {data.declaredDays.map((item: any) => (
                     <View key={item.id} style={styles.declaredItem}>
                       <View style={styles.declaredItemLeft}>
                         <View style={styles.dayBadge}>
@@ -210,17 +139,10 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
                           Đặt bởi: {item.createdBy?.fullName || 'Hệ thống'} • {new Date(item.createdAt).toLocaleDateString('vi-VN')}
                         </Text>
                       </View>
-                      <TouchableOpacity
-                        onPress={() => handleDelete(item.date)}
-                        disabled={actionLoading}
-                        style={styles.deleteBtn}
-                      >
-                        <Trash2 size={16} color="#FF7C8A" />
-                      </TouchableOpacity>
                     </View>
-                  ))
-                )}
-              </View>
+                  ))}
+                </View>
+              )}
 
               {/* Danh sách ngày bù tự động */}
               {fallbackDates.length > 0 && (
@@ -228,88 +150,21 @@ export default function ExemptDaysModal({ visible, onClose, onSuccess }: ExemptD
                   <View style={styles.fallbackHeaderRow}>
                     <Info size={14} color="#D97706" />
                     <Text style={styles.fallbackHeaderText}>
-                      NGÀY NGHỈ BÙ TỰ ĐỘNG ({fallbackDates.length})
+                      {data?.rule === 'LEGACY_DECLARED' ? 'NGÀY NGHỈ BÙ TỰ ĐỘNG' : 'CHỦ NHẬT NGHỈ'} ({fallbackDates.length})
                     </Text>
                   </View>
                   <Text style={styles.fallbackDesc}>
-                    Do chưa chọn đủ 2 ngày, hệ thống tự động bù bằng Chủ nhật đầu tháng
+                    {data?.rule === 'LEGACY_DECLARED' ? 'Do chưa chọn đủ 2 ngày, hệ thống tự động bù bằng Chủ nhật đầu tháng' : 'Từ tháng 11/2026 nghỉ cố định 4 Chủ nhật đầu tháng; không chọn ngày nghỉ.'}
                   </Text>
                   {fallbackDates.map((fDate: string) => (
                     <View key={fDate} style={styles.fallbackItem}>
                       <Text style={styles.fallbackDateText}>{fDate.split('-').reverse().join('/')}</Text>
-                      <Text style={styles.fallbackTag}>Chủ nhật mặc định</Text>
+                      <Text style={styles.fallbackTag}>Chủ nhật</Text>
                     </View>
                   ))}
                 </View>
               )}
 
-              {/* Lưới chọn ngày thêm (nếu usedCount < 2) */}
-              {data && data.usedCount < 2 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionHeader}>CHỌN NGÀY NGHỈ MỚI</Text>
-                  <Text style={styles.gridInstruction}>Chạm vào một ngày bên dưới để chọn:</Text>
-                  
-                  <View style={styles.daysGrid}>
-                    {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((dNum) => {
-                      const dStr = `${month}-${String(dNum).padStart(2, '0')}`;
-                      const isDeclared = declaredDates.includes(dStr);
-                      const isFallback = fallbackDates.includes(dStr);
-                      const isSelected = selectedDayNum === dNum;
-
-                      return (
-                        <TouchableOpacity
-                          key={dNum}
-                          disabled={isDeclared}
-                          onPress={() => setSelectedDayNum(dNum)}
-                          style={[
-                            styles.dayCell,
-                            isDeclared && styles.dayCellDeclared,
-                            isFallback && styles.dayCellFallback,
-                            isSelected && styles.dayCellSelected
-                          ]}
-                        >
-                          <Text style={[
-                            styles.dayCellText,
-                            isDeclared && styles.dayCellTextDeclared,
-                            isSelected && styles.dayCellTextSelected
-                          ]}>
-                            {dNum}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  {selectedDayNum && (
-                    <View style={styles.formContainer}>
-                      <Text style={styles.selectedDayLabel}>
-                        Đã chọn: <Text style={styles.selectedDayHighlight}>{selectedDayNum}/{monthNum}/{yearNum}</Text>
-                      </Text>
-                      <TextInput
-                        value={note}
-                        onChangeText={setNote}
-                        placeholder="Ghi chú ngày nghỉ (tùy chọn)"
-                        placeholderTextColor="#ABB4CB"
-                        style={styles.input}
-                      />
-                      <TouchableOpacity
-                        onPress={handleCreate}
-                        disabled={actionLoading}
-                        style={styles.confirmBtn}
-                      >
-                        {actionLoading ? (
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        ) : (
-                          <View style={styles.btnContent}>
-                            <Check size={16} color="#FFFFFF" />
-                            <Text style={styles.confirmBtnText}>Xác nhận đặt ngày nghỉ</Text>
-                          </View>
-                        )}
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              )}
             </>
           )}
         </ScrollView>

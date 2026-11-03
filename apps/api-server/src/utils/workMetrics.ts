@@ -2,8 +2,15 @@ import { getTodayDateStringGMT7 } from './timezone';
 import { createHash } from 'node:crypto';
 import { standardWorkDays } from './payrollRun';
 
-/** Self-chosen days off per month for EXEMPT staff; matches standardWorkDays = days in month - 4 (owner rule 2026-11-03). */
-export const EXEMPT_DAYS_OFF_PER_MONTH = 4;
+/**
+ * EXEMPT days off (owner rule 2026-11-03): from EXEMPT_SUNDAY_ONLY_FROM on, the day off is exactly the first
+ * EXEMPT_SUNDAYS_OFF Sundays of the month (a fifth Sunday is a working day) and staff no longer choose days.
+ * Earlier months keep the rule they were paid under: up to LEGACY_EXEMPT_DAYS_OFF declared days, topped up with Sundays.
+ */
+export const EXEMPT_SUNDAY_ONLY_FROM = '2026-11';
+export const EXEMPT_SUNDAYS_OFF = 4;
+export const LEGACY_EXEMPT_DAYS_OFF = 2;
+export const isExemptSundayOnlyMonth = (yearMonth: string) => String(yearMonth).slice(0, 7) >= EXEMPT_SUNDAY_ONLY_FROM;
 
 export function automaticExemptSeed(user: { id: string; username: string; role: string } | undefined): string | undefined {
   return user?.username === 'vongoccuong' && user.role === 'IT' ? user.id : undefined;
@@ -39,12 +46,12 @@ export interface ExemptDayOffCheckResult {
 
 /**
  * Checks if a given date (YYYY-MM-DD) is a day off for flexible/exempt workers.
- * Receives the user's declared days off for that month (`declaredDaysOff`).
- * Priority:
+ * From EXEMPT_SUNDAY_ONLY_FROM: day off = one of the first EXEMPT_SUNDAYS_OFF Sundays ({ isDefaultFallback: true }); declared days are ignored.
+ * Earlier months (legacy rule, LEGACY_EXEMPT_DAYS_OFF):
  * 1. If date is in declaredDaysOff: { isDayOff: true, isDefaultFallback: false }
- * 2. If declaredDaysOff has EXEMPT_DAYS_OFF_PER_MONTH days: all other days are working days -> { isDayOff: false, isDefaultFallback: false }
- * 3. If declaredDaysOff has fewer: fill the missing quota with the first Sundays of that month that are NOT in declaredDaysOff.
- *    If date matches a filled Sunday: { isDayOff: true, isDefaultFallback: true }
+ * 2. If declaredDaysOff has the full quota: all other days are working days -> { isDayOff: false, isDefaultFallback: false }
+ * 3. If declaredDaysOff has fewer: fill the missing quota with the first Sundays of that month that are NOT in declaredDaysOff
+ *    (or, for the automatic IT account, with seeded days). If date matches: { isDayOff: true, isDefaultFallback: true }
  * 4. Otherwise: { isDayOff: false, isDefaultFallback: false }
  */
 export function isExemptScheduledDayOff(
@@ -56,13 +63,18 @@ export function isExemptScheduledDayOff(
     return { isDayOff: false, isDefaultFallback: false };
   }
 
+  if (isExemptSundayOnlyMonth(dateStr)) {
+    const sunday = getVNUTCDayOfWeek(dateStr) === 0 && Number(dateStr.slice(8, 10)) <= EXEMPT_SUNDAYS_OFF * 7;
+    return { isDayOff: sunday, isDefaultFallback: sunday };
+  }
+
   // 1. Explicitly declared day off
   if (declaredDaysOff.includes(dateStr)) {
     return { isDayOff: true, isDefaultFallback: false };
   }
 
   // Quota already declared, no fallback needed
-  if (declaredDaysOff.length >= EXEMPT_DAYS_OFF_PER_MONTH) {
+  if (declaredDaysOff.length >= LEGACY_EXEMPT_DAYS_OFF) {
     return { isDayOff: false, isDefaultFallback: false };
   }
 
@@ -73,7 +85,7 @@ export function isExemptScheduledDayOff(
   const month = parseInt(parts[1], 10);
   if (isNaN(year) || isNaN(month)) return { isDayOff: false, isDefaultFallback: false };
 
-  const missingCount = EXEMPT_DAYS_OFF_PER_MONTH - declaredDaysOff.length;
+  const missingCount = LEGACY_EXEMPT_DAYS_OFF - declaredDaysOff.length;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const fallbackSundays: string[] = [];
 

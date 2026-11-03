@@ -175,7 +175,8 @@ html = r(EmployeeDetailModal, { employee, open: true, onClose: noop });
 assert.ok(html.includes('role="dialog"') && html.includes('aria-modal="true"') && html.includes('aria-label="Chi tiết nhân viên Trần Thị B"'));
 assert.ok(html.includes('NV002') && html.includes('Nhân viên') && html.includes('aria-label="Đóng"'));
 assert.ok(html.includes('TRỄ TÍN HIỆU') && html.includes('Cập nhật: 1080s trước') && html.includes('STALE'));
-assert.ok(html.includes('Chế độ: Miễn chấm công') && html.includes('Founder duyệt - Làm việc linh hoạt') && html.includes('>EXEMPT<') && html.includes('Ngày nghỉ linh hoạt') && html.includes('Tháng:'));
+assert.ok(html.includes('Chế độ: Miễn chấm công') && html.includes('Founder duyệt - Làm việc linh hoạt') && html.includes('>EXEMPT<') && html.includes('>Ngày nghỉ<') && html.includes('Tháng:'));
+assert.ok(!html.includes('Thêm ngày nghỉ') && !html.includes('Xóa ngày nghỉ'), 'EXEMPT: không còn chọn/xóa ngày nghỉ (nghỉ cố định 4 Chủ nhật từ 11/2026)');
 assert.ok(html.includes('Phòng ban') && html.includes('>Kho<') && html.includes('>Nhóm<') && html.includes('Kho Bình Tân'));
 assert.ok(html.includes('Ca làm việc hôm nay') && html.includes('CHƯA VÀO CA'), 'ACTIVE → CHƯA VÀO CA (DB-230 giữ hiện trạng)');
 assert.ok(html.includes('Check-in') && html.includes('Check-out') && html.includes('Heartbeat:'));
@@ -207,7 +208,9 @@ assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/
 const hero = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/NetworkTerrainHero.tsx'), 'utf-8');
 assert.ok(hero.includes("'fp_hero_collapsed'") && hero.includes('aria-expanded={!collapsed}') && hero.includes('innerHeight < 900') && hero.includes('Hiện không gian 3D') && hero.includes("new Event('resize')"));
 const modal = fs.readFileSync(path.resolve(__dirname, '../src/components/EmployeeDetailModal.tsx'), 'utf-8');
-assert.ok(modal.includes('confirm(`Xác nhận xóa ngày nghỉ ${date}?`)') && modal.includes('alert(err.message)') && modal.includes('/exempt-days?month=') && modal.includes("method: 'DELETE'") && modal.includes('new AbortController()'));
-console.log('✓ 10. page.tsx / hero / drawer: ACCOUNTANT → /accounting, không fp-legacy, giữ khóa localStorage, sự kiện window, resize, cửa sổ GPS, confirm/alert ngày nghỉ');
+// From 11/2026 EXEMPT staff rest on the first 4 Sundays: the drawer only reads the month, it never writes or deletes days off.
+assert.ok(modal.includes('/exempt-days?month=') && modal.includes('new AbortController()'));
+assert.ok(!modal.includes("method: 'DELETE'") && !modal.includes("method: 'POST'") && !modal.includes('Xác nhận xóa ngày nghỉ'), 'drawer has no day-off write calls');
+console.log('✓ 10. page.tsx / hero / drawer: ACCOUNTANT → /accounting, không fp-legacy, giữ khóa localStorage, sự kiện window, resize, cửa sổ GPS, ngày nghỉ chỉ xem');
 
 console.log('\n=== CALM DASHBOARD PASS ===');

@@ -5,8 +5,7 @@ import {
   getExemptStandardWorkDays, 
   isExemptScheduledDayOff, 
   calcExemptOvertime,
-  getVNUTCDayOfWeek,
-  EXEMPT_DAYS_OFF_PER_MONTH
+  getVNUTCDayOfWeek
 } from '../src/utils/workMetrics';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
@@ -49,39 +48,52 @@ async function runTests() {
   assert(getVNUTCDayOfWeek('2026-10-11') === 0, '2026-10-11 là Chủ nhật (0)');
 
   // ----------------------------------------------------
-  // TEST 3: Ngày nghỉ linh hoạt — hạn mức 4 ngày/tháng (0, 1, 4 ngày khai báo)
-  // Tháng 10/2026 có Chủ nhật 04, 11, 18, 25.
+  // TEST 3: Ngày nghỉ linh hoạt — tháng cũ (trước 11/2026): hạn mức 2 ngày khai báo + bù Chủ nhật
   // ----------------------------------------------------
   console.log('\n📋 NHÓM 3: Ngày nghỉ linh hoạt và cơ chế tự động bù');
-  assert(EXEMPT_DAYS_OFF_PER_MONTH === 4, 'Hạn mức ngày nghỉ tự chọn = 4 ngày/tháng');
-  // Trường hợp 0 ngày khai báo: bù bằng 4 Chủ nhật đầu tháng
-  for (const sun of ['2026-10-04', '2026-10-11', '2026-10-18', '2026-10-25']) {
-    const r = isExemptScheduledDayOff(sun, []);
-    assert(r.isDayOff === true && r.isDefaultFallback === true, `Chưa khai báo: Chủ nhật ${sun} được bù tự động`);
-  }
+  // Trường hợp 0 ngày khai báo: bù bằng 2 Chủ nhật đầu tháng
+  const r0_sun1 = isExemptScheduledDayOff('2026-10-04', []);
+  const r0_sun2 = isExemptScheduledDayOff('2026-10-11', []);
+  const r0_sun3 = isExemptScheduledDayOff('2026-10-18', []);
   const r0_work = isExemptScheduledDayOff('2026-10-05', []);
+
+  assert(r0_sun1.isDayOff === true && r0_sun1.isDefaultFallback === true, 'Chưa khai báo: Chủ nhật thứ 1 (04/10) được bù tự động');
+  assert(r0_sun2.isDayOff === true && r0_sun2.isDefaultFallback === true, 'Chưa khai báo: Chủ nhật thứ 2 (11/10) được bù tự động');
+  assert(r0_sun3.isDayOff === false, 'Chưa khai báo: Chủ nhật thứ 3 (18/10) KHÔNG được bù (chỉ bù đúng 2 ngày)');
   assert(r0_work.isDayOff === false, 'Chưa khai báo: Ngày thường (05/10) là ngày làm việc');
-  // Tháng có 5 Chủ nhật (11/2026: 01, 08, 15, 22, 29): chỉ bù đúng 4
-  assert(isExemptScheduledDayOff('2026-11-22', []).isDayOff === true, 'Tháng 5 Chủ nhật: Chủ nhật thứ 4 (22/11) được bù');
-  assert(isExemptScheduledDayOff('2026-11-29', []).isDayOff === false, 'Tháng 5 Chủ nhật: Chủ nhật thứ 5 (29/11) KHÔNG được bù (chỉ bù đúng 4 ngày)');
 
-  // Trường hợp chọn 1 ngày ('2026-10-08'): bù 3 Chủ nhật đầu tháng
-  const one = ['2026-10-08'];
-  const r1_chosen = isExemptScheduledDayOff('2026-10-08', one);
+  // Trường hợp chọn 1 ngày ('2026-10-08')
+  const r1_chosen = isExemptScheduledDayOff('2026-10-08', ['2026-10-08']);
+  const r1_sun1 = isExemptScheduledDayOff('2026-10-04', ['2026-10-08']);
+  const r1_sun2 = isExemptScheduledDayOff('2026-10-11', ['2026-10-08']);
+
   assert(r1_chosen.isDayOff === true && r1_chosen.isDefaultFallback === false, 'Đã chọn 1 ngày (08/10): ngày chọn là ngày nghỉ thực sự');
-  assert(isExemptScheduledDayOff('2026-10-18', one).isDefaultFallback === true, 'Đã chọn 1 ngày: bù Chủ nhật thứ 3 (18/10)');
-  assert(isExemptScheduledDayOff('2026-10-25', one).isDayOff === false, 'Đã chọn 1 ngày: Chủ nhật thứ 4 (25/10) là ngày làm việc');
+  assert(r1_sun1.isDayOff === true && r1_sun1.isDefaultFallback === true, 'Đã chọn 1 ngày: bù đúng 1 Chủ nhật đầu tháng (04/10)');
+  assert(r1_sun2.isDayOff === false, 'Đã chọn 1 ngày: Chủ nhật thứ 2 (11/10) là ngày làm việc bình thường');
 
-  // Trường hợp chọn đủ 4 ngày: không bù Chủ nhật nào
-  const four = ['2026-10-06', '2026-10-08', '2026-10-20', '2026-10-22'];
-  for (const d of four) assert(isExemptScheduledDayOff(d, four).isDefaultFallback === false && isExemptScheduledDayOff(d, four).isDayOff === true, `Đã chọn 4 ngày: ${d} là ngày nghỉ khai báo`);
-  assert(isExemptScheduledDayOff('2026-10-04', four).isDayOff === false, 'Đã chọn đủ 4 ngày: KHÔNG bù Chủ nhật');
+  // Trường hợp chọn 2 ngày ('2026-10-08', '2026-10-22')
+  const r2_d1 = isExemptScheduledDayOff('2026-10-08', ['2026-10-08', '2026-10-22']);
+  const r2_d2 = isExemptScheduledDayOff('2026-10-22', ['2026-10-08', '2026-10-22']);
+  const r2_sun1 = isExemptScheduledDayOff('2026-10-04', ['2026-10-08', '2026-10-22']);
+  const r2_sun2 = isExemptScheduledDayOff('2026-10-11', ['2026-10-08', '2026-10-22']);
+
+  assert(r2_d1.isDayOff === true && r2_d1.isDefaultFallback === false, 'Đã chọn 2 ngày: ngày thứ 1 (08/10) là ngày nghỉ');
+  assert(r2_d2.isDayOff === true && r2_d2.isDefaultFallback === false, 'Đã chọn 2 ngày: ngày thứ 2 (22/10) là ngày nghỉ');
+  assert(r2_sun1.isDayOff === false, 'Đã chọn đủ 2 ngày: KHÔNG bù Chủ nhật thứ 1');
+  assert(r2_sun2.isDayOff === false, 'Đã chọn đủ 2 ngày: KHÔNG bù Chủ nhật thứ 2');
 
   // Trường hợp chọn đúng Chủ nhật thứ 1 làm ngày khai báo
   const r_pick_sun1 = isExemptScheduledDayOff('2026-10-04', ['2026-10-04']);
-  const r_pick_sun4 = isExemptScheduledDayOff('2026-10-25', ['2026-10-04']);
+  const r_pick_sun2 = isExemptScheduledDayOff('2026-10-11', ['2026-10-04']);
   assert(r_pick_sun1.isDayOff === true && r_pick_sun1.isDefaultFallback === false, 'Chọn CN 04/10: tính là ngày khai báo');
-  assert(r_pick_sun4.isDayOff === true && r_pick_sun4.isDefaultFallback === true, 'Chọn CN 04/10: bù tiếp đến CN 25/10 để đủ 4 ngày');
+  assert(r_pick_sun2.isDayOff === true && r_pick_sun2.isDefaultFallback === true, 'Chọn CN 04/10: bù tiếp CN 11/10 để đủ 2 ngày');
+
+  // Từ tháng 11/2026: nghỉ đúng 4 Chủ nhật đầu tháng (01, 08, 15, 22), Chủ nhật thứ 5 (29) đi làm, ngày khai báo bị bỏ qua
+  for (const sun of ['2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22']) {
+    assert(isExemptScheduledDayOff(sun, []).isDayOff === true, `Từ 11/2026: Chủ nhật ${sun} là ngày nghỉ`);
+  }
+  assert(isExemptScheduledDayOff('2026-11-29', []).isDayOff === false, 'Từ 11/2026: Chủ nhật thứ 5 (29/11) là ngày làm việc');
+  assert(isExemptScheduledDayOff('2026-11-05', ['2026-11-05']).isDayOff === false, 'Từ 11/2026: ngày đã khai báo (05/11) không còn được tính nghỉ');
 
   // ----------------------------------------------------
   // TEST 4: Hàm tính OT dùng chung calcExemptOvertime

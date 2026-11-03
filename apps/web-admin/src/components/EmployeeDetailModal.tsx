@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, Camera, Play, Calendar, Trash2, Info } from 'lucide-react';
+import { X, MapPin, Clock, Briefcase, Users, CheckCircle2, AlertTriangle, Camera, Play, Calendar, Info } from 'lucide-react';
 import Link from 'next/link';
 import { EmployeeDetail } from '../hooks/useRealtimeTracking';
 import { getTodayDateStringGMT7 } from '../lib/dateUtils';
@@ -53,9 +53,6 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
   const [exemptData, setExemptData] = useState<any>(null);
   const [exemptLoading, setExemptLoading] = useState(false);
   const [exemptError, setExemptError] = useState<string | null>(null);
-  const [newExemptDate, setNewExemptDate] = useState('');
-  const [newExemptNote, setNewExemptNote] = useState('');
-  const [exemptActionLoading, setExemptActionLoading] = useState(false);
 
   const fetchExemptDays = useCallback(async () => {
     if (!employee?.id || employee.attendanceMode !== 'EXEMPT') return;
@@ -81,51 +78,6 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
       fetchExemptDays();
     }
   }, [open, employee?.attendanceMode, fetchExemptDays]);
-
-  const handleAddExemptDay = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newExemptDate || !employee?.id) return;
-    setExemptActionLoading(true);
-    try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const res = await authFetch(`${API_URL}/api/v1/admin/users/${employee.id}/exempt-days`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: newExemptDate, note: newExemptNote })
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Thêm ngày nghỉ thất bại');
-      }
-      setNewExemptDate('');
-      setNewExemptNote('');
-      await fetchExemptDays();
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setExemptActionLoading(false);
-    }
-  };
-
-  const handleDeleteExemptDay = async (date: string) => {
-    if (!employee?.id || !confirm(`Xác nhận xóa ngày nghỉ ${date}?`)) return;
-    setExemptActionLoading(true);
-    try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-      const res = await authFetch(`${API_URL}/api/v1/admin/users/${employee.id}/exempt-days/${date}`, {
-        method: 'DELETE'
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Xóa ngày nghỉ thất bại');
-      }
-      await fetchExemptDays();
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setExemptActionLoading(false);
-    }
-  };
 
   useEffect(() => {
     if (!open || !employee?.id) {
@@ -279,19 +231,16 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
               <Chip tone="info">EXEMPT</Chip>
             </div>
 
-            {/* Exempt Days Off Management Card */}
+            {/* Exempt days off — read-only: from 11/2026 the first 4 Sundays; earlier months show the days declared then */}
             <div className="emp-detail-section calm-card calm-drw-card" style={{ gap: 10 }}>
               <div className="calm-drw-card-head">
                 <Calendar size={14} aria-hidden="true" style={{ color: 'var(--calm-navy)', flex: 'none' }} />
-                <span className="calm-drw-card-title">Ngày nghỉ linh hoạt</span>
+                <span className="calm-drw-card-title">Ngày nghỉ</span>
                 {exemptData && (
-                  <Chip tone={exemptData.usedCount === 2 ? 'info' : 'warn'}>
-                    {exemptData.usedCount} / {exemptData.maxAllowed ?? 4} ngày
-                  </Chip>
+                  <Chip tone="info">{exemptData.rule === 'LEGACY_DECLARED' ? 'Theo ngày đã chọn (tháng cũ)' : '4 Chủ nhật đầu tháng'}</Chip>
                 )}
               </div>
 
-              {/* Month Picker & Stats */}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
                 <div>
                   <label className="calm-label" htmlFor="calm-drw-month">Tháng:</label>
@@ -317,95 +266,39 @@ export default function EmployeeDetailModal({ employee, open, onClose }: Employe
                 </div>
               ) : exemptError ? (
                 <div className="calm-error-box" role="alert">{exemptError}</div>
-              ) : (
+              ) : exemptData && (
                 <>
-                  {/* Declared Days */}
-                  <div className="calm-sec">Ngày nghỉ đã chọn ({exemptData?.declaredDays?.length || 0})</div>
-                  {exemptData?.declaredDays?.length === 0 ? (
-                    <p className="calm-small" style={{ margin: 0 }}>Chưa chọn ngày nghỉ nào trong tháng này</p>
-                  ) : (
-                    exemptData?.declaredDays?.map((d: any) => {
-                      const dateLabel = d.date.split('-').reverse().join('/');
-                      return (
+                  {exemptData.declaredDays?.length > 0 && (
+                    <>
+                      <div className="calm-sec">Ngày nghỉ đã chọn ({exemptData.declaredDays.length})</div>
+                      {exemptData.declaredDays.map((d: any) => (
                         <div key={d.id} className="calm-drw-exempt-day">
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontWeight: 600 }} className="calm-amt">
-                              {dateLabel}
+                              {d.date.split('-').reverse().join('/')}
                               {d.note && <Chip tone="mute" style={{ marginLeft: 6, fontFamily: 'var(--calm-font-sans)' }}>{d.note}</Chip>}
                             </div>
                             <div className="calm-small">
                               Đặt bởi: {d.createdBy?.fullName || 'Hệ thống'} lúc {timeHM(d.createdAt)} {new Date(d.createdAt).toLocaleDateString('vi-VN')}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteExemptDay(d.date)}
-                            disabled={exemptActionLoading}
-                            title="Xóa ngày nghỉ"
-                            aria-label={`Xóa ngày nghỉ ${dateLabel}`}
-                            className="calm-btn calm-btn--sm"
-                            style={{ color: 'var(--calm-danger-text)', borderColor: 'var(--calm-danger-text)' }}
-                          >
-                            <Trash2 size={13} aria-hidden="true" /> Xóa
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-
-                  {/* Fallback Days */}
-                  {exemptData?.fallbackDays && exemptData.fallbackDays.length > 0 && (
-                    <>
-                      <div className="calm-sec" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <Info size={11} aria-hidden="true" /> Ngày nghỉ bù tự động ({exemptData.fallbackDays.length})
-                      </div>
-                      {exemptData.fallbackDays.map((fDate: string) => (
-                        <div key={fDate} className="calm-drw-fallback-day calm-small">
-                          <span className="calm-amt" style={{ color: 'var(--calm-ink)' }}>{fDate.split('-').reverse().join('/')}</span> · Chủ nhật mặc định
                         </div>
                       ))}
                     </>
                   )}
-
-                  {/* Add Day Form (if count < 2) */}
-                  {exemptData && exemptData.usedCount < 2 && (
-                    <form onSubmit={handleAddExemptDay} style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 8, borderTop: '1px solid var(--calm-line)' }}>
-                      <div style={{ fontWeight: 600 }}>+ Thêm ngày nghỉ (còn {exemptData.remainingCount} ngày)</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
-                        <div style={{ flex: '1 1 130px' }}>
-                          <label className="calm-label" htmlFor="calm-drw-add-date">Ngày</label>
-                          <input
-                            id="calm-drw-add-date"
-                            type="date"
-                            value={newExemptDate}
-                            onChange={(e) => setNewExemptDate(e.target.value)}
-                            min={`${exemptMonth}-01`}
-                            max={`${exemptMonth}-31`}
-                            required
-                            className="calm-input"
-                          />
-                        </div>
-                        <div style={{ flex: '2 1 140px' }}>
-                          <label className="calm-label" htmlFor="calm-drw-add-note">Ghi chú (tùy chọn)</label>
-                          <input
-                            id="calm-drw-add-note"
-                            type="text"
-                            value={newExemptNote}
-                            onChange={(e) => setNewExemptNote(e.target.value)}
-                            placeholder="Ghi chú (tùy chọn)"
-                            className="calm-input"
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          disabled={exemptActionLoading || !newExemptDate}
-                          className="calm-btn calm-btn--primary"
-                        >
-                          Thêm
-                        </button>
+                  {exemptData.fallbackDays?.length > 0 && (
+                    <>
+                      <div className="calm-sec" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <Info size={11} aria-hidden="true" /> {exemptData.rule === 'LEGACY_DECLARED' ? 'Ngày nghỉ bù tự động' : 'Chủ nhật nghỉ'} ({exemptData.fallbackDays.length})
                       </div>
-                    </form>
+                      {exemptData.fallbackDays.map((fDate: string) => (
+                        <div key={fDate} className="calm-drw-fallback-day calm-small">
+                          <span className="calm-amt" style={{ color: 'var(--calm-ink)' }}>{fDate.split('-').reverse().join('/')}</span> · Chủ nhật
+                        </div>
+                      ))}
+                    </>
                   )}
+                  <p className="calm-small" style={{ margin: 0 }}>Từ tháng 11/2026 nhân viên nghỉ cố định 4 Chủ nhật đầu tháng; không chọn ngày nghỉ.</p>
                 </>
               )}
             </div>
