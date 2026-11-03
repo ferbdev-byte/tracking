@@ -270,7 +270,7 @@ async function main() {
     const text = JSON.stringify(w1); assert.ok(!text.includes('654321') && !text.includes(held.reference), 'a private line leaks neither its amount nor its reference');
     // a record booked as a bank payment 6 days ago that never appeared on the bank
     const id = randomUUID();
-    await db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","status","approvedBy","approvedAt") VALUES (${id},${org.id},${users.acct.id},'EXPENSE','Chuyển khoản chưa lên sao kê','X','Khác',55000,${day(-6)}::date,'APPROVED',${users.acct.id},NOW())`;
+    await db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","status","approvedBy","approvedAt","postedDirectly") VALUES (${id},${org.id},${users.acct.id},'EXPENSE','Chuyển khoản chưa lên sao kê','X','Khác',55000,${day(-6)}::date,'APPROVED',${users.acct.id},NOW(),TRUE)`; // recorded directly by the accountant (M2), as AccountingEntry_self_approve_chk requires
     await db.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","accountId") VALUES (${randomUUID()},${id},${org.id},${users.acct.id},'PAYMENT','OUT',55000,'BANK',${'NOBANK-' + tag},${day(-6)}::date,'',${randomUUID()},${company2})`;
     const w2 = (await api('acct', 'GET', `/bank/worklist?accountId=${company2}`)).json;
     assert.equal(w2.recordsMissingOnBank.count, 1); assert.equal(w2.recordsMissingOnBank.items[0].amount, '55000'); assert.ok(w0.unclassified.count >= 0);
