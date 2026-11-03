@@ -24,9 +24,9 @@ beforeAll(async () => {
   server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.on('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); delete process.env.JWT_SECRET; delete process.env.DEV_USER_IDS; delete process.env.DEV_TOOLS_ENABLED; });
+afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); delete process.env.JWT_SECRET; delete process.env.DEV_USER_IDS; delete process.env.DEV_TOOLS_ENABLED; delete process.env.DEV_SNAPSHOTS_ENABLED; });
 beforeEach(() => {
-  jest.clearAllMocks(); process.env.JWT_SECRET = 'dev-test-secret'; process.env.DEV_TOOLS_ENABLED = 'true'; process.env.DEV_USER_IDS = id;
+  jest.clearAllMocks(); process.env.JWT_SECRET = 'dev-test-secret'; process.env.DEV_TOOLS_ENABLED = 'true'; process.env.DEV_USER_IDS = id; process.env.DEV_SNAPSHOTS_ENABLED = 'true';
   db.user.findUnique.mockResolvedValue({ id, username: 'vongoccuong', role: 'IT', rbacRole: { name: 'IT' }, roleId: 'role', organizationId: 'org-a', isActive: true });
   db.devDiagnosticSnapshot.findMany.mockResolvedValue([]); db.auditLog.create.mockResolvedValue({});
 });

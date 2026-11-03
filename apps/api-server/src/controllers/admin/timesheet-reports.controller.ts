@@ -4,7 +4,8 @@ import { AuthorizedRequest } from '../../middleware/authorization';
 import { getDayBoundsGMT7, getTodayDateStringGMT7 } from '../../utils/timezone';
 import { 
   calculateDayWorkMetrics, 
-  isExemptScheduledDayOff, 
+  isExemptScheduledDayOff,
+  automaticExemptSeed, 
   calcExemptOvertime, 
   getVNUTCDayOfWeek,
   getExemptStandardWorkDays 
@@ -15,6 +16,8 @@ import { authService } from './_shared';
 import { LRUCache } from 'lru-cache';
 import { timesheetQuerySchema } from '../../utils/validation';
 import { sanitizeUsersForViewer } from '../../utils/sanitizeUser';
+import { privateDeveloperDashboard } from '../../services/DeveloperGpsProjection';
+import { privateLiveDashboard } from '../../utils/liveTrackingPrivacy';
 
 const dashboardCache = new LRUCache<string, any>({
   max: 100,
@@ -26,7 +29,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     const cacheKey = `dashboard_${authUser.id}_${authUser.organizationId}`;
     if (dashboardCache.has(cacheKey)) {
-      return res.json(dashboardCache.get(cacheKey));
+      return res.json(await privateDeveloperDashboard(privateLiveDashboard(dashboardCache.get(cacheKey)), authUser.organizationId));
     }
 
     const reqStart = Date.now();
@@ -263,7 +266,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
 
       if (detailed.trackingStatus === 'LIVE') liveCount++;
       else if (detailed.trackingStatus === 'RECENT') recentCount++;
-      else if (detailed.trackingStatus === 'STALE') staleCount++;
+      else if (detailed.trackingStatus === 'STALE' || detailed.trackingStatus === 'GPS_STALE_HEARTBEAT_RECENT') staleCount++;
       else if (detailed.trackingStatus === 'OFFLINE') offlineTrackingCount++;
       else if (detailed.trackingStatus === 'NOT_TRACKING') notTrackingCount++;
       else notStartedCount++;
@@ -293,7 +296,7 @@ export const getDashboard = async (req: AuthorizedRequest, res: Response) => {
     }
 
     dashboardCache.set(cacheKey, responseData);
-    res.json(responseData);
+    res.json(await privateDeveloperDashboard(privateLiveDashboard(responseData), authUser.organizationId));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -455,6 +458,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
         attendanceMode: true,
         attendanceExemptNote: true,
         hideAttendanceMode: true,
+        role: true,
       },
       orderBy: [{ department: 'asc' }, { fullName: 'asc' }, { username: 'asc' }]
     });
@@ -741,7 +745,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           // Bỏ fallback giờ giả 08:00/17:30 - chỉ dùng dữ liệu thật hoặc '-'
           const checkinTime = formatTimeVN(shiftStart) || '-';
@@ -1101,6 +1105,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
           attendanceMode: true,
           attendanceExemptNote: true,
           hideAttendanceMode: true,
+        role: true,
           createdAt: true,
           isActive: true
         },
@@ -1284,7 +1289,7 @@ export const getPeriodReportSummary = async (req: AuthorizedRequest, res: Respon
 
           const monthStr = dStr.substring(0, 7);
           const userDeclaredDays = (exemptDaysByUserId.get(u.id) || []).filter(d => d.startsWith(monthStr));
-          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays);
+          const dayOffCheck = isExemptScheduledDayOff(dStr, userDeclaredDays, automaticExemptSeed(rawUser));
 
           if (dayOffCheck.isDayOff) {
             if (actualOvertimeHours > 0) {

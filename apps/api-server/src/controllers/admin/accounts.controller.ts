@@ -1,17 +1,29 @@
 import { Response } from 'express';
 import { prisma } from '../../db';
-import { io, getIO } from '../../services/SocketService';
+import { io, getIO, socketService } from '../../services/SocketService';
 import * as bcrypt from 'bcryptjs';
 import { AuthorizedRequest, invalidateAuthUserCache } from '../../middleware/authorization';
 import { uploadAvatarToStorage } from '../../utils/storage';
 import { sendPushNotification } from '../../services/notification';
 import { logAuditEvent } from '../../utils/auditLogger';
 import { authService } from './_shared';
+import { canManageAccountRole } from '../../utils/accountAuthority';
 import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
+
+const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN'];
+const displayRole = (name: string) => name === 'EMPLOYEE' ? 'USER' : name;
+async function resolveAssignableRole(organizationId: string, role: unknown, roleId?: unknown) {
+  if (role !== undefined && (typeof role !== 'string' || !ASSIGNABLE_ROLES.includes(role))) return null;
+  if (roleId !== undefined && (typeof roleId !== 'string' || !roleId)) return null;
+  const resolved = await prisma.role.findFirst({ where: { ...(roleId ? { id: roleId as string } : { name: role === 'USER' ? 'EMPLOYEE' : role as string }), OR: [{ organizationId }, { organizationId: null, isSystem: true }] } });
+  if (!resolved || !ASSIGNABLE_ROLES.includes(displayRole(resolved.name)) || (role !== undefined && displayRole(resolved.name) !== role)) return null;
+  return { role: displayRole(resolved.name), roleId: resolved.id };
+}
 
 export const getRoles = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
+    if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được cấp vai trò.' });
     // System roles don't have organizationId
     const roles = await prisma.role.findMany({
       where: {
@@ -24,7 +36,7 @@ export const getRoles = async (req: AuthorizedRequest, res: Response) => {
         permissions: { include: { permission: true } }
       }
     });
-    res.json(roles);
+    res.json(roles.filter(role => ASSIGNABLE_ROLES.includes(displayRole(role.name))).map(role => ({ ...role, name: displayRole(role.name) })));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Internal server error' });
@@ -70,6 +82,9 @@ export const getAccounts = async (req: AuthorizedRequest, res: Response) => {
 export const createAccount = async (req: AuthorizedRequest, res: Response) => {
   try {
     const authUser = req.authUser!;
+    if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được tạo tài khoản và cấp vai trò.' });
+    const assignedRole = await resolveAssignableRole(authUser.organizationId, req.body.role ?? 'USER', req.body.roleId);
+    if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
     const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId, attendanceMode, attendanceExemptNote } = req.body;
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
@@ -126,8 +141,8 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
       data: {
         username,
         password: hashedPassword,
-        role: 'USER', // Legacy compatibility
-        roleId: employeeRole.id,
+        role: assignedRole.role,
+        roleId: assignedRole.roleId,
         organizationId: authUser.organizationId,
         fullName,
         employeeCode: employeeCode ? String(employeeCode).trim().toUpperCase() : null,
@@ -177,6 +192,9 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
@@ -190,7 +208,7 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
 
     await prisma.user.delete({ where: { id } });
     invalidateAuthUserCache(id);
-    io.emit('force_logout', { userId: id });
+    socketService.disconnectUserSockets(existing.organizationId, id);
 
     logAuditEvent({
       req,
@@ -235,6 +253,9 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
@@ -254,7 +275,7 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
     invalidateAuthUserCache(id);
 
     if (!isActive) {
-      io.emit('force_logout', { userId: id });
+      socketService.disconnectUserSockets(existing.organizationId, id);
     }
 
     logAuditEvent({
@@ -290,6 +311,9 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
@@ -337,6 +361,18 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id, organizationId: authUser.organizationId } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const roleChanging = (role !== undefined && role !== existing.role) || (roleId !== undefined && roleId !== existing.roleId);
+    let assignedRole: { role: string; roleId: string } | null = null;
+    if (roleChanging) {
+      if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được thay đổi vai trò.' });
+      if (['IT', 'SUPER_ADMIN'].includes(existing.role)) return res.status(403).json({ error: 'Không thay đổi tài khoản đặc biệt qua form nhân viên.' });
+      assignedRole = await resolveAssignableRole(authUser.organizationId, role, roleId);
+      if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
     }
 
     // Chỉ SUPER_ADMIN mới được đổi cờ theo dõi ngoài ca
@@ -399,8 +435,7 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         department,
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
         ...(teamId !== undefined && { teamId: teamId || null }),
-        ...(role !== undefined && { role }),
-        ...(roleId !== undefined && { roleId: roleId || null }),
+        ...(assignedRole || {}),
         ...(attendanceMode !== undefined && { attendanceMode }),
         ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null }),
         ...(allowTrackingWithoutShift !== undefined && { allowTrackingWithoutShift: Boolean(allowTrackingWithoutShift) })
@@ -408,6 +443,12 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       select: { id: true, username: true, role: true, roleId: true, isActive: true, createdAt: true, fullName: true, employeeCode: true, phone: true, email: true, position: true, department: true, departmentId: true, teamId: true, avatarUrl: true, attendanceMode: true, attendanceExemptNote: true, hideAttendanceMode: true, allowTrackingWithoutShift: true }
     });
     invalidateAuthUserCache(id);
+
+    if (assignedRole ||
+        (departmentId !== undefined && (departmentId || null) !== existing.departmentId) ||
+        (teamId !== undefined && (teamId || null) !== existing.teamId)) {
+      socketService.disconnectUserSockets(existing.organizationId, id);
+    }
 
     const modeChanged = attendanceMode !== undefined && attendanceMode !== existing.attendanceMode;
     const noteChanged = attendanceExemptNote !== undefined && attendanceExemptNote !== existing.attendanceExemptNote;
@@ -475,6 +516,9 @@ export const uploadAvatarController = async (req: AuthorizedRequest, res: Respon
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const avatarUrl = await uploadAvatarToStorage(file.path, file.filename, file.mimetype);

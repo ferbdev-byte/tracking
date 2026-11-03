@@ -29,7 +29,7 @@ export async function requireDeveloper(req: AuthorizedRequest, res: Response, ne
     if (user.sessionsRevokedAt && (req.user.iat === undefined || Math.floor(user.sessionsRevokedAt.getTime() / 1000) > req.user.iat)) {
       return res.status(401).json({ error: 'Session revoked', code: 'SESSION_REVOKED' });
     }
-    if (!user.organizationId || !user.roleId || !user.rbacRole || !isDeveloper({ id: user.id, role })) {
+    if (!user.organizationId || !user.roleId || !user.rbacRole || !isDeveloper({ id: user.id, role, username: user.username })) {
       return res.status(403).json({ error: 'Developer access required' });
     }
     req.authUser = { id: user.id, username: user.username, organizationId: user.organizationId, roleId: user.roleId, role,

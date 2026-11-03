@@ -58,6 +58,8 @@ async function runTests() {
   (prisma.attendance as any).findMany = async () => mockAttendances;
   (prisma.attendance as any).update = async () => ({});
   (prisma.attendanceBreak as any).updateMany = async () => ({ count: 0 });
+  (prisma.auditLog as any).findMany = async () => [];
+  (prisma as any).$queryRaw = async () => [];
   (prisma as any).$transaction = async (callbackOrArray: any) => {
     if (typeof callbackOrArray === 'function') {
       return callbackOrArray(prisma);
@@ -81,7 +83,7 @@ async function runTests() {
     day: '2-digit',
   }).format(yesterday);
 
-  const t0758 = new Date(`${yStr}T07:58:00.000+07:00`).toISOString();
+  const t0801 = new Date(`${yStr}T08:01:00.000+07:00`).toISOString();
   const t0800 = new Date(`${yStr}T08:00:00.000+07:00`);
   const t1000 = new Date(`${yStr}T10:00:00.000+07:00`);
   const t1015 = new Date(`${yStr}T10:15:00.000+07:00`).toISOString();
@@ -94,7 +96,7 @@ async function runTests() {
     userId: testUserId,
     latitude: 10.762622,
     longitude: 106.660172,
-    deviceTime: t0758,
+    deviceTime: t0801,
     accuracy: 10,
   };
 
@@ -124,15 +126,15 @@ async function runTests() {
   console.log('✅ PASS: Điểm tới trước START bị từ chối với HTTP 409 (retryable: true), không đưa vào accepted');
 
   // ----------------------------------------------------
-  // TEST 2: User START ca lúc 08:00 VN, sau đó gửi lại điểm 07:58
+  // TEST 2: User START ca lúc 08:00 VN, sau đó gửi lại điểm 08:01
   // ----------------------------------------------------
-  console.log('\n--- TEST 2: START ca lúc 08:00 và gửi lại điểm 07:58 ---');
+  console.log('\n--- TEST 2: START ca lúc 08:00 và gửi lại điểm 08:01 ---');
   mockAttendances = [
     {
       id: 'att-shift-001',
       userId: testUserId,
       organizationId: testOrgId,
-      startTime: t0800, // 08:00:00 VN (chấp nhận từ 07:55 nhờ dung sai 5m)
+      startTime: t0800, // 08:00:00 VN (điểm trước START không được nhận)
       endTime: t1730,   // Giả định ca diễn ra bình thường trong ngày hôm qua
       status: 'ENDED',
       overtimeStart: null,
@@ -149,7 +151,7 @@ async function runTests() {
   const status2 = getCode2();
   const data2 = getData2();
 
-  assert.strictEqual(status2, 201, 'Sau khi ca đã START, điểm 07:58 (trong dung sai 5m) phải được nhận với 201');
+  assert.strictEqual(status2, 201, 'Sau khi ca đã START, điểm 08:01 (sau START; điểm trước START không còn được dung sai) phải được nhận với 201');
   assert.strictEqual(data2?.count, 1, 'Số lượng điểm được chèn vào DB phải là 1');
   assert.strictEqual(insertedLocations.length, 1, 'Điểm phải được lưu vào Location table');
   assert.strictEqual(insertedLocations[0].eventId, 'evt-before-start-001');
@@ -157,7 +159,7 @@ async function runTests() {
     data2?.acceptedEventIds?.includes('evt-before-start-001'),
     'acceptedEventIds phải chứa eventId của điểm vừa chèn'
   );
-  console.log('✅ PASS: Sau khi START ca, gửi lại điểm 07:58 được chấp nhận với HTTP 201 và lưu DB');
+  console.log('✅ PASS: Sau khi START ca, gửi lại điểm 08:01 được chấp nhận với HTTP 201 và lưu DB');
 
   // ----------------------------------------------------
   // TEST 3: Điểm trong AttendanceBreak (bỏ qua nhưng báo accepted để xóa queue)
@@ -318,7 +320,7 @@ async function runTests() {
     userId: testUserId,
     latitude: 10.762622,
     longitude: 106.660172,
-    deviceTime: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1h ago, no shift
+    deviceTime: new Date(t0800.getTime() + 25 * 60 * 60 * 1000).toISOString(), // 09:00 VN the next day: allowed hours, no shift
     accuracy: 10,
   };
 
@@ -382,7 +384,7 @@ async function runTests() {
     userId: testUserId,
     latitude: 10.762622,
     longitude: 106.660172,
-    deviceTime: new Date(Date.now() - 30 * 60 * 1000).toISOString(), // 30 mins ago, no shift
+    deviceTime: new Date(t0800.getTime() + 26 * 60 * 60 * 1000).toISOString(), // 10:00 VN the next day: allowed hours, no shift
     accuracy: 10,
   };
 

@@ -1,3 +1,4 @@
+import { ACCOUNTING_ROLES } from '../services/accounting/rules';
 import { Router, Response, NextFunction } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
@@ -31,7 +32,12 @@ import {
   previewAdminSalaryProfiles,
   deleteAdminSalaryProfile,
   overrideAdminPayrollItem,
-  resetAdminPayrollItemOverride
+  resetAdminPayrollItemOverride,
+  createAdminAdjustment,
+  listAdminAdjustments,
+  approveAdminAdjustment,
+  rejectAdminAdjustment,
+  cancelAdminAdjustment
 } from '../controllers/payroll';
 
 const salaryFileUpload = multer({
@@ -70,7 +76,7 @@ export const requirePayrollOrAccountant = (req: AuthorizedRequest, res: Response
   if (!authUser) {
     return res.status(401).json({ error: 'Unauthorized: Thiếu thông tin xác thực' });
   }
-  if (authUser.role !== 'SUPER_ADMIN' && authUser.role !== 'ACCOUNTANT') {
+  if (!ACCOUNTING_ROLES.includes(authUser.role)) {
     return res.status(403).json({
       error: 'Forbidden: Chỉ Kế toán (ACCOUNTANT) hoặc SUPER_ADMIN mới có quyền truy cập',
       code: 'PAYROLL_ACCOUNTANT_REQUIRED'
@@ -121,21 +127,28 @@ adminPayrollRouter.delete('/salary-profiles/:userId', deleteAdminSalaryProfile);
 adminPayrollRouter.patch('/slips/:slipId/items/:itemId/override', overrideAdminPayrollItem);
 adminPayrollRouter.delete('/slips/:slipId/items/:itemId/override', resetAdminPayrollItemOverride);
 
-// --- Các route dành riêng cho SUPER_ADMIN ---
+// Import/lập phiếu: ba role kế toán phía trên. Tạo kỳ thủ công, xóa, thu hồi và mở lại vẫn yêu cầu SUPER_ADMIN.
 adminPayrollRouter.post('/periods', requirePayrollAdmin, createAdminPeriod);
 adminPayrollRouter.put('/periods/:id', requirePayrollAdmin, updateAdminPeriod);
 adminPayrollRouter.delete('/periods/:id', requirePayrollAdmin, deleteAdminPeriod);
-adminPayrollRouter.post('/periods/:id/slips', requirePayrollAdmin, upsertAdminSlip);
+adminPayrollRouter.post('/periods/:id/slips',  upsertAdminSlip);
 adminPayrollRouter.post('/periods/:id/publish', requirePayrollAdmin, publishAdminPeriod);
 adminPayrollRouter.post('/periods/:id/revoke', requirePayrollAdmin, revokeAdminPeriod);
 adminPayrollRouter.post('/periods/:id/reopen', requirePayrollAdmin, reopenAdminPeriod);
 adminPayrollRouter.delete('/slips/:slipId', requirePayrollAdmin, deleteAdminSlip);
-adminPayrollRouter.post('/import-timesheet', requirePayrollAdmin, importTimesheet);
-adminPayrollRouter.post('/periods/:id/salary-files', requirePayrollAdmin, salaryFileUpload.array('files', 100), uploadAdminSalaryFiles);
-adminPayrollRouter.post('/periods/:id/assign-salary-file', requirePayrollAdmin, assignAdminSalaryFile);
-adminPayrollRouter.post('/periods/:id/salary-slips', requirePayrollAdmin, saveAdminSalarySlip);
-adminPayrollRouter.post('/periods/:id/salary-slips/batch', requirePayrollAdmin, saveAdminSalarySlipsBatch);
-adminPayrollRouter.post('/slips/:slipId/salary-file', requirePayrollAdmin, salaryFileUpload.single('file'), replaceAdminSalarySlipFile);
+// Điều chỉnh phiếu lương đã phát hành: lập/hủy (kế toán + SUPER_ADMIN), duyệt/từ chối chỉ SUPER_ADMIN và không phải người lập.
+adminPayrollRouter.post('/slips/:slipId/adjustments', createAdminAdjustment);
+adminPayrollRouter.get('/slips/:slipId/adjustments', listAdminAdjustments);
+adminPayrollRouter.get('/adjustments', listAdminAdjustments);
+adminPayrollRouter.post('/adjustments/:id/approve', requirePayrollAdmin, approveAdminAdjustment);
+adminPayrollRouter.post('/adjustments/:id/reject', requirePayrollAdmin, rejectAdminAdjustment);
+adminPayrollRouter.post('/adjustments/:id/cancel', cancelAdminAdjustment);
+adminPayrollRouter.post('/import-timesheet',  importTimesheet);
+adminPayrollRouter.post('/periods/:id/salary-files',  salaryFileUpload.array('files', 100), uploadAdminSalaryFiles);
+adminPayrollRouter.post('/periods/:id/assign-salary-file',  assignAdminSalaryFile);
+adminPayrollRouter.post('/periods/:id/salary-slips',  saveAdminSalarySlip);
+adminPayrollRouter.post('/periods/:id/salary-slips/batch',  saveAdminSalarySlipsBatch);
+adminPayrollRouter.post('/slips/:slipId/salary-file',  salaryFileUpload.single('file'), replaceAdminSalarySlipFile);
 
 // ==========================================
 // MAIN ROUTER (CHO CẢ MOBILE VÀ ALIAS ADMIN)
