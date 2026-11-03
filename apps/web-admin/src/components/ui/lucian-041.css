@@ -40,7 +40,7 @@
   justify-content: center;
   gap: 3px;
   height: 100%;
-  color: var(--fp-text-muted);
+  color: var(--fp-text-secondary); /* a11y: muted grey failed 4.5:1 on the dark bar */
   text-decoration: none;
   background: transparent;
   border: none;

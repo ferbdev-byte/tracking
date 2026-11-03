@@ -3,6 +3,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../components/ui/lucian-tokens.css";
+@import "./calm.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -19,6 +20,7 @@
   --fp-bg-panel:      #18181b; /* zinc-900 */
   --fp-bg-card:       #09090b; /* zinc-950 */
   --fp-bg-elevated:   #27272a; /* zinc-800 */
+  --fp-surface:       #18181b; /* alias of panel: used by tables, dialogs, cards */
   --fp-bg-hover:      rgba(255, 255, 255, 0.05);
 
   /* ── Borders — crisp and subtle ── */
@@ -441,9 +443,9 @@ body {
 .employee-row:active { background: rgba(255,255,255,0.06); }
 .employee-row:focus-visible { outline: 2px solid var(--fp-accent); outline-offset: -2px; }
 .employee-row.selected {
-  background: rgba(59,130,246,0.08);
+  background: var(--fp-accent-subtle);
   border-left-color: var(--fp-accent);
-  border-bottom-color: rgba(59,130,246,0.12);
+  border-bottom-color: var(--fp-accent-border);
 }
 
 /* ════════════════════════════════════════════════════════
@@ -776,17 +778,15 @@ body {
   0% {
     opacity: 0.65;
     transform: scale(0.988);
-    filter: blur(3px);
   }
   100% {
     opacity: 1;
     transform: scale(1);
-    filter: blur(0px);
   }
 }
 
 .animate-fp-warp {
-  animation: fpWarp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: fpWarp 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes fpConicRotate {
@@ -849,4 +849,23 @@ body {
 
 .leaflet-marker-pulse-offline {
   animation: fpPulseOffline 3s infinite cubic-bezier(0.4, 0, 0.6, 1);
-}
+}
+
+/* UX pass: accessibility, interaction and data density (ui-ux-pro-max). */
+body :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #fa7d41; outline-offset: 2px; }
+body :is(button:not(:disabled), [role="button"], [role="tab"], summary, select, label[for]) { cursor: pointer; }
+body :is(button, [role="button"]):disabled { cursor: not-allowed; }
+body :is(table, .kpi-number, .fp-mission-summary, time) { font-variant-numeric: tabular-nums; }
+body tbody tr { transition: background-color 150ms; }
+body tbody tr:hover { background: #ffffff08; }
+body .fp-nav-active { transition: background-color 150ms, border-color 150ms; }
+body .kpi-card-wrapper { transition: border-color 150ms, transform 150ms; }
+body .kpi-card-wrapper:hover { border-color: #fa7d4150; }
+body ::-webkit-scrollbar { width: 8px; height: 8px; }
+@media (pointer: coarse) {
+  body :is(button, [role="button"], [role="tab"], select, input:not([type="checkbox"], [type="radio"])) { min-height: 44px; }
+  body .u040-nav-item { min-height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body *, body *::before, body *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

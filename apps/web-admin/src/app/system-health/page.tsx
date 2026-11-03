@@ -1,146 +1,41 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUserInfo } from '@/lib/auth';
 import { devFetch as authFetch } from '@/components/providers/DeveloperAccessProvider';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
+import { RotateCcw, CheckCircle2 } from 'lucide-react';
+import SystemHealthCharts from '@/components/system-health/SystemHealthCharts';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip } from '@/components/calm/Chip';
+import { SysHead } from '@/components/calm/sys/SysHead';
 import {
-  Activity,
-  Database,
-  Cpu,
-  Clock,
-  Radio,
-  Server,
-  AlertTriangle,
-  RotateCcw,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  HardDrive,
-  Layers,
-  ShieldAlert,
-  Flame,
-  Info
-} from 'lucide-react';
-import dynamic from 'next/dynamic';
-
-const SystemHealthCharts = dynamic(
-  () => import('../../components/system-health/SystemHealthCharts'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="h-80 rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse lg:col-span-2" />
-        <div className="h-80 rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse" />
-      </div>
-    ),
-  }
-);
+  SYSTEM_HEALTH_FORBIDDEN_MESSAGE,
+  buildCacheChartData,
+  buildRouteChartData,
+  commitLabel,
+  dbCardTone,
+  formatDateTimeVN,
+  formatNumber,
+  formatUptime,
+  isHighDbLatency,
+  isHighRam,
+  latencyTone,
+  memoryUsedMB,
+  type SystemOverviewData,
+} from '@/components/calm/sys/systemHealthLogic';
+import '@/components/calm/sys/calm-sys.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-interface SystemOverviewData {
-  serverTime: string;
-  uptimeSeconds: number;
-  nodeVersion: string;
-  platform: string;
-  nodeEnv: string;
-  commitHash: string;
-  memory: {
-    heapUsedMB: number;
-    heapTotalMB: number;
-    rssMB: number;
-    externalMB: number;
-    systemTotalMB: number;
-    systemFreeMB: number;
-    systemUsagePercent: number;
-  };
-  database: {
-    probed: boolean;
-    status: 'healthy' | 'degraded' | 'unhealthy';
-    pingsMs: number[];
-    avgLatencyMs: number;
-    error?: string | null;
-  } | null;
-  tableEstimates: {
-    location: number | null;
-    auditLog: number | null;
-    checkin: number | null;
-  };
-  socket: {
-    connectedSockets: number;
-    activeLocationStreamingUsers: number;
-  };
-  caches: {
-    authUserCache: { size: number; maxItems: number; hits: number; misses: number; hitRatio: number };
-    permissionCache: { size: number; maxItems: number; hits: number; misses: number; hitRatio: number };
-    reportSummaryCache: { size: number; maxItems: number; hits: number; misses: number; hitRatio: number };
-  };
-  metrics: {
-    totalRequests: number;
-    total5xxErrors: number;
-    routes: Array<{
-      routePattern: string;
-      totalRequests: number;
-      errors5xx: number;
-      p50: number;
-      p95: number;
-    }>;
-  };
-  recent5xxErrors: Array<{
-    timestamp: string;
-    method: string;
-    routePattern: string;
-    status: number;
-    message: string;
-  }>;
-  cron: {
-    lastAutoCheckout: {
-      timestamp: string;
-      updatedCount: number;
-      status: string;
-      error?: string;
-    } | null;
-    scheduledTime: string;
-  };
-}
-
-function formatUptime(seconds: number): string {
-  const d = Math.floor(seconds / (24 * 3600));
-  const h = Math.floor((seconds % (24 * 3600)) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-
-  const parts = [];
-  if (d > 0) parts.push(`${d} ngày`);
-  if (h > 0 || d > 0) parts.push(`${h} giờ`);
-  if (m > 0 || h > 0 || d > 0) parts.push(`${m} phút`);
-  parts.push(`${s} giây`);
-  return parts.join(' ');
-}
-
-function formatDateTimeVN(iso: string): string {
-  try {
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
-    return new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit'
-    }).format(d);
-  } catch {
-    return iso;
-  }
-}
-
-function formatNumber(num: number | null): string {
-  if (num === null || num === undefined || num < 0) return 'chưa có ước lượng';
-  return new Intl.NumberFormat('vi-VN').format(num);
+function KpiSkeleton() {
+  return (
+    <div className="sys-sk-stack" aria-hidden="true">
+      <div className="sys-sk sys-sk--tall" style={{ width: '60%' }} />
+      <div className="sys-sk" style={{ width: '80%' }} />
+    </div>
+  );
 }
 
 export default function SystemHealthPage() {
@@ -151,12 +46,9 @@ export default function SystemHealthPage() {
   const [autoRefresh, setAutoRefresh] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const autoRefreshRef = useRef(autoRefresh);
-  autoRefreshRef.current = autoRefresh;
-
   const [currentUser, setCurrentUser] = useState<{ username: string; role: string } | null>(null);
 
-  // Verify IT role on mount
+  // Verify IT role on mount (SY-100): không IT → màn "Quyền truy cập bị giới hạn" + tự chuyển sau 2 s
   useEffect(() => {
     const user = getUserInfo();
     setCurrentUser(user);
@@ -170,7 +62,7 @@ export default function SystemHealthPage() {
     }
   }, [router]);
 
-  // Fetch overview from backend
+  // Fetch overview from backend (SY-102, SY-103, SY-EP-04)
   const fetchOverview = useCallback(async (isProbe = false) => {
     try {
       if (isProbe) setRefreshing(true);
@@ -181,7 +73,7 @@ export default function SystemHealthPage() {
 
       if (!res.ok) {
         if (res.status === 403) {
-          throw new Error('Bạn không có quyền truy cập trang này (Chỉ dành cho vai trò IT).');
+          throw new Error(SYSTEM_HEALTH_FORBIDDEN_MESSAGE);
         }
         const errJson = await res.json().catch(() => ({}));
         throw new Error(errJson.error || `Yêu cầu thất bại (${res.status})`);
@@ -204,545 +96,280 @@ export default function SystemHealthPage() {
   }, [fetchOverview]);
 
   // 30s Auto Refresh timer với Page Visibility (tạm dừng khi tab ẩn, chạy ngay khi quay lại)
-  useVisibilityInterval(
-    () => fetchOverview(false),
-    30000,
-    { enabled: autoRefresh }
-  );
+  useVisibilityInterval(() => fetchOverview(false), 30000, { enabled: autoRefresh });
 
-  // Compute Alert thresholds with safe nested optional chaining
-  const isHighRam = (data?.memory?.systemUsagePercent || 0) > 80;
-  const isHighDbLatency = (data?.database?.avgLatencyMs || 0) > 800;
-  const hasServerErrors = (data?.metrics?.total5xxErrors || 0) > 0;
-
-  // Chart data 1: Route Latency p50 vs p95 (Top 6 routes)
-  const routeChartData = (data?.metrics?.routes || []).slice(0, 6).map((r) => ({
-    name: r.routePattern.length > 20 ? r.routePattern.slice(-18) : r.routePattern,
-    fullName: r.routePattern,
-    p50: r.p50,
-    p95: r.p95,
-    requests: r.totalRequests
-  }));
-
-  // Chart data 2: In-Memory Caches Hits vs Misses
-  const cacheChartData = data?.caches
-    ? [
-        {
-          name: 'Auth User',
-          hits: data.caches.authUserCache?.hits ?? 0,
-          misses: data.caches.authUserCache?.misses ?? 0,
-          ratio: `${((data.caches.authUserCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
-        },
-        {
-          name: 'Permissions',
-          hits: data.caches.permissionCache?.hits ?? 0,
-          misses: data.caches.permissionCache?.misses ?? 0,
-          ratio: `${((data.caches.permissionCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
-        },
-        {
-          name: 'Reports',
-          hits: data.caches.reportSummaryCache?.hits ?? 0,
-          misses: data.caches.reportSummaryCache?.misses ?? 0,
-          ratio: `${((data.caches.reportSummaryCache?.hitRatio ?? 0) * 100).toFixed(1)}%`
-        }
-      ]
-    : [];
-
-  // Chart data 3: Database 3 Pings
-  const dbPingsData = data?.database?.pingsMs
-    ? data.database.pingsMs.map((ms, idx) => ({
-        ping: `Lần ${idx + 1}`,
-        ms: ms >= 0 ? ms : 0
-      }))
-    : [];
+  // Compute Alert thresholds (SY-105, SY-106)
+  const highRam = isHighRam(data);
+  const highDb = isHighDbLatency(data);
+  const dbTone = dbCardTone(data);
+  const routeChartData = buildRouteChartData(data?.metrics?.routes);
+  const cacheChartData = buildCacheChartData(data?.caches);
+  const memPct = data?.memory?.systemUsagePercent ?? 0;
 
   if (currentUser && currentUser.role !== 'IT') {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center max-w-md mx-auto">
-        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-4">
-          <ShieldAlert size={32} />
+      <div className="sys-page">
+        <div className="sys-page-inner" style={{ maxWidth: 640 }}>
+          <StateBlock
+            kind="forbidden"
+            title="Quyền truy cập bị giới hạn"
+            message="Trang Giám sát Sức khỏe Hệ thống chuyên sâu chỉ dành cho tài khoản vai trò IT. Đang chuyển bạn về Bảng điều khiển..."
+            actionLabel="Về Bảng điều khiển ngay"
+            onAction={() => router.push('/')}
+          />
         </div>
-        <h2 className="text-xl font-bold text-[var(--fp-text-primary)]">Quyền truy cập bị giới hạn</h2>
-        <p className="text-sm text-[var(--fp-text-muted)] mt-2">
-          Trang Giám sát Sức khỏe Hệ thống chuyên sâu chỉ dành cho tài khoản vai trò <strong>IT</strong>. Đang chuyển bạn về Bảng điều khiển...
-        </p>
-        <button
-          onClick={() => router.push('/')}
-          className="mt-6 px-5 py-2.5 rounded-xl font-semibold bg-[var(--fp-accent)] text-white hover:opacity-90 transition-opacity text-sm shadow-sm"
-        >
-          Về Bảng điều khiển ngay
-        </button>
       </div>
     );
   }
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20 shadow-sm">
-              <Activity size={24} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-[var(--fp-text-primary)] tracking-tight">
-                  Giám sát hệ thống (System Health)
-                </h1>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 uppercase tracking-wider">
-                  Chỉ dành cho IT
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-[var(--fp-text-muted)]">
-                Theo dõi hiệu năng phần cứng, cơ sở dữ liệu, bộ nhớ đệm và lưu lượng thời gian thực
-              </p>
-            </div>
-          </div>
-        </div>
+    <div className="sys-page">
+      <div className="sys-page-inner">
+        {/* SY-101…SY-103 */}
+        <SysHead
+          title="Giám sát hệ thống (System Health)"
+          chips={<Chip tone="info">Chỉ dành cho IT</Chip>}
+          subtitle="Theo dõi hiệu năng phần cứng, cơ sở dữ liệu, bộ nhớ đệm và lưu lượng thời gian thực"
+          actions={
+            <>
+              <button
+                type="button"
+                className="calm-btn"
+                onClick={() => setAutoRefresh(!autoRefresh)}
+                aria-pressed={autoRefresh}
+                aria-label={`Tự động làm mới mỗi 30 giây, hiện ${autoRefresh ? 'BẬT' : 'TẮT'}`}
+              >
+                <span className={`sys-ping${autoRefresh ? '' : ' sys-ping--mute'}`} aria-hidden="true" />
+                <span>Tự động làm mới (30s): {autoRefresh ? 'BẬT' : 'TẮT'}</span>
+              </button>
+              <button
+                type="button"
+                className="calm-btn calm-btn--primary"
+                onClick={() => fetchOverview(true)}
+                disabled={refreshing}
+                aria-label="Làm mới ngay, đo lại cơ sở dữ liệu"
+              >
+                <RotateCcw size={16} className={refreshing ? 'sys-spin' : ''} aria-hidden="true" />
+                <span>Làm mới ngay</span>
+              </button>
+            </>
+          }
+        />
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-3">
-          {/* Auto Refresh Toggle */}
-          <button
-            onClick={() => setAutoRefresh(!autoRefresh)}
-            className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
-              autoRefresh
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                : 'bg-[var(--fp-bg-panel)] text-[var(--fp-text-muted)] border-[var(--fp-border)] hover:text-[var(--fp-text-primary)]'
-            }`}
-          >
-            <span className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-zinc-500'}`} />
-            <span>Tự động làm mới (30s): {autoRefresh ? 'BẬT' : 'TẮT'}</span>
-          </button>
-
-          {/* Manual Refresh Button (Sends probe=1) */}
-          <button
-            onClick={() => fetchOverview(true)}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--fp-accent)] text-white hover:opacity-90 transition-all shadow-sm disabled:opacity-50"
-          >
-            <RotateCcw size={14} className={refreshing ? 'animate-spin' : ''} />
-            <span>Làm mới ngay</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Info Notice Banner */}
-      <div className="p-3.5 rounded-2xl border border-blue-500/20 bg-blue-500/5 flex items-center justify-between gap-3 text-xs text-[var(--fp-text-primary)]">
-        <div className="flex items-center gap-2.5">
-          <Info size={16} className="text-blue-400 shrink-0" />
+        {/* SY-104: ghi chú + "Cập nhật lúc" (hiện cả mobile) */}
+        <div className="sys-note" role="note">
           <span>
-            <strong className="font-semibold text-blue-400">Ghi chú hệ thống:</strong> Số liệu đo lường trong RAM sẽ tự động thiết lập lại khi máy chủ khởi động lại; vui lòng đối chiếu cùng thông số Uptime.
+            <strong className="sys-strong" style={{ color: 'var(--calm-ink)' }}>Ghi chú hệ thống:</strong> Số liệu đo lường trong RAM sẽ tự động thiết lập lại khi máy chủ khởi động lại; vui lòng đối chiếu cùng thông số Uptime.
           </span>
+          <span className="sys-spacer" />
+          {data && <span className="sys-mono sys-caption" style={{ fontSize: 13 }}>Cập nhật lúc: {formatDateTimeVN(data.serverTime)}</span>}
         </div>
-        {data && (
-          <span className="font-mono text-[11px] text-[var(--fp-text-muted)] shrink-0 hidden md:inline">
-            Cập nhật lúc: {formatDateTimeVN(data.serverTime)}
-          </span>
+
+        {/* SY-105, SY-106, SY-107 */}
+        {highRam && (
+          <div className="sys-alert" role="alert">
+            <span><strong className="sys-alert-title">CẢNH BÁO TÀI NGUYÊN:</strong> Mức sử dụng bộ nhớ hệ thống đang vượt ngưỡng an toàn ({memPct}% &gt; 80%). Có thể cần dọn dẹp hoặc mở rộng tài nguyên máy chủ.</span>
+          </div>
         )}
-      </div>
-
-      {/* Active Threshold Alert Banners */}
-      {isHighRam && (
-        <div className="p-4 rounded-2xl border border-red-500/30 bg-red-500/10 flex items-start gap-3 animate-pulse">
-          <Flame size={20} className="text-red-400 shrink-0 mt-0.5" />
-          <div className="text-xs sm:text-sm text-red-200">
-            <strong className="font-bold">CẢNH BÁO TÀI NGUYÊN:</strong> Mức sử dụng bộ nhớ hệ thống đang vượt ngưỡng an toàn ({data?.memory?.systemUsagePercent ?? 0}% &gt; 80%). Có thể cần dọn dẹp hoặc mở rộng tài nguyên máy chủ.
+        {highDb && (
+          <div className="sys-alert sys-alert--warn" role="alert">
+            <span><strong className="sys-alert-title">CẢNH BÁO DATABASE:</strong> Độ trễ kết nối cơ sở dữ liệu đang ở mức cao ({data?.database?.avgLatencyMs}ms &gt; 800ms). Vui lòng kiểm tra kết nối mạng hoặc tải của cụm máy chủ DB.</span>
           </div>
-        </div>
-      )}
-
-      {isHighDbLatency && (
-        <div className="p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-3">
-          <AlertTriangle size={20} className="text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-xs sm:text-sm text-amber-200">
-            <strong className="font-bold">CẢNH BÁO DATABASE:</strong> Độ trễ kết nối cơ sở dữ liệu đang ở mức cao ({data?.database?.avgLatencyMs}ms &gt; 800ms). Vui lòng kiểm tra kết nối mạng hoặc tải của cụm máy chủ DB.
+        )}
+        {error && (
+          <div className="sys-alert" role="alert">
+            <span className="sys-alert-title">Không thể tải chỉ số giám sát hệ thống</span>
+            <span className="sys-alert-body">{error}</span>
+            <button type="button" className="calm-btn calm-btn--sm" onClick={() => fetchOverview(true)} disabled={refreshing}>Thử lại</button>
           </div>
-        </div>
-      )}
+        )}
 
-      {error && (
-        <div className="p-4 rounded-2xl border border-red-500/30 bg-red-500/10 flex items-center gap-3 text-red-400 text-xs sm:text-sm">
-          <AlertCircle size={18} className="shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+        {/* SY-108…SY-111: KPI */}
+        <section className="sys-kpis" aria-label="Chỉ số chính">
+          <div className={`sys-card sys-kpi${dbTone === 'danger' ? ' sys-kpi--danger' : dbTone === 'warn' ? ' sys-kpi--warn' : ''}`}>
+            <span className="sys-lbl" style={{ margin: 0 }}>Cơ sở dữ liệu</span>
+            {loading ? (
+              <KpiSkeleton />
+            ) : data?.database ? (
+              <>
+                <span className={`sys-kpi-n ${dbTone === 'danger' ? 'sys-danger' : dbTone === 'warn' ? 'sys-warn' : 'sys-ok'}`}>{data.database.avgLatencyMs} ms</span>
+                <div><Chip tone={data.database.status === 'healthy' ? 'ok' : 'danger'}>{data.database.status}</Chip></div>
+                <div className="sys-row sys-caption" style={{ gap: 6 }}>
+                  <span>3 Pings:</span>
+                  {data.database.pingsMs.map((p, idx) => (
+                    <Chip key={idx} tone={latencyTone(p)}>{p}ms</Chip>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="sys-kpi-n sys-muted">Chưa đo</span>
+                <div className="sys-caption">3 Pings: bấm &quot;Làm mới&quot; để đo</div>
+              </>
+            )}
+          </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Database Latency */}
-        <div
-          className={`p-4 sm:p-5 rounded-2xl border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
-            isHighDbLatency
-              ? 'border-red-500/40 bg-red-500/5'
-              : (data?.database?.avgLatencyMs || 0) > 300
-              ? 'border-amber-500/30'
-              : 'border-[var(--fp-border)]'
-          }`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-              Cơ sở dữ liệu
-            </span>
-            <div
-              className={`p-2 rounded-xl ${
-                data?.database?.status === 'healthy'
-                  ? 'bg-emerald-500/10 text-emerald-400'
-                  : 'bg-red-500/10 text-red-400'
-              }`}
-            >
-              <Database size={18} />
+          <div className={`sys-card sys-kpi${highRam ? ' sys-kpi--danger' : ''}`}>
+            <span className="sys-lbl" style={{ margin: 0 }}>Bộ nhớ hệ thống</span>
+            {loading ? (
+              <KpiSkeleton />
+            ) : (
+              <>
+                <span className={`sys-kpi-n${highRam ? ' sys-danger' : ''}`}>{memPct}%</span>
+                <div className="sys-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, Math.max(0, memPct))}%`, background: highRam ? 'var(--calm-danger-text)' : 'var(--calm-navy)' }} />
+                </div>
+                <div className="sys-muted">({memoryUsedMB(data)} / {data?.memory?.systemTotalMB ?? 0} MB)</div>
+                <div className="sys-caption">Heap: <span className="sys-mono" style={{ fontSize: 12 }}>{data?.memory?.heapUsedMB ?? 0} MB</span> · RSS: <span className="sys-mono" style={{ fontSize: 12 }}>{data?.memory?.rssMB ?? 0} MB</span></div>
+              </>
+            )}
+          </div>
+
+          <div className="sys-card sys-kpi">
+            <span className="sys-lbl" style={{ margin: 0 }}>Thời gian chạy (Uptime)</span>
+            {loading ? (
+              <KpiSkeleton />
+            ) : (
+              <>
+                <span className="sys-kpi-n sys-kpi-n--sm">{formatUptime(data?.uptimeSeconds || 0)}</span>
+                <div className="sys-muted">Node <span className="sys-mono">{data?.nodeVersion}</span></div>
+                <div className="sys-caption">Commit <span className="sys-code">{commitLabel(data?.commitHash)}</span></div>
+              </>
+            )}
+          </div>
+
+          <div className="sys-card sys-kpi">
+            <span className="sys-lbl" style={{ margin: 0 }}>Kết nối thời gian thực</span>
+            {loading ? (
+              <KpiSkeleton />
+            ) : (
+              <>
+                <span className="sys-kpi-n">{data?.socket?.connectedSockets ?? 0}</span>
+                <div className="sys-muted">sockets đang mở</div>
+                <div className="sys-caption"><span className="sys-ping" aria-hidden="true" />{data?.socket?.activeLocationStreamingUsers ?? 0} nhân viên đang stream GPS (2m)</div>
+              </>
+            )}
+          </div>
+        </section>
+
+        {/* SY-112, SY-113 */}
+        <SystemHealthCharts loading={loading} totalRequests={data?.metrics?.totalRequests || 0} routeChartData={routeChartData} cacheChartData={cacheChartData} />
+
+        {/* SY-114…SY-116 */}
+        <section className="sys-kpis" aria-label="Ước lượng bảng">
+          {[
+            { name: 'Dữ liệu Location (Tọa độ)', value: data?.tableEstimates?.location ?? null },
+            { name: 'Dữ liệu AuditLog (Nhật ký)', value: data?.tableEstimates?.auditLog ?? null },
+            { name: 'Dữ liệu Checkin (Chấm công)', value: data?.tableEstimates?.checkin ?? null },
+          ].map((e) => (
+            <div key={e.name} className="sys-card sys-kpi" style={{ flex: '1 1 200px' }}>
+              <span className="sys-lbl" style={{ margin: 0 }}>{e.name}</span>
+              <span className="sys-kpi-n" style={{ fontSize: 20 }}>{loading ? '...' : formatNumber(e.value)}</span>
+              <span className="sys-caption">Ước lượng pg_class (cache 5p)</span>
             </div>
+          ))}
+        </section>
+
+        {/* SY-117: bảng route */}
+        <section className="sys-card" aria-labelledby="health-routes-title">
+          <div className="sys-card-head">
+            <h2 id="health-routes-title" className="sys-card-title">Thống kê Hiệu năng API theo Route</h2>
+            <Chip tone="mute">{data?.metrics?.routes?.length || 0} routes</Chip>
           </div>
-          {loading ? (
-            <div className="h-10 bg-[var(--fp-border)]/50 rounded-xl animate-pulse" />
-          ) : (
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span
-                  className={`text-2xl font-bold font-mono ${
-                    isHighDbLatency
-                      ? 'text-red-400'
-                      : (data?.database?.avgLatencyMs || 0) > 300
-                      ? 'text-amber-400'
-                      : 'text-emerald-400'
-                  }`}
-                >
-                  {data?.database ? `${data.database.avgLatencyMs} ms` : 'Chưa đo'}
-                </span>
-                <span className="text-xs text-[var(--fp-text-muted)]">
-                  {data?.database ? `(${data.database.status})` : ''}
-                </span>
-              </div>
-              <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 font-mono">
-                <span>3 Pings:</span>
-                {data?.database?.pingsMs ? (
-                  data.database.pingsMs.map((p, idx) => (
-                    <span
-                      key={idx}
-                      className={`px-1 rounded ${
-                        p > 800 ? 'bg-red-500/20 text-red-400' : p > 300 ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/10 text-emerald-400'
-                      }`}
-                    >
-                      {p}ms
-                    </span>
+          <div className="sys-card-note">Giới hạn tối đa 50 routes trong vòng đệm RAM, không lưu tham số nhạy cảm</div>
+          <div className="sys-table-wrap">
+            <table className="sys-table" style={{ minWidth: 760 }}>
+              <thead>
+                <tr>
+                  <th scope="col">Route Pattern</th>
+                  <th scope="col" className="num">Tổng Request</th>
+                  <th scope="col" className="num">Lỗi 5xx</th>
+                  <th scope="col" className="num">p50 (ms)</th>
+                  <th scope="col" className="num">p95 (ms)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  Array.from({ length: 4 }).map((_, i) => (
+                    <tr key={i} className="sys-sk-row">
+                      <td><div className="sys-sk" style={{ width: 192 }} /></td>
+                      <td className="num"><div className="sys-sk" style={{ width: 64, marginLeft: 'auto' }} /></td>
+                      <td className="num"><div className="sys-sk" style={{ width: 48, marginLeft: 'auto' }} /></td>
+                      <td className="num"><div className="sys-sk" style={{ width: 56, marginLeft: 'auto' }} /></td>
+                      <td className="num"><div className="sys-sk" style={{ width: 56, marginLeft: 'auto' }} /></td>
+                    </tr>
                   ))
+                ) : (data?.metrics?.routes || []).length === 0 ? (
+                  <tr><td colSpan={5} className="sys-cell-empty">Chưa có lưu lượng API nào được ghi nhận</td></tr>
                 ) : (
-                  <span>bấm &quot;Làm mới&quot; để đo</span>
+                  data?.metrics?.routes?.map((r, idx) => (
+                    <tr key={idx}>
+                      <td className="sys-code" style={{ background: 'transparent' }}>{r.routePattern}</td>
+                      <td className="num sys-mono">{r.totalRequests.toLocaleString()}</td>
+                      <td className="num">{r.errors5xx > 0 ? <Chip tone="danger">{r.errors5xx}</Chip> : <span className="sys-muted">0</span>}</td>
+                      <td className="num sys-mono sys-ok">{r.p50} ms</td>
+                      <td className="num"><Chip tone={r.p95 > 800 ? 'danger' : r.p95 > 300 ? 'warn' : 'info'}>{r.p95} ms</Chip></td>
+                    </tr>
+                  ))
                 )}
-              </div>
-            </div>
-          )}
-        </div>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-        {/* Card 2: Memory Usage */}
-        <div
-          className={`p-4 sm:p-5 rounded-2xl border bg-[var(--fp-bg-panel)] shadow-sm transition-all ${
-            isHighRam ? 'border-red-500/40 bg-red-500/5' : 'border-[var(--fp-border)]'
-          }`}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-              Bộ nhớ hệ thống
-            </span>
-            <div className={`p-2 rounded-xl ${isHighRam ? 'bg-red-500/10 text-red-400' : 'bg-blue-500/10 text-blue-400'}`}>
-              <Cpu size={18} />
-            </div>
+        {/* SY-118: 20 lỗi 5xx gần nhất */}
+        <section className="sys-card" aria-labelledby="health-5xx-title">
+          <div className="sys-card-head">
+            <h2 id="health-5xx-title" className="sys-card-title">20 Lỗi 5xx Gần Nhất (Vòng đệm RAM)</h2>
+            <Chip tone={(data?.recent5xxErrors?.length || 0) > 0 ? 'danger' : 'mute'}>{data?.recent5xxErrors?.length || 0} sự kiện</Chip>
           </div>
-          {loading ? (
-            <div className="h-10 bg-[var(--fp-border)]/50 rounded-xl animate-pulse" />
-          ) : (
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className={`text-2xl font-bold font-mono ${isHighRam ? 'text-red-400' : 'text-[var(--fp-text-primary)]'}`}>
-                  {data?.memory?.systemUsagePercent ?? 0}%
-                </span>
-                <span className="text-xs text-[var(--fp-text-muted)]">
-                  ({Math.round((data?.memory?.systemTotalMB || 0) - (data?.memory?.systemFreeMB || 0))} / {data?.memory?.systemTotalMB ?? 0} MB)
-                </span>
-              </div>
-              <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between font-mono">
-                <span>Heap: {data?.memory?.heapUsedMB ?? 0} MB</span>
-                <span>RSS: {data?.memory?.rssMB ?? 0} MB</span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Card 3: Uptime & Version */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-              Thời gian chạy (Uptime)
-            </span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <Clock size={18} />
-            </div>
-          </div>
-          {loading ? (
-            <div className="h-10 bg-[var(--fp-border)]/50 rounded-xl animate-pulse" />
-          ) : (
-            <div>
-              <div className="text-sm sm:text-base font-bold text-[var(--fp-text-primary)] truncate">
-                {formatUptime(data?.uptimeSeconds || 0)}
-              </div>
-              <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center justify-between font-mono">
-                <span>Node {data?.nodeVersion}</span>
-                <span className="px-1.5 py-0.2 rounded bg-[var(--fp-bg-base)] border border-[var(--fp-border)]">
-                  {data?.commitHash ? data.commitHash.slice(0, 7) : 'dev'}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Card 4: Sockets & Active Users */}
-        <div className="p-4 sm:p-5 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-              Kết nối thời gian thực
-            </span>
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
-              <Radio size={18} />
-            </div>
-          </div>
-          {loading ? (
-            <div className="h-10 bg-[var(--fp-border)]/50 rounded-xl animate-pulse" />
-          ) : (
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold font-mono text-[var(--fp-text-primary)]">
-                  {data?.socket?.connectedSockets ?? 0}
-                </span>
-                <span className="text-xs text-[var(--fp-text-muted)]">sockets đang mở</span>
-              </div>
-              <div className="mt-2 text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1.5 font-mono">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 inline-block animate-ping" />
-                <span>{data?.socket?.activeLocationStreamingUsers ?? 0} nhân viên đang stream GPS (2m)</span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Visual Charts Section (Dynamic Recharts) */}
-      <SystemHealthCharts
-        loading={loading}
-        totalRequests={data?.metrics?.totalRequests || 0}
-        routeChartData={routeChartData}
-        cacheChartData={cacheChartData}
-      />
-
-      {/* Row Estimates and Cron Section */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {/* Location Row Count */}
-        <div className="p-4 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-between">
-          <div>
-            <span className="text-xs text-[var(--fp-text-muted)] block mb-1">
-              Dữ liệu Location (Tọa độ)
-            </span>
-            <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates?.location ?? null)}
-            </div>
-            <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
-          </div>
-          <div className="p-3 rounded-xl bg-cyan-500/10 text-cyan-400">
-            <Radio size={20} />
-          </div>
-        </div>
-
-        {/* AuditLog Row Count */}
-        <div className="p-4 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-between">
-          <div>
-            <span className="text-xs text-[var(--fp-text-muted)] block mb-1">
-              Dữ liệu AuditLog (Nhật ký)
-            </span>
-            <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates?.auditLog ?? null)}
-            </div>
-            <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
-          </div>
-          <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-400">
-            <Layers size={20} />
-          </div>
-        </div>
-
-        {/* Checkin Row Count */}
-        <div className="p-4 rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] flex items-center justify-between">
-          <div>
-            <span className="text-xs text-[var(--fp-text-muted)] block mb-1">
-              Dữ liệu Checkin (Chấm công)
-            </span>
-            <div className="text-lg font-bold font-mono text-[var(--fp-text-primary)]">
-              {loading ? '...' : formatNumber(data?.tableEstimates?.checkin ?? null)}
-            </div>
-            <span className="text-[10px] text-[var(--fp-text-muted)]">Ước lượng pg_class (cache 5p)</span>
-          </div>
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400">
-            <CheckCircle2 size={20} />
-          </div>
-        </div>
-      </div>
-
-      {/* Routes Performance Metrics Table */}
-      <div className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--fp-border)] flex items-center justify-between">
-          <div>
-            <h3 className="font-bold text-sm text-[var(--fp-text-primary)]">
-              Thống kê Hiệu năng API theo Route
-            </h3>
-            <p className="text-xs text-[var(--fp-text-muted)]">
-              Giới hạn tối đa 50 routes trong vòng đệm RAM, không lưu tham số nhạy cảm
-            </p>
-          </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-[var(--fp-bg-base)] border border-[var(--fp-border)] text-[var(--fp-text-muted)] font-mono">
-            {data?.metrics?.routes?.length || 0} routes
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[var(--fp-bg-base)] text-[var(--fp-text-muted)] uppercase tracking-wider font-semibold border-b border-[var(--fp-border)]">
-              <tr>
-                <th className="py-3 px-4">Route Pattern</th>
-                <th className="py-3 px-4 w-32 text-right">Tổng Request</th>
-                <th className="py-3 px-4 w-28 text-right">Lỗi 5xx</th>
-                <th className="py-3 px-4 w-28 text-right">p50 (ms)</th>
-                <th className="py-3 px-4 w-28 text-right">p95 (ms)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--fp-border)]">
-              {loading ? (
-                Array.from({ length: 4 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-48" /></td>
-                    <td className="py-3.5 px-4 text-right"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-16 ml-auto" /></td>
-                    <td className="py-3.5 px-4 text-right"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-12 ml-auto" /></td>
-                    <td className="py-3.5 px-4 text-right"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-14 ml-auto" /></td>
-                    <td className="py-3.5 px-4 text-right"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-14 ml-auto" /></td>
-                  </tr>
-                ))
-              ) : (data?.metrics?.routes || []).length === 0 ? (
+          <div className="sys-card-note">Message đã được lọc bỏ thông tin nhạy cảm (token, mật khẩu, email, connection string)</div>
+          <div className="sys-table-wrap">
+            <table className="sys-table" style={{ minWidth: 860 }}>
+              <thead>
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-[var(--fp-text-muted)]">
-                    Chưa có lưu lượng API nào được ghi nhận
-                  </td>
+                  <th scope="col">Thời gian (Giờ VN)</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Route Pattern</th>
+                  <th scope="col">Mã lỗi</th>
+                  <th scope="col">Thông điệp lỗi (Sanitized)</th>
                 </tr>
-              ) : (
-                data?.metrics?.routes?.map((r, idx) => (
-                  <tr key={idx} className="hover:bg-[var(--fp-bg-hover)] transition-colors font-mono">
-                    <td className="py-3 px-4 font-semibold text-[var(--fp-text-primary)]">
-                      {r.routePattern}
-                    </td>
-                    <td className="py-3 px-4 text-right text-[var(--fp-text-muted)]">
-                      {r.totalRequests.toLocaleString()}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {r.errors5xx > 0 ? (
-                        <span className="px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 font-bold border border-red-500/20">
-                          {r.errors5xx}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--fp-text-muted)]">0</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right text-emerald-400 font-medium">
-                      {r.p50} ms
-                    </td>
-                    <td
-                      className={`py-3 px-4 text-right font-medium ${
-                        r.p95 > 800 ? 'text-red-400 font-bold' : r.p95 > 300 ? 'text-amber-400' : 'text-indigo-400'
-                      }`}
-                    >
-                      {r.p95} ms
+              </thead>
+              <tbody>
+                {loading ? (
+                  Array.from({ length: 2 }).map((_, i) => (
+                    <tr key={i} className="sys-sk-row">
+                      <td><div className="sys-sk" style={{ width: 112 }} /></td>
+                      <td><div className="sys-sk" style={{ width: 48 }} /></td>
+                      <td><div className="sys-sk" style={{ width: 144 }} /></td>
+                      <td><div className="sys-sk" style={{ width: 40 }} /></td>
+                      <td><div className="sys-sk" style={{ width: 256 }} /></td>
+                    </tr>
+                  ))
+                ) : (data?.recent5xxErrors || []).length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>
+                      <div className="sys-cell-ok">
+                        <CheckCircle2 size={24} aria-hidden="true" />
+                        <span>Hệ thống hoạt động ổn định, không ghi nhận lỗi 5xx nào trong vòng đệm</span>
+                      </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* 20 Recent 5xx Server Errors */}
-      <div className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[var(--fp-border)] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldAlert size={18} className="text-red-400" />
-            <div>
-              <h3 className="font-bold text-sm text-[var(--fp-text-primary)]">
-                20 Lỗi 5xx Gần Nhất (Vòng đệm RAM)
-              </h3>
-              <p className="text-xs text-[var(--fp-text-muted)]">
-                Message đã được lọc bỏ thông tin nhạy cảm (token, mật khẩu, email, connection string)
-              </p>
-            </div>
+                ) : (
+                  data?.recent5xxErrors?.map((err, idx) => (
+                    <tr key={idx}>
+                      <td className="sys-mono sys-nowrap sys-muted">{formatDateTimeVN(err.timestamp)}</td>
+                      <td><Chip tone="mute">{err.method}</Chip></td>
+                      <td className="sys-code" style={{ background: 'transparent' }}>{err.routePattern}</td>
+                      <td><Chip tone="danger">{err.status}</Chip></td>
+                      <td className="sys-muted" style={{ fontFamily: 'var(--calm-font-mono)', fontSize: 12, overflowWrap: 'anywhere' }}>{err.message}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-red-500/10 text-red-400 font-bold border border-red-500/20">
-            {data?.recent5xxErrors?.length || 0} sự kiện
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[var(--fp-bg-base)] text-[var(--fp-text-muted)] uppercase tracking-wider font-semibold border-b border-[var(--fp-border)]">
-              <tr>
-                <th className="py-3 px-4 w-44">Thời gian (Giờ VN)</th>
-                <th className="py-3 px-4 w-24">Method</th>
-                <th className="py-3 px-4 w-48">Route Pattern</th>
-                <th className="py-3 px-4 w-20">Mã lỗi</th>
-                <th className="py-3 px-4">Thông điệp lỗi (Sanitized)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--fp-border)]">
-              {loading ? (
-                Array.from({ length: 2 }).map((_, i) => (
-                  <tr key={i} className="animate-pulse">
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-28" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-12" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-36" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-10" /></td>
-                    <td className="py-3.5 px-4"><div className="h-4 bg-[var(--fp-border)]/50 rounded w-64" /></td>
-                  </tr>
-                ))
-              ) : (data?.recent5xxErrors || []).length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-emerald-400 font-medium">
-                    <div className="flex flex-col items-center gap-1.5">
-                      <CheckCircle2 size={24} className="text-emerald-400" />
-                      <span>Hệ thống hoạt động ổn định, không ghi nhận lỗi 5xx nào trong vòng đệm</span>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                data?.recent5xxErrors?.map((err, idx) => (
-                  <tr key={idx} className="hover:bg-[var(--fp-bg-hover)] transition-colors font-mono">
-                    <td className="py-3 px-4 text-[var(--fp-text-muted)] whitespace-nowrap">
-                      {formatDateTimeVN(err.timestamp)}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded bg-[var(--fp-bg-base)] border border-[var(--fp-border)] font-bold text-[var(--fp-text-primary)]">
-                        {err.method}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-[var(--fp-text-primary)]">
-                      {err.routePattern}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-full bg-red-500/10 text-red-400 font-bold border border-red-500/20">
-                        {err.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-red-400/90 font-mono text-[11px] break-all">
-                      {err.message}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        </section>
       </div>
     </div>
   );

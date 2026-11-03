@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useMemo, useEffect } from 'react';
+import { BufferGeometry } from 'three';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGfxQuality } from '../hooks/useGfxQuality';
@@ -9,7 +10,7 @@ interface CommandCenterGlobeProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
 }
 
 // Generate Fibonacci sphere points
@@ -47,7 +48,7 @@ export default function CommandCenterGlobe({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePos = { x: 0, y: 0 },
+  mousePosRef,
 }: CommandCenterGlobeProps) {
   const { tier } = useGfxQuality();
   const globeGroupRef = useRef<THREE.Group>(null);
@@ -140,6 +141,9 @@ export default function CommandCenterGlobe({
   }, [radius, isLowTier]);
 
   // Starfield dust particles
+  const arcGeometries = useMemo(() => arcPointsList.map(pts => new BufferGeometry().setFromPoints(pts)), [arcPointsList]);
+  useEffect(() => () => arcGeometries.forEach(geo => geo.dispose()), [arcGeometries]);
+
   const starParticles = useMemo(() => {
     const count = isLowTier ? 120 : 350;
     const pos = new Float32Array(count * 3);
@@ -166,6 +170,8 @@ export default function CommandCenterGlobe({
     const aspect = size.width / Math.max(1, size.height);
     // Position globe comfortably on the right half on desktop viewports
     const globeBaseX = aspect > 1.25 ? Math.min(2.5, Math.max(1.85, aspect * 1.15)) : 0;
+
+    const mousePos = mousePosRef?.current ?? { x: 0, y: 0 };
 
     // 1. Globe slow rotation + mouse parallax
     if (globeGroupRef.current) {
@@ -305,7 +311,7 @@ export default function CommandCenterGlobe({
         {/* Arcs connecting nodes */}
         <group ref={arcsGroupRef}>
           {arcPointsList.map((pts, idx) => {
-            const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+            const lineGeo = arcGeometries[idx];
             const isRedError = isError && idx % 2 === 0;
             const ThreeLine = 'line' as any;
             return (

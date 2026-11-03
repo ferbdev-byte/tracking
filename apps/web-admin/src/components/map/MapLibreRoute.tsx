@@ -4,8 +4,6 @@ import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from '
 import {
   Map,
   MapRoute,
-  RouteProgress,
-  RouteMarker,
   MapMarker,
   MarkerContent,
   MarkerPopup,
@@ -18,13 +16,13 @@ import {
   isValidLatitude,
   isValidLongitude,
   calculateLngLatBounds,
-  calculateCumulativeDistances,
-  indexToDistanceFraction,
   geofencesToGeoJson,
   LngLatTuple,
 } from '@/lib/geoUtils';
 import { isReducedMotion } from '@/lib/motion';
 import { getCompanyLocation } from '@/config/mapConfig';
+import { useRouteReplay } from '../../hooks/useRouteReplay';
+import { normalizeRoute, splitRoute } from '../../lib/routeTimeline';
 import RouteReplayControl from '../RouteReplayControl';
 import { Building2, Camera, AlertTriangle, RefreshCw } from 'lucide-react';
 
@@ -51,7 +49,8 @@ export interface CheckinRecord {
 export interface MapLibreRouteProps {
   locations?: LocationRecord[];
   checkins?: CheckinRecord[];
-  focusedPoint?: { lat: number; lng: number } | null;
+  focusedPoint?: { lat: number; lng: number; time?: number } | null;
+  routeKey?: string;
   onFitRouteRequest?: number;
   routePoints?: [number, number, number, number | null, number | null][]; // [lat, lng, timeMs, speed, accuracy]
   routeLoading?: boolean;
@@ -132,6 +131,7 @@ function MapViewController({
   fitTrigger?: number;
 }) {
   const { map, isLoaded } = useMap();
+  const fitted = useRef<number | null>(null);
 
   useEffect(() => {
     if (!isLoaded || !map || !focusedPoint) return;
@@ -146,7 +146,9 @@ function MapViewController({
   }, [focusedPoint, isLoaded, map]);
 
   useEffect(() => {
-    if (!isLoaded || !map || !bounds) return;
+    if (!isLoaded || !map || !bounds || fitted.current === fitTrigger) return;
+    if (fitted.current === null && focusedPoint) { fitted.current = fitTrigger ?? 0; return; }
+    fitted.current = fitTrigger ?? 0;
 
     const reduced = isReducedMotion();
     const [[minLng, minLat], [maxLng, maxLat]] = bounds;
@@ -166,7 +168,7 @@ function MapViewController({
         [maxLng, maxLat],
       ],
       {
-        padding: { top: 60, bottom: 60, left: 60, right: 60 },
+        padding: { top: 50, bottom: 180, left: 50, right: 50 },
         maxZoom: 16,
         duration: reduced ? 0 : 800,
       }
@@ -370,6 +372,7 @@ export default function MapLibreRoute({
   routeError = null,
   routeMeta = null,
   selectedDate,
+  routeKey,
   geofences = EMPTY_GEOFENCES,
   className = '',
   onSwitchToLeaflet,
@@ -458,11 +461,6 @@ export default function MapLibreRoute({
     return calculateLngLatBounds(allCoords);
   }, [routeCoordinates, validCheckins]);
 
-  // Cumulative distances calculation matching map.tsx equirectangular formula
-  const cumulativeDistances = useMemo(() => {
-    return calculateCumulativeDistances(routeCoordinates);
-  }, [routeCoordinates]);
-
   // Initial center
   const initialCenter = useMemo<LngLatTuple>(() => {
     if (routeCoordinates.length > 0) return routeCoordinates[0];
@@ -509,93 +507,18 @@ export default function MapLibreRoute({
     return null;
   }, [routeCoordinates, locations]);
 
-  // =========================================================================
-  // REPLAY PLAYBACK STATE & CONTROLLER
-  // =========================================================================
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [speed, setSpeed] = useState<1 | 2 | 4 | 8>(1);
+  const replay = useRouteReplay(filteredRoutePoints, routeKey || selectedDate || '', focusedPoint);
+  const hasRoutePoints = replay.points.length > 0;
+  const safeIndex = replay.currentIndex;
+  const { isPlaying, speed } = replay;
+  const currentGpsPoint = replay.points[safeIndex] || null;
+  const displaySegments = useMemo(() => {
+    const points = hasRoutePoints ? replay.points : normalizeRoute(locations.map(point => [point.latitude, point.longitude, Date.parse(point.deviceTime), null, null]));
+    return splitRoute(points);
+  }, [replay.points, hasRoutePoints, locations]);
 
-  // Reset index when filteredRoutePoints change
-  useEffect(() => {
-    setCurrentIndex(0);
-    setIsPlaying(false);
-  }, [filteredRoutePoints]);
-
-  const hasRoutePoints = filteredRoutePoints.length > 0;
-  const safeIndex = hasRoutePoints
-    ? Math.min(Math.max(0, currentIndex), filteredRoutePoints.length - 1)
-    : 0;
-
-  // Real GPS point data at safeIndex (NO interpolation for real data integrity)
-  const currentGpsPoint = hasRoutePoints ? filteredRoutePoints[safeIndex] : null;
-
-  // Real distance fraction calculated from cumulative distances along vertices
-  const replayProgressFraction = useMemo(() => {
-    if (!hasRoutePoints || routeCoordinates.length < 2) return 0;
-    return indexToDistanceFraction(
-      safeIndex,
-      cumulativeDistances.cumulative,
-      cumulativeDistances.total
-    );
-  }, [hasRoutePoints, routeCoordinates.length, safeIndex, cumulativeDistances]);
-
-  // Animation frame replay loop with prefers-reduced-motion honor
-  const animFrameRef = useRef<number | null>(null);
-  const lastTimeRef = useRef<number>(0);
-  const accumulatedProgressRef = useRef<number>(0);
-
-  useEffect(() => {
-    // If reduced motion is preferred, disable continuous animation loop
-    if (isReducedMotion()) {
-      if (isPlaying) setIsPlaying(false);
-      return;
-    }
-
-    if (!isPlaying || filteredRoutePoints.length <= 1) {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = null;
-      }
-      return;
-    }
-
-    lastTimeRef.current = performance.now();
-
-    const tick = (now: number) => {
-      const deltaMs = now - lastTimeRef.current;
-      lastTimeRef.current = now;
-
-      // Base playback speed: 12 points per second at 1x
-      const pointsPerSecond = 12 * speed;
-      accumulatedProgressRef.current += (deltaMs / 1000) * pointsPerSecond;
-
-      if (accumulatedProgressRef.current >= 1) {
-        const steps = Math.floor(accumulatedProgressRef.current);
-        accumulatedProgressRef.current -= steps;
-
-        setCurrentIndex((prev) => {
-          const next = prev + steps;
-          if (next >= filteredRoutePoints.length - 1) {
-            setIsPlaying(false);
-            return filteredRoutePoints.length - 1;
-          }
-          return next;
-        });
-      }
-
-      animFrameRef.current = requestAnimationFrame(tick);
-    };
-
-    animFrameRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (animFrameRef.current) {
-        cancelAnimationFrame(animFrameRef.current);
-        animFrameRef.current = null;
-      }
-    };
-  }, [isPlaying, speed, filteredRoutePoints]);
+  const segmentCoordinates = useMemo(() => displaySegments.map(segment => segment.map(point => [point[1], point[0]] as LngLatTuple)), [displaySegments]);
+  const passedCoordinates = useMemo(() => displaySegments.map(segment => segment.filter(point => point[2] <= (currentGpsPoint?.[2] || 0)).map(point => [point[1], point[0]] as LngLatTuple)), [displaySegments, currentGpsPoint]);
 
   // Current Point stats
   const currentTimeStr = currentGpsPoint
@@ -664,79 +587,12 @@ export default function MapLibreRoute({
         {/* 1. Read-only Geofences Layer */}
         <GeofencesLayer geofences={geofences} />
 
-        {/* 2. Route Polylines (Two-layer: Muted background + Traveled highlight) */}
-        {routeCoordinates.length > 1 && (
-          hasRoutePoints ? (
-            /* Dual-layer Polyline with Replay Moving Marker */
-            <MapRoute
-              id="fieldpulse-main-route"
-              coordinates={routeCoordinates}
-              color="#64748b"
-              width={4}
-              opacity={0.35}
-              dashArray={[6, 6]}
-              progress={replayProgressFraction}
-            >
-              {/* Highlighted Traveled Line */}
-              <RouteProgress color="#2563eb" width={5} opacity={0.95} />
-
-              {/* Moving Marker at current progress */}
-              {currentGpsPoint && (
-                <RouteMarker at="progress">
-                  <MarkerContent>
-                    <div
-                      className={`relative w-9 h-9 flex items-center justify-center ${
-                        isLowAccuracy ? 'opacity-70' : 'opacity-100'
-                      }`}
-                    >
-                      <div
-                        className={`absolute inset-0 rounded-full ${
-                          isLowAccuracy ? 'bg-amber-400' : 'bg-blue-500'
-                        } animate-ping opacity-50`}
-                      />
-                      <div
-                        className={`absolute inset-0 z-10 ${
-                          isLowAccuracy
-                            ? 'bg-amber-500 border-amber-200'
-                            : 'bg-blue-600 border-white'
-                        } rounded-full border-[3px] shadow-xl flex items-center justify-center text-white`}
-                      >
-                        <div className="w-2.5 h-2.5 bg-white rounded-full" />
-                      </div>
-                    </div>
-                  </MarkerContent>
-                  <MarkerPopup closeButton>
-                    <div className="text-xs font-sans text-center">
-                      <b className="text-blue-700 dark:text-blue-400 block font-bold mb-1">
-                        Thời gian thực tế
-                      </b>
-                      <span className="font-mono text-slate-800 dark:text-slate-100 font-bold block mb-1">
-                        {currentTimeStr}
-                      </span>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
-                        <p>Vận tốc: {speedKmh} km/h</p>
-                        <p className={isLowAccuracy ? 'text-amber-600 font-bold' : ''}>
-                          Sai số: ±{accuracyMeters != null ? accuracyMeters : '—'}m{' '}
-                          {isLowAccuracy && '(Kém)'}
-                        </p>
-                      </div>
-                    </div>
-                  </MarkerPopup>
-                </RouteMarker>
-              )}
-            </MapRoute>
-          ) : (
-            /* Static fallback route when no routePoints */
-            <MapRoute
-              id="fieldpulse-fallback-route"
-              coordinates={routeCoordinates}
-              color="#3b82f6"
-              width={4}
-              opacity={0.8}
-              dashArray={[10, 10]}
-            />
-          )
-        )}
+        {/* Only join consecutive recorded points; never bridge missing GPS intervals. */}
+        {segmentCoordinates.map((segment, index) => segment.length > 1 && <MapRoute key={`segment-${index}`} id={`fieldpulse-segment-${index}`} coordinates={segment} color="#64748b" width={4} opacity={0.45} />)}
+        {hasRoutePoints && passedCoordinates.map((passed, index) => {
+          return passed.length > 1 ? <MapRoute key={`passed-${index}`} id={`fieldpulse-passed-${index}`} coordinates={passed} color="#2563eb" width={5} opacity={0.95} /> : null;
+        })}
+        {currentGpsPoint && !replay.isGap && <MapMarker longitude={currentGpsPoint[1]} latitude={currentGpsPoint[0]}><MarkerContent><div className="h-5 w-5 rounded-full border-[3px] border-white bg-blue-600 shadow-lg" /></MarkerContent><MarkerPopup><p className="text-sm font-semibold">Ghi nhận lúc {currentTimeStr}</p><p className="text-xs">Sai số: {accuracyMeters == null ? 'Chưa có' : `±${accuracyMeters} m`}</p></MarkerPopup></MapMarker>}
 
         {/* 3. Static Markers Layer (Memoized) */}
         <StaticMarkersLayer
@@ -750,14 +606,14 @@ export default function MapLibreRoute({
       </Map>
 
       {/* Legend inside map (Top Right corner) */}
-      <div className="absolute top-4 right-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-10 border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
+      <div className="absolute top-4 left-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-10 border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white" />
-          <span>XUẤT PHÁT (A)</span>
+          <span>BẮT ĐẦU</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white" />
-          <span>KẾT THÚC (B)</span>
+          <span>GHI NHẬN CUỐI</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white" />
@@ -771,26 +627,16 @@ export default function MapLibreRoute({
 
       {/* 4. Floating Route Replay Control Dock (outside Map container to prevent event capturing) */}
       <RouteReplayControl
-        routePoints={filteredRoutePoints}
+        routePoints={replay.points}
         currentIndex={safeIndex}
         isPlaying={isPlaying}
         speed={speed}
-        onIndexChange={(idx) => setCurrentIndex(idx)}
-        onTogglePlay={() => {
-          // If reduced motion is requested, do not autoplay continuous loop
-          if (isReducedMotion()) {
-            return;
-          }
-          if (safeIndex >= filteredRoutePoints.length - 1) {
-            setCurrentIndex(0);
-          }
-          setIsPlaying((prev) => !prev);
-        }}
-        onSpeedChange={(s) => setSpeed(s)}
-        onReset={() => {
-          setIsPlaying(false);
-          setCurrentIndex(0);
-        }}
+        missingInterval={replay.isGap}
+        currentTime={replay.time}
+        onTimeChange={replay.seek}
+        onTogglePlay={replay.toggle}
+        onSpeedChange={replay.setSpeed}
+        onReset={replay.reset}
         onFitRoute={() => setFitTriggerCount((c) => c + 1)}
         loading={routeLoading}
         error={routeError}

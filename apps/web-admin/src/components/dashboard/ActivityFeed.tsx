@@ -1,14 +1,18 @@
 import { memo } from 'react';
-import { Activity, X, Camera, MapPin } from 'lucide-react';
+import { Camera, MapPin } from 'lucide-react';
 import { StatusDot } from './DashboardUI';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
-import { Geofence, getPointNameForCoordinates, findGeofenceForPoint } from '../../lib/geoUtils';
-import EmptyState3D from '../ui/EmptyState3D';
+import { Geofence, findGeofenceForPoint } from '../../lib/geoUtils';
+import { Chip } from '../calm/Chip';
+import { StateBlock } from '../calm/StateBlock';
+import '../calm/dashboard/calm-dashboard.css';
 
-
+/**
+ * DB-150…156 · tab "Hoạt động" của panel trái (Calm). Nút đóng cũ gộp vào chuyển tab (DB-012/150 GỘP);
+ * `onClose` giữ trong props để tương thích nhưng không render nút X.
+ */
 export const ActivityFeed = memo(function ActivityFeed({
   isOpen,
-  onClose,
   activities,
   employees = [],
   geofences = [],
@@ -17,7 +21,7 @@ export const ActivityFeed = memo(function ActivityFeed({
   isLoading = false,
 }: {
   isOpen: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   activities: any[];
   employees?: EmployeeDetail[];
   geofences?: Geofence[];
@@ -28,54 +32,30 @@ export const ActivityFeed = memo(function ActivityFeed({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="w-full h-full flex-col overflow-hidden bg-[var(--fp-bg-panel)]/95 animate-fp-fade-up flex"
-      style={{ animationDelay: '0.1s' }}
-      aria-label="Hoạt động gần đây"
-    >
+    <div className="calm-db-panel-body">
       {/* Feed header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/10 shrink-0">
-        <Activity size={15} className="text-[var(--fp-accent)] ekg-monitor" aria-hidden="true" />
-        <span className="text-[13px] font-extrabold text-[#e8eef8] uppercase tracking-wider">
-          Hoạt động
-        </span>
+      <div className="calm-db-sechead">
+        <span className="calm-sec" aria-label="Hoạt động gần đây">Hoạt động</span>
         {isLoading ? (
-          <span className="ml-auto text-[10px] font-semibold text-[var(--fp-text-muted)] animate-pulse">
-            Đang tải...
-          </span>
+          <span className="calm-small">Đang tải...</span>
         ) : activities.length > 0 ? (
-          <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-green-500/10 text-green-500 border border-green-500/25">
-            {activities.length}
-          </span>
+          <Chip tone="mute">{activities.length}</Chip>
         ) : null}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Đóng hoạt động"
-          title="Đóng hoạt động"
-          className="ml-2 p-1 rounded-md text-[var(--fp-text-muted)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)] transition-colors active:scale-95 focus:outline-none focus:ring-1 focus:ring-[var(--fp-accent)]"
-        >
-          <X size={14} />
-        </button>
       </div>
 
       {/* Feed items */}
-      <div className={`flex-1 ${!isLoading && activities.length === 0 ? 'overflow-hidden flex flex-col justify-center' : 'overflow-y-auto'}`}>
-        {isLoading ? (
-          <div className="divide-y divide-white/5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex items-start gap-2.5 px-4 py-3 animate-pulse">
-                <div className="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700 shrink-0 mt-1" />
-                <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="h-3.5 w-28 rounded bg-slate-200 dark:bg-slate-700/60" />
-                  <div className="h-3 w-36 rounded bg-slate-200 dark:bg-slate-700/40" />
-                </div>
-                <div className="h-3 w-10 rounded bg-slate-200 dark:bg-slate-700/40 shrink-0" />
-              </div>
-            ))}
-          </div>
-        ) : activities.length > 0 ? (
-          activities.slice(0, 25).map((act) => {
+      {isLoading ? (
+        <div className="calm-skeleton-row" aria-busy="true">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span className="calm-tile-dot" style={{ background: 'var(--calm-surface-sunken)' }} aria-hidden="true" />
+              <span className="calm-alert-sk" style={{ width: `${55 + (i % 3) * 12}%` }} />
+            </div>
+          ))}
+        </div>
+      ) : activities.length > 0 ? (
+        <ul className="calm-feed">
+          {activities.slice(0, 25).map((act) => {
             const emp = employees.find((e) => e.id === act.userId);
             const realName =
               emp?.fullName ||
@@ -90,15 +70,16 @@ export const ActivityFeed = memo(function ActivityFeed({
             const lng = act.longitude ?? act.lng;
             const hasCoords = lat != null && lng != null && !(lat === 0 && lng === 0);
             const matchedGeofence = hasCoords ? findGeofenceForPoint(lat, lng, geofences) : null;
-            const locationLabel = matchedGeofence 
-              ? matchedGeofence.name 
-              : hasCoords 
-              ? 'Ngoài vùng' 
+            const locationLabel = matchedGeofence
+              ? matchedGeofence.name
+              : hasCoords
+              ? 'Ngoài vùng'
               : 'Không có GPS';
             const isOutside = hasCoords && !matchedGeofence;
+            const locationTone = matchedGeofence ? 'ok' : isOutside ? 'warn' : 'mute';
 
             return (
-              <div key={act.id} className="activity-item hover:bg-white/[0.03] transition-colors">
+              <li key={act.id} className="calm-feed-item">
                 <StatusDot
                   status={
                     act.type === 'START_SHIFT'
@@ -108,37 +89,36 @@ export const ActivityFeed = memo(function ActivityFeed({
                       : 'RECENT'
                   }
                 />
-                <div className="flex-1 min-w-0">
+                <span className="calm-feed-main">
                   {/* Employee name (Clickable) */}
                   <button
                     type="button"
                     onClick={() => onSelectEmployee?.(act.userId)}
-                    className="text-sm font-bold text-[#e8eef8] truncate leading-snug hover:text-blue-400 text-left transition-colors block w-full"
+                    className="calm-feed-name"
                   >
                     {displayName}
                   </button>
 
                   {/* Event & Location */}
-                  <div className="text-[13px] text-slate-400 leading-snug mt-0.5 flex flex-wrap items-center gap-1">
+                  <span className="calm-feed-text">
                     {act.type === 'CHECK_IN' && (
                       <>
-                        <span className="text-blue-400 font-semibold">Check-in</span>
-                        <span className="inline-flex items-center gap-0.5">
-                          · <MapPin size={11} className={isOutside ? 'text-amber-400 inline shrink-0' : 'text-emerald-400 inline shrink-0'} />
-                          <span className={isOutside ? 'text-amber-300 font-medium' : 'text-emerald-300 font-medium'}>
-                            {locationLabel}
-                          </span>
-                        </span>
+                        <span style={{ color: 'var(--calm-navy)', fontWeight: 600 }}>Check-in</span>
+                        <Chip tone={locationTone}>
+                          <MapPin size={11} aria-hidden="true" style={{ verticalAlign: '-1px', marginRight: 3 }} />
+                          {locationLabel}
+                        </Chip>
                         {act.hasPhoto && (
                           <button
+                            type="button"
                             onClick={(e) => {
                               e.stopPropagation();
                               onSelectCheckin(act.id);
                             }}
                             aria-label="Xem ảnh check-in"
-                            className="ml-1 inline-flex items-center gap-1 text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded text-xs cursor-pointer select-none hover:bg-blue-500/20 hover:text-blue-300 transition-colors"
+                            className="calm-btn calm-btn--sm calm-feed-photo"
                           >
-                            <Camera size={11} aria-hidden="true" />
+                            <Camera size={12} aria-hidden="true" />
                             Ảnh
                           </button>
                         )}
@@ -146,40 +126,39 @@ export const ActivityFeed = memo(function ActivityFeed({
                     )}
 
                     {act.type === 'START_SHIFT' && (
-                      <span className="text-green-500 font-medium">Bắt đầu ca</span>
+                      <span style={{ color: 'var(--calm-success-text)', fontWeight: 500 }}>Bắt đầu ca</span>
                     )}
                     {act.type === 'END_SHIFT' && (
-                      <span className="text-slate-400 font-medium">Kết thúc ca</span>
+                      <span style={{ fontWeight: 500 }}>Kết thúc ca</span>
                     )}
                     {act.type === 'GEOFENCE_VIOLATION' && (
-                      <span className="text-rose-400 font-medium">Vượt rào Geofence</span>
+                      <span style={{ color: 'var(--calm-danger-text)', fontWeight: 500 }}>Vượt rào Geofence</span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                </span>
 
                 {/* Timestamp */}
-                <p className="text-xs text-slate-400 shrink-0 tabular-nums leading-snug">
+                <span className="calm-small calm-amt">
                   {act.timestamp
                     ? new Date(act.timestamp).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
                       })
                     : ''}
-                </p>
-              </div>
+                </span>
+              </li>
             );
-          })
-        ) : (
-          <EmptyState3D
-            icon={<Activity size={24} />}
+          })}
+        </ul>
+      ) : (
+        <div className="calm-db-center">
+          <StateBlock
+            kind="empty"
             title="Chưa có hoạt động"
-            description="Hôm nay chưa có hoạt động check-in hoặc vào ca nào."
-            className="h-full flex-1"
+            message="Hôm nay chưa có hoạt động check-in hoặc vào ca nào."
           />
-        )}
-
-      </div>
+        </div>
+      )}
     </div>
   );
-
 });

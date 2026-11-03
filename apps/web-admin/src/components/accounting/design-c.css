@@ -1,0 +1,79 @@
+/*
+  Design C ("Sáng hiện đại") for the Accounting area. Scoped to .fp-accounting so the rest of the app is untouched; delete this file (and its imports)
+  to go back. Tokens first, then the remap of the utility classes the components already use, then a few component rules. No behaviour changes.
+  Palette: soft indigo-white canvas, white cards, ink text, one indigo accent; status colours keep their meaning (green ok, amber warning, red problem).
+*/
+.fp-accounting {
+  --c-bg: #f4f6fb; --c-card: #ffffff; --c-ink: #1b1f3b; --c-ink-2: #3d4264; --c-mute: #6a7090; --c-line: #e3e7f2; --c-line-2: #d3d9ea;
+  --c-accent: #4f46e5; --c-accent-hover: #4338ca; --c-accent-soft: #e8e7fd; --c-accent-ink: #3b33b8;
+  --c-ok: #0f7a55; --c-ok-bg: #e1f5ec; --c-warn: #8a4b0b; --c-warn-bg: #fdebd3; --c-bad: #b42318; --c-bad-bg: #fde8e6;
+  --c-r: 14px; --c-r-sm: 10px;
+  --finance-bg: var(--c-bg); --finance-surface: var(--c-card); --finance-border: var(--c-line); --finance-accent: var(--c-accent);
+  background: var(--c-bg); color: var(--c-ink); border-radius: var(--c-r); padding: clamp(14px, 2vw, 24px);
+  font-family: var(--font-geist-sans, system-ui, sans-serif);
+}
+.fp-accounting h1, .fp-accounting h2, .fp-accounting h3 { color: var(--c-ink); font-weight: 600; letter-spacing: -0.02em; }
+.fp-accounting h1 { font-size: clamp(24px, 2.6vw, 34px); }
+.fp-accounting .fp-title-accent { color: var(--c-accent); }
+.fp-accounting .fp-bank-eyebrow { color: var(--c-mute); letter-spacing: 0.14em; }
+.fp-accounting .fp-bank-eyebrow span { color: var(--c-accent); }
+.fp-accounting > header { border-bottom-color: var(--c-line); }
+
+/* text roles */
+.fp-accounting .text-slate-100, .fp-accounting .text-slate-200, .fp-accounting .text-slate-300, .fp-accounting .text-white { color: var(--c-ink-2); }
+.fp-accounting .text-slate-400, .fp-accounting .text-slate-500, .fp-accounting .text-slate-600 { color: var(--c-mute); }
+.fp-accounting strong, .fp-accounting b { color: var(--c-ink); font-weight: 600; }
+.fp-accounting .text-emerald-300 { color: var(--c-ok); }
+.fp-accounting .text-amber-300, .fp-accounting .text-amber-200, .fp-accounting .text-orange-300 { color: var(--c-warn); }
+.fp-accounting .text-red-300 { color: var(--c-bad); }
+.fp-accounting code { background: var(--c-accent-soft); color: var(--c-accent-ink); border-radius: 6px; padding: 1px 6px; font-size: 0.85em; }
+
+/* cards and panels: every bordered block becomes a white card */
+.fp-accounting .rounded-xl, .fp-accounting .rounded-lg, .fp-accounting section { border-color: var(--c-line); }
+.fp-accounting .rounded-xl.border { background: var(--c-card); border-radius: var(--c-r); box-shadow: 0 1px 2px rgba(27, 31, 59, 0.04); }
+.fp-accounting .rounded-lg.border { background: var(--c-card); border-radius: var(--c-r-sm); }
+.fp-accounting .border-slate-600, .fp-accounting .border-slate-700, .fp-accounting .border-slate-800 { border-color: var(--c-line); }
+.fp-accounting .border-dashed { background: transparent; box-shadow: none; }
+.fp-accounting .bg-slate-700, .fp-accounting .bg-slate-800, .fp-accounting .bg-slate-900 { background: var(--c-card); }
+
+/* alerts, notices and highlighted forms: tinted, never saturated */
+.fp-accounting [class*="border-red-800"] { background: var(--c-bad-bg); border-color: #f4b9b3; }
+.fp-accounting [class*="border-emerald-800"] { background: var(--c-ok-bg); border-color: #a6dcc5; }
+.fp-accounting [class*="border-amber-700"], .fp-accounting [class*="border-amber-500"] { background: var(--c-warn-bg); border-color: #f0cd9c; }
+.fp-accounting [class*="border-orange-500"][class*="bg-orange-500/5"] { background: var(--c-accent-soft); border-color: #c9c6f7; }
+.fp-accounting .text-amber-200 { color: var(--c-warn); }
+
+/* controls */
+.fp-accounting input, .fp-accounting select, .fp-accounting textarea {
+  background: #fff !important; color: var(--c-ink) !important; border-color: var(--c-line-2) !important; border-radius: var(--c-r-sm) !important; min-height: 40px;
+}
+.fp-accounting input:focus, .fp-accounting select:focus, .fp-accounting textarea:focus { border-color: var(--c-accent) !important; box-shadow: 0 0 0 3px var(--c-accent-soft); outline: none; }
+.fp-accounting input::placeholder { color: var(--c-mute); }
+.fp-accounting button, .fp-accounting a.inline-flex {
+  background: #fff; color: var(--c-ink); border-color: var(--c-line-2); border-radius: var(--c-r-sm); font-weight: 500; min-height: 38px;
+}
+.fp-accounting button:hover:not(:disabled), .fp-accounting a.inline-flex:hover { border-color: var(--c-accent); color: var(--c-accent-ink); background: var(--c-accent-soft); }
+.fp-accounting button.bg-orange-500, .fp-accounting .bg-orange-500 { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+.fp-accounting button.bg-orange-500:hover:not(:disabled) { background: var(--c-accent-hover); border-color: var(--c-accent-hover); color: #fff; }
+.fp-accounting button:focus-visible, .fp-accounting a:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+.fp-accounting button:disabled { opacity: 0.5; }
+.fp-accounting .text-red-300.border, .fp-accounting button.text-red-300 { color: var(--c-bad); }
+
+/* tables and list rows */
+.fp-accounting th { background: #eef1f8; color: var(--c-mute); }
+.fp-accounting td { color: var(--c-ink-2); border-color: var(--c-line); }
+.fp-accounting tbody tr:hover { background: #f4f6fb; }
+.fp-accounting nav[aria-label="Nghiệp vụ kế toán"] { background: #fff; border-color: var(--c-line); }
+.fp-accounting select option { color: var(--c-ink); background: #fff; }
+
+/* the bank screen's own blocks */
+.fp-bank-metrics > button { background: #fff !important; border: 1px solid var(--c-line) !important; color: var(--c-ink); border-radius: var(--c-r) !important; }
+.fp-bank-metrics > button:hover { border-color: var(--c-accent) !important; background: var(--c-accent-soft) !important; }
+.fp-bank-metrics { border-top-color: var(--c-line); }
+.fp-source-strip, .fp-bank-totals { color: var(--c-mute); }
+.fp-match-panel { background: #fff; color: var(--c-ink); border: 1px solid var(--c-line); border-radius: var(--c-r); }
+.fp-match-backdrop { background: rgba(27, 31, 59, 0.35); }
+
+/* big numbers read as numbers */
+.fp-accounting [data-testid="funded"], .fp-accounting [data-testid="spent"], .fp-accounting [data-testid="unsettled"] { color: var(--c-ink); letter-spacing: -0.02em; }
+.fp-accounting [data-testid="unsettled"] { color: var(--c-accent-ink); }

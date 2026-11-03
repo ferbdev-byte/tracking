@@ -1,4 +1,7 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { normalizeTrackingSignals, canKeepLivePoint } from '../lib/trackingPresence';
+import { useVisibilityInterval } from './useVisibilityInterval';
+import { useTrackingPrivacyClock } from './useTrackingPrivacyClock';
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { Socket } from 'socket.io-client';
 import { getToken } from '../lib/auth';
 import { operationalFetch, peekOperationalCache } from '../lib/operationalCache';
@@ -141,7 +144,7 @@ export function useRealtimeTracking() {
     const initialMarkers: Record<string, LocationData> = {};
     cachedEmployees.forEach(emp => {
       const loc = emp.lastKnownLocation || emp.checkinLocation || emp.lastLocation;
-      if (loc && loc.latitude && loc.longitude && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
+      if (loc && loc.latitude && loc.longitude && (['WORKING', 'ACTIVE', 'OVERTIME'].includes(emp.shift?.status || '') || emp.allowTrackingWithoutShift)) {
         initialMarkers[emp.id] = {
           userId: emp.id,
           userName: emp.fullName || emp.name || emp.username || emp.id,
@@ -203,47 +206,26 @@ export function useRealtimeTracking() {
     }
   }, []);
 
-  // Grace period timers: key = userId, value = setTimeout handle
-  // After socket disconnect, we wait 30s for GPS data before marking OFFLINE
-  const offlineTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const signalNow = useTrackingPrivacyClock();
+  const signals = useMemo(() => normalizeTrackingSignals(employees, markers, signalNow), [employees, markers, signalNow]);
 
-  const markUserOffline = (userId: string) => {
-    setMarkers((prev) => {
-      const prevMarker = prev[userId];
-      if (!prevMarker) return prev;
-      return {
-        ...prev,
-        [userId]: {
-          ...prevMarker,
-          status: "OFFLINE",
-          trackingStatus: "OFFLINE",
-          trackingStatusLabel: "Mất kết nối",
-          isLocationStale: true,
-          isBackgroundActive: false,
-          socketDisconnectedAt: null,
-        }
-      };
-    });
-    setEmployees((prev) => prev.map(emp =>
-      emp.id === userId ? {
-        ...emp,
-        status: "OFFLINE",
-        trackingStatus: "OFFLINE",
-        trackingStatusLabel: "Mất kết nối",
-        isLocationStale: true
-      } : emp
-    ));
+  const refreshing = useRef(false);
+  const gpsPrivacyRef = useRef(new Map<string, { paused: boolean; changedAt: number }>());
+  const hideGps = (id: string, timestamp?: string | null) => {
+    const state = gpsPrivacyRef.current.get(id);
+    return !!state && (state.paused || !timestamp || Date.parse(timestamp) <= state.changedAt);
   };
-
   const fetchInitialState = async () => {
+    if (refreshing.current) return;
+    refreshing.current = true;
     try {
       // Nếu đã có cache thì không bật loading để revalidate êm dịu trong nền
       if (!hasCachedData && employees.length === 0) {
         setLoading(true);
       }
       console.log('[PERF] api_requests_start', performance.now()); const [empRes, dashRes] = await Promise.all([
-        operationalFetch(employeesUrl),
-        operationalFetch(dashboardUrl)
+        operationalFetch(employeesUrl, undefined, 0),
+        operationalFetch(dashboardUrl, undefined, 0)
       ]);
 
       if (!empRes.ok) {
@@ -255,7 +237,7 @@ export function useRealtimeTracking() {
         throw new Error(`Dashboard fetch failed: ${dashRes.status} ${dashRes.statusText} - ${errText}`);
       }
 
-      console.log('[PERF] api_responses_received', performance.now()); const empData: EmployeeDetail[] = await empRes.json();
+      console.log('[PERF] api_responses_received', performance.now()); const empData: EmployeeDetail[] = (await empRes.json()).map((employee: EmployeeDetail) => hideGps(employee.id, employee.lastKnownLocation?.timestamp || employee.lastSeen) ? { ...employee, lastKnownLocation: null, lastLocation: null, lastSeen: null, checkinLocation: null, checkoutLocation: null, trackingStatus: 'PRIVACY_PAUSED' } : employee);
       const dashboard = await dashRes.json();
 
       setEmployees(prev => {
@@ -267,7 +249,8 @@ export function useRealtimeTracking() {
           const newTime = newEmp.lastKnownLocation?.timestamp || newEmp.lastSeen;
           const oldTime = oldEmp.lastKnownLocation?.timestamp || oldEmp.lastSeen;
           
-          if (newTime && oldTime && new Date(oldTime).getTime() > new Date(newTime).getTime()) {
+          if (canKeepLivePoint(newEmp, oldTime, Date.now()) &&
+            ((newTime && oldTime && Date.parse(oldTime) > Date.parse(newTime)) || (!newTime && newEmp.trackingStatus === 'GPS_PENDING'))) {
             // Keep realtime socket state
             return {
               ...newEmp,
@@ -288,7 +271,7 @@ export function useRealtimeTracking() {
       const initialMarkers: Record<string, LocationData> = {};
       empData.forEach((emp) => {
         const loc = emp.lastKnownLocation || emp.lastLocation;
-        if (loc && loc.latitude != null && loc.longitude != null && (emp.shift?.status === 'WORKING' || emp.allowTrackingWithoutShift)) {
+        if (loc && loc.latitude != null && loc.longitude != null && (['WORKING', 'ACTIVE', 'OVERTIME'].includes(emp.shift?.status || '') || emp.allowTrackingWithoutShift)) {
           initialMarkers[emp.id] = {
             userId: emp.id,
             userName: emp.name,
@@ -315,23 +298,23 @@ export function useRealtimeTracking() {
         for (const [id, oldMarker] of Object.entries(prev)) {
           const newMarker = merged[id];
           if (!newMarker) {
-            // Giữ lại oldMarker khi mất kết nối / socket rớt hoặc user có cờ allowTrackingWithoutShift
+            // Keep only an admitted point from the current shift and work period.
             const emp = empData.find(e => e.id === id);
-            if (emp?.allowTrackingWithoutShift || oldMarker.allowTrackingWithoutShift || emp?.shift?.status === 'WORKING') {
+            if (canKeepLivePoint(emp, oldMarker.deviceTime, Date.now())) {
               merged[id] = oldMarker;
             }
             continue;
           }
           if (oldMarker && oldMarker.deviceTime && newMarker.deviceTime) {
-            if (new Date(oldMarker.deviceTime).getTime() > new Date(newMarker.deviceTime).getTime()) {
+            if (canKeepLivePoint(empData.find(emp => emp.id === id), oldMarker.deviceTime, Date.now()) && Date.parse(oldMarker.deviceTime) > Date.parse(newMarker.deviceTime)) {
               merged[id] = oldMarker;
             }
           }
         }
         return merged;
       });
-      setCheckins(dashboard.recentCheckins || []);
-      setActivities(dashboard.recentActivities || []);
+      setCheckins((dashboard.recentCheckins || []).filter((item: any) => !hideGps(item.userId, item.deviceTime)));
+      setActivities((dashboard.recentActivities || []).map((item: ActivityData) => hideGps(item.userId, item.timestamp) ? { ...item, latitude: undefined, longitude: undefined } : item));
 
       // Fetch geofences for location matching
       operationalFetch(`${API_URL}/api/v1/admin/geofences`)
@@ -357,11 +340,15 @@ export function useRealtimeTracking() {
     } catch (err: any) {
       setError(err.message);
     } finally {
+      refreshing.current = false;
       setLoading(false);
       setIsLoaded(true);
       recordUpdate(true);
     }
   };
+
+  // Reconcile missed socket events while visible, including phone background HTTP updates.
+  useVisibilityInterval(fetchInitialState, 15_000);
 
   useEffect(() => {
     fetchInitialState();
@@ -382,6 +369,7 @@ export function useRealtimeTracking() {
     };
 
     const handleLocationUpdate = (data: any) => {
+      if (hideGps(data.userId, data.deviceTime)) return;
       recordUpdate();
       console.log(`[Dashboard Socket] Received user_location_update for ${data.userId}: lat=${data.latitude}, lng=${data.longitude}, deviceTime=${data.deviceTime}`);
       let parsedTime: string | null = null;
@@ -512,6 +500,7 @@ export function useRealtimeTracking() {
           
           return {
             ...emp,
+            shift: { ...emp.shift, lastHeartbeatAt: data.lastHeartbeatAt },
             trackingStatus: newStatus,
             trackingStatusLabel: newLabel
           };
@@ -542,6 +531,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewCheckin = (data: any) => {
+      if (hideGps(data.userId, data.deviceTime)) return;
       recordUpdate();
       const checkinTimeStr = typeof data.deviceTime === 'string' ? data.deviceTime : new Date(data.deviceTime || Date.now()).toISOString();
       setCheckins((prev) => [data, ...prev]);
@@ -586,56 +576,19 @@ export function useRealtimeTracking() {
       );
     };
 
-    const handleUserPresence = (data: any) => {
+    const handleUserPresence = (data: { userId: string; isOnline: boolean }) => {
       recordUpdate();
-      if (data.isOnline) {
-        // User came to foreground - cancel any pending offline timer
-        if (offlineTimers.current[data.userId]) {
-          clearTimeout(offlineTimers.current[data.userId]);
-          delete offlineTimers.current[data.userId];
-        }
-        setEmployees((prev) => prev.map(emp =>
-          emp.id === data.userId ? { ...emp, status: "ONLINE" } : emp
-        ));
-        setMarkers((prev) => {
-          const prevMarker = prev[data.userId];
-          if (!prevMarker) return prev;
-          return { ...prev, [data.userId]: { ...prevMarker, status: "ONLINE", socketDisconnectedAt: null, isBackgroundActive: false } };
-        });
-      } else {
-        const disconnectedAt = Date.now();
-        setMarkers((prev) => {
-          const prevMarker = prev[data.userId];
-          if (!prevMarker) return prev;
-          return {
-            ...prev,
-            [data.userId]: {
-              ...prevMarker,
-              status: "BACKGROUND",
-              trackingStatus: "BACKGROUND",
-              trackingStatusLabel: "Chạy nền",
-              socketDisconnectedAt: disconnectedAt,
-              isBackgroundActive: true
-            }
-          };
-        });
-        setEmployees((prev) => prev.map(emp =>
-          emp.id === data.userId ? {
-            ...emp,
-            status: "BACKGROUND",
-            trackingStatus: "BACKGROUND",
-            trackingStatusLabel: "Chạy nền"
-          } : emp
-        ));
-        if (offlineTimers.current[data.userId]) clearTimeout(offlineTimers.current[data.userId]);
-        offlineTimers.current[data.userId] = setTimeout(() => {
-          delete offlineTimers.current[data.userId];
-          markUserOffline(data.userId);
-        }, 30000);
-      }
+      const status = data.isOnline ? 'ONLINE' : 'BACKGROUND';
+      setEmployees(prev => prev.map(emp => emp.id === data.userId ? { ...emp, status } : emp));
+      setMarkers(prev => {
+        const marker = prev[data.userId];
+        if (!marker) return prev;
+        return { ...prev, [data.userId]: { ...marker, status, socketDisconnectedAt: data.isOnline ? null : Date.now(), isBackgroundActive: false } };
+      });
     };
 
     const handleGeofenceViolation = (data: any) => {
+      if (hideGps(data.userId, data.timestamp)) return;
       recordUpdate();
       setActivities((prev) => {
         const violation: ActivityData = {
@@ -658,6 +611,7 @@ export function useRealtimeTracking() {
     };
 
     const handleNewActivity = (data: ActivityData) => {
+      if (hideGps(data.userId, data.timestamp)) data = { ...data, latitude: undefined, longitude: undefined };
       recordUpdate();
       setActivities((prev) => {
         const exists = prev.find(a => a.id === data.id);
@@ -720,6 +674,15 @@ export function useRealtimeTracking() {
       }
     };
 
+    const handleGpsPrivacy = (data: { userId: string; paused: boolean; changedAt?: string }) => {
+      gpsPrivacyRef.current.set(data.userId, { paused: data.paused, changedAt: Date.parse(data.changedAt || '') || Date.now() });
+      setMarkers(prev => { const next = { ...prev }; delete next[data.userId]; return next; });
+      setEmployees(prev => prev.map(employee => employee.id === data.userId ? { ...employee, lastKnownLocation: null, lastLocation: null, checkinLocation: null, checkoutLocation: null, lastSeen: null, trackingStatus: 'PRIVACY_PAUSED', trackingStatusLabel: 'Tạm dừng để bảo vệ riêng tư' } : employee));
+      setCheckins(prev => prev.filter(item => item.userId !== data.userId));
+      setActivities(prev => prev.map(item => item.userId === data.userId ? { ...item, latitude: undefined, longitude: undefined } : item));
+      void fetchInitialState();
+    };
+    socket.on('user_tracking_privacy', handleGpsPrivacy);
     socket.on('user_location_update', handleLocationUpdate);
     socket.on('user_heartbeat_update', handleHeartbeatUpdate);
     socket.on('new_checkin', handleNewCheckin);
@@ -729,6 +692,7 @@ export function useRealtimeTracking() {
     socket.io?.on('reconnect', handleReconnect);
 
     return () => {
+      socket.off('user_tracking_privacy', handleGpsPrivacy);
       socket.off('user_location_update', handleLocationUpdate);
       socket.off('user_heartbeat_update', handleHeartbeatUpdate);
       socket.off('new_checkin', handleNewCheckin);
@@ -741,5 +705,5 @@ export function useRealtimeTracking() {
 
   const isInitialLoading = !isLoaded && loading;
 
-  return { markers, employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, lastUpdatedAt, refetch: fetchInitialState };
+  return { markers: signals.markers, employees: signals.employees, checkins, activities, geofences, dashboardStats, socket, loading, isLoaded, isInitialLoading, error, connectionStatus, lastUpdatedAt, refetch: fetchInitialState };
 }

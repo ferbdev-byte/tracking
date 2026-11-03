@@ -1,21 +1,18 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useSyncExternalStore, useId } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   Banknote,
   ArrowLeft,
-  CheckCircle2,
   XCircle,
-  Clock,
   Send,
   RotateCcw,
   Trash2,
   AlertTriangle,
   AlertCircle,
   FileText,
-  User,
   History,
   Info,
   X,
@@ -29,7 +26,7 @@ import {
   RefreshCw,
   Edit2
 } from 'lucide-react';
-import { getUserInfo, canViewPayroll } from '@/lib/auth';
+import { getUserInfo, canViewPayroll, canPreparePayroll } from '@/lib/auth';
 import {
   getPayrollPeriodDetail,
   publishPayrollPeriod,
@@ -40,7 +37,6 @@ import {
   PayrollSlipItem,
   PayrollStatus,
   formatVND,
-  PayrollApiError,
   NegativeSalarySlipDetail,
   calculateEffectiveWorkDays,
   formatPeriodName,
@@ -50,30 +46,21 @@ import {
 } from '@/lib/payrollApi';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
-import EmptyState3D from '@/components/ui/EmptyState3D';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip, type ChipTone } from '@/components/calm/Chip';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal';
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
+import PayrollGuide from '@/components/payroll/PayrollGuide';
+import '@/components/calm/payroll/calm-payroll.css';
 
 const emptySubscribe = () => () => {};
 
-const STATUS_BADGES: Record<PayrollStatus, { label: string; class: string; icon: React.ElementType }> = {
-  DRAFT: {
-    label: 'Bản nháp (DRAFT)',
-    class: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    icon: Clock
-  },
-  PUBLISHED: {
-    label: 'Đã phát hành (PUBLISHED)',
-    class: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
-    icon: CheckCircle2
-  },
-  REVOKED: {
-    label: 'Đã thu hồi (REVOKED)',
-    class: 'bg-red-500/10 text-red-500 border border-red-500/20',
-    icon: XCircle
-  }
+const STATUS_BADGES: Record<PayrollStatus, { label: string; tone: ChipTone }> = {
+  DRAFT: { label: 'Bản nháp (DRAFT)', tone: 'warn' },
+  PUBLISHED: { label: 'Đã phát hành (PUBLISHED)', tone: 'ok' },
+  REVOKED: { label: 'Đã thu hồi (REVOKED)', tone: 'danger' }
 };
 
 export default function PayrollPeriodDetailPage() {
@@ -81,6 +68,7 @@ export default function PayrollPeriodDetailPage() {
   const router = useRouter();
   const { showToast } = useToast();
   const periodId = params?.id as string;
+  const revokeTitleId = useId();
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -90,6 +78,7 @@ export default function PayrollPeriodDetailPage() {
 
   const userInfo = isHydrated ? getUserInfo() : null;
   const isSuperAdmin = userInfo?.role === 'SUPER_ADMIN';
+  const canPrepare = canPreparePayroll(userInfo?.role);
   const isAccountantOrAdmin = isHydrated ? canViewPayroll(userInfo?.role) : false;
 
   const [period, setPeriod] = useState<PayrollPeriodDetail | null>(null);
@@ -362,845 +351,712 @@ export default function PayrollPeriodDetailPage() {
   // Chặn truy cập nếu không phải ACCOUNTANT hoặc SUPER_ADMIN
   if (isHydrated && !isAccountantOrAdmin) {
     return (
-      <main className="flex-1 flex flex-col items-center justify-center p-6 text-center" style={{ background: 'var(--fp-bg-base)' }}>
-        <div
-          className="p-8 rounded-2xl max-w-md w-full flex flex-col items-center shadow-2xl"
-          style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-        >
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4">
-            <AlertTriangle size={36} />
-          </div>
-          <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
-          <p className="text-[var(--fp-text-muted)] text-sm mb-6">
-            Chỉ tài khoản Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN) mới có quyền xem và xử lý chi tiết bảng công / phiếu lương.
-          </p>
-          <Link
-            href="/"
-            className="px-5 py-2.5 rounded-xl font-medium text-sm text-white"
-            style={{ background: 'var(--fp-accent)' }}
-          >
-            Quay lại trang chủ
-          </Link>
-        </div>
+      <main className="py-ws py-ws--narrow">
+        <StateBlock
+          kind="forbidden"
+          title="Quyền truy cập bị từ chối"
+          role={userInfo?.role}
+          message="Chỉ tài khoản Kế toán (ACCOUNTANT) hoặc Quản trị cấp cao (SUPER_ADMIN) mới có quyền xem và xử lý chi tiết bảng công / phiếu lương."
+          actionLabel="Quay lại trang chủ"
+          actionHref="/"
+        />
       </main>
     );
   }
 
   if (loading) {
     return (
-      <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
-        <div className="max-w-6xl mx-auto space-y-6 animate-pulse">
-          <div className="h-6 w-36 bg-slate-700/50 rounded" />
-          <div className="h-10 w-72 bg-slate-700/50 rounded" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-28 rounded-xl bg-slate-800/40 border border-slate-700/50 p-4" />
-            ))}
-          </div>
-          <div className="h-96 rounded-xl bg-slate-800/40 border border-slate-700/50" />
-        </div>
+      <main className="py-ws py-ws--narrow">
+        <StateBlock kind="loading" title="Đang tải chi tiết kỳ công" lines={6} />
       </main>
     );
   }
 
   if (error || !period) {
     return (
-      <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
-        <div className="max-w-6xl mx-auto space-y-6">
-          <Link
-            href="/payroll"
-            className="inline-flex items-center gap-2 text-sm text-[var(--fp-text-muted)] hover:text-white transition-colors"
-          >
-            <ArrowLeft size={16} /> Quay lại danh sách kỳ công
-          </Link>
-          <div className="p-6 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-center space-y-3">
-            <AlertCircle size={36} className="mx-auto" />
-            <h3 className="text-lg font-bold">{error || 'Không tìm thấy kỳ công yêu cầu'}</h3>
-            <p className="text-sm text-red-400/80">Kỳ công có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu.</p>
-            <button
-              onClick={fetchDetail}
-              className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 rounded-xl text-sm font-semibold transition-colors"
-            >
-              Thử lại
-            </button>
-          </div>
-        </div>
+      <main className="py-ws py-ws--narrow">
+        <Link href="/payroll" className="py-link">
+          <ArrowLeft size={16} aria-hidden="true" /> Quay lại danh sách kỳ công
+        </Link>
+        <StateBlock
+          kind="error"
+          title={error || 'Không tìm thấy kỳ công yêu cầu'}
+          message="Kỳ công có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu."
+          actionLabel="Thử lại"
+          onAction={fetchDetail}
+        />
       </main>
     );
   }
 
   const badgeInfo = STATUS_BADGES[period.status] || STATUS_BADGES.DRAFT;
-  const BadgeIcon = badgeInfo.icon;
+  const missingReady = totals.slipCount - totals.readySalaryCount;
 
   return (
-    <main className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between">
-          <Link
-            href="/payroll"
-            className="inline-flex items-center gap-2 text-sm text-[var(--fp-text-muted)] hover:text-white transition-colors group"
-          >
-            <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-            Danh sách kỳ công
-          </Link>
+    <main className="py-ws py-ws--narrow">
+      {/* Navigation Breadcrumb + badge + hướng dẫn */}
+      <div className="py-row py-row--between">
+        <Link
+          href={`/timesheets?month=${period.year}-${String(period.month).padStart(2, '0')}&tab=payroll`}
+          className="py-link"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Danh sách kỳ công
+        </Link>
+        <div className="py-row">
+          <Chip tone={badgeInfo.tone}>{badgeInfo.label}</Chip>
+          <PayrollGuide section="detail" />
+        </div>
+      </div>
 
-          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
-            <BadgeIcon size={14} />
-            {badgeInfo.label}
-          </span>
+      {/* Tiêu đề & Các nút hành động nghiệp vụ */}
+      <div className="py-head" style={{ paddingBottom: 16, borderBottom: '1px solid var(--calm-line)' }}>
+        <div className="py-head-text">
+          <h1 className="py-h1 py-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+            <span className="py-avatar" aria-hidden="true" style={{ background: 'var(--calm-navy-tint)', color: 'var(--calm-navy)', width: 36, height: 36 }}><FileText size={20} /></span>
+            <span>{formatPeriodName(period.name)}</span>
+          </h1>
+          <p className="py-muted py-row" style={{ margin: '4px 0 0', gap: 8 }}>
+            <span>Tháng {period.month}/{period.year}</span>
+            <span aria-hidden="true">•</span>
+            <span>Tạo bởi: {period.creator?.fullName || period.creator?.username || 'Hệ thống'}</span>
+            {period.publishedAt && (
+              <>
+                <span aria-hidden="true">•</span>
+                <span>Phát hành lúc: {new Date(period.publishedAt).toLocaleString('vi-VN')}</span>
+              </>
+            )}
+          </p>
         </div>
 
-        {/* Tiêu đề & Các nút hành động nghiệp vụ */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-[var(--fp-border)]">
-          <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
-              <span className="p-2 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
-                <FileText size={24} />
-              </span>
-              {formatPeriodName(period.name)}
-            </h1>
-            <p className="text-[var(--fp-text-muted)] mt-1 text-sm flex items-center gap-3 flex-wrap">
-              <span>Tháng {period.month}/{period.year}</span>
-              <span>•</span>
-              <span>Tạo bởi: {period.creator?.fullName || period.creator?.username || 'Hệ thống'}</span>
-              {period.publishedAt && (
-                <>
-                  <span>•</span>
-                  <span>Phát hành lúc: {new Date(period.publishedAt).toLocaleString('vi-VN')}</span>
-                </>
-              )}
+        {/* Nhóm nút hành động theo vai trò & trạng thái */}
+        <div className="py-row" style={{ gap: 8 }}>
+          {/* Nút Hồ sơ lương - ACCOUNTANT + SUPER_ADMIN */}
+          <button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="calm-btn">
+            <Banknote size={15} aria-hidden="true" />
+            Hồ sơ lương
+          </button>
+
+          {/* Nút Đính kèm phiếu lương (File) */}
+          {canPrepare && (
+            <button
+              type="button"
+              onClick={() => setIsSalaryUploadModalOpen(true)}
+              disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
+              className="calm-btn"
+            >
+              <Paperclip size={15} aria-hidden="true" />
+              Đính kèm phiếu lương
+            </button>
+          )}
+
+          {/* Nút Phát hành phiếu lương - ACCOUNTANT + SUPER_ADMIN */}
+          <button
+            type="button"
+            onClick={() => setIsPublishSalaryModalOpen(true)}
+            disabled={isSubmittingAction || (period.slips?.length || 0) === 0 || totals.readySalaryCount === 0}
+            className="calm-btn calm-btn--primary"
+            title={totals.readySalaryCount === 0 ? 'Cần ít nhất 1 nhân viên có hồ sơ lương hoặc file đính kèm để phát hành' : ''}
+          >
+            <Sparkles size={15} aria-hidden="true" />
+            Phát hành phiếu lương ({totals.readySalaryCount}/{totals.slipCount})
+          </button>
+
+          {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
+          {isSuperAdmin && period.status === 'DRAFT' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(true)}
+                disabled={isSubmittingAction}
+                className="calm-btn"
+                style={{ color: 'var(--calm-danger-text)', borderColor: 'var(--calm-danger-text)' }}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                Xóa kỳ công
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsPublishModalOpen(true)}
+                disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
+                className="calm-btn calm-btn--primary"
+              >
+                <Send size={15} aria-hidden="true" />
+                Phát hành bảng công
+              </button>
+            </>
+          )}
+
+          {/* 2. Trạng thái PUBLISHED: Nút Thu hồi bảng công (SUPER_ADMIN) */}
+          {isSuperAdmin && period.status === 'PUBLISHED' && (
+            <button
+              type="button"
+              onClick={() => {
+                setRevokeReason('');
+                setRevokeError(null);
+                setIsRevokeModalOpen(true);
+              }}
+              disabled={isSubmittingAction}
+              className="calm-btn"
+              style={{ color: 'var(--calm-danger-text)', borderColor: 'var(--calm-danger-text)' }}
+            >
+              <XCircle size={15} aria-hidden="true" />
+              Thu hồi bảng công
+            </button>
+          )}
+
+          {/* 3. Trạng thái REVOKED: Nút Mở lại (SUPER_ADMIN) */}
+          {isSuperAdmin && period.status === 'REVOKED' && (
+            <button
+              type="button"
+              onClick={() => setIsReopenModalOpen(true)}
+              disabled={isSubmittingAction}
+              className="calm-btn calm-btn--primary"
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              Mở lại bản nháp
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Khung cảnh báo lỗi hành động */}
+      {actionError && (
+        <div className="py-alert py-row" role="alert" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start', fontWeight: 600 }}>
+          <AlertCircle size={18} aria-hidden="true" style={{ flex: 'none', marginTop: 1 }} />
+          <span>{actionError.message}</span>
+        </div>
+      )}
+
+      {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
+      <div className="py-kpis">
+        <div className="py-kpi">
+          <span className="py-kpi-k">Tổng số nhân viên</span>
+          <div className="py-kpi-v">{totals.slipCount}<small>nhân sự</small></div>
+        </div>
+
+        <div className="py-kpi py-kpi--navy">
+          <span className="py-kpi-k">Phiếu lương sẵn sàng</span>
+          <div className="py-kpi-v">{totals.readySalaryCount}<small>/ {totals.slipCount}</small></div>
+          {totals.missingProfileCount > 0 && (
+            <div className="py-note py-row" style={{ gap: 4, flexWrap: 'nowrap', color: 'var(--calm-warning-text)', marginTop: 4 }}>
+              <AlertTriangle size={12} aria-hidden="true" /> {totals.missingProfileCount} chưa có hồ sơ lương
+            </div>
+          )}
+        </div>
+
+        <div className="py-kpi py-kpi--navy">
+          <span className="py-kpi-k">Phiếu lương đính kèm</span>
+          <div className="py-kpi-v">{totals.withFileCount}<small>/ {totals.slipCount} có file</small></div>
+        </div>
+
+        <div className="py-kpi py-kpi--warn">
+          <span className="py-kpi-k">Tổng giờ tăng ca</span>
+          <div className="py-kpi-v">{totals.totalOvertimeHours}<small>giờ</small></div>
+        </div>
+
+        <div className="py-kpi py-kpi--danger">
+          <span className="py-kpi-k">Tổng ngày nghỉ</span>
+          <div className="py-kpi-v">{totals.totalLeaveDays}<small>ngày</small></div>
+        </div>
+      </div>
+
+      {/* Danh sách Bảng công trong kỳ */}
+      <section className="py-card" aria-labelledby="py-slips-title">
+        <div className="py-card-head py-card-head--top" style={{ alignItems: 'center' }}>
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <h3 id="py-slips-title" className="py-h2">Danh sách bảng công nhân viên</h3>
+            <p className="py-note" style={{ margin: 0 }}>
+              Chi tiết ngày công chuẩn, thực tế, công tính, ngày nghỉ và giờ tăng ca của từng nhân viên
             </p>
           </div>
 
-          {/* Nhóm nút hành động theo vai trò & trạng thái */}
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Nút Hồ sơ lương - ACCOUNTANT + SUPER_ADMIN */}
-            <button
-              type="button"
-              onClick={() => setIsSalaryProfileModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl font-medium text-xs text-indigo-300 hover:text-white bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition-all flex items-center gap-1.5 shadow-sm"
-            >
-              <Banknote size={15} />
-              Hồ sơ lương
-            </button>
-
-            {/* Nút Đính kèm phiếu lương (File) - SUPER_ADMIN */}
-            {isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => setIsSalaryUploadModalOpen(true)}
-                disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
-                className="px-3.5 py-2 rounded-xl font-medium text-xs text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/20 transition-all flex items-center gap-1.5 disabled:opacity-50"
-              >
-                <Paperclip size={15} />
-                Đính kèm phiếu lương
+          <div className="py-row" style={{ gap: 8 }}>
+            <input
+              type="text"
+              className="py-inp"
+              style={{ width: 'min(260px, 100%)' }}
+              placeholder="Tìm tên, mã NV, phòng ban..."
+              value={slipSearch}
+              onChange={(e) => setSlipSearch(e.target.value)}
+              aria-label="Tìm phiếu lương"
+            />
+            {period.status === 'DRAFT' ? (
+              <button type="button" onClick={() => setIsImportModalOpen(true)} className="calm-btn">
+                <FileSpreadsheet size={14} aria-hidden="true" />
+                Nhập bảng chấm công
               </button>
-            )}
-
-            {/* Nút Phát hành phiếu lương - ACCOUNTANT + SUPER_ADMIN */}
-            <button
-              type="button"
-              onClick={() => setIsPublishSalaryModalOpen(true)}
-              disabled={isSubmittingAction || (period.slips?.length || 0) === 0 || totals.readySalaryCount === 0}
-              className="px-3.5 py-2 rounded-xl font-semibold text-xs text-white bg-indigo-600 hover:bg-indigo-500 transition-all shadow-lg flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-              title={totals.readySalaryCount === 0 ? 'Cần ít nhất 1 nhân viên có hồ sơ lương hoặc file đính kèm để phát hành' : ''}
-            >
-              <Sparkles size={15} />
-              Phát hành phiếu lương ({totals.readySalaryCount}/{totals.slipCount})
-            </button>
-
-            {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
-            {isSuperAdmin && period.status === 'DRAFT' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsDeleteModalOpen(true)}
-                  disabled={isSubmittingAction}
-                  className="px-3.5 py-2 rounded-xl font-medium text-xs text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-all flex items-center gap-1.5"
-                >
-                  <Trash2 size={15} />
-                  Xóa kỳ công
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsPublishModalOpen(true)}
-                  disabled={isSubmittingAction || (period.slips?.length || 0) === 0}
-                  className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-emerald-600 hover:bg-emerald-500 transition-all shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <Send size={15} />
-                  Phát hành bảng công
-                </button>
-              </>
-            )}
-
-            {/* 2. Trạng thái PUBLISHED: Nút Thu hồi bảng công (SUPER_ADMIN) */}
-            {isSuperAdmin && period.status === 'PUBLISHED' && (
-              <button
-                type="button"
-                onClick={() => {
-                  setRevokeReason('');
-                  setRevokeError(null);
-                  setIsRevokeModalOpen(true);
-                }}
-                disabled={isSubmittingAction}
-                className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-red-600 hover:bg-red-500 transition-all shadow-lg flex items-center gap-2"
-              >
-                <XCircle size={15} />
-                Thu hồi bảng công
-              </button>
-            )}
-
-            {/* 3. Trạng thái REVOKED: Nút Mở lại (SUPER_ADMIN) */}
-            {isSuperAdmin && period.status === 'REVOKED' && (
-              <button
-                type="button"
-                onClick={() => setIsReopenModalOpen(true)}
-                disabled={isSubmittingAction}
-                className="px-4 py-2 rounded-xl font-semibold text-xs text-white bg-amber-600 hover:bg-amber-500 transition-all shadow-lg flex items-center gap-2"
-              >
-                <RotateCcw size={15} />
-                Mở lại bản nháp
-              </button>
+            ) : (
+              <span className="py-lock" title="Kỳ công đã phát hành/thu hồi, việc nhập chấm công đã bị khóa.">
+                <Lock size={13} aria-hidden="true" style={{ color: 'var(--calm-warning-text)' }} />
+                Đã khóa chấm công
+              </span>
             )}
           </div>
         </div>
 
-        {/* Khung cảnh báo lỗi hành động */}
-        {actionError && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
-            <AlertCircle size={18} className="shrink-0 mt-0.5" />
-            <span>{actionError.message}</span>
-          </div>
-        )}
-
-        {/* Thẻ Thống kê Tổng quan (Summary Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng số nhân viên
-            </div>
-            <div className="text-2xl font-bold text-white flex items-baseline gap-2">
-              {totals.slipCount}
-              <span className="text-xs font-normal text-[var(--fp-text-muted)]">nhân sự</span>
-            </div>
-          </div>
-
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Phiếu lương sẵn sàng
-            </div>
-            <div className="text-2xl font-bold text-indigo-400 flex items-baseline gap-2">
-              {totals.readySalaryCount}
-              <span className="text-xs font-normal text-[var(--fp-text-muted)]">
-                / {totals.slipCount}
-              </span>
-            </div>
-            {totals.missingProfileCount > 0 && (
-              <div className="text-[11px] text-amber-400 mt-1 flex items-center gap-1">
-                <AlertTriangle size={12} /> {totals.missingProfileCount} chưa có hồ sơ lương
-              </div>
-            )}
-          </div>
-
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Phiếu lương đính kèm
-            </div>
-            <div className="text-2xl font-bold text-sky-400 flex items-baseline gap-2">
-              {totals.withFileCount}
-              <span className="text-xs font-normal text-[var(--fp-text-muted)]">
-                / {totals.slipCount} có file
-              </span>
-            </div>
-          </div>
-
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng giờ tăng ca
-            </div>
-            <div className="text-2xl font-bold text-amber-400 flex items-baseline gap-2">
-              {totals.totalOvertimeHours}
-              <span className="text-xs font-normal text-[var(--fp-text-muted)]">giờ</span>
-            </div>
-          </div>
-
-          <div
-            className="p-5 rounded-2xl relative overflow-hidden"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-          >
-            <div className="text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider mb-2">
-              Tổng ngày nghỉ
-            </div>
-            <div className="text-2xl font-bold text-rose-400 flex items-baseline gap-2">
-              {totals.totalLeaveDays}
-              <span className="text-xs font-normal text-[var(--fp-text-muted)]">ngày</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Danh sách Bảng công trong kỳ */}
-        <div
-          className="rounded-2xl border border-[var(--fp-border)] overflow-hidden shadow-xl"
-          style={{ background: 'var(--fp-surface)' }}
-        >
-          <div className="p-4 border-b border-[var(--fp-border)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
-              <h3 className="font-bold text-white text-base">Danh sách bảng công nhân viên</h3>
-              <p className="text-xs text-[var(--fp-text-muted)]">
-                Chi tiết ngày công chuẩn, thực tế, công tính, ngày nghỉ và giờ tăng ca của từng nhân viên
+        {filteredSlips.length === 0 ? (
+          <div className="py-empty py-stack" style={{ gap: 8, alignItems: 'center' }}>
+            <Info size={28} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)' }} />
+            <p style={{ margin: 0 }}>Chưa có bảng công nào trong kỳ này hoặc không khớp với từ khóa tìm kiếm.</p>
+            {period.status === 'DRAFT' && (
+              <p className="py-note" style={{ margin: 0, color: 'var(--calm-warning-text)' }}>
+                ⚠️ Lưu ý: Kỳ phải có ít nhất 1 bảng công của nhân viên để có thể phát hành.
               </p>
-            </div>
-
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <input
-                type="text"
-                placeholder="Tìm tên, mã NV, phòng ban..."
-                value={slipSearch}
-                onChange={(e) => setSlipSearch(e.target.value)}
-                className="px-3 py-1.5 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-xs w-full sm:w-64 focus:outline-none focus:border-[var(--fp-accent)]"
-              />
-              {period.status === 'DRAFT' ? (
-                <button
-                  type="button"
-                  onClick={() => setIsImportModalOpen(true)}
-                  className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 transition-colors border border-emerald-500/30 whitespace-nowrap shadow-sm active:scale-95"
-                >
-                  <FileSpreadsheet size={14} />
-                  Nhập bảng chấm công
-                </button>
-              ) : (
-                <span
-                  title="Kỳ công đã phát hành/thu hồi, việc nhập chấm công đã bị khóa."
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--fp-text-muted)] bg-[var(--fp-bg-base)] border border-[var(--fp-border)] flex items-center gap-1.5 whitespace-nowrap select-none"
-                >
-                  <Lock size={13} className="text-amber-400" />
-                  Đã khóa chấm công
-                </span>
-              )}
-            </div>
+            )}
           </div>
-
-          {filteredSlips.length === 0 ? (
-            <div className="py-12 text-center text-[var(--fp-text-muted)] text-sm space-y-2">
-              <Info size={32} className="mx-auto text-slate-600" />
-              <p>Chưa có bảng công nào trong kỳ này hoặc không khớp với từ khóa tìm kiếm.</p>
-              {period.status === 'DRAFT' && (
-                <p className="text-xs text-amber-400">
-                  ⚠️ Lưu ý: Kỳ phải có ít nhất 1 bảng công của nhân viên để có thể phát hành.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)] text-[11px] font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">
-                    <th className="p-4">Nhân viên</th>
-                    <th className="p-4 text-right">Lương thực lãnh & Khoản</th>
-                    <th className="p-4">Phiếu lương (File)</th>
-                    <th className="p-4 text-center" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
-                      Công chuẩn / Thực (min)
-                    </th>
-                    <th className="p-4 text-center">Nghỉ (ngày / giờ)</th>
-                    <th className="p-4 text-center">Tăng ca (h)</th>
-                    <th className="p-4 text-center">Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--fp-border)] text-sm">
-                  {filteredSlips.map((slip) => {
-                    const workMetrics = calculateEffectiveWorkDays(
-                      slip.actualWorkDays,
-                      slip.standardWorkDays,
-                      period.year,
-                      period.month
-                    );
-                    const hasFile = !!(slip.hasSalaryFile || slip.salaryFileUrl);
-                    return (
-                      <tr key={slip.id} className="hover:bg-[var(--fp-bg-base)]/40 transition-colors">
-                        <td className="p-4">
-                          <div className="font-semibold text-white flex items-center gap-2">
-                            <span className="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs text-slate-300">
-                              <User size={14} />
-                            </span>
-                            <div>
-                              <div>{slip.user?.fullName || 'Chưa cập nhật tên'}</div>
-                              <div className="text-[11px] text-[var(--fp-text-muted)] font-mono">
-                                {slip.user?.employeeCode || 'Không có mã'} {slip.user?.department ? `• ${slip.user.department}` : ''}
-                              </div>
-                              {!slip.hasSalaryProfile && (
-                                <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                                  <AlertTriangle size={11} /> Chưa có hồ sơ lương
-                                </span>
-                              )}
+        ) : (
+          <div className="py-table-wrap">
+            <table className="py-table" style={{ minWidth: 1100 }}>
+              <thead>
+                <tr>
+                  <th scope="col">Nhân viên</th>
+                  <th scope="col" className="py-r">Lương thực lãnh & Khoản</th>
+                  <th scope="col">Phiếu lương (File)</th>
+                  <th scope="col" className="py-c" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
+                    Công chuẩn / Thực (min)
+                  </th>
+                  <th scope="col" className="py-c">Nghỉ (ngày / giờ)</th>
+                  <th scope="col" className="py-c">Tăng ca (h)</th>
+                  <th scope="col" className="py-c">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSlips.map((slip) => {
+                  const workMetrics = calculateEffectiveWorkDays(
+                    slip.actualWorkDays,
+                    slip.standardWorkDays,
+                    period.year,
+                    period.month
+                  );
+                  const hasFile = !!(slip.hasSalaryFile || slip.salaryFileUrl);
+                  const initials = (slip.user?.fullName || '?').trim().split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase();
+                  return (
+                    <tr key={slip.id}>
+                      <td>
+                        <div className="py-row" style={{ gap: 10, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                          <span className="py-avatar" aria-hidden="true">{initials || '?'}</span>
+                          <div style={{ minWidth: 0 }}>
+                            <div className="py-strong">{slip.user?.fullName || 'Chưa cập nhật tên'}</div>
+                            <div className="py-sub py-mono">
+                              {slip.user?.employeeCode || 'Không có mã'} {slip.user?.department ? `• ${slip.user.department}` : ''}
                             </div>
-                          </div>
-                        </td>
-
-                        {/* Cột Lương thực lãnh & Các khoản mục */}
-                        <td className="p-4 text-right">
-                          <div className="flex flex-col items-end gap-1">
-                            {slip.hasSalaryProfile || (slip.items && slip.items.length > 0) ? (
-                              <>
-                                <div className="font-bold text-white font-mono text-sm">
-                                  {formatVND(slip.netSalary)}
-                                </div>
-                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                                  {slip.items?.some((it) => it.isManualOverride) && (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                                      <Sparkles size={10} /> Đã chỉnh tay
-                                    </span>
-                                  )}
-                                  <span className="text-[10px] text-slate-400 font-mono">
-                                    {slip.items?.length || 0} khoản
-                                  </span>
-                                </div>
-                              </>
-                            ) : (
-                              <span className="text-xs text-[var(--fp-text-muted)] italic">Chưa tính</span>
+                            {!slip.hasSalaryProfile && (
+                              <div style={{ marginTop: 4 }}><Chip tone="warn"><AlertTriangle size={11} aria-hidden="true" style={{ verticalAlign: '-1px', marginRight: 4 }} />Chưa có hồ sơ lương</Chip></div>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => setSelectedSlipForItems(slip)}
-                              className="mt-1 px-2.5 py-1 rounded-lg text-xs font-medium text-indigo-300 hover:text-white bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 transition-colors flex items-center gap-1"
-                              title="Xem chi tiết các khoản tự tính và chỉnh sửa tay"
-                            >
-                              <Edit2 size={12} />
-                              Xem & Sửa khoản
-                            </button>
                           </div>
-                        </td>
+                        </div>
+                      </td>
 
-                        {/* Cột Phiếu lương (File đính kèm) */}
-                        <td className="p-4">
-                          <div className="flex items-center gap-2">
-                            {hasFile ? (
-                              <>
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
-                                    slip.salaryFileType === 'pdf'
-                                      ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
-                                      : 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                                  }`}
-                                >
-                                  {slip.salaryFileType === 'pdf' ? <FileText size={13} /> : <FileImage size={13} />}
-                                  {slip.salaryFileType === 'pdf' ? 'PDF' : 'Ảnh'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => handlePreviewSalaryFile(slip.id)}
-                                  disabled={previewingSlipId === slip.id}
-                                  className="p-1.5 rounded-lg text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
-                                  title="Xem trước file phiếu lương"
-                                >
-                                  {previewingSlipId === slip.id ? (
-                                    <RefreshCw size={13} className="animate-spin" />
-                                  ) : (
-                                    <Eye size={13} />
-                                  )}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleTriggerSingleUpload(slip.id)}
-                                  disabled={uploadingSlipId === slip.id}
-                                  className="p-1.5 rounded-lg text-slate-300 hover:text-amber-400 bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700"
-                                  title="Thay file phiếu lương"
-                                >
-                                  {uploadingSlipId === slip.id ? (
-                                    <RefreshCw size={13} className="animate-spin" />
-                                  ) : (
-                                    <Upload size={13} />
-                                  )}
-                                </button>
-                              </>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-[var(--fp-text-muted)] italic">Chưa có file</span>
-                                <button
-                                  type="button"
-                                  onClick={() => handleTriggerSingleUpload(slip.id)}
-                                  disabled={uploadingSlipId === slip.id}
-                                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-[var(--fp-accent)] hover:text-white bg-[var(--fp-accent)]/10 hover:bg-[var(--fp-accent)]/30 border border-[var(--fp-accent)]/20 transition-colors flex items-center gap-1"
-                                  title="Đính kèm file cho nhân viên này"
-                                >
-                                  {uploadingSlipId === slip.id ? (
-                                    <RefreshCw size={12} className="animate-spin" />
-                                  ) : (
-                                    <Paperclip size={12} />
-                                  )}
-                                  Đính kèm
-                                </button>
+                      {/* Cột Lương thực lãnh & Các khoản mục */}
+                      <td className="py-r">
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                          {slip.hasSalaryProfile || (slip.items && slip.items.length > 0) ? (
+                            <>
+                              <div className="py-amt py-strong">{formatVND(slip.netSalary)}</div>
+                              <div className="py-chips" style={{ justifyContent: 'flex-end' }}>
+                                {slip.items?.some((it) => it.isManualOverride) && (
+                                  <Chip tone="info"><Sparkles size={10} aria-hidden="true" style={{ verticalAlign: '-1px', marginRight: 4 }} />Đã chỉnh tay</Chip>
+                                )}
+                                <span className="py-note py-mono">{slip.items?.length || 0} khoản</span>
                               </div>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="p-4 text-center text-xs">
-                          <div className="flex flex-col items-center justify-center gap-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-slate-300 font-mono" title={`Công chuẩn: ${workMetrics.standardWorkDays} công`}>
-                                {workMetrics.standardWorkDays}
-                              </span>
-                              <span className="text-slate-600">/</span>
-                              <span className="font-semibold text-white font-mono" title={`Công thực tế từ file: ${workMetrics.actualWorkDays ?? '-'}`}>
-                                {workMetrics.actualWorkDays ?? '-'}
-                              </span>
-                              {workMetrics.isOverStandard && (
-                                <span
-                                  className="inline-flex items-center text-sky-400 hover:text-sky-300 transition-colors cursor-help"
-                                  title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính công: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
-                                >
-                                  <Info size={13} />
-                                </span>
-                              )}
-                            </div>
-                            {workMetrics.actualWorkDays != null && (
-                              <span className="text-[10px] text-[var(--fp-text-muted)] font-mono">
-                                Tính: <strong className="text-emerald-400 font-semibold">{workMetrics.effectiveWorkDays}</strong> công
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="p-4 text-center text-xs text-slate-300 font-mono">
-                          {slip.leaveDays != null || slip.leaveHours != null ? (
-                            <span>
-                              {slip.leaveDays ?? 0} ngày <span className="text-slate-500">({slip.leaveHours ?? 0}h)</span>
-                            </span>
+                            </>
                           ) : (
-                            '-'
+                            <span className="py-note" style={{ fontStyle: 'italic' }}>Chưa tính</span>
                           )}
-                        </td>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSlipForItems(slip)}
+                            className="calm-btn calm-btn--sm"
+                            title="Xem chi tiết các khoản tự tính và chỉnh sửa tay"
+                          >
+                            <Edit2 size={12} aria-hidden="true" />
+                            Xem & Sửa khoản
+                          </button>
+                        </div>
+                      </td>
 
-                        <td className="p-4 text-center text-xs text-slate-300 font-mono">
-                          {slip.overtimeHours ? `${slip.overtimeHours}h` : '-'}
-                        </td>
+                      {/* Cột Phiếu lương (File đính kèm) */}
+                      <td>
+                        <div className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                          {hasFile ? (
+                            <>
+                              <Chip tone={slip.salaryFileType === 'pdf' ? 'danger' : 'info'}>
+                                {slip.salaryFileType === 'pdf' ? <FileText size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} /> : <FileImage size={13} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />}
+                                {slip.salaryFileType === 'pdf' ? 'PDF' : 'Ảnh'}
+                              </Chip>
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewSalaryFile(slip.id)}
+                                disabled={previewingSlipId === slip.id}
+                                className="py-iconbtn"
+                                title="Xem trước file phiếu lương"
+                                aria-label="Xem trước file phiếu lương"
+                              >
+                                {previewingSlipId === slip.id ? (
+                                  <RefreshCw size={13} className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Eye size={13} aria-hidden="true" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleTriggerSingleUpload(slip.id)}
+                                disabled={uploadingSlipId === slip.id}
+                                className="py-iconbtn"
+                                title="Thay file phiếu lương"
+                                aria-label="Thay file phiếu lương"
+                              >
+                                {uploadingSlipId === slip.id ? (
+                                  <RefreshCw size={13} className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Upload size={13} aria-hidden="true" />
+                                )}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <span className="py-note" style={{ fontStyle: 'italic' }}>Chưa có file</span>
+                              <button
+                                type="button"
+                                onClick={() => handleTriggerSingleUpload(slip.id)}
+                                disabled={uploadingSlipId === slip.id}
+                                className="calm-btn calm-btn--sm"
+                                title="Đính kèm file cho nhân viên này"
+                              >
+                                {uploadingSlipId === slip.id ? (
+                                  <RefreshCw size={12} className="animate-spin" aria-hidden="true" />
+                                ) : (
+                                  <Paperclip size={12} aria-hidden="true" />
+                                )}
+                                Đính kèm
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
 
-                        <td className="p-4 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                              slip.status === 'PUBLISHED'
-                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                : 'bg-slate-800 text-slate-300 border border-slate-700'
-                            }`}>
-                              Công: {slip.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'}
+                      <td className="py-c">
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+                          <div className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                            <span className="py-mono py-muted" title={`Công chuẩn: ${workMetrics.standardWorkDays} công`}>
+                              {workMetrics.standardWorkDays}
                             </span>
-                            {hasFile && (
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${
-                                slip.salaryStatus === 'PUBLISHED'
-                                  ? 'bg-sky-500/10 text-sky-400 border border-sky-500/20'
-                                  : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                              }`}>
-                                Lương: {slip.salaryStatus === 'PUBLISHED' ? 'Đã phát hành' : 'Chưa phát hành'}
+                            <span aria-hidden="true" style={{ color: 'var(--calm-border-control)' }}>/</span>
+                            <span className="py-mono py-strong" title={`Công thực tế từ file: ${workMetrics.actualWorkDays ?? '-'}`}>
+                              {workMetrics.actualWorkDays ?? '-'}
+                            </span>
+                            {workMetrics.isOverStandard && (
+                              <span
+                                style={{ display: 'inline-flex', color: 'var(--calm-navy)', cursor: 'help' }}
+                                title={`Công thực tế (${workMetrics.actualWorkDays}) > Công chuẩn (${workMetrics.standardWorkDays}). Tính công: ${workMetrics.effectiveWorkDays} công. Phần vượt ${workMetrics.overDays} công được chi trả qua Tăng ca.`}
+                              >
+                                <Info size={13} aria-hidden="true" />
                               </span>
                             )}
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                          {workMetrics.actualWorkDays != null && (
+                            <span className="py-note py-mono">
+                              Tính: <strong style={{ color: 'var(--calm-success-text)' }}>{workMetrics.effectiveWorkDays}</strong> công
+                            </span>
+                          )}
+                        </div>
+                      </td>
 
-        {/* Mục Lịch sử Trạng thái (PayrollStatusHistory) */}
-        <div
-          className="rounded-2xl border border-[var(--fp-border)] p-6 space-y-4"
-          style={{ background: 'var(--fp-surface)' }}
-        >
-          <div className="flex items-center gap-2 text-white font-bold text-base border-b border-[var(--fp-border)] pb-3">
-            <History size={18} className="text-[var(--fp-accent)]" />
-            <h3>Lịch sử thay đổi trạng thái kỳ công</h3>
+                      <td className="py-c py-mono">
+                        {slip.leaveDays != null || slip.leaveHours != null ? (
+                          <span>
+                            {slip.leaveDays ?? 0} ngày <span className="py-muted">({slip.leaveHours ?? 0}h)</span>
+                          </span>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+
+                      <td className="py-c py-mono">
+                        {slip.overtimeHours ? `${slip.overtimeHours}h` : '-'}
+                      </td>
+
+                      <td className="py-c">
+                        <div className="py-chips" style={{ flexDirection: 'column', alignItems: 'center' }}>
+                          <Chip tone={slip.status === 'PUBLISHED' ? 'ok' : 'mute'}>
+                            Công: {slip.status === 'PUBLISHED' ? 'Đã phát hành' : 'Bản nháp'}
+                          </Chip>
+                          {hasFile && (
+                            <Chip tone={slip.salaryStatus === 'PUBLISHED' ? 'info' : 'warn'}>
+                              Lương: {slip.salaryStatus === 'PUBLISHED' ? 'Đã phát hành' : 'Chưa phát hành'}
+                            </Chip>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+        )}
+      </section>
 
-          {!period.statusHistories || period.statusHistories.length === 0 ? (
-            <div className="text-xs text-[var(--fp-text-muted)] py-2">
-              Kỳ công này chưa có lịch sử thay đổi trạng thái (hiện đang ở trạng thái khởi tạo DRAFT).
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {period.statusHistories.map((history) => (
-                <div
-                  key={history.id}
-                  className="p-3.5 rounded-xl bg-[var(--fp-bg-base)]/80 border border-[var(--fp-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 font-semibold text-white">
-                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-                        {history.fromStatus}
-                      </span>
-                      <span>➔</span>
-                      <span className="px-2 py-0.5 rounded bg-[var(--fp-accent)]/20 text-[var(--fp-accent)] border border-[var(--fp-accent)]/30 font-bold">
-                        {history.toStatus}
-                      </span>
-                      <span className="text-[var(--fp-text-muted)] font-normal ml-2">
-                        bởi <span className="text-slate-200">{history.actor?.fullName || history.actor?.username || 'Hệ thống'}</span>
-                      </span>
-                    </div>
-
-                    {history.reason && (
-                      <div className="text-slate-300 bg-black/30 p-2 rounded-lg border border-white/5 mt-1">
-                        <span className="text-[var(--fp-text-muted)] font-medium">Lý do: </span>
-                        {history.reason}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="text-[var(--fp-text-muted)] shrink-0 text-right">
-                    {new Date(history.createdAt).toLocaleString('vi-VN')}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+      {/* Mục Lịch sử Trạng thái (PayrollStatusHistory) */}
+      <section className="py-card" aria-labelledby="py-history-title">
+        <div className="py-card-head" style={{ borderBottom: '1px solid var(--calm-line)' }}>
+          <History size={18} aria-hidden="true" style={{ color: 'var(--calm-navy)' }} />
+          <h3 id="py-history-title" className="py-h2">Lịch sử thay đổi trạng thái kỳ công</h3>
         </div>
 
-        {/* Modal Xác nhận Phát hành */}
-        <ConfirmModal
-          open={isPublishModalOpen}
-          title="Xác nhận phát hành bảng công"
-          message={
-            <div className="space-y-3 text-sm">
-              <p>
-                Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} nhân viên</strong> trong
-                kỳ <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
-              </p>
+        {!period.statusHistories || period.statusHistories.length === 0 ? (
+          <div className="py-card-body py-note">
+            Kỳ công này chưa có lịch sử thay đổi trạng thái (hiện đang ở trạng thái khởi tạo DRAFT).
+          </div>
+        ) : (
+          <div className="py-card-body py-stack">
+            {period.statusHistories.map((history) => (
+              <div key={history.id} className="py-card py-card--pad py-card--sunken py-row py-row--between" style={{ alignItems: 'flex-start' }}>
+                <div className="py-stack" style={{ gap: 6, flex: '1 1 320px', minWidth: 0 }}>
+                  <div className="py-row" style={{ gap: 8 }}>
+                    <Chip tone="mute">{history.fromStatus}</Chip>
+                    <span aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)' }}>→</span>
+                    <Chip tone="info">{history.toStatus}</Chip>
+                    <span className="py-muted">
+                      bởi <span className="py-strong" style={{ color: 'var(--calm-ink)' }}>{history.actor?.fullName || history.actor?.username || 'Hệ thống'}</span>
+                    </span>
+                  </div>
 
-              {/* Tóm tắt thông tin phát hành: số nhân viên */}
-              <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--fp-text-muted)]">Tổng số nhân viên nhận bảng công:</span>
-                  <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
+                  {history.reason && (
+                    <div className="py-card py-card--pad" style={{ padding: '8px 10px' }}>
+                      <span className="py-muted">Lý do: </span>
+                      {history.reason}
+                    </div>
+                  )}
+                </div>
+
+                <div className="py-note" style={{ flex: 'none' }}>
+                  {new Date(history.createdAt).toLocaleString('vi-VN')}
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+      </section>
 
-              <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
-                🔔 Từng nhân viên sẽ nhận thông báo &quot;Bảng công đã có - Bảng công tháng {period.month}/{period.year} đã có&quot;.
-              </p>
+      {/* Modal Xác nhận Phát hành */}
+      <ConfirmModal
+        open={isPublishModalOpen}
+        title="Xác nhận phát hành bảng công"
+        message={
+          <div className="space-y-3 text-sm">
+            <p>
+              Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} nhân viên</strong> trong
+              kỳ <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
+            </p>
+
+            {/* Tóm tắt thông tin phát hành: số nhân viên */}
+            <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--fp-text-muted)]">Tổng số nhân viên nhận bảng công:</span>
+                <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
+              </div>
             </div>
-          }
-          confirmText={isSubmittingAction ? 'Đang phát hành...' : 'Xác nhận phát hành'}
-          cancelText="Hủy bỏ"
-          onConfirm={handlePublish}
-          onCancel={() => setIsPublishModalOpen(false)}
-        />
 
-        {/* Modal Xác nhận Xóa kỳ công */}
-        <ConfirmModal
-          open={isDeleteModalOpen}
-          title="Xác nhận xóa kỳ công"
-          message={
-            <div className="space-y-2 text-sm text-red-300">
-              <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{formatPeriodName(period.name)}</strong>?</p>
-              <p className="text-xs">
-                Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
-              </p>
+            <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+              🔔 Từng nhân viên sẽ nhận thông báo &quot;Bảng công đã có - Bảng công tháng {period.month}/{period.year} đã có&quot;.
+            </p>
+          </div>
+        }
+        confirmText={isSubmittingAction ? 'Đang phát hành...' : 'Xác nhận phát hành'}
+        cancelText="Hủy bỏ"
+        onConfirm={handlePublish}
+        onCancel={() => setIsPublishModalOpen(false)}
+      />
+
+      {/* Modal Xác nhận Xóa kỳ công */}
+      <ConfirmModal
+        open={isDeleteModalOpen}
+        title="Xác nhận xóa kỳ công"
+        message={
+          <div className="space-y-2 text-sm text-red-300">
+            <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{formatPeriodName(period.name)}</strong>?</p>
+            <p className="text-xs">
+              Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
+            </p>
+          </div>
+        }
+        confirmText={isSubmittingAction ? 'Đang xóa...' : 'Xóa kỳ công'}
+        cancelText="Hủy bỏ"
+        isDestructive={true}
+        onConfirm={handleDelete}
+        onCancel={() => setIsDeleteModalOpen(false)}
+      />
+
+      {/* Modal Mở lại kỳ công */}
+      <ConfirmModal
+        open={isReopenModalOpen}
+        title="Mở lại kỳ công thành bản nháp"
+        message="Bạn có chắc chắn muốn mở lại kỳ công này về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?"
+        confirmText={isSubmittingAction ? 'Đang mở lại...' : 'Mở lại bản nháp'}
+        cancelText="Hủy bỏ"
+        onConfirm={handleReopen}
+        onCancel={() => setIsReopenModalOpen(false)}
+      />
+
+      {/* Modal Thu hồi Kỳ công (Bắt buộc nhập lý do) */}
+      {isRevokeModalOpen && (
+        <div className="py-modal-bg">
+          <div className="py-modal py-modal--md py-card--danger" role="dialog" aria-modal="true" aria-labelledby={revokeTitleId} style={{ border: '1px solid var(--calm-danger-text)' }}>
+            <div className="py-modal-head">
+              <div className="py-row" style={{ gap: 10, flexWrap: 'nowrap', color: 'var(--calm-danger-text)' }}>
+                <span className="py-avatar" aria-hidden="true" style={{ background: 'var(--calm-danger-tint)', color: 'var(--calm-danger-text)' }}><XCircle size={18} /></span>
+                <h3 id={revokeTitleId} className="py-modal-title" style={{ color: 'var(--calm-ink)' }}>Thu hồi bảng công</h3>
+              </div>
+              <button type="button" onClick={() => setIsRevokeModalOpen(false)} className="py-iconbtn" aria-label="Đóng thu hồi bảng công">
+                <X size={18} aria-hidden="true" />
+              </button>
             </div>
-          }
-          confirmText={isSubmittingAction ? 'Đang xóa...' : 'Xóa kỳ công'}
-          cancelText="Hủy bỏ"
-          isDestructive={true}
-          onConfirm={handleDelete}
-          onCancel={() => setIsDeleteModalOpen(false)}
-        />
 
-        {/* Modal Mở lại kỳ công */}
-        <ConfirmModal
-          open={isReopenModalOpen}
-          title="Mở lại kỳ công thành bản nháp"
-          message="Bạn có chắc chắn muốn mở lại kỳ công này về trạng thái Bản nháp (DRAFT) để tiếp tục chỉnh sửa?"
-          confirmText={isSubmittingAction ? 'Đang mở lại...' : 'Mở lại bản nháp'}
-          cancelText="Hủy bỏ"
-          onConfirm={handleReopen}
-          onCancel={() => setIsReopenModalOpen(false)}
-        />
+            {revokeError && (
+              <div className="py-alert py-row" role="alert" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flex: 'none' }} />
+                <span>{revokeError}</span>
+              </div>
+            )}
 
-        {/* Modal Thu hồi Kỳ công (Bắt buộc nhập lý do) */}
-        {isRevokeModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-            <div
-              className="w-full max-w-md rounded-2xl shadow-2xl p-6 relative border border-red-500/30"
-              style={{ background: 'var(--fp-surface)' }}
-            >
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--fp-border)]">
-                <div className="flex items-center gap-2.5 text-red-400">
-                  <span className="p-2 rounded-lg bg-red-500/10 border border-red-500/20">
-                    <XCircle size={20} />
-                  </span>
-                  <h3 className="text-lg font-bold text-white">Thu hồi bảng công</h3>
-                </div>
+            <form onSubmit={handleRevoke} className="py-stack">
+              <p className="py-muted" style={{ margin: 0 }}>
+                Khi thu hồi, nhân viên sẽ <strong style={{ color: 'var(--calm-ink)' }}>không còn nhìn thấy</strong> bảng công của kỳ này nữa.
+                Lý do thu hồi là bắt buộc và sẽ được ghi nhận vào lịch sử kiểm toán của hệ thống.
+              </p>
+
+              <label className="py-field">
+                <span className="py-lbl">Lý do thu hồi <span style={{ color: 'var(--calm-danger-text)' }}>*</span></span>
+                <textarea
+                  className="py-inp"
+                  value={revokeReason}
+                  onChange={(e) => setRevokeReason(e.target.value)}
+                  rows={3}
+                  placeholder="VD: Phát hiện sai sót trong tính toán ngày công ca đêm..."
+                  required
+                />
+                <span className="py-note" style={{ marginTop: 4 }}>Tối thiểu 3 ký tự.</span>
+              </label>
+
+              <div className="py-modal-foot">
+                <button type="button" onClick={() => setIsRevokeModalOpen(false)} disabled={isSubmittingAction} className="calm-btn">
+                  Hủy bỏ
+                </button>
                 <button
-                  type="button"
-                  onClick={() => setIsRevokeModalOpen(false)}
-                  className="text-[var(--fp-text-muted)] hover:text-white p-1 rounded-lg transition-colors"
+                  type="submit"
+                  disabled={isSubmittingAction || revokeReason.trim().length < 3}
+                  className="calm-btn"
+                  style={{ background: 'var(--calm-danger-text)', borderColor: 'var(--calm-danger-text)', color: 'var(--calm-on-navy)' }}
+                  aria-busy={isSubmittingAction}
                 >
-                  <X size={20} />
+                  {isSubmittingAction ? 'Đang thu hồi...' : 'Xác nhận thu hồi'}
                 </button>
               </div>
-
-              {revokeError && (
-                <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-                  <AlertCircle size={16} className="shrink-0" />
-                  <span>{revokeError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleRevoke} className="space-y-4">
-                <p className="text-xs text-[var(--fp-text-muted)] leading-relaxed">
-                  Khi thu hồi, nhân viên sẽ <strong className="text-white">không còn nhìn thấy</strong> bảng công của kỳ này nữa.
-                  Lý do thu hồi là bắt buộc và sẽ được ghi nhận vào lịch sử kiểm toán của hệ thống.
-                </p>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--fp-text-secondary)] mb-1.5">
-                    Lý do thu hồi <span className="text-red-400">*</span>
-                  </label>
-                  <textarea
-                    value={revokeReason}
-                    onChange={(e) => setRevokeReason(e.target.value)}
-                    rows={3}
-                    placeholder="VD: Phát hiện sai sót trong tính toán ngày công ca đêm..."
-                    className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-red-500 resize-none"
-                    required
-                  />
-                  <div className="text-[11px] text-[var(--fp-text-muted)] mt-1">Tối thiểu 3 ký tự.</div>
-                </div>
-
-                <div className="pt-2 flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsRevokeModalOpen(false)}
-                    disabled={isSubmittingAction}
-                    className="px-4 py-2 rounded-xl text-sm font-medium text-[var(--fp-text-secondary)] hover:text-white transition-colors"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmittingAction || revokeReason.trim().length < 3}
-                    className="px-5 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-500 shadow-lg transition-all disabled:opacity-50"
-                  >
-                    {isSubmittingAction ? 'Đang thu hồi...' : 'Xác nhận thu hồi'}
-                  </button>
-                </div>
-              </form>
-            </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Modal Nhập bảng chấm công */}
-        <TimesheetImportModal
-          open={isImportModalOpen}
-          onClose={() => setIsImportModalOpen(false)}
-          onSuccess={() => fetchDetail()}
-          initialMonth={period.month}
-          initialYear={period.year}
-        />
+      {/* Modal Nhập bảng chấm công */}
+      <TimesheetImportModal
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={() => fetchDetail()}
+        initialMonth={period.month}
+        initialYear={period.year}
+      />
 
-        {/* Input file ẩn cho thay thế / đính kèm file đơn lẻ */}
-        <input
-          ref={singleFileInputRef}
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.webp"
-          className="hidden"
-          onChange={handleSingleFileChange}
-        />
+      {/* Input file ẩn cho thay thế / đính kèm file đơn lẻ */}
+      <input
+        ref={singleFileInputRef}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg,.webp"
+        className="hidden"
+        onChange={handleSingleFileChange}
+      />
 
-        {/* Modal Xác nhận Phát hành Phiếu lương */}
-        <ConfirmModal
-          open={isPublishSalaryModalOpen}
-          title="Xác nhận phát hành phiếu lương"
-          message={
-            <div className="space-y-3 text-sm">
-              <p>
-                Sau khi phát hành, những nhân viên đã có hồ sơ lương/khoản tính toán hoặc file đính kèm trong kỳ{' '}
-                <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ
-                có thể xem trực tiếp phiếu lương chi tiết trên ứng dụng di động.
-              </p>
+      {/* Modal Xác nhận Phát hành Phiếu lương */}
+      <ConfirmModal
+        open={isPublishSalaryModalOpen}
+        title="Xác nhận phát hành phiếu lương"
+        message={
+          <div className="space-y-3 text-sm">
+            <p>
+              Sau khi phát hành, những nhân viên đã có hồ sơ lương/khoản tính toán hoặc file đính kèm trong kỳ{' '}
+              <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ
+              có thể xem trực tiếp phiếu lương chi tiết trên ứng dụng di động.
+            </p>
 
-              <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[var(--fp-text-muted)]">Tổng số nhân sự trong kỳ:</span>
-                  <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
-                </div>
-                <div className="flex items-center justify-between text-emerald-400">
-                  <span>Số phiếu sẵn sàng phát hành:</span>
-                  <span className="font-bold">{totals.readySalaryCount} phiếu</span>
-                </div>
-                {totals.slipCount - totals.readySalaryCount > 0 && (
-                  <div className="flex items-center justify-between text-amber-400">
-                    <span>Số phiếu chưa có hồ sơ lương / file:</span>
-                    <span className="font-bold">{totals.slipCount - totals.readySalaryCount} nhân sự</span>
-                  </div>
-                )}
+            <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--fp-text-muted)]">Tổng số nhân sự trong kỳ:</span>
+                <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
               </div>
-
-              {totals.slipCount - totals.readySalaryCount > 0 && (
-                <p className="text-amber-400/90 text-xs bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
-                  ⚠️ {totals.slipCount - totals.readySalaryCount} nhân sự chưa có hồ sơ lương hoặc file đính kèm sẽ không nhận được phiếu lương đợt này. Bạn có thể bổ sung hồ sơ lương hoặc đính kèm file và phát hành bổ sung sau.
-                </p>
+              <div className="flex items-center justify-between text-emerald-400">
+                <span>Số phiếu sẵn sàng phát hành:</span>
+                <span className="font-bold">{totals.readySalaryCount} phiếu</span>
+              </div>
+              {missingReady > 0 && (
+                <div className="flex items-center justify-between text-amber-400">
+                  <span>Số phiếu chưa có hồ sơ lương / file:</span>
+                  <span className="font-bold">{missingReady} nhân sự</span>
+                </div>
               )}
-
-              <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
-                🔔 Từng nhân viên được phát hành sẽ nhận thông báo: &quot;Lương đã về - Lương tháng {period.month}/{period.year} đã về&quot;.
-              </p>
             </div>
-          }
-          confirmText={isSubmittingAction ? 'Đang phát hành...' : `Xác nhận phát hành (${totals.readySalaryCount} phiếu)`}
-          cancelText="Hủy bỏ"
-          onConfirm={handlePublishSalary}
-          onCancel={() => setIsPublishSalaryModalOpen(false)}
+
+            {missingReady > 0 && (
+              <p className="text-amber-400/90 text-xs bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+                ⚠️ {missingReady} nhân sự chưa có hồ sơ lương hoặc file đính kèm sẽ không nhận được phiếu lương đợt này. Bạn có thể bổ sung hồ sơ lương hoặc đính kèm file và phát hành bổ sung sau.
+              </p>
+            )}
+
+            <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+              🔔 Từng nhân viên được phát hành sẽ nhận thông báo: &quot;Lương đã về - Lương tháng {period.month}/{period.year} đã về&quot;.
+            </p>
+          </div>
+        }
+        confirmText={isSubmittingAction ? 'Đang phát hành...' : `Xác nhận phát hành (${totals.readySalaryCount} phiếu)`}
+        cancelText="Hủy bỏ"
+        onConfirm={handlePublishSalary}
+        onCancel={() => setIsPublishSalaryModalOpen(false)}
+      />
+
+      {/* Modal Tải lên nhiều file phiếu lương */}
+      <SalaryFilesUploadModal
+        open={isSalaryUploadModalOpen}
+        onClose={() => setIsSalaryUploadModalOpen(false)}
+        periodId={periodId}
+        periodName={formatPeriodName(period.name)}
+        slips={period.slips || []}
+        onSuccess={() => fetchDetail()}
+      />
+
+      {/* Drawer Xem & Chỉnh tay khoản mục phiếu lương (ACCOUNTANT + SUPER_ADMIN) */}
+      {selectedSlipForItems && (
+        <SlipSalaryItemsModal
+          slip={selectedSlipForItems}
+          isPeriodDraft={period.salaryStatus !== 'PUBLISHED'}
+          onClose={() => setSelectedSlipForItems(null)}
+          onUpdated={async () => {
+            setSelectedSlipForItems(null);
+            await fetchDetail();
+          }}
         />
+      )}
 
-        {/* Modal Tải lên nhiều file phiếu lương */}
-        <SalaryFilesUploadModal
-          open={isSalaryUploadModalOpen}
-          onClose={() => setIsSalaryUploadModalOpen(false)}
-          periodId={periodId}
-          periodName={formatPeriodName(period.name)}
-          slips={period.slips || []}
-          onSuccess={() => fetchDetail()}
+      {/* Modal Nhập hồ sơ lương từ Excel / Dán bảng (ACCOUNTANT + SUPER_ADMIN) */}
+      {isSalaryProfileModalOpen && (
+        <SalaryProfileImportModal
+          onClose={() => setIsSalaryProfileModalOpen(false)}
+          onSuccess={async () => {
+            setIsSalaryProfileModalOpen(false);
+            await fetchDetail();
+          }}
         />
-
-        {/* Modal Xem & Chỉnh tay khoản mục phiếu lương (ACCOUNTANT + SUPER_ADMIN) */}
-        {selectedSlipForItems && (
-          <SlipSalaryItemsModal
-            slip={selectedSlipForItems}
-            isPeriodDraft={period.salaryStatus !== 'PUBLISHED'}
-            onClose={() => setSelectedSlipForItems(null)}
-            onUpdated={async () => {
-              setSelectedSlipForItems(null);
-              await fetchDetail();
-            }}
-          />
-        )}
-
-        {/* Modal Nhập hồ sơ lương từ Excel / Dán bảng (ACCOUNTANT + SUPER_ADMIN) */}
-        {isSalaryProfileModalOpen && (
-          <SalaryProfileImportModal
-            onClose={() => setIsSalaryProfileModalOpen(false)}
-            onSuccess={async () => {
-              setIsSalaryProfileModalOpen(false);
-              await fetchDetail();
-            }}
-          />
-        )}
-      </div>
+      )}
     </main>
   );
 }

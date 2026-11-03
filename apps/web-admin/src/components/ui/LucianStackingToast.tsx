@@ -27,7 +27,8 @@ interface ToastRuntimeState {
   totalDur: number;
 }
 
-const TYPE_CONFIG: Record<
+/** Màu viền trái / icon theo loại (Calm: success xanh lục, error đỏ, info navy, loading xám điều khiển). */
+export const TYPE_CONFIG: Record<
   LucianToastType,
   {
     colorVar: string;
@@ -36,7 +37,7 @@ const TYPE_CONFIG: Record<
   }
 > = {
   success: {
-    colorVar: 'var(--ux-mint, #22c55e)',
+    colorVar: 'var(--calm-success-text, #0F6B45)',
     icon: (
       <svg viewBox="0 0 18 18" aria-hidden="true">
         <path d="M4 9.4l3.2 3.2L14 5.6" />
@@ -45,7 +46,7 @@ const TYPE_CONFIG: Record<
     defaultTitle: 'Thành công',
   },
   error: {
-    colorVar: 'var(--ux-danger, #ef4444)',
+    colorVar: 'var(--calm-danger-text, #A8261F)',
     icon: (
       <svg viewBox="0 0 18 18" aria-hidden="true">
         <path d="M9 5v5M9 13h.01" />
@@ -54,7 +55,7 @@ const TYPE_CONFIG: Record<
     defaultTitle: 'Đã xảy ra lỗi',
   },
   info: {
-    colorVar: 'var(--ux-accent, #fa5d19)',
+    colorVar: 'var(--calm-navy, #1B2F5B)',
     icon: (
       <svg viewBox="0 0 18 18" aria-hidden="true">
         <path d="M3.5 4.5h11v7h-6l-3 2.5v-2.5h-2z" />
@@ -63,7 +64,7 @@ const TYPE_CONFIG: Record<
     defaultTitle: 'Thông báo',
   },
   loading: {
-    colorVar: 'var(--ux-warn, #f97316)',
+    colorVar: 'var(--calm-border-control, #8A94A3)',
     icon: <i aria-hidden="true" />,
     defaultTitle: 'Đang xử lý...',
   },
@@ -205,7 +206,7 @@ export default function LucianStackingToast({ toasts, onDismiss }: LucianStackin
   return (
     <div
       ref={zoneRef}
-      className="ux u070-zone"
+      className="fp-calm u070-zone"
       role="region"
       aria-label="Thông báo hệ thống"
       tabIndex={-1}

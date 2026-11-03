@@ -1,0 +1,322 @@
+/* Calm Enterprise · /login (SH-LOGIN): trang không khung, nền navy tĩnh làm chỗ cho địa cầu 3D, thẻ form sáng.
+   Hiệu ứng (địa cầu, logo động, scramble, tia lửa, stagger, rung) giữ component; tier "off" / reduced-motion → tĩnh. */
+
+.calm-login {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 70% 40%, #24427a 0, #152a55 35%, #0b1530 75%);
+  color: #ffffff;
+  font-family: var(--calm-font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  user-select: none;
+}
+@media (max-width: 1023.98px) {
+  .calm-login { overflow-y: auto; align-items: flex-start; padding: 32px 16px 24px; }
+}
+
+.calm-login-globe { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.95; transition: opacity 0.5s ease; }
+.calm-login-globe-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; opacity: 0.3; }
+.calm-login-globe-fallback span { width: 256px; height: 256px; border-radius: 50%; border: 1px solid rgba(143, 176, 255, 0.35); }
+.calm-login-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.calm-login-glow {
+  position: absolute;
+  pointer-events: none;
+  z-index: 0;
+  top: 25%;
+  left: 25%;
+  transform: translateX(-50%);
+  width: 550px;
+  height: 450px;
+  background: radial-gradient(ellipse at center, rgba(79, 124, 230, 0.18) 0%, transparent 70%);
+  filter: blur(50px);
+}
+.calm-login-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(143, 176, 255, 0.25), transparent 50%, rgba(255, 255, 255, 0.1));
+  animation: calm-login-pulse 1.4s ease-in-out infinite;
+}
+@keyframes calm-login-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+.calm-login-wrap {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1550px;
+  margin: 0 auto;
+  padding: 16px 32px 40px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+}
+@media (max-width: 1023.98px) { .calm-login-wrap { padding: 0; gap: 24px; } }
+
+.calm-login-col { flex: 0 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+@media (max-width: 1023.98px) { .calm-login-col { flex: 1 1 100%; max-width: 460px; } }
+
+/* Thương hiệu (SH-042, SH-043) */
+.calm-login-brand { display: flex; align-items: center; gap: 12px; }
+.calm-login-brand-name { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: 0.02em; color: #ffffff; }
+.calm-login-brand-sub { display: inline-flex; align-items: center; gap: 6px; font-family: var(--calm-font-mono); font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.18em; color: rgba(255, 255, 255, 0.7); text-transform: uppercase; }
+
+/* Thẻ form (SH-030) */
+.calm-login-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  box-sizing: border-box;
+  background: var(--calm-surface);
+  color: var(--calm-ink);
+  border: 1px solid var(--calm-line);
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  user-select: text;
+}
+.calm-login-card.is-error { outline: 2px solid var(--calm-danger-text); outline-offset: 0; }
+.calm-login-card.is-shake { animation: calm-login-shake 0.6s ease-in-out; }
+@keyframes calm-login-shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-6px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-4px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+.calm-login-h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+
+/* Banner lỗi (SH-036, SH-037, SH-040) */
+.calm-login-alert {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--calm-danger-tint);
+  color: var(--calm-danger-text);
+}
+.calm-login-alert--warn { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
+.calm-login-alert p { margin: 0; flex: 1; min-width: 0; }
+.calm-login-alert svg { flex: none; margin-top: 2px; }
+
+/* Nút đăng nhập (SH-035, SH-039) */
+.calm-login-submit {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--calm-navy);
+  border-radius: var(--calm-radius-sm);
+  background: var(--calm-navy);
+  color: var(--calm-on-navy);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+.calm-login-submit:hover { background: var(--calm-navy-hover); }
+.calm-login-submit:active { transform: scale(0.98); }
+.calm-login-submit:disabled { opacity: 0.7; cursor: not-allowed; }
+.calm-login-submit.is-success { background: var(--calm-success-text); border-color: var(--calm-success-text); opacity: 1; }
+.calm-login-submit:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.calm-login-submit-label { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.calm-login-sheen { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.calm-login-sheen span {
+  display: block;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  transform: translateX(-150%) skewX(-25deg);
+  animation: calm-login-sheen 4.2s ease-in-out infinite;
+}
+@keyframes calm-login-sheen {
+  0%, 70% { transform: translateX(-150%) skewX(-25deg); opacity: 0; }
+  82% { opacity: 1; }
+  100% { transform: translateX(350%) skewX(-25deg); opacity: 0; }
+}
+.calm-login-shimmer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+  background-size: 200% 100%;
+  animation: calm-login-shimmer 1.5s linear infinite;
+}
+@keyframes calm-login-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.calm-login-spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: calm-login-spin 0.8s linear infinite; }
+@keyframes calm-login-spin { to { transform: rotate(360deg); } }
+.calm-login-hint { margin: 0; color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.calm-login-ok { margin: 0; color: var(--calm-success-text); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
+
+/* Footer (SH-044) + panel phải (SH-043, chỉ lg+) */
+.calm-login-footer { margin: 0; color: rgba(255, 255, 255, 0.6); font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; }
+.calm-login-side { display: none; flex: 0 1 420px; flex-direction: column; align-items: center; gap: 12px; text-align: center; pointer-events: none; }
+@media (min-width: 1024px) { .calm-login-side { display: flex; } }
+.calm-login-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-family: var(--calm-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+}
+.calm-login-pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #5ee3a1; animation: calm-login-ping 1.6s ease-in-out infinite; }
+@keyframes calm-login-ping { 0%, 100% { box-shadow: 0 0 0 0 rgba(94, 227, 161, 0.45); } 50% { box-shadow: 0 0 0 5px rgba(94, 227, 161, 0); } }
+.calm-login-side p { margin: 0; color: rgba(255, 255, 255, 0.8); }
+
+/* ── SciFiInput (SH-031…SH-033, SH-045): ô nhập sáng, viền tia navy, lớp phủ mật khẩu ── */
+.cl-field { display: flex; flex-direction: column; gap: 4px; }
+.cl-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-muted); cursor: pointer; }
+.cl-frame { position: relative; width: 100%; border-radius: var(--calm-radius-sm); transition: transform 75ms ease; transform: translateX(0); }
+.cl-frame.is-shaking { transform: translateX(-1.5px); }
+.cl-base {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--calm-radius-sm);
+  pointer-events: none;
+  border: 1px solid var(--calm-border-control);
+  background: var(--calm-surface);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.cl-base.is-hover { border-color: var(--calm-ink-subtle); }
+.cl-base.is-focused { border-color: var(--calm-focus); box-shadow: 0 0 0 2px var(--calm-navy-tint); }
+.cl-base.is-error { border-color: var(--calm-danger-text); box-shadow: 0 0 0 2px var(--calm-danger-tint); }
+.cl-beam { position: absolute; inset: -1.5px; border-radius: 7.5px; pointer-events: none; padding: 1.5px; overflow: hidden; }
+.cl-beam-spin { position: absolute; inset: -100%; }
+.cl-base-static { position: absolute; inset: 0; border-radius: var(--calm-radius-sm); pointer-events: none; border: 2px solid var(--calm-focus); }
+.cl-icon { position: absolute; left: 12px; top: 50%; z-index: 20; pointer-events: none; display: inline-flex; color: var(--calm-ink-subtle); transition: color 0.2s ease, transform 0.2s ease; transform: translateY(-50%); }
+.cl-icon.is-focused { color: var(--calm-navy); transform: translateY(-50%) rotate(-8deg) scale(1.15); }
+.cl-icon.is-error { color: var(--calm-danger-text); }
+.cl-mask {
+  position: absolute;
+  inset: 0;
+  padding-left: 36px;
+  padding-right: 44px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+  font-family: var(--calm-font-mono);
+  font-size: 14px;
+  letter-spacing: 0.28em;
+  overflow: hidden;
+  color: var(--calm-ink);
+}
+.cl-mask-ch { display: inline-block; transition: transform 0.1s ease; }
+.cl-mask-ch.is-transient { color: var(--calm-navy); font-weight: 700; transform: scale(1.25); text-shadow: 0 0 8px rgba(47, 91, 211, 0.45); }
+.cl-input {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px 0 36px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--calm-ink);
+  font: inherit;
+  outline: none;
+  caret-color: var(--calm-navy);
+}
+.cl-input::placeholder { color: var(--calm-ink-subtle); }
+.cl-input.is-masked { color: transparent; }
+.cl-input.has-eye { padding-right: 44px; }
+.cl-spark { position: absolute; border-radius: 50%; pointer-events: none; z-index: 30; opacity: 0; transition: transform 280ms ease-out, opacity 280ms ease-out; }
+.cl-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  min-width: 36px;
+  min-height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--calm-ink-subtle);
+  cursor: pointer;
+  perspective: 600px;
+}
+.cl-eye:hover { color: var(--calm-ink); background: var(--calm-surface-sunken); }
+.cl-eye:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 1px; }
+.cl-eye-pulse { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--calm-focus); pointer-events: none; animation: calm-login-ping 300ms ease-out 1; }
+.cl-eye-inner { display: inline-flex; transition: transform 250ms ease-out; transform-style: preserve-3d; }
+.cl-eye-inner.is-flipping { transform: rotateY(180deg) scale(0.9); }
+.cl-eye-inner.is-shown { color: var(--calm-navy); }
+@media (pointer: coarse) {
+  .cl-input { min-height: 44px; }
+  .cl-eye { min-width: 44px; min-height: 36px; }
+}
+
+/* ── BurstCheckbox (SH-034) ── */
+.cl-check { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.cl-check-box-wrap { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; }
+.cl-check-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cl-check-glow { position: absolute; inset: 0; border-radius: 6px; pointer-events: none; opacity: 0; transition: opacity 0.3s ease; filter: blur(4px); background: rgba(27, 47, 91, 0.25); }
+.cl-check-glow.is-checked { opacity: 0.8; }
+.cl-check:hover .cl-check-glow { opacity: 1; }
+.cl-check-wave { position: absolute; inset: 0; border-radius: 6px; border: 1px solid var(--calm-focus); pointer-events: none; animation: calm-login-ping 350ms ease-out 1; }
+.cl-check-spark { position: absolute; border-radius: 50%; pointer-events: none; opacity: 0; transition: transform 350ms ease-out, opacity 350ms ease-out; }
+.cl-check-box {
+  position: relative;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 4px;
+  border: 1px solid var(--calm-border-control);
+  background: var(--calm-surface);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.cl-check:hover .cl-check-box { border-color: var(--calm-navy); }
+.cl-check-box.is-checked { background: var(--calm-navy); border-color: var(--calm-navy); box-shadow: 0 0 0 2px var(--calm-navy-tint); }
+.cl-check-input:focus-visible ~ .cl-check-box { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.cl-check-box svg { width: 12px; height: 12px; color: #ffffff; pointer-events: none; }
+.cl-check-label { color: var(--calm-ink); font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) {
+  .calm-login-card.is-shake, .calm-login-flash, .calm-login-sheen span, .calm-login-shimmer, .calm-login-pill i, .cl-eye-pulse, .cl-check-wave { animation: none !important; }
+  .cl-frame, .cl-icon, .cl-mask-ch, .cl-spark, .cl-check-spark, .cl-eye-inner { transition: none !important; }
+}

@@ -10,7 +10,7 @@ interface AnimatedLogoProps {
   isPasswordFocused?: boolean;
   isSuccess?: boolean;
   isError?: boolean;
-  mousePos?: { x: number; y: number };
+  mousePosRef?: React.RefObject<{ x: number; y: number }>;
   className?: string;
 }
 
@@ -18,7 +18,7 @@ export default function AnimatedLogo({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePos = { x: 0, y: 0 },
+  mousePosRef,
   className = '',
 }: AnimatedLogoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -221,23 +221,24 @@ export default function AnimatedLogo({
     };
   }, [isOff, isLow, canSweep, canPulse, canShine, canTilt]);
 
-  // 2. Mouse position 3D tilt update
+  // 2. Mouse position 3D tilt update, read from a ref on the GSAP ticker so pointer moves never rerender React
   useEffect(() => {
-    if (!canTilt || !rotXToRef.current || !rotYToRef.current) return;
-
-    // Max 12deg tilt
-    const targetRotX = -mousePos.y * 12;
-    const targetRotY = mousePos.x * 12;
-
-    rotXToRef.current(targetRotX);
-    rotYToRef.current(targetRotY);
-
-    // Subtle opposite translation on icon for parallax depth
-    if (iconXToRef.current && iconYToRef.current) {
-      iconXToRef.current(-mousePos.x * 3.5);
-      iconYToRef.current(-mousePos.y * 3.5);
-    }
-  }, [mousePos, canTilt]);
+    if (!canTilt || !mousePosRef) return;
+    let last: { x: number; y: number } | null = null;
+    const tick = () => {
+      const p = mousePosRef.current;
+      if (!p || (last && last.x === p.x && last.y === p.y)) return;
+      last = { x: p.x, y: p.y };
+      // Max 12deg tilt
+      rotXToRef.current?.(-p.y * 12);
+      rotYToRef.current?.(p.x * 12);
+      // Subtle opposite translation on icon for parallax depth
+      iconXToRef.current?.(-p.x * 3.5);
+      iconYToRef.current?.(-p.y * 3.5);
+    };
+    gsap.ticker.add(tick);
+    return () => gsap.ticker.remove(tick);
+  }, [mousePosRef, canTilt]);
 
   // 3. Interactive state responses (Hover, Password focus, Success, Error)
   useEffect(() => {
@@ -327,8 +328,9 @@ export default function AnimatedLogo({
           {/* Ring 1 */}
           <span
             ref={ring1Ref}
-            className="absolute rounded-2xl border border-orange-500/40 pointer-events-none"
+            className="absolute rounded-2xl border pointer-events-none"
             style={{
+              borderColor: 'rgba(143, 176, 255, 0.5)',
               width: '100%',
               height: '100%',
               willChange: 'transform, opacity',
@@ -338,8 +340,9 @@ export default function AnimatedLogo({
           {!isLow && (
             <span
               ref={ring2Ref}
-              className="absolute rounded-2xl border border-orange-500/30 pointer-events-none"
+              className="absolute rounded-2xl border pointer-events-none"
               style={{
+                borderColor: 'rgba(143, 176, 255, 0.35)',
                 width: '100%',
                 height: '100%',
                 willChange: 'transform, opacity',
@@ -349,8 +352,9 @@ export default function AnimatedLogo({
           {/* Success Shockwave Ring */}
           <span
             ref={successRingRef}
-            className="absolute rounded-2xl border-2 border-orange-400 pointer-events-none opacity-0"
+            className="absolute rounded-2xl border-2 pointer-events-none opacity-0"
             style={{
+              borderColor: '#8FB0FF',
               width: '100%',
               height: '100%',
               willChange: 'transform, opacity',
@@ -363,8 +367,8 @@ export default function AnimatedLogo({
       <div
         ref={glowRef}
         aria-hidden="true"
-        className="absolute -inset-1 rounded-2xl bg-orange-500/30 blur-md pointer-events-none z-0"
-        style={{ willChange: 'opacity, transform' }}
+        className="absolute -inset-1 rounded-2xl blur-md pointer-events-none z-0"
+        style={{ willChange: 'opacity, transform', background: 'rgba(79, 124, 230, 0.35)' }}
       />
 
       {/* Main 3D Card (56px x 56px, rounded-2xl) */}
@@ -374,8 +378,8 @@ export default function AnimatedLogo({
         onMouseLeave={() => setIsHovered(false)}
         className="relative z-10 w-14 h-14 rounded-2xl flex items-center justify-center overflow-hidden cursor-pointer"
         style={{
-          background: 'linear-gradient(135deg, #fa5d19 0%, #ea580c 100%)',
-          boxShadow: '0 10px 25px rgba(250, 93, 25, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+          background: 'linear-gradient(135deg, #2F5BD3 0%, #1B2F5B 100%)',
+          boxShadow: '0 10px 25px rgba(27, 47, 91, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
           transformStyle: 'preserve-3d',
           willChange: 'transform, filter',
         }}

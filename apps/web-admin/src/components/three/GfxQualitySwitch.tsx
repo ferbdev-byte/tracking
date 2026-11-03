@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useGfxQuality } from './hooks/useGfxQuality';
 import { GfxSetting } from '@/lib/gfx';
 import { Sparkles, EyeOff, Zap, Sliders, Check, ChevronUp } from 'lucide-react';
+import '@/components/calm/dialogs/calm-dialogs.css';
 
 interface GfxQualitySwitchProps {
   compact?: boolean;
@@ -95,41 +96,39 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
     [isOpen, focusedIndex, options, setSetting]
   );
 
-  // Non-compact view for SettingsModal
+  // Non-compact view for SettingsModal (SH-176 / SH-300: lưới đầy đủ, Calm Enterprise theo ShellDialogs › tab Cơ bản)
   if (!compact) {
     return (
-      <div className="p-3 bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] rounded-xl backdrop-blur-md">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold text-[var(--fp-text-primary)] flex items-center gap-1.5">
-            <Sparkles size={14} className="text-[var(--fp-accent)]" /> Hiệu ứng 3D
+      <div className="calm-gfx" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="calm-gfx-head">
+          <span className="calm-gfx-head-title">
+            <Sparkles size={14} aria-hidden="true" /> Hiệu ứng 3D
           </span>
-          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--fp-bg-elevated)] text-[var(--fp-accent)] border border-[var(--fp-border)]">
+          <span className="calm-dlg-chip calm-dlg-chip--mute">
             {state.tier === 'off' ? 'Đã tắt' : `Mức: ${state.tier}`}
           </span>
         </div>
 
-        <div className="grid grid-cols-4 gap-1">
+        <div className="calm-gfx-group" role="radiogroup" aria-label="Chất lượng hiệu ứng 3D">
           {options.map((opt) => {
             const isActive = state.setting === opt.id;
             return (
               <button
                 key={opt.id}
                 type="button"
+                role="radio"
+                aria-checked={isActive}
                 onClick={() => setSetting(opt.id)}
                 title={opt.desc}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border text-center transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-orange-500/20 border-orange-500/50 text-orange-300 shadow-sm'
-                    : 'bg-zinc-800/40 border-zinc-700/40 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200'
-                }`}
+                className="calm-gfx-opt"
               >
-                <div className="mb-1">{opt.icon}</div>
-                <span className="text-[11px] font-bold block">{opt.label}</span>
+                <span className="calm-gfx-opt-name">{opt.icon}{opt.label}</span>
+                <span className="calm-gfx-opt-desc">{opt.desc}</span>
               </button>
             );
           })}
         </div>
-        <p className="text-[10px] text-[var(--fp-text-muted)] mt-2 italic">
+        <p className="calm-gfx-note" style={{ margin: 0 }}>
           *Tự động dừng render khi ẩn tab hoặc canvas ngoài màn hình.
         </p>
       </div>
@@ -148,14 +147,14 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
         aria-haspopup="menu"
         aria-controls="gfx-quality-popover-menu"
         title={`Hiệu ứng 3D: ${currentOption.label} (${currentOption.desc})`}
-        className={`flex items-center rounded-lg border transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-orange-500 ${
+        className={`flex items-center rounded-lg border transition-all cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-[var(--fp-accent)] ${
           isWide
-            ? 'w-full px-2.5 py-1.5 justify-between bg-zinc-900/80 border-zinc-800/80 hover:border-zinc-700 text-zinc-300 hover:text-white'
-            : 'w-9 h-9 mx-auto justify-center bg-zinc-900/80 border-zinc-800/80 hover:border-zinc-700 text-orange-400 hover:bg-zinc-800'
+            ? 'w-full px-2.5 py-1.5 justify-between bg-[var(--fp-bg-card)] border-[var(--fp-border)] hover:border-[var(--fp-border-strong)] text-[var(--fp-text-secondary)] hover:text-[var(--fp-text-primary)]'
+            : 'w-9 h-9 mx-auto justify-center bg-[var(--fp-bg-card)] border-[var(--fp-border)] hover:border-[var(--fp-border-strong)] text-[var(--fp-accent)] hover:bg-[var(--fp-bg-hover)]'
         }`}
       >
         <div className="flex items-center gap-1.5 min-w-0">
-          <span className="text-orange-400 shrink-0">{currentOption.icon}</span>
+          <span className="text-[var(--fp-accent)] shrink-0">{currentOption.icon}</span>
           {isWide && (
             <span className="text-[11px] font-mono truncate font-medium">
               3D: {currentOption.label}
@@ -165,7 +164,7 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
         {isWide && (
           <ChevronUp
             size={12}
-            className={`text-zinc-500 transition-transform duration-200 shrink-0 ${
+            className={`text-[var(--fp-text-muted)] transition-transform duration-200 shrink-0 ${
               isOpen ? 'rotate-180' : ''
             }`}
           />
@@ -179,15 +178,15 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
           id="gfx-quality-popover-menu"
           role="menu"
           aria-label="Tùy chọn chất lượng 3D"
-          className={`absolute z-50 w-52 p-1.5 rounded-xl bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 shadow-2xl shadow-black/80 flex flex-col gap-0.5 animate-in fade-in duration-150 ${
+          className={`absolute z-50 w-52 p-1.5 rounded-xl bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] shadow-[var(--fp-shadow-lg)] flex flex-col gap-0.5 animate-in fade-in duration-150 ${
             isWide
               ? 'bottom-full mb-2 left-0 slide-in-from-bottom-2'
               : 'left-full ml-3 bottom-0 slide-in-from-left-2'
           }`}
         >
-          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500 border-b border-zinc-800/60 mb-1 flex items-center justify-between select-none">
+          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-[var(--fp-text-muted)] border-b border-[var(--fp-border)] mb-1 flex items-center justify-between select-none">
             <span>Hiệu ứng 3D</span>
-            <span className="text-orange-400 font-bold">{state.tier.toUpperCase()}</span>
+            <span className="text-[var(--fp-accent)] font-bold">{state.tier.toUpperCase()}</span>
           </div>
 
           {options.map((opt, idx) => {
@@ -209,26 +208,26 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
                 }}
                 className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer outline-none ${
                   isActive
-                    ? 'bg-orange-500/20 text-orange-300 font-bold'
+                    ? 'bg-[var(--fp-accent-subtle)] text-[var(--fp-accent)] font-bold'
                     : isFocused
-                    ? 'bg-zinc-800 text-white'
-                    : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
+                    ? 'bg-[var(--fp-bg-hover)] text-[var(--fp-text-primary)]'
+                    : 'text-[var(--fp-text-secondary)] hover:bg-[var(--fp-bg-hover)] hover:text-[var(--fp-text-primary)]'
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className={isActive ? 'text-orange-400' : 'text-zinc-400'}>
+                  <span className={isActive ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-muted)]'}>
                     {opt.icon}
                   </span>
                   <div className="min-w-0">
                     <div className="text-[11px] font-semibold leading-tight truncate">
                       {opt.label}
                     </div>
-                    <div className="text-[9px] text-zinc-500 leading-tight truncate">
+                    <div className="text-[9px] text-[var(--fp-text-muted)] leading-tight truncate">
                       {opt.desc}
                     </div>
                   </div>
                 </div>
-                {isActive && <Check size={12} className="text-orange-400 shrink-0 ml-1" />}
+                {isActive && <Check size={12} className="text-[var(--fp-accent)] shrink-0 ml-1" />}
               </button>
             );
           })}

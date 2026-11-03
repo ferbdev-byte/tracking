@@ -29,6 +29,8 @@ import {
   PreviewSalaryProfilesResult
 } from '@/lib/payrollApi';
 import { useToast } from '@/components/providers/ToastProvider';
+import '@/components/calm/payroll/calm-payroll.css';
+import '@/components/calm/calm-primitives.css';
 
 interface Props {
   onClose: () => void;
@@ -523,29 +525,29 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6">
-      <div className="absolute inset-0 bg-black/75 backdrop-blur-md" onClick={handleClose} />
+    <div className="py-modal-bg flex items-center justify-center p-2 sm:p-4 md:p-6">
+      <div className="absolute inset-0" onClick={handleClose} style={{ background: 'var(--calm-overlay)' }} />
 
       <div
-        className="relative z-10 w-full max-w-6xl max-h-[94vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-white border border-white/10"
-        style={{ background: 'var(--surface-glass, #13141f)' }}
+        className="py-modal py-modal--wide relative z-10 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden border border-[var(--calm-line)]"
+        style={{ padding: 0, gap: 0 }}
       >
         {/* MODAL HEADER */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.02]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--calm-line)] bg-[var(--calm-surface)]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
+            <div className="w-10 h-10 rounded-lg bg-[var(--calm-navy-tint)] border border-[var(--calm-line)] flex items-center justify-center text-[var(--calm-navy)]">
               <TableIcon className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-white tracking-wide">Hồ sơ lương nhân viên</h2>
+                <h2 className="text-lg font-semibold text-[var(--calm-ink)]">Hồ sơ lương nhân viên</h2>
                 {dirtyCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
+                  <span className="calm-chip calm-chip--warn">
                     {dirtyCount} thay đổi chưa lưu
                   </span>
                 )}
               </div>
-              <p className="text-xs text-white/50">
+              <p className="text-xs text-[var(--calm-ink-muted)]">
                 Kế toán thiết lập mức lương một lần, cập nhật khi có thay đổi; không cần nhập lại mỗi kỳ.
               </p>
             </div>
@@ -553,14 +555,14 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
 
           <div className="flex items-center gap-2">
             {/* Tab Switcher */}
-            <div className="flex bg-black/40 p-1 rounded-xl border border-white/10 text-xs">
+            <div className="flex items-center gap-1 text-xs">
               <button
                 type="button"
                 onClick={() => setActiveTab('DIRECT_EDIT')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 border-b-2 transition-colors flex items-center gap-1.5 ${
                   activeTab === 'DIRECT_EDIT'
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    ? 'border-[var(--calm-navy)] text-[var(--calm-navy)] font-semibold'
+                    : 'border-transparent text-[var(--calm-ink-muted)] font-medium hover:text-[var(--calm-ink)]'
                 }`}
               >
                 <TableIcon className="w-3.5 h-3.5" />
@@ -569,10 +571,10 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
               <button
                 type="button"
                 onClick={() => setActiveTab('EXCEL_IMPORT')}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 border-b-2 transition-colors flex items-center gap-1.5 ${
                   activeTab === 'EXCEL_IMPORT'
-                    ? 'bg-purple-600 text-white shadow-md'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
+                    ? 'border-[var(--calm-navy)] text-[var(--calm-navy)] font-semibold'
+                    : 'border-transparent text-[var(--calm-ink-muted)] font-medium hover:text-[var(--calm-ink)]'
                 }`}
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -582,7 +584,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
 
             <button
               onClick={handleClose}
-              className="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors text-white/60 hover:text-white ml-2"
+              className="py-iconbtn ml-2"
             >
               <X className="w-5 h-5" />
             </button>
@@ -600,35 +602,35 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 flex-1 min-w-[280px]">
                   <div className="relative flex-1 max-w-sm">
-                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
+                    <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--calm-ink-subtle)]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Tìm theo tên, mã NV, phòng ban..."
-                      className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-white/5 border border-white/10 text-white placeholder-white/40 focus:outline-none focus:border-purple-500/60"
+                      className="py-inp py-inp--sm pl-9! pr-8! placeholder:text-[var(--calm-ink-subtle)] focus:border-[var(--calm-navy)]"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery('')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white text-xs"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--calm-ink-subtle)] hover:text-[var(--calm-ink)] text-xs"
                       >
                         ✕
                       </button>
                     )}
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer select-none bg-white/5 px-3 py-2 rounded-xl border border-white/10 hover:bg-white/10 transition-colors">
+                  <label className="flex items-center gap-2 text-xs text-[var(--calm-ink)] cursor-pointer select-none bg-[var(--calm-surface)] px-3 py-2 rounded-md border border-[var(--calm-border-control)] hover:bg-[var(--calm-surface-sunken)] transition-colors">
                     <input
                       type="checkbox"
                       checked={filterMissingOnly}
                       onChange={(e) => setFilterMissingOnly(e.target.checked)}
-                      className="rounded border-white/20 text-purple-600 focus:ring-0"
+                      className="rounded border-[var(--calm-border-control)] accent-[var(--calm-navy)]"
                     />
                     <span>Chỉ hiện chưa có hồ sơ ({employees.filter((e) => !e.hasProfile).length})</span>
                   </label>
 
-                  <span className="text-xs text-white/40">
+                  <span className="py-note">
                     Hiển thị <strong>{filteredEmployees.length}</strong> / {employees.length} nhân viên
                   </span>
                 </div>
@@ -638,10 +640,10 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                   <button
                     type="button"
                     onClick={handleDownloadTemplate}
-                    className="px-3 py-2 rounded-xl text-xs font-medium text-white/80 bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-1.5 transition-all"
+                    className="calm-btn calm-btn--sm"
                     title="Xuất file Excel có sẵn danh sách nhân viên để chỉnh sửa offline"
                   >
-                    <Download className="w-3.5 h-3.5 text-blue-400" />
+                    <Download className="w-3.5 h-3.5 text-[var(--calm-navy)]" />
                     Tải file mẫu Excel
                   </button>
 
@@ -650,7 +652,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                       type="button"
                       onClick={handleDiscardChanges}
                       disabled={isSavingDirect}
-                      className="px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 flex items-center gap-1.5 transition-all"
+                      className="calm-btn calm-btn--sm text-[var(--calm-danger-text)]! border-[var(--calm-danger-text)]!"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Hủy thay đổi
@@ -661,7 +663,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                     type="button"
                     onClick={handleSaveDirect}
                     disabled={dirtyCount === 0 || isSavingDirect}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg flex items-center gap-1.5 transition-all"
+                    className="calm-btn calm-btn--sm calm-btn--primary"
                   >
                     {isSavingDirect ? (
                       <>
@@ -679,34 +681,34 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
               </div>
 
               {/* Bảng nhân viên (Header cố định khi cuộn) */}
-              <div className="flex-1 overflow-auto rounded-xl border border-white/10 bg-black/20">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 z-10 bg-[#161726] border-b border-white/10 shadow-sm text-white/60">
+              <div className="py-table-wrap flex-1 overflow-auto rounded-lg border border-[var(--calm-line)] bg-[var(--calm-surface)]">
+                <table className="py-table w-full">
+                  <thead className="sticky top-0 z-10 bg-[var(--calm-surface-sunken)] text-[var(--calm-ink-muted)]">
                     <tr>
-                      <th className="px-3.5 py-3 font-semibold w-12 text-center">STT</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[200px]">Họ và tên</th>
-                      <th className="px-3.5 py-3 font-semibold w-28">Mã NV</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[140px] text-right">Lương cơ bản (đ)</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[140px] text-right">Thưởng công việc (đ)</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[140px] text-right">Lương trách nhiệm (đ)</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[130px] text-right">Tổng danh nghĩa (đ)</th>
-                      <th className="px-3.5 py-3 font-semibold min-w-[180px]">Ghi chú</th>
-                      <th className="px-3.5 py-3 font-semibold w-24 text-center">Hồ sơ</th>
+                      <th className="w-12 py-c">STT</th>
+                      <th className="min-w-[200px]">Họ và tên</th>
+                      <th className="w-28">Mã NV</th>
+                      <th className="min-w-[140px] py-r">Lương cơ bản (đ)</th>
+                      <th className="min-w-[140px] py-r">Thưởng công việc (đ)</th>
+                      <th className="min-w-[140px] py-r">Lương trách nhiệm (đ)</th>
+                      <th className="min-w-[130px] py-r">Tổng danh nghĩa (đ)</th>
+                      <th className="min-w-[180px]">Ghi chú</th>
+                      <th className="w-24 py-c">Hồ sơ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody className="text-[var(--calm-ink)]">
                     {loading ? (
                       <tr>
-                        <td colSpan={9} className="py-12 text-center text-white/40">
-                          <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-400" />
+                        <td colSpan={9} className="py-12! py-c text-[var(--calm-ink-muted)]">
+                          <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--calm-navy)]" />
                           Đang tải danh sách nhân viên...
                         </td>
                       </tr>
                     ) : filteredEmployees.length === 0 ? (
                       <tr>
-                        <td colSpan={9} className="py-12 text-center text-white/40">
+                        <td colSpan={9} className="py-12! py-c text-[var(--calm-ink-muted)]">
                           {profileError || (employees.length === 0 ? 'Chưa có nhân viên để thiết lập. Quản trị hệ thống cần chuẩn bị tài khoản và mã nhân viên; kế toán sẽ nhập mức lương tại đây.' : 'Không có nhân viên khớp bộ lọc. Hãy xóa từ khóa hoặc tắt bộ lọc hồ sơ.')}
-                          {profileError && <button type="button" onClick={fetchProfiles} className="block mx-auto mt-3 text-purple-300 underline">Thử tải lại danh sách</button>}
+                          {profileError && <button type="button" onClick={fetchProfiles} className="block mx-auto mt-3 text-[var(--calm-navy)] underline">Thử tải lại danh sách</button>}
                         </td>
                       </tr>
                     ) : (
@@ -723,24 +725,24 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                         return (
                           <tr
                             key={emp.userId}
-                            className={`transition-colors hover:bg-white/[0.03] ${
-                              isDirty ? 'bg-amber-500/[0.06]' : ''
+                            className={`transition-colors ${
+                              isDirty ? 'bg-[var(--calm-warning-tint)]' : ''
                             }`}
                           >
                             {/* STT */}
-                            <td className="px-3.5 py-2.5 text-center text-white/40 font-mono">
+                            <td className="py-c py-amt text-[var(--calm-ink-subtle)]">
                               {index + 1}
                             </td>
 
                             {/* Họ tên + Phòng ban */}
-                            <td className="px-3.5 py-2.5">
+                            <td className="align-middle">
                               <div className="flex items-center gap-2">
-                                <div className="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-white/70 text-xs font-semibold flex-shrink-0">
+                                <div className="py-avatar">
                                   {emp.fullName?.slice(0, 1) || 'U'}
                                 </div>
                                 <div className="min-w-0">
-                                  <p className="font-medium text-white truncate">{emp.fullName || '—'}</p>
-                                  <p className="text-[11px] text-white/40 truncate">
+                                  <p className="font-medium text-[var(--calm-ink)] truncate">{emp.fullName || '—'}</p>
+                                  <p className="py-note truncate">
                                     {emp.department || 'Chưa phân phòng'} {emp.position ? `• ${emp.position}` : ''}
                                   </p>
                                 </div>
@@ -748,84 +750,84 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                             </td>
 
                             {/* Mã NV */}
-                            <td className="px-3.5 py-2.5 font-mono text-purple-300 font-semibold">
+                            <td className="font-mono text-[var(--calm-navy)] font-semibold">
                               {emp.employeeCode || '—'}
                             </td>
 
                             {/* Ô nhập: Lương cơ bản */}
-                            <td className="px-2 py-1.5 text-right">
+                            <td className="py-r">
                               <input
                                 type="text"
                                 value={formatVNDDisplay(currentBase)}
                                 onChange={(e) => handleCellChange(emp.userId, 'baseSalary', e.target.value)}
-                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-lg text-xs bg-white/5 text-white focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all ${
+                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-md text-[13px] border transition-colors focus:border-[var(--calm-navy)] ${
                                   isDirty && currentBase !== emp.baseSalary
-                                    ? 'border border-amber-400/60 bg-amber-500/10 text-amber-200'
-                                    : 'border border-white/10'
+                                    ? 'border-[var(--calm-warning-text)] bg-[var(--calm-warning-tint)] text-[var(--calm-warning-text)]'
+                                    : 'border-[var(--calm-border-control)] bg-[var(--calm-surface)] text-[var(--calm-ink)]'
                                 }`}
                               />
                             </td>
 
                             {/* Ô nhập: Thưởng công việc */}
-                            <td className="px-2 py-1.5 text-right">
+                            <td className="py-r">
                               <input
                                 type="text"
                                 value={formatVNDDisplay(currentPos)}
                                 onChange={(e) => handleCellChange(emp.userId, 'positionBonus', e.target.value)}
-                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-lg text-xs bg-white/5 text-white focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all ${
+                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-md text-[13px] border transition-colors focus:border-[var(--calm-navy)] ${
                                   isDirty && currentPos !== emp.positionBonus
-                                    ? 'border border-amber-400/60 bg-amber-500/10 text-amber-200'
-                                    : 'border border-white/10'
+                                    ? 'border-[var(--calm-warning-text)] bg-[var(--calm-warning-tint)] text-[var(--calm-warning-text)]'
+                                    : 'border-[var(--calm-border-control)] bg-[var(--calm-surface)] text-[var(--calm-ink)]'
                                 }`}
                               />
                             </td>
 
                             {/* Ô nhập: Lương trách nhiệm */}
-                            <td className="px-2 py-1.5 text-right">
+                            <td className="py-r">
                               <input
                                 type="text"
                                 value={formatVNDDisplay(currentResp)}
                                 onChange={(e) => handleCellChange(emp.userId, 'responsibilityBonus', e.target.value)}
-                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-lg text-xs bg-white/5 text-white focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all ${
+                                className={`w-full text-right font-mono px-2.5 py-1.5 rounded-md text-[13px] border transition-colors focus:border-[var(--calm-navy)] ${
                                   isDirty && currentResp !== emp.responsibilityBonus
-                                    ? 'border border-amber-400/60 bg-amber-500/10 text-amber-200'
-                                    : 'border border-white/10'
+                                    ? 'border-[var(--calm-warning-text)] bg-[var(--calm-warning-tint)] text-[var(--calm-warning-text)]'
+                                    : 'border-[var(--calm-border-control)] bg-[var(--calm-surface)] text-[var(--calm-ink)]'
                                 }`}
                               />
                             </td>
 
                             {/* Tự tính: Tổng danh nghĩa */}
-                            <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-emerald-400">
+                            <td className="py-r font-mono font-semibold text-[var(--calm-success-text)]">
                               {formatVNDDisplay(currentTotal)}đ
                             </td>
 
                             {/* Ô nhập: Ghi chú */}
-                            <td className="px-2 py-1.5">
+                            <td className="align-middle">
                               <input
                                 type="text"
                                 value={currentNote}
                                 onChange={(e) => handleCellChange(emp.userId, 'note', e.target.value)}
                                 placeholder="Ghi chú..."
-                                className={`w-full px-2.5 py-1.5 rounded-lg text-xs bg-white/5 text-white placeholder-white/30 focus:outline-none focus:ring-1 focus:ring-purple-500 transition-all ${
+                                className={`w-full px-2.5 py-1.5 rounded-md text-[13px] border transition-colors placeholder:text-[var(--calm-ink-subtle)] focus:border-[var(--calm-navy)] ${
                                   isDirty && (currentNote || '') !== (emp.note || '')
-                                    ? 'border border-amber-400/60 bg-amber-500/10'
-                                    : 'border border-white/10'
+                                    ? 'border-[var(--calm-warning-text)] bg-[var(--calm-warning-tint)] text-[var(--calm-ink)]'
+                                    : 'border-[var(--calm-border-control)] bg-[var(--calm-surface)] text-[var(--calm-ink)]'
                                 }`}
                               />
                             </td>
 
                             {/* Trạng thái hồ sơ */}
-                            <td className="px-3.5 py-2.5 text-center">
+                            <td className="py-c">
                               {isDirty ? (
-                                <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                <span className="calm-chip calm-chip--warn">
                                   Đã sửa
                                 </span>
                               ) : emp.hasProfile ? (
-                                <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <span className="calm-chip calm-chip--ok">
                                   Đã có
                                 </span>
                               ) : (
-                                <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-medium bg-rose-500/10 text-rose-300 border border-rose-500/20">
+                                <span className="calm-chip calm-chip--mute">
                                   Chưa có
                                 </span>
                               )}
@@ -839,11 +841,11 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
               </div>
 
               {/* Footer tóm tắt */}
-              <div className="flex items-center justify-between text-xs text-white/50 pt-1 border-t border-white/5">
+              <div className="flex items-center justify-between text-xs text-[var(--calm-ink-muted)] pt-3 border-t border-[var(--calm-line)]">
                 <div className="flex items-center gap-4">
                   <span>💡 Gõ số trực tiếp vào ô, hệ thống tự động định dạng và tính tổng.</span>
                   {dirtyCount > 0 && (
-                    <span className="text-amber-400 font-medium">
+                    <span className="text-[var(--calm-warning-text)] font-medium">
                       ⚠️ Bạn có {dirtyCount} nhân viên đã chỉnh sửa chưa lưu.
                     </span>
                   )}
@@ -853,7 +855,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                   <button
                     type="button"
                     onClick={handleClose}
-                    className="px-4 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+                    className="calm-btn calm-btn--sm"
                   >
                     Đóng
                   </button>
@@ -862,7 +864,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                     type="button"
                     onClick={handleSaveDirect}
                     disabled={dirtyCount === 0 || isSavingDirect}
-                    className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-purple-600 hover:bg-purple-500 disabled:opacity-40 disabled:cursor-not-allowed shadow-lg transition-all"
+                    className="calm-btn calm-btn--sm calm-btn--primary"
                   >
                     {isSavingDirect ? 'Đang lưu...' : 'Lưu thay đổi'}
                   </button>
@@ -875,10 +877,10 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
             /* ============================================================== */
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               {/* Hướng dẫn ngắn gọn (tối đa 1-2 dòng) */}
-              <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-between gap-4">
-                <div className="text-xs text-purple-200">
-                  <p className="font-semibold text-white">Nhập hồ sơ lương hàng loạt qua file Excel hoặc dán text:</p>
-                  <p className="text-purple-300/80 mt-0.5">
+              <div className="py-alert py-alert--info flex items-center justify-between gap-4">
+                <div className="text-xs">
+                  <p className="font-semibold text-[var(--calm-navy)]">Nhập hồ sơ lương hàng loạt qua file Excel hoặc dán text:</p>
+                  <p className="text-[var(--calm-ink-muted)] mt-0.5">
                     Hỗ trợ file .xlsx/.csv hoặc dán các cột: <strong>Mã NV | Lương CB | Thưởng CV | Lương TN | Ghi chú</strong>. Phân cách bằng Tab, dấu phẩy hoặc khoảng trắng.
                   </p>
                 </div>
@@ -886,7 +888,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                 <button
                   type="button"
                   onClick={handleDownloadTemplate}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-purple-600/80 hover:bg-purple-600 border border-purple-400/30 flex items-center gap-1.5 flex-shrink-0 shadow-sm"
+                  className="calm-btn calm-btn--sm flex-shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Tải file mẫu (.xlsx)
@@ -896,10 +898,10 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
               {/* Khu vực chọn file & Dán text */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Upload file */}
-                <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col justify-between">
+                <div className="py-card py-card--pad flex flex-col justify-between">
                   <div>
-                    <label className="text-xs font-semibold text-white/80 block mb-1">Cách 1: Chọn file Excel / CSV</label>
-                    <p className="text-[11px] text-white/40 mb-3">Hỗ trợ định dạng .xlsx, .xls, .csv</p>
+                    <label className="text-xs font-semibold text-[var(--calm-ink)] block mb-1">Cách 1: Chọn file Excel / CSV</label>
+                    <p className="py-note mb-3">Hỗ trợ định dạng .xlsx, .xls, .csv</p>
 
                     <input
                       type="file"
@@ -913,22 +915,22 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isParsingExcel}
-                      className="w-full py-6 rounded-xl border border-dashed border-white/20 hover:border-purple-400/60 bg-white/5 hover:bg-white/10 flex flex-col items-center justify-center gap-2 transition-all"
+                      className="w-full py-6 rounded-lg border border-dashed border-[var(--calm-border-control)] hover:border-[var(--calm-navy)] bg-[var(--calm-canvas)] hover:bg-[var(--calm-surface-sunken)] flex flex-col items-center justify-center gap-2 transition-colors"
                     >
-                      <Upload className="w-6 h-6 text-purple-400" />
-                      <span className="text-xs font-medium text-white/80">
+                      <Upload className="w-6 h-6 text-[var(--calm-navy)]" />
+                      <span className="text-xs font-medium text-[var(--calm-ink)]">
                         {isParsingExcel ? 'Đang đọc file...' : selectedFileName || 'Bấm để chọn file từ máy tính'}
                       </span>
-                      <span className="text-[10px] text-white/40">Kéo thả file vào đây hoặc bấm duyệt</span>
+                      <span className="text-[10px] text-[var(--calm-ink-subtle)]">Kéo thả file vào đây hoặc bấm duyệt</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Dán từ Clipboard */}
-                <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] flex flex-col justify-between">
+                <div className="py-card py-card--pad flex flex-col justify-between">
                   <div>
-                    <label className="text-xs font-semibold text-white/80 block mb-1">Cách 2: Dán trực tiếp từ Excel / bảng tính</label>
-                    <p className="text-[11px] text-white/40 mb-2">Sao chép các dòng trong Excel và dán vào ô bên dưới:</p>
+                    <label className="text-xs font-semibold text-[var(--calm-ink)] block mb-1">Cách 2: Dán trực tiếp từ Excel / bảng tính</label>
+                    <p className="py-note mb-2">Sao chép các dòng trong Excel và dán vào ô bên dưới:</p>
 
                     <textarea
                       value={pasteText}
@@ -938,7 +940,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                       }}
                       placeholder={`NV000001\t8000000\t500000\t300000\nNV000025 10.000.000 1.000.000 0`}
                       rows={4}
-                      className="w-full p-2.5 rounded-xl text-xs font-mono bg-black/30 border border-white/10 text-white placeholder-white/25 focus:outline-none focus:border-purple-500/60 resize-none"
+                      className="py-inp py-inp--sm font-mono! placeholder:text-[var(--calm-ink-subtle)] focus:border-[var(--calm-navy)]"
                     />
                   </div>
 
@@ -946,7 +948,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                     type="button"
                     onClick={handleParsePastedText}
                     disabled={!pasteText.trim() || isValidatingPreview}
-                    className="mt-3 w-full py-2 rounded-xl text-xs font-semibold text-purple-200 bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5"
+                    className="calm-btn calm-btn--sm calm-btn--primary mt-3 w-full justify-center"
                   >
                     {isValidatingPreview ? (
                       <>
@@ -965,16 +967,16 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
 
               {/* BẢNG XEM TRƯỚC (PREVIEW) */}
               {previewResult && (
-                <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-3">
+                <div className="py-card py-card--pad space-y-3">
                   {/* Tóm tắt */}
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs font-bold text-white">Kết quả kiểm tra:</span>
-                      <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <span className="text-xs font-semibold text-[var(--calm-ink)]">Kết quả kiểm tra:</span>
+                      <span className="calm-chip calm-chip--ok">
                         ✓ {previewResult.validCount} dòng hợp lệ
                       </span>
                       {previewResult.errorCount > 0 && (
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                        <span className="calm-chip calm-chip--danger">
                           ✕ {previewResult.errorCount} dòng lỗi (sẽ bị bỏ qua)
                         </span>
                       )}
@@ -988,7 +990,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                           setPasteText('');
                           setSelectedFileName(null);
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/50 hover:text-white"
+                        className="calm-btn calm-btn--sm"
                       >
                         Hủy
                       </button>
@@ -997,7 +999,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                         type="button"
                         onClick={handleConfirmImport}
                         disabled={previewResult.validCount === 0 || isSubmittingImport}
-                        className="px-4 py-1.5 rounded-xl text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 shadow-lg flex items-center gap-1.5 transition-all"
+                        className="calm-btn calm-btn--sm calm-btn--primary"
                       >
                         {isSubmittingImport ? (
                           <>
@@ -1015,18 +1017,18 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                   </div>
 
                   {/* Bảng danh sách dòng preview */}
-                  <div className="overflow-x-auto rounded-lg border border-white/10 max-h-72 overflow-y-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead className="sticky top-0 bg-[#1a1b2e] border-b border-white/10 text-white/60">
+                  <div className="py-table-wrap overflow-x-auto rounded-lg border border-[var(--calm-line)] max-h-72 overflow-y-auto">
+                    <table className="py-table w-full">
+                      <thead className="sticky top-0 bg-[var(--calm-surface-sunken)] text-[var(--calm-ink-muted)]">
                         <tr>
-                          <th className="px-3 py-2 w-12 text-center">Dòng</th>
-                          <th className="px-3 py-2">Mã NV & Họ tên</th>
-                          <th className="px-3 py-2 text-right">Lương cũ (CB + CV + TN)</th>
-                          <th className="px-3 py-2 text-right">Lương mới (CB + CV + TN)</th>
-                          <th className="px-3 py-2 w-48">Trạng thái / Lý do</th>
+                          <th className="w-12 py-c">Dòng</th>
+                          <th className="min-w-[160px]">Mã NV & Họ tên</th>
+                          <th className="py-r">Lương cũ (CB + CV + TN)</th>
+                          <th className="py-r">Lương mới (CB + CV + TN)</th>
+                          <th className="w-48">Trạng thái / Lý do</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/5">
+                      <tbody className="text-[var(--calm-ink)]">
                         {previewResult.rows.map((row) => {
                           const isValid = row.status === 'VALID';
                           const oldSum = row.oldValues
@@ -1042,45 +1044,45 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                           return (
                             <tr
                               key={row.rowNumber}
-                              className={isValid ? 'bg-white/[0.01]' : 'bg-rose-500/[0.08]'}
+                              className={isValid ? '' : 'bg-[var(--calm-danger-tint)]'}
                             >
-                              <td className="px-3 py-2 text-center text-white/40 font-mono">
+                              <td className="py-c py-amt text-[var(--calm-ink-subtle)]">
                                 {row.rowNumber}
                               </td>
 
-                              <td className="px-3 py-2">
-                                <span className="font-mono font-semibold text-purple-300">
+                              <td className="align-middle">
+                                <span className="font-mono font-semibold text-[var(--calm-navy)]">
                                   {row.employeeCode}
                                 </span>
                                 {row.fullName && (
-                                  <span className="text-white/80 ml-2 font-medium">
+                                  <span className="text-[var(--calm-ink)] ml-2 font-medium">
                                     • {row.fullName}
                                   </span>
                                 )}
                               </td>
 
-                              <td className="px-3 py-2 text-right font-mono text-white/50">
+                              <td className="py-r py-amt text-[var(--calm-ink-muted)]">
                                 {oldSum != null ? `${formatVNDDisplay(oldSum)}đ` : 'Chưa có hồ sơ'}
                               </td>
 
-                              <td className="px-3 py-2 text-right font-mono font-semibold text-emerald-400">
+                              <td className="py-r font-mono font-semibold text-[var(--calm-success-text)]">
                                 {formatVNDDisplay(newSum)}đ
-                                <span className="text-[10px] text-white/40 block">
+                                <span className="text-[10px] text-[var(--calm-ink-subtle)] block">
                                   ({formatVNDDisplay(row.newValues.baseSalary)} +{' '}
                                   {formatVNDDisplay(row.newValues.positionBonus)} +{' '}
                                   {formatVNDDisplay(row.newValues.responsibilityBonus)})
                                 </span>
                               </td>
 
-                              <td className="px-3 py-2">
+                              <td className="align-middle">
                                 {isValid ? (
-                                  <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-[var(--calm-success-text)] font-medium">
                                     <CheckCircle2 className="w-3.5 h-3.5" />
                                     Hợp lệ
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-rose-300 font-medium text-[11px]">
-                                    <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-rose-400" />
+                                  <span className="inline-flex items-center gap-1 text-[var(--calm-danger-text)] font-medium text-[11px]">
+                                    <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-[var(--calm-danger-text)]" />
                                     {row.reason || 'Lỗi dữ liệu'}
                                   </span>
                                 )}
