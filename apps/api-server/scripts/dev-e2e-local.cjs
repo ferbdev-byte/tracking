@@ -183,6 +183,7 @@ const RAW_MIGRATIONS = [
   '20261105090000_bank_provider_integration', // BankConnection, BankWebhookInbox, AccountingFundingTransfer, triggers
   '20261106090000_bank_polling',              // polling columns on BankConnection
   '20261107090000_accounting_m2_posting',     // idempotent: FKs/CHECK on columns db push already created
+  '20261108090000_accounting_direct_post_check', // self-approve CHECK as production has it
 ];
 // db push does not enable RLS; production migrations do (the server connects as owner, so RLS is inert either way).
 const RLS_TABLES = ['AccountingEntry', 'AccountingSettlement', 'AccountingMovement', 'AccountingDocument', 'AccountingHistory',
@@ -266,6 +267,8 @@ const ymd = (dayOffset) => vnDate(dayOffset).toISOString().slice(0, 10);
 const stripAccents = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 const normalizeName = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 const hex = (n) => require('node:crypto').randomBytes(n).toString('hex');
+// Accounting APIs validate ids as UUIDs, so seeded accounting rows get a stable UUID derived from a readable key.
+const aid = (key) => { const h = require('node:crypto').createHash('md5').update(key).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
 
 async function seed(cfg) {
   // This process writes through PrismaClient itself: give it the e2e environment first, then let the shared guard
@@ -448,22 +451,22 @@ async function seed(cfg) {
     console.log(`[seed] payroll: 2 periods (${periods[0].month}/${periods[0].year} published, ${periods[1].month}/${periods[1].year} draft), 6 slips, 4 salary profiles, 1 pending adjustment`);
 
     // 9. accounting: parties, accounts, entries, movements, settlement, history
-    const parties = [['e2e-party-1', 'Công ty Vật tư Minh Phát', '0301234567'], ['e2e-party-2', 'Khách hàng Hòa Bình', null], ['e2e-party-3', 'Nhà xe Thành Công', null]];
+    const parties = [[aid('e2e-party-1'), 'Công ty Vật tư Minh Phát', '0301234567'], [aid('e2e-party-2'), 'Khách hàng Hòa Bình', null], [aid('e2e-party-3'), 'Nhà xe Thành Công', null]];
     for (const [id, name, taxCode] of parties) await up('accountingParty', id, { organizationId: org.id, name, normalizedName: normalizeName(name), searchName: normalizeName(stripAccents(name)), taxCode, phone: null, note: 'Đối tác mẫu', isActive: true, createdBy: ids.accountant });
     const accounts = [
-      ['e2e-acct-bank', 'Vietcombank – TK công ty ...1234', 'BANK', 'Vietcombank', '1234', 'VCB1234', 50000000],
-      ['e2e-acct-cash', 'Quỹ tiền mặt văn phòng', 'CASH', null, null, null, 5000000],
+      [aid('e2e-acct-bank'), 'Vietcombank – TK công ty ...1234', 'BANK', 'Vietcombank', '1234', 'VCB1234', 50000000],
+      [aid('e2e-acct-cash'), 'Quỹ tiền mặt văn phòng', 'CASH', null, null, null, 5000000],
     ];
     for (const [id, name, type, bankName, last4, statementKey, opening] of accounts) {
       await up('accountingAccount', id, { organizationId: org.id, name, normalizedName: normalizeName(name), type, bankName, accountLast4: last4, statementKey, holderType: 'COMPANY', holderNote: '', bookTreatment: 'COMPANY', openingBalance: BigInt(opening), openingDate: prev, isActive: true, version: 1, createdBy: ids.accountant });
     }
     const E = (id, kind, title, party, partyId, amount, dayOff, extra = {}) => ({ id, kind, title, party, partyId, amount, dayOff, ...extra });
     const entries = [
-      E('e2e-acc-entry-1', 'EXPENSE', 'Chi vận chuyển vật tư công trình', 'Nhà xe Thành Công', 'e2e-party-3', 1800000, -3, { status: 'DRAFT', category: 'Chi phí vận chuyển', missingDocumentReason: 'Hóa đơn đang bổ sung' }),
-      E('e2e-acc-entry-2', 'ADVANCE', 'Tạm ứng công tác phí – đội thi công A', 'Nguyễn Văn An', null, 3000000, -6, { status: 'APPROVED', category: 'Ứng công tác' }),
-      E('e2e-acc-entry-3', 'PAYABLE', 'Tiền vật tư tháng trước – Minh Phát', 'Công ty Vật tư Minh Phát', 'e2e-party-1', 10000000, -8, { status: 'APPROVED', category: 'Vật tư', dueOff: 7 }),
-      E('e2e-acc-entry-4', 'RECEIVABLE', 'Phải thu công trình Hòa Bình', 'Khách hàng Hòa Bình', 'e2e-party-2', 6000000, -2, { status: 'SUBMITTED', category: 'Doanh thu công trình', dueOff: 14 }),
-      E('e2e-acc-entry-5', 'INCOME', 'Thu tiền khách hàng Hòa Bình đợt 1', 'Khách hàng Hòa Bình', 'e2e-party-2', 2000000, -4, { status: 'APPROVED', category: 'Doanh thu công trình' }),
+      E(aid('e2e-acc-entry-1'), 'EXPENSE', 'Chi vận chuyển vật tư công trình', 'Nhà xe Thành Công', aid('e2e-party-3'), 1800000, -3, { status: 'DRAFT', category: 'Chi phí vận chuyển', missingDocumentReason: 'Hóa đơn đang bổ sung' }),
+      E(aid('e2e-acc-entry-2'), 'ADVANCE', 'Tạm ứng công tác phí – đội thi công A', 'Nguyễn Văn An', null, 3000000, -6, { status: 'APPROVED', category: 'Ứng công tác' }),
+      E(aid('e2e-acc-entry-3'), 'PAYABLE', 'Tiền vật tư tháng trước – Minh Phát', 'Công ty Vật tư Minh Phát', aid('e2e-party-1'), 10000000, -8, { status: 'APPROVED', category: 'Vật tư', dueOff: 7 }),
+      E(aid('e2e-acc-entry-4'), 'RECEIVABLE', 'Phải thu công trình Hòa Bình', 'Khách hàng Hòa Bình', aid('e2e-party-2'), 6000000, -2, { status: 'SUBMITTED', category: 'Doanh thu công trình', dueOff: 14 }),
+      E(aid('e2e-acc-entry-5'), 'INCOME', 'Thu tiền khách hàng Hòa Bình đợt 1', 'Khách hàng Hòa Bình', aid('e2e-party-2'), 2000000, -4, { status: 'APPROVED', category: 'Doanh thu công trình' }),
     ];
     let histories = 0;
     for (const e of entries) {
@@ -480,38 +483,38 @@ async function seed(cfg) {
       }
     }
     const movements = [
-      ['e2e-acc-mv-2', 'e2e-acc-entry-2', 'OUT', 3000000, 'CASH', 'E2E-UNG-001', 'e2e-acct-cash', -5],
-      ['e2e-acc-mv-3', 'e2e-acc-entry-3', 'OUT', 4000000, 'BANK', 'E2E-NCC-001', 'e2e-acct-bank', -7],
-      ['e2e-acc-mv-5', 'e2e-acc-entry-5', 'IN', 2000000, 'BANK', 'E2E-THU-001', 'e2e-acct-bank', -3],
+      [aid('e2e-acc-mv-2'), aid('e2e-acc-entry-2'), 'OUT', 3000000, 'CASH', 'E2E-UNG-001', aid('e2e-acct-cash'), -5],
+      [aid('e2e-acc-mv-3'), aid('e2e-acc-entry-3'), 'OUT', 4000000, 'BANK', 'E2E-NCC-001', aid('e2e-acct-bank'), -7],
+      [aid('e2e-acc-mv-5'), aid('e2e-acc-entry-5'), 'IN', 2000000, 'BANK', 'E2E-THU-001', aid('e2e-acct-bank'), -3],
     ];
     for (const [id, entryId, direction, amount, method, reference, accountId, dayOff] of movements) {
       await up('accountingMovement', id, { entryId, organizationId: org.id, createdBy: ids.accountant, kind: 'PAYMENT', direction, amount: BigInt(amount), method, reference, date: vnDate(dayOff), note: 'Thanh toán minh họa', requestHash: hex(16), accountId, createdAt: vnAt(dayOff, 10) });
       await up('accountingHistory', `${entryId}-pay`, { entryId, organizationId: org.id, actorId: ids.accountant, action: 'PAY', detail: { movementId: id, amount, method, reference }, createdAt: vnAt(dayOff, 10) });
       histories++;
     }
-    await up('accountingSettlement', 'e2e-acc-settle-2', { entryId: 'e2e-acc-entry-2', organizationId: org.id, createdBy: ids.accountant, kind: 'EXPENSE', amount: BigInt(700000), date: vnDate(-2), note: 'Xăng xe và vận chuyển (mẫu)', status: 'RECORDED', requestHash: hex(16), createdAt: vnAt(-2, 15) });
+    await up('accountingSettlement', aid('e2e-acc-settle-2'), { entryId: aid('e2e-acc-entry-2'), organizationId: org.id, createdBy: ids.accountant, kind: 'EXPENSE', amount: BigInt(700000), date: vnDate(-2), note: 'Xăng xe và vận chuyển (mẫu)', status: 'RECORDED', requestHash: hex(16), createdAt: vnAt(-2, 15) });
     console.log(`[seed] accounting: ${parties.length} parties, ${accounts.length} accounts, ${entries.length} entries, ${movements.length} movements, 1 settlement, ${histories} history rows`);
 
     // 10. bank statement lines (raw tables that schema.prisma does not describe) — MANUAL, scope REAL, not sandbox
     const pg = await pgClient(cfg);
     const bankLines = [
-      ['e2e-bank-tx-1', 'OUT', 4000000, 'E2E-NCC-001', 'CK thanh toan vat tu Minh Phat', -7, 46000000, 'EXPENSE', 'e2e-acc-mv-3'],
-      ['e2e-bank-tx-2', 'IN', 2000000, 'E2E-THU-001', 'Hoa Binh chuyen tien dot 1', -3, 48000000, 'REVENUE', 'e2e-acc-mv-5'],
-      ['e2e-bank-tx-3', 'IN', 20000000, 'E2E-GOP-001', 'Gop von dau ky', -9, 70000000, 'FUNDING', null],
-      ['e2e-bank-tx-4', 'OUT', 1250000, 'E2E-FEE-001', 'Phi dich vu ngan hang', -1, 46750000, 'UNCLASSIFIED', null],
+      [aid('e2e-bank-tx-1'), 'OUT', 4000000, 'E2E-NCC-001', 'CK thanh toan vat tu Minh Phat', -7, 46000000, 'EXPENSE', aid('e2e-acc-mv-3')],
+      [aid('e2e-bank-tx-2'), 'IN', 2000000, 'E2E-THU-001', 'Hoa Binh chuyen tien dot 1', -3, 48000000, 'REVENUE', aid('e2e-acc-mv-5')],
+      [aid('e2e-bank-tx-3'), 'IN', 20000000, 'E2E-GOP-001', 'Gop von dau ky', -9, 70000000, 'FUNDING', null],
+      [aid('e2e-bank-tx-4'), 'OUT', 1250000, 'E2E-FEE-001', 'Phi dich vu ngan hang', -1, 46750000, 'UNCLASSIFIED', null],
     ];
     await pg.query(`INSERT INTO "AccountingBankImport" ("id","organizationId","accountId","fileName","fileHash","rowCount","imported","duplicate","importedBy","createdAt")
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT ("id") DO NOTHING`,
-      ['e2e-bank-import-1', org.id, 'e2e-acct-bank', 'sao-ke-vcb-thang-truoc.csv', hex(16), bankLines.length, bankLines.length, 0, ids.accountant, vnAt(-1, 16)]);
+      [aid('e2e-bank-import-1'), org.id, aid('e2e-acct-bank'), 'sao-ke-vcb-thang-truoc.csv', hex(16), bankLines.length, bankLines.length, 0, ids.accountant, vnAt(-1, 16)]);
     for (const [id, direction, amount, reference, description, dayOff, balanceAfter, classification, movementId] of bankLines) {
       await pg.query(`INSERT INTO "AccountingBankTransaction"
         ("id","organizationId","account","reference","date","direction","amount","description","importedBy","createdAt","movementId","matchedBy","matchedAt",
          "accountId","balanceAfter","referenceSource","classification","classifiedBy","classifiedAt","importId","source","isSandbox","visibility","verification","scope","occurredAt")
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'STATEMENT',$16,$17,$18,$19,'MANUAL',FALSE,'SHARED','MANUAL','REAL',$20) ON CONFLICT ("id") DO NOTHING`,
         [id, org.id, 'VCB ...1234', reference, vnDate(dayOff), direction, amount, description, ids.accountant, vnAt(-1, 16), movementId, movementId ? ids.accountant : null, movementId ? vnAt(-1, 16, 30) : null,
-          'e2e-acct-bank', balanceAfter, classification, classification === 'UNCLASSIFIED' ? null : ids.accountant, classification === 'UNCLASSIFIED' ? null : vnAt(-1, 16, 20), 'e2e-bank-import-1', vnAt(dayOff, 10, 15)]);
+          aid('e2e-acct-bank'), balanceAfter, classification, classification === 'UNCLASSIFIED' ? null : ids.accountant, classification === 'UNCLASSIFIED' ? null : vnAt(-1, 16, 20), aid('e2e-bank-import-1'), vnAt(dayOff, 10, 15)]);
       await pg.query(`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail","createdAt") VALUES ($1,$2,$3,$4,'IMPORT',$5,$6) ON CONFLICT ("id") DO NOTHING`,
-        [`${id}-h1`, org.id, id, ids.accountant, JSON.stringify({ importId: 'e2e-bank-import-1' }), vnAt(-1, 16)]);
+        [`${id}-h1`, org.id, id, ids.accountant, JSON.stringify({ importId: aid('e2e-bank-import-1') }), vnAt(-1, 16)]);
     }
     await pg.end();
     console.log(`[seed] bank: 1 import, ${bankLines.length} statement lines (2 matched to movements), 0 provider connections (create a SANDBOX one from the UI as SUPER_ADMIN)`);

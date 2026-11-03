@@ -424,7 +424,7 @@ function Review({ draft, request, editing, onFix }: { draft: Draft; request: Req
         <p className="acct-caption" style={{ margin: 0 }}>{label}</p>
         <p className="acct-strong break-words" style={{ margin: 0 }}>{value || "—"}</p>
       </div>
-      <button type="button" className="acct-link" style={{ fontSize: 12 }} onClick={() => onFix(step)}>Sửa</button>
+      <button type="button" className="acct-link" style={{ fontSize: 12 }} onClick={() => onFix(step)} aria-label={`Sửa ${label}`}>Sửa</button>
     </div>
   );
   return (
