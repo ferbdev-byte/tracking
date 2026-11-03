@@ -3,7 +3,8 @@ import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useRef } from 'react';
 import { Camera, User, Calendar, Clock, ChevronRight, ChevronLeft, Search } from 'lucide-react';
-import { authFetch } from '@/lib/auth';
+import { useRouter } from 'next/navigation';
+import { authFetch, getUserInfo } from '@/lib/auth';
 import Image from 'next/image';
 import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFieldProofModal';
 import { StateBlock } from '@/components/calm/StateBlock';
@@ -31,6 +32,10 @@ interface Checkin {
 }
 
 export default function GalleryPage() {
+  // ACCOUNTANT không có Thư viện ảnh (DECISIONS-2026-11-03 §2) → Kế toán
+  const router = useRouter();
+  useEffect(() => { if (getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting'); }, [router]);
+
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<Employee | null>(null);

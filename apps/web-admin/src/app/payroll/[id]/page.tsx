@@ -53,6 +53,8 @@ import SalaryFilesUploadModal from '@/components/payroll/SalaryFilesUploadModal'
 import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 import PayrollGuide from '@/components/payroll/PayrollGuide';
+import PayrollAdjustments from '@/components/payroll/PayrollAdjustments';
+import { standardWorkDays, STANDARD_WORK_DAYS_RULE } from '@/components/payroll/standardWorkDays';
 import '@/components/calm/payroll/calm-payroll.css';
 
 const emptySubscribe = () => () => {};
@@ -390,6 +392,7 @@ export default function PayrollPeriodDetailPage() {
   }
 
   const badgeInfo = STATUS_BADGES[period.status] || STATUS_BADGES.DRAFT;
+  const periodStandard = standardWorkDays(period.year, period.month);
   const missingReady = totals.slipCount - totals.readySalaryCount;
 
   return (
@@ -614,7 +617,7 @@ export default function PayrollPeriodDetailPage() {
                   <th scope="col">Nhân viên</th>
                   <th scope="col" className="py-r">Lương thực lãnh & Khoản</th>
                   <th scope="col">Phiếu lương (File)</th>
-                  <th scope="col" className="py-c" title="Công chuẩn mặc định = Số ngày trong tháng - 2. Ngày công tính lương = min(Thực tế, Chuẩn).">
+                  <th scope="col" className="py-c" title={`Công chuẩn = ${STANDARD_WORK_DAYS_RULE} (kỳ này: ${periodStandard} công). Phiếu đã lưu giữ công chuẩn lúc lập. Ngày công tính lương = min(Thực tế, Chuẩn).`}>
                     Công chuẩn / Thực (min)
                   </th>
                   <th scope="col" className="py-c">Nghỉ (ngày / giờ)</th>
@@ -626,9 +629,7 @@ export default function PayrollPeriodDetailPage() {
                 {filteredSlips.map((slip) => {
                   const workMetrics = calculateEffectiveWorkDays(
                     slip.actualWorkDays,
-                    slip.standardWorkDays,
-                    period.year,
-                    period.month
+                    slip.standardWorkDays ?? periodStandard
                   );
                   const hasFile = !!(slip.hasSalaryFile || slip.salaryFileUrl);
                   const initials = (slip.user?.fullName || '?').trim().split(/\s+/).map(w => w[0]).slice(-2).join('').toUpperCase();
@@ -798,6 +799,8 @@ export default function PayrollPeriodDetailPage() {
           </div>
         )}
       </section>
+
+      <PayrollAdjustments periodId={periodId} slips={period.slips || []} role={userInfo?.role} />
 
       {/* Mục Lịch sử Trạng thái (PayrollStatusHistory) */}
       <section className="py-card" aria-labelledby="py-history-title">

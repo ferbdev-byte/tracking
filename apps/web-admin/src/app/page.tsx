@@ -3,7 +3,7 @@ import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 import { gpsDisplayStart, isGpsDisplayWindow } from '../lib/shiftPrivacy';
 
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
 import { Search, X, Users, MapPin, RefreshCw, Activity } from 'lucide-react';
@@ -135,6 +135,10 @@ function createFallbackMarker(emp: EmployeeDetail, nowMs: number = Date.now()): 
    Mobile: hero → bản đồ → KPI → panel (3 tab) → Trợ lý cảnh báo (cuộn trong #dashboard-scroll)
    ════════════════════════════════════════════════════════ */
 export default function DashboardPage() {
+  // ACCOUNTANT không có Bảng điều khiển (DECISIONS-2026-11-03 §2): đăng nhập / logo / URL `/` → Kế toán
+  const router = useRouter();
+  useEffect(() => { if (getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting'); }, [router]);
+
   const {
     markers, employees, checkins, activities, geofences = [],
     loading, isLoaded, error,

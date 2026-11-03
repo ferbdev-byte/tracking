@@ -60,7 +60,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
     const todayStr = getTodayDateStringGMT7();
     const queryMonth = (req.query.month as string) || todayStr.substring(0, 7); // 'YYYY-MM'
 
-    if (!/^\d{4}-\d{2}$/.test(queryMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(queryMonth)) {
       return res.status(400).json({ error: 'Định dạng tháng không hợp lệ (YYYY-MM)' });
     }
 
@@ -267,7 +267,7 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
     const { userId } = req.params;
     const queryMonth = (req.query.month as string) || getTodayDateStringGMT7().substring(0, 7);
 
-    if (!/^\d{4}-\d{2}$/.test(queryMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(queryMonth)) {
       return res.status(400).json({ error: 'Định dạng tháng không hợp lệ (YYYY-MM)' });
     }
 

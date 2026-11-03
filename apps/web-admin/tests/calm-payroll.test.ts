@@ -119,12 +119,14 @@ assert.ok(wpw.includes("router.replace(`/timesheets?month=${nextMonth}&tab=${nex
 assert.ok(wpw.includes('selected.date.startsWith(month)') && wpw.includes("params.get('date')?.startsWith(month)"), 'guard ngày thuộc tháng + initialDate từ ?date=');
 for (const p of ['app/timesheets/page.tsx', 'app/payroll/page.tsx', 'app/reconciliation/page.tsx', 'app/payroll/[id]/page.tsx']) assert.ok(!read(p).includes('fp-legacy'), `${p} bỏ fp-legacy`);
 assert.ok(read('app/timesheets/page.tsx').includes('role="status"') && !read('app/payroll/page.tsx').includes('role="status"'), 'fallback role=status chỉ ở /timesheets');
-assert.ok(read('components/payroll/PayrollPeriods.tsx').includes('standardWorkDays={28}'), 'PP vẫn truyền chuẩn 28');
+assert.ok(!read('components/payroll/PayrollPeriods.tsx').includes('standardWorkDays={'), 'PP không còn truyền chuẩn cố định 28');
+assert.ok(read('components/payroll/TimesheetImportModal.tsx').includes('standardWorkDays(probe.year, probe.month)'), 'TIM áp công chuẩn theo tháng của file (ngày trong tháng − 4)');
 const detail = read('app/payroll/[id]/page.tsx');
-assert.ok(!/standardWorkDays=\{/.test(detail) && detail.includes('Số ngày trong tháng - 2'), 'PD không truyền chính sách; tooltip tháng − 2 giữ');
+assert.ok(!detail.includes('Số ngày trong tháng - 2') && detail.includes('standardWorkDays(period.year, period.month)') && detail.includes('STANDARD_WORK_DAYS_RULE'), 'PD: công chuẩn = ngày trong tháng − 4 theo kỳ');
+assert.ok(detail.includes('<PayrollAdjustments periodId={periodId}'), 'PD có khu Điều chỉnh lương');
 assert.ok(detail.includes('data?.signedUrl') && detail.includes('res.readySlips') && detail.includes("salaryFileType === 'pdf'"), 'luồng file phiếu lương giữ nguyên (ĐANG HỎNG, không sửa)');
 assert.ok(read('components/payroll/SalaryFilesUploadModal.tsx').includes('uploadResult.matched'), 'SFU giữ hợp đồng cũ');
 for (const f of ['components/payroll/WorkPayWorkspace.tsx', 'components/payroll/PayrollPeriods.tsx', 'components/payroll/DailyReconciliation.tsx', 'components/TimesheetExportModal.tsx', 'app/payroll/[id]/page.tsx']) assert.ok(!/text-white|bg-slate-|bg-black\/|backdrop-blur/.test(read(f).replace(/message=\{[\s\S]*?\}\n\s*confirmText/g, '')), `${f} không còn class tối (ngoài message ConfirmModal portal)`);
-console.log('✓ 7. Nguồn: bỏ CSS kế toán + fp-legacy, hợp đồng URL, chính sách công chuẩn hai lối vào, luồng ĐANG HỎNG giữ nguyên');
+console.log('✓ 7. Nguồn: bỏ CSS kế toán + fp-legacy, hợp đồng URL, công chuẩn = ngày trong tháng − 4 ở cả hai lối vào, luồng ĐANG HỎNG giữ nguyên');
 
 console.log('\n=== ALL CALM PAYROLL CHECKS PASSED ===');

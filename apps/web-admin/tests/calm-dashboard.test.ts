@@ -202,10 +202,12 @@ for (const s of [
   'aria-label="Xóa tìm kiếm"', 'aria-label="Làm mới dữ liệu"', 'Khác (ngoài điểm)', 'Tất cả điểm', 'kind="forbidden"', 'Danh sách ({filteredMarkers.length})',
   'open={drawerOpen}', "e.key === 'Escape'", 'isGpsDisplayWindow(Date.now())',
 ]) assert.ok(page.includes(s), `page.tsx thiếu: ${s}`);
+// DECISIONS-2026-11-03 §2: ACCOUNTANT vào `/` (đăng nhập, logo, URL) → thay bằng /accounting
+assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting')"), 'page.tsx: ACCOUNTANT → router.replace(/accounting)');
 const hero = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/NetworkTerrainHero.tsx'), 'utf-8');
 assert.ok(hero.includes("'fp_hero_collapsed'") && hero.includes('aria-expanded={!collapsed}') && hero.includes('innerHeight < 900') && hero.includes('Hiện không gian 3D') && hero.includes("new Event('resize')"));
 const modal = fs.readFileSync(path.resolve(__dirname, '../src/components/EmployeeDetailModal.tsx'), 'utf-8');
 assert.ok(modal.includes('confirm(`Xác nhận xóa ngày nghỉ ${date}?`)') && modal.includes('alert(err.message)') && modal.includes('/exempt-days?month=') && modal.includes("method: 'DELETE'") && modal.includes('new AbortController()'));
-console.log('✓ 10. page.tsx / hero / drawer: không fp-legacy, giữ khóa localStorage, sự kiện window, resize, cửa sổ GPS, confirm/alert ngày nghỉ');
+console.log('✓ 10. page.tsx / hero / drawer: ACCOUNTANT → /accounting, không fp-legacy, giữ khóa localStorage, sự kiện window, resize, cửa sổ GPS, confirm/alert ngày nghỉ');
 
 console.log('\n=== CALM DASHBOARD PASS ===');

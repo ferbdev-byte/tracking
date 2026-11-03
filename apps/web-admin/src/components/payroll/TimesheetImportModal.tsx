@@ -21,13 +21,13 @@ import {
   importTimesheetApi,
   getPayrollPeriods,
   PayrollPeriodSummary,
-  getDefaultStandardWorkDays,
   PayrollApiError,
   formatPeriodName
 } from '@/lib/payrollApi';
 import { authFetch } from '@/lib/auth';
 import ConfirmModal from '@/components/ConfirmModal';
 import { useToast } from '@/components/providers/ToastProvider';
+import { standardWorkDays, STANDARD_WORK_DAYS_RULE } from './standardWorkDays';
 import '@/components/calm/payroll/calm-payroll.css';
 import '@/components/calm/calm-primitives.css';
 
@@ -37,7 +37,6 @@ interface TimesheetImportModalProps {
   open: boolean;
   onClose: () => void;
   onSuccess: (periodId: string) => void;
-  standardWorkDays?: number;
   initialMonth?: number;
   initialYear?: number;
 }
@@ -53,7 +52,6 @@ export default function TimesheetImportModal({
   open,
   onClose,
   onSuccess,
-  standardWorkDays,
   initialMonth,
   initialYear
 }: TimesheetImportModalProps) {
@@ -156,7 +154,10 @@ export default function TimesheetImportModal({
     setAckDuplicateOverwrite(false);
 
     try {
-      const result = await parseTimesheetFile(file, standardWorkDays ? { standardWorkDays } : undefined);
+      // Đọc lần đầu để biết tháng/năm của file, rồi áp công chuẩn của đúng tháng đó (số ngày trong tháng − 4).
+      const probe = await parseTimesheetFile(file);
+      const result = await parseTimesheetFile(file, { standardWorkDays: standardWorkDays(probe.year, probe.month) });
+      parseRun.current += 1;
       setSelectedFile(file);
       setParsedData(result);
       setSelectedMonth(result.month);
@@ -168,6 +169,29 @@ export default function TimesheetImportModal({
       setParsedData(null);
     } finally {
       setParsing(false);
+    }
+  };
+
+  // Đổi kỳ áp dụng sau khi đọc file: tính lại công chuẩn / ngày nghỉ theo tháng mới (bỏ kết quả đọc cũ hơn).
+  const parseRun = useRef(0);
+  const changePeriod = async (month: number, year: number) => {
+    setSelectedMonth(month);
+    setSelectedYear(year);
+    if (!selectedFile) return;
+    const run = ++parseRun.current;
+    setParsing(true);
+    setParseError(null);
+    try {
+      const result = await parseTimesheetFile(selectedFile, { standardWorkDays: standardWorkDays(year, month) });
+      if (run === parseRun.current) setParsedData(result);
+    } catch (err: any) {
+      if (run === parseRun.current) {
+        setParseError(err.message || 'Không thể đọc lại file Excel theo kỳ đã chọn');
+        setParsedData(null);
+        setSelectedFile(null);
+      }
+    } finally {
+      if (run === parseRun.current) setParsing(false);
     }
   };
 
@@ -329,7 +353,7 @@ export default function TimesheetImportModal({
                 Nhập bảng chấm công từ Excel
               </h2>
               <p className="text-xs text-[var(--fp-text-muted)]">
-                Đọc Excel → đối soát mã nhân viên → xem trước → xác nhận lưu. {standardWorkDays ? `Áp dụng chuẩn ${standardWorkDays} công; giờ tăng ca lấy riêng từ file.` : 'Giữ công chuẩn theo file.'}
+                Đọc Excel → đối soát mã nhân viên → xem trước → xác nhận lưu. Công chuẩn = {STANDARD_WORK_DAYS_RULE} (Tháng {selectedMonth}/{selectedYear}: {standardWorkDays(selectedYear, selectedMonth)} công); giờ tăng ca lấy riêng từ file.
               </p>
             </div>
           </div>
@@ -444,7 +468,7 @@ export default function TimesheetImportModal({
                   <div className="flex items-center gap-1.5">
                     <select
                       value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
+                      onChange={(e) => void changePeriod(parseInt(e.target.value, 10), selectedYear)}
                       className="h-8 px-2.5 bg-[var(--calm-surface)] border border-[var(--calm-border-control)] rounded-[6px] text-xs text-[var(--calm-ink)] focus:border-[var(--calm-navy)]"
                     >
                       {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -456,7 +480,7 @@ export default function TimesheetImportModal({
 
                     <select
                       value={selectedYear}
-                      onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
+                      onChange={(e) => void changePeriod(selectedMonth, parseInt(e.target.value, 10))}
                       className="h-8 px-2.5 bg-[var(--calm-surface)] border border-[var(--calm-border-control)] rounded-[6px] text-xs text-[var(--calm-ink)] focus:border-[var(--calm-navy)]"
                     >
                       {[selectedYear - 1, selectedYear, selectedYear + 1].map((y) => (
@@ -634,7 +658,7 @@ export default function TimesheetImportModal({
                             <td className="py-c py-amt text-[var(--calm-ink)]">
                               {row.standardWorkDays}
                               {!row.hasStandardWorkDaysInFile && (
-                                <span className="text-[10px] text-[var(--calm-ink-subtle)] ml-1" title="Tự động tính theo tháng - 2">*</span>
+                                <span className="text-[10px] text-[var(--calm-ink-subtle)] ml-1" title={`Công chuẩn = ${STANDARD_WORK_DAYS_RULE}`}>*</span>
                               )}
                             </td>
                             <td className="py-c py-mono font-semibold text-[var(--calm-ink)]">
@@ -698,7 +722,7 @@ export default function TimesheetImportModal({
               {/* Ghi chú chân bảng */}
               <div className="py-note flex items-center justify-between flex-wrap gap-2 pt-1">
                 <div>
-                  {standardWorkDays ? <>Công chuẩn áp dụng: <strong className="text-[var(--calm-ink)]">{standardWorkDays} công</strong>, không đổi theo số ngày trong tháng.</> : <>* Ô có dấu sao: Công chuẩn tự động tính theo công thức: <strong className="text-[var(--calm-ink)]">Số ngày trong tháng - 2</strong>.</>}
+                  Công chuẩn áp dụng: <strong className="text-[var(--calm-ink)]">{standardWorkDays(selectedYear, selectedMonth)} công</strong> ({STANDARD_WORK_DAYS_RULE}, Tháng {selectedMonth}/{selectedYear}); công chuẩn ghi trong file không được dùng.
                 </div>
                 <div>
                   Backend sẽ tự động kiểm tra lại tính hợp lệ của từng nhân viên trước khi ghi vào cơ sở dữ liệu.

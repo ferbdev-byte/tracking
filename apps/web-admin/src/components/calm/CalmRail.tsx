@@ -42,12 +42,13 @@ export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user,
   const username = user?.username || 'Admin';
   const role = user?.role || 'ADMIN';
   const toggleLabel = isWide ? 'Thu gọn menu điều hướng' : 'Mở rộng menu điều hướng';
+  const isAccountant = user?.role === 'ACCOUNTANT';
 
   return (
     <aside className={`calm-rail ${isWide ? 'expanded' : 'collapsed'}`} aria-label="Điều hướng chính Side Rail">
-      {/* Logo / thương hiệu → Bảng điều khiển */}
+      {/* Logo / thương hiệu → Bảng điều khiển (ACCOUNTANT → Kế toán) */}
       <div className="calm-rail-head">
-        <Link href="/" className="calm-rail-brand" title={BRANDING.name} aria-label={`${BRANDING.name}, về Bảng điều khiển`}>
+        <Link href={isAccountant ? '/accounting' : '/'} className="calm-rail-brand" title={BRANDING.name} aria-label={`${BRANDING.name}, về ${isAccountant ? 'Kế toán' : 'Bảng điều khiển'}`}>
           <span className="calm-rail-mono" aria-hidden="true">FP</span>
           <span className="calm-rail-brand-title">{BRANDING.name}</span>
         </Link>

@@ -82,8 +82,10 @@ for (const g of ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức',
 assert.ok(!html.includes('>Nhà phát triển<'), 'SUPER_ADMIN không developer: không có nhóm Nhà phát triển');
 assert.ok(html.indexOf('>Hiện trường<') < html.indexOf('>Tài chính<') && html.indexOf('>Tài chính<') < html.indexOf('>Nhân sự<'), 'thứ tự nhóm');
 assert.ok(html.indexOf('href="/accounting"') < html.indexOf('href="/timesheets"'), 'Kế toán trước Công & Lương');
-html = render({ items: filterNavItems(NAV_ITEMS, 'ACCOUNTANT', false) });
-assert.ok(html.includes('>Hiện trường<') && html.includes('>Tài chính<'));
+html = render({ items: filterNavItems(NAV_ITEMS, 'ACCOUNTANT', false), user: { username: 'kt', role: 'ACCOUNTANT' } });
+// DECISIONS-2026-11-03 §2: ACCOUNTANT không có Bảng điều khiển / Thư viện ảnh → không nhóm Hiện trường; logo → /accounting
+assert.ok(html.includes('>Tài chính<') && !html.includes('>Hiện trường<'));
+assert.ok(/<a[^>]*href="\/accounting"[^>]*class="calm-rail-brand"/.test(html) && !html.includes('href="/"'), 'ACCOUNTANT: logo → /accounting');
 for (const g of ['Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển']) assert.ok(!html.includes(`>${g}<`), `ACCOUNTANT không có nhóm ${g}`);
 assert.ok(!html.includes('href="/leaves"') && !html.includes('href="/help"'));
 html = render({ items: filterNavItems(NAV_ITEMS, 'IT', true) });

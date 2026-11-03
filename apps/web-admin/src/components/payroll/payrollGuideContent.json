@@ -130,7 +130,7 @@
           "Xem các nhóm Khớp và Không khớp. Dòng không khớp sẽ không được nhập; sửa mã/file hoặc tài khoản rồi đọc lại file.",
           "Khi đúng dữ liệu, bấm Áp dụng vào bảng công. Nếu kỳ nháp đã tồn tại, đọc hộp xác nhận cập nhật trước khi đồng ý."
         ],
-        "check": "8 giờ = 1 công, chuẩn tính lương 28 công. Tăng ca là số giờ riêng; chưa tự đổi thành tiền. Nhập lại chỉ được thực hiện với kỳ nháp."
+        "check": "8 giờ = 1 công, công chuẩn tính lương = số ngày trong tháng − 4 (tháng 30 ngày: 26 công, 31 ngày: 27 công). Tăng ca là số giờ riêng; chưa tự đổi thành tiền. Nhập lại chỉ được thực hiện với kỳ nháp."
       },
       {
         "title": "Đọc danh sách công và lương",
@@ -156,7 +156,7 @@
           "Nhập số tiền VND nguyên không âm; dấu chấm được định dạng tự động. Đây là mức tháng trước khi nhân công, không phải số tiền thực lãnh cuối cùng.",
           "Bấm Lưu mức lương để lưu hồ sơ và tính lại dòng. Mức này được dùng khi tính các kỳ nháp sau; không làm thay đổi phiếu đã phát hành."
         ],
-        "check": "Ví dụ minh họa: 3.000.000 + 1.000.000 + 1.000.000 = mức tháng 5.000.000 đ. Phần lương theo công = mức tháng × min(công thực tế, 28) / 28; các khoản chỉnh tay đã có vẫn cần đối chiếu riêng."
+        "check": "Ví dụ minh họa: 3.000.000 + 1.000.000 + 1.000.000 = mức tháng 5.000.000 đ. Phần lương theo công = mức tháng × min(công thực tế, công chuẩn) / công chuẩn, với công chuẩn = số ngày trong tháng − 4; các khoản chỉnh tay đã có vẫn cần đối chiếu riêng."
       },
       {
         "title": "Điều chỉnh tiền riêng của kỳ này",
@@ -179,7 +179,7 @@
         "height": 706,
         "actions": [
           "Bấm tên nhân viên để mở bản xem trước phiếu ngay dưới bảng. Bấm lại tên để thu gọn.",
-          "Đối chiếu mã NV, tháng, công chuẩn 28, công tính lương, giờ tăng ca, từng khoản lương/cộng/trừ và Lương thực lãnh.",
+          "Đối chiếu mã NV, tháng, công chuẩn (số ngày trong tháng − 4), công tính lương, giờ tăng ca, từng khoản lương/cộng/trừ và Lương thực lãnh.",
           "Nếu sai mức tháng, quay lại Sửa mức lương. Nếu sai khoản của kỳ, mở Sửa tăng ca / thưởng / khấu trừ rồi Tính lại số tiền."
         ],
         "check": "Tổng thực lãnh phải khớp số kế toán đã duyệt. Xem trước phiếu không gửi thông báo và không chuyển tiền."
@@ -257,7 +257,7 @@
           "Nhập số tiền VND nguyên không âm; dấu chấm được định dạng tự động. Đây là mức tháng trước khi nhân công, không phải số tiền thực lãnh cuối cùng.",
           "Bấm Lưu mức lương để lưu hồ sơ và tính lại dòng. Mức này được dùng khi tính các kỳ nháp sau; không làm thay đổi phiếu đã phát hành."
         ],
-        "check": "Ví dụ minh họa: 3.000.000 + 1.000.000 + 1.000.000 = mức tháng 5.000.000 đ. Phần lương theo công = mức tháng × min(công thực tế, 28) / 28; các khoản chỉnh tay đã có vẫn cần đối chiếu riêng."
+        "check": "Ví dụ minh họa: 3.000.000 + 1.000.000 + 1.000.000 = mức tháng 5.000.000 đ. Phần lương theo công = mức tháng × min(công thực tế, công chuẩn) / công chuẩn, với công chuẩn = số ngày trong tháng − 4; các khoản chỉnh tay đã có vẫn cần đối chiếu riêng."
       },
       {
         "title": "Điều chỉnh tiền riêng của kỳ này",
@@ -280,7 +280,7 @@
         "height": 706,
         "actions": [
           "Bấm tên nhân viên để mở bản xem trước phiếu ngay dưới bảng. Bấm lại tên để thu gọn.",
-          "Đối chiếu mã NV, tháng, công chuẩn 28, công tính lương, giờ tăng ca, từng khoản lương/cộng/trừ và Lương thực lãnh.",
+          "Đối chiếu mã NV, tháng, công chuẩn (số ngày trong tháng − 4), công tính lương, giờ tăng ca, từng khoản lương/cộng/trừ và Lương thực lãnh.",
           "Nếu sai mức tháng, quay lại Sửa mức lương. Nếu sai khoản của kỳ, mở Sửa tăng ca / thưởng / khấu trừ rồi Tính lại số tiền."
         ],
         "check": "Tổng thực lãnh phải khớp số kế toán đã duyệt. Xem trước phiếu không gửi thông báo và không chuyển tiền."

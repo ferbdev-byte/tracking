@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import { payrollHref } from '../src/components/accounting/worklistLogic';
 
 // Phase 1 is READ-ONLY (docs/financial-audit/20 §11): the inbox must not write, approve or record money.
 console.log('=== TASK INBOX / FOUR STATUS BAR: READ-ONLY CHECKS ===\n');
@@ -25,5 +26,12 @@ console.log('✓ 3. No misleading claims; the inbox says the system does not tra
 // The four states must stay separate labels (docs/financial-audit/15 §1)
 for (const dim of ['Hồ sơ', 'Thanh toán', 'Ghi sổ', 'Đối chiếu hồ sơ']) assert.ok(bar.includes(`dimension="${dim}"`), `chip ${dim}`);
 console.log('✓ 4. Four independent chips: Hồ sơ · Thanh toán · Ghi sổ · Đối chiếu hồ sơ');
+
+// AC-048: a pending payroll adjustment opens its payroll period (a plain link, no write), or the payroll list without a period id.
+assert.strictEqual(payrollHref({ periodId: 'p-10/2026' }), '/payroll/p-10%2F2026');
+assert.strictEqual(payrollHref({ periodId: null }), '/payroll');
+assert.strictEqual(payrollHref({}), '/payroll');
+assert.ok(/target\.type === "PAYROLL_ADJUSTMENT" && \(\s*<Link href=\{payrollHref\(item\.action\.target\)\}/.test(inbox), 'payroll adjustment tasks render as a link');
+console.log('✓ 5. Payroll adjustment tasks link to /payroll/<periodId> (or /payroll)');
 
 console.log('\n=== ALL READ-ONLY CHECKS PASSED ===');

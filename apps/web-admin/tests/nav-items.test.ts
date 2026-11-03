@@ -34,7 +34,7 @@ console.log('✓ 1. Thứ tự 13 mục đúng TARGET-IA §3');
 
 const byHref = Object.fromEntries(NAV_ITEMS.map((item) => [item.href, item]));
 const expectedRoles: Record<string, string[] | undefined> = {
-  '/': undefined,
+  '/': ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], // DECISIONS-2026-11-03 §2: bỏ ACCOUNTANT
   '/accounting': ['ACCOUNTANT', 'SUPER_ADMIN'],
   '/timesheets': undefined,
   '/leaves': ['SUPER_ADMIN', 'ADMIN', 'MANAGER'],
@@ -42,7 +42,7 @@ const expectedRoles: Record<string, string[] | undefined> = {
   '/organization': ['SUPER_ADMIN', 'ADMIN'],
   '/accounts': ['SUPER_ADMIN', 'ADMIN'],
   '/audit-log': ['IT', 'SUPER_ADMIN', 'ADMIN'],
-  '/gallery': undefined,
+  '/gallery': ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], // DECISIONS-2026-11-03 §2: bỏ ACCOUNTANT
   '/help': ['SUPER_ADMIN', 'IT'],
   '/dev': undefined,
   '/system-health': ['IT'],
@@ -79,13 +79,14 @@ console.log('✓ 3. Nhóm 6 mục đúng prototype Shell.dc.html');
 const visible = (role: string | null, dev: boolean) => filterNavItems(NAV_ITEMS, role, dev).map((i) => i.href);
 assert.deepEqual(visible('SUPER_ADMIN', false), ['/', '/accounting', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/help']);
 assert.deepEqual(visible('ADMIN', false), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery']);
-assert.deepEqual(visible('ACCOUNTANT', false), ['/', '/accounting', '/timesheets', '/gallery']);
+assert.deepEqual(visible('ACCOUNTANT', false), ['/accounting', '/timesheets'], 'ACCOUNTANT chỉ còn Kế toán + Công & Lương');
 assert.deepEqual(visible('IT', false), ['/', '/timesheets', '/audit-log', '/gallery', '/help']);
 assert.deepEqual(visible('MANAGER', false), ['/', '/timesheets', '/leaves', '/reports', '/gallery']);
-assert.deepEqual(visible(null, false), ['/', '/timesheets', '/gallery'], 'chưa hydrate: chỉ mục không gắn vai trò');
+assert.deepEqual(visible(null, false), ['/timesheets'], 'chưa hydrate: chỉ mục không gắn vai trò');
 assert.deepEqual(visible('SUPER_ADMIN', true), ['/', '/accounting', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/help', '/dev']);
 assert.deepEqual(visible('ADMIN', true), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/dev']);
-assert.deepEqual(visible('ACCOUNTANT', true), ['/', '/accounting', '/timesheets', '/gallery', '/dev']);
+assert.deepEqual(visible('ACCOUNTANT', true), ['/accounting', '/timesheets', '/dev']);
+for (const dev of [false, true]) for (const href of ['/', '/gallery']) assert.ok(!visible('ACCOUNTANT', dev).includes(href), `ACCOUNTANT dev=${dev} không thấy ${href}`);
 assert.deepEqual(visible('IT', true), ['/', '/timesheets', '/audit-log', '/gallery', '/help', '/dev', '/system-health', '/sessions']);
 for (const role of ['IT', 'ADMIN', 'MANAGER', 'EMPLOYEE']) for (const dev of [false, true]) assert.ok(!visible(role, dev).includes('/accounting'), `${role} dev=${dev} không thấy /accounting`);
 for (const role of ['ADMIN', 'ACCOUNTANT', 'MANAGER']) assert.ok(!visible(role, true).includes('/help'), `${role} không thấy /help (canViewHelp)`);
@@ -96,7 +97,7 @@ assert.deepEqual(grouped.map((g) => g.group), ['Hiện trường', 'Tài chính'
 assert.deepEqual(grouped[0].items.map((i) => i.href), ['/', '/gallery']);
 assert.deepEqual(grouped[1].items.map((i) => i.href), ['/accounting', '/timesheets']);
 const groupedAcc = groupNavItems(filterNavItems(NAV_ITEMS, 'ACCOUNTANT', false));
-assert.deepEqual(groupedAcc.map((g) => g.group), ['Hiện trường', 'Tài chính'], 'nhóm rỗng bị ẩn');
+assert.deepEqual(groupedAcc.map((g) => g.group), ['Tài chính'], 'nhóm rỗng (Hiện trường) bị ẩn');
 const groupedDev = groupNavItems(filterNavItems(NAV_ITEMS, 'IT', true));
 assert.deepEqual(groupedDev[groupedDev.length - 1].items.map((i) => i.href), ['/dev', '/system-health', '/sessions']);
 console.log('✓ 5. groupNavItems: thứ tự nhóm cố định, nhóm rỗng không hiện');

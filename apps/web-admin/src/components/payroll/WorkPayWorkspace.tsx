@@ -34,7 +34,10 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
   const range = monthRange(month)!;
   const queryTab = params.get('tab');
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const tab: Tab = resolveWorkPayTab(queryTab, initialTab, hydrated && canViewPayroll(getUserInfo()?.role));
+  const role = hydrated ? getUserInfo()?.role : undefined;
+  // ACCOUNTANT không dùng Kiểm tra chấm công (máy chủ trả rỗng): luôn ở tab lương.
+  const accountant = role === 'ACCOUNTANT';
+  const tab: Tab = accountant ? 'payroll' : resolveWorkPayTab(queryTab, initialTab, canViewPayroll(role));
   const [dayColumns, setDayColumns] = useState(false);
   const [loaded, setLoaded] = useState<{ month: string; data: TimesheetExportData } | null>(null);
   const [error, setError] = useState('');
@@ -54,6 +57,10 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
     setDaily(false);
     router.replace(`/timesheets?month=${nextMonth}&tab=${nextTab}`, { scroll: false });
   };
+
+  useEffect(() => {
+    if (accountant && queryTab !== 'payroll' && initialTab !== 'payroll') router.replace(`/payroll?month=${month}`, { scroll: false });
+  }, [accountant, queryTab, initialTab, month, router]);
 
   useEffect(() => {
     if (!hydrated || tab === 'payroll') return;
@@ -98,7 +105,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
   // changeContext (router.replace, bỏ ?date, reset chọn/trang/tra cứu) — Ctrl/Cmd/chuột giữa vẫn mở tab mới.
   const activeTabId: Tab = tab === 'payroll' ? 'payroll' : 'month';
   const tabHref = (id: Tab) => `/timesheets?month=${month}&tab=${id}`;
-  const subTabItems = tabs.filter(item => item.id !== 'payroll' || (hydrated && canViewPayroll(getUserInfo()?.role))).map(item => ({ href: tabHref(item.id), label: item.label, icon: item.icon }));
+  const subTabItems = tabs.filter(item => item.id === 'payroll' ? canViewPayroll(role) : !accountant).map(item => ({ href: tabHref(item.id), label: item.label, icon: item.icon }));
   const onTabClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as HTMLElement).closest('a');

@@ -399,7 +399,6 @@ export default function PayrollPeriods({ month }: { month: string }) {
       <TimesheetImportModal
         initialMonth={Number(month.slice(5))}
         initialYear={Number(month.slice(0, 4))}
-        standardWorkDays={28}
         open={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
         onSuccess={(periodId) => {

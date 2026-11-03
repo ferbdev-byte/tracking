@@ -46,7 +46,8 @@ export interface NavItemConfig {
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
-  { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard, group: 'Hiện trường', palette: { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', order: 0 } },
+  // `/` và `/gallery`: mọi vai trò trừ ACCOUNTANT (DECISIONS-2026-11-03 §2 — API trả rỗng cho kế toán)
+  { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-dashboard', title: 'Bảng điều khiển', subtitle: 'Tổng quan giám sát GPS và chấm công', order: 0 } },
   { name: 'Kế toán', href: '/accounting', icon: Banknote, group: 'Tài chính', roles: ['ACCOUNTANT', 'SUPER_ADMIN'], palette: { id: 'nav-accounting', title: 'Không gian Kế toán', subtitle: 'Thu chi, tạm ứng, công nợ và đối soát ngân hàng', order: 2, icon: ClipboardList } },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList, group: 'Tài chính', palette: { id: 'nav-reconciliation', title: 'Công & Lương', subtitle: 'Bảng công tháng, cần kiểm tra và phát hành lương', order: 1 } },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, group: 'Nhân sự', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves', palette: { id: 'nav-leaves', title: 'Đơn nghỉ phép', subtitle: 'Quản lý đơn xin nghỉ phép nhân viên', order: 3 } },
@@ -54,7 +55,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, group: 'Tổ chức', roles: ['SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-org', title: 'Phòng ban & Đội nhóm', subtitle: 'Cơ cấu phòng ban và đội nhóm', order: 5 } },
   { name: 'Tài khoản', href: '/accounts', icon: Users, group: 'Tổ chức', roles: ['SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-accounts', title: 'Tài khoản', subtitle: 'Quản trị danh sách tài khoản nhân sự', order: 6 } },
   { name: 'Nhật ký', href: '/audit-log', icon: History, group: 'Hệ thống', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', order: 7 } },
-  { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon, group: 'Hiện trường', palette: { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', order: 11 } },
+  { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', order: 11 } },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, group: 'Hệ thống', roles: ['SUPER_ADMIN', 'IT'], palette: { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', order: 12 } },
   { name: 'Dev', href: '/dev', icon: Activity, group: 'Nhà phát triển', devOnly: true, palette: { id: 'nav-dev', title: 'Dev', subtitle: 'Chẩn đoán thiết bị và hệ thống', order: 8 } },
   { name: 'Hệ thống', href: '/system-health', icon: Activity, group: 'Nhà phát triển', roles: ['IT'], devOnly: true, palette: { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', order: 9 } },

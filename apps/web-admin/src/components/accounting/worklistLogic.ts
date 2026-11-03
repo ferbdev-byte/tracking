@@ -82,3 +82,6 @@ export function lineStages(l: { verification?: string; classification: string; m
     booked: l.movementId ? (l.booked === false ? "Hồ sơ đã bị đảo" : "Đã ghi sổ") : "Chưa ghi sổ",
   };
 }
+
+/** A payroll-adjustment task opens its payroll period (the adjustment UI lives there); without a period id, the payroll list. */
+export const payrollHref = (t: { periodId?: string | null }) => (t.periodId ? `/payroll/${encodeURIComponent(t.periodId)}` : "/payroll");

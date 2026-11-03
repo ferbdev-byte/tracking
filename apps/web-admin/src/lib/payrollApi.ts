@@ -355,8 +355,9 @@ export async function deletePayrollSlip(slipId: string): Promise<{ id: string }>
  */
 export function getDefaultStandardWorkDays(year: number, month: number): number {
   if (!year || !month) return 26;
+  // Owner rule 2026-11-03: days in month minus 4 Sundays (same as components/payroll/standardWorkDays.ts).
   const daysInMonth = new Date(year, month, 0).getDate();
-  return Math.max(1, daysInMonth - 2);
+  return Math.max(1, daysInMonth - 4);
 }
 
 export interface EffectiveWorkDaysResult {

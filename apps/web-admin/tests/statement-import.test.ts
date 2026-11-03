@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   detectHeader, parseAmount, parseDate, parseRows, checkBalances, parseCsv, toServerRows, chunk, fold,
   mappingToHeaders, mappingFromHeaders, allowedLabels, classLabels,
@@ -140,6 +142,17 @@ test("classification labels: seven, plain Vietnamese (purchase and advance added
   assert.equal(classLabels.UNCLASSIFIED, "Chưa phân loại");
   assert.deepEqual(allowedLabels("OUT"), ["UNCLASSIFIED", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER"]);
   assert.deepEqual(allowedLabels("IN"), ["UNCLASSIFIED", "FUNDING", "REVENUE", "INTERNAL_TRANSFER"]);
+});
+
+const recon = readFileSync(join(__dirname, "../src/components/accounting/BankReconciliation.tsx"), "utf8");
+test("unmatch: matched rows offer 'Gỡ khớp'; it needs a reason and an explicit tick, calls /unmatch, and reloads/announces only after the server answered", () => {
+  assert.match(recon, /\{r\.movementId\?"Gỡ khớp":"Đối soát"\}/);
+  assert.match(recon, /disabled=\{busy\|\|!confirm\|\|!note\.trim\(\)\} className=\{primaryStyle\} onClick=\{\(\)=>void act\(async\(\)=>\{await request\("\/"\+selected\.id\+"\/unmatch",\{reason:note,confirm\}\);setSelected\(null\);setMessage\(/);
+  assert.match(recon, /aria-label="Lý do gỡ khớp"/);
+  // act() reloads the list after success; a server refusal (e.g. 409 record created from this line) is shown verbatim inside the open drawer.
+  assert.match(recon, /async function act\(fn:\(\)=>Promise<void>\)\{[^}]*await fn\(\);await load\(\);/);
+  assert.match(recon, /throw Error\(data\.error\|\|/);
+  assert.equal((recon.match(/\{error&&<p role="alert" className="acct-alert">\{error\}<\/p>\}/g) || []).length, 2, "both drawers show the server error as-is");
 });
 
 console.log(`\n${passed} tests passed (statement import)`);

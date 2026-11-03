@@ -83,6 +83,7 @@ function generateSummary(action: string, metadata: any): string {
       case 'GEOFENCE_UPDATE': return 'Cập nhật vùng chấm công';
       case 'GEOFENCE_DELETE': return 'Xóa vùng chấm công';
       case 'USER_FORCE_LOGOUT': return 'Buộc đăng xuất tài khoản';
+      case 'DATA_RETENTION_PURGE': return 'Xóa dữ liệu vị trí cũ';
       case 'PAYROLL_ITEM_MANUAL_OVERRIDE': return 'Chỉnh tay khoản mục lương';
       case 'PAYROLL_ITEM_OVERRIDE_RESET': return 'Đặt lại khoản mục lương về giá trị tự động';
       case 'PAYROLL_SALARY_SLIP_SAVE': return 'Lưu phiếu lương';
@@ -134,6 +135,8 @@ function generateSummary(action: string, metadata: any): string {
       return target 
         ? `Buộc đăng xuất tài khoản ${target}${metadata.reason ? ` (${metadata.reason})` : ''}` 
         : `Buộc đăng xuất tài khoản${metadata.reason ? ` (${metadata.reason})` : ''}`;
+    case 'DATA_RETENTION_PURGE':
+      return `Xóa ${metadata.deletedCount ?? 0} bản ghi vị trí cũ hơn ${metadata.days ?? '?'} ngày`;
     case 'LEAVE_APPROVE':
       return metadata.leaveType ? `Duyệt đơn nghỉ phép (${metadata.leaveType})` : 'Duyệt đơn nghỉ phép';
     case 'LEAVE_REJECT':

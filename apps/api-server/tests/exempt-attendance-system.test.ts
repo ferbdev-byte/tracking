@@ -32,11 +32,11 @@ async function runTests() {
   // ----------------------------------------------------
   // TEST 1: Số ngày công chuẩn (Tháng 28/29/30/31 ngày)
   // ----------------------------------------------------
-  console.log('📋 NHÓM 1: Tính công chuẩn tháng (Số ngày trong tháng - 2)');
-  assert(getExemptStandardWorkDays('2023-02') === 26, 'Tháng 2 năm thường (28 ngày) = 26 công');
-  assert(getExemptStandardWorkDays('2024-02') === 27, 'Tháng 2 năm nhuận (29 ngày) = 27 công');
-  assert(getExemptStandardWorkDays('2026-04') === 28, 'Tháng 30 ngày (Tháng 4) = 28 công');
-  assert(getExemptStandardWorkDays('2026-10') === 29, 'Tháng 31 ngày (Tháng 10) = 29 công');
+  console.log('📋 NHÓM 1: Tính công chuẩn tháng (Số ngày trong tháng - 4)');
+  assert(getExemptStandardWorkDays('2023-02') === 24, 'Tháng 2 năm thường (28 ngày) = 24 công');
+  assert(getExemptStandardWorkDays('2024-02') === 25, 'Tháng 2 năm nhuận (29 ngày) = 25 công');
+  assert(getExemptStandardWorkDays('2026-04') === 26, 'Tháng 30 ngày (Tháng 4) = 26 công');
+  assert(getExemptStandardWorkDays('2026-10') === 27, 'Tháng 31 ngày (Tháng 10) = 27 công');
 
   // ----------------------------------------------------
   // TEST 2: Tính thứ trong tuần độc lập timezone server (getVNUTCDayOfWeek)

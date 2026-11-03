@@ -1,5 +1,6 @@
 import { getTodayDateStringGMT7 } from './timezone';
 import { createHash } from 'node:crypto';
+import { standardWorkDays } from './payrollRun';
 
 export function automaticExemptSeed(user: { id: string; username: string; role: string } | undefined): string | undefined {
   return user?.username === 'vongoccuong' && user.role === 'IT' ? user.id : undefined;
@@ -22,21 +23,10 @@ export function getVNUTCDayOfWeek(dateStr: string): number {
   return d.getUTCDay();
 }
 
-/**
- * Standard workdays for EXEMPT workers: total days in month minus 2.
- * - 31-day month: 29 days
- * - 30-day month: 28 days
- * - 29-day month: 27 days
- * - 28-day month: 26 days
- */
+/** Công chuẩn cho tháng 'YYYY-MM' — cùng công thức kỳ lương: standardWorkDays (số ngày trong tháng − 4). */
 export function getExemptStandardWorkDays(yearMonthStr: string): number {
-  if (!yearMonthStr || !yearMonthStr.includes('-')) return 28;
-  const parts = yearMonthStr.split('-');
-  const year = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10);
-  if (isNaN(year) || isNaN(month)) return 28;
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return daysInMonth - 2;
+  const [year, month] = String(yearMonthStr).split('-').map(Number);
+  return standardWorkDays(year, month);
 }
 
 export interface ExemptDayOffCheckResult {

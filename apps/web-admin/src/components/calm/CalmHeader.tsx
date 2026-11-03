@@ -129,15 +129,16 @@ export function CalmHeader() {
   const username = userInfo?.username || 'Admin';
   const role = userInfo?.role || 'ADMIN';
   const tone = getRoleAvatarTone(userInfo?.role);
+  const homeHref = userInfo?.role === 'ACCOUNTANT' ? '/accounting' : '/';
 
   return (
     <header className="calm-header">
       {/* Trái: Về Trang chủ (mobile) + tiêu đề */}
       <div className="calm-header-left">
-        {pathname !== '/' && (
+        {pathname !== homeHref && (
           <button
             type="button"
-            onClick={() => router.push('/')}
+            onClick={() => router.push(homeHref)}
             className="calm-header-iconbtn calm-only-mobile"
             title="Về Trang chủ"
             aria-label="Về Trang chủ"

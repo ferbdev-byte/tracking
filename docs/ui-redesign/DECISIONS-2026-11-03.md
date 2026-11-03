@@ -1,0 +1,26 @@
+# Quyết định của chủ sản phẩm — 2026-11-03
+
+Trả lời các câu hỏi chặn ở `FEATURE-PARITY-MATRIX.md` §5.
+
+| # | Câu hỏi | Quyết định | Việc phát sinh |
+|---|---|---|---|
+| 1 | MANAGER có dùng web-admin? | **Giữ chặn**, MANAGER chỉ dùng mobile | không |
+| 2 | ACCOUNTANT ở Bảng điều khiển / Thư viện ảnh / Kiểm tra chấm công (backend trả rỗng) | **Ẩn các mục đó** với ACCOUNTANT; không đổi quyền backend | sửa nav + tab chấm công + trang đích sau đăng nhập |
+| 3 | IT vượt mọi permission qua URL | **Giữ nguyên** | không |
+| 4 | Điều chỉnh lương (6 API có sẵn, SUPER_ADMIN duyệt) | **Làm giao diện ở Công & Lương** (trang kỳ lương), việc chờ duyệt hiện thêm ở Kế toán › Cần xử lý | UI mới, không đổi API/quy tắc duyệt |
+| 5 | Gỡ khớp giao dịch ngân hàng ↔ hồ sơ | **Thêm gỡ khớp** (xác nhận + ghi lịch sử) | API backend mới + UI + test |
+| 6 | Ràng buộc tự duyệt M2 | Đã sửa (migration `20261108090000`, tài liệu 30) | xong |
+| 7 | Quy tắc duyệt kế toán (không phải lương) | **Giữ tự ghi nhận**; lương vẫn duyệt độc lập | không |
+| 8 | Ngày công chuẩn | **Số ngày trong tháng − 4** (nghỉ 4 Chủ nhật): 30 ngày → 26, 31 ngày → 27, tháng 2 → 24/25 | thay cả hai chỗ đang tính khác nhau (28 và ngày − 2) |
+| 9 | Năng lực backend chưa có UI | **Giữ API, không làm UI**; riêng xóa dữ liệu GPS cũ phải **ghi audit** | thêm audit cho `DELETE /admin/data/retention` |
+| 10 | File chết (`Sidebar.tsx`, `AuthGuard`, …) | chưa hỏi — giữ nguyên | không |
+
+## Đã triển khai (cùng ngày)
+- #2: `navItems.ts` bỏ ACCOUNTANT khỏi `/` và `/gallery`; `/`, `/gallery` chuyển ACCOUNTANT sang `/accounting`; logo/nút Trang chủ của ACCOUNTANT trỏ `/accounting`; `WorkPayWorkspace` ẩn tab Kiểm tra chấm công và chuyển `/timesheets`, `/reconciliation` sang `/payroll?month=…`.
+- #4: `components/payroll/PayrollAdjustments.tsx` trên `/payroll/[id]` (lập/duyệt/từ chối/hủy qua 6 API có sẵn; duyệt chỉ SUPER_ADMIN, khóa khi là người lập); việc chờ duyệt trong Kế toán › Cần xử lý dẫn tới `/payroll/<kỳ>` (`/tasks` trả thêm `periodId`).
+- #5: `POST /api/v1/accounting/bank/:id/unmatch` (`confirm` + `reason` bắt buộc, ghi `AccountingBankHistory` UNMATCH + lịch sử hồ sơ; chặn 409 nếu hồ sơ được tạo từ chính giao dịch); nút "Gỡ khớp" ở Đối soát.
+- #8: `standardWorkDays(year, month)` = ngày trong tháng − 4 ở `apps/api-server/src/utils/payrollRun.ts` và `apps/web-admin/src/components/payroll/standardWorkDays.ts` (+ `lib/payrollApi.ts`, hướng dẫn in). **Đổi số tiền** khi lập phiếu cho kỳ nháp (chia 24–27 thay vì 28); phiếu đã phát hành không bị sửa; phiếu nháp còn chuẩn 28/29 bị chặn, phải nhập lại Excel.
+- #9: `DELETE /admin/data/retention` ghi `DATA_RETENTION_PURGE` vào AuditLog trong cùng transaction với lệnh xóa.
+
+## Còn hỏi
+- Nhân viên chấm công linh hoạt (EXEMPT) có hạn mức tự chọn **2 ngày nghỉ/tháng**; công chuẩn giờ là ngày − 4. Nâng hạn mức lên 4 không?

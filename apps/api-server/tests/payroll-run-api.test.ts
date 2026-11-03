@@ -9,7 +9,7 @@ const res=()=>({setHeader:jest.fn(),status:jest.fn().mockReturnThis(),json:jest.
 const req=(body:any={mode:'preview',adjustments:[]},role='ACCOUNTANT')=>({params:{id},body,authUser:{id:'accountant',organizationId:'org-a',role}} as any);
 beforeEach(()=>{
  jest.resetAllMocks();
- period={id,organizationId:'org-a',name:'Tháng 10',month:10,year:2026,status:'DRAFT',salaryStatus:'DRAFT',updatedAt:'2026-10-26',slips:[{id:slipId,userId:'user-a',salaryStatus:'DRAFT',actualWorkDays:28,standardWorkDays:28,overtimeHours:15,updatedAt:'2026-10-26',user:{fullName:'Synthetic employee',employeeCode:'TEST01',position:'IT',isActive:true,organizationId:'org-a'},items:[]}]};
+ period={id,organizationId:'org-a',name:'Tháng 10',month:10,year:2026,status:'DRAFT',salaryStatus:'DRAFT',updatedAt:'2026-10-26',slips:[{id:slipId,userId:'user-a',salaryStatus:'DRAFT',actualWorkDays:28,standardWorkDays:27,overtimeHours:15,updatedAt:'2026-10-26',user:{fullName:'Synthetic employee',employeeCode:'TEST01',position:'IT',isActive:true,organizationId:'org-a'},items:[]}]};
  profiles=[{id:'profile-a',userId:'user-a',organizationId:'org-a',baseSalary:3000000n,positionBonus:1000000n,responsibilityBonus:1000000n,updatedAt:'2026-10-26'}];
  tx={$queryRaw:jest.fn().mockResolvedValue([{id}]),payrollPeriod:{findFirst:jest.fn(async()=>period)},employeeSalaryProfile:{findMany:jest.fn(async()=>profiles)},payrollItem:{update:jest.fn(),create:jest.fn()},payrollSlip:{update:jest.fn()},auditLog:{create:jest.fn()}};
  db.$transaction.mockImplementation((fn:any)=>fn(tx));
@@ -20,12 +20,12 @@ test('requires auth and payroll authority',async()=>{
  r=res();await payrollRun(req(undefined,'USER'),r);expect(r.status).toHaveBeenCalledWith(403);expect(db.$transaction).not.toHaveBeenCalled();
 });
 test('preview is scoped and does not write financial data',async()=>{
- const p=await preview();expect(p.ready).toBe(true);expect(p.standardWorkDays).toBe(28);expect(p.rows[0].netSalary).toBe(5000000);
+ const p=await preview();expect(p.ready).toBe(true);expect(p.standardWorkDays).toBe(27);expect(p.rows[0].paidWorkDays).toBe(27);expect(p.rows[0].netSalary).toBe(5000000);
  expect(tx.payrollPeriod.findFirst.mock.calls[0][0].where).toEqual({id,organizationId:'org-a'});expect(tx.payrollSlip.update).not.toHaveBeenCalled();expect(tx.payrollItem.create).not.toHaveBeenCalled();
 });
 test('saves only the exact reviewed revision with explicit confirmation',async()=>{
  const p=await preview();const r=res();await payrollRun(req({mode:'save',adjustments:[],revision:p.revision,confirm:true}),r);
- expect(r.json).toHaveBeenCalledWith({data:{savedCount:1}});expect(tx.payrollSlip.update).toHaveBeenCalledWith(expect.objectContaining({where:{id:slipId},data:expect.objectContaining({standardWorkDays:28,netSalary:5000000n})}));
+ expect(r.json).toHaveBeenCalledWith({data:{savedCount:1}});expect(tx.payrollSlip.update).toHaveBeenCalledWith(expect.objectContaining({where:{id:slipId},data:expect.objectContaining({standardWorkDays:27,netSalary:5000000n})}));
  expect(tx.$queryRaw.mock.calls[0].slice(1)).toEqual([id,'org-a']);expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
 });
 test('changed salary profile after preview prevents all writes',async()=>{
@@ -47,7 +47,8 @@ test('missing confirmation never opens a transaction',async()=>{
  const r=res();await payrollRun(req({mode:'save',adjustments:[]}),r);expect(r.status).toHaveBeenCalledWith(400);expect(db.$transaction).not.toHaveBeenCalled();
 });
 
-test('old standard is never silently converted during salary preparation', async()=>{period.slips[0].standardWorkDays=29;const p=await preview();expect(p.ready).toBe(false);expect(p.rows[0].error).toContain('nhập lại Excel');expect(tx.payrollSlip.update).not.toHaveBeenCalled();});
+test('old standard (legacy 28 or days − 2) is never silently converted during salary preparation', async()=>{for(const old of [28,29]){period.slips[0].standardWorkDays=old;const p=await preview();expect(p.ready).toBe(false);expect(p.rows[0].error).toContain('nhập lại Excel');expect(p.rows[0].error).toContain('27');}expect(tx.payrollSlip.update).not.toHaveBeenCalled();});
+test('standard follows the period month: 30-day month = 26, February = 24/25', async()=>{for(const [month,year,std,paid] of [[9,2026,26,26],[2,2026,24,24],[2,2024,25,25]]){Object.assign(period,{month,year});period.slips[0].standardWorkDays=std;const p=await preview();expect(p.ready).toBe(true);expect(p.standardWorkDays).toBe(std);expect(p.rows[0].paidWorkDays).toBe(paid);expect(p.rows[0].netSalary).toBe(5000000);}period.slips[0].actualWorkDays=13;Object.assign(period,{month:9,year:2026});period.slips[0].standardWorkDays=26;const half=await preview();expect(half.rows[0].netSalary).toBe(2500000);});
 
 test('default values returned to the form keep the same reviewed revision',async()=>{const p=await preview();const r=res();await payrollRun(req({mode:'save',adjustments:p.rows.map((row:any)=>row.adjustments),revision:p.revision,confirm:true}),r);expect(r.json).toHaveBeenCalledWith({data:{savedCount:1}});});
 test('changing an approved amount requires another server preview',async()=>{const p=await preview();const r=res();await payrollRun(req({mode:'save',adjustments:[{...p.rows[0].adjustments,overtime:150000}],revision:p.revision,confirm:true}),r);expect(r.status).toHaveBeenCalledWith(409);expect(tx.payrollSlip.update).not.toHaveBeenCalled();});

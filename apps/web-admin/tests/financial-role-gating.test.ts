@@ -56,7 +56,7 @@ console.log('✓ 3. AccountingWorkspace route guard excludes IT');
 const login = read('app/login/page.tsx');
 assert.ok(login.includes("['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(data.user?.role)"), 'login page admits ACCOUNTANT');
 const workpay = read('components/payroll/WorkPayWorkspace.tsx');
-assert.ok(workpay.includes("tabs.filter(item => item.id !== 'payroll' || (hydrated && canViewPayroll"), 'payroll tab only for roles that can view payroll');
+assert.ok(workpay.includes("const role = hydrated ? getUserInfo()?.role : undefined;") && workpay.includes("tabs.filter(item => item.id === 'payroll' ? canViewPayroll(role) : !accountant)"), 'payroll tab only for roles that can view payroll; ACCOUNTANT has no timesheet-review tab');
 console.log('✓ 4. Login admits ACCOUNTANT (not EMPLOYEE); payroll tab hidden for roles without payroll access');
 
 console.log('\n=== ALL FINANCIAL ROLE GATING CHECKS PASSED ===');

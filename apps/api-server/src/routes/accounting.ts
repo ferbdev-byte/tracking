@@ -270,26 +270,26 @@ router.get(
     if (canReviewPayrollAdjustment(role))
       add("PAYROLL_ADJUSTMENT_REVIEW", "Điều chỉnh lương chờ duyệt", "Phiếu lương đã phát hành không sửa trực tiếp; điều chỉnh là chứng từ riêng và chưa tạo thanh toán.",
         await optionalGroup("PAYROLL_ADJUSTMENT_REVIEW", async () => {
-          const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,req."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" JOIN "User" req ON req."id"=pa."requestedById" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"<>${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
+          const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,req."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" JOIN "User" req ON req."id"=pa."requestedById" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"<>${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
           return {
             total: rows.length ? Number(rows[0].groupTotal) : 0,
             items: rows.map((r) => ({
               id: r.id, title: `Điều chỉnh phiếu lương · ${r.employee}`, party: r.employee, amount: String(r.delta),
               reason: r.reason, requesterName: r.requesterName, createdAt: new Date(r.createdAt).toISOString(),
-              action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId } },
+              action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId, periodId: r.periodId } },
             })),
           };
         }));
 
     add("PAYROLL_ADJUSTMENT_WAITING", "Điều chỉnh lương bạn đã gửi", "Đang chờ SUPER_ADMIN quyết định.",
       await optionalGroup("PAYROLL_ADJUSTMENT_WAITING", async () => {
-        const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"=${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
+        const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"=${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
         return {
           total: rows.length ? Number(rows[0].groupTotal) : 0,
           items: rows.map((r) => ({
             id: r.id, title: `Điều chỉnh phiếu lương · ${r.employee}`, party: r.employee, amount: String(r.delta),
             reason: r.reason, createdAt: new Date(r.createdAt).toISOString(), waitingFor: "SUPER_ADMIN",
-            action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId } },
+            action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId, periodId: r.periodId } },
           })),
         };
       }));
@@ -641,4 +641,5 @@ router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.workli
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
 router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
+router.post("/bank/:id/unmatch",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.unmatchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;

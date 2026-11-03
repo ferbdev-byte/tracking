@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { buttonStyle, dateLabel, kinds, money, statuses } from "./types";
+import { payrollHref } from "./worklistLogic";
 import GuidePanel from "../guide/GuidePanel";
 import { explainError } from "../guide/errorCatalog";
 import { StateBlock } from "../calm/StateBlock";
@@ -33,7 +35,7 @@ interface TaskItem {
   waitingFor?: string;
   updatedAt?: string | null;
   createdAt?: string;
-  action: { label: string; target: { type: string; id: string } };
+  action: { label: string; target: { type: string; id: string; periodId?: string | null } };
 }
 interface TaskGroup {
   id: string;
@@ -198,6 +200,11 @@ export default function TaskInbox({
                         </p>
                         {item.reason && <p className="acct-caption line-clamp-2" style={{ marginTop: 4 }}>Lý do: {item.reason}</p>}
                       </div>
+                      {item.action.target.type === "PAYROLL_ADJUSTMENT" && (
+                        <Link href={payrollHref(item.action.target)} className={`${buttonStyle} acct-btn--sm`}>
+                          {item.action.label}
+                        </Link>
+                      )}
                       {clickable && (
                         <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => open(item)}>
                           {item.action.label}

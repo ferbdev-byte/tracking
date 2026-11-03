@@ -19,7 +19,7 @@ export const payrollGuideSteps = [
       'Dòng Không tìm thấy hoặc tài khoản vô hiệu không được nhập. Nhờ quản trị kiểm tra tài khoản/mã nhân viên rồi nhập lại; không coi các dòng này là đã lưu.',
       'Bấm Áp dụng vào bảng công. Nếu nhập lại kỳ nháp đã có dữ liệu, đọc xác nhận trước khi đồng ý cập nhật. Kiểm tra thông báo thành công và số nhân viên đã nhập.'
     ],
-    check: 'Số dòng khớp phải bằng số nhân viên bạn dự định nhập. Không tự quy phần vượt 28 công thành tiền thưởng.'
+    check: 'Số dòng khớp phải bằng số nhân viên bạn dự định nhập. Không tự quy phần vượt công chuẩn (số ngày trong tháng − 4) thành tiền thưởng.'
   },
   {
     title: 'Thiết lập mức lương một lần',
@@ -37,7 +37,7 @@ export const payrollGuideSteps = [
     image: '/payroll-guide/04-lap-phieu.png', width: 1280, height: 720,
     alt: 'Bảng chuẩn bị phiếu lương với các khoản kế toán nhập và phiếu xem trước bên phải.',
     actions: [
-      'Mở đúng kỳ nháp rồi bấm Chuẩn bị phiếu lương. Hệ thống tính tiền tháng theo công thực tế/28, tối đa 28 công.',
+      'Mở đúng kỳ nháp rồi bấm Chuẩn bị phiếu lương. Hệ thống tính tiền tháng theo công thực tế/công chuẩn, tối đa bằng công chuẩn (số ngày trong tháng − 4: tháng 30 ngày là 26, tháng 31 ngày là 27).',
       'Nhập hoặc duyệt tiền tăng ca, thưởng đủ ngày, hỗ trợ khác và khấu trừ cho từng người. Tăng ca và thưởng là khoản riêng do kế toán quyết định.',
       'Bấm tên nhân viên để xem phiếu chi tiết. Sau khi sửa tiền, bấm Cập nhật xem trước. Đối chiếu số tiền, chọn ô xác nhận, rồi bấm Lưu phiếu nháp.'
     ],

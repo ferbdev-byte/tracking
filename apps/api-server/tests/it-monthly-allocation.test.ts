@@ -10,7 +10,8 @@ test.each(['2026-09', '2026-10', '2027-02', '2028-02'])('allocates exactly two s
   const dates = Array.from({ length: days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
   const select = () => dates.filter(date => isExemptScheduledDayOff(date, [], automaticExemptSeed(user)).isDayOff);
   expect(select()).toHaveLength(2); expect(select()).toEqual(select());
-  expect(days - select().length).toBe(getExemptStandardWorkDays(month));
+  // Công chuẩn theo quyết định 2026-11-03: số ngày trong tháng − 4 (hạn mức nghỉ linh hoạt vẫn là 2 ngày).
+  expect(getExemptStandardWorkDays(month)).toBe(days - 4);
   const declared = [dates[0]];
   expect(dates.filter(date => isExemptScheduledDayOff(date, declared, user.id).isDayOff)).toHaveLength(2);
   expect(isExemptScheduledDayOff(dates[0], declared, user.id)).toEqual({ isDayOff: true, isDefaultFallback: false });
