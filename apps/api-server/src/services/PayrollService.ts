@@ -9,6 +9,7 @@ import {
   salarySlipObjectExists
 } from '../utils/storage';
 import { writePayrollAuditInTx, PayrollAuditActor } from '../utils/payrollAudit';
+import { standardWorkDays as periodStandardWorkDays } from '../utils/payrollRun';
 
 /** Raised when a write targets payroll data that was already published to employees. */
 export class PayrollLockedError extends Error {
@@ -47,7 +48,7 @@ export function calculateEffectiveWorkDays(
 ) {
   const std = (standardWorkDays != null && !isNaN(Number(standardWorkDays)))
     ? Number(standardWorkDays)
-    : (year && month ? new Date(year, month, 0).getDate() - 2 : 26);
+    : (year && month ? periodStandardWorkDays(year, month) : 26); // owner rule 2026-11-03: days in month - 4
 
   const act = (actualWorkDays != null && !isNaN(Number(actualWorkDays)))
     ? Number(actualWorkDays)
