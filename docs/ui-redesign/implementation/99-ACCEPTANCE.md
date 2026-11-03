@@ -44,6 +44,23 @@ Bộ bấm tự động (script tạm, đã xóa) mở từng route trong iframe
 - Phát hiện khi ghi: seed e2e dùng mã không phải UUID cho dữ liệu kế toán (`e2e-party-3`) nên API báo "Mã hồ sơ không hợp lệ" — lỗi **dữ liệu thử**, đã sửa `dev-e2e-local.cjs` (mã UUID cố định) và dựng lại DB thử. Thêm `aria-label` cho 7 nút "Sửa" ở bước 4 wizard kế toán.
 - Chưa bấm: nhập sao kê (cần tệp), in/PDF, đăng xuất, phát hành/thu hồi kỳ lương, duyệt điều chỉnh.
 
+## 3c. Test cần Postgres thật (2026-11-03, DB `p0test` local trong container thử, schema = `db push` + migration SQL thô, có `AccountingEntry_self_approve_chk`; đã xóa sau khi chạy)
+| Bộ test | Kết quả |
+|---|---|
+| `payroll-p0-realdb` | 17/17 |
+| `payroll-adjustments-http` | 11/11 |
+| `accounting-tasks-http` | 9/9 |
+| `accounting-m2-http` | 14/14 (sau khi sửa dữ liệu dựng sẵn của test: hồ sơ kế toán tự duyệt phải `postedDirectly = TRUE`) |
+| `accounting-accounts-http` | 15/15 |
+| `accounting-bank-m1-http` | 18/18 |
+| `accounting-parties-http` | 21/21 |
+| `bank-polling-http` | 15/15 |
+| `bank-provider-http` | 36/36 |
+| `exempt-api-security` | 14/14 |
+| `exempt-attendance-system` | 33 pass, 2 fail do DB thử trống (thiếu tài khoản `vongoccuong`/`nv000025` và quyền `attendance.exempt.manage` của dữ liệu thật) — toàn bộ phần quy tắc ngày nghỉ pass |
+| `api-idor-regression` | **không chạy**: tự khởi động API con nạp `.env` production (khóa Supabase…); phần xóa dữ liệu GPS đã kiểm tay trên API local |
+| `payroll-system` | **không chạy**: bắt buộc trỏ tới một project Supabase dev |
+
 ## 4. Giữ nguyên có chủ đích (chờ quyết định riêng, xem `FEATURE-PARITY-MATRIX.md` §5)
 - Mọi dòng ĐANG HỎNG giữ hành vi hôm nay (ví dụ: nút ghi nhận trực tiếp M2 — production sẽ bị `AccountingEntry_check` chặn, tài liệu 30; luồng tệp phiếu lương; marker check-in 15 s; bảng báo cáo đọc `key/label/code`; 4 lệnh hỏng trong Ctrl+K; Lịch ca `accounts[0]`).
 - Mục CHƯA CÓ UI không được thêm (Điều chỉnh lương PY-ADJ, sửa/xóa geofence, gỡ ghép…).
