@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chi tiết phiếu lương - mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Mobile: chạm ≥ 44 px, thanh tab dưới (giống ShellMobile) */
+.mob .btn{min-height:44px}
+.mob .btn.sm{min-height:44px;font-size:13px}
+.mob .seg button{min-height:40px;flex:1}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);position:relative;flex:none}
+.ibtn:hover{background:var(--sunk)}
+.ibtn:focus-visible{outline:2px solid var(--focus)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);text-decoration:none;font:500 11px/14px Geist,sans-serif;gap:4px;position:relative;box-sizing:border-box;padding:6px 2px;text-align:center}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+/* MobilePayDetail */
+.tab .ic{width:40px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.tab[aria-current="page"] .ic{background:var(--tint)}
+.cap{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.sec{margin:0;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3)}
+.kv{background:var(--sunk);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.li:first-of-type{border-top:0}
+.tot{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.slip{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:8px;box-sizing:border-box;transform-origin:top left}
+.slip .ln{height:8px;border-radius:4px;background:var(--sunk)}
+.viewer{position:fixed;inset:0;background:#0E1424;z-index:10;display:flex;flex-direction:column;color:#fff}
+.viewer .ibtn{color:#fff}
+.viewer .ibtn:hover{background:rgba(255,255,255,.12)}
+.vbtn{all:unset;cursor:pointer;box-sizing:border-box;min-height:44px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.45);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500}
+.vbtn:focus-visible{outline:2px solid #9DB7FF;outline-offset:2px}
+.vbtn:disabled{opacity:.45;cursor:not-allowed}
+</style>
+</helmet>
+<div class="mob" style="position:relative;width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <header style="position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box">
+    <a href="MobilePay.dc.html" class="ibtn" aria-label="Quay lại danh sách phiếu lương"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></a>
+    <div style="flex:1;min-width:0">
+      <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Chi tiết phiếu lương</h1>
+      <div class="cap">Phiếu lương tháng 10/2026</div>
+    </div>
+    <sc-if value="{{hasFileLink}}" hint-placeholder-val="{{ true }}">
+      <button class="ibtn" onClick="{{openExternal}}" aria-label="{{openLabel}}" title="{{openLabel}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4 11 13"></path><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></button>
+    </sc-if>
+  </header>
+
+  <main style="flex:1;padding:12px 16px 24px;display:flex;flex-direction:column;gap:12px">
+    <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <div class="seg" role="group" aria-label="Vai trò (bản mẫu)" style="display:flex">
+      <button aria-pressed="{{rUSER}}" onClick="{{setUSER}}">Nhân viên</button>
+      <button aria-pressed="{{rMANAGER}}" onClick="{{setMANAGER}}">MANAGER</button>
+      <button aria-pressed="{{rADMIN}}" onClick="{{setADMIN}}">ADMIN</button>
+      <button aria-pressed="{{rSUPER_ADMIN}}" onClick="{{setSUPER_ADMIN}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)" style="display:flex">
+      <button aria-pressed="{{sOk}}" onClick="{{setOk}}">Bình thường</button>
+      <button aria-pressed="{{sLoad}}" onClick="{{setLoad}}">Đang tải</button>
+      <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{sErr}}" onClick="{{setErr}}">Lỗi</button>
+      <button aria-pressed="{{sDeny}}" onClick="{{setDeny}}">Không có quyền</button>
+      <button aria-pressed="{{sOff}}" onClick="{{setOff}}">Offline</button>
+    </div>
+    <div class="seg" role="group" aria-label="Tệp gốc của phiếu (bản mẫu)" style="display:flex">
+      <button aria-pressed="{{fPdf}}" onClick="{{setPdf}}">Tệp PDF</button>
+      <button aria-pressed="{{fImg}}" onClick="{{setImg}}">Tệp ảnh</button>
+      <button aria-pressed="{{fNone}}" onClick="{{setNone}}">Không tệp</button>
+      <button aria-pressed="{{fExp}}" onClick="{{setExp}}">Liên kết lỗi</button>
+    </div>
+
+    <sc-if value="{{showSlip}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;align-items:center;gap:8px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--ink3)"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>
+        <span class="cap" role="status" style="flex:1">Kéo xuống để làm mới (lấy lại liên kết tệp, hiệu lực 10 phút) · {{refreshedAt}}</span>
+      </div>
+
+      <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:6px;background:var(--tint);border-color:var(--tint)">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:16px;line-height:22px">Phiếu lương tháng 10/2026</div><div class="cap">Kỳ lương tháng 10/2026</div></div>
+          <span class="chip ok">Đã phát hành</span>
+        </div>
+        <div class="cap" style="margin-top:6px">Thực lĩnh</div>
+        <div class="amt" style="font-size:32px;line-height:40px;color:var(--navy)">11.000.000 ₫</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+          <span aria-hidden="true" style="flex:none;width:36px;height:36px;border-radius:50%;background:var(--surface);color:var(--navy);font:600 13px/36px Geist,sans-serif;text-align:center">NA</span>
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:600">Nguyễn Văn A (mẫu)</div>
+            <div class="cap">Mã NV: NV0001 • Phòng Kỹ thuật (mẫu)</div>
+            <div class="cap">Chức vụ: Kỹ thuật viên hiện trường (mẫu)<span class="mk new">ĐỀ XUẤT</span></div>
+          </div>
+        </div>
+        <div class="cap">Phát hành: 05/11/2026</div>
+      </section>
+
+      <section class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+        <h2 style="margin:0;font-size:16px;line-height:22px;font-weight:600">Chi tiết các khoản lương</h2>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+          <div class="kv"><span class="cap">Công chuẩn</span><span class="amt">27 công</span></div>
+          <div class="kv"><span class="cap">Công thực tế</span><span class="amt">25 công</span></div>
+        </div>
+        <div class="cap">Công chuẩn hiện đúng số máy chủ lưu trên phiếu (10/2026: 31 − 4 = 27); máy chủ không trả thì hiện "-".</div>
+
+        <sc-if value="{{sOk}}" hint-placeholder-val="{{ true }}">
+          <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+            <div style="display:flex;flex-direction:column">
+              <h3 class="sec" style="padding-top:6px">{{g.title}}</h3>
+              <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+                <div class="li">
+                  <div style="flex:1;min-width:0">
+                    <div>{{it.name}}</div>
+                    <sc-if value="{{it.hasNote}}" hint-placeholder-val="{{ false }}"><div class="cap">{{it.note}}</div></sc-if>
+                  </div>
+                  <div class="amt" style="color:{{it.color}};white-space:nowrap">{{it.amt}}</div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+          <div style="border-top:2px solid var(--line);padding-top:6px;display:flex;flex-direction:column">
+            <div class="tot"><span>Tổng thu nhập</span><span class="amt">12.000.000 ₫</span></div>
+            <div class="tot"><span>Tổng khoản khác</span><span class="amt">500.000 ₫</span></div>
+            <div class="tot"><span>Tổng khấu trừ</span><span class="amt" style="color:var(--dt)">−1.500.000 ₫</span></div>
+            <div class="tot" style="font-weight:600;font-size:16px;border-top:1px solid var(--line);padding-top:10px"><span>Thực lĩnh</span><span class="amt" style="color:var(--navy)">11.000.000 ₫</span></div>
+          </div>
+          <div class="cap">"Tổng khoản khác" và "Tổng khấu trừ" chỉ hiện khi lớn hơn 0. Số liệu do máy chủ tính; điều chỉnh lương nội bộ không hiển thị ở đây.</div>
+          <div class="card" style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;border-style:dashed">
+            <div style="font-weight:600">Thông tin thêm từ phiếu<span class="mk new">ĐỀ XUẤT</span></div>
+            <div class="tot"><span>Tạm ứng còn lại</span><span class="amt">1.000.000 ₫</span></div>
+            <div class="tot"><span>Nghỉ trong kỳ</span><span class="amt">2 ngày (16 giờ)</span></div>
+            <div class="tot"><span>Tăng ca</span><span class="amt">6 giờ</span></div>
+            <div class="cap">Ghi chú kế toán: Đã trừ tạm ứng kỳ 10 (mẫu).</div>
+            <div class="cap">API đã trả các trường này nhưng app chưa hiển thị; chờ chủ sản phẩm duyệt.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{sEmpty}}" hint-placeholder-val="{{ false }}">
+          <div style="padding:16px 8px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--ink3)"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"></path><path d="M9 8h6"></path><path d="M9 12h6"></path></svg>
+            <div style="font-weight:600">Phiếu lương chi tiết đang được kế toán cập nhật</div>
+            <div class="cap">Chưa có khoản mục nên không hiện khối tổng kết; thực lĩnh vẫn ở thẻ chính.</div>
+          </div>
+        </sc-if>
+      </section>
+
+      <sc-if value="{{fileCard}}" hint-placeholder-val="{{ true }}">
+        <section class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:flex-start;gap:10px">
+            <span aria-hidden="true" style="flex:none;width:40px;height:40px;border-radius:8px;background:var(--tint);color:var(--navy);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{fileIcon}}"></path></svg></span>
+            <div style="flex:1;min-width:0">
+              <h2 style="margin:0;font-size:16px;line-height:22px;font-weight:600">Phiếu lương bản gốc</h2>
+              <div class="cap">{{fileSub}}</div>
+            </div>
+            <span class="chip info">{{fileChip}}</span>
+          </div>
+
+          <sc-if value="{{fPdf}}" hint-placeholder-val="{{ true }}">
+            <button class="btn pri" onClick="{{openExternal}}" style="justify-content:center">Xem file PDF</button>
+            <div class="cap">Tài liệu sẽ được mở trong ứng dụng xem PDF hoặc trình duyệt trên máy. Phóng to bằng trình xem của máy (Android và iOS).</div>
+          </sc-if>
+
+          <sc-if value="{{fImg}}" hint-placeholder-val="{{ false }}">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+              <button class="btn pri" onClick="{{toggleImg}}" aria-expanded="{{imgOpen}}" style="justify-content:center">{{imgToggleLabel}}</button>
+              <button class="btn" onClick="{{openExternal}}" style="justify-content:center">Mở ảnh gốc</button>
+            </div>
+            <sc-if value="{{imgOpen}}" hint-placeholder-val="{{ false }}">
+              <div style="position:relative;background:var(--sunk);border-radius:8px;padding:12px;overflow:hidden">
+                <div class="slip" role="img" aria-label="Ảnh phiếu lương tháng 10/2026 (mẫu)">
+                  <div style="font-weight:600;font-size:12px">PHIẾU LƯƠNG 10/2026 (ẢNH MẪU)</div>
+                  <div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:40%"></div>
+                </div>
+                <button class="btn" onClick="{{openViewer}}" style="position:absolute;right:20px;bottom:20px">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path></svg>Phóng to
+                </button>
+              </div>
+              <div class="cap">Chạm "Phóng to" để xem toàn màn hình; dùng 2 ngón tay hoặc nút +/− để thu phóng — chạy được trên cả Android và iOS.</div>
+            </sc-if>
+          </sc-if>
+
+          <sc-if value="{{fExp}}" hint-placeholder-val="{{ false }}">
+            <div class="card" role="alert" style="padding:10px 12px;background:var(--wb);border-color:var(--wb);color:var(--wt)">Liên kết tệp đã hết hạn hoặc chưa lấy được (liên kết chỉ có hiệu lực 10 phút). Lấy liên kết mới để mở tệp.</div>
+            <button class="btn pri" onClick="{{renew}}" style="justify-content:center">Lấy liên kết mới</button>
+          </sc-if>
+        </section>
+      </sc-if>
+      <sc-if value="{{fNone}}" hint-placeholder-val="{{ false }}">
+        <div class="cap" style="padding:0 4px">Phiếu điện tử — kế toán không đính kèm tệp gốc, nên không có nút mở tệp.</div>
+      </sc-if>
+
+      <section class="card" style="padding:12px 16px;display:flex;gap:10px;align-items:flex-start">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--navy);margin-top:2px"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg>
+        <div><div style="font-weight:600">Thông tin bảo mật</div><div style="color:var(--ink2)">Phiếu lương là tài liệu bảo mật riêng cho từng nhân viên. Vui lòng không chia sẻ thông tin thu nhập cho người khác để đảm bảo tính an toàn dữ liệu.</div></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sLoad}}" hint-placeholder-val="{{ false }}">
+      <section class="card" role="status" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--navy)"><path d="M21 12a9 9 0 1 1-6.2-8.6"></path></svg><span style="font-weight:600">Đang tải chi tiết phiếu lương...</span></div>
+        <div class="sk" style="width:60%"></div><div class="sk" style="width:50%;height:32px"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:70%"></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
+      <div class="seg" role="group" aria-label="Loại lỗi (bản mẫu)" style="display:flex">
+        <button aria-pressed="{{eNet}}" onClick="{{setNet}}">Mạng</button>
+        <button aria-pressed="{{e429}}" onClick="{{set429}}">429</button>
+        <button aria-pressed="{{e500}}" onClick="{{set500}}">Máy chủ</button>
+      </div>
+      <section class="card" role="alert" style="padding:16px;border-color:var(--dt);display:flex;flex-direction:column;gap:8px">
+        <div style="font-weight:600;color:var(--dt)">{{errTitle}}</div>
+        <div style="color:var(--ink2)">{{errBody}}</div>
+        <div class="cap">{{errNote}}</div>
+        <div><button class="btn pri" onClick="{{renew}}">Thử lại</button></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sDeny}}" hint-placeholder-val="{{ false }}">
+      <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-weight:600">Không tìm thấy phiếu lương</div>
+        <div style="color:var(--ink2)">Phiếu này không thuộc về bạn, chưa phát hành hoặc đã thu hồi. Không vai trò nào (kể cả SUPER_ADMIN, ACCOUNTANT) xem được phiếu người khác trên app; máy chủ trả 404 để không lộ phiếu có tồn tại. Phiên hết hạn (401) thì app về màn Đăng nhập.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><a href="MobilePay.dc.html" class="btn pri" style="text-decoration:none">Về danh sách phiếu lương</a></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
+      <section class="card" role="status" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip warn">Ngoại tuyến</span><span class="chip mute">3 mục chờ đồng bộ</span></div>
+        <div style="font-weight:600">Cần mạng để xem phiếu lương</div>
+        <div style="color:var(--ink2)">Phiếu lương không lưu trên máy (bảo mật). Kết nối lại rồi chạm Thử lại; tệp gốc cũng cần liên kết mới.</div>
+        <div><button class="btn" onClick="{{renew}}">Thử lại</button></div>
+      </section>
+    </sc-if>
+  </main>
+
+  <nav aria-label="Thanh tab" style="position:sticky;bottom:0;z-index:4;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+      <a class="tab" href="{{t.href}}" aria-current="{{t.cur}}">
+        <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span>
+        <span>{{t.label}}</span>
+      </a>
+    </sc-for>
+  </nav>
+
+  <sc-if value="{{viewerOpen}}" hint-placeholder-val="{{ false }}">
+    <section class="viewer" role="dialog" aria-modal="true" aria-label="Xem ảnh phiếu lương">
+      <div style="display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.15)">
+        <button class="ibtn" onClick="{{closeViewer}}" aria-label="Đóng xem ảnh"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+        <div style="flex:1;font-weight:600">Phiếu lương 10/2026</div>
+        <span class="amt" role="status" aria-label="Mức phóng {{zoomPct}}" style="font-size:13px">{{zoomPct}}</span>
+      </div>
+      <div style="flex:1;overflow:auto;padding:16px">
+        <div class="slip" role="img" aria-label="Ảnh phiếu lương phóng to (mẫu)" style="width:300px;transform:scale({{zoom}})">
+          <div style="font-weight:600;font-size:12px;color:var(--ink)">PHIẾU LƯƠNG 10/2026 (ẢNH MẪU)</div>
+          <div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:40%"></div><div class="ln" style="width:65%"></div>
+        </div>
+      </div>
+      <div style="padding:12px 16px 20px;display:flex;flex-direction:column;gap:10px;border-top:1px solid rgba(255,255,255,.15)">
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button class="vbtn" onClick="{{zoomOut}}" disabled="{{minZoom}}" aria-label="Thu nhỏ">−</button>
+          <button class="vbtn" onClick="{{zoomFit}}">Vừa màn hình</button>
+          <button class="vbtn" onClick="{{zoomIn}}" disabled="{{maxZoom}}" aria-label="Phóng to">+</button>
+          <button class="vbtn" onClick="{{openExternal}}">Mở ảnh gốc</button>
+        </div>
+        <div style="font:500 12px/16px Geist,sans-serif;color:#C9D2E3;text-align:center">Dùng 2 ngón tay hoặc chạm đúp để thu phóng, kéo để di chuyển. Hoạt động trên Android và iOS. Nút quay lại của Android đóng trình xem.</div>
+      </div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'USER', st: 'ok', err: 'net', file: 'pdf', imgOpen: false, viewer: false, zoom: 1, refreshedAt: 'liên kết lấy lúc 09:41' };
+  }
+  renderVals() {
+    const s = this.state;
+    const role = s.role;
+    const isUser = role === 'USER';
+    const setRole = (r) => () => this.setState({ role: r });
+    const setSt = (v) => () => this.setState({ st: v });
+    const setFile = (v) => () => this.setState({ file: v, imgOpen: v === 'img', viewer: false });
+    const D = {
+      today: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+      shift: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+      task: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
+      pay: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+      me: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0',
+      team: 'M9 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3'
+    };
+    const tabDefs = isUser
+      ? [['Hôm nay', 'MobileHome.dc.html', D.today], ['Ca làm', 'MobileShift.dc.html', D.shift], ['Công việc', 'MobileTasks.dc.html', D.task], ['Lương', 'MobilePay.dc.html', D.pay, 1], ['Tôi', 'MobileProfile.dc.html', D.me]]
+      : [['Đội', 'MobileTeam.dc.html', D.team], ['Hôm nay', 'MobileHome.dc.html', D.today], ['Ca làm', 'MobileShift.dc.html', D.shift], ['Công việc', 'MobileTasks.dc.html', D.task], ['Tôi', 'MobileProfile.dc.html', D.me, 1]];
+    const tabs = tabDefs.map(t => ({ label: t[0], href: t[1], d: t[2], cur: t[3] ? 'page' : null }));
+    const groups = [
+      { title: 'Các khoản thu nhập', items: [
+        { name: 'Lương cơ bản', note: '', amt: '9.000.000 ₫' },
+        { name: 'Phụ cấp xăng xe', note: 'Theo số tuyến thực tế trong tháng (mẫu)', amt: '1.000.000 ₫' },
+        { name: 'Thưởng hiệu suất', note: '', amt: '2.000.000 ₫' } ] },
+      { title: 'Các khoản khác', items: [
+        { name: 'Hỗ trợ điện thoại', note: '', amt: '500.000 ₫' } ] },
+      { title: 'Các khoản khấu trừ', items: [
+        { name: 'Bảo hiểm bắt buộc', note: '', amt: '−1.000.000 ₫', neg: true },
+        { name: 'Trừ tạm ứng', note: 'Tạm ứng ngày 15/10 (mẫu)', amt: '−500.000 ₫', neg: true } ] }
+    ].map(g => ({ title: g.title, items: g.items.map(it => ({ name: it.name, note: it.note, hasNote: !!it.note, amt: it.amt, color: it.neg ? 'var(--dt)' : 'var(--ink)' })) }));
+    const errs = {
+      net: ['Không thể tải chi tiết phiếu lương. Vui lòng thử lại sau.', 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.', 'Lỗi mạng hiện là lỗi, không hiện như phiếu trống.'],
+      '429': ['Tạm thời không xem được', 'Bạn đã xem phiếu lương quá nhiều lần. Vui lòng thử lại sau 15 phút.', 'Giới hạn 60 lượt / 15 phút / người, dùng chung cho phiếu lương và bảng công.'],
+      '500': ['Máy chủ đang gặp sự cố', 'Không thể tải chi tiết phiếu lương. Vui lòng thử lại sau.', 'Thông điệp máy chủ (nếu có) được hiện nguyên văn.']
+    };
+    const e = errs[s.err];
+    const showSlip = s.st === 'ok' || s.st === 'empty';
+    const isPdf = s.file === 'pdf', isImg = s.file === 'img';
+    const zoomSteps = [1, 1.5, 2, 3];
+    const zi = zoomSteps.indexOf(s.zoom);
+    return {
+      rUSER: isUser, rMANAGER: role === 'MANAGER', rADMIN: role === 'ADMIN', rSUPER_ADMIN: role === 'SUPER_ADMIN', rIT: role === 'IT',
+      setUSER: setRole('USER'), setMANAGER: setRole('MANAGER'), setADMIN: setRole('ADMIN'), setSUPER_ADMIN: setRole('SUPER_ADMIN'), setIT: setRole('IT'),
+      sOk: s.st === 'ok', sLoad: s.st === 'loading', sEmpty: s.st === 'empty', sErr: s.st === 'error', sDeny: s.st === 'denied', sOff: s.st === 'offline',
+      setOk: setSt('ok'), setLoad: setSt('loading'), setEmpty: setSt('empty'), setErr: setSt('error'), setDeny: setSt('denied'), setOff: setSt('offline'),
+      showSlip,
+      fPdf: isPdf, fImg: isImg, fNone: s.file === 'none', fExp: s.file === 'expired',
+      setPdf: setFile('pdf'), setImg: setFile('img'), setNone: setFile('none'), setExp: setFile('expired'),
+      fileCard: s.file !== 'none',
+      hasFileLink: showSlip && (isPdf || isImg),
+      openLabel: isPdf ? 'Mở tệp phiếu lương gốc (PDF) bằng ứng dụng ngoài' : 'Mở ảnh phiếu lương gốc bằng ứng dụng ngoài',
+      fileSub: isImg ? 'Bản chụp phiếu lương đã ký duyệt' : (isPdf ? 'Tài liệu PDF chính thức từ kế toán' : 'Tệp gốc từ kế toán'),
+      fileChip: isImg ? 'ẢNH' : (isPdf ? 'PDF' : 'TỆP'),
+      fileIcon: isImg ? 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01' : 'M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h4',
+      openExternal: () => this.setState({ refreshedAt: 'đã mở tệp bằng ứng dụng ngoài' }),
+      renew: () => this.setState({ file: s.file === 'expired' ? 'pdf' : s.file, st: 'ok', refreshedAt: 'liên kết mới lấy lúc 09:52' }),
+      refreshedAt: s.refreshedAt,
+      groups,
+      imgOpen: s.imgOpen, imgToggleLabel: s.imgOpen ? 'Thu gọn ảnh' : 'Xem file ảnh',
+      toggleImg: () => this.setState({ imgOpen: !s.imgOpen }),
+      viewerOpen: s.viewer && isImg,
+      openViewer: () => this.setState({ viewer: true, zoom: 1 }), closeViewer: () => this.setState({ viewer: false }),
+      zoom: s.zoom, zoomPct: Math.round(s.zoom * 100) + '%',
+      zoomIn: () => this.setState({ zoom: zoomSteps[Math.min(zi + 1, zoomSteps.length - 1)] }),
+      zoomOut: () => this.setState({ zoom: zoomSteps[Math.max(zi - 1, 0)] }),
+      zoomFit: () => this.setState({ zoom: 1 }),
+      minZoom: zi <= 0, maxZoom: zi >= zoomSteps.length - 1,
+      eNet: s.err === 'net', e429: s.err === '429', e500: s.err === '500',
+      setNet: () => this.setState({ err: 'net' }), set429: () => this.setState({ err: '429' }), set500: () => this.setState({ err: '500' }),
+      errTitle: e[0], errBody: e[1], errNote: e[2],
+      tabs
+    };
+  }
+}
+</script>
+</body>
+</html>

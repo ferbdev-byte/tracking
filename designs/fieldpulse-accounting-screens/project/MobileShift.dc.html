@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Mobile - Ca làm</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* App mobile FieldPulse: chạm ≥ 44 px, thanh tab dưới, sheet đáy */
+.m .btn{min-height:44px}
+.m .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.m .seg button{min-height:44px;white-space:nowrap}
+a.btn{text-decoration:none;justify-content:center}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);position:relative;flex:none}
+.ibtn:hover{background:var(--sunk)}
+.ibtn:focus-visible{outline:2px solid var(--focus)}
+.ctl{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:var(--sunk);border-bottom:1px solid var(--line)}
+.ctl .seg{background:var(--surface)}
+.ctl .seg button[aria-pressed="true"]{background:var(--tint)}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.sub{color:var(--ink2)}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.lnk{color:var(--navy);font-weight:500}
+.chk{display:flex;align-items:center;gap:10px;min-height:40px}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--navy)}
+.alert{padding:10px 12px;border-radius:8px}
+.alert.dng{background:var(--db);color:var(--dt)}.alert.warn{background:var(--wb);color:var(--wt)}.alert.ok{background:var(--okb);color:var(--okt)}.alert.info{background:var(--tint);color:var(--navy)}.alert.mute{background:var(--sunk);color:var(--ink2)}
+.tabbar{position:sticky;bottom:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;color:var(--ink2);text-decoration:none;font:500 11px/14px Geist,sans-serif;gap:2px;padding:6px 2px;box-sizing:border-box;text-align:center;position:relative}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+.tab .ico{width:44px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center}
+.tab[aria-current] .ico{background:var(--tint)}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.2);padding:8px 16px 24px;display:flex;flex-direction:column;gap:12px;z-index:9;box-sizing:border-box}
+.scrim{position:fixed;inset:0;background:rgba(18,26,43,.45);z-index:8}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bc);margin:0 auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;font-size:12px}
+.kv{display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:var(--canvas);border-radius:8px}
+.kv .k{font:600 10px/14px Geist,sans-serif;letter-spacing:.05em;color:var(--ink3)}
+.bar{display:flex;flex-direction:column;gap:8px}
+.bar .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.banner{padding:10px 12px;border-radius:8px;font:600 12px/16px Geist,sans-serif;letter-spacing:.04em;text-align:center}
+.cam{position:fixed;inset:0;z-index:10;background:#0E1424;color:#fff;display:flex;flex-direction:column;overflow:auto}
+.cam .btn{border-color:rgba(255,255,255,.5);background:transparent;color:#fff}
+.cam .btn.pri{background:#fff;color:var(--navy);border-color:#fff}
+.cam .ibtn{color:#fff}
+.cam .ibtn:hover{background:rgba(255,255,255,.12)}
+.log{display:flex;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.log:first-child{border-top:0}
+.ph{flex:none;width:56px;height:56px;border-radius:8px;background:repeating-linear-gradient(135deg,var(--sunk) 0 8px,var(--line) 8px 16px);display:flex;align-items:flex-end;justify-content:center;color:var(--ink2);font:600 9px/12px Geist,sans-serif;padding-bottom:3px;box-sizing:border-box}
+</style>
+</helmet>
+<div class="m" style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <div class="ctl">
+    <span class="sample" style="align-self:flex-start">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <div class="seg" role="group" aria-label="Xem với vai trò (bản mẫu) - đổi thanh tab">
+      <button aria-pressed="{{rUS}}" onClick="{{setUS}}">Nhân viên</button>
+      <button aria-pressed="{{rMG}}" onClick="{{setMG}}">MANAGER</button>
+      <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+      <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+      <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+      <button aria-pressed="{{sOk}}" onClick="{{setOk}}">Bình thường</button>
+      <button aria-pressed="{{sLoad}}" onClick="{{setLoad}}">Đang tải</button>
+      <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{sErr}}" onClick="{{setErr}}">Lỗi</button>
+      <button aria-pressed="{{sDeny}}" onClick="{{setDeny}}">Không có quyền</button>
+      <button aria-pressed="{{sOff}}" onClick="{{setOff}}">Offline/đang chờ đồng bộ</button>
+      <button aria-pressed="{{sOut}}" onClick="{{setOut}}">Ngoài khung giờ</button>
+    </div>
+    <div class="seg" role="group" aria-label="Giai đoạn ca và giờ mẫu (bản mẫu)">
+      <button aria-pressed="{{pIdle}}" onClick="{{goIdle}}">Chưa vào ca 07:45</button>
+      <button aria-pressed="{{pAct}}" onClick="{{goAct}}">Trong ca 09:30</button>
+      <button aria-pressed="{{pBrk}}" onClick="{{goBrk}}">Tạm rời 10:15</button>
+      <button aria-pressed="{{pLunch}}" onClick="{{goLunch}}">Nghỉ trưa 11:45</button>
+      <button aria-pressed="{{pPm}}" onClick="{{goPm}}">Chiều 13:05</button>
+      <button aria-pressed="{{pOtw}}" onClick="{{goOtw}}">17:15</button>
+      <button aria-pressed="{{pAfter}}" onClick="{{goAfter}}">17:32</button>
+      <button aria-pressed="{{pOt}}" onClick="{{goOt}}">Tăng ca 19:40</button>
+      <button aria-pressed="{{pEnd}}" onClick="{{goEnd}}">Đã kết thúc</button>
+    </div>
+    <label class="chk"><input type="checkbox" checked="{{shiftless}}" onChange="{{toggleShiftless}}"><span class="note" style="font-size:13px">Tài khoản được theo dõi không cần ca (SUPER_ADMIN bật)</span></label>
+    <label class="chk"><input type="checkbox" checked="{{noGps}}" onChange="{{toggleNoGps}}"><span class="note" style="font-size:13px">Mô phỏng: chưa có tín hiệu GPS</span></label>
+    <sc-if value="{{isDev}}" hint-placeholder-val="{{ false }}">
+      <label class="chk"><input type="checkbox" checked="{{devPause}}" onChange="{{toggleDevPause}}"><span class="note" style="font-size:13px">Developer: GPS đang tạm dừng (Phòng kỹ thuật)</span></label>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--wb);color:var(--wt);font:500 13px/18px Geist,sans-serif">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"></path><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M5 12.9a10 10 0 0 1 5.2-2.8"></path><path d="M12 20h.01"></path></svg>
+      <span style="flex:1">Ngoại tuyến · 3 mục chờ đồng bộ. Chấm công, check-in và GPS vẫn lưu trên máy.</span>
+    </div>
+  </sc-if>
+
+  <header style="display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;background:var(--surface);border-bottom:1px solid var(--line);min-height:60px;box-sizing:border-box">
+    <h1 style="margin:0;flex:1;font-size:20px;line-height:28px;font-weight:600">Ca làm</h1>
+    <sc-if value="{{isDev}}" hint-placeholder-val="{{ false }}">
+      <button class="btn sm" onClick="{{tapDiag}}" aria-label="Chẩn đoán đang bật, chạm 5 lần để mở" style="min-height:44px;border-color:#5B21B6;color:#5B21B6;background:#EDE9FE;font-weight:600">DIAGNOSTIC ACTIVE</button>
+    </sc-if>
+    <a href="MobileHistory.dc.html" class="ibtn" aria-label="Lịch sử check-in và ca"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></a>
+  </header>
+  <sc-if value="{{diagReady}}" hint-placeholder-val="{{ false }}">
+    <div class="alert info" role="status" style="margin:8px 16px 0;display:flex;gap:8px;align-items:center"><span style="flex:1">Đã chạm 5 lần trong 2 giây.</span><a class="btn sm" href="MobileDev.dc.html" style="min-height:44px">Mở chẩn đoán</a></div>
+  </sc-if>
+
+  <main style="flex:1;padding:16px 16px 24px;display:flex;flex-direction:column;gap:16px">
+    <!-- CHIP TRẠNG THÁI: GPS · ĐỒNG BỘ · RIÊNG TƯ -->
+    <div class="chips" role="status" aria-label="Trạng thái ghi nhận">
+      <span class="chip {{gpsTone}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>{{gpsLabel}}</span>
+      <span class="chip {{syncTone}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg>{{syncLabel}}</span>
+      <span class="chip {{privTone}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>{{privLabel}}</span>
+    </div>
+
+    <!-- KHÔNG CÓ QUYỀN -->
+    <sc-if value="{{sDeny}}" hint-placeholder-val="{{ false }}">
+      <section class="card" role="alert" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <h2 class="h2">Chưa thể check-in</h2>
+        <div class="sub">Tài khoản {{roleLabel}} chưa được cấp quyền check-in (checkin.create). Vào ca, tạm rời, kết thúc ca vẫn dùng được. Liên hệ quản trị viên.<span class="mk ask">?</span></div>
+        <div class="sub">Hoặc máy chưa cho phép Camera: "Cần cấp quyền Camera để chụp ảnh hiện trường."</div>
+        <a class="btn" href="MobileSystem.dc.html">Xem cách cấp quyền Camera / Vị trí</a>
+      </section>
+    </sc-if>
+
+    <!-- ĐANG TẢI -->
+    <sc-if value="{{sLoad}}" hint-placeholder-val="{{ false }}">
+      <section class="card" aria-busy="true" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <div role="status" class="sub">Đang đối soát ca với máy chủ…</div>
+        <div class="sk" style="width:40%"></div><div class="sk" style="width:65%;height:28px"></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div class="sk" style="height:48px"></div><div class="sk" style="height:48px"></div></div>
+        <div class="sk" style="height:44px"></div>
+      </section>
+    </sc-if>
+
+    <!-- ======================= CHƯA VÀO CA / ĐÃ KẾT THÚC ======================= -->
+    <sc-if value="{{showIdle}}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{pEnd}}" hint-placeholder-val="{{ false }}">
+        <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;gap:8px"><h2 class="h2" style="flex:1">Ca hôm nay đã kết thúc</h2><span class="chip mute">Đã kết thúc</span></div>
+          <div class="sub">Vào ca 07:52 · Kết thúc 17:30 · <span class="amt">08:38:00</span> (đã trừ tạm rời) (mẫu)</div>
+          <a class="lnk" href="MobileHistory.dc.html" style="min-height:44px;display:inline-flex;align-items:center">Xem lịch sử check-in &amp; ca →</a>
+        </section>
+      </sc-if>
+      <section class="card" aria-labelledby="h-start" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div>
+          <div class="note">Ca làm của bạn</div>
+          <h2 id="h-start" style="margin:0;font-size:20px;line-height:28px;font-weight:600">Bắt đầu ca khi bạn sẵn sàng.</h2>
+        </div>
+        <sc-if value="{{startOk}}" hint-placeholder-val="{{ true }}">
+          <button class="btn pri" onClick="{{startShift}}" style="justify-content:center;font-weight:600">Bắt đầu ca làm</button>
+          <div class="note">{{startNote}}</div>
+        </sc-if>
+        <sc-if value="{{startBusy}}" hint-placeholder-val="{{ false }}">
+          <button class="btn pri" disabled aria-busy="true" style="justify-content:center;font-weight:600">Đang lấy vị trí GPS...</button>
+          <ol class="note" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px"><li>Kiểm tra quyền... (xong)</li><li>Đang lấy vị trí GPS...</li><li>Đang kết nối máy chủ...</li><li>Lưu dữ liệu ca làm...</li></ol>
+        </sc-if>
+        <sc-if value="{{startBlocked}}" hint-placeholder-val="{{ false }}">
+          <button class="btn pri" disabled style="justify-content:center;font-weight:600">Bắt đầu ca làm</button>
+          <div class="alert warn" role="status">{{blockedText}}</div>
+        </sc-if>
+        <sc-if value="{{startErr}}" hint-placeholder-val="{{ false }}">
+          <div class="alert dng" role="alert" style="display:flex;flex-direction:column;gap:4px"><strong>Chưa được vào ca</strong><span>Cần quản lý kiểm tra yêu cầu vào ca.</span><span class="note" style="color:var(--dt)">Nguyên văn lỗi máy chủ (400/403/409/422) hiện ở đây; app không mở ca trên máy.</span></div>
+        </sc-if>
+        <sc-if value="{{startQueued}}" hint-placeholder-val="{{ false }}">
+          <div class="alert info" role="status">Đã lưu yêu cầu vào ca trên máy, sẽ gửi khi có mạng. Nếu máy chủ từ chối vì ngoài khung giờ vào ca, ca trên máy tự trở về "Chưa vào ca".</div>
+        </sc-if>
+      </section>
+
+      <section class="card" data-test="shift-privacy-card" aria-labelledby="h-priv" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <h2 id="h-priv" class="h2">Ca làm &amp; quyền riêng tư</h2>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px">
+          <span class="note" style="padding-top:2px">Vào ca</span><span><span class="amt">07:30–08:15</span><span class="note"> · {{lateNote}}</span></span>
+          <span class="note" style="padding-top:2px">GPS ghi</span><span><span class="amt">07:30–11:30</span>, <span class="amt">13:00–17:30</span></span>
+          <span class="note" style="padding-top:2px">Nghỉ trưa</span><span><span class="amt">11:30–13:00</span> · GPS và chấm công tạm nghỉ; buổi chiều cần bấm "Tiếp tục làm việc"</span>
+          <span class="note" style="padding-top:2px">Kết thúc</span><span><span class="amt">17:30</span> · ca tự kết thúc, GPS dừng</span>
+          <span class="note" style="padding-top:2px">Tăng ca</span><span>đăng ký <span class="amt">17:00–17:29</span>, GPS ghi tới <span class="amt">22:00</span></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-start;padding-top:10px;border-top:1px solid var(--line)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--navy);margin-top:1px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          <div><div style="font-weight:600">Bảo vệ quyền riêng tư</div><div class="sub">{{privNote}}</div></div>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- ======================= TRONG CA ======================= -->
+    <sc-if value="{{showActive}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <div class="sub">Đang trong ca làm,</div>
+        <div style="font-size:22px;line-height:28px;font-weight:600">A</div>
+        <div class="note"><span class="amt">{{clock}}</span> · Thứ Ba, 03/11/2026</div>
+      </div>
+
+      <sc-if value="{{showReminder}}" hint-placeholder-val="{{ false }}">
+        <div class="alert warn" role="alert" style="display:flex;flex-direction:column;gap:6px">
+          <strong>Nhắc nhở kết thúc ca</strong>
+          <span>Ca làm sẽ tự kết thúc lúc 17:30 và GPS sẽ dừng để bảo vệ quyền riêng tư. Cần làm thêm: bấm "Bắt đầu tăng ca" trước 17:30.</span>
+          <button class="btn" onClick="{{dismissReminder}}" style="align-self:flex-start">Đã hiểu</button>
+          <span class="note" style="color:var(--wt)">Nhắc trong app lúc 17:15 và 17:25.</span>
+        </div>
+      </sc-if>
+
+      <section class="card" aria-labelledby="h-inst" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1;min-width:0"><div class="note">Ca làm của bạn</div><h2 id="h-inst" class="h2">{{instTitle}}</h2></div>
+          <button class="ibtn" onClick="{{syncNow}}" aria-label="Đồng bộ dữ liệu" title="Đồng bộ dữ liệu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg></button>
+        </div>
+        <sc-if value="{{syncMsg}}" hint-placeholder-val="{{ false }}">
+          <div class="alert {{syncMsgTone}}" role="status">{{syncMsgText}}</div>
+        </sc-if>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="width:12px;height:12px;border-radius:50%;background:{{signalDot}};flex:none" aria-hidden="true"></span>
+          <span style="font:600 12px/16px Geist,sans-serif;letter-spacing:.05em;color:var(--ink2)">{{signalLabel}}</span>
+        </div>
+        <div class="kv"><span class="k">THỜI GIAN LÀM VIỆC</span><span class="amt" style="font-size:28px;line-height:36px">{{elapsed}}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+          <div class="kv"><span class="k">VỊ TRÍ GẦN NHẤT</span><span class="amt" style="font-size:13px">{{lastPos}}</span></div>
+          <div class="kv"><span class="k">ĐỘ CHÍNH XÁC</span><span class="amt">{{accuracy}}</span></div>
+        </div>
+        <div class="kv" style="flex-direction:row;align-items:center;gap:8px"><span class="k" style="flex:1">{{netLabel}}</span><span class="chip {{netTone}}">{{netChip}}</span></div>
+        <div class="note">Đồng hồ chạy mỗi giây; chặn ở 17:30 (tăng ca: 22:00), trừ thời gian tạm rời. Khối này chỉ hiển thị, không bật/tắt ghi vị trí.</div>
+      </section>
+
+      <div class="note" role="status">{{policyLine}}</div>
+
+      <!-- THANH THAO TÁC -->
+      <section class="bar" aria-label="Thao tác ca làm">
+        <sc-if value="{{bannerShow}}" hint-placeholder-val="{{ false }}">
+          <div class="banner" style="background:{{bannerBg}};color:{{bannerFg}}">{{bannerText}}</div>
+        </sc-if>
+        <sc-if value="{{breakAlert}}" hint-placeholder-val="{{ false }}">
+          <div class="alert info" role="status"><strong>Tạm rời ca</strong> · Hệ thống đã dừng ghi nhận vị trí trong lúc bạn tạm rời ca.</div>
+        </sc-if>
+
+        <sc-if value="{{showCheckin}}" hint-placeholder-val="{{ true }}">
+          <button class="btn pri" onClick="{{openCam}}" disabled="{{checkinDisabled}}" aria-label="Check-in ảnh hiện trường" style="justify-content:center;font-weight:600;min-height:52px">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l2-3h6l2 3h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
+            Check-in ảnh<sc-if value="{{otAsk}}" hint-placeholder-val="{{ false }}"><span class="mk ask" style="color:var(--ink2)">?</span></sc-if>
+          </button>
+          <sc-if value="{{checkinWhy}}" hint-placeholder-val="{{ false }}"><div class="note">{{checkinWhyText}}</div></sc-if>
+        </sc-if>
+
+        <sc-if value="{{showResume}}" hint-placeholder-val="{{ false }}">
+          <button class="btn pri" onClick="{{resume}}" disabled="{{resumeDisabled}}" aria-label="Tiếp tục làm việc" style="justify-content:center;font-weight:600;min-height:52px">Tiếp tục làm việc</button>
+          <sc-if value="{{resumeDisabled}}" hint-placeholder-val="{{ false }}"><div class="alert mute" role="status"><strong>GPS đang tắt để bảo vệ riêng tư</strong> · Có thể tiếp tục từ 13:00; không bật GPS trong giờ nghỉ hoặc sau 17:30.</div></sc-if>
+          <sc-if value="{{resumeQueued}}" hint-placeholder-val="{{ false }}"><div class="note">Ngoại tuyến: bấm sẽ lưu xác nhận trên máy ("Đã ghi nhận trên máy · Xác nhận làm việc được lưu chờ đồng bộ. Web chỉ nhận dữ liệu khi có mạng trở lại.").</div></sc-if>
+        </sc-if>
+
+        <sc-if value="{{showOtStart}}" hint-placeholder-val="{{ false }}">
+          <button class="btn" onClick="{{openOt}}" style="justify-content:center;font-weight:600;border-color:var(--navy);color:var(--navy)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z"></path><path d="M12 7v5l3 2"></path><path d="M19 3v4M17 5h4"></path></svg>
+            Bắt đầu tăng ca<span class="mk new">ĐỀ XUẤT</span>
+          </button>
+          <div class="note">Đăng ký 17:00–17:29 khi đang trong ca (không đang tạm rời). GPS tiếp tục ghi tới 22:00.</div>
+        </sc-if>
+
+        <div class="row2">
+          <sc-if value="{{showBreak}}" hint-placeholder-val="{{ true }}">
+            <button class="btn" onClick="{{startBreak}}" disabled="{{breakDisabled}}" aria-label="Tạm rời ca" style="justify-content:center">Tạm rời ca</button>
+          </sc-if>
+          <sc-if value="{{showEnd}}" hint-placeholder-val="{{ true }}">
+            <button class="btn dng" onClick="{{openEnd}}" aria-label="Kết thúc ca" style="justify-content:center">Kết thúc ca</button>
+          </sc-if>
+        </div>
+        <sc-if value="{{breakDisabled}}" hint-placeholder-val="{{ false }}"><div class="note">Cần có kết nối mạng để tạm rời ca.</div></sc-if>
+        <sc-if value="{{pAfter}}" hint-placeholder-val="{{ false }}">
+          <button class="btn" disabled style="justify-content:center">Ca đã kết thúc lúc 17:30</button>
+          <div class="note">Máy chủ tự đóng ca lúc 17:30; trên máy ca chuyển sang "Đã kết thúc" trong vòng 10 giây.</div>
+        </sc-if>
+      </section>
+
+      <!-- NHẬT KÝ -->
+      <section aria-labelledby="h-log" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:baseline;gap:8px"><h2 id="h-log" class="h2" style="flex:1">Nhật ký hoạt động</h2><a class="lnk" href="MobileHistory.dc.html" style="min-height:44px;display:inline-flex;align-items:center">Lịch sử →</a></div>
+        <sc-if value="{{logEmpty}}" hint-placeholder-val="{{ false }}">
+          <div class="card sub" style="padding:16px">Chưa có hoạt động nào trong ca.</div>
+        </sc-if>
+        <sc-if value="{{logShow}}" hint-placeholder-val="{{ true }}">
+          <div class="card">
+            <sc-for list="{{logs}}" as="l" hint-placeholder-count="3">
+              <div class="log">
+                <span class="ph" aria-hidden="true">ẢNH</span>
+                <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                  <div style="display:flex;gap:8px;align-items:center"><span style="font:600 12px/16px Geist,sans-serif;letter-spacing:.04em">{{l.kind}}</span><span class="amt note">{{l.time}}</span></div>
+                  <div class="note">{{l.pos}}</div>
+                  <div><span class="chip {{l.tone}}">{{l.status}}</span><span class="mk {{l.mkCls}}">{{l.mk}}</span></div>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+          <div class="note">Check-in hôm nay trên máy này, mới nhất trước. Ảnh đã đồng bộ được xoá khỏi máy sau 24 giờ.</div>
+        </sc-if>
+      </section>
+
+      <a class="card" href="MobileSystem.dc.html" style="padding:12px 16px;display:flex;gap:10px;align-items:center;text-decoration:none;color:inherit">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--wt)"><rect x="2" y="7" width="18" height="10" rx="2"></rect><path d="M22 11v2"></path><path d="M6 10v4"></path></svg>
+        <span style="flex:1"><span style="display:block;font-weight:500">Android: cần tắt tiết kiệm pin</span><span class="note" style="display:block">Để GPS không bị ngắt khi khoá máy. Nhắc một lần khi đang trong ca.</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--ink3)"><path d="m9 6 6 6-6 6"></path></svg>
+      </a>
+    </sc-if>
+  </main>
+
+  <nav class="tabbar" aria-label="Thanh tab">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+      <a class="tab" href="{{t.href}}" aria-current="{{t.cur}}">
+        <span class="ico" aria-hidden="true">
+          <sc-if value="{{t.iTeam}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></sc-if>
+          <sc-if value="{{t.iHome}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg></sc-if>
+          <sc-if value="{{t.iShift}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></sc-if>
+          <sc-if value="{{t.iTasks}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg></sc-if>
+          <sc-if value="{{t.iPay}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path><path d="M16 15h2"></path></svg></sc-if>
+          <sc-if value="{{t.iMe}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></sc-if>
+        </span>
+        <span>{{t.label}}</span>
+      </a>
+    </sc-for>
+  </nav>
+
+  <!-- SHEET: KẾT THÚC CA -->
+  <sc-if value="{{endOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" aria-hidden="true"></div>
+    <section class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="h-end">
+      <div class="grab" aria-hidden="true"></div>
+      <h2 id="h-end" class="h2">Xác nhận</h2>
+      <div class="sub">Kết thúc ca làm việc hôm nay?</div>
+      <div class="note">Kết thúc sẽ dừng GPS, heartbeat và đồng bộ nền sau khi gửi nốt dữ liệu chờ. Mất mạng hoặc chưa có GPS: lệnh kết thúc được lưu trên máy và gửi sau.</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onClick="{{closeEnd}}" style="flex:1;justify-content:center">Hủy</button>
+        <button class="btn dng" onClick="{{confirmEnd}}" style="flex:1;justify-content:center;background:var(--dt);color:#fff">Kết thúc</button>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- SHEET: BẮT ĐẦU TĂNG CA -->
+  <sc-if value="{{otOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="scrim" aria-hidden="true"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-ot">
+      <div class="grab" aria-hidden="true"></div>
+      <h2 id="h-ot" class="h2">Bắt đầu tăng ca?<span class="mk new">ĐỀ XUẤT</span></h2>
+      <div class="sub">Ca chuyển sang Tăng ca. GPS tiếp tục ghi tới 22:00 và tự dừng lúc 22:00; giờ làm tính tới 22:00, trừ thời gian tạm rời.</div>
+      <div class="note">Máy chủ chỉ nhận đăng ký 17:00–17:29 khi ca đang mở và không tạm rời. Lỗi hiện nguyên văn (ví dụ "Ca đã kết thúc lúc 17:30, không thể bắt đầu tăng ca").</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onClick="{{closeOt}}" style="flex:1;justify-content:center">Hủy</button>
+        <button class="btn pri" onClick="{{confirmOt}}" style="flex:1;justify-content:center">Bắt đầu tăng ca</button>
+      </div>
+    </section>
+  </sc-if>
+
+  <!-- CHECK-IN ẢNH: CAMERA / XEM TRƯỚC / KẾT QUẢ -->
+  <sc-if value="{{camOn}}" hint-placeholder-val="{{ false }}">
+    <section class="cam" role="dialog" aria-modal="true" aria-label="Check-in ảnh">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px">
+        <h2 class="h2" style="flex:1;color:#fff">{{camTitle}}</h2>
+        <button class="ibtn" onClick="{{closeCam}}" aria-label="Đóng check-in" disabled="{{camBusy}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+
+      <sc-if value="{{camShoot}}" hint-placeholder-val="{{ true }}">
+        <div style="padding:0 16px;display:flex;flex-direction:column;gap:12px;flex:1">
+          <div style="color:rgba(255,255,255,.8)">Hướng camera vào khu vực cần ghi nhận rồi bấm chụp</div>
+          <div style="flex:1;min-height:360px;border-radius:12px;border:1px dashed rgba(255,255,255,.4);display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.6)">Khung camera sau</div>
+          <div style="font-size:12px;line-height:16px;color:rgba(255,255,255,.75);display:flex;flex-direction:column;gap:2px"><span>Ảnh được gửi qua kết nối bảo mật tới quản lý của bạn</span><span>Ảnh và vị trí GPS được gửi về quản lý để xác nhận bạn có mặt</span></div>
+          <button class="btn pri" onClick="{{shoot}}" aria-label="Chụp ảnh hiện trường" style="justify-content:center;font-weight:600;min-height:56px;margin-bottom:24px">Chụp ảnh</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{camPreview}}" hint-placeholder-val="{{ false }}">
+        <div style="padding:0 16px 24px;display:flex;flex-direction:column;gap:12px">
+          <span class="chip info" style="align-self:flex-start">{{previewBadge}}</span>
+          <div style="height:340px;border-radius:12px;background:repeating-linear-gradient(135deg,#1F2A44 0 14px,#26324F 14px 28px);display:flex;align-items:flex-end;padding:10px;box-sizing:border-box"><span class="amt" style="font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:2px 6px;border-radius:4px">03/11 09:41 · ảnh mẫu</span></div>
+          <sc-if value="{{uploadErr}}" hint-placeholder-val="{{ false }}">
+            <div class="alert dng" role="alert"><strong>Lỗi máy chủ</strong> · Gửi dữ liệu thất bại (Mã lỗi: 403) Ngoài giờ check-in. Ảnh vẫn được giữ trên máy để thử lại.</div>
+          </sc-if>
+          <sc-if value="{{noGpsAsk}}" hint-placeholder-val="{{ false }}">
+            <div class="alert warn" role="alertdialog" aria-label="Chưa có vị trí GPS" style="display:flex;flex-direction:column;gap:8px">
+              <strong>Chưa có vị trí GPS</strong>
+              <span>Thiết bị chưa xác định được tọa độ GPS. Hãy ra chỗ thoáng rồi thử lại, hoặc tiếp tục gửi ảnh không kèm vị trí.</span>
+              <div style="display:flex;gap:8px"><button class="btn" onClick="{{upload}}" style="flex:1;justify-content:center;color:var(--wt);border-color:var(--wt)">Thử lại</button><button class="btn" onClick="{{sendNoGps}}" style="flex:1;justify-content:center;color:var(--wt);border-color:var(--wt)">Vẫn gửi (Không GPS)</button></div>
+            </div>
+          </sc-if>
+          <button class="btn pri" onClick="{{upload}}" style="justify-content:center;font-weight:600;min-height:52px">Tải lên</button>
+          <div style="display:flex;gap:8px">
+            <button class="btn" onClick="{{retake}}" style="flex:1;justify-content:center">Chụp lại</button>
+            <button class="btn" onClick="{{closeCam}}" style="flex:1;justify-content:center">Hủy</button>
+          </div>
+          <div style="font-size:12px;line-height:16px;color:rgba(255,255,255,.7)">Khi đang tải, nút hiện từng bước: Lưu trữ ảnh... · Đang xác định GPS... · Đang tải dữ liệu... · Lưu cơ sở dữ liệu...; mọi nút bị khoá.</div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{camDone}}" hint-placeholder-val="{{ false }}">
+        <div style="padding:24px 16px;display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center;flex:1;justify-content:center">
+          <span style="width:72px;height:72px;border-radius:50%;background:{{doneBg}};color:{{doneFg}};display:flex;align-items:center;justify-content:center" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span>
+          <div role="status" style="font-size:20px;line-height:28px;font-weight:600">{{doneText}}</div>
+          <div style="color:rgba(255,255,255,.75)">{{doneSub}}</div>
+          <button class="btn pri" onClick="{{closeCam}}" style="justify-content:center;min-width:160px">Xong</button>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'USER', st: 'ok', ph: 'act', shiftless: false, noGps: false, devPause: false, diag: 0, cam: 'none', camGpsSkip: false, end: false, ot: false, remDismissed: false, sync: false, brkAlert: false, starting: false, queued: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const role = s.role, st = s.st, ph = s.ph;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const isStaff = role === 'USER';
+    const roleLabels = { USER: 'Nhân viên', MANAGER: 'MANAGER', ADMIN: 'ADMIN', SUPER_ADMIN: 'SUPER_ADMIN', IT: 'IT', IT_DEV: 'IT · developer' };
+    const T = {
+      team: { label: 'Đội', href: 'MobileTeam.dc.html' }, home: { label: 'Hôm nay', href: 'MobileHome.dc.html' },
+      shift: { label: 'Ca làm', href: 'MobileShift.dc.html' }, tasks: { label: 'Công việc', href: 'MobileTasks.dc.html' },
+      pay: { label: 'Lương', href: 'MobilePay.dc.html' }, me: { label: 'Tôi', href: 'MobileProfile.dc.html' }
+    };
+    const order = isStaff ? ['home', 'shift', 'tasks', 'pay', 'me'] : ['team', 'home', 'shift', 'tasks', 'me'];
+    const tabs = order.map(k => ({ label: T[k].label, href: T[k].href, cur: k === 'shift' ? 'page' : null, iTeam: k === 'team', iHome: k === 'home', iShift: k === 'shift', iTasks: k === 'tasks', iPay: k === 'pay', iMe: k === 'me' }));
+
+    const offline = st === 'offline', out = st === 'outside', loading = st === 'loading', errored = st === 'error', denied = st === 'denied', empty = st === 'empty';
+    const devPaused = isDev && s.devPause;
+    const inShift = ['act', 'brk', 'lunch', 'pm', 'otw', 'after', 'ot'].indexOf(ph) >= 0;
+    const idleLike = ph === 'idle' || ph === 'end';
+    const clocks = { idle: '07:45', act: '09:30', brk: '10:15', lunch: '11:45', pm: '13:05', otw: '17:15', after: '17:32', ot: '19:40', end: '17:45' };
+    const elapsedMap = { act: '01:38:12', brk: '02:20:05', lunch: '03:38:00', pm: '03:38:00', otw: '08:23:40', after: '08:38:00', ot: '10:46:10' };
+    // Đang ghi GPS: trong ca ACTIVE/OVERTIME trong khung (tăng ca: tới 22:00), hoặc không cần ca nếu tài khoản được bật
+    const collecting = !devPaused && !out && (ph === 'act' || ph === 'otw' || ph === 'ot' || (ph === 'idle' && s.shiftless));
+
+    let gpsLabel = 'GPS tắt · chưa vào ca', gpsTone = 'mute';
+    if (ph === 'idle' && s.shiftless && !out) { gpsLabel = 'GPS đang ghi · không cần ca'; gpsTone = 'ok'; }
+    if (ph === 'act' || ph === 'otw') { gpsLabel = 'GPS đang ghi'; gpsTone = 'ok'; }
+    if (ph === 'ot') { gpsLabel = 'GPS đang ghi · tăng ca tới 22:00'; gpsTone = 'ok'; }
+    if (ph === 'brk') { gpsLabel = 'GPS tạm dừng · tạm rời ca'; gpsTone = 'warn'; }
+    if (ph === 'lunch') { gpsLabel = 'GPS tạm dừng · nghỉ trưa'; gpsTone = 'mute'; }
+    if (ph === 'pm') { gpsLabel = 'GPS tắt · chờ xác nhận chiều'; gpsTone = 'warn'; }
+    if (ph === 'after') { gpsLabel = 'GPS đã dừng lúc 17:30'; gpsTone = 'mute'; }
+    if (ph === 'end') { gpsLabel = 'GPS tắt · ca đã kết thúc'; gpsTone = 'mute'; }
+    if (out) { gpsLabel = 'GPS tắt · ngoài khung giờ'; gpsTone = 'mute'; }
+    if (devPaused) { gpsLabel = 'GPS tạm dừng (Phòng kỹ thuật)'; gpsTone = 'warn'; }
+    if (collecting && s.noGps) { gpsLabel = 'Đang chờ tín hiệu GPS'; gpsTone = 'warn'; }
+
+    let syncLabel = inShift ? '2 mục chờ đồng bộ' : 'Đã đồng bộ', syncTone = inShift ? 'info' : 'ok';
+    if (offline) { syncLabel = 'Ngoại tuyến · 3 mục chờ đồng bộ'; syncTone = 'warn'; }
+    if (errored) { syncLabel = 'Đồng bộ lỗi · tự thử lại sau 60 s'; syncTone = 'dng'; }
+    const privIn = !out && ['idle', 'act', 'brk', 'otw', 'pm'].indexOf(ph) >= 0;
+    const privLabel = out ? 'Ngoài khung giờ riêng tư (07:30–11:30, 13:00–17:30)' : (ph === 'ot' ? 'Tăng ca · khung GPS tới 22:00' : (ph === 'lunch' ? 'Nghỉ trưa 11:30–13:00' : (ph === 'after' || ph === 'end' ? 'Ngoài khung giờ riêng tư (sau 17:30)' : 'Trong khung giờ riêng tư')));
+    const privTone = privIn || ph === 'ot' ? 'info' : 'mute';
+
+    const isIT = baseRole === 'IT';
+    const startWindowOpen = ph === 'idle' && !out;
+    const startPossible = startWindowOpen || (isIT && ph !== 'end');
+    let blockedText = 'Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.';
+    if (ph === 'end') blockedText = 'Ca hôm nay đã kết thúc. Ca mới mở từ 07:30 đến 08:15 ngày mai.';
+    const startBusy = loading && idleLike;
+    const startOk = idleLike && startPossible && !startBusy && !errored && !s.queued;
+    const startBlocked = idleLike && !startPossible && !startBusy;
+    const startErr = idleLike && errored;
+
+    let privNote = 'Hệ thống định vị hiện đang tắt. Vị trí của bạn chỉ được ghi nhận trong ca làm việc.';
+    if (s.shiftless) privNote = 'Tài khoản của bạn được bật theo dõi không cần ca: GPS ghi trong 07:30–11:30 và 13:00–17:30 kể cả khi chưa vào ca; ngoài các khung này GPS luôn tắt.';
+
+    const instTitle = ph === 'ot' ? 'Ca tăng ca của bạn' : ((ph === 'brk' || ph === 'lunch' || ph === 'pm') ? 'Đang tạm nghỉ' : 'Công việc đang vào nhịp');
+    let signalLabel = 'CÓ TÍN HIỆU VỊ TRÍ', signalDot = 'var(--okt)';
+    if (!collecting) { signalLabel = 'TẠM DỪNG GHI VỊ TRÍ'; signalDot = 'var(--bc)'; }
+    else if (s.noGps) { signalLabel = 'ĐANG CHỜ TÍN HIỆU'; signalDot = 'var(--wt)'; }
+    const hasPos = collecting && !s.noGps;
+
+    const policyLine = ph === 'lunch' ? 'Nghỉ trưa 11:30 - 13:00: GPS và chấm công tạm nghỉ' : (ph === 'ot' ? 'Tăng ca: GPS ghi tới 22:00, tự kết thúc lúc 22:00 · cập nhật mỗi 60 giây' : ((ph === 'after' || out) ? 'Ngoài giờ GPS (07:30 - 11:30, 13:00 - 17:30)' : 'Trong giờ GPS (07:30 - 11:30, 13:00 - 17:30) · cập nhật mỗi 60 giây'));
+
+    let bannerShow = false, bannerText = '', bannerBg = 'var(--wb)', bannerFg = 'var(--wt)';
+    if (ph === 'brk') { bannerShow = true; bannerText = 'ĐANG TẠM RỜI CA (GPS TẠM DỪNG)'; }
+    if (ph === 'lunch') { bannerShow = true; bannerText = 'NGHỈ TRƯA 11:30 - 13:00 (GPS TẠM DỪNG)'; bannerBg = 'var(--sunk)'; bannerFg = 'var(--ink2)'; }
+    if (ph === 'pm') { bannerShow = true; bannerText = 'TIẾP TỤC LÀM VIỆC CHIỀU: BẤM ĐỂ BẬT LẠI GPS'; }
+    if (ph === 'ot') { bannerShow = true; bannerText = 'ĐANG TĂNG CA · GPS THEO DÕI ĐẾN 22:00'; bannerBg = 'var(--tint)'; bannerFg = 'var(--navy)'; }
+
+    const showCheckin = ph === 'act' || ph === 'otw' || ph === 'ot';
+    const checkinDisabled = out || devPaused || denied;
+    let checkinWhyText = '';
+    if (out) checkinWhyText = 'Check-in chỉ mở trong giờ GPS.';
+    if (devPaused) checkinWhyText = 'GPS đang tạm dừng. Bật lại GPS trong Phòng kỹ thuật trước khi check-in.';
+    if (denied) checkinWhyText = 'Chưa có quyền check-in.';
+    if (offline && !checkinDisabled) checkinWhyText = 'Ngoại tuyến: ảnh và vị trí lưu trên máy, tự gửi khi có mạng.';
+    const showResume = ph === 'brk' || ph === 'lunch' || ph === 'pm';
+    const resumeDisabled = ph === 'lunch' || out;
+    const showBreak = ph === 'act' || ph === 'otw' || ph === 'ot';
+    const breakDisabled = showBreak && offline;
+    const showEnd = inShift && ph !== 'after';
+
+    const logsAll = [
+      { kind: 'CHECK-IN', time: '09:41', pos: 'Vị trí không xác định', status: 'Đang tải lên...', tone: 'info' },
+      { kind: 'CHECK-IN', time: '08:20', pos: '10.0123, 105.0912', status: 'Đã đồng bộ máy chủ', tone: 'ok' },
+      { kind: 'CHECK-IN', time: '08:05', pos: '10.0119, 105.0905', status: 'Lỗi mạng', tone: 'dng', mk: '?', mkCls: 'ask' }
+    ];
+    if (ph === 'ot') logsAll.unshift({ kind: 'CHECK-IN TĂNG CA', time: '19:10', pos: '10.0201, 105.0988', status: 'Đã đồng bộ máy chủ', tone: 'ok' });
+    if (offline) logsAll[0] = { kind: 'CHECK-IN', time: '09:41', pos: '10.0125, 105.0915', status: 'Chờ đồng bộ', tone: 'warn' };
+    const logs = empty ? [] : logsAll.map(l => ({ kind: l.kind, time: l.time, pos: l.pos, status: l.status, tone: l.tone, mk: l.mk || '', mkCls: l.mk ? l.mkCls : 'none' }));
+
+    const cam = s.cam;
+    let doneText = 'Đã Check-in', doneSub = 'Ảnh và vị trí đã gửi lên máy chủ.', doneBg = 'var(--okb)', doneFg = 'var(--okt)';
+    if (offline) { doneText = 'Đã lưu offline, chưa gửi lên server'; doneSub = 'Sẽ tự gửi khi có mạng. Xem trạng thái ở Nhật ký hoạt động.'; doneBg = 'var(--wb)'; doneFg = 'var(--wt)'; }
+    if (s.camGpsSkip && !offline) doneSub = 'Đã gửi ảnh không kèm vị trí (Không GPS).';
+
+    const go = (p) => () => this.setState({ ph: p, cam: 'none', end: false, ot: false, brkAlert: false, starting: false, queued: false, remDismissed: false });
+    const setRole = (r) => () => this.setState({ role: r });
+    const setSt = (v) => () => this.setState({ st: v, sync: false, queued: false });
+    return {
+      tabs, isDev, roleLabel: roleLabels[role],
+      rUS: role === 'USER', rMG: role === 'MANAGER', rAD: role === 'ADMIN', rSA: role === 'SUPER_ADMIN', rIT: role === 'IT', rDV: isDev,
+      setUS: setRole('USER'), setMG: setRole('MANAGER'), setAD: setRole('ADMIN'), setSA: setRole('SUPER_ADMIN'), setIT: setRole('IT'), setDV: setRole('IT_DEV'),
+      sOk: st === 'ok', sLoad: loading, sEmpty: empty, sErr: errored, sDeny: denied, sOff: offline, sOut: out,
+      setOk: setSt('ok'), setLoad: setSt('loading'), setEmpty: setSt('empty'), setErr: setSt('error'), setDeny: setSt('denied'), setOff: setSt('offline'), setOut: setSt('outside'),
+      pIdle: ph === 'idle', pAct: ph === 'act', pBrk: ph === 'brk', pLunch: ph === 'lunch', pPm: ph === 'pm', pOtw: ph === 'otw', pAfter: ph === 'after', pOt: ph === 'ot', pEnd: ph === 'end',
+      goIdle: go('idle'), goAct: go('act'), goBrk: go('brk'), goLunch: go('lunch'), goPm: go('pm'), goOtw: go('otw'), goAfter: go('after'), goOt: go('ot'), goEnd: go('end'),
+      shiftless: s.shiftless, toggleShiftless: () => this.setState({ shiftless: !s.shiftless }),
+      noGps: s.noGps, toggleNoGps: () => this.setState({ noGps: !s.noGps }),
+      devPause: s.devPause, toggleDevPause: () => this.setState({ devPause: !s.devPause }),
+      tapDiag: () => this.setState({ diag: s.diag + 1 }), diagReady: isDev && s.diag >= 5,
+      gpsLabel, gpsTone, syncLabel, syncTone, privLabel, privTone,
+      showIdle: idleLike && !loading, showActive: inShift && !loading,
+      startOk, startBusy, startBlocked, startErr, blockedText,
+      startQueued: idleLike && (s.queued || false),
+      startNote: isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : (offline ? 'Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm.'),
+      startShift: () => { if (offline) { this.setState({ queued: true }); return; } this.setState({ ph: 'act', queued: false }); },
+      lateNote: isIT ? 'IT không giới hạn' : 'sau 08:15 tính đi muộn (chấm công linh hoạt không tính)',
+      privNote,
+      clock: clocks[ph], elapsed: elapsedMap[ph] || '00:00:00',
+      showReminder: ph === 'otw' && !s.remDismissed, dismissReminder: () => this.setState({ remDismissed: true }),
+      instTitle, signalLabel, signalDot,
+      lastPos: hasPos ? '10.0123°, 105.0912°' : 'Chưa ghi nhận', accuracy: hasPos ? '± 12 m' : '—',
+      netLabel: offline ? 'ĐANG NGOẠI TUYẾN' : 'KẾT NỐI MẠNG', netChip: offline ? 'Ngoại tuyến' : 'Trực tuyến', netTone: offline ? 'warn' : 'ok',
+      syncNow: () => this.setState({ sync: true }),
+      syncMsg: s.sync, syncMsgTone: offline ? 'warn' : 'info',
+      syncMsgText: offline ? 'Ngoại tuyến · Thiết bị đang không có kết nối mạng.' : 'Đã yêu cầu đồng bộ. Nếu vừa lỗi, app chờ hết thời gian thử lại (tối đa 60 s) rồi mới gửi.',
+      policyLine,
+      bannerShow, bannerText, bannerBg, bannerFg,
+      breakAlert: ph === 'brk' && s.brkAlert,
+      showCheckin, checkinDisabled, checkinWhy: !!checkinWhyText, checkinWhyText, otAsk: ph === 'ot',
+      openCam: () => this.setState({ cam: 'shoot', camGpsSkip: false }),
+      showResume, resumeDisabled, resumeQueued: showResume && offline && !resumeDisabled,
+      resume: () => this.setState({ ph: 'act', brkAlert: false }),
+      showOtStart: ph === 'otw' && !offline, openOt: () => this.setState({ ot: true }),
+      otOpen: s.ot, closeOt: () => this.setState({ ot: false }), confirmOt: () => this.setState({ ot: false, ph: 'ot' }),
+      showBreak, breakDisabled, startBreak: () => this.setState({ ph: 'brk', brkAlert: true }),
+      showEnd, openEnd: () => this.setState({ end: true }),
+      endOpen: s.end, closeEnd: () => this.setState({ end: false }), confirmEnd: () => this.setState({ end: false, ph: 'end' }),
+      logEmpty: empty, logShow: !empty, logs,
+      camOn: cam !== 'none', camShoot: cam === 'shoot', camPreview: cam === 'preview' || cam === 'nogps', camDone: cam === 'done',
+      camTitle: cam === 'shoot' ? 'Chụp ảnh tại điểm check-in' : (cam === 'done' ? 'Check-in' : 'Xem trước'),
+      camBusy: false,
+      previewBadge: ph === 'ot' ? 'XÁC NHẬN TĂNG CA' : 'XÁC NHẬN CHECK-IN',
+      shoot: () => this.setState({ cam: 'preview' }), retake: () => this.setState({ cam: 'shoot' }), closeCam: () => this.setState({ cam: 'none' }),
+      uploadErr: cam === 'preview' && errored,
+      noGpsAsk: cam === 'nogps',
+      upload: () => { if (errored) return; if (s.noGps && !offline) { this.setState({ cam: 'nogps' }); return; } this.setState({ cam: 'done' }); },
+      sendNoGps: () => this.setState({ cam: 'done', camGpsSkip: true }),
+      doneText, doneSub, doneBg, doneFg
+    };
+  }
+}
+</script>
+</body>
+</html>
