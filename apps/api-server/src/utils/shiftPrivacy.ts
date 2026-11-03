@@ -8,12 +8,15 @@ export function privacyResumeTime(b: { reason?: string | null; endTime?: Date | 
 export function privacyDay(input: Date | string | number) {
   const time = new Date(input).getTime();
   const day = Math.floor((time + 25200000) / 86400000) * 86400000 - 25200000;
-  return { start: day + 27000000, lunch: day + 41400000, afternoon: day + 46800000, end: day + 63000000 };
+  const overtimeHour = parseInt(process.env.OVERTIME_MAX_CUTOFF_HOUR || '22', 10);
+  return { start: day + 27000000, lunch: day + 41400000, afternoon: day + 46800000, end: day + 63000000, overtimeEnd: day + (Number.isFinite(overtimeHour) ? overtimeHour : 22) * 3600000 };
 }
-export function canTrackShiftAt(shift: { startTime: Date; endTime?: Date | null; breaks?: { startTime: Date; endTime?: Date | null; reason?: string | null }[] }, input: Date | string | number) {
+// After 17:30 only a shift that registered overtime (17:00–17:29) may be tracked, until the overtime cutoff (22:00).
+export function canTrackShiftAt(shift: { startTime: Date; endTime?: Date | null; overtimeStart?: Date | null; breaks?: { startTime: Date; endTime?: Date | null; reason?: string | null }[] }, input: Date | string | number) {
   const time = new Date(input).getTime(), bounds = privacyDay(input);
   if (privacyDay(shift.startTime).start !== bounds.start) return false;
-  if (!Number.isFinite(time) || time < bounds.start || time >= bounds.end || (time >= bounds.lunch && time < bounds.afternoon)) return false;
+  const inOvertime = !!shift.overtimeStart && time >= shift.overtimeStart.getTime() && time < bounds.overtimeEnd;
+  if (!Number.isFinite(time) || time < bounds.start || (time >= bounds.end && !inOvertime) || (time >= bounds.lunch && time < bounds.afternoon)) return false;
   if (time < shift.startTime.getTime() || (shift.endTime && time >= shift.endTime.getTime())) return false;
   if (shift.breaks?.some(b => time >= b.startTime.getTime() && (!b.endTime || time < b.endTime.getTime()))) return false;
   if (time < bounds.afternoon || shift.startTime.getTime() >= bounds.afternoon) return true;

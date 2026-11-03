@@ -28,6 +28,11 @@ const ACCOUNT_ACTIONS = [
   'USER_DELETE'
 ];
 
+/** Mobile support reports: SUPER_ADMIN and IT are the recipients, so both can audit them. */
+const SUPPORT_ACTIONS = ['SUPPORT_REPORT'];
+/** Labels shared with controllers/support.ts (kept here so audit does not load the push SDK). */
+export const SUPPORT_CATEGORY_LABELS = { BUG: 'Báo lỗi', FEEDBACK: 'Góp ý', ACCOUNT: 'Tài khoản', OTHER: 'Hỗ trợ khác' } as const;
+
 /**
  * RAM Cache for IT User IDs per organization (TTL: 60 seconds)
  */
@@ -112,6 +117,7 @@ function generateSummary(action: string, metadata: any): string {
       case 'PAYROLL_ADJUSTMENT_APPROVE': return 'Duyệt điều chỉnh phiếu lương';
       case 'PAYROLL_ADJUSTMENT_REJECT': return 'Từ chối điều chỉnh phiếu lương';
       case 'PAYROLL_ADJUSTMENT_CANCEL': return 'Hủy yêu cầu điều chỉnh phiếu lương';
+      case 'SUPPORT_REPORT': return 'Gửi báo cáo hỗ trợ / báo lỗi';
       default: return action;
     }
   }
@@ -153,6 +159,10 @@ function generateSummary(action: string, metadata: any): string {
       return metadata.name ? `Cập nhật vùng chấm công "${metadata.name}"` : 'Cập nhật vùng chấm công';
     case 'GEOFENCE_DELETE':
       return metadata.name ? `Xóa vùng chấm công "${metadata.name}"` : 'Xóa vùng chấm công';
+    case 'SUPPORT_REPORT': {
+      const label = SUPPORT_CATEGORY_LABELS[metadata.category as keyof typeof SUPPORT_CATEGORY_LABELS];
+      return label ? `Gửi báo cáo hỗ trợ (${label})` : 'Gửi báo cáo hỗ trợ / báo lỗi';
+    }
     default:
       return action;
   }
@@ -273,7 +283,7 @@ export const getAuditLogs = async (req: AuthorizedRequest, res: Response) => {
     // Determine allowed actions based on role
     let allowedActions: string[] | null = null;
     if (userRole === 'SUPER_ADMIN') {
-      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS, ...PAYROLL_AUDIT_ACTIONS];
+      allowedActions = [...BUSINESS_ACTIONS, ...ACCOUNT_ACTIONS, ...PAYROLL_AUDIT_ACTIONS, ...SUPPORT_ACTIONS];
     } else if (userRole === 'ADMIN') {
       allowedActions = [...BUSINESS_ACTIONS];
     }

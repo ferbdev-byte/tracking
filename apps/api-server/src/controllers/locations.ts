@@ -6,8 +6,8 @@ import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
 import { isPointInPolygon } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { canTrackShiftAt } from '../utils/shiftPrivacy';
-import { closeExpiredShift, getShiftAutoEndCutoff } from '../utils/shiftExpiry';
+import { canTrackLiveAt } from '../utils/liveTrackingPrivacy';
+import { closeExpiredShift } from '../utils/shiftExpiry';
 import { readGpsPrivacyEvents, isPausedAt, withGpsWrite } from '../services/DeveloperGpsPrivacy';
 
 export const processLocationBatch = async (req: AuthorizedRequest, res: Response) => {
@@ -70,6 +70,9 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     const validLocations: typeof locations = [];
     let retryablePointsCount = 0;
 
+    // Một quy tắc dùng chung cho lưu điểm và hiển thị trực tiếp (canTrackLiveAt): ca/ tăng ca tới 22:00/ cờ không cần ca.
+    const liveSubject = { allowTrackingWithoutShift: authUser.allowTrackingWithoutShift, shifts: relevantAttendances, gpsPrivacy };
+
     // Duyệt và thẩm định theo deviceTime của TỪNG điểm
     for (const loc of locations) {
       // 1. Toạ độ (0,0) -> bỏ qua an toàn
@@ -80,112 +83,29 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
       const locDate = new Date(loc.deviceTime);
       const locTime = locDate.getTime();
-      if (getTrackingPolicy(loc.deviceTime) !== 'ALLOWED' || gpsPrivacy.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(gpsPrivacy, locTime)) {
-        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        continue;
-      }
-
-      // 2. Điểm nằm trong một AttendanceBreak thì bỏ (báo accepted để mobile xóa queue, không lưu)
-      let isInsideBreak = false;
-      for (const att of relevantAttendances) {
-        if (att.breaks && att.breaks.length > 0) {
-          for (const brk of att.breaks) {
-            const breakStart = new Date(brk.startTime).getTime();
-            const breakEnd = brk.endTime ? new Date(brk.endTime).getTime() : now.getTime();
-            if (locTime >= breakStart && locTime <= breakEnd) {
-              isInsideBreak = true;
-              break;
-            }
-          }
-        }
-        if (isInsideBreak) break;
-      }
-
-      if (isInsideBreak) {
-        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        continue;
-      }
-
-      // 3. Kiểm tra tính hợp lệ của điểm theo ca
-      let isValid = false;
-
-      // 3a. User có quyền tracking không cần ca và trong giờ cho phép
-      {
-        // 3b. Kiểm tra xem điểm có thuộc ca nào không
-        for (const att of relevantAttendances) {
-          if (!canTrackShiftAt(att, locDate)) continue;
-          const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-          const shiftEnd = att.endTime
-            ? att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS
-            : Infinity;
-
-          // Điểm ngoài break và trong cửa sổ ca (giữ quy tắc start-5ph..end+5ph) thì nhận, kể cả khi ca đã ENDED
-          if (locTime >= shiftStart && locTime <= shiftEnd) {
-            const cutoff1730 = getShiftAutoEndCutoff(att.startTime).getTime();
-
-            // Điểm sau 17:30 chỉ nhận nếu nằm trong [overtimeStart, endTime+5ph]
-            if (locTime > cutoff1730) {
-              if (att.overtimeStart) {
-                const otStart = att.overtimeStart.getTime() - LOCATION_TIME_TOLERANCE_MS;
-                if (locTime >= otStart) {
-                  isValid = true;
-                  break;
-                }
-              }
-            } else {
-              // Điểm <= 17:30 và nằm trong [shiftStart, shiftEnd]:
-              // Nhận điểm trong dung sai ca (kể cả 07:55-08:00), chỉ loại trừ khoảng nghỉ trưa (11:30-13:00)
-              const policy = getTrackingPolicy(loc.deviceTime);
-              if (policy !== 'LUNCH_BREAK') {
-                isValid = true;
-                break;
-              }
-            }
-          }
-        }
-      }
-
-      if (isValid) {
+      if (canTrackLiveAt(liveSubject, locDate)) {
         validLocations.push(loc);
-      } else {
-        // Điểm cũ hơn LOCATION_MAX_AGE_HOURS (36h) mà không thuộc ca nào: báo accepted và bỏ, không trả 409
-        const isTooOld = locTime < (now.getTime() - LOCATION_MAX_AGE_MS);
-        if (isTooOld) {
-          if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-        } else {
-          // Điểm không hợp lệ: Chỉ điểm trong break hoặc ngoài cửa sổ của một ca ĐÃ ĐÓNG mới được báo accepted
-          let isOutOfClosedShift = false;
-          for (const att of relevantAttendances) {
-            if (att.endTime !== null) {
-              const shiftStart = att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS;
-              const shiftEnd = att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS;
-              // Cùng ngày theo UTC+7
-              const t1 = locTime + 7 * 3600 * 1000;
-              const t2 = att.startTime.getTime() + 7 * 3600 * 1000;
-              const sameDay = Math.floor(t1 / 86400000) === Math.floor(t2 / 86400000);
-              if (sameDay) {
-                if (locTime < shiftStart || locTime > shiftEnd) {
-                  isOutOfClosedShift = true;
-                  break;
-                }
-                // Hoặc rơi vào khoảng giữa ca đã đóng nhưng bị policy từ chối (nghỉ trưa 11:30-13:00)
-                const policy = getTrackingPolicy(loc.deviceTime);
-                if (policy !== 'ALLOWED') {
-                  isOutOfClosedShift = true;
-                  break;
-                }
-              }
-            }
-          }
+        continue;
+      }
 
-          if (isOutOfClosedShift) {
-            // Điểm ngoài ca của một ca ĐÃ ĐÓNG: vứt bỏ vĩnh viễn, báo accepted để client xóa queue
-            if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
-          } else {
-            // Không có ca nào của user hoặc ca chưa được tạo: KHÔNG đưa vào accepted, giữ để retry
-            retryablePointsCount++;
-          }
-        }
+      // 2. Điểm không được theo dõi. Bỏ hẳn (báo accepted để mobile xóa queue, không lưu) khi:
+      //    ngoài giờ/nghỉ trưa (trừ tăng ca đã được nhận ở trên), developer tạm dừng GPS, trong khoảng tạm rời ca,
+      //    quá LOCATION_MAX_AGE_HOURS, hoặc ngoài cửa sổ của một ca ĐÃ ĐÓNG cùng ngày.
+      const policy = getTrackingPolicy(loc.deviceTime);
+      const devPaused = gpsPrivacy.at(-1)?.action === 'DEV_GPS_PAUSE' || isPausedAt(gpsPrivacy, locTime);
+      const isInsideBreak = relevantAttendances.some(att => att.breaks?.some(brk => locTime >= brk.startTime.getTime() && locTime <= (brk.endTime ?? now).getTime()));
+      const isTooOld = locTime < (now.getTime() - LOCATION_MAX_AGE_MS);
+      const isOutOfClosedShift = relevantAttendances.some(att => {
+        if (att.endTime === null) return false;
+        // Cùng ngày theo UTC+7
+        const sameDay = Math.floor((locTime + 25200000) / 86400000) === Math.floor((att.startTime.getTime() + 25200000) / 86400000);
+        return sameDay && (locTime < att.startTime.getTime() - LOCATION_TIME_TOLERANCE_MS || locTime > att.endTime.getTime() + LOCATION_TIME_TOLERANCE_MS);
+      });
+      if (policy !== 'ALLOWED' || devPaused || isInsideBreak || isTooOld || isOutOfClosedShift) {
+        if (loc.eventId) intentionallySkippedEventIds.push(loc.eventId);
+      } else {
+        // Trong giờ làm nhưng chưa có ca nào của user (ca chưa được tạo/đồng bộ): KHÔNG đưa vào accepted, giữ để retry
+        retryablePointsCount++;
       }
     }
 
@@ -288,7 +208,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       authUser.organizationId,
       authUser.id,
       authUser.departmentId,
-      authUser.teamId
+      authUser.teamId,
+      liveSubject
     );
 
     // Emit the entire batch for the detailed history view (historical GPS)
@@ -298,7 +219,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       authUser.organizationId,
       authUser.id,
       authUser.departmentId,
-      authUser.teamId
+      authUser.teamId,
+      liveSubject
     );
 
     res.status(201).json({

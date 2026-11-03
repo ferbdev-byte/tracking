@@ -10,7 +10,11 @@ test('automatic lunch ends at13 even if afternoon confirmation is forgotten', as
  expect(tx.attendanceBreak.updateMany).toHaveBeenCalledWith({where:{id:'lunch',endTime:null},data:{endTime:at('13:00:00')}});
  expect(tx.attendance.updateMany).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({status:'ENDED',endTime:at('17:30:00')})}));
 });
-test('overtime has the same17:30 cutoff',()=>{
- expect(isShiftExpired(at('08:00:00'),at('17:29:59'),'OVERTIME')).toBe(false);
- expect(isShiftExpired(at('08:00:00'),at('17:30:00'),'OVERTIME')).toBe(true);
+// Product decision 2026-11-03 (MOBILE-TARGET-IA §5.3): overtime is tracked until 22:00; a normal shift still ends at 17:30.
+test('overtime cutoff is 22:00, normal shift cutoff stays 17:30',()=>{
+ expect(isShiftExpired(at('08:00:00'),at('17:30:00'),'OVERTIME')).toBe(false);
+ expect(isShiftExpired(at('08:00:00'),at('21:59:59'),'OVERTIME')).toBe(false);
+ expect(isShiftExpired(at('08:00:00'),at('22:00:00'),'OVERTIME')).toBe(true);
+ expect(isShiftExpired(at('08:00:00'),at('17:29:59'),'ACTIVE')).toBe(false);
+ expect(isShiftExpired(at('08:00:00'),at('17:30:00'),'ACTIVE')).toBe(true);
 });

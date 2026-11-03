@@ -4,9 +4,7 @@ import { prisma } from '../db';
 import { AuthUser } from './AuthorizationService';
 import jwt from 'jsonwebtoken';
 import { isPointInPolygon } from '../utils/geo';
-import { getTrackingPolicy } from '../utils/trackingPolicy';
-import { canTrackShiftAt } from '../utils/shiftPrivacy';
-import { privateLiveEvent } from '../utils/liveTrackingPrivacy';
+import { privateLiveEvent, loadLiveSubject, canTrackLiveAt, LiveSubject } from '../utils/liveTrackingPrivacy';
 import { rejectLiveGpsPoint as rejectGpsPoint } from './DeveloperGpsPrivacy';
 
 export class SocketService {
@@ -101,9 +99,15 @@ export class SocketService {
     resourceOrgId: string,
     resourceOwnerId?: string,
     resourceDepartmentId?: string | null,
-    resourceTeamId?: string | null
+    resourceTeamId?: string | null,
+    liveSubject?: LiveSubject
   ) {
-    data = privateLiveEvent(event, data);
+    // Location events follow the shared tracking rule for their owner (overtime to 22:00, shiftless flag).
+    if (!liveSubject && ['user_location_update', 'user_locations_batch'].includes(event) && (resourceOwnerId || data?.userId)) {
+      const firstPoint = event === 'user_locations_batch' ? Math.min(...(data?.locations || []).map((p: any) => new Date(p.deviceTime).getTime())) : new Date(data?.deviceTime).getTime();
+      try { liveSubject = await loadLiveSubject(resourceOrgId, resourceOwnerId || data.userId, Number.isFinite(firstPoint) ? firstPoint : Date.now()); } catch { return; }
+    }
+    data = privateLiveEvent(event, data, Date.now(), liveSubject);
     if (data === null) return;
     const gpsOwnerId = resourceOwnerId || data?.userId;
     if (gpsOwnerId && ['user_location_update', 'new_checkin', 'new_activity', 'geofence_violation'].includes(event)) {
@@ -277,9 +281,9 @@ export class SocketService {
         try {
           if (await rejectGpsPoint(authUser.organizationId, authUser.id, new Date(deviceTime).getTime())) return;
         } catch { return; }
-        if (getTrackingPolicy(now) !== 'ALLOWED' || getTrackingPolicy(deviceTime) !== 'ALLOWED') return;
-        const shift = await prisma.attendance.findFirst({ where: { userId: authUser.id, organizationId: authUser.organizationId, endTime: null }, orderBy: { startTime: 'desc' }, include: { breaks: true } });
-        if (!shift || !canTrackShiftAt(shift, new Date(deviceTime)) || !canTrackShiftAt(shift, new Date(now))) return;
+        let liveSubject: LiveSubject;
+        try { liveSubject = await loadLiveSubject(authUser.organizationId, authUser.id, deviceTime); } catch { return; }
+        if (!canTrackLiveAt(liveSubject, deviceTime) || !canTrackLiveAt(liveSubject, now)) return;
         this.recordLocationActivity(authUser.id);
         this.emitToAuthorizedScope(
           'user_location_update',
@@ -294,7 +298,8 @@ export class SocketService {
           authUser.organizationId,
           authUser.id,
           authUser.departmentId,
-          authUser.teamId
+          authUser.teamId,
+          liveSubject
         );
 
         // [NEW] GEOFENCE VIOLATION CHECK (REAL-TIME)
