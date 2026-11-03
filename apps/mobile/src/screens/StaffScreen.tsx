@@ -235,7 +235,7 @@ export default function StaffScreen({ navigation }: any) {
     navigation.goBack();
   };
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader title="Danh bạ nhân sự" onBack={goBack} />
       <StaffDirectory onLeave={goBack} />
     </SafeAreaView></ScreenReveal>

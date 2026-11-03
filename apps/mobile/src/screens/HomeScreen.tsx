@@ -1,4 +1,4 @@
-import HomeDashboard, { Todo } from '../components/home/HomeDashboard';
+import HomeDashboard, { TeamToday, Todo } from '../components/home/HomeDashboard';
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -7,12 +7,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import NetInfo from "@react-native-community/netinfo";
 import axios from "axios";
-import { getUnsyncedLocations } from "../services/LocationQueue";
+import { countLocationsSince, getUnsyncedLocations } from "../services/LocationQueue";
 import { getUnsyncedCheckins } from "../services/CheckinQueue";
 import { getUnsyncedAttendances } from "../services/AttendanceQueue";
 import { getAuthToken } from "../services/TokenStorage";
 import { fetchTasks } from "../services/TaskQueue";
-import { privacyDay, SHIFT_TIMES } from "../services/ShiftPrivacy";
+import { overtimeStartOf, privacyDay, SHIFT_TIMES } from "../services/ShiftPrivacy";
 import { canStartAttendance } from "../utils/trackingPolicy";
 import {
   getMyPayrollSlips,
@@ -88,6 +88,17 @@ export default function HomeScreen({ navigation }: any) {
   const [hasUnreadSalary, setHasUnreadSalary] = useState(false);
   const [salaryNotification, setSalaryNotification] = useState<any>(null);
   const [noticeError, setNoticeError] = useState<unknown>(undefined);
+  // Direction A Hôm nay: facts already on the phone or behind existing read APIs.
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [shiftStart, setShiftStart] = useState<number | null>(null);
+  const [breakMinutes, setBreakMinutes] = useState(0);
+  const [overtimeStart, setOvertimeStart] = useState<number | null>(null);
+  const [pointsToday, setPointsToday] = useState<number | null>(null);
+  const [salary, setSalary] = useState<{ month: number; year: number; net?: number | null } | null | undefined>(undefined);
+  const [timesheet, setTimesheet] = useState<{ month: number; year: number; actual?: number | null; standard?: number | null } | null | undefined>(undefined);
+  const [payError, setPayError] = useState(false);
+  const [team, setTeam] = useState<TeamToday | null>(null);
+  const [teamError, setTeamError] = useState(false);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -110,7 +121,15 @@ export default function HomeScreen({ navigation }: any) {
     if (!startTimeStr) return;
     let breaks = [];
     try { breaks = breaksStr ? JSON.parse(breaksStr) : []; } catch {}
-    setElapsedTime(elapsedLabel(parseInt(startTimeStr, 10), Date.now(), savedStatus === "OVERTIME" || !!overtimeStart, Array.isArray(breaks) ? breaks : []));
+    const start = parseInt(startTimeStr, 10), list = Array.isArray(breaks) ? breaks : [], nowMs = Date.now();
+    setElapsedTime(elapsedLabel(start, nowMs, savedStatus === "OVERTIME" || !!overtimeStart, list));
+    if (!isMounted.current) return;
+    setShiftStart(Number.isFinite(start) ? start : null);
+    setOvertimeStart(Number.isFinite(start) ? overtimeStartOf(savedStatus, start, overtimeStart) : null);
+    setBreakMinutes(Math.round(list.reduce((sum: number, b: any) => {
+      const from = new Date(b?.startTime).getTime(), to = b?.endTime ? new Date(b.endTime).getTime() : nowMs;
+      return Number.isFinite(from) && Number.isFinite(to) ? sum + Math.max(0, to - from) : sum;
+    }, 0) / 60000));
   }, []);
 
   const isMounted = useRef(true);
@@ -160,11 +179,13 @@ export default function HomeScreen({ navigation }: any) {
         ]);
         if (isMounted.current)
           setQueueCount(locs.length + chks.length + atts.length);
+        const points = await countLocationsSince(currentUser.id, new Date(privacyDay()).toISOString()).catch(() => null);
+        if (isMounted.current) setPointsToday(points);
       }
 
       if ((savedStatus === "ACTIVE" || savedStatus === "ON_BREAK" || savedStatus === "OVERTIME") && isMounted.current) {
         await updateElapsedTime();
-      }
+      } else if (isMounted.current) { setShiftStart(null); setBreakMinutes(0); setOvertimeStart(null); }
     } catch (e) {
     } finally {
       if (isMounted.current) {
@@ -178,8 +199,8 @@ export default function HomeScreen({ navigation }: any) {
     let notifError: unknown = undefined;
     try {
       const [slips, salarySlips, notifs, lastSeenId, lastSeenSalaryId] = await Promise.all([
-        getMyPayrollSlips().catch(() => []),
-        getMySalarySlips().catch(() => []),
+        getMyPayrollSlips().catch(() => null),
+        getMySalarySlips().catch(() => null),
         getMyNotifications().catch((e) => { notifError = e ?? new Error('Network Error'); return null; }),
         AsyncStorage.getItem('last_seen_payroll_slip_id').catch(() => null),
         AsyncStorage.getItem('last_seen_salary_slip_id').catch(() => null),
@@ -198,7 +219,13 @@ export default function HomeScreen({ navigation }: any) {
           setHasUnreadSalary(false);
         }
 
+        // "Tháng này": newest published salary slip and timesheet; a failed load is shown as an error, not "Chưa có".
+        setPayError(!Array.isArray(slips) || !Array.isArray(salarySlips));
+        if (Array.isArray(salarySlips)) setSalary(salarySlips[0] ? { month: salarySlips[0].month, year: salarySlips[0].year, net: salarySlips[0].netSalary } : null);
+        if (Array.isArray(slips)) setTimesheet(slips[0] ? { month: slips[0].month, year: slips[0].year, actual: slips[0].actualWorkDays, standard: slips[0].standardWorkDays } : null);
+
         if (Array.isArray(notifs)) {
+          setUnreadCount(notifs.filter((n: any) => !n.isRead).length);
           const unreadSalary = notifs.find(
             (n: any) => n.type === 'SALARY_SLIP' && !n.isRead
           );
@@ -237,12 +264,29 @@ export default function HomeScreen({ navigation }: any) {
     }
   }, []);
 
+  /** Đội hôm nay (quản lý/admin): same GET /admin/dashboard as the Đội tab; 403 hides the block. */
+  const loadTeam = useCallback(async () => {
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      if (!APPROVER_ROLES.includes(String(user?.role || '').toUpperCase())) { if (isMounted.current) { setTeam(null); setTeamError(false); } return; }
+      const token = await getAuthToken();
+      const { data } = await axios.get(`${API_URL}/api/v1/admin/dashboard`, { headers: { Authorization: `Bearer ${token}` }, timeout: 20000 });
+      if (!isMounted.current) return;
+      setTeam({ total: Number(data?.totalEmployees) || 0, checkedIn: Number(data?.checkedIn ?? data?.working) || 0, notCheckedIn: Number(data?.notCheckedIn ?? data?.offline) || 0, stale: Number(data?.staleCount ?? data?.idle) || 0 });
+      setTeamError(false);
+    } catch (e: any) {
+      if (!isMounted.current) return;
+      setTeam(null); setTeamError(e?.response?.status !== 403);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadData();
       checkPayrollAlerts();
       loadTodos();
-    }, [loadData, checkPayrollAlerts, loadTodos])
+      loadTeam();
+    }, [loadData, checkPayrollAlerts, loadTodos, loadTeam])
   );
 
   useEffect(() => {
@@ -267,7 +311,7 @@ export default function HomeScreen({ navigation }: any) {
     };
   }, [loadData, navigation]);
 
-  const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); };
+  const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); loadTeam(); };
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
   const handleStartPress = () => {
@@ -287,8 +331,9 @@ export default function HomeScreen({ navigation }: any) {
     ...(salaryNotification ? [{ id: salaryNotification.id, kind: 'Phiếu lương', title: salaryNotification.title, body: salaryNotification.body, onPress: () => openNotice('salary') }] : []),
     ...(payrollNotification ? [{ id: payrollNotification.id, kind: 'Bảng công', title: payrollNotification.title, body: payrollNotification.body, onPress: () => openNotice('payroll') }] : []),
   ];
-  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.canvas }} edges={['top', 'left', 'right']}>
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
+  // Direction A: navy behind the status bar (hero header); the scroll area keeps the canvas.
+  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.navy }} edges={['top', 'left', 'right']}>
+    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}
           status={shiftStatus} elapsed={elapsedTime} online={isOnline} pending={queueCount} locationPermission={hasLocationPerm} loading={isLoading && !profile}
@@ -296,6 +341,10 @@ export default function HomeScreen({ navigation }: any) {
           salaryUnread={hasUnreadSalary} payrollUnread={hasUnreadPayroll} showStaff={profile?.role !== 'EMPLOYEE'}
           notices={notices} noticeError={noticeError} onRetryNotices={checkPayrollAlerts}
           todos={todos} todoError={todoError} onRetryTodos={loadTodos}
+          now={now} unreadCount={unreadCount} shiftStart={shiftStart} breakMinutes={breakMinutes} overtimeStart={overtimeStart}
+          shiftless={!!profile?.allowTrackingWithoutShift} pointsToday={pointsToday}
+          salary={salary} timesheet={timesheet} payError={payError}
+          team={team} teamError={teamError} onRetryTeam={loadTeam}
           onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>
     </ScrollView>

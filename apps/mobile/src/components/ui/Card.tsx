@@ -5,7 +5,7 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Calm panel: surface + `line` hairline, radius 10, no shadow. `outlined` marks a selected card
+// Calm panel: surface + `line` hairline, radius 18 (direction A), no shadow. `outlined` marks a selected card
 // (navy border); `subtle` sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;

@@ -60,6 +60,26 @@ assert.doesNotMatch(render({ noticeError: { response: { status: 500 } } }), /M�
 assert.match(render({ salaryUnread: true }), /Phiếu lương, có phiếu mới chưa xem/);
 assert.match(render({ showStaff: true }), /Nhân sự/);
 assert.match(render({ notices: [{ id: 'example', title: 'Thông báo minh họa', onPress() {} }] }), /Thông báo minh họa/);
+// Direction A blocks (owner 04/11/2026).
+const nov = Date.parse('2026-11-03T09:00:00+07:00');
+assert.match(render({ now: nov }), /Tháng 11 của bạn/);
+assert.match(render({ now: nov }), /Công chuẩn tháng 11: 26 công, 30 ngày trừ 4/);
+assert.match(render({ now: nov }), /Ngày nghỉ: 4 Chủ nhật, ngày 1, 8, 15, 22/);
+assert.match(render({ salary: { month: 10, year: 2026, net: 8500000 } }), /số tiền đang ẩn/, 'salary hidden by default');
+assert.doesNotMatch(render({ salary: { month: 10, year: 2026, net: 8500000 } }), /8\.500\.000/);
+assert.match(render({ salary: { month: 10, year: 2026, net: 8500000 } }), /Hiện số tiền/);
+assert.match(render({ salary: null }), /Chưa có/);
+assert.match(render({ payError: true }), /Chưa tải được/, 'a failed slip load is not shown as "Chưa có"');
+assert.doesNotMatch(render({ payError: true }), />Chưa có</);
+assert.match(render({ unreadCount: 2 }), /2 thông báo chưa đọc/);
+assert.match(render({ status: 'ACTIVE', now: nov, shiftStart: Date.parse('2026-11-03T07:42:00+07:00'), breakMinutes: 25, pointsToday: 214, pending: 2 }), /Vào ca 07:42/);
+assert.match(render({ status: 'ACTIVE', now: nov, shiftStart: Date.parse('2026-11-03T07:42:00+07:00'), breakMinutes: 25 }), /Tạm rời 25 phút/);
+assert.match(render({ status: 'ACTIVE', now: nov, pointsToday: 214 }), />214</);
+assert.match(render({ status: 'ACTIVE', now: nov }), /Tiến độ ngày làm việc 15%/);
+assert.match(render({ status: 'ACTIVE', now: nov }), />Đang ghi</);
+assert.doesNotMatch(render(), /Đội hôm nay/, 'staff never sees the team block');
+assert.match(render({ team: { total: 18, checkedIn: 12, notCheckedIn: 6, stale: 1 } }), /Đã vào ca: 12/);
+assert.match(render({ teamError: true, onRetryTeam() {} }), /Chưa tải được số liệu đội/);
 const paused = renderToStaticMarkup(h(Instrument, { elapsed: '02:18:42', status: 'ON_BREAK', location: { latitude: 0, longitude: 0, accuracy: 12 }, collecting: false, online: false, motion: false, onSync() {} }));
 assert.match(paused, /TẠM DỪNG GHI VỊ TRÍ/);
 assert.doesNotMatch(paused, /CÓ TÍN HIỆU VỊ TRÍ/);

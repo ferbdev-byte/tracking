@@ -211,8 +211,8 @@ export default function ProfileScreen({ navigation }: any) {
   return (
     <SafeAreaView style={st.container} edges={['top', 'left', 'right']}>
       <ScreenReveal>
-        <ScrollView contentContainerStyle={st.scrollContent} showsVerticalScrollIndicator={false}>
-          <ScreenHeader title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} />
+        <ScrollView style={st.scroll} contentContainerStyle={st.scrollContent} showsVerticalScrollIndicator={false}>
+          <ScreenHeader title="Tôi" subtitle="Hồ sơ cá nhân, lương, cài đặt" style={st.header} inset={false} />
 
           {loadError ? <StateView kind="error" error={loadError} style={st.block}
             title={loadKind === 'error' ? 'Chưa tải được hồ sơ mới nhất' : undefined}
@@ -368,9 +368,11 @@ export default function ProfileScreen({ navigation }: any) {
 
 const c = theme.colors;
 const st = StyleSheet.create({
-  container: { flex: 1, backgroundColor: c.canvas },
+  // Navy behind the status bar (direction A header); the scroll area keeps the canvas.
+  container: { flex: 1, backgroundColor: c.navy },
+  scroll: { flex: 1, backgroundColor: c.canvas },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl, gap: theme.spacing.s3 },
-  header: { paddingHorizontal: 0 },
+  header: { marginHorizontal: -theme.spacing.md },
   block: { marginBottom: 0 },
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: theme.spacing.md },

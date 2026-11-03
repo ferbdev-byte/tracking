@@ -84,7 +84,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
   const tabs: { key: PayTabKey; label: string }[] = [{ key: 'salary', label: 'Phiếu lương' }, { key: 'payroll', label: 'Bảng công' }];
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScreenHeader
         title="Lương"
         subtitle="Chỉ phiếu của bạn, đã phát hành"

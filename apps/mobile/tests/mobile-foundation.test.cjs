@@ -91,7 +91,7 @@ const teamMarkup = renderToStaticMarkup(h(nav.BottomTabBar, tabProps(TEAM, 0, nu
 assert.match(teamMarkup, />Đội</);
 assert.doesNotMatch(teamMarkup, /Lương|chưa xem/);
 // Press: a different tab emits tabPress then navigates by route name; the focused tab does not navigate.
-const tree = nav.BottomTabBar(staffBar.props);
+const tree = nav.BottomTabBar(staffBar.props).props.children; // dock › pill (direction A)
 const items = React.Children.toArray(tree.props.children).flat();
 items[0].props.onPress();
 items[3].props.onPress();

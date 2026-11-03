@@ -16,6 +16,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -170,6 +171,8 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={styles.container}>
+      {/* Light canvas: dark status-bar content while Login is mounted (the app default is light for navy headers). */}
+      <StatusBar style="dark" />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
       <SafeAreaView style={styles.safeArea}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>

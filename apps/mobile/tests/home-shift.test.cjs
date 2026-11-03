@@ -116,4 +116,24 @@ assert.deepEqual(chips({ collecting: false, devPaused: true }).slice(0, 1), ['GP
 assert.deepEqual(chips({ hasLocation: false }).slice(0, 1), ['Đang chờ tín hiệu GPS']);
 assert.deepEqual(chips({ online: false, pending: 3 })[1], 'Ngoại tuyến · 3 mục chờ đồng bộ');
 assert.deepEqual(chips({ pending: 2 })[1], '2 mục chờ đồng bộ');
+// Direction A Hôm nay (owner 04/11/2026): month rule, day progress, GPS state on the hero.
+const dash = require('../src/components/home/HomeDashboard.tsx');
+assert.deepEqual(dash.monthRule(at('09:00:00')), { year: 2026, month: 11, days: 30, standard: 26, sundays: [1, 8, 15, 22] }, '30 days − 4; first 4 Sundays of 11/2026');
+assert.equal(dash.monthRule(Date.parse('2026-12-15T09:00:00+07:00')).standard, 27, '31 days → 27');
+assert.equal(dash.monthRule(Date.parse('2026-11-30T23:30:00+07:00')).month, 11, 'VN date, not UTC');
+assert.equal(dash.dayProgress('NO_SHIFT', at('09:00:00'), false).pct, 0);
+assert.equal(dash.dayProgress('ACTIVE', at('12:30:00'), false).pct, 50, '07:30→17:30: 12:30 is half way');
+assert.equal(dash.dayProgress('ACTIVE', at('19:00:00'), false).pct, 100, 'capped at 17:30');
+assert.deepEqual(dash.dayProgress('ACTIVE', at('09:00:00'), false).marks.map(m => [m.label, m.at]), [['07:30', 0], ['11:30', 40], ['13:00', 55], ['17:30', 100]]);
+assert.deepEqual(dash.dayProgress('OVERTIME', at('19:00:00'), true).marks.map(m => m.label), ['07:30', '11:30', '13:00', '17:30', '22:00']);
+assert.equal(dash.dayProgress('ENDED', at('18:00:00'), false).pct, 100);
+assert.equal(dash.gpsState('ACTIVE', at('09:00:00'), null), 'Đang ghi');
+assert.equal(dash.gpsState('ACTIVE', at('12:00:00'), null), 'Ngoài khung giờ', 'lunch break is outside the GPS window');
+assert.equal(dash.gpsState('OVERTIME', at('19:40:00'), at('17:05:00')), 'Tới 22:00');
+assert.equal(dash.gpsState('ON_BREAK', at('09:00:00'), null), 'Tạm dừng');
+assert.equal(dash.gpsState('NO_SHIFT', at('09:00:00'), null), 'Chưa bật');
+assert.equal(dash.gpsState('NO_SHIFT', at('09:00:00'), null, true), 'Đang ghi', 'shiftless users record without a shift');
+assert.equal(dash.gpsState('ENDED', at('18:00:00'), null), 'Đã tắt');
+assert.match(homeSource, /countLocationsSince\(currentUser\.id, new Date\(privacyDay\(\)\)\.toISOString\(\)\)/, 'points today read from the local queue');
+assert.match(homeSource, /api\/v1\/admin\/dashboard/, 'Đội hôm nay uses the Đội tab endpoint');
 console.log('PASS: Hôm nay start hand-off, elapsed caps, Việc hôm nay, payroll notice targets, overtime wiring, no-GPS history, GPS/sync/privacy chips');

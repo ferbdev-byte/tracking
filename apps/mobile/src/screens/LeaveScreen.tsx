@@ -532,7 +532,7 @@ export default function LeaveScreen({ navigation, route }: any) {
 
   const decisionCount = decision?.ids.length || 0;
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader
         title="Nghỉ phép"
         subtitle={approver ? 'Đơn của bạn và đơn chờ duyệt' : 'Tạo, theo dõi và hủy đơn của bạn'}
@@ -697,7 +697,7 @@ const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   inset: { marginHorizontal: theme.spacing.md },
-  addButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: c.navy, justifyContent: 'center', alignItems: 'center' },
+  addButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: theme.brand.coral, justifyContent: 'center', alignItems: 'center' },
   addButtonActive: { backgroundColor: c.surface, borderColor: c.borderControl, borderWidth: 1 },
   seg: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.control, padding: theme.spacing.xxs },
   segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.control, alignItems: 'center', justifyContent: 'center' },

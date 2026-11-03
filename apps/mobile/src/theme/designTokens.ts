@@ -28,6 +28,16 @@ export const palette = {
   ...calm,
 } as const;
 
-export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 10, controlRadius: 6, sheetRadius: 16 } as const;
+// Direction A "Xanh thương hiệu" (owner, 04/11/2026; canvas row 7): mobile-only accents on top of the shared
+// Calm palette, which stays equal to designs/fieldpulse-accounting tokens.json. Coral = primary action,
+// navy = hero/header, tints = one colour per feature. Every text pair here meets 4.5:1 (tests/mobile-design.test.ts).
+export const brand = {
+  coral: '#C2410C', coralHover: '#9A3412', coralTint: '#FFE7DA', onCoral: '#FFFFFF',
+  sky: '#B9D1FF', heroGlass: 'rgba(255, 255, 255, 0.14)', heroTrack: 'rgba(255, 255, 255, 0.22)',
+  blue: '#1D4ED8', blueTint: '#E2EBFF', teal: '#0F766E', tealTint: '#D7F5EF', violet: '#6D28D9', violetTint: '#EEE5FF',
+  dotActive: '#4ADE9E', dotBreak: '#FFD27A', dotOvertime: '#C4B1FF', dotIdle: '#CBD5E1', badge: '#DC2626',
+} as const;
+
+export const layout ={ screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 10, controlRadius: 6, sheetRadius: 16 } as const;
 // Motion is unchanged by the Calm redesign (parity MS-028, MS-151, MS-152); Calm defines no motion values.
 export const motionSpec = { pressScale: 0.96, revealOffset: 10, revealDuration: 380, tabDuration: 260 } as const;

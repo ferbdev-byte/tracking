@@ -129,7 +129,7 @@ export default function PayrollDetailScreen({ route, navigation }: any) {
   const state = failure?.title ? { kind: 'error' as const, title: failure.title } : payErrorState(failure?.error, !!failure?.offline, 'Không thể tải chi tiết bảng công');
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScreenHeader
         title="Chi tiết bảng công"
         subtitle={slip ? `Bảng công tháng ${slip.month}/${slip.year}` : undefined}

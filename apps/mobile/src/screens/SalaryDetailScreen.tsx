@@ -407,7 +407,7 @@ export default function SalaryDetailScreen({ route, navigation }: any) {
   const title = slip ? `Phiếu lương tháng ${slip.month}/${slip.year}` : undefined;
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScreenHeader
         title="Chi tiết phiếu lương"
         subtitle={title}

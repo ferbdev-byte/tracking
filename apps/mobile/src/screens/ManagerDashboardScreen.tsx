@@ -223,7 +223,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   const goHome = () => navigation.navigate('HomeTab');
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader title="Đội" subtitle={`Giám sát đội ngũ · ${scopeText}`} right={segment === 'monitor' ? refreshButton : undefined} />
 
       {segment === 'directory' ? (

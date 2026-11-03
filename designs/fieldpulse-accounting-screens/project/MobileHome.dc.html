@@ -8,100 +8,67 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
-body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
-button,a,input,select,textarea{font:inherit}
+:root{--ground:#F3F5FA;--surface:#FFFFFF;--line:#E3E7EF;--raise:#EEF1F6;--ink:#101828;--ink2:#475467;--navy:#16295A;--sky:#B9D1FF;--glass:rgba(255,255,255,.14);--coral:#C2410C;--coralh:#9A3412;--blueBg:#E2EBFF;--blueFg:#1D4ED8;--tealBg:#D7F5EF;--tealFg:#0F766E;--coralBg:#FFE7DA;--coralFg:#C2410C;--violetBg:#EEE5FF;--violetFg:#6D28D9;--warnBg:#FFF0D6;--warnFg:#92400E;--okFg:#0F6B45;--dngBg:#FEE4E2;--dngFg:#B42318;--focus:#2F5BD3}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a,input{font:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
-.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
-.rail.c{flex-basis:76px}
-.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
-.rail.c .grp{display:none}
-.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
-.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
-.rail a:hover{background:var(--sunk)}
-.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
-.rail.c .mono{display:block}
-.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
-.rail .lab{flex:1;min-width:0}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
-.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
-.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
-.btn.pri:hover{background:var(--navyh)}
-.btn.dng{color:var(--dt);border-color:var(--dt)}
-.btn.ghost{border-color:transparent;background:transparent}
-.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
-.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
-.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
-.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
-.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
-.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
-.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
-.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
-.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
-th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
-td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
-.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
-.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
-.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
-.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
-.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
-.menu button:hover{background:var(--sunk)}
-.menu button:focus-visible{outline:2px solid var(--focus)}
-.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
-.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
-.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
-.tile:focus-visible{outline:2px solid var(--focus)}
-.sk{height:12px;border-radius:6px;background:var(--sunk)}
-.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
-/* App mobile FieldPulse: chạm ≥ 44 px, thanh tab dưới, sheet đáy */
-.m .btn{min-height:44px}
-.m .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
-.m .seg button{min-height:44px;white-space:nowrap}
-.m .inp{min-height:44px}
-a.btn{text-decoration:none;justify-content:center}
-.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);position:relative;flex:none}
-.ibtn:hover{background:var(--sunk)}
-.ibtn:focus-visible{outline:2px solid var(--focus)}
-.ctl{display:flex;flex-direction:column;gap:8px;padding:12px 16px;background:var(--sunk);border-bottom:1px solid var(--line)}
-.ctl .seg{background:var(--surface)}
-.ctl .seg button[aria-pressed="true"]{background:var(--tint)}
-.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
-.sub{color:var(--ink2)}
-.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
-.lnk{color:var(--navy);font-weight:500}
-.chk{display:flex;align-items:center;gap:10px;min-height:44px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-direction:column;gap:6px;padding:10px 16px;background:#E6EAF2}
+.seg{display:flex;gap:2px;padding:2px;background:#fff;border-radius:10px;overflow-x:auto}
+.seg button{flex:none;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:8px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff;font-weight:600}
+.sample{font:600 11px/16px "Be Vietnam Pro",sans-serif;color:var(--warnFg);background:var(--warnBg);padding:4px 8px;border-radius:6px;align-self:flex-start}
+.chk{display:flex;align-items:center;gap:10px;min-height:36px}
 .chk input{width:20px;height:20px;margin:0;accent-color:var(--navy)}
-.alert{padding:10px 12px;border-radius:8px}
-.alert.dng{background:var(--db);color:var(--dt)}.alert.warn{background:var(--wb);color:var(--wt)}.alert.ok{background:var(--okb);color:var(--okt)}.alert.info{background:var(--tint);color:var(--navy)}
-.tabbar{position:sticky;bottom:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;color:var(--ink2);text-decoration:none;font:500 11px/14px Geist,sans-serif;gap:2px;padding:6px 2px;box-sizing:border-box;text-align:center;position:relative}
-.tab[aria-current]{color:var(--navy);font-weight:600}
-.tab .ico{width:44px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center}
-.tab[aria-current] .ico{background:var(--tint)}
-.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.2);padding:8px 16px 24px;display:flex;flex-direction:column;gap:12px;z-index:9;box-sizing:border-box}
-.scrim{position:fixed;inset:0;background:rgba(18,26,43,.45);z-index:8}
-.grab{width:40px;height:4px;border-radius:2px;background:var(--bc);margin:0 auto}
-.sc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);text-decoration:none;font:500 12px/16px Geist,sans-serif;text-align:center;min-height:76px;box-sizing:border-box;position:relative}
-.sc .ic{width:36px;height:36px;border-radius:10px;background:var(--tint);color:var(--navy);display:flex;align-items:center;justify-content:center}
-.dot{position:absolute;top:8px;right:10px;width:10px;height:10px;border-radius:50%;background:var(--dt);border:2px solid var(--surface)}
-.todo{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);min-height:56px;box-sizing:border-box;color:inherit;text-decoration:none}
-.todo:first-child{border-top:0}
-.notice{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid var(--line);color:inherit;text-decoration:none;min-height:56px;box-sizing:border-box}
-.notice:first-child{border-top:0}
+.hero{background:var(--navy);color:#fff;padding:12px 16px 18px;display:flex;flex-direction:column;gap:14px;border-radius:0 0 28px 28px}
+.hsub{color:var(--sky)}
+.glass{background:var(--glass);border-radius:14px}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--glass);color:#fff;position:relative}
+.ibtn:focus-visible{outline:2px solid #fff}
+.cnt{position:absolute;top:4px;right:2px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#DC2626;color:#fff;font:700 11px/18px "Be Vietnam Pro",sans-serif;text-align:center}
+.btn{min-height:52px;border-radius:16px;border:0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;text-decoration:none;box-sizing:border-box;background:var(--coral);color:#fff;width:100%}
+.btn:hover{background:var(--coralh)}
+.btn:disabled{background:rgba(255,255,255,.2);color:rgba(255,255,255,.7);cursor:not-allowed}
+.btn2{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box}
+.mini{flex:1;min-width:0;padding:10px;display:flex;flex-direction:column;gap:2px}
+.mini .k{font:500 11px/14px "Be Vietnam Pro",sans-serif;color:var(--sky)}
+.mini .v{font-weight:700;font-size:15px;line-height:20px}
+.h2{margin:0;font-size:17px;line-height:24px;font-weight:700}
+.note{color:var(--ink2);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.card{background:var(--surface);border-radius:20px;border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);min-height:96px;box-sizing:border-box}
+.stat .v{font-weight:800;font-size:22px;line-height:28px}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);min-height:60px;box-sizing:border-box;color:inherit;text-decoration:none}
+.row:first-child{border-top:0}
+.ico{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.tag{flex:none;font:700 12px/16px "Be Vietnam Pro",sans-serif;padding:4px 10px;border-radius:999px}
+.scs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sc{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font:600 12px/16px "Be Vietnam Pro",sans-serif;text-align:center;min-height:80px;position:relative}
+.sc .ic{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.dot{position:absolute;top:-2px;right:10px;width:12px;height:12px;border-radius:50%;background:#DC2626;border:2px solid var(--ground)}
+.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.team div{border-radius:14px;padding:10px 6px;text-align:center;background:var(--raise)}
+.team b{display:block;font-size:20px;line-height:26px}
+.alert{padding:10px 12px;border-radius:12px;display:flex;gap:8px;align-items:flex-start;text-decoration:none}
+.sk{height:12px;border-radius:6px;background:var(--glass)}
+.sk2{height:12px;border-radius:6px;background:var(--raise)}
+.tabbar{position:sticky;bottom:0;z-index:5;display:flex;gap:4px;margin:0 12px 12px;padding:6px;background:var(--surface);border-radius:22px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border-radius:16px;color:var(--ink2);text-decoration:none;font:600 11px/14px "Be Vietnam Pro",sans-serif}
+.tab[aria-current]{background:var(--navy);color:#fff}
+.lnk{all:unset;cursor:pointer;color:var(--blueFg);font-weight:600;font-size:13px;min-height:44px;display:inline-flex;align-items:center}
+.lnk:focus-visible{outline:2px solid currentColor}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:var(--surface);border-radius:24px 24px 0 0;box-shadow:0 -8px 32px rgba(16,24,40,.2);padding:8px 16px 24px;display:flex;flex-direction:column;gap:12px;z-index:9;box-sizing:border-box}
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:8}
+.grab{width:40px;height:4px;border-radius:2px;background:#98A2B3;margin:0 auto}
 </style>
 </helmet>
-<div class="m" style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+<div style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--ground)">
   <div class="ctl">
-    <span class="sample" style="align-self:flex-start">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
     <div class="seg" role="group" aria-label="Xem với vai trò (bản mẫu) - đổi thanh tab">
       <button aria-pressed="{{rUS}}" onClick="{{setUS}}">Nhân viên</button>
       <button aria-pressed="{{rMG}}" onClick="{{setMG}}">MANAGER</button>
@@ -125,233 +92,241 @@ a.btn{text-decoration:none;justify-content:center}
       <button aria-pressed="{{cOT}}" onClick="{{setOT}}">Tăng ca</button>
       <button aria-pressed="{{cEnd}}" onClick="{{setEnd}}">Đã kết thúc</button>
     </div>
-    <label class="chk" style="min-height:36px"><input type="checkbox" checked="{{noPerm}}" onChange="{{togglePerm}}"><span class="note" style="font-size:13px">Mô phỏng: máy chưa cấp quyền vị trí</span></label>
+    <label class="chk"><input type="checkbox" checked="{{noPerm}}" onChange="{{togglePerm}}"><span class="note" style="font-size:13px">Mô phỏng: máy chưa cấp quyền vị trí</span></label>
   </div>
 
   <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
-    <div role="status" style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--wb);color:var(--wt);font:500 13px/18px Geist,sans-serif">
+    <div role="status" style="display:flex;align-items:center;gap:8px;padding:10px 16px;background:var(--warnBg);color:var(--warnFg);font:500 13px/18px 'Be Vietnam Pro',sans-serif">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"></path><path d="M8.5 16.5a5 5 0 0 1 7 0"></path><path d="M5 12.9a10 10 0 0 1 5.2-2.8"></path><path d="M12 20h.01"></path></svg>
       <span style="flex:1">Ngoại tuyến · 3 mục chờ đồng bộ. Dữ liệu được giữ trên thiết bị.</span>
-      <a class="lnk" href="MobileSystem.dc.html" style="font-size:13px">Chi tiết</a>
+      <a class="lnk" href="MobileSystem.dc.html" style="color:var(--warnFg)">Chi tiết</a>
     </div>
   </sc-if>
 
-  <header style="display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;background:var(--surface);border-bottom:1px solid var(--line);min-height:60px;box-sizing:border-box">
-    <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3c-5.5 0-10 4.3-10 9.7C6 20 16 29 16 29s10-9 10-16.3C26 7.3 21.5 3 16 3Z" fill="#1B2F5B"></path><path d="M13 9h7M13 9v10M13 13.5h5.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg>
-    <span style="flex:1;font-weight:600;font-size:16px">FieldPulse</span>
-    <a href="MobileProfile.dc.html" class="ibtn" aria-label="Mở hồ sơ cá nhân"><span aria-hidden="true" style="width:34px;height:34px;border-radius:50%;background:var(--tint);color:var(--navy);font:600 13px/34px Geist,sans-serif;text-align:center">A</span></a>
+  <!-- ĐẦU MÀN: lời chào, thông báo, ca hôm nay -->
+  <header class="hero">
+    <div style="display:flex;align-items:center;gap:8px">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="flex:none"><path d="M16 3c-5.5 0-10 4.3-10 9.7C6 20 16 29 16 29s10-9 10-16.3C26 7.3 21.5 3 16 3Z" fill="#FF986A"></path><path d="M13 9h7M13 9v10M13 13.5h5.5" stroke="#16295A" stroke-width="2.4" stroke-linecap="round"></path></svg>
+      <div style="flex:1;min-width:0">
+        <div class="hsub" style="font-weight:500;font-size:13px">Thứ Ba, 03/11/2026</div>
+        <h1 style="margin:0;font-size:21px;line-height:28px;font-weight:800">Chào A, {{headline}}</h1>
+      </div>
+      <a href="MobileHome.dc.html" class="ibtn" aria-label="{{bellAria}}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"></path></svg><sc-if value="{{hasNotices}}" hint-placeholder-val="{{ true }}"><span class="cnt" aria-hidden="true">2</span></sc-if></a>
+      <a href="MobileProfile.dc.html" class="ibtn" aria-label="Mở hồ sơ cá nhân"><span aria-hidden="true" style="font-weight:700">A</span></a>
+    </div>
+
+    <sc-if value="{{sLoad}}" hint-placeholder-val="{{ false }}">
+      <div aria-busy="true" aria-label="Đang tải ca hôm nay" style="display:flex;flex-direction:column;gap:10px"><div class="sk" style="width:40%"></div><div class="sk" style="width:60%;height:44px"></div><div class="sk" style="width:100%;height:10px"></div><div class="sk" style="width:100%;height:52px"></div></div>
+    </sc-if>
+
+    <sc-if value="{{body}}" hint-placeholder-val="{{ true }}">
+      <section aria-labelledby="h-shift" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 id="h-shift" class="h2" style="flex:1">Ca làm hôm nay</h2>
+          <span class="glass" role="status" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:600;font-size:13px"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:{{dot}}"></span>{{shiftLabel}}</span>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:12px">
+          <div style="flex:1">
+            <div class="hsub" style="font-size:12px;font-weight:500">Thời gian làm việc</div>
+            <div class="amt" style="font-size:46px;line-height:52px;font-weight:600;letter-spacing:-1px">{{timer}}</div>
+          </div>
+          <div class="hsub" style="text-align:right;font-size:12px;line-height:18px;white-space:pre-line">{{since}}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div role="img" aria-label="{{dayAria}}" style="position:relative;height:10px;border-radius:5px;background:var(--glass);overflow:hidden">
+            <span style="position:absolute;left:40%;width:15%;top:0;bottom:0;background:var(--glass)" aria-hidden="true"></span>
+            <span style="position:absolute;left:0;top:0;bottom:0;width:{{pct}}%;border-radius:5px;background:#fff" aria-hidden="true"></span>
+          </div>
+          <div class="amt hsub" style="display:flex;justify-content:space-between;font-size:11px"><span>07:30</span><span>11:30</span><span>13:00</span><span>17:30</span><span>{{tail}}</span></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <div class="mini glass"><span class="k">GPS</span><span class="v">{{gps}}</span></div>
+          <div class="mini glass"><span class="k">Điểm vị trí hôm nay</span><span class="v amt">{{points}}</span></div>
+          <div class="mini glass"><span class="k">Chờ đồng bộ</span><span class="v amt">{{queue}}</span></div>
+        </div>
+        <sc-if value="{{canStart}}" hint-placeholder-val="{{ true }}">
+          <a class="btn" href="MobileShift.dc.html">Bắt đầu ca</a>
+          <div class="hsub" style="font-size:12px;line-height:16px">Bắt đầu ca thật ngay tại đây (kiểm tra quyền vị trí, lấy GPS, gửi máy chủ), rồi mở Ca làm. {{startNote}}</div>
+        </sc-if>
+        <sc-if value="{{lateBlocked}}" hint-placeholder-val="{{ false }}">
+          <button class="btn" disabled>Bắt đầu ca</button>
+          <div role="status" class="glass" style="padding:10px 12px;font-size:13px">Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.</div>
+        </sc-if>
+        <sc-if value="{{openShift}}" hint-placeholder-val="{{ false }}">
+          <a class="btn" href="MobileShift.dc.html">{{openLabel}}</a>
+        </sc-if>
+        <sc-if value="{{cEnd}}" hint-placeholder-val="{{ false }}">
+          <a class="btn" href="MobileHistory.dc.html" style="background:#fff;color:var(--navy)">Xem lịch sử check-in &amp; ca</a>
+        </sc-if>
+        <sc-if value="{{noPerm}}" hint-placeholder-val="{{ false }}">
+          <a class="alert" href="MobileSystem.dc.html" style="background:var(--warnBg);color:var(--warnFg)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"></path><path d="m4 4 16 16"></path></svg>
+            <span>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca. <span style="font-weight:700">Xem cách cấp quyền</span></span>
+          </a>
+        </sc-if>
+        <div class="hsub" style="font-size:11px;line-height:15px">Vào ca 07:30–08:15 · GPS 07:30–11:30 và 13:00–17:30 · ca tự kết thúc 17:30 · tăng ca (đăng ký 17:00–17:29) GPS tới 22:00.</div>
+      </section>
+    </sc-if>
   </header>
 
-  <main style="flex:1;padding:16px 16px 24px;display:flex;flex-direction:column;gap:20px">
-    <div style="display:flex;flex-direction:column;gap:2px">
-      <div class="sub">Chào A,</div>
-      <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">{{headline}}</h1>
-      <div class="note">Thứ Ba, 03/11/2026</div>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px">
-      <span class="note" style="flex:1">Kéo xuống để làm mới · tự làm mới khi quay lại màn và khi có thông báo lương mới</span>
-      <button class="btn sm" aria-label="Làm mới Hôm nay" style="min-height:44px">Làm mới</button>
-    </div>
-
+  <main style="flex:1;display:flex;flex-direction:column;gap:22px;padding:20px 16px 20px">
     <!-- KHÔNG CÓ QUYỀN: phiên bị khoá -->
     <sc-if value="{{sDeny}}" hint-placeholder-val="{{ false }}">
-      <section class="card" role="alert" style="padding:16px;display:flex;flex-direction:column;gap:8px;border-color:var(--dt)">
-        <h2 class="h2" style="color:var(--dt)">Phiên hiện tại đã bị khóa</h2>
-        <div class="sub">Tài khoản bị vô hiệu hoá hoặc phiên đã bị thu hồi (máy chủ trả 401 / 403 ACCOUNT_DISABLED). App đăng xuất trên máy này; dữ liệu chấm công và GPS chưa gửi vẫn được giữ để gửi khi đăng nhập lại.</div>
-        <a class="btn pri" href="MobileLogin.dc.html">Về đăng nhập</a>
+      <section class="card" role="alert" style="padding:16px;display:flex;flex-direction:column;gap:8px;border-color:var(--dngFg)">
+        <h2 class="h2" style="color:var(--dngFg)">Phiên hiện tại đã bị khóa</h2>
+        <div style="color:var(--ink2)">Tài khoản bị vô hiệu hoá hoặc phiên đã bị thu hồi (máy chủ trả 401 / 403 ACCOUNT_DISABLED). App đăng xuất trên máy này; dữ liệu chấm công và GPS chưa gửi vẫn được giữ để gửi khi đăng nhập lại.</div>
+        <a class="btn" href="MobileLogin.dc.html">Về đăng nhập</a>
       </section>
     </sc-if>
 
-    <!-- ĐANG TẢI -->
     <sc-if value="{{sLoad}}" hint-placeholder-val="{{ false }}">
       <section aria-busy="true" aria-label="Đang tải Hôm nay" style="display:flex;flex-direction:column;gap:12px">
-        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><div class="sk" style="width:40%"></div><div class="sk" style="width:55%;height:28px"></div><div class="sk" style="width:70%"></div><div class="sk" style="width:100%;height:44px"></div></div>
-        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><div class="sub" role="status">Đang tải thời tiết…</div><div class="sk" style="width:50%"></div></div>
-        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><div class="sk" style="width:80%"></div><div class="sk" style="width:60%"></div></div>
+        <div class="stats"><div class="card" style="height:96px"></div><div class="card" style="height:96px"></div><div class="card" style="height:96px"></div></div>
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px"><div class="sk2" style="width:80%"></div><div class="sk2" style="width:60%"></div><div class="sk2" style="width:70%"></div></div>
+        <div class="card" style="padding:16px"><div class="note" role="status">Đang tải thời tiết…</div></div>
       </section>
     </sc-if>
 
     <sc-if value="{{body}}" hint-placeholder-val="{{ true }}">
-      <!-- THẺ CA HÔM NAY -->
-      <section class="card" aria-labelledby="h-shift" style="padding:16px;display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;align-items:center;gap:8px">
-          <h2 id="h-shift" class="h2" style="flex:1">Ca làm hôm nay</h2>
-          <span class="chip {{shiftTone}}">{{shiftLabel}}</span>
-        </div>
-        <div>
-          <div class="note">Thời gian làm việc</div>
-          <div class="amt" style="font-size:32px;line-height:40px">{{timer}}</div>
-          <div class="sub">{{hint}}</div>
-        </div>
+      <!-- ĐỘI HÔM NAY: quản lý / admin -->
+      <sc-if value="{{showTeam}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-team" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:8px"><h2 id="h-team" class="h2" style="flex:1">Đội hôm nay</h2><a class="lnk" href="MobileTeam.dc.html">Mở tab Đội</a></div>
+          <div class="team">
+            <div><b style="color:var(--okFg)">12</b><span class="note">Trong ca</span></div>
+            <div><b style="color:var(--warnFg)">1</b><span class="note">Tạm rời</span></div>
+            <div><b>3</b><span class="note">Chưa vào ca</span></div>
+            <div><b style="color:var(--violetFg)">2</b><span class="note">Tăng ca</span></div>
+          </div>
+          <sc-if value="{{canApprove}}" hint-placeholder-val="{{ true }}">
+            <a class="row" href="MobileLeave.dc.html" style="border:0;padding:0;min-height:44px"><span class="tag" style="background:var(--coralBg);color:var(--coralFg)">3</span><span style="flex:1;font-weight:600">Đơn nghỉ cần bạn duyệt</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--ink2)"><path d="m9 6 6 6-6 6"></path></svg></a>
+          </sc-if>
+          <div class="note">Số liệu theo phạm vi phòng/đội bạn được giao, lấy từ bảng điều khiển quản lý.</div>
+        </section>
+      </sc-if>
 
-        <sc-if value="{{canStart}}" hint-placeholder-val="{{ true }}">
-          <a class="btn pri" href="MobileShift.dc.html" style="font-weight:600">Bắt đầu ca</a>
-          <div class="note">Bắt đầu ca thật ngay tại đây (kiểm tra quyền vị trí, lấy GPS, gửi máy chủ — cùng luồng với tab Ca làm), rồi mở Ca làm. {{startNote}}</div>
-        </sc-if>
-        <sc-if value="{{lateBlocked}}" hint-placeholder-val="{{ false }}">
-          <button class="btn pri" disabled style="justify-content:center;font-weight:600">Bắt đầu ca</button>
-          <div class="alert warn" role="status">Chỉ được bắt đầu ca từ 07:30 đến 08:15. Trường hợp ngoại lệ cần quản lý đối soát.</div>
-        </sc-if>
-        <sc-if value="{{openShift}}" hint-placeholder-val="{{ false }}">
-          <a class="btn pri" href="MobileShift.dc.html" style="font-weight:600">{{openLabel}}</a>
-        </sc-if>
-        <sc-if value="{{cEnd}}" hint-placeholder-val="{{ false }}">
-          <a class="btn" href="MobileHistory.dc.html">Xem lịch sử check-in &amp; ca</a>
-        </sc-if>
-
-        <sc-if value="{{noPerm}}" hint-placeholder-val="{{ false }}">
-          <a class="alert warn" href="MobileSystem.dc.html" style="display:flex;gap:8px;align-items:flex-start;text-decoration:none">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"></path><path d="m4 4 16 16"></path></svg>
-            <span>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca. <span style="font-weight:600">Xem cách cấp quyền</span></span>
-          </a>
-        </sc-if>
-
-        <div style="display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:{{syncColor}}"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"></path></svg>
-          <span role="status" style="color:{{syncColor}}">{{syncLine}}</span>
+      <!-- THÁNG NÀY -->
+      <section aria-labelledby="h-month" style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:8px"><h2 id="h-month" class="h2" style="flex:1">Tháng 11 của bạn</h2><button class="lnk" onClick="{{toggleMoney}}" aria-pressed="{{showMoney}}">{{moneyBtn}}</button></div>
+        <div class="stats">
+          <a class="stat" href="MobilePay.dc.html" style="background:var(--tealBg)"><span class="note" style="color:var(--tealFg)">Công chuẩn</span><span class="v amt">26</span><span class="note">30 ngày − 4</span></a>
+          <a class="stat" href="MobileProfile.dc.html" style="background:var(--blueBg)"><span class="note" style="color:var(--blueFg)">Ngày nghỉ</span><span class="v">4 CN</span><span class="note amt">1 · 8 · 15 · 22</span></a>
+          <a class="stat" href="MobilePayDetail.dc.html" aria-label="{{slipAria}}" style="background:var(--violetBg)"><span class="note" style="color:var(--violetFg)">{{slipKey}}</span><span class="v amt" style="font-size:17px">{{money}}</span><span class="note">{{slipSub}}</span></a>
         </div>
-        <div class="note">Vào ca 07:30–08:15 · GPS ghi 07:30–11:30 và 13:00–17:30 · ca tự kết thúc 17:30 · tăng ca (đăng ký 17:00–17:29) GPS tới 22:00. Giờ làm tính từ lúc vào ca, chặn ở 17:30 (tăng ca: 22:00), trừ thời gian tạm rời ca.</div>
       </section>
 
       <!-- VIỆC HÔM NAY -->
-      <section aria-labelledby="h-todo" style="display:flex;flex-direction:column;gap:8px">
-        <h2 id="h-todo" class="h2">Việc hôm nay<span class="mk new">ĐỀ XUẤT</span></h2>
+      <section aria-labelledby="h-todo" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="h-todo" class="h2">Việc hôm nay</h2>
         <sc-if value="{{sEmpty}}" hint-placeholder-val="{{ false }}">
-          <div class="card sub" style="padding:16px">Không có việc nào đang chờ bạn hôm nay.</div>
+          <div class="card" style="padding:16px;color:var(--ink2)">Không có việc nào đang chờ bạn hôm nay.</div>
         </sc-if>
         <sc-if value="{{hasTodos}}" hint-placeholder-val="{{ true }}">
           <div class="card">
-            <sc-for list="{{todos}}" as="t" hint-placeholder-count="3">
-              <a class="todo" href="{{t.href}}">
-                <span class="chip {{t.tone}}" style="flex:none">{{t.count}}</span>
-                <span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{t.title}}</span><span class="note" style="display:block">{{t.sub}}</span></span>
-                <span class="mk {{t.mkCls}}">{{t.mk}}</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--ink3)"><path d="m9 6 6 6-6 6"></path></svg>
-              </a>
-            </sc-for>
-          </div>
-        </sc-if>
-      </section>
-
-      <!-- NHỊP HOẠT ĐỘNG: thông báo phiếu lương / bảng công mới -->
-      <section aria-labelledby="h-feed" style="display:flex;flex-direction:column;gap:8px">
-        <h2 id="h-feed" class="h2">Nhịp hoạt động</h2>
-        <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
-          <div class="card" role="alert" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px;border-color:var(--dt)">
-            <div style="font-weight:600;color:var(--dt)">Chưa tải được thông báo lương và bảng công.</div>
-            <div class="sub">Kiểm tra mạng rồi thử lại. Nếu máy chủ báo quá nhiều yêu cầu (429): "Máy chủ đang bận, vui lòng thử lại sau ít phút." Không hiện là "Mọi thứ đã sẵn sàng".</div>
-            <button class="btn" style="align-self:flex-start">Thử lại</button>
-          </div>
-        </sc-if>
-        <sc-if value="{{hasNotices}}" hint-placeholder-val="{{ true }}">
-          <div class="card">
-            <sc-for list="{{notices}}" as="n" hint-placeholder-count="2">
-              <a class="notice" href="MobilePayDetail.dc.html" aria-label="{{n.aria}}">
-                <span style="flex:none;width:36px;height:36px;border-radius:10px;background:var(--tint);color:var(--navy);display:flex;align-items:center;justify-content:center" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M8 13h8M8 17h5"></path></svg></span>
-                <span style="flex:1;min-width:0">
-                  <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="chip info">{{n.kind}}</span><span class="note">{{n.time}}</span><span style="width:8px;height:8px;border-radius:50%;background:var(--navy)" aria-hidden="true"></span></span>
-                  <span style="display:block;font-weight:600;margin-top:2px">{{n.title}}</span>
-                  <span class="sub" style="display:block">{{n.body}}</span>
-                </span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--ink3);margin-top:8px"><path d="m9 6 6 6-6 6"></path></svg>
-              </a>
-            </sc-for>
-          </div>
-          <div class="note">Chạm thẻ: đánh dấu đã đọc và mở đúng phiếu / bảng công của thông báo (theo mã phiếu); thông báo không có mã phiếu mở danh sách Lương.</div>
-        </sc-if>
-        <sc-if value="{{noNotices}}" hint-placeholder-val="{{ false }}">
-          <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:4px">
-            <div style="font-weight:600">{{emptyTitle}}</div>
-            <div class="sub">{{emptyBody}}</div>
+            <a class="row" href="MobileReport.dc.html">
+              <span class="ico" aria-hidden="true" style="background:var(--warnBg);color:var(--warnFg)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Báo cáo ngày</span><span class="note">Chưa gửi · hạn trong hôm nay</span></span>
+              <span class="tag" style="background:var(--warnBg);color:var(--warnFg)">Chưa gửi</span>
+            </a>
+            <a class="row" href="MobileTaskDetail.dc.html">
+              <span class="ico" aria-hidden="true" style="background:var(--blueBg);color:var(--blueFg)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg></span>
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Kiểm tra tuyến A (mẫu)</span><span class="note">Đến hạn 15:00 · còn 1 việc đang mở</span></span>
+              <span class="tag amt" style="background:var(--blueBg);color:var(--blueFg)">15:00</span>
+            </a>
+            <a class="row" href="MobileLeave.dc.html">
+              <span class="ico" aria-hidden="true" style="background:var(--coralBg);color:var(--coralFg)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"></path><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="m9 14 2 2 4-4"></path></svg></span>
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Đơn nghỉ 05/11</span><span class="note">Nghỉ phép năm · gửi 02/11</span></span>
+              <span class="tag" style="background:var(--raise);color:var(--ink2)">Chờ duyệt</span>
+            </a>
           </div>
         </sc-if>
       </section>
 
       <!-- LỐI TẮT -->
-      <section aria-labelledby="h-sc" style="display:flex;flex-direction:column;gap:8px">
-        <h2 id="h-sc" class="h2">Lối tắt của bạn</h2>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-          <a class="sc" href="MobilePay.dc.html" aria-label="{{slipAria}}">
-            <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path><path d="M16 15h2"></path></svg></span>
-            <span>Phiếu lương</span>
-            <sc-if value="{{slipDot}}" hint-placeholder-val="{{ true }}"><span class="dot" aria-hidden="true"></span></sc-if>
-          </a>
-          <a class="sc" href="MobilePay.dc.html" aria-label="{{sheetAria}}">
-            <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg></span>
-            <span>Bảng công</span>
-            <sc-if value="{{sheetDot}}" hint-placeholder-val="{{ true }}"><span class="dot" aria-hidden="true"></span></sc-if>
-          </a>
-          <a class="sc" href="MobileLeave.dc.html">
-            <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"></path><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="m9 14 2 2 4-4"></path></svg></span>
-            <span>Xin phép</span>
-          </a>
-          <a class="sc" href="MobileReport.dc.html">
-            <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
-            <span>Báo cáo</span>
-          </a>
+      <section aria-labelledby="h-sc" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="h-sc" class="h2">Lối tắt</h2>
+        <div class="scs">
+          <a class="sc" href="MobilePay.dc.html" aria-label="{{slipDotAria}}"><span class="ic" aria-hidden="true" style="background:var(--blueBg);color:var(--blueFg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path><path d="M16 15h2"></path></svg></span>Phiếu lương<sc-if value="{{hasNotices}}" hint-placeholder-val="{{ true }}"><span class="dot" aria-hidden="true"></span></sc-if></a>
+          <a class="sc" href="MobilePay.dc.html" aria-label="{{sheetDotAria}}"><span class="ic" aria-hidden="true" style="background:var(--tealBg);color:var(--tealFg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg></span>Bảng công<sc-if value="{{hasNotices}}" hint-placeholder-val="{{ true }}"><span class="dot" aria-hidden="true"></span></sc-if></a>
+          <a class="sc" href="MobileLeave.dc.html"><span class="ic" aria-hidden="true" style="background:var(--coralBg);color:var(--coralFg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"></path><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="m9 14 2 2 4-4"></path></svg></span>Xin phép</a>
+          <sc-if value="{{isStaff}}" hint-placeholder-val="{{ true }}">
+            <a class="sc" href="MobileReport.dc.html"><span class="ic" aria-hidden="true" style="background:var(--violetBg);color:var(--violetFg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>Báo cáo</a>
+          </sc-if>
           <sc-if value="{{showStaff}}" hint-placeholder-val="{{ false }}">
-            <a class="sc" href="MobileTeam.dc.html">
-              <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>
-              <span>Nhân sự</span>
-            </a>
+            <a class="sc" href="MobileTeam.dc.html"><span class="ic" aria-hidden="true" style="background:var(--violetBg);color:var(--violetFg)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></span>Nhân sự</a>
           </sc-if>
         </div>
-        <div class="note">Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất. {{staffNote}}</div>
+        <div class="note">Chấm đỏ: có phiếu lương / bảng công mới hơn lần xem gần nhất. Báo cáo ngày luôn có trong Việc hôm nay và tab Công việc.</div>
+      </section>
+
+      <!-- NHỊP HOẠT ĐỘNG -->
+      <section aria-labelledby="h-feed" style="display:flex;flex-direction:column;gap:10px">
+        <h2 id="h-feed" class="h2">Nhịp hoạt động</h2>
+        <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
+          <div class="card" role="alert" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px;border-color:var(--dngFg)">
+            <div style="font-weight:700;color:var(--dngFg)">Chưa tải được thông báo lương và bảng công.</div>
+            <div class="note">Kiểm tra mạng rồi thử lại. Máy chủ báo quá nhiều yêu cầu (429): "Máy chủ đang bận, vui lòng thử lại sau ít phút."</div>
+            <button class="btn2" style="align-self:flex-start">Thử lại</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{hasNotices}}" hint-placeholder-val="{{ true }}">
+          <div class="card">
+            <a class="row" href="MobilePayDetail.dc.html" aria-label="Mở phiếu lương tháng 10/2026, đánh dấu đã đọc">
+              <span class="ico" aria-hidden="true" style="background:var(--blueBg);color:var(--blueFg)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><path d="M14 3v6h6"></path><path d="M8 13h8M8 17h5"></path></svg></span>
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Phiếu lương tháng 10 đã sẵn sàng</span><span class="note">09:02 · chạm để xem</span></span>
+              <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:var(--blueFg)"></span>
+            </a>
+            <a class="row" href="MobilePay.dc.html" aria-label="Mở bảng công tháng 10/2026, đánh dấu đã đọc">
+              <span class="ico" aria-hidden="true" style="background:var(--tealBg);color:var(--tealFg)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg></span>
+              <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Bảng công tháng 10 đã chốt</span><span class="note">Hôm qua · 26 ngày công / chuẩn 27</span></span>
+              <span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:var(--tealFg)"></span>
+            </a>
+          </div>
+          <div class="note">Chạm thẻ: đánh dấu đã đọc và mở đúng phiếu / bảng công của thông báo; thông báo không có mã phiếu mở danh sách Lương.</div>
+        </sc-if>
+        <sc-if value="{{noNotices}}" hint-placeholder-val="{{ false }}">
+          <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:4px"><div style="font-weight:700">{{emptyTitle}}</div><div class="note">{{emptyBody}}</div></div>
+        </sc-if>
       </section>
 
       <!-- THỜI TIẾT -->
-      <section class="card" aria-labelledby="h-wx" style="padding:16px;display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;align-items:center;gap:8px">
-          <h2 id="h-wx" class="h2" style="flex:1">Thời tiết</h2>
-          <button class="btn sm" onClick="{{openWx}}" style="min-height:44px" aria-haspopup="dialog">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-            Nơi tôi đang ở
-          </button>
-        </div>
-        <sc-if value="{{wxEmpty}}" hint-placeholder-val="{{ false }}">
-          <div class="sub">Chưa có dữ liệu thời tiết</div>
-        </sc-if>
-        <sc-if value="{{wxShow}}" hint-placeholder-val="{{ true }}">
-          <div style="display:flex;align-items:center;gap:16px">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--navy);flex:none"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"></path></svg>
-            <div style="flex:1;min-width:0">
-              <div style="font-weight:600">{{wxArea}}</div>
-              <div class="sub">Nhiều mây</div>
-            </div>
-            <div class="amt" style="font-size:28px;line-height:36px">31°C</div>
+      <section class="card" aria-labelledby="h-wx" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:center;gap:14px">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--coralFg)"><circle cx="8" cy="8" r="3"></circle><path d="M17.5 19H9a5 5 0 1 1 4.6-7h1.4a3.5 3.5 0 1 1 0 7"></path></svg>
+          <div style="flex:1;min-width:0">
+            <h2 id="h-wx" class="h2" style="font-size:15px">{{wxTitle}}</h2>
+            <div class="note">{{wxSub}}</div>
           </div>
-          <sc-if value="{{wxStale}}" hint-placeholder-val="{{ false }}">
-            <span class="chip warn" style="align-self:flex-start">Dữ liệu cũ · chưa cập nhật được</span>
-          </sc-if>
-        </sc-if>
-        <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
-          <div class="alert dng" role="alert">Chưa tải được dữ liệu mới. Kiểm tra mạng rồi thử lại.</div>
-        </sc-if>
-        <div class="note">{{wxNote}}</div>
-        <a class="lnk note" href="https://api.met.no/doc/License" style="color:var(--navy);min-height:44px;display:inline-flex;align-items:center">MET Norway · CC BY 4.0</a>
+          <sc-if value="{{wxShow}}" hint-placeholder-val="{{ true }}"><div class="amt" style="font-size:28px;font-weight:600">31°</div></sc-if>
+        </div>
+        <sc-if value="{{wxStale}}" hint-placeholder-val="{{ false }}"><span class="tag" style="align-self:flex-start;background:var(--warnBg);color:var(--warnFg)">Dữ liệu cũ · chưa cập nhật được</span></sc-if>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn2" onClick="{{openWx}}" aria-haspopup="dialog" style="flex:1">Nơi tôi đang ở</button>
+          <a class="lnk" href="https://api.met.no/doc/License" style="font-size:12px">MET Norway · CC BY 4.0</a>
+        </div>
       </section>
-
       <!-- QUYỀN RIÊNG TƯ -->
-      <a class="card" href="MobileShift.dc.html" aria-label="Xem ca làm và quyền riêng tư" style="padding:16px;display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--navy)"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-        <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Công việc có nhịp. Riêng tư có ranh giới.</span><span class="sub" style="display:block">Xem trạng thái ca và chính sách ghi nhận vị trí.</span></span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--ink3)"><path d="m9 6 6 6-6 6"></path></svg>
+      <a class="card row" href="MobileShift.dc.html" aria-label="Xem ca làm và quyền riêng tư" style="border-top:1px solid var(--line)">
+        <span class="ico" aria-hidden="true" style="background:var(--blueBg);color:var(--navy)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
+        <span style="flex:1;min-width:0"><span style="display:block;font-weight:700">Công việc có nhịp. Riêng tư có ranh giới.</span><span class="note">Xem trạng thái ca và chính sách ghi nhận vị trí.</span></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--ink2)"><path d="m9 6 6 6-6 6"></path></svg>
       </a>
-      <div class="note">Chuyển động vào trang và rung phản hồi tắt khi bật Giảm chuyển động.</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="note" style="flex:1">Kéo xuống để làm mới · tự làm mới khi quay lại màn và khi có thông báo lương mới. Chuyển động và rung phản hồi tắt khi bật Giảm chuyển động.</span>
+        <button class="btn2" aria-label="Làm mới Hôm nay">Làm mới</button>
+      </div>
     </sc-if>
   </main>
 
   <nav class="tabbar" aria-label="Thanh tab">
     <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
       <a class="tab" href="{{t.href}}" aria-current="{{t.cur}}">
-        <span class="ico" aria-hidden="true">
-          <sc-if value="{{t.iTeam}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></sc-if>
-          <sc-if value="{{t.iHome}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg></sc-if>
-          <sc-if value="{{t.iShift}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></sc-if>
-          <sc-if value="{{t.iTasks}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg></sc-if>
-          <sc-if value="{{t.iPay}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path><path d="M16 15h2"></path></svg></sc-if>
-          <sc-if value="{{t.iMe}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></sc-if>
-        </span>
+        <sc-if value="{{t.iTeam}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></svg></sc-if>
+        <sc-if value="{{t.iHome}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg></sc-if>
+        <sc-if value="{{t.iShift}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></sc-if>
+        <sc-if value="{{t.iTasks}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg></sc-if>
+        <sc-if value="{{t.iPay}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path></svg></sc-if>
+        <sc-if value="{{t.iMe}}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg></sc-if>
         <span>{{t.label}}</span>
       </a>
     </sc-for>
@@ -362,11 +337,11 @@ a.btn{text-decoration:none;justify-content:center}
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="h-wxs">
       <div class="grab" aria-hidden="true"></div>
       <h2 id="h-wxs" class="h2">Thời tiết nơi bạn đang ở</h2>
-      <div class="sub">Lấy vị trí một lần, làm tròn khoảng 5 km rồi gửi tới MET Norway để xem dự báo. Không lưu lộ trình hoặc gửi vị trí này lên dashboard.</div>
+      <div style="color:var(--ink2)">Lấy vị trí một lần, làm tròn khoảng 5 km rồi gửi tới MET Norway để xem dự báo. Không lưu lộ trình hoặc gửi vị trí này lên dashboard.</div>
       <div class="note">Dùng được cả khi chưa vào ca. Có thể hỏi quyền vị trí của hệ điều hành. Lỗi có thể gặp: "Chưa được cấp quyền vị trí. Bạn vẫn có thể xem thời tiết Rạch Giá." · "Chưa lấy được vị trí. Thử lại ở nơi thoáng hơn." · "Đang dùng dự báo gần nhất; dữ liệu được giới hạn tải để tiết kiệm mạng."</div>
       <div style="display:flex;gap:8px">
-        <button class="btn" onClick="{{closeWx}}" style="flex:1;justify-content:center">Hủy</button>
-        <button class="btn pri" onClick="{{confirmWx}}" style="flex:1;justify-content:center">Cập nhật một lần</button>
+        <button class="btn2" onClick="{{closeWx}}" style="flex:1">Hủy</button>
+        <button class="btn" onClick="{{confirmWx}}" style="flex:1;min-height:44px;font-size:15px">Cập nhật một lần</button>
       </div>
     </section>
   </sc-if>
@@ -376,77 +351,59 @@ a.btn{text-decoration:none;justify-content:center}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { role: 'USER', st: 'ok', shift: 'idle', noPerm: false, wx: false, wxHere: false };
+    this.state = { role: 'USER', st: 'ok', shift: 'active', noPerm: false, wx: false, wxHere: false, money: false };
   }
   renderVals() {
-    const s = this.state;
-    const role = s.role, st = s.st, sh = s.shift;
-    const isStaff = role === 'USER';
-    const T = {
-      team: { label: 'Đội', href: 'MobileTeam.dc.html' }, home: { label: 'Hôm nay', href: 'MobileHome.dc.html' },
-      shift: { label: 'Ca làm', href: 'MobileShift.dc.html' }, tasks: { label: 'Công việc', href: 'MobileTasks.dc.html' },
-      pay: { label: 'Lương', href: 'MobilePay.dc.html' }, me: { label: 'Tôi', href: 'MobileProfile.dc.html' }
-    };
+    const s = this.state, role = s.role, st = s.st, sh = s.shift;
+    const isStaff = role === 'USER', isIT = role === 'IT';
+    const L = { team: ['Đội', 'MobileTeam.dc.html'], home: ['Hôm nay', 'MobileHome.dc.html'], shift: ['Ca làm', 'MobileShift.dc.html'], tasks: ['Công việc', 'MobileTasks.dc.html'], pay: ['Lương', 'MobilePay.dc.html'], me: ['Tôi', 'MobileProfile.dc.html'] };
     const order = isStaff ? ['home', 'shift', 'tasks', 'pay', 'me'] : ['team', 'home', 'shift', 'tasks', 'me'];
-    const tabs = order.map(k => ({ label: T[k].label, href: T[k].href, cur: k === 'home' ? 'page' : null, iTeam: k === 'team', iHome: k === 'home', iShift: k === 'shift', iTasks: k === 'tasks', iPay: k === 'pay', iMe: k === 'me' }));
-    const body = st !== 'loading' && st !== 'denied';
-    const info = {
-      idle: ['Chưa vào ca', 'mute', '00h 00m', 'Chưa bắt đầu ca', 'Một ngày mới, một nhịp làm việc mới.'],
-      late: ['Chưa vào ca', 'mute', '00h 00m', 'Chưa bắt đầu ca', 'Một ngày mới, một nhịp làm việc mới.'],
-      active: ['Trong ca', 'ok', '03h 12m', 'Ca làm đang mở', 'Công việc đang vào nhịp.'],
-      brk: ['Tạm nghỉ', 'warn', '02h 40m', 'Đang tạm nghỉ · mở ca để tiếp tục', 'Công việc đang vào nhịp.'],
-      ot: ['Tăng ca', 'info', '09h 05m', 'Đang tăng ca · GPS ghi tới 22:00', 'Công việc đang vào nhịp.'],
-      end: ['Đã kết thúc', 'mute', '09h 15m', 'Ca hôm nay đã kết thúc lúc 17:30', 'Một ngày mới, một nhịp làm việc mới.']
+    const tabs = order.map(k => ({ label: L[k][0], href: L[k][1], cur: k === 'home' ? 'page' : null, iTeam: k === 'team', iHome: k === 'home', iShift: k === 'shift', iTasks: k === 'tasks', iPay: k === 'pay', iMe: k === 'me' }));
+    const I = {
+      idle: ['Chưa vào ca', '#CBD5E1', '00h 00m', 'Vào ca 07:30–08:15', 0, 'một ngày mới bắt đầu.', 'Chưa bật', '0', '0', ''],
+      late: ['Chưa vào ca', '#CBD5E1', '00h 00m', 'Đã quá 08:15', 0, 'một ngày mới bắt đầu.', 'Chưa bật', '0', '0', ''],
+      active: ['Trong ca', '#4ADE9E', '03h 12m', 'Vào ca 07:42\nKhông tạm rời', 32, 'công việc đang vào nhịp.', 'Đang ghi', '214', '2', ''],
+      brk: ['Tạm rời ca', '#FFD27A', '02h 40m', 'Vào ca 07:42\nTạm rời 25 phút', 27, 'nghỉ một chút nhé.', 'Tạm dừng', '186', '0', ''],
+      ot: ['Tăng ca', '#C4B1FF', '09h 05m', 'Vào ca 07:42\nTăng ca tới 22:00', 100, 'cảm ơn bạn đã ở lại.', 'Tới 22:00', '402', '1', '22:00'],
+      end: ['Đã kết thúc', '#CBD5E1', '09h 15m', 'Vào 07:42 · ra 17:30\nTạm rời 30 phút', 100, 'xong việc hôm nay rồi!', 'Đã tắt', '389', '0', '']
     }[sh];
-    const isIT = role === 'IT';
-    const canStart = sh === 'idle' || (sh === 'late' && isIT);
-    const offline = st === 'offline';
-    const empty = st === 'empty';
-    const errored = st === 'error';
-    const todosAll = [
-      { count: '1', tone: 'warn', title: 'Báo cáo ngày chưa gửi', sub: 'Hạn trong hôm nay', href: 'MobileReport.dc.html', roles: 'all' },
-      { count: '1', tone: 'info', title: 'Đơn nghỉ 05/11 đang chờ duyệt', sub: 'Nghỉ phép năm · gửi 02/11', href: 'MobileLeave.dc.html', roles: 'all' },
-      { count: '3', tone: 'warn', title: 'Đơn nghỉ cần bạn duyệt', sub: 'Trong phòng/đội được gán', href: 'MobileLeave.dc.html', roles: ['MANAGER', 'ADMIN', 'SUPER_ADMIN'], mk: 'THEO QUYỀN', mkCls: 'role' },
-      { count: '2', tone: 'mute', title: 'Công việc đang mở', sub: '1 việc đến hạn hôm nay', href: 'MobileTasks.dc.html', roles: 'all' }
-    ];
-    const todos = todosAll.filter(t => t.roles === 'all' || t.roles.indexOf(role) >= 0).map(t => ({ count: t.count, tone: t.tone, title: t.title, sub: t.sub, href: t.href, mk: t.mk || '', mkCls: t.mk ? t.mkCls : 'none' }));
-    const notices = (empty || errored) ? [] : [
-      { kind: 'Phiếu lương', time: '09:02', title: 'Phiếu lương tháng 10/2026 đã sẵn sàng', body: 'Thực nhận 8.500.000 ₫ (mẫu). Chạm để xem phiếu.', aria: 'Mở phiếu lương tháng 10/2026, đánh dấu đã đọc' },
-      { kind: 'Bảng công', time: 'Hôm qua', title: 'Bảng công tháng 10/2026 đã chốt', body: '26 ngày công / công chuẩn 27 (31 ngày − 4) (mẫu).', aria: 'Mở bảng công tháng 10/2026, đánh dấu đã đọc' }
-    ];
-    const emptyByShift = (sh === 'active' || sh === 'ot') ? ['Ca làm của bạn đang mở', 'Xem trạng thái và thao tác trong mục Ca làm.'] : (sh === 'brk' ? ['Ca làm của bạn đang mở', 'Bạn đang tạm nghỉ. Mở ca để xem các thao tác.'] : ['Mọi thứ đã sẵn sàng', 'Vào ca khi bạn muốn bắt đầu.']);
+    const offline = st === 'offline', empty = st === 'empty', errored = st === 'error';
+    const body = st !== 'loading' && st !== 'denied';
     const inShift = sh === 'active' || sh === 'ot' || sh === 'brk';
-    const setRole = (r) => () => this.setState({ role: r });
-    const setSt = (v) => () => this.setState({ st: v });
-    const setSh = (v) => () => this.setState({ shift: v });
+    const hasNotices = !empty && !errored;
+    const emptyBy = inShift ? ['Ca làm của bạn đang mở', sh === 'brk' ? 'Bạn đang tạm nghỉ. Mở ca để xem các thao tác.' : 'Xem trạng thái và thao tác trong mục Ca làm.'] : ['Mọi thứ đã sẵn sàng', 'Vào ca khi bạn muốn bắt đầu.'];
+    const set = (k, v) => () => this.setState({ [k]: v });
     return {
-      tabs,
-      rUS: role === 'USER', rMG: role === 'MANAGER', rAD: role === 'ADMIN', rSA: role === 'SUPER_ADMIN', rIT: isIT,
-      setUS: setRole('USER'), setMG: setRole('MANAGER'), setAD: setRole('ADMIN'), setSA: setRole('SUPER_ADMIN'), setIT: setRole('IT'),
+      tabs, isStaff,
+      rUS: isStaff, rMG: role === 'MANAGER', rAD: role === 'ADMIN', rSA: role === 'SUPER_ADMIN', rIT: isIT,
+      setUS: set('role', 'USER'), setMG: set('role', 'MANAGER'), setAD: set('role', 'ADMIN'), setSA: set('role', 'SUPER_ADMIN'), setIT: set('role', 'IT'),
       sOk: st === 'ok', sLoad: st === 'loading', sEmpty: empty, sErr: errored, sDeny: st === 'denied', sOff: offline,
-      setOk: setSt('ok'), setLoad: setSt('loading'), setEmpty: setSt('empty'), setErr: setSt('error'), setDeny: setSt('denied'), setOff: setSt('offline'),
+      setOk: set('st', 'ok'), setLoad: set('st', 'loading'), setEmpty: set('st', 'empty'), setErr: set('st', 'error'), setDeny: set('st', 'denied'), setOff: set('st', 'offline'),
       cIdle: sh === 'idle', cLate: sh === 'late', cAct: sh === 'active', cBrk: sh === 'brk', cOT: sh === 'ot', cEnd: sh === 'end',
-      setIdle: setSh('idle'), setLate: setSh('late'), setAct: setSh('active'), setBrk: setSh('brk'), setOT: setSh('ot'), setEnd: setSh('end'),
+      setIdle: set('shift', 'idle'), setLate: set('shift', 'late'), setAct: set('shift', 'active'), setBrk: set('shift', 'brk'), setOT: set('shift', 'ot'), setEnd: set('shift', 'end'),
       noPerm: s.noPerm, togglePerm: () => this.setState({ noPerm: !s.noPerm }),
       body,
-      headline: info[4],
-      shiftLabel: info[0], shiftTone: info[1], timer: info[2], hint: info[3],
-      canStart, lateBlocked: sh === 'late' && !isIT,
+      shiftLabel: I[0], dot: I[1], timer: I[2], since: I[3], pct: I[4], headline: I[5], gps: I[6], points: I[7], queue: offline ? '3' : I[8], tail: I[9],
+      dayAria: 'Tiến độ ngày làm việc ' + I[4] + '%',
+      canStart: sh === 'idle' || (sh === 'late' && isIT), lateBlocked: sh === 'late' && !isIT,
       startNote: isIT ? 'Vai trò IT không bị giới hạn khung 07:30–08:15.' : 'Ngoài 07:30–08:15 nút bị khoá.',
       openShift: inShift, openLabel: sh === 'brk' ? 'Mở Ca làm để tiếp tục' : 'Mở Ca làm',
-      syncLine: offline ? 'Ngoại tuyến · Dữ liệu được giữ trên thiết bị · 3 mục đang chờ đồng bộ' : (inShift ? '2 mục đang chờ đồng bộ' : 'Dữ liệu của bạn đã được đồng bộ'),
-      syncColor: offline ? 'var(--wt)' : 'var(--ink2)',
-      sEmptyTodo: empty, hasTodos: !empty, todos,
-      hasNotices: notices.length > 0, notices, noNotices: notices.length === 0 && !errored,
-      emptyTitle: emptyByShift[0], emptyBody: emptyByShift[1],
-      slipDot: !empty && !errored, sheetDot: !empty && !errored,
-      slipAria: (!empty && !errored) ? 'Phiếu lương, có phiếu mới chưa xem' : 'Phiếu lương',
-      sheetAria: (!empty && !errored) ? 'Bảng công, có bảng công mới chưa xem' : 'Bảng công',
+      showTeam: role === 'MANAGER' || role === 'ADMIN' || role === 'SUPER_ADMIN', canApprove: role !== 'IT',
       showStaff: !isStaff,
-      staffNote: isStaff ? '' : '"Nhân sự" (danh bạ) hiện với mọi vai trò khác Nhân viên; với quản lý/admin cũng có trong tab Đội.',
-      wxEmpty: empty, wxShow: !empty, wxStale: offline || errored,
-      wxArea: s.wxHere ? 'Khu vực gần bạn (~5 km)' : 'Rạch Giá',
-      wxNote: inShift ? 'Tự cập nhật tối đa 15 phút/lần; trong ca và trong khung GPS dùng vị trí đã làm tròn ~5 km, ngoài khung dùng khu vực mặc định.' : 'Chưa vào ca: dùng khu vực mặc định hoặc khu vực đã lưu; tự cập nhật tối đa 15 phút/lần.',
+      showMoney: s.money, toggleMoney: () => this.setState({ money: !s.money }),
+      moneyBtn: s.money ? 'Ẩn số tiền' : 'Hiện số tiền',
+      slipKey: empty ? 'Phiếu lương' : 'Lương T10',
+      money: empty ? 'Chưa có' : (errored ? '—' : (s.money ? '8.500.000 ₫' : '•••••• ₫')),
+      slipSub: empty ? 'Chưa có phiếu nào' : (errored ? 'Chưa tải được' : 'Bảng công 26/27'),
+      slipAria: empty ? 'Chưa có phiếu lương' : (s.money ? 'Lương tháng 10: 8.500.000 đồng, mở phiếu' : 'Lương tháng 10, số tiền đang ẩn, mở phiếu'),
+      hasTodos: !empty,
+      hasNotices, noNotices: !hasNotices && !errored, emptyTitle: emptyBy[0], emptyBody: emptyBy[1],
+      bellAria: hasNotices ? 'Thông báo, 2 chưa đọc' : 'Thông báo',
+      slipDotAria: hasNotices ? 'Phiếu lương, có phiếu mới chưa xem' : 'Phiếu lương',
+      sheetDotAria: hasNotices ? 'Bảng công, có bảng công mới chưa xem' : 'Bảng công',
+      wxShow: !empty, wxStale: offline || errored,
+      wxTitle: empty ? 'Thời tiết' : ((s.wxHere ? 'Khu vực gần bạn (~5 km)' : 'Rạch Giá') + ' · Nhiều mây'),
+      wxSub: empty ? 'Chưa có dữ liệu thời tiết' : (inShift ? 'Tự cập nhật tối đa 15 phút/lần · vị trí làm tròn ~5 km' : 'Khu vực mặc định hoặc đã lưu · tối đa 15 phút/lần'),
       wxOpen: s.wx, openWx: () => this.setState({ wx: true }), closeWx: () => this.setState({ wx: false }),
       confirmWx: () => this.setState({ wx: false, wxHere: true })
     };

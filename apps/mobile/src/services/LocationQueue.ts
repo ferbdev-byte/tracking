@@ -31,6 +31,13 @@ export const getUnsyncedLocations = async (userId: string) => {
   return allRows;
 };
 
+/** Read-only count for Hôm nay: points this user recorded since `sinceIso` (synced rows stay 7 days). */
+export const countLocationsSince = async (userId: string, sinceIso: string): Promise<number> => {
+  const db = await initDatabase();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM locations WHERE userId = ? AND deviceTime >= ?', userId, sinceIso);
+  return Number(row?.n) || 0;
+};
+
 export const markAsSynced = async (eventIds: string[]) => {
   const db = await initDatabase();
   for (let i = 0; i < eventIds.length; i += 500) {

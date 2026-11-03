@@ -101,13 +101,14 @@ export function TabIcon({ focused, children }: { focused: boolean; children: Rea
 export function BottomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabBar, { paddingBottom: insets.bottom }]} accessibilityRole="tablist">
+    <View style={[styles.tabDock, { paddingBottom: insets.bottom + 12 }]}>
+    <View style={styles.tabBar} accessibilityRole="tablist">
       {state.routes.map((route: any, index: number) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
         const badge = options.tabBarBadge != null;
         const Icon = TAB_ICONS[route.name] || Home;
-        const color = isFocused ? theme.colors.navy : theme.colors.inkMuted;
+        const color = isFocused ? theme.colors.onNavy : theme.colors.inkMuted;
 
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -121,7 +122,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
           <TouchableOpacity
             key={route.key}
             onPress={onPress}
-            style={styles.tabItem}
+            style={[styles.tabItem, isFocused && styles.tabItemActive]}
             activeOpacity={0.7}
             accessibilityRole="tab"
             accessibilityLabel={options.title + (badge ? PAY_BADGE_SUFFIX : '')}
@@ -139,6 +140,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
           </TouchableOpacity>
         );
       })}
+    </View>
     </View>
   );
 }
@@ -288,11 +290,14 @@ export default function AppNavigator({
 const c = theme.colors;
 const styles = StyleSheet.create({
   appRoot: { flex: 1, backgroundColor: c.canvas },
-  // Calm bottom bar: surface with a `line` hairline above, 60 px tabs, navy-tint pill on the current icon.
-  tabBar: { flexDirection: 'row', backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line },
-  tabItem: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2, gap: 2 },
+  // Direction A bottom bar: a floating surface pill (radius 22, soft shadow) over the canvas; the current tab
+  // is a navy pill with white icon and label. 56 px tabs keep the 44 px touch target.
+  tabDock: { paddingHorizontal: 12, paddingTop: 8, backgroundColor: c.canvas },
+  tabBar: { flexDirection: 'row', gap: 4, padding: 6, backgroundColor: c.surface, borderRadius: 22, shadowColor: c.ink, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2, gap: 2, borderRadius: 16 },
+  tabItemActive: { backgroundColor: c.navy },
   tabIcon: { width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tabIconActive: { backgroundColor: c.navyTint },
+  tabIconActive: {},
   tabDot: { position: 'absolute', top: 0, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
   tabText: { fontSize: 11, lineHeight: 14, fontWeight: '500', textAlign: 'center' },
   tabTextActive: { fontWeight: '600' },

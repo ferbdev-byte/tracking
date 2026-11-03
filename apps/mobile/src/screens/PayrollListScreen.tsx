@@ -288,7 +288,7 @@ export function PayrollSection({ navigation, params, title, onNewChange }: { nav
 /** Route `PayrollList` (Hôm nay shortcut, Tôi › "Bảng công của tôi", push without a slip id). */
 export default function PayrollListScreen({ navigation, route }: any) {
   return (
-    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScreenHeader
         title="Bảng công của tôi"
         subtitle="Chỉ bảng công của bạn, đã phát hành"
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   listHeadText: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },
   separator: { height: theme.spacing.s3 },
-  iconButton: { width: 44, height: 44, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 44, height: 44, borderRadius: theme.radius.control, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   cardBody: { gap: theme.spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },

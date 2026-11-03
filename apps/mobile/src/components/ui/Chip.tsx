@@ -35,7 +35,7 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: theme.spacing.sm, paddingVertical: 2, borderRadius: theme.radius.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.full },
   icon: { marginRight: theme.spacing.xs },
   label: { ...theme.typography.caption },
 });

@@ -199,7 +199,7 @@ export default function ReportScreen({ navigation }: any) {
 
   if (errorKind === 'noPermission') {
     return (
-      <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
         <ScreenHeader title="Báo cáo ngày" onBack={() => navigation.goBack()} />
         <StateView
           kind="noPermission"
@@ -270,7 +270,7 @@ export default function ReportScreen({ navigation }: any) {
   );
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader
         title="Báo cáo ngày"
         subtitle="Một báo cáo mỗi ngày, sửa được trong ngày"

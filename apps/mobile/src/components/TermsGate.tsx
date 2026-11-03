@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ShieldCheck } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
@@ -71,6 +72,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
   if (allowed) return <>{children}</>;
   const loading = busy && !document;
   return <SafeAreaView style={s.root}>
+    <StatusBar style="dark" />
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>

@@ -1763,13 +1763,13 @@ export default function TrackingScreen({ navigation, route }: any) {
 
   return (
     <>
-      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
-        <View style={styles.header}>
+      <SafeAreaView style={styles.container} edges={["left", "right"]}>
+        <View style={[styles.header, { paddingTop: insets.top + sp.s3 }]}>
           <Text style={styles.headerTitle} accessibilityRole="header">Ca làm</Text>
           {/* Chạm 5 lần trong 2 giây để mở bảng chẩn đoán (chỉ developer). */}
           {isDeveloper && <Button title="DIAGNOSTIC ACTIVE" variant="secondary" size="sm" haptic={false} onPress={handleDiagBadgePress} accessibilityLabel="Chẩn đoán đang bật, chạm 5 lần để mở" />}
           <AnimatedButton onPress={openHistory} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Lịch sử check-in và ca">
-            <History size={22} color={c.ink} />
+            <History size={22} color={c.onNavy} />
           </AnimatedButton>
         </View>
         <ScrollView
@@ -1892,8 +1892,9 @@ export default function TrackingScreen({ navigation, route }: any) {
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, backgroundColor: c.surface, borderBottomWidth: 1, borderColor: c.line },
-  headerTitle: { ...t.routeTitle, color: c.ink, flex: 1 },
+  // Direction A: navy band under the status bar, rounded bottom, white title.
+  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, paddingBottom: sp.s3, backgroundColor: c.navy, borderBottomLeftRadius: theme.radius.sheet, borderBottomRightRadius: theme.radius.sheet },
+  headerTitle: { ...t.pageTitle, color: c.onNavy, flex: 1 },
   scrollContent: { flexGrow: 1, paddingTop: sp.s4, gap: sp.s4 },
   pad: { paddingHorizontal: sp.s4 },
   activeShiftView: { paddingHorizontal: sp.s4, gap: sp.s4 },

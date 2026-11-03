@@ -200,7 +200,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
       '../services/MobileIdentity': { loginWithEmail: async () => ({}), loginWithGoogle: async () => null, resendVerification: async () => {}, identityError: () => 'x' },
       '../services/AccountSessions': { sessionDeviceLabel: () => 'FieldPulse · android' }, '../components/login/RegistrationPanel': 'RegistrationPanel',
       '../services/DiagnosticHelper': { clearDiagnosticData: async () => {} }, '../services/DeveloperAccessState': { applyDeveloperUser() {}, getDeveloperGeneration: () => 1 },
-      'react-native': nativeMock({ Keyboard: { dismiss() {} } }), 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+      'react-native': nativeMock({ Keyboard: { dismiss() {} } }), 'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' }, 'expo-status-bar': { StatusBar: 'StatusBar' },
       axios: { __esModule: true, default: { post: async (...args) => { posted.push(args); return postReply(); } } }, '@react-native-async-storage/async-storage': storage,
       'expo-haptics': { notificationAsync() {}, NotificationFeedbackType: {} }, '../services/SocketClient': { connectSocket: () => null, disconnectSocket() {} },
       '../services/TokenStorage': { getAuthToken: async () => 'token-new', setAuthToken: async () => true, removeAuthToken: async () => { removed++; return true; } },

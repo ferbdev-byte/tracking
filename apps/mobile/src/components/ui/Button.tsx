@@ -14,8 +14,8 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Calm: primary = navy fill; secondary = surface + control border; ghost = no chrome;
-// danger = outlined in danger-text (status colours are never large fills). `accent` and
+// Direction A: primary = coral fill (brand.coral, white text); secondary = surface + control border;
+// ghost = no chrome; danger = outlined in danger-text (status colours are never large fills). `accent` and
 // `outline` are kept for existing callers and render as primary / navy-outlined.
 export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -38,7 +38,7 @@ export interface ButtonProps {
   testID?: string;
 }
 
-const c = theme.colors;
+const c = theme.colors, b = theme.brand;
 const FILLED: ButtonVariant[] = ['primary', 'accent'];
 
 export default function Button({
@@ -91,7 +91,7 @@ export default function Button({
     >
       <Animated.View style={[styles.base, sizeStyle, variantStyle, isDisabled && styles.disabled, style, { transform: [{ scale }] }]}>
         {loading ? (
-          <ActivityIndicator size="small" color={FILLED.includes(variant) ? c.onNavy : c.navy} />
+          <ActivityIndicator size="small" color={FILLED.includes(variant) ? b.onCoral : c.navy} />
         ) : (
           <View style={styles.contentRow}>
             {icon && iconPosition === 'left' && <View style={styles.iconLeft}>{icon}</View>}
@@ -115,8 +115,8 @@ const styles = StyleSheet.create({
   size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants
-  primary: { backgroundColor: c.navy, borderColor: c.navy },
-  accent: { backgroundColor: c.navy, borderColor: c.navy },
+  primary: { backgroundColor: b.coral, borderColor: b.coral },
+  accent: { backgroundColor: b.coral, borderColor: b.coral },
   secondary: { backgroundColor: c.surface, borderColor: c.borderControl },
   outline: { backgroundColor: c.surface, borderColor: c.navy },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText },
@@ -126,8 +126,8 @@ const styles = StyleSheet.create({
   textSize_sm: { fontSize: 14, lineHeight: 20 },
   textSize_md: { fontSize: 14, lineHeight: 20 },
   textSize_lg: { fontSize: 16, lineHeight: 24 },
-  text_primary: { color: c.onNavy },
-  text_accent: { color: c.onNavy },
+  text_primary: { color: b.onCoral },
+  text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },
   text_outline: { color: c.navy },
   text_danger: { color: c.dangerText },

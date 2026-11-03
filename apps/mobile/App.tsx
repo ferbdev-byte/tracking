@@ -209,10 +209,11 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <NavigationContainer ref={navigationRef}>
+          {/* Direction A: every signed-in screen opens on a navy header, so status-bar content is light (MS-017).
+              Mounted first so Login and the terms gate (light canvas) can push their own dark style on top. */}
+          <StatusBar style="light" />
           <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
           <AppUpdateNotice />
-          {/* Calm is a light theme only: dark status-bar content on every device setting (MS-017). */}
-          <StatusBar style="dark" />
         </NavigationContainer>
       </SafeAreaProvider>
     </GestureHandlerRootView>

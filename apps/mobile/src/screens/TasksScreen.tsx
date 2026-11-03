@@ -270,7 +270,7 @@ export default function TasksScreen({ navigation }: any) {
   }
 
   return (
-    <ScreenReveal><SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScreenHeader title="Công việc" subtitle="Nhiệm vụ được giao cho bạn" right={refreshButton} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
