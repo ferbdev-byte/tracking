@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { getAuthToken } from '../services/TokenStorage';
 import { getPushAccount, notificationDestination, registerPushNotifications } from '../services/PushNotifications';
 
-type Navigation = { navigate: (screen: string, params?: { slipId?: string; screen?: string }) => void };
+type Navigation = { navigate: (screen: string, params?: Record<string, any>) => void };
 export default function PushNotificationsBridge({ navigation }: { navigation: Navigation }) {
   useEffect(() => {
     if (Platform.OS === 'web') return;

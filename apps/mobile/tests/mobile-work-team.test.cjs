@@ -36,6 +36,7 @@ Module._load = function (id, parent, main) {
   if (id === 'expo-haptics') return {};
   if (id === 'react-native-svg') { const el = tag => ({ children, ...p }) => React.createElement(tag, p, children); return { __esModule: true, default: el('svg'), Path: el('path'), Circle: el('circle'), G: el('g') }; }
   if (id === 'expo-blur') return { BlurView: ({ children }) => children };
+  if (id === 'expo-image-picker') return { requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: async () => ({ canceled: true }) };
   if (id === 'expo-sqlite') return fakeSqlite;
   if (id === 'axios') return { __esModule: true, default: axios };
   if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: net.connected }) } };

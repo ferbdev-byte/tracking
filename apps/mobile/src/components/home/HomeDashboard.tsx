@@ -132,10 +132,10 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Text style={s.heroSub}>{today}</Text>
           <Text style={s.heroTitle} accessibilityRole="header">Chào {first}, {active ? 'công việc đang vào nhịp.' : 'một ngày mới bắt đầu.'}</Text>
         </View>
-        <View style={s.round} accessible accessibilityRole="text" accessibilityLabel={unread ? `${unread} thông báo chưa đọc` : 'Không có thông báo chưa đọc'}>
+        <AnimatedButton onPress={() => p.onNavigate('Notifications')} style={s.round} accessibilityRole="button" accessibilityLabel={unread ? `${unread} thông báo chưa đọc, mở hộp thông báo` : 'Không có thông báo chưa đọc, mở hộp thông báo'}>
           <Bell size={22} color={c.onNavy} />
           {unread > 0 && <View style={s.count}><Text style={s.countText}>{unread > 9 ? '9+' : unread}</Text></View>}
-        </View>
+        </AnimatedButton>
         <AnimatedButton onPress={() => p.onNavigate('ProfileTab')} accessibilityRole="button" accessibilityLabel="Mở hồ sơ cá nhân" style={s.round}>
           {p.avatarUrl ? <Image source={{ uri: p.avatarUrl }} style={s.avatar} /> : <Text style={s.avatarLetter}>{p.name.charAt(0).toUpperCase()}</Text>}
         </AnimatedButton>

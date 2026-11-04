@@ -119,6 +119,11 @@ export async function markNotificationRead(id: string): Promise<void> {
   );
 }
 
+export async function markAllNotificationsRead(): Promise<void> {
+  const token = await getAuthToken();
+  await axios.post(`${API_URL}/api/v1/notifications/read-all`, {}, { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 });
+}
+
 // ==========================================
 // API & TYPES CHO PHIẾU LƯƠNG KẾ TOÁN (SALARY SLIPS)
 // ==========================================

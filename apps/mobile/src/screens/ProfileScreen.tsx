@@ -11,7 +11,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
+import { CalendarClock, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
@@ -240,6 +240,7 @@ export default function ProfileScreen({ navigation }: any) {
           <Group title="Việc của tôi">
             <Row icon={CalendarDays} title="Nghỉ phép" subtitle={role === 'MANAGER' ? 'Tạo đơn của bạn; duyệt đơn trong phạm vi đội' : 'Tạo, hủy đơn và xem trạng thái'} onPress={() => go('LeaveScreen')} />
             <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
+            <Row icon={CalendarClock} title="Ngày công của tôi" subtitle="Đi làm, đi trễ, tăng ca theo từng ngày" onPress={() => go('MyTimesheet')} />
             <Row icon={History} title="Lịch sử check-in" subtitle="Check-in và ca theo ngày, có ảnh và vị trí" onPress={() => go('CheckinHistory')} />
             {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" subtitle="Tìm theo tên, mã NV, SĐT; gọi điện" onPress={() => go('StaffScreen')} /> : null}
           </Group>

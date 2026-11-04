@@ -1,17 +1,26 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Image, TouchableOpacity } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, MapPin, Play } from 'lucide-react-native';
+import { Check, MapPin, Play, Camera, X } from 'lucide-react-native';
 import { theme } from '../theme';
-import { Button, Card, Chip, ScreenHeader, StateView } from '../components/ui';
-import { formatVnDate } from '../components/DatePickerModal';
+import { Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
+import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
+import { completeTask, dueLabel, isOverdue, TASK_PHOTO_MAX } from '../api/tasks';
+import { shrinkCheckinPhoto } from '../utils/checkinPhoto';
 import {
   Task, TaskPoint, PendingTaskUpdate, RejectedTaskUpdate, queueTaskUpdate, syncTaskUpdates,
   listPendingTaskUpdates, getRejectedTaskUpdates, retryRejectedTaskUpdate, dismissRejectedTaskUpdate,
 } from '../services/TaskQueue';
 import { taskStatus, updateBelongsTo, RejectedUpdateCard } from './TasksScreen';
+
+/** What "Báo xong" needs: the plain (offline-capable) status change, or the online upload with photos/note. */
+export function completionMode(requirePhoto: boolean | undefined, photos: number, note: string): 'queue' | 'upload' | 'needPhoto' {
+  if (requirePhoto && photos === 0) return 'needPhoto';
+  return photos > 0 || note.trim() ? 'upload' : 'queue';
+}
 
 const coord = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(5) : '—');
 
@@ -22,6 +31,39 @@ export default function TaskDetailScreen({ route, navigation }: any) {
   const [rejected, setRejected] = useState<RejectedTaskUpdate[]>([]);
   const [failure, setFailure] = useState<{ title: string; retry: () => void } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [doneOpen, setDoneOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [photos, setPhotos] = useState<{ uri: string }[]>([]);
+  const [sending, setSending] = useState(false);
+  const [doneError, setDoneError] = useState<string | null>(null);
+
+  const takePhoto = async () => {
+    setDoneError(null);
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) { setDoneError('Cần quyền camera để chụp ảnh báo xong. Bật trong cài đặt của máy.'); return; }
+      const shot = await ImagePicker.launchCameraAsync({ quality: 0.7 });
+      if (shot.canceled || !shot.assets?.[0]) return;
+      const a = shot.assets[0];
+      const uri = await shrinkCheckinPhoto({ uri: a.uri, width: a.width, height: a.height });
+      setPhotos(prev => [...prev, { uri }].slice(0, TASK_PHOTO_MAX));
+    } catch { setDoneError('Không mở được camera.'); }
+  };
+
+  const submitDone = async () => {
+    const mode = completionMode(task.requirePhoto, photos.length, note);
+    if (mode === 'needPhoto') { setDoneError('Việc này cần ít nhất 1 ảnh.'); return; }
+    if (mode === 'queue') { setDoneOpen(false); await handleUpdateTaskStatus('COMPLETED'); return; }
+    setSending(true); setDoneError(null);
+    try {
+      const updated = await completeTask(task.id, photos, note);
+      setTask({ ...task, ...(updated || {}), status: 'COMPLETED', points: task.points });
+      setDoneOpen(false); setPhotos([]); setNote('');
+    } catch (e: any) {
+      const st = errorStatus(e);
+      setDoneError(e?.response?.data?.error || (st ? `Không báo xong được (máy chủ trả ${st}).` : 'Không có mạng. Báo xong kèm ảnh cần mạng; thử lại khi có sóng.'));
+    } finally { setSending(false); }
+  };
 
   useEffect(() => {
     if (!userId) {
@@ -143,7 +185,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           </View>
           <Text style={styles.taskName}>{task.name}</Text>
           {task.description ? <Text style={styles.taskDesc}>{task.description}</Text> : null}
-          <Text style={styles.meta}>{done}/{points.length} điểm hẹn · Tạo {formatVnDate(task.createdAt)}</Text>
+          <Text style={styles.meta}>{done}/{points.length} điểm hẹn · Tạo {formatVnDate(task.createdAt)}{task.createdByName ? ` · ${task.createdByName} giao` : ''}</Text>
+          {task.dueAt || task.requirePhoto ? (
+            <View style={[styles.chipRow, { marginTop: theme.spacing.sm }]}>
+              {task.dueAt ? <Chip label={dueLabel({ status: task.status, dueAt: task.dueAt })} tone={isOverdue({ status: task.status, dueAt: task.dueAt }) ? 'danger' : 'warn'} /> : null}
+              {task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
+            </View>
+          ) : null}
 
           {task.status === 'PENDING' && (
             <Button
@@ -160,12 +208,13 @@ export default function TaskDetailScreen({ route, navigation }: any) {
               title="Hoàn thành việc"
               size="lg"
               icon={<Check size={18} color={theme.colors.onNavy} />}
-              onPress={() => handleUpdateTaskStatus('COMPLETED')}
+              onPress={() => { setDoneError(null); setDoneOpen(true); }}
               accessibilityLabel="Hoàn thành nhiệm vụ"
               style={styles.mainBtn}
             />
           )}
-          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành. Không có thao tác lùi trạng thái.</Text>}
+          {task.status === 'COMPLETED' && <Text style={styles.meta}>Nhiệm vụ đã hoàn thành{task.completedAt ? ` lúc ${formatVnTime(task.completedAt)}` : ''}{task.photoCount ? ` · ${task.photoCount} ảnh` : ''}. Không có thao tác lùi trạng thái.</Text>}
+          {task.status === 'COMPLETED' && task.completionNote ? <Text style={styles.taskDesc}>"{task.completionNote}"</Text> : null}
           <Text style={styles.note}>Chỉ người được giao mới cập nhật được. Thao tác lưu trên máy trước rồi gửi ngay; mất mạng thì vào hàng đợi.</Text>
         </Card>
 
@@ -176,6 +225,31 @@ export default function TaskDetailScreen({ route, navigation }: any) {
           <Card>{points.map(renderPoint)}</Card>
         )}
       </ScrollView>
+
+      <Sheet visible={doneOpen} onClose={() => setDoneOpen(false)} title="Báo xong việc">
+        <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }} keyboardShouldPersistTaps="handled">
+          <Text style={styles.taskDesc}>{task.requirePhoto ? 'Người giao cần ít nhất 1 ảnh.' : 'Ảnh và ghi chú không bắt buộc.'} Tối đa {TASK_PHOTO_MAX} ảnh.</Text>
+          <View style={styles.photos}>
+            {photos.map((p, i) => (
+              <View key={p.uri}>
+                <Image source={{ uri: p.uri }} style={styles.photo} accessibilityLabel={`Ảnh ${i + 1}`} />
+                <TouchableOpacity onPress={() => setPhotos(prev => prev.filter(x => x.uri !== p.uri))} style={styles.photoX} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`}>
+                  <X size={16} color={theme.colors.onNavy} />
+                </TouchableOpacity>
+              </View>
+            ))}
+            {photos.length < TASK_PHOTO_MAX ? (
+              <TouchableOpacity onPress={takePhoto} style={[styles.photo, styles.photoAdd]} accessibilityRole="button" accessibilityLabel="Chụp ảnh báo xong">
+                <Camera size={24} color={theme.colors.navy} /><Text style={styles.meta}>Chụp ảnh</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <TextInput style={styles.noteInput} value={note} onChangeText={setNote} multiline maxLength={1000} placeholder="Ghi chú cho người giao (không bắt buộc)" placeholderTextColor={theme.colors.inkSubtle} accessibilityLabel="Ghi chú khi báo xong" />
+          {doneError ? <Text style={styles.error} accessibilityRole="alert">{doneError}</Text> : null}
+          <Button title="Báo xong" size="lg" icon={<Check size={18} color={theme.colors.onNavy} />} onPress={submitDone} loading={sending} accessibilityLabel="Gửi báo xong" />
+          <Text style={styles.note}>Không ảnh, không ghi chú: lưu trên máy và gửi khi có mạng. Có ảnh hoặc ghi chú: cần mạng để gửi.</Text>
+        </ScrollView>
+      </Sheet>
     </SafeAreaView></ScreenReveal>
   );
 }
@@ -201,4 +275,10 @@ const styles = StyleSheet.create({
   pointName: { ...theme.typography.bodyStrong, color: c.ink },
   pointCoords: { ...theme.typography.mono, color: c.inkMuted },
   pointBtn: { alignSelf: 'flex-start', marginTop: theme.spacing.xs },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  photoAdd: { alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderControl },
+  photoX: { position: 'absolute', top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  noteInput: { ...theme.typography.body, color: c.ink, minHeight: 84, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
+  error: { ...theme.typography.bodyStrong, color: c.dangerText },
 });

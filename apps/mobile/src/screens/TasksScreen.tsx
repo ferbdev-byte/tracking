@@ -1,9 +1,9 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
+import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { MapPin, Clock, RefreshCw, AlertTriangle } from 'lucide-react-native';
+import { MapPin, Clock, RefreshCw, AlertTriangle, Plus, UserRound } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Card, Chip, ChipTone, ScreenHeader, StateView, Sheet, Button, errorStateKind } from '../components/ui';
@@ -13,6 +13,10 @@ import {
   listPendingTaskUpdates, getRejectedTaskUpdates, retryRejectedTaskUpdate, dismissRejectedTaskUpdate,
 } from '../services/TaskQueue';
 import { syncAll } from '../services/SyncService';
+import { AssignedFilter, AssignedTask, dueLabel, filterAssigned, getAssignedTasks, getTaskPhotos, isOverdue } from '../api/tasks';
+
+/** Roles that may assign work (same as the Đội tab); the server still checks each person's scope. */
+export const ASSIGN_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
 
 // ---- Shared task presentation (also used by TaskDetailScreen) ----
 export const TASK_STATUS: Record<string, { label: string; tone: ChipTone }> = {
@@ -75,6 +79,13 @@ export function TaskCard({ task, pending, rejected, onPress }: { task: Task; pen
         <Chip label={st.label} tone={st.tone} />
       </View>
       {task.description ? <Text style={styles.cardDesc} numberOfLines={2}>{task.description}</Text> : null}
+      {task.createdByName || task.dueAt || task.requirePhoto ? (
+        <View style={styles.assignRow}>
+          {task.createdByName ? <Text style={styles.footText}>{task.createdByName} giao</Text> : null}
+          {task.dueAt ? <Chip label={dueLabel({ status: task.status, dueAt: task.dueAt })} tone={isOverdue({ status: task.status, dueAt: task.dueAt }) ? 'danger' : 'warn'} /> : null}
+          {task.requirePhoto && task.status !== 'COMPLETED' ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}
+        </View>
+      ) : null}
       {total > 0 ? (
         <View style={styles.progressTrack} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View style={[styles.progressFill, { width: `${(done / total) * 100}%`, backgroundColor: task.status === 'COMPLETED' ? theme.colors.successText : theme.colors.navy }]} />
@@ -117,7 +128,82 @@ export function RejectedUpdateCard({ item, taskName, onRetry, onDismiss, busy }:
   );
 }
 
-export default function TasksScreen({ navigation }: any) {
+const assignedTone = (t: AssignedTask, now: number): { label: string; tone: ChipTone } =>
+  t.status === 'COMPLETED' ? { label: 'Đã xong', tone: 'ok' } : isOverdue(t, now) ? { label: dueLabel(t, now), tone: 'danger' } : taskStatus(t.status);
+
+/** "Đã giao": what I assigned, filtered Đang làm / Quá hạn / Xong hôm nay. */
+export function AssignedList({ list, now, filter, onFilter, onOpen }: { list: AssignedTask[]; now: number; filter: AssignedFilter; onFilter: (f: AssignedFilter) => void; onOpen: (t: AssignedTask) => void }) {
+  const chips: [AssignedFilter, string][] = [['open', 'Đang làm'], ['late', 'Quá hạn'], ['done', 'Xong hôm nay']];
+  const shown = filterAssigned(list, filter, now);
+  return (
+    <>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} accessibilityLabel="Lọc việc đã giao">
+        {chips.map(([k, l]) => {
+          const n = filterAssigned(list, k, now).length;
+          const on = filter === k;
+          return (
+            <TouchableOpacity key={k} onPress={() => onFilter(k)} style={[styles.filter, on && styles.filterOn]} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${l}, ${n} việc`}>
+              <Text style={[styles.filterText, on && styles.filterTextOn]}>{l} {n}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+      {shown.length === 0 ? (
+        <StateView kind="empty" title={filter === 'late' ? 'Không có việc quá hạn' : filter === 'done' ? 'Hôm nay chưa ai báo xong' : 'Chưa có việc đang làm'} message='Bấm "Giao việc" để giao việc mới.' />
+      ) : (
+        <Card padding="xs">
+          {shown.map((t, i) => {
+            const st = assignedTone(t, now);
+            const sub = t.status === 'COMPLETED'
+              ? `${t.assigneeName} · Xong ${formatVnTime(t.completedAt)}${t.photoCount ? ` · ${t.photoCount} ảnh` : ''}`
+              : `${t.assigneeName} · ${dueLabel(t, now)}`;
+            return (
+              <TouchableOpacity key={t.id} onPress={() => onOpen(t)} style={[styles.aRow, i > 0 && styles.aRowLine]} accessibilityRole="button" accessibilityLabel={`${t.name}, ${sub}, ${st.label}`} accessibilityHint="Mở chi tiết việc đã giao">
+                <View style={styles.aAv}><Text style={styles.aAvText}>{t.assigneeName.charAt(0).toUpperCase()}</Text></View>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Text style={styles.aName}>{t.name}</Text>
+                  <Text style={styles.footText}>{sub}</Text>
+                  {t.completionNote ? <Text style={styles.aNote} numberOfLines={2}>"{t.completionNote}"</Text> : null}
+                  {t.status !== 'COMPLETED' ? <View style={{ alignSelf: 'flex-start' }}><Chip label={st.label} tone={st.tone} /></View> : null}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** One assigned task: who, deadline, note and the completion photos (short-lived URLs). */
+export function AssignedDetail({ task, now }: { task: AssignedTask; now: number }) {
+  const [photos, setPhotos] = useState<string[] | null>(task.photoCount ? null : []);
+  useEffect(() => {
+    let alive = true;
+    if (task.photoCount) getTaskPhotos(task.id).then(u => { if (alive) setPhotos(u); }, () => { if (alive) setPhotos([]); });
+    return () => { alive = false; };
+  }, [task.id, task.photoCount]);
+  const st = assignedTone(task, now);
+  return (
+    <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }}>
+      <View style={styles.assignRow}><Chip label={st.label} tone={st.tone} />{task.requirePhoto ? <Chip label="Cần ảnh khi xong" tone="info" /> : null}</View>
+      <View style={styles.footItem}><UserRound size={16} color={theme.colors.inkMuted} /><Text style={styles.rejectedText}>{task.assigneeName}</Text></View>
+      <View style={styles.footItem}><Clock size={16} color={theme.colors.inkMuted} /><Text style={styles.rejectedText}>{dueLabel(task, now)} · giao {formatVnDate(task.createdAt)}</Text></View>
+      {task.description ? <Text style={styles.rejectedText}>{task.description}</Text> : null}
+      {task.status === 'COMPLETED' ? (
+        <View style={{ gap: theme.spacing.sm }}>
+          <Text style={styles.doneTitle}>Báo xong lúc {formatVnTime(task.completedAt)}</Text>
+          {task.completionNote ? <Text style={styles.rejectedText}>"{task.completionNote}"</Text> : null}
+          {photos === null ? <Text style={styles.hint}>Đang tải ảnh…</Text> : photos.length ? (
+            <View style={styles.photos}>{photos.map((u, i) => <Image key={u} source={{ uri: u }} style={styles.photo} accessibilityLabel={`Ảnh báo xong ${i + 1}`} />)}</View>
+          ) : task.photoCount ? <Text style={styles.hint}>Chưa tải được ảnh.</Text> : null}
+        </View>
+      ) : <Text style={styles.hint}>Người làm báo xong thì bạn nhận thông báo.</Text>}
+    </ScrollView>
+  );
+}
+
+export default function TasksScreen({ navigation, route }: any) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [pending, setPending] = useState<PendingTaskUpdate[]>([]);
   const [rejected, setRejected] = useState<RejectedTaskUpdate[]>([]);
@@ -127,12 +213,22 @@ export default function TasksScreen({ navigation }: any) {
   const [filter, setFilter] = useState<TaskFilter>('ALL');
   const [showRejected, setShowRejected] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [canAssign, setCanAssign] = useState(false);
+  const [view, setView] = useState<'mine' | 'assigned'>(route?.params?.view === 'assigned' ? 'assigned' : 'mine');
+  const [assigned, setAssigned] = useState<AssignedTask[] | null>(null);
+  const [assignedError, setAssignedError] = useState<unknown>(null);
+  const [aFilter, setAFilter] = useState<AssignedFilter>('open');
+  const [openTask, setOpenTask] = useState<AssignedTask | null>(null);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (route?.params?.view === 'assigned') setView('assigned'); }, [route?.params?.view, route?.params?.refresh]);
 
   const readUserId = useCallback(async () => {
     if (userId) return userId;
     try {
       const cachedUser = await AsyncStorage.getItem('user');
-      const uid = cachedUser ? JSON.parse(cachedUser)?.id || null : null;
+      const parsed = cachedUser ? JSON.parse(cachedUser) : null;
+      const uid = parsed?.id || null;
+      setCanAssign(ASSIGN_ROLES.includes(String(parsed?.role || '').toUpperCase()));
       if (uid) setUserId(uid);
       return uid as string | null;
     } catch {
@@ -146,11 +242,18 @@ export default function TasksScreen({ navigation }: any) {
     setRejected(r);
   }, []);
 
+  const loadAssigned = useCallback(async () => {
+    try { setAssigned(await getAssignedTasks()); setAssignedError(null); } catch (e) { setAssignedError(e); setAssigned(prev => prev || []); }
+  }, []);
+
   const loadData = useCallback(async () => {
+    setNow(Date.now());
     try {
       const uid = await readUserId();
       if (uid) {
         const result = await loadTasks(uid);
+        const cached = await AsyncStorage.getItem('user').catch(() => null);
+        if (ASSIGN_ROLES.includes(String((cached ? JSON.parse(cached) : null)?.role || '').toUpperCase())) loadAssigned();
         setTasks(result.tasks);
         setMeta(result);
         await refreshQueueState(uid);
@@ -196,6 +299,16 @@ export default function TasksScreen({ navigation }: any) {
   const failedKind = meta?.error && !meta.fromCache ? errorStateKind(meta.error) : null;
   const nameFor = (u: RejectedTaskUpdate) => shown.find(t => updateBelongsTo(t, u))?.name;
 
+  const segment = canAssign ? (
+    <View style={styles.seg} accessibilityRole="tablist">
+      {([['mine', 'Của tôi'], ['assigned', `Đã giao${assigned ? ` · ${filterAssigned(assigned, 'open', now).length}` : ''}`]] as const).map(([k, l]) => (
+        <TouchableOpacity key={k} onPress={() => setView(k)} style={[styles.segItem, view === k && styles.segItemOn]} accessibilityRole="tab" accessibilityState={{ selected: view === k }} aria-selected={view === k}>
+          <Text style={[styles.segText, view === k && styles.segTextOn]}>{l}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  ) : null;
+
   const refreshButton = (
     <TouchableOpacity onPress={handleRefresh} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Làm mới danh sách nhiệm vụ">
       <RefreshCw size={20} color={theme.colors.ink} />
@@ -203,7 +316,11 @@ export default function TasksScreen({ navigation }: any) {
   );
 
   let body: React.ReactNode;
-  if (loading) {
+  if (canAssign && view === 'assigned') {
+    body = assigned === null ? <StateView kind="loading" title="Đang tải việc đã giao…" />
+      : assignedError && !assigned.length ? <StateView kind="error" error={assignedError} title="Không tải được việc đã giao" onRetry={handleRefresh} />
+      : <AssignedList list={assigned} now={now} filter={aFilter} onFilter={setAFilter} onOpen={setOpenTask} />;
+  } else if (loading) {
     body = <StateView kind="loading" title="Đang tải nhiệm vụ…" />;
   } else if (failedKind === 'noPermission') {
     body = (
@@ -271,12 +388,13 @@ export default function TasksScreen({ navigation }: any) {
 
   return (
     <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <ScreenHeader title="Công việc" subtitle="Nhiệm vụ được giao cho bạn" right={refreshButton} />
+      <ScreenHeader title="Công việc" subtitle={canAssign ? 'Việc của bạn và việc bạn giao' : 'Nhiệm vụ được giao cho bạn'} right={refreshButton} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={theme.colors.navy} />}
         showsVerticalScrollIndicator={false}
       >
+        {segment}
         <Text style={styles.hint}>Tải lại mỗi khi mở tab · kéo xuống để làm mới</Text>
         {meta?.fromCache ? (
           <StateView
@@ -304,6 +422,16 @@ export default function TasksScreen({ navigation }: any) {
         ) : null}
         {body}
       </ScrollView>
+
+      {canAssign ? (
+        <TouchableOpacity onPress={() => navigation.navigate('AssignTask')} style={styles.fab} accessibilityRole="button" accessibilityLabel="Giao việc mới">
+          <Plus size={20} color={theme.colors.onNavy} strokeWidth={2.6} /><Text style={styles.fabText}>Giao việc</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <Sheet visible={!!openTask} onClose={() => setOpenTask(null)} title={openTask?.name}>
+        {openTask ? <AssignedDetail task={openTask} now={now} /> : null}
+      </Sheet>
 
       <Sheet visible={showRejected && rejected.length > 0} onClose={() => setShowRejected(false)} title="Cập nhật bị từ chối">
         <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }}>
@@ -351,4 +479,21 @@ const styles = StyleSheet.create({
   rejectedText: { ...theme.typography.body, color: c.ink },
   rejectedMeta: { ...theme.typography.caption, color: c.inkMuted },
   rejectedActions: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.xs },
+  doneTitle: { ...theme.typography.bodyStrong, color: c.ink },
+  assignRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.s3 },
+  seg: { flexDirection: 'row', backgroundColor: c.surfaceSunken, borderRadius: theme.radius.control, padding: theme.spacing.xxs },
+  segItem: { flex: 1, minHeight: 44, borderRadius: theme.radius.control, alignItems: 'center', justifyContent: 'center' },
+  segItemOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
+  segTextOn: { color: c.navy },
+  aRow: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.s3, minHeight: 64 },
+  aRowLine: { borderTopWidth: 1, borderTopColor: c.line },
+  aAv: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  aAvText: { ...theme.typography.bodyStrong, color: c.navy },
+  aName: { ...theme.typography.bodyStrong, color: c.ink },
+  aNote: { ...theme.typography.caption, color: c.ink },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  fab: { position: 'absolute', right: theme.spacing.md, bottom: TAB_BAR_HEIGHT + theme.spacing.md, minHeight: 52, paddingHorizontal: theme.spacing.lg, borderRadius: 16, backgroundColor: theme.brand.coral, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
 });

@@ -24,6 +24,13 @@ export interface Task {
   status: string;
   points: TaskPoint[];
   createdAt: string;
+  // Giao việc (04/11/2026): absent on older servers and cached lists.
+  dueAt?: string | null;
+  requirePhoto?: boolean;
+  createdByName?: string | null;
+  completedAt?: string | null;
+  completionNote?: string | null;
+  photoCount?: number;
 }
 
 export interface TaskLoad {

@@ -68,11 +68,14 @@ export async function unregisterPushNotifications(previousAccount?: PushAccount)
   await Notifications.clearLastNotificationResponseAsync().catch(() => {});
 }
 
-export function notificationDestination(data: Record<string, unknown>, userId: string): { screen: string; params?: { slipId?: string; screen?: string } } | null {
+export function notificationDestination(data: Record<string, unknown>, userId: string): { screen: string; params?: Record<string, any> } | null {
   if (data.userId !== userId) return null;
   if (data.type === 'PRIVACY_RESUME') return { screen: 'MainTabs', params: { screen: 'TrackingTab' } };
   const detail = typeof data.slipId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.slipId);
   if (data.type === 'SALARY_SLIP') return detail ? { screen: 'SalaryDetail', params: { slipId: data.slipId as string } } : { screen: 'SalaryList' };
   if (data.type === 'PAYROLL') return detail ? { screen: 'PayrollDetail', params: { slipId: data.slipId as string } } : { screen: 'PayrollList' };
+  if (data.type === 'TASK_ASSIGNED') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } };
+  if (data.type === 'TASK_DONE') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } };
+  if (data.type === 'LEAVE_DECISION') return { screen: 'LeaveScreen', params: { tab: 'mine' } };
   return null;
 }

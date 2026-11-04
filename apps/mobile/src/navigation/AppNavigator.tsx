@@ -35,6 +35,9 @@ import ManagerDashboardScreen from '../screens/ManagerDashboardScreen';
 import CheckinHistoryScreen from '../screens/CheckinHistoryScreen';
 import TasksScreen from '../screens/TasksScreen';
 import TaskDetailScreen from '../screens/TaskDetailScreen';
+import AssignTaskScreen from '../screens/AssignTaskScreen';
+import MyTimesheetScreen from '../screens/MyTimesheetScreen';
+import NotificationsScreen from '../screens/NotificationsScreen';
 import LeaveScreen from '../screens/LeaveScreen';
 import ReportScreen from '../screens/ReportScreen';
 import StaffScreen from '../screens/StaffScreen';
@@ -275,6 +278,9 @@ export default function AppNavigator({
         {/* Reachable for every role (IA §0.4); entry buttons live on Hôm nay / Tôi / Đội. */}
         <Stack.Screen name="CheckinHistory" component={CheckinHistoryScreen} />
         <Stack.Screen name="TaskDetail" component={TaskDetailScreen} />
+        <Stack.Screen name="AssignTask" component={AssignTaskScreen} />
+        <Stack.Screen name="MyTimesheet" component={MyTimesheetScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
         <Stack.Screen name="ReportScreen" component={ReportScreen} />
         <Stack.Screen name="StaffScreen" component={StaffScreen} />

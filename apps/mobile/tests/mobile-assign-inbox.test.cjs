@@ -1,0 +1,209 @@
+// Giao việc, Ngày công của tôi, Hộp thông báo (owner 04/11/2026): pure helpers + the real components rendered.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+for (const ext of ['.ts', '.tsx']) require.extensions[ext] = (mod, file) => mod._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText, file);
+global.__DEV__ = false;
+const React = require('react');
+const { renderToStaticMarkup } = require('react-dom/server');
+const RN = require('react-native-web');
+const Module = require('node:module');
+const original = Module._load;
+const http = { calls: [], handler: async () => ({ data: {} }) };
+const call = method => async (url, ...rest) => { http.calls.push({ method, url, body: method === 'get' ? undefined : rest[0], config: method === 'get' ? rest[0] : rest[1] }); return http.handler(method, url, rest); };
+const axios = { get: call('get'), put: call('put'), post: call('post') };
+const store = new Map();
+const AsyncStorage = { getItem: async k => (store.has(k) ? store.get(k) : null), setItem: async (k, v) => { store.set(k, String(v)); }, removeItem: async k => { store.delete(k); } };
+const anim = { duration() { return anim; }, delay() { return anim; } };
+Module._load = function (id, parent, main) {
+  if (id === 'react') return React;
+  if (id === 'react-native') return RN;
+  if (id === 'expo-haptics') return {};
+  if (id === 'expo-blur') return { BlurView: ({ children }) => children };
+  if (id === 'expo-image-picker') return { requestCameraPermissionsAsync: async () => ({ granted: true }), launchCameraAsync: async () => ({ canceled: true }) };
+  if (id === 'expo-notifications') return new Proxy({ AndroidImportance: {}, AndroidNotificationVisibility: {} }, { get: (t, k) => (k in t ? t[k] : () => undefined) });
+  if (id === 'expo-constants') return { __esModule: true, default: { expoConfig: {}, easConfig: { projectId: 'x' } } };
+  if (id === 'expo-device') return { isDevice: true };
+  if (id === 'expo-sqlite') return { openDatabaseAsync: async () => ({ execAsync: async () => {}, getAllAsync: async () => [], runAsync: async () => ({}) }) };
+  if (id === 'axios') return { __esModule: true, default: axios };
+  if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: true }) } };
+  if (id === '@react-native-async-storage/async-storage') return { __esModule: true, default: AsyncStorage };
+  if (id === 'react-native-safe-area-context') return { SafeAreaView: ({ children }) => React.createElement('div', null, children), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
+  if (id === 'react-native-reanimated') return { __esModule: true, default: { View: RN.View }, FadeInDown: anim };
+  if (id === '@react-navigation/native') return { useIsFocused: () => true, useFocusEffect: () => {} };
+  if (id === 'lucide-react-native') return original.call(this, require.resolve('lucide-react'), parent, main);
+  if (/(^|\/)TokenStorage$/.test(id)) return { getAuthToken: async () => 'tok' };
+  if (id === '../services/SyncService') return { syncAll: async () => {} };
+  return original.call(this, id, parent, main);
+};
+const h = React.createElement;
+const render = el => renderToStaticMarkup(el);
+const src = f => path.join(__dirname, '../src', f);
+const at = (s) => Date.parse(`${s}+07:00`);
+const NOW = at('2026-11-04T10:05:00'); // Wednesday
+
+const T = require(src('api/tasks.ts'));
+const Tasks = require(src('screens/TasksScreen.tsx'));
+const Detail = require(src('screens/TaskDetailScreen.tsx'));
+const Assign = require(src('screens/AssignTaskScreen.tsx'));
+const M = require(src('utils/myTimesheet.ts'));
+const Sheet = require(src('screens/MyTimesheetScreen.tsx'));
+const I = require(src('utils/inbox.ts'));
+const Inbox = require(src('screens/NotificationsScreen.tsx'));
+const Push = require(src('services/PushNotifications.ts'));
+
+(async () => {
+  // ---------- Giao việc: deadline choice ----------
+  assert.deepEqual(T.dueFromChoice('today', '11:30', NOW), { dueAt: '2026-11-04T11:30:00+07:00' });
+  assert.deepEqual(T.dueFromChoice('tomorrow', '8:05', NOW), { dueAt: '2026-11-05T08:05:00+07:00' });
+  assert.deepEqual(T.dueFromChoice('none', 'x', NOW), { dueAt: null });
+  assert.match(T.dueFromChoice('today', '09:00', NOW).error, /đã qua/);
+  assert.match(T.dueFromChoice('today', '25:00', NOW).error, /11:30/);
+  // late night in UTC is still "today" in Vietnam
+  assert.equal(T.dueFromChoice('tomorrow', '07:00', at('2026-11-04T23:30:00')).dueAt, '2026-11-05T07:00:00+07:00');
+
+  // ---------- due labels and the Đã giao filters ----------
+  const task = (id, extra) => ({ id, name: `Việc ${id}`, description: null, status: 'PENDING', assignedTo: 'u', assigneeName: 'Nguyễn Thu Chi', createdAt: '2026-11-04T00:00:00Z', dueAt: null, requirePhoto: false, completedAt: null, completionNote: null, photoCount: 0, ...extra });
+  assert.equal(T.dueLabel(task('a', { dueAt: '2026-11-04T11:30:00+07:00' }), NOW), 'Hạn 11:30');
+  assert.equal(T.dueLabel(task('a', { dueAt: '2026-11-05T09:00:00+07:00' }), NOW), 'Hạn 09:00 05/11');
+  assert.equal(T.dueLabel(task('a', { dueAt: '2026-11-04T08:00:00+07:00' }), NOW), 'Quá hạn 2 giờ');
+  assert.equal(T.dueLabel(task('a', { dueAt: '2026-11-04T10:00:00+07:00' }), NOW), 'Quá hạn 5 phút');
+  assert.equal(T.dueLabel(task('a', {}), NOW), 'Không có hạn');
+  assert.equal(T.isOverdue(task('a', { status: 'COMPLETED', dueAt: '2026-11-04T08:00:00+07:00' }), NOW), false, 'done is never overdue');
+  const list = [
+    task('soon', { dueAt: '2026-11-04T15:00:00+07:00', status: 'IN_PROGRESS' }),
+    task('late', { dueAt: '2026-11-04T08:00:00+07:00', assigneeName: 'Trần Bình' }),
+    task('free', {}),
+    task('done', { status: 'COMPLETED', completedAt: '2026-11-04T02:40:00Z', completionNote: 'Đủ hàng', photoCount: 2 }),
+    task('old', { status: 'COMPLETED', completedAt: '2026-11-03T02:40:00Z' }),
+  ];
+  assert.deepEqual(T.filterAssigned(list, 'open', NOW).map(t => t.id), ['late', 'soon', 'free'], 'overdue first, then by deadline, no deadline last');
+  assert.deepEqual(T.filterAssigned(list, 'late', NOW).map(t => t.id), ['late']);
+  assert.deepEqual(T.filterAssigned(list, 'done', NOW).map(t => t.id), ['done'], 'only today (VN)');
+
+  const board = render(h(Tasks.AssignedList, { list, now: NOW, filter: 'open', onFilter() {}, onOpen() {} }));
+  assert.match(board, /aria-label="Đang làm, 3 việc"/);
+  assert.match(board, /aria-label="Quá hạn, 1 việc"/);
+  assert.match(board, /aria-label="Xong hôm nay, 1 việc"/);
+  assert.match(board, /Trần Bình · Quá hạn 2 giờ/);
+  assert.match(board, /Nguyễn Thu Chi · Hạn 15:00/);
+  const doneBoard = render(h(Tasks.AssignedList, { list, now: NOW, filter: 'done', onFilter() {}, onOpen() {} }));
+  assert.match(doneBoard, /Nguyễn Thu Chi · Xong 09:40 · 2 ảnh/);
+  assert.match(doneBoard, /Đủ hàng/);
+  assert.match(render(h(Tasks.AssignedList, { list: [], now: NOW, filter: 'late', onFilter() {}, onOpen() {} })), /Không có việc quá hạn/);
+  assert.deepEqual(Tasks.ASSIGN_ROLES, ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT']);
+
+  // staff card shows who assigned it, the deadline and the photo rule
+  const card = render(h(Tasks.TaskCard, { task: { id: 't', name: 'Chụp kệ', description: null, status: 'PENDING', points: [], createdAt: '2026-11-04T00:00:00Z', createdByName: 'Tuấn', dueAt: '2099-01-01T11:30:00+07:00', requirePhoto: true }, pending: false, rejected: false, onPress() {} }));
+  assert.match(card, /Tuấn giao/);
+  assert.match(card, /Hạn 11:30 01\/01/);
+  assert.match(card, /Cần ảnh khi xong/);
+  const plainCard = render(h(Tasks.TaskCard, { task: { id: 't', name: 'Cũ', description: null, status: 'PENDING', points: [], createdAt: '2026-11-04T00:00:00Z' }, pending: false, rejected: false, onPress() {} }));
+  assert.doesNotMatch(plainCard, /giao<|Cần ảnh/, 'older tasks look as before');
+
+  // báo xong: queue (offline) only without photo/note; photo tasks need a photo
+  assert.equal(Detail.completionMode(false, 0, ''), 'queue');
+  assert.equal(Detail.completionMode(false, 0, ' ghi chú '), 'upload');
+  assert.equal(Detail.completionMode(false, 1, ''), 'upload');
+  assert.equal(Detail.completionMode(true, 0, 'có ghi chú'), 'needPhoto');
+  assert.equal(Detail.completionMode(true, 2, ''), 'upload');
+
+  // completeTask sends multipart with photos and the note
+  http.calls = []; http.handler = async () => ({ data: { data: { id: 't1', status: 'COMPLETED', photoCount: 1 } } });
+  const res = await T.completeTask('t1', [{ uri: 'file:///a.jpg' }], ' xong rồi ');
+  assert.equal(res.status, 'COMPLETED');
+  const sent = http.calls[0];
+  assert.equal(sent.method, 'post');
+  assert.match(sent.url, /\/api\/v1\/tasks\/t1\/complete$/);
+  assert.equal(sent.config.headers['Content-Type'], 'multipart/form-data');
+  await T.createTasks({ name: 'X', assigneeIds: ['a', 'b'], dueAt: null, requirePhoto: true });
+  assert.deepEqual(http.calls[1].body, { name: 'X', assigneeIds: ['a', 'b'], dueAt: null, requirePhoto: true });
+  assert.match(http.calls[1].url, /\/api\/v1\/tasks$/);
+
+  // assign form: people sorted (in shift first, then name), search, labels
+  const people = [
+    { id: '1', fullName: 'Lê Thị Mai', trackingStatus: 'NOT_STARTED', shift: { status: 'NOT_STARTED', startTime: null, endTime: null }, department: 'Kinh doanh' },
+    { id: '2', fullName: 'Phạm Quốc Huy', trackingStatus: 'LIVE', shift: { status: 'ACTIVE', startTime: '2026-11-04T00:40:00Z', endTime: null }, department: 'Kinh doanh', team: 'Rạch Giá' },
+    { id: '3', fullName: 'Nguyễn Thu Chi', trackingStatus: 'LIVE', shift: { status: 'ACTIVE', startTime: '2026-11-04T00:50:00Z', endTime: null }, department: 'Kho' },
+  ];
+  assert.deepEqual(Assign.pickable(people, '').map(p => p.id), ['3', '2', '1']);
+  assert.deepEqual(Assign.pickable(people, 'rạch').map(p => p.id), ['2']);
+  assert.equal(Assign.submitLabel(1), 'Giao việc');
+  assert.equal(Assign.submitLabel(3), 'Giao cho 3 người');
+  const pick = render(h(Assign.PersonPick, { emp: people[1], on: true, onToggle() {} }));
+  assert.match(pick, /role="checkbox"/);
+  assert.match(pick, /aria-checked="true"/);
+  assert.match(pick, /Phạm Quốc Huy, Đang trong ca · Kinh doanh • Rạch Giá/);
+
+  // ---------- Ngày công của tôi ----------
+  assert.deepEqual(M.monthRange(2026, 11, NOW), { startDate: '2026-11-01', endDate: '2026-11-04' }, 'current month stops today');
+  assert.deepEqual(M.monthRange(2026, 10, NOW), { startDate: '2026-10-01', endDate: '2026-10-31' });
+  assert.deepEqual(M.monthRange(2026, 2, NOW), { startDate: '2026-02-01', endDate: '2026-02-28' });
+  assert.equal(M.monthRange(2026, 12, NOW), null, 'no future month');
+  assert.deepEqual(M.shiftMonth(2026, 1, -1), { y: 2025, m: 12 });
+  assert.deepEqual(M.shiftMonth(2026, 12, 1), { y: 2027, m: 1 });
+  const D = (date, extra) => ({ date, checkinTime: null, checkoutTime: null, isLate: false, workHours: 0, overtimeHours: 0, leaveType: null, isForgotEndShift: false, ...extra });
+  const details = [
+    D('2026-11-02', { checkinTime: '07:41', checkoutTime: '17:33', workHours: 8 }),
+    D('2026-11-03', { checkinTime: '08:27', isLate: true, workHours: 7.5 }),
+    D('2026-11-04', { statusNote: 'Vắng không phép' }),
+    D('2026-11-01', { leaveType: 'P', statusNote: 'Nghỉ phép (P)' }),
+  ];
+  const today = '2026-11-04';
+  assert.equal(M.dayState(details[0], '2026-11-02', today), 'ok');
+  assert.equal(M.dayState(details[1], '2026-11-03', today), 'late');
+  assert.equal(M.dayState(details[2], '2026-11-04', today), 'absent');
+  assert.equal(M.dayState(details[3], '2026-11-01', today), 'leave');
+  assert.equal(M.dayState(D('2026-11-02', { checkinTime: '07:40', isForgotEndShift: true }), '2026-11-02', today), 'forgot');
+  assert.equal(M.dayState(undefined, '2026-11-05', today), 'future');
+  assert.equal(M.dayState(undefined, '2026-11-02', today), 'off');
+  const cells = M.calendarCells(2026, 11, details, NOW);
+  assert.equal(cells.filter(c => c.day === null).length, 6, '1/11/2026 is a Sunday: six blanks before it (Monday first)');
+  assert.equal(cells.filter(c => c.day !== null).length, 30);
+  assert.equal(cells.find(c => c.date === '2026-11-03').state, 'late');
+  assert.equal(cells.find(c => c.date === '2026-11-20').state, 'future');
+  assert.equal(M.initialDay(2026, 11, details, NOW), '2026-11-04');
+  assert.equal(M.initialDay(2026, 10, [D('2026-10-30', { workHours: 8 }), D('2026-10-31', {})], NOW), '2026-10-30');
+  assert.equal(M.dayTitle('2026-11-04'), 'Thứ Tư, 04/11');
+  assert.equal(M.hours(7.5), '7,5 giờ');
+  assert.equal(M.hours(0), '—');
+  const tiles = render(h(Sheet.SummaryTiles, { s: { totalWorkDays: 18, lateCount: 2, totalWorkHours: 140, totalOvertimeHours: 3.5, approvedLeaveDays: 1, unauthorizedLeaveDays: 0, forgotEndShiftDays: 1 } }));
+  for (const t of ['Ngày công: 18', 'Đi trễ: 2', 'Tăng ca: 3,5h', 'Nghỉ phép: 1', 'Vắng: 0', 'Quên kết ca: 1']) assert.match(tiles, new RegExp(`aria-label="${t}"`));
+  assert.match(render(h(Sheet.SummaryTiles, { s: null })), /aria-label="Ngày công: 0"/);
+
+  // ---------- Hộp thông báo ----------
+  assert.equal(I.inboxKind('SALARY_SLIP'), 'pay');
+  assert.equal(I.inboxKind('TASK_DONE'), 'task');
+  assert.equal(I.inboxKind('LEAVE_DECISION'), 'leave');
+  assert.equal(I.inboxKind('SUPPORT_REPORT'), 'sys');
+  assert.deepEqual(I.inboxDestination('SALARY_SLIP'), { screen: 'SalaryList' });
+  assert.deepEqual(I.inboxDestination('TASK_DONE'), { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } });
+  assert.deepEqual(I.inboxDestination('LEAVE_DECISION'), { screen: 'LeaveScreen', params: { tab: 'mine' } });
+  assert.equal(I.inboxDestination('BANK'), null, 'web-only notices open nothing');
+  const N = (id, ts, isRead, type = 'TASK_ASSIGNED') => ({ id, type, title: `T${id}`, body: 'b', isRead, timestamp: new Date(at(ts)).toISOString() });
+  const notes = [N('1', '2026-11-04T08:12:00', false), N('2', '2026-11-03T16:30:00', true, 'SALARY_SLIP'), N('3', '2026-11-02T09:00:00', false, 'SYSTEM'), N('4', '2026-11-04T00:10:00', true)];
+  assert.deepEqual(I.groupInbox(notes, false, NOW).map(g => [g.label, g.items.map(n => n.id)]), [['Hôm nay', ['1', '4']], ['Hôm qua', ['2']], ['Trước đó', ['3']]]);
+  assert.deepEqual(I.groupInbox(notes, true, NOW).map(g => [g.key, g.items.map(n => n.id)]), [['today', ['1']], ['older', ['3']]]);
+  assert.equal(I.inboxWhen(notes[0].timestamp, NOW), '08:12');
+  assert.equal(I.inboxWhen(notes[1].timestamp, NOW), '16:30');
+  assert.equal(I.inboxWhen(notes[2].timestamp, NOW), '02/11');
+  const row = render(h(Inbox.InboxRow, { n: notes[0], now: NOW, first: true, onPress() {} }));
+  assert.match(row, /aria-label="Chưa đọc\. T1\. b\. 08:12"/);
+  assert.doesNotMatch(render(h(Inbox.InboxRow, { n: notes[1], now: NOW, first: true, onPress() {} })), /Chưa đọc/);
+
+  // push taps open the same places
+  assert.deepEqual(Push.notificationDestination({ userId: 'u', type: 'TASK_ASSIGNED' }, 'u'), { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } });
+  assert.deepEqual(Push.notificationDestination({ userId: 'u', type: 'LEAVE_DECISION' }, 'u'), { screen: 'LeaveScreen', params: { tab: 'mine' } });
+  assert.equal(Push.notificationDestination({ userId: 'x', type: 'TASK_DONE' }, 'u'), null, 'another account: nothing');
+
+  // routes exist and the bell opens the inbox
+  const nav = fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8');
+  for (const r of ['AssignTask', 'MyTimesheet', 'Notifications']) assert.match(nav, new RegExp(`<Stack.Screen name="${r}"`));
+  assert.match(fs.readFileSync(src('components/home/HomeDashboard.tsx'), 'utf8'), /onNavigate\('Notifications'\)/);
+  assert.match(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /title="Ngày công của tôi"[^\n]*go\('MyTimesheet'\)/);
+
+  console.log('PASS mobile-assign-inbox: giao việc, báo xong, ngày công, hộp thông báo');
+})().catch(e => { console.error(e); process.exit(1); });
