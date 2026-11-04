@@ -243,6 +243,13 @@ model Task {
   status         String      @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED
   points         TaskPoint[]
   createdAt      DateTime    @default(now())
+  // Giao việc (04/11/2026): who assigned it, the deadline, and how it was reported done.
+  createdById      String?
+  dueAt            DateTime?
+  requirePhoto     Boolean     @default(false)
+  completedAt      DateTime?
+  completionNote   String?
+  completionPhotos String[]    @default([])
 
   // [NEW]
   organizationId String
@@ -250,6 +257,7 @@ model Task {
   @@index([organizationId])
   @@index([organizationId, assignedTo, status])
   @@index([assignedTo, createdAt])
+  @@index([organizationId, createdById, createdAt])
 }
 
 model TaskPoint {

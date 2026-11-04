@@ -9,7 +9,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, removePushToken, changePassword } from '../controllers/auth';
-import { getTasks, updateTaskStatus, updateTaskPointStatus } from '../controllers/tasks';
+import { getTasks, updateTaskStatus, updateTaskPointStatus, createTasks, getAssignedTasks, completeTask, getTaskPhotos, TASK_PHOTO_MAX } from '../controllers/tasks';
+import { getMyTimesheet } from '../controllers/admin/timesheet-reports.controller';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
 import { startShift, endShift, getCurrentShift, startBreak, endBreak, startOvertime } from '../controllers/attendance';
@@ -95,6 +96,14 @@ router.post('/auth/password/change', changePassword);
 
 router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 
+// Bảng công của tôi: the caller's own day-by-day công (same rules as /admin/timesheet-range).
+router.get('/me/timesheet', getMyTimesheet);
+
+// Giao việc: /tasks/assigned must stay above /tasks/:userId.
+router.post('/tasks', createTasks);
+router.get('/tasks/assigned', getAssignedTasks);
+router.post('/tasks/:taskId/complete', checkinUploadLimiter, upload.array('photos', TASK_PHOTO_MAX), completeTask);
+router.get('/tasks/:taskId/photos', getTaskPhotos);
 router.get('/tasks/:userId', getTasks);
 router.put('/tasks/:taskId/status', updateTaskStatus);
 router.put('/tasks/points/:pointId/status', updateTaskPointStatus);

@@ -99,6 +99,18 @@ export const updateTaskStatusSchema = z.object({
   }),
 });
 
+export const createTasksSchema = z.object({
+  name: z.string().trim().min(1, 'Nhập tên việc').max(200, 'Tên việc tối đa 200 ký tự'),
+  description: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().nullable(),
+  assigneeIds: z.array(z.string().min(1)).min(1, 'Chọn ít nhất một người').max(50, 'Tối đa 50 người một lần'),
+  dueAt: z.string().datetime({ offset: true, message: 'Hạn không hợp lệ' }).optional().nullable(),
+  requirePhoto: z.boolean().optional().default(false),
+});
+
+export const completeTaskSchema = z.object({
+  note: z.string().trim().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().nullable(),
+});
+
 export const updateTaskPointStatusSchema = z.object({
   status: z.enum(['PENDING', 'ARRIVED', 'COMPLETED'], {
     errorMap: () => ({ message: 'Trạng thái điểm công việc không hợp lệ' })

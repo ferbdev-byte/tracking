@@ -410,14 +410,20 @@ export const getDailyReconciliation = async (req: AuthorizedRequest, res: Respon
 
 
 
-export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) => {
+export const getTimesheetRange = (req: AuthorizedRequest, res: Response) => timesheetRange(req, res, false);
+/** GET /me/timesheet — the same day-by-day công, always for the caller only (no reports.view needed). */
+export const getMyTimesheet = (req: AuthorizedRequest, res: Response) => timesheetRange(req, res, true);
+
+async function timesheetRange(req: AuthorizedRequest, res: Response, self: boolean) {
   try {
     const authUser = req.authUser!;
     const parsed = timesheetQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Vui lòng cung cấp startDate và endDate (YYYY-MM-DD)' });
     }
-    const { startDate, endDate, department, userId } = parsed.data;
+    const { startDate, endDate } = parsed.data;
+    const department = self ? undefined : parsed.data.department;
+    const userId = self ? req.authUser!.id : parsed.data.userId;
 
     const { start: rangeStart } = getDayBoundsGMT7(startDate);
     const { end: rangeEnd } = getDayBoundsGMT7(endDate);
@@ -435,14 +441,15 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
       return res.status(400).json({ error: 'Khoảng thời gian tối đa được chọn là 31 ngày' });
     }
 
-    // RBAC Scopes
-    const userScope = await authService.resolveScope(authUser, 'reports.view', 'User');
-    const attendanceScope = await authService.resolveScope(authUser, 'reports.view', 'Attendance');
-    const checkinScope = await authService.resolveScope(authUser, 'reports.view', 'Checkin');
-    const leaveScope = await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
+    // RBAC Scopes (self: only the caller's own rows, in their organization)
+    const own = { userId: authUser.id, organizationId: authUser.organizationId };
+    const userScope = self ? { id: authUser.id, organizationId: authUser.organizationId } : await authService.resolveScope(authUser, 'reports.view', 'User');
+    const attendanceScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'Attendance');
+    const checkinScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'Checkin');
+    const leaveScope = self ? own : await authService.resolveScope(authUser, 'reports.view', 'LeaveRequest');
 
     const userWhere: any = {
-      AND: [
+      AND: self ? [userScope] : [
         { role: { in: ['USER', 'STAFF', 'ADMIN', 'SUPER_ADMIN'] } },
         userScope
       ]
@@ -984,7 +991,7 @@ export const getTimesheetRange = async (req: AuthorizedRequest, res: Response) =
     console.error('[Timesheet Range] Error:', error);
     res.status(500).json({ error: error.message || 'Internal server error' });
   }
-};
+}
 
 interface ReportCacheEntry {
   data: any;

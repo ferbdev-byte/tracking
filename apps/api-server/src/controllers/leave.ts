@@ -105,6 +105,22 @@ export const getLeaves = async (req: AuthorizedRequest, res: Response) => {
   }
 };
 
+// Loaded on first use (like services/accounting/notify.ts): expo-server-sdk is ESM and must not load with this module.
+const sendPushNotification = (...args: Parameters<typeof import('../services/notification').sendPushNotification>) =>
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  require('../services/notification').sendPushNotification(...args) as Promise<void>;
+const leaveDay = (d: Date) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit' }).formatToParts(new Date(d)).map(x => [x.type, x.value])); return `${p.day}/${p.month}`; };
+const leaveSpan = (l: { startDate: Date; endDate: Date }) => { const a = leaveDay(l.startDate), b = leaveDay(l.endDate); return a === b ? `ngày ${a}` : `${a}–${b}`; };
+/** Tell the requester the decision (in-app + push). Never blocks the response. */
+function notifyLeaveDecision(l: { id: string; userId: string; startDate: Date; endDate: Date }, status: string, reason?: string | null) {
+  try {
+    const ok = status === 'APPROVED';
+    const span = l.startDate && l.endDate ? ` ${leaveSpan(l)}` : '';
+    void sendPushNotification(l.userId, ok ? `Đơn nghỉ${span} đã được duyệt` : `Đơn nghỉ${span} bị từ chối`,
+      ok ? 'Bấm để xem đơn nghỉ' : `Lý do: ${reason || 'không ghi'}`, { type: 'LEAVE_DECISION', leaveId: l.id }).catch(() => {});
+  } catch { /* a notice must never fail the decision */ }
+}
+
 export const updateLeaveStatus = async (req: AuthorizedRequest, res: Response) => {
   try {
     const { authUser } = req;
@@ -161,6 +177,7 @@ export const updateLeaveStatus = async (req: AuthorizedRequest, res: Response) =
       }
     });
 
+    notifyLeaveDecision(leave, status, status === 'REJECTED' ? rejectReason : null);
     res.json({ data: updated });
   } catch (err: any) {
     console.error('Error updating leave status:', err);
@@ -301,6 +318,10 @@ export const bulkUpdateLeaveStatus = async (req: AuthorizedRequest, res: Respons
       });
 
       successIds = actuallyUpdated.map(l => l.id);
+      try {
+        const decided = await prisma.leaveRequest.findMany({ where: { id: { in: successIds } }, select: { id: true, userId: true, startDate: true, endDate: true } });
+        for (const l of decided) notifyLeaveDecision(l, status, status === 'REJECTED' ? rejectReason.trim() : null);
+      } catch { /* notices never fail the decision */ }
       const successSet = new Set(successIds);
 
       // Any candidate id not actually updated was handled concurrently by another admin
