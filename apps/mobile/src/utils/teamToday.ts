@@ -122,6 +122,21 @@ export function groupByUnit<E extends TeamEmployee>(list: E[], attention: Attent
   return units;
 }
 
+/** Hướng B (04/11/2026): three collapsible groups under "N người cần gọi". */
+export type TeamSection = 'working' | 'none' | 'ended';
+export const SECTION_ORDER: TeamSection[] = ['working', 'none', 'ended'];
+export const SECTION_LABEL: Record<TeamSection, string> = { working: 'Đang làm', none: 'Chưa vào ca', ended: 'Đã về' };
+const SIGNAL_RANK: Record<TeamGroup, number> = { lost: 0, stale: 1, hidden: 2, live: 3, ended: 4, none: 5 };
+/** In a shift → Đang làm (weak signal first); shift ended → Đã về; else Chưa vào ca. Names in Vietnamese order. */
+export function teamSections<E extends TeamEmployee>(list: E[]): Record<TeamSection, E[]> {
+  const out: Record<TeamSection, E[]> = { working: [], none: [], ended: [] };
+  for (const e of list) out[inShift(e) ? 'working' : teamGroup(e) === 'ended' ? 'ended' : 'none'].push(e);
+  const byName = (a: E, b: E) => nameOf(a).localeCompare(nameOf(b), 'vi');
+  out.working.sort((a, b) => SIGNAL_RANK[teamGroup(a)] - SIGNAL_RANK[teamGroup(b)] || byName(a, b));
+  out.none.sort(byName); out.ended.sort(byName);
+  return out;
+}
+
 /** One line under the name: "Vào 07:42 · 3 check-in · GPS 1 phút trước". */
 export function cardLine(e: TeamEmployee): string {
   const start = ms(e.shift?.startTime), end = ms(e.shift?.endTime);

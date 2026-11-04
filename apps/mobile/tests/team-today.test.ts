@@ -70,3 +70,10 @@ assert.deepStrictEqual(t.weekRange(at('10:00')), { startDate: '2026-11-02', endD
 const starts = t.startsFromTimesheet([{ userId: 'An', date: '2026-11-02', checkinTime: '07:40' }, { userId: 'An', date: '2026-11-03', checkinTime: '-' }, { userId: 'Bình', date: '2026-11-03', checkinTime: '07:50' }], 'An');
 assert.deepStrictEqual(starts, [at('07:40', '2026-11-02')]);
 console.log('team-today: groups, attention, filters, units, card line, week passed');
+
+// Hướng B: three groups. In a shift → Đang làm (weak signal first); ended → Đã về; else Chưa vào ca.
+const sec = t.teamSections(team);
+assert.deepStrictEqual(sec.working.map((e: any) => e.id), ['Bình', 'Chi', 'Dũng', 'An', 'Huy']);
+assert.deepStrictEqual(sec.ended.map((e: any) => e.id), ['Hà']);
+assert.deepStrictEqual(sec.none.map((e: any) => e.id), ['Em', 'Giang', 'Lan']);
+console.log('team-today: sections passed');
