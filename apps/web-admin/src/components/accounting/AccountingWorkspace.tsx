@@ -675,7 +675,7 @@ export default function AccountingWorkspace() {
                 setPage(0);
               }}
               className={inputStyle}
-              style={{ width: 170 }}
+              style={{ width: 216 }}
             />
           </label>
           <button
