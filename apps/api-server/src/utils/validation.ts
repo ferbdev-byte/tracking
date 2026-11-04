@@ -105,6 +105,11 @@ export const createTasksSchema = z.object({
   assigneeIds: z.array(z.string().min(1)).min(1, 'Chọn ít nhất một người').max(50, 'Tối đa 50 người một lần'),
   dueAt: z.string().datetime({ offset: true, message: 'Hạn không hợp lệ' }).optional().nullable(),
   requirePhoto: z.boolean().optional().default(false),
+  points: z.array(z.object({
+    name: z.string().trim().min(1, 'Nhập tên điểm').max(120, 'Tên điểm tối đa 120 ký tự'),
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+  })).max(10, 'Tối đa 10 điểm cần đến').optional().default([]),
 });
 
 export const completeTaskSchema = z.object({

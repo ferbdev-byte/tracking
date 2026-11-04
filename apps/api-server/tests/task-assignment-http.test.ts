@@ -214,6 +214,19 @@ async function main() {
     assert.deepEqual(n, ['Đơn nghỉ ngày 07/11 đã được duyệt | Bấm để xem đơn nghỉ', 'Đơn nghỉ ngày 09/11 bị từ chối | Lý do: Trùng lịch kiểm kho']);
   });
 
+  await test('giao việc with điểm cần đến: points are stored in order; bad points are 400 and create nothing', async () => {
+    const r = await http('mgr', 'POST', '/tasks', { name: 'Đi 2 đại lý', assigneeIds: [emp.id], points: [
+      { name: 'Đại lý Minh Phát', latitude: 10.0125, longitude: 105.0809 }, { name: 'Co.op Rạch Giá', latitude: 10.02, longitude: 105.09 }] });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.deepEqual(r.json.data[0].points.map((p: any) => [p.order, p.name, p.status]), [[0, 'Đại lý Minh Phát', 'PENDING'], [1, 'Co.op Rạch Giá', 'PENDING']]);
+    const mine = await http('emp', 'GET', `/tasks/${emp.id}`);
+    assert.equal(mine.json.find((t: any) => t.id === r.json.data[0].id).points.length, 2);
+    const before = await db.task.count({ where: { organizationId: org.id } });
+    assert.equal((await http('mgr', 'POST', '/tasks', { name: 'X', assigneeIds: [emp.id], points: [{ name: 'Sai', latitude: 200, longitude: 0 }] })).status, 400);
+    assert.equal((await http('mgr', 'POST', '/tasks', { name: 'X', assigneeIds: [emp.id], points: Array.from({ length: 11 }, (_, i) => ({ name: `P${i}`, latitude: 10, longitude: 105 })) })).status, 400);
+    assert.equal(await db.task.count({ where: { organizationId: org.id } }), before);
+  });
+
   await test('điểm làm việc: every signed-in user reads active places of their own organization only', async () => {
     const other = await db.organization.create({ data: { name: `other-${tag}` } });
     await db.geofence.create({ data: { organizationId: org.id, name: 'Văn phòng Rạch Giá', centerLat: 10.01, centerLng: 105.08, radius: 150 } });

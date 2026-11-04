@@ -83,7 +83,7 @@ export const createTasks = async (req: AuthorizedRequest, res: Response) => {
   if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
   const parsed = createTasksSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Dữ liệu không hợp lệ' });
-  const { name, description, requirePhoto } = parsed.data;
+  const { name, description, requirePhoto, points } = parsed.data;
   const assigneeIds = [...new Set(parsed.data.assigneeIds)];
   const dueAt = parsed.data.dueAt ? new Date(parsed.data.dueAt) : null;
 
@@ -94,7 +94,11 @@ export const createTasks = async (req: AuthorizedRequest, res: Response) => {
     if (active !== assigneeIds.length) return res.status(400).json({ error: 'Có người không còn hoạt động' });
 
     const tasks = await prisma.$transaction(assigneeIds.map(assignedTo => prisma.task.create({
-      data: { name, description: description || null, assignedTo, organizationId: authUser.organizationId, createdById: authUser.id, dueAt, requirePhoto },
+      data: {
+        name, description: description || null, assignedTo, organizationId: authUser.organizationId, createdById: authUser.id, dueAt, requirePhoto,
+        ...(points.length ? { points: { create: points.map((p, order) => ({ name: p.name, latitude: p.latitude, longitude: p.longitude, order })) } } : {}),
+      },
+      include: { points: true },
     })));
     const me = await prisma.user.findUnique({ where: { id: authUser.id }, select: { fullName: true, username: true } });
     const body = `${nameOf(me)} giao${dueAt ? ` · hạn ${vnTime(dueAt)}` : ''}`;
