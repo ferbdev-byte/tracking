@@ -25,6 +25,7 @@
     "@vladmandic/face-api": "^1.7.15",
     "axios": "^1.20.0",
     "bcryptjs": "^3.0.3",
+    "compression": "^1.8.2",
     "cors": "^2.8.5",
     "date-fns-tz": "^3.2.0",
     "dotenv": "^16.3.1",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
+    "@types/compression": "^1.8.1",
     "@types/cors": "^2.8.13",
     "@types/express": "^4.17.17",
     "@types/express-rate-limit": "^5.1.3",

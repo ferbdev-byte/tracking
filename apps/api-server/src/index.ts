@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -72,6 +73,10 @@ app.use(cors(corsOptions));
 // 2.5 Bank provider webhooks: raw body, authenticated per connection (must precede the JSON parser)
 import bankWebhookRouter from './routes/bankWebhook';
 app.use('/api/v1/bank-webhooks', bankWebhookRouter);
+
+// 2.9 Nén phản hồi (gzip/brotli khi trình duyệt hỗ trợ): dữ liệu JSON nhẹ đi 3–9 lần trên mạng di động.
+//     Ngưỡng 1 KB (gói nhỏ không đáng nén); bỏ qua luồng sự kiện (text/event-stream) để không bị giữ đệm.
+app.use(compression({ threshold: 1024, filter: (req, res) => String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res) }));
 
 // 3. JSON parser with payload limits
 app.use('/api/v1/dev', devToolsEnabled, devBodyParser);

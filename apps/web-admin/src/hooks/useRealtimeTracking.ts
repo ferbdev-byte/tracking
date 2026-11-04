@@ -348,7 +348,8 @@ export function useRealtimeTracking() {
   };
 
   // Reconcile missed socket events while visible, including phone background HTTP updates.
-  useVisibilityInterval(fetchInitialState, 15_000);
+  // Socket đang nối thì vị trí đã về tức thì: chỉ cần bù sự kiện lỡ mỗi 45 s (tiết kiệm mạng di động). Mất socket: 15 s như cũ.
+  useVisibilityInterval(fetchInitialState, isConnected ? 45_000 : 15_000);
 
   useEffect(() => {
     fetchInitialState();
