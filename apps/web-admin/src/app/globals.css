@@ -869,3 +869,7 @@ body ::-webkit-scrollbar { width: 8px; height: 8px; }
 @media (prefers-reduced-motion: reduce) {
   body *, body *::before, body *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Ô chọn tháng: tên tháng tiếng Việt dài nhất ("Tháng Mười Hai 2026") + biểu tượng lịch cần ~13.5rem.
+   min-width thắng cả width cố định đặt inline, nên mọi ô tháng đều không bị dồn chữ. */
+input[type="month"] { min-width: 13.5rem; }
