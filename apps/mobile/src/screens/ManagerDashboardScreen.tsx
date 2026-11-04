@@ -2,7 +2,7 @@ import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, Image, TouchableOpacity, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RefreshCw, CalendarCheck, CalendarDays, FileText, ChevronRight, Search } from 'lucide-react-native';
+import { RefreshCw, CalendarCheck, CalendarDays, FileText, ChevronRight, ChevronDown, ChevronUp, Search, Phone, WifiOff, Clock, CameraOff, Wifi } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -13,6 +13,11 @@ import { formatVnTime } from '../components/DatePickerModal';
 import { StaffDirectory } from './StaffScreen';
 import { approvalQueue } from './LeaveScreen';
 import { hapticFeedback } from '../utils/haptics';
+import EmployeeDetail, { callPhone } from '../components/team/EmployeeDetail';
+import {
+  Attention, cardLine, dialable, filterTeam, GROUP_LABEL, GROUP_ORDER, groupByUnit, onLeaveToday, teamAttention,
+  TeamFilter, TeamGroup, teamGroup, teamSummary,
+} from '../utils/teamToday';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
@@ -24,6 +29,7 @@ interface EmployeeItem {
   avatarUrl?: string;
   department?: string;
   team?: string;
+  phone?: string | null;
   status: string;
   trackingStatus: string;
   trackingStatusLabel: string;
@@ -32,6 +38,9 @@ interface EmployeeItem {
   lastSeen?: string;
   checkinCountToday?: number;
   lastCheckinTime?: string | null;
+  attendanceMode?: string | null;
+  allowTrackingWithoutShift?: boolean;
+  shift?: { status?: string | null; startTime?: string | null; endTime?: string | null } | null;
 }
 
 // Server statuses (packages/shared-types status.ts + tracking-history.controller privacy states).
@@ -67,33 +76,123 @@ export function filterEmployees(list: EmployeeItem[], query: string) {
   return list.filter(e => [e.fullName, e.name, e.username, e.department, e.team].some(v => v && String(v).toLowerCase().includes(q)));
 }
 
+const c = theme.colors;
+/** Ý 1: one colour per status group (theme tokens only). */
+export const GROUP_COLOR: Record<TeamGroup, string> = {
+  live: c.successText, stale: c.warningText, lost: c.dangerText, hidden: c.navy, ended: c.inkSubtle, none: c.line,
+};
 const unitOf = (emp: EmployeeItem) => `${emp.department || 'Chưa phân ban'}${emp.team ? ` • ${emp.team}` : ''}`;
-const PRIVACY_NOTE = 'Vị trí bị ẩn trước 07:30, trong 11:30–13:00 và sau 17:30 (trừ ca tăng ca tới 22:00). Màn này không hiện vị trí.';
+const PRIVACY_NOTE = 'Vị trí bị ẩn trước 07:30, trong 11:30–13:00 và sau 17:30 (trừ ca tăng ca tới 22:00). Danh sách không hiện vị trí; lộ trình trong chi tiết chỉ gồm điểm GPS ghi trong giờ được phép.';
 
-export function EmployeeCard({ emp, onPress }: { emp: EmployeeItem; onPress: () => void }) {
+/** Ý 4: status stripe, one summary line, call button. */
+export function EmployeeCard({ emp, onPress, onCall }: { emp: EmployeeItem; onPress: () => void; onCall?: () => void }) {
   const chip = employeeStatusChip(emp);
   const name = emp.fullName || emp.name || emp.username;
   const last = formatVnTime(emp.lastCheckinTime);
+  const line = `${cardLine(emp)} · gần nhất ${last}`;
+  const phone = dialable(emp.phone);
+  const showCall = !!(phone && onCall);
+  // The call button sits beside the card (not inside its touchable) so TalkBack reaches it on its own.
   return (
-    <Card onPress={onPress} accessibilityLabel={`${name}, ${chip.label}, check-in hôm nay ${emp.checkinCountToday || 0}, gần nhất ${last}`} accessibilityHint="Mở chi tiết nhân viên">
-      <View style={styles.empHeader}>
-        <View style={styles.avatar}>
-          {emp.avatarUrl ? (
-            <Image key={emp.avatarUrl} source={{ uri: emp.avatarUrl }} style={styles.avatarImg} />
-          ) : (
-            <Text style={styles.avatarText}>{(emp.fullName || emp.username || '?').charAt(0).toUpperCase()}</Text>
-          )}
+    <View>
+      <Card onPress={onPress} style={[styles.empCard, { borderLeftColor: GROUP_COLOR[teamGroup(emp)] }]} accessibilityLabel={`${name}, ${chip.label}, ${line}`} accessibilityHint="Mở chi tiết nhân viên">
+        <View style={[styles.empHeader, showCall && { paddingRight: 52 }]}>
+          <View style={styles.avatar}>
+            {emp.avatarUrl ? (
+              <Image key={emp.avatarUrl} source={{ uri: emp.avatarUrl }} style={styles.avatarImg} />
+            ) : (
+              <Text style={styles.avatarText}>{(emp.fullName || emp.username || '?').charAt(0).toUpperCase()}</Text>
+            )}
+          </View>
+          <View style={styles.empMeta}>
+            <Text style={styles.empName}>{name}</Text>
+            <Text style={styles.empDept}>{unitOf(emp)}</Text>
+          </View>
         </View>
-        <View style={styles.empMeta}>
-          <Text style={styles.empName}>{name}</Text>
-          <Text style={styles.empDept}>{unitOf(emp)}</Text>
+        <View style={styles.empFooter}>
+          <Chip label={chip.label} tone={chip.tone} style={styles.empChip} />
+          <Text style={styles.empData}>{line}</Text>
         </View>
-        <Chip label={chip.label} tone={chip.tone} style={styles.empChip} />
+      </Card>
+      {showCall ? (
+        <TouchableOpacity onPress={onCall} style={styles.callBtn} accessibilityRole="button" accessibilityLabel={`Gọi ${name}`}>
+          <Phone size={18} color={c.navy} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+const ATTENTION_ICON = { lost: WifiOff, stale: Wifi, late: Clock, nocheckin: CameraOff };
+const ATTENTION_COLOR = { lost: c.dangerText, stale: c.warningText, late: c.warningText, nocheckin: c.warningText };
+
+/** Ý 2: who needs the manager now (most urgent first), each with a call button, plus the leave queue. */
+export function AttentionCard({ items, pendingLeaves, onCall, onOpen, onAll, onLeaves }: {
+  items: Attention[]; pendingLeaves: number | null; onCall: (a: Attention) => void; onOpen: (id: string) => void; onAll: () => void; onLeaves: () => void;
+}) {
+  const total = items.length + (pendingLeaves ? 1 : 0);
+  if (!total) return null;
+  return (
+    <Card style={styles.attention}>
+      <View style={styles.rowBetween}>
+        <Text style={styles.cardTitle} accessibilityRole="header">Cần để ý ({items.length + (pendingLeaves || 0)})</Text>
+        {items.length > 4 ? <TouchableOpacity onPress={onAll} accessibilityRole="button" style={styles.linkBtn}><Text style={styles.link}>Xem tất cả</Text></TouchableOpacity> : null}
       </View>
-      <View style={styles.empFooter}>
-        <Text style={styles.empData}>Check-in hôm nay: <Text style={styles.empDataVal}>{emp.checkinCountToday || 0}</Text></Text>
-        <Text style={styles.empData}>Gần nhất: <Text style={styles.empDataVal}>{last}</Text></Text>
+      {items.slice(0, 4).map(a => {
+        const Icon = ATTENTION_ICON[a.kind];
+        return (
+          <View key={`${a.id}-${a.kind}`} style={styles.attRow}>
+            <Icon size={18} color={ATTENTION_COLOR[a.kind]} />
+            <TouchableOpacity style={{ flex: 1 }} onPress={() => onOpen(a.id)} accessibilityRole="button" accessibilityLabel={`${a.name}, ${a.text}`} accessibilityHint="Mở chi tiết nhân viên">
+              <Text style={styles.empName}>{a.name}</Text>
+              <Text style={styles.empDept}>{a.text}</Text>
+            </TouchableOpacity>
+            {dialable(a.phone) ? (
+              <TouchableOpacity onPress={() => onCall(a)} style={styles.callPill} accessibilityRole="button" accessibilityLabel={`Gọi ${a.name}`}>
+                <Phone size={16} color={c.navy} /><Text style={styles.callText}>Gọi</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        );
+      })}
+      {pendingLeaves ? (
+        <TouchableOpacity style={styles.attRow} onPress={onLeaves} accessibilityRole="button" accessibilityLabel={`${pendingLeaves} đơn nghỉ phép chờ duyệt`}>
+          <CalendarCheck size={18} color={c.navy} />
+          <Text style={[styles.empName, { flex: 1 }]}>{pendingLeaves} đơn nghỉ phép chờ duyệt</Text>
+          <ChevronRight size={18} color={c.inkSubtle} />
+        </TouchableOpacity>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Ý 1: "14/18 đang trong ca", one stacked bar, tappable legend (filters the list). */
+export function TeamPulse({ list, filter, onFilter }: { list: EmployeeItem[]; filter: TeamFilter; onFilter: (f: TeamFilter) => void }) {
+  const sum = teamSummary(list);
+  const shown = GROUP_ORDER.filter(g => sum.counts[g] > 0);
+  const label = `${sum.working} trên ${sum.total} người đang trong ca. ${shown.map(g => `${GROUP_LABEL[g]} ${sum.counts[g]}`).join(', ')}`;
+  return (
+    <Card style={{ gap: theme.spacing.s3 }}>
+      <View style={styles.rowBetween} accessible accessibilityLabel={label}>
+        <Text style={styles.cardTitle}>Đội lúc này</Text>
+        <Text><Text style={styles.bigNum}>{sum.working}</Text><Text style={styles.empDept}>/{sum.total} đang trong ca</Text></Text>
       </View>
+      <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {sum.total ? shown.map(g => <View key={g} style={{ flex: sum.counts[g], backgroundColor: GROUP_COLOR[g] }} />) : <View style={{ flex: 1, backgroundColor: c.surfaceSunken }} />}
+      </View>
+      <View style={styles.legend}>
+        {shown.map(g => {
+          const on = filter === `g:${g}`;
+          return (
+            <TouchableOpacity key={g} onPress={() => onFilter(on ? 'all' : `g:${g}`)} style={[styles.legendItem, on && styles.legendOn]}
+              accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Lọc ${GROUP_LABEL[g]}, ${sum.counts[g]} người`}>
+              <View style={[styles.legendDot, { backgroundColor: GROUP_COLOR[g] }]} />
+              <Text style={styles.legendText}>{GROUP_LABEL[g]} {sum.counts[g]}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <Text style={styles.hint}>Check-in hôm nay {sum.checkins} lượt{sum.counts.hidden ? <> · Vị trí đang ẩn {sum.counts.hidden} (không tính là "Chưa vào ca")</> : null}</Text>
     </Card>
   );
 }
@@ -108,9 +207,13 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [me, setMe] = useState<{ id: string | null; role: string | null }>({ id: null, role: null });
   const [pendingLeaves, setPendingLeaves] = useState<number | null>(null);
+  const [leaveIds, setLeaveIds] = useState<Set<string>>(new Set());
   const [segment, setSegment] = useState<'monitor' | 'directory'>('monitor');
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<TeamFilter>('all');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<EmployeeItem | null>(null);
+  const [now, setNow] = useState(Date.now());
   const meRef = useRef<string | null>(null);
 
   const fetchData = useCallback(async () => {
@@ -127,6 +230,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
 
       setEmployees(Array.isArray(empRes.data) ? empRes.data : []);
       setStats(dashRes.data || {});
+      setNow(Date.now());
       setUpdatedAt(formatVnTime(Date.now()));
     } catch (err: any) {
       if (err.response?.status === 403) { setDenied(true); setErrorMessage('Không có quyền truy cập dữ liệu quản lý.'); }
@@ -140,6 +244,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   }, []);
 
   // Count for the "Duyệt nghỉ phép" shortcut (same GET /leaves the leave screen uses); refreshed on focus.
+  // The same list tells who is on approved leave today, so they are not flagged "chưa vào ca".
   const fetchPendingLeaves = useCallback(async () => {
     try {
       if (!meRef.current) {
@@ -151,7 +256,9 @@ export default function ManagerDashboardScreen({ navigation }: any) {
       const token = await getAuthToken();
       if (!token) return;
       const res = await axios.get(`${API_URL}/api/v1/leaves`, { headers: { Authorization: `Bearer ${token}` }, timeout: 60000 });
-      setPendingLeaves(approvalQueue(res.data?.data || [], meRef.current).length);
+      const leaves = res.data?.data || [];
+      setPendingLeaves(approvalQueue(leaves, meRef.current).length);
+      setLeaveIds(onLeaveToday(leaves));
     } catch (e) {
       setPendingLeaves(errorStatus(e) === 403 ? 0 : null);
     }
@@ -169,7 +276,12 @@ export default function ManagerDashboardScreen({ navigation }: any) {
   const go = (route: string, params?: object) => { hapticFeedback.touch(); navigation.navigate(route, params); };
   const scopeText = me.role === 'MANAGER' ? 'phòng/đội được gán' : 'toàn tổ chức';
   const privacyCount = employees.filter(isPrivacyHidden).length;
-  const shown = filterEmployees(employees, query);
+  const attention = teamAttention(employees, now, leaveIds);
+  const shown = filterTeam(filterEmployees(employees, query), filter, attention);
+  const units = groupByUnit(shown, attention);
+  const call = (phone?: string | null) => { hapticFeedback.action(); callPhone(phone); };
+  const openId = (id: string) => { const e = employees.find(x => x.id === id); if (e) setDetail(e); };
+  const toggleUnit = (key: string) => setCollapsed(prev => { const next = new Set(prev); next.has(key) ? next.delete(key) : next.add(key); return next; });
 
   const refreshButton = (
     <TouchableOpacity onPress={onRefresh} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Làm mới dữ liệu giám sát">
@@ -212,13 +324,16 @@ export default function ManagerDashboardScreen({ navigation }: any) {
     </View>
   );
 
-  const metric = (label: string, value: number, note?: string) => (
-    <View key={label} style={styles.metricCard} accessible accessibilityLabel={`${label}: ${value}${note ? `. ${note}` : ''}`}>
-      <Text style={styles.metricValue}>{value}</Text>
-      <Text style={styles.metricLabel}>{label}</Text>
-      {note ? <Text style={styles.metricNote}>{note}</Text> : null}
-    </View>
-  );
+  // Ý 3: quick filters with counts.
+  const chips: [TeamFilter, string, number][] = [
+    ['all', 'Tất cả', employees.length],
+    ['working', 'Đang trong ca', filterTeam(employees, 'working').length],
+    ['attention', 'Cần để ý', attention.length],
+    ['none', 'Chưa vào ca', filterTeam(employees, 'none').length],
+    ['ended', 'Đã kết thúc', filterTeam(employees, 'ended').length],
+  ];
+  const legendFilter = filter.startsWith('g:') ? GROUP_LABEL[filter.slice(2) as TeamGroup] : null;
+  const card = (emp: EmployeeItem) => <EmployeeCard key={emp.id} emp={emp} onPress={() => setDetail(emp)} onCall={() => call(emp.phone)} />;
 
   const goHome = () => navigation.navigate('HomeTab');
 
@@ -254,21 +369,24 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                 <Text style={styles.sectionHeader} accessibilityRole="header">Hôm nay</Text>
                 {updatedAt ? <Text style={styles.hint}>Cập nhật {updatedAt} (giờ VN)</Text> : null}
               </View>
-              {loading && !stats ? (
+              {loading && employees.length === 0 && !stats ? (
                 <StateView kind="loading" title="Đang tải số liệu…" />
               ) : (
-                <View style={styles.metricGrid}>
-                  {metric('Tổng nhân sự', stats?.totalEmployees || employees.length)}
-                  {metric('Đã vào ca', stats?.checkedIn || stats?.working || 0)}
-                  {metric('Tín hiệu cũ', stats?.staleCount || stats?.idle || 0)}
-                  {metric('Chưa vào ca', stats?.notCheckedIn || stats?.offline || 0)}
-                  {metric('Vị trí đang ẩn', privacyCount, 'Riêng tư hoặc chờ xác nhận chiều — không tính là "Chưa vào ca"')}
-                </View>
+                <TeamPulse list={employees} filter={filter} onFilter={f => { hapticFeedback.selection(); setFilter(f); }} />
               )}
+              <AttentionCard
+                items={attention}
+                pendingLeaves={pendingLeaves}
+                onCall={a => call(a.phone)}
+                onOpen={openId}
+                onAll={() => { hapticFeedback.selection(); setFilter('attention'); }}
+                onLeaves={() => go('LeaveScreen', { tab: 'approve' })}
+              />
               <Text style={styles.hint}>{PRIVACY_NOTE}</Text>
 
               <View style={styles.sectionHeaderWrap}>
                 <Text style={styles.sectionHeader} accessibilityRole="header">Danh sách nhân viên ({employees.length})</Text>
+                {privacyCount ? <Text style={styles.hint}>{privacyCount} đang ẩn vị trí</Text> : null}
               </View>
               <View style={styles.searchBar}>
                 <Search size={18} color={theme.colors.inkMuted} />
@@ -281,6 +399,22 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                   accessibilityLabel="Tìm trong đội theo tên, phòng ban, đội"
                 />
               </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
+                {chips.map(([key, label, count]) => {
+                  const on = filter === key;
+                  return (
+                    <TouchableOpacity key={key} onPress={() => { hapticFeedback.selection(); setFilter(key); }} style={[styles.filterChip, on && styles.filterChipOn]}
+                      accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}, ${count} người`}>
+                      <Text style={[styles.filterText, on && styles.filterTextOn]}>{label} {count}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              {legendFilter ? (
+                <TouchableOpacity onPress={() => setFilter('all')} accessibilityRole="button" style={styles.linkBtn}>
+                  <Text style={styles.link}>Đang lọc: {legendFilter} · Bỏ lọc</Text>
+                </TouchableOpacity>
+              ) : null}
 
               {loading && employees.length === 0 ? (
                 <View style={{ gap: theme.spacing.s3 }} accessibilityLabel="Đang tải danh sách nhân viên…" accessibilityState={{ busy: true }}>
@@ -290,10 +424,27 @@ export default function ManagerDashboardScreen({ navigation }: any) {
                 <StateView kind="empty" title="Chưa có nhân viên" message="Dữ liệu danh sách nhân sự hiện chưa có hoặc chưa được gán vào chi nhánh của bạn." />
               ) : shown.length === 0 && query.trim() ? (
                 <StateView kind="empty" title={`Không có nhân viên khớp "${query.trim()}"`} action={{ label: 'Xóa tìm kiếm', onPress: () => setQuery('') }} />
-              ) : (
+              ) : shown.length === 0 ? (
+                <StateView kind="empty" title="Không có ai trong nhóm này" action={{ label: 'Xem tất cả', onPress: () => setFilter('all') }} />
+              ) : units.length > 1 ? (
                 <View style={styles.employeeList}>
-                  {shown.map(emp => <EmployeeCard key={emp.id} emp={emp} onPress={() => setDetail(emp)} />)}
+                  {units.map(u => {
+                    const open = !collapsed.has(u.key);
+                    return (
+                      <View key={u.key} style={{ gap: theme.spacing.s3 }}>
+                        <TouchableOpacity onPress={() => toggleUnit(u.key)} style={styles.unitHead} accessibilityRole="button" accessibilityState={{ expanded: open }}
+                          accessibilityLabel={`${u.label}, ${u.working} trên ${u.total} đang trong ca`}>
+                          <Text style={[styles.unitText, { flex: 1 }]}>{u.label}</Text>
+                          <Text style={styles.hint}>{u.working}/{u.total} đang trong ca</Text>
+                          {open ? <ChevronUp size={18} color={c.inkSubtle} /> : <ChevronDown size={18} color={c.inkSubtle} />}
+                        </TouchableOpacity>
+                        {open ? u.people.map(card) : null}
+                      </View>
+                    );
+                  })}
                 </View>
+              ) : (
+                <View style={styles.employeeList}>{shown.map(card)}</View>
               )}
               <Text style={styles.hint}>Kéo xuống để làm mới.</Text>
             </>
@@ -302,30 +453,12 @@ export default function ManagerDashboardScreen({ navigation }: any) {
       )}
 
       <Sheet visible={!!detail} onClose={() => setDetail(null)} title={detail ? (detail.fullName || detail.name || detail.username) : undefined}>
-        {detail ? (
-          <View style={{ gap: theme.spacing.s3, paddingBottom: theme.spacing.md }}>
-            <Text style={styles.hint}>{unitOf(detail)}</Text>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Trạng thái</Text>
-              <Chip label={employeeStatusChip(detail).label} tone={employeeStatusChip(detail).tone} />
-            </View>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Check-in hôm nay</Text>
-              <Text style={styles.detailValue}>{detail.checkinCountToday || 0}</Text>
-            </View>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Gần nhất</Text>
-              <Text style={styles.detailValue}>{formatVnTime(detail.lastCheckinTime)} (giờ VN)</Text>
-            </View>
-            {isPrivacyHidden(detail) ? <Text style={styles.hint}>Vị trí đang ẩn để bảo vệ riêng tư.</Text> : null}
-          </View>
-        ) : null}
+        {detail ? <EmployeeDetail emp={detail} chip={employeeStatusChip(detail)} hidden={isPrivacyHidden(detail)} /> : null}
       </Sheet>
     </SafeAreaView></ScreenReveal>
   );
 }
 
-const c = theme.colors;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
   iconBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, justifyContent: 'center', alignItems: 'center' },
@@ -338,28 +471,43 @@ const styles = StyleSheet.create({
   segItemOn: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
   segText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   segTextOn: { color: c.navy },
-  metricGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: theme.spacing.s3 },
-  metricCard: { width: '47%', flexGrow: 1, backgroundColor: c.surface, padding: theme.spacing.md, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line },
-  metricValue: { ...theme.typography.figureLg, color: c.ink },
-  metricLabel: { ...theme.typography.caption, color: c.inkMuted },
-  metricNote: { ...theme.typography.caption, color: c.inkSubtle, marginTop: theme.spacing.xs },
+  rowBetween: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: theme.spacing.sm },
+  cardTitle: { ...theme.typography.sectionTitle, color: c.ink },
+  bigNum: { ...theme.typography.figureLg, color: c.ink },
+  bar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', gap: 2 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.xs },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: theme.spacing.sm, borderRadius: theme.radius.full, borderWidth: 1, borderColor: 'transparent' },
+  legendOn: { borderColor: c.navy, backgroundColor: c.navyTint },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { ...theme.typography.caption, color: c.inkMuted },
+  attention: { gap: theme.spacing.s3, borderColor: c.warningText },
+  attRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 44 },
+  callPill: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.full, borderWidth: 1, borderColor: c.line },
+  callText: { ...theme.typography.captionBold, color: c.navy },
+  linkBtn: { alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center' },
+  link: { ...theme.typography.captionBold, color: c.navy },
   sectionHeaderWrap: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: theme.spacing.sm },
   sectionHeader: { ...theme.typography.sectionTitle, color: c.ink },
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
   searchInput: { flex: 1, ...theme.typography.body, color: c.ink, paddingVertical: theme.spacing.sm },
+  chips: { gap: theme.spacing.xs, paddingVertical: 2 },
+  filterChip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.full, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface },
+  filterChipOn: { backgroundColor: c.navy, borderColor: c.navy },
+  filterText: { ...theme.typography.captionBold, color: c.ink },
+  filterTextOn: { color: c.onNavy },
+  unitHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 40, marginTop: theme.spacing.xs },
+  unitText: { ...theme.typography.bodyStrong, color: c.inkMuted },
   employeeList: { gap: theme.spacing.s3 },
+  empCard: { borderLeftWidth: 4 },
   empHeader: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginBottom: theme.spacing.s3 },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImg: { width: '100%', height: '100%' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },
   empMeta: { flex: 1 },
-  empChip: { maxWidth: '45%' },
+  empChip: { maxWidth: '100%' },
+  callBtn: { position: 'absolute', top: theme.spacing.md, right: theme.spacing.md, width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   empName: { ...theme.typography.bodyStrong, color: c.ink },
   empDept: { ...theme.typography.caption, color: c.inkMuted },
-  empFooter: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
+  empFooter: { gap: theme.spacing.xs, borderTopWidth: 1, borderTopColor: c.line, paddingTop: theme.spacing.s3 },
   empData: { ...theme.typography.caption, color: c.inkMuted },
-  empDataVal: { ...theme.typography.bodyStrong, color: c.ink },
-  detailRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: theme.spacing.sm },
-  detailLabel: { ...theme.typography.body, color: c.inkMuted },
-  detailValue: { ...theme.typography.bodyStrong, color: c.ink },
 });

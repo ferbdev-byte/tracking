@@ -188,12 +188,18 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Button title="Mở tab Đội" variant="ghost" size="sm" onPress={() => p.onNavigate('ManagerDashboardTab')} />
         </View>
         {p.teamError ? <StateView kind="error" title="Chưa tải được số liệu đội." onRetry={p.onRetryTeam} />
-          : p.team && <View style={s.row}>{[
-            ['Tổng nhân sự', p.team.total, c.ink], ['Đã vào ca', p.team.checkedIn, c.successText],
-            ['Chưa vào ca', p.team.notCheckedIn, c.ink], ['Tín hiệu cũ', p.team.stale, c.warningText],
-          ].map(([key, value, color]) => <View key={key as string} style={s.teamCell} accessible accessibilityLabel={`${key}: ${value}`}>
-            <Text style={[s.teamNum, { color: color as string }]}>{value as number}</Text><Text style={s.note}>{key as string}</Text>
-          </View>)}</View>}
+          : p.team && (() => {
+            // Same stacked bar as the Đội tab: tín hiệu tốt · tín hiệu cũ · chưa vào ca.
+            const stale = Math.min(p.team.stale, p.team.checkedIn), good = Math.max(0, p.team.checkedIn - stale);
+            const keys = [['Tín hiệu tốt', good, c.successText], ['Tín hiệu cũ', stale, c.warningText], ['Chưa vào ca', p.team.notCheckedIn, c.line]] as const;
+            const parts = keys.filter(([, n]) => n > 0);
+            return <View style={s.stack} accessible accessibilityLabel={`Đội hôm nay: ${p.team.checkedIn} trên ${p.team.total} đã vào ca, tín hiệu cũ ${p.team.stale}, chưa vào ca ${p.team.notCheckedIn}`}>
+              <Text><Text style={s.teamNum}>{p.team.checkedIn}</Text><Text style={s.note}>/{p.team.total} đã vào ca</Text></Text>
+              <View style={s.teamBar}>{parts.length ? parts.map(([k, n, color]) => <View key={k} style={{ flex: n, backgroundColor: color }} />) : <View style={{ flex: 1, backgroundColor: c.surfaceSunken }} />}</View>
+              <View style={[s.row, { flexWrap: 'wrap' }]}>{keys.map(([k, n, color]) =>
+                <View key={k} style={s.teamKey}><View style={[s.teamDot, { backgroundColor: color }]} /><Text style={s.note}>{k} {n}</Text></View>)}</View>
+            </View>;
+          })()}
         <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với tab Đội.</Text>
       </View></Card>}
 
@@ -295,8 +301,10 @@ const s = StyleSheet.create({
   warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   warnBox: { flexDirection: 'row', gap: sp.s2, alignItems: 'flex-start', backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   warnText: { ...t.body, color: c.warningText },
-  teamCell: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 14, backgroundColor: c.surfaceSunken },
-  teamNum: { fontSize: 20, lineHeight: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  teamNum: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: c.ink, fontVariant: ['tabular-nums'] },
+  teamBar: { flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', gap: 2 },
+  teamKey: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  teamDot: { width: 10, height: 10, borderRadius: 5 },
   stat: { flex: 1, minWidth: 0, minHeight: 96, padding: sp.s3, borderRadius: theme.radius.card, gap: 4 },
   statKey: { ...t.captionBold },
   statVal: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: c.ink, fontVariant: ['tabular-nums'] },

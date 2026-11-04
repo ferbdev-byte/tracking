@@ -34,6 +34,7 @@ Module._load = function (id, parent, main) {
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
   if (id === 'expo-haptics') return {};
+  if (id === 'react-native-svg') { const el = tag => ({ children, ...p }) => React.createElement(tag, p, children); return { __esModule: true, default: el('svg'), Path: el('path'), Circle: el('circle'), G: el('g') }; }
   if (id === 'expo-blur') return { BlurView: ({ children }) => children };
   if (id === 'expo-sqlite') return fakeSqlite;
   if (id === 'axios') return { __esModule: true, default: axios };
@@ -299,10 +300,12 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(empCard, /Tạm dừng để bảo vệ riêng tư/);
   assert.doesNotMatch(empCard, /CHƯA CA/);
   assert.match(empCard, /Kho • Ca sáng/);
-  assert.match(empCard, /Check-in hôm nay: <span[^>]*>2<\/span>|Check-in hôm nay: 2/);
+  assert.match(empCard, /2 check-in · gần nhất 08:05/, 'one summary line (Đội ý 4)');
+  assert.doesNotMatch(empCard, /aria-label="Gọi/, 'no call button without a phone');
+  assert.match(render(h(Team.EmployeeCard, { emp: { ...emp, phone: '0912 345 678' }, onPress() {}, onCall() {} })), /aria-label="Gọi Lê B"/);
   assert.match(empCard, /08:05/);
   assert.doesNotMatch(empCard, /2026-11-03T01:05/, 'never the raw ISO string');
-  assert.match(render(h(Team.EmployeeCard, { emp: { ...emp, lastCheckinTime: null }, onPress() {} })), /Gần nhất: <span[^>]*>Chưa có|Gần nhất: Chưa có/);
+  assert.match(render(h(Team.EmployeeCard, { emp: { ...emp, lastCheckinTime: null }, onPress() {} })), /gần nhất Chưa có/);
   const teamScreen = render(h(Team.default, { navigation: nav }));
   for (const text of ['Đội', 'Duyệt nghỉ phép', 'Nghỉ phép của tôi', 'Báo cáo ngày', 'Giám sát', 'Danh bạ', 'Tìm trong đội']) assert.match(teamScreen, new RegExp(text));
   assert.match(teamScreen, /aria-label="Làm mới dữ liệu giám sát"/);
@@ -312,7 +315,19 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(teamSrc, /go\('LeaveScreen', \{ tab: 'approve' \}\)/, 'Duyệt nghỉ phép opens the approval queue');
   assert.match(teamSrc, /go\('LeaveScreen', \{ tab: 'mine' \}\)/);
   assert.match(teamSrc, /go\('ReportScreen'\)/);
-  assert.match(teamSrc, /'Vị trí đang ẩn', privacyCount/);
+  assert.match(teamSrc, /Vị trí đang ẩn \{sum\.counts\.hidden\} \(không tính là "Chưa vào ca"\)/);
+  // Đội ý 1–2: status bar with a tappable legend; Cần để ý with call buttons and the leave queue.
+  const pulse = render(h(Team.TeamPulse, { list: [{ ...emp, trackingStatus: 'LIVE', shift: { status: 'ACTIVE', startTime: '2026-11-04T00:40:00Z' } }, emp], filter: 'all', onFilter() {} }));
+  assert.match(pulse, /Đội lúc này/);
+  assert.match(pulse, /aria-label="1 trên 2 người đang trong ca\. Trực tuyến 1, Vị trí đang ẩn 1"/);
+  assert.match(pulse, /aria-label="Lọc Trực tuyến, 1 người"/);
+  const attentionCard = render(h(Team.AttentionCard, { items: [{ id: 'b', kind: 'lost', name: 'Trần Bình', text: 'Mất tín hiệu 42 phút', phone: '0912345678' }], pendingLeaves: 2, onCall() {}, onOpen() {}, onAll() {}, onLeaves() {} }));
+  assert.match(attentionCard, /Cần để ý \(3\)/);
+  assert.match(attentionCard, /aria-label="Gọi Trần Bình"/);
+  assert.match(attentionCard, /2 đơn nghỉ phép chờ duyệt/);
+  assert.equal(render(h(Team.AttentionCard, { items: [], pendingLeaves: 0, onCall() {}, onOpen() {}, onAll() {}, onLeaves() {} })), '', 'nothing to flag: no card');
+  assert.match(teamScreen, /Tất cả 0[\s\S]*Đang trong ca 0[\s\S]*Cần để ý 0[\s\S]*Chưa vào ca 0[\s\S]*Đã kết thúc 0/, 'quick filters (ý 3)');
+  assert.match(fs.readFileSync(src('components/team/EmployeeDetail.tsx'), 'utf8'), /hidden \? <Text style=\{s\.hint\}>Đang tạm dừng để bảo vệ riêng tư nên lộ trình được ẩn/, 'route hidden while privacy-paused (ý 5)');
   assert.match(leaveSrc, /route\?\.params\?\.tab === 'approve'/, 'leave screen honours the tab param');
 
   // ================= Danh bạ: response shape and role labels (MW-082, 086, 087) =================
