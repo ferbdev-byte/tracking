@@ -79,9 +79,9 @@ export function filterEmployees(list: EmployeeItem[], query: string) {
 const c = theme.colors;
 /** Ý 1: one colour per status group (theme tokens only). */
 export const GROUP_COLOR: Record<TeamGroup, string> = {
-  live: c.successText, stale: c.warningText, lost: c.dangerText, hidden: c.navy, ended: c.inkSubtle, none: c.line,
+  live: c.successText, stale: c.warningText, lost: c.dangerText, hidden: theme.brand.blue, ended: c.inkSubtle, none: c.line,
 };
-const unitOf = (emp: EmployeeItem) => `${emp.department || 'Chưa phân ban'}${emp.team ? ` • ${emp.team}` : ''}`;
+const unitOf = (emp: EmployeeItem) => `${emp.department || 'Chưa gán phòng'}${emp.team ? ` • ${emp.team}` : ''}`;
 const PRIVACY_NOTE = 'Vị trí bị ẩn trước 07:30, trong 11:30–13:00 và sau 17:30 (trừ ca tăng ca tới 22:00). Danh sách không hiện vị trí; lộ trình trong chi tiết chỉ gồm điểm GPS ghi trong giờ được phép.';
 
 /** Ý 4: status stripe, one summary line, call button. */
@@ -173,9 +173,9 @@ export function TeamPulse({ list, filter, onFilter }: { list: EmployeeItem[]; fi
   const label = `${sum.working} trên ${sum.total} người đang trong ca. ${shown.map(g => `${GROUP_LABEL[g]} ${sum.counts[g]}`).join(', ')}`;
   return (
     <Card style={{ gap: theme.spacing.s3 }}>
-      <View style={styles.rowBetween} accessible accessibilityLabel={label}>
-        <Text style={styles.cardTitle}>Đội lúc này</Text>
-        <Text><Text style={styles.bigNum}>{sum.working}</Text><Text style={styles.empDept}>/{sum.total} đang trong ca</Text></Text>
+      <View style={[styles.rowBetween, { flexWrap: 'wrap' }]} accessible accessibilityLabel={label}>
+        <Text style={[styles.cardTitle, { flexShrink: 0 }]}>Đội lúc này</Text>
+        <Text style={{ flexShrink: 1, textAlign: 'right' }}><Text style={styles.bigNum}>{sum.working}</Text><Text style={styles.empDept}>/{sum.total} đang trong ca</Text></Text>
       </View>
       <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {sum.total ? shown.map(g => <View key={g} style={{ flex: sum.counts[g], backgroundColor: GROUP_COLOR[g] }} />) : <View style={{ flex: 1, backgroundColor: c.surfaceSunken }} />}
@@ -192,7 +192,7 @@ export function TeamPulse({ list, filter, onFilter }: { list: EmployeeItem[]; fi
           );
         })}
       </View>
-      <Text style={styles.hint}>Check-in hôm nay {sum.checkins} lượt{sum.counts.hidden ? <> · Vị trí đang ẩn {sum.counts.hidden} (không tính là "Chưa vào ca")</> : null}</Text>
+      <Text style={styles.hint}>Check-in hôm nay {sum.checkins} lượt{sum.counts.hidden ? ' · "Vị trí đang ẩn" là người đang trong ca nhưng ngoài giờ ghi GPS' : ''}</Text>
     </Card>
   );
 }

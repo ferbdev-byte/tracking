@@ -26,6 +26,9 @@ const team = [
 
 // 1. Groups and the summary bar.
 assert.deepStrictEqual(team.map(e => t.teamGroup(e)), ['live', 'lost', 'stale', 'hidden', 'none', 'none', 'ended', 'live', 'none']);
+// After 17:30 GPS is paused for everyone: out of a shift that is "ended"/"none", not "hidden".
+assert.strictEqual(t.teamGroup(E('Tối', { trackingStatus: 'PRIVACY_PAUSED' })), 'none');
+assert.strictEqual(t.teamGroup(E('Về', { trackingStatus: 'PRIVACY_PAUSED', shift: { status: 'ENDED', startTime: iso('07:30'), endTime: iso('17:00') } })), 'ended');
 const sum = t.teamSummary(team);
 assert.deepStrictEqual([sum.total, sum.working, sum.checkins], [9, 5, 7]);
 assert.deepStrictEqual(sum.counts, { live: 2, stale: 1, lost: 1, hidden: 1, ended: 1, none: 3 });

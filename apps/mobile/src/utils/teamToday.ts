@@ -31,8 +31,9 @@ export function inShift(e: TeamEmployee) {
   return !!s.startTime || (!!e.allowTrackingWithoutShift && OPEN.includes(String(s.status)));
 }
 export function teamGroup(e: TeamEmployee): TeamGroup {
-  if (HIDDEN.includes(e.trackingStatus)) return 'hidden';
+  // Out of a shift the person is "ended"/"none" even when GPS is outside the allowed hours (e.g. after 17:30).
   if (!inShift(e)) return e.shift?.startTime ? 'ended' : 'none';
+  if (HIDDEN.includes(e.trackingStatus)) return 'hidden';
   switch (e.trackingStatus) {
     case 'LIVE': case 'RECENT': return 'live';
     case 'OFFLINE': return e.trackingStatusLabel === 'Đã kết thúc ca' ? 'ended' : 'lost';
@@ -104,7 +105,7 @@ export function filterTeam<E extends TeamEmployee>(list: E[], filter: TeamFilter
   return list.filter(e => teamGroup(e) === g);
 }
 
-export const unitLabel = (e: TeamEmployee) => `${e.department || 'Chưa phân ban'}${e.team ? ` • ${e.team}` : ''}`;
+export const unitLabel = (e: TeamEmployee) => `${e.department || 'Chưa gán phòng'}${e.team ? ` • ${e.team}` : ''}`;
 export interface TeamUnit<E extends TeamEmployee = TeamEmployee> { key: string; label: string; working: number; total: number; people: E[] }
 /** Group by phòng • đội (alphabetical, Vietnamese order); people inside: needing attention first, then by name. */
 export function groupByUnit<E extends TeamEmployee>(list: E[], attention: Attention[] = []): TeamUnit<E>[] {

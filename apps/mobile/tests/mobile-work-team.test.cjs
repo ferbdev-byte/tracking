@@ -315,11 +315,15 @@ const nav = { navigate() {}, goBack() {} };
   assert.match(teamSrc, /go\('LeaveScreen', \{ tab: 'approve' \}\)/, 'Duyệt nghỉ phép opens the approval queue');
   assert.match(teamSrc, /go\('LeaveScreen', \{ tab: 'mine' \}\)/);
   assert.match(teamSrc, /go\('ReportScreen'\)/);
-  assert.match(teamSrc, /Vị trí đang ẩn \{sum\.counts\.hidden\} \(không tính là "Chưa vào ca"\)/);
+  assert.match(teamSrc, /"Vị trí đang ẩn" là người đang trong ca nhưng ngoài giờ ghi GPS/);
   // Đội ý 1–2: status bar with a tappable legend; Cần để ý with call buttons and the leave queue.
-  const pulse = render(h(Team.TeamPulse, { list: [{ ...emp, trackingStatus: 'LIVE', shift: { status: 'ACTIVE', startTime: '2026-11-04T00:40:00Z' } }, emp], filter: 'all', onFilter() {} }));
+  const onShift = { status: 'ACTIVE', startTime: '2026-11-04T00:40:00Z' };
+  const pulse = render(h(Team.TeamPulse, { list: [{ ...emp, trackingStatus: 'LIVE', shift: onShift }, { ...emp, shift: onShift }], filter: 'all', onFilter() {} }));
   assert.match(pulse, /Đội lúc này/);
-  assert.match(pulse, /aria-label="1 trên 2 người đang trong ca\. Trực tuyến 1, Vị trí đang ẩn 1"/);
+  assert.match(pulse, /aria-label="2 trên 2 người đang trong ca\. Trực tuyến 1, Vị trí đang ẩn 1"/);
+  // Privacy-paused but out of a shift (e.g. after 17:30) is "Chưa vào ca", not "Vị trí đang ẩn".
+  const evening = render(h(Team.TeamPulse, { list: [{ ...emp, trackingStatus: 'LIVE', shift: onShift }, emp], filter: 'all', onFilter() {} }));
+  assert.match(evening, /aria-label="1 trên 2 người đang trong ca\. Trực tuyến 1, Chưa vào ca 1"/);
   assert.match(pulse, /aria-label="Lọc Trực tuyến, 1 người"/);
   const attentionCard = render(h(Team.AttentionCard, { items: [{ id: 'b', kind: 'lost', name: 'Trần Bình', text: 'Mất tín hiệu 42 phút', phone: '0912345678' }], pendingLeaves: 2, onCall() {}, onOpen() {}, onAll() {}, onLeaves() {} }));
   assert.match(attentionCard, /Cần để ý \(3\)/);
