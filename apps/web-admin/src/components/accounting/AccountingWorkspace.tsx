@@ -42,6 +42,7 @@ import {
   buttonStyle,
   primaryStyle,
   dangerStyle,
+  isIncoming,
 } from "./types";
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const blank = (kind: string): Draft => ({
@@ -564,7 +565,7 @@ export default function AccountingWorkspace() {
           startAction(
             "payment",
             "payments",
-            ["INCOME", "RECEIVABLE"].includes(e.kind)
+            isIncoming(e.kind)
               ? "Ghi nhận tiền đã thu"
               : "Ghi nhận tiền đã chi",
             "Chỉ ghi sau khi tiền đã thực sự thu/chi. Có thể nhập một phần; kiểm tra mã giao dịch/số phiếu để tránh ghi trùng.",
@@ -608,7 +609,7 @@ export default function AccountingWorkspace() {
       }
     : null;
   const payLabel = e
-    ? `Ghi nhận ${["INCOME", "RECEIVABLE"].includes(e.kind) ? "đã thu" : "đã chi"} tiền`
+    ? `Ghi nhận ${isIncoming(e.kind) ? "đã thu" : "đã chi"} tiền`
     : "";
   const canPay = !!e && e.status === "APPROVED" && BigInt(e.remaining) > BigInt(0);
   const canSettle = !!e && e.status === "APPROVED" && e.kind === "ADVANCE" && BigInt(e.advanceBalance) > BigInt(0);
@@ -1856,7 +1857,7 @@ export default function AccountingWorkspace() {
                         if (!/^[1-9]\d{0,11}$/.test(value)) return null;
                         const incoming =
                           action.type === "settlement" ||
-                          (detail && ["INCOME", "RECEIVABLE"].includes(detail.entry.kind));
+                          (detail && isIncoming(detail.entry.kind));
                         const expected =
                           BigInt(cashbookBalance) + (incoming ? BigInt(value) : -BigInt(value));
                         if (!/^-?\d{1,12}$/.test(typed))

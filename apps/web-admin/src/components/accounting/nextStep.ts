@@ -25,7 +25,7 @@ export interface NextStep {
 }
 
 const needsDocument = (kind: string) => kind === "EXPENSE" || kind === "PAYABLE";
-const direction = (kind: string) => (kind === "INCOME" || kind === "RECEIVABLE" ? "thu" : "chi");
+const direction = (kind: string) => (["INCOME", "RECEIVABLE", "TRANSFER_IN"].includes(kind) ? "thu" : "chi");
 
 export function nextStep(i: NextStepInput): NextStep {
   const mine = i.createdBy === i.actor;

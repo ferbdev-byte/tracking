@@ -12,7 +12,7 @@ import type { Actor } from "./workflow";
  */
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export const NO_PARTY_LABEL = "(Không có đối tượng)";
-export const KINDS_WITHOUT_PARTY = ["INCOME", "EXPENSE"];
+export const KINDS_WITHOUT_PARTY = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN"];
 
 /** lower-case, accent-free, punctuation-free, single-spaced: the case/accent-insensitive identity of a name. */
 /** Uniqueness key: case, spacing and punctuation are ignored, ACCENTS ARE NOT (Nam ≠ Năm). */

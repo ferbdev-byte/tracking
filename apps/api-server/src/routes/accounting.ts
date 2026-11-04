@@ -131,7 +131,7 @@ router.get(
       throw new AccountingError("Trang không hợp lệ.", 400);
     const modules: Record<string, Prisma.Sql> = {
       overview: Prisma.sql`TRUE`,
-      cash: Prisma.sql`"kind" IN ('INCOME','EXPENSE')`,
+      cash: Prisma.sql`"kind" IN ('INCOME','EXPENSE','TRANSFER_OUT','TRANSFER_IN')`,
       advances: Prisma.sql`"kind"='ADVANCE'`,
       debts: Prisma.sql`"kind" IN ('RECEIVABLE','PAYABLE')`,
       payroll: Prisma.sql`"kind"='PAYROLL'`,
@@ -173,7 +173,7 @@ router.get(
     // Two independent reads: sent together so the page waits one database round trip, not two.
     const [cash, open] = await Promise.all([prisma.$queryRaw<
       any[]
-    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`,
+    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') AND NOT EXISTS (SELECT 1 FROM "AccountingEntry" te WHERE te."id"=m."entryId" AND te."organizationId"=m."organizationId" AND te."kind" IN ('TRANSFER_OUT','TRANSFER_IN')) GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`,
     prisma.$queryRaw<any[]>(
       Prisma.sql`WITH rows AS (${overview(org)}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
     )]);

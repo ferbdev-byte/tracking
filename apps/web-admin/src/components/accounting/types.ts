@@ -160,7 +160,19 @@ export const kinds: Record<string, string> = {
   RECEIVABLE: "Phải thu khách hàng",
   PAYABLE: "Phải trả nhà cung cấp",
   PAYROLL: "Thanh toán lương",
+  TRANSFER_OUT: "Chuyển sang tài khoản khác",
+  TRANSFER_IN: "Nhận từ tài khoản khác",
 };
+/** Nhóm mục đích theo sơ đồ tài khoản của công ty (chọn nhanh ở bước "Số tiền"). Vẫn gõ nhóm khác được. */
+/** Loại hồ sơ làm TĂNG tiền (thu): thu tiền, phải thu, nhận từ tài khoản khác. */
+export const isIncoming = (kind: string) => ["INCOME", "RECEIVABLE", "TRANSFER_IN"].includes(kind);
+export const PURPOSE_GROUPS = [
+  "Thu từ khách hàng",
+  "Kinh doanh / mua hàng",
+  "Vận hành / lương / tạm ứng",
+  "Cấp tiền cho kế toán",
+  "Nhà nước: VAT / bảo hiểm / đấu giá",
+];
 export const statuses: Record<string, string> = {
   DRAFT: "Bản nháp",
   SUBMITTED: "Chờ duyệt",
@@ -208,7 +220,7 @@ export const dateLabel = (value: string | null) =>
   value ? value.slice(0, 10).split("-").reverse().join("/") : "—";
 /** Direction-aware payment state. Payment only starts after approval; approval itself is not a payment. */
 export function paymentLabel(e: Entry) {
-  const verb = e.kind === "INCOME" || e.kind === "RECEIVABLE" ? "thu" : "chi";
+  const verb = isIncoming(e.kind) ? "thu" : "chi";
   if (e.status !== "APPROVED") return "Chưa đến bước thanh toán";
   return BigInt(e.remaining) === BigInt(0)
     ? `Đã ${verb} đủ`

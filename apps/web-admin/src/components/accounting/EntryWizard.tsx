@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { kinds, money, dateLabel, inputStyle, buttonStyle, primaryStyle } from "./types";
+import { kinds, money, dateLabel, inputStyle, buttonStyle, primaryStyle, PURPOSE_GROUPS } from "./types";
 import {
   Draft,
   STEPS,
@@ -33,6 +33,8 @@ const KIND_HELP: Record<string, string> = {
   RECEIVABLE: "Khách hàng còn nợ công ty, có ngày đến hạn.",
   PAYABLE: "Công ty còn nợ nhà cung cấp, có ngày đến hạn.",
   PAYROLL: "Thanh toán lương từ bảng lương đã chốt; không sửa số tiền ở đây.",
+  TRANSFER_OUT: "Chuyển tiền sang một tài khoản khác của chính công ty (ví dụ cấp cho kế toán). Không tính là chi phí; vẫn trừ số dư sổ quỹ.",
+  TRANSFER_IN: "Nhận tiền về từ một tài khoản khác của chính công ty. Không tính là doanh thu; vẫn cộng số dư sổ quỹ.",
 };
 
 export default function EntryWizard({
@@ -388,6 +390,11 @@ function MoneyStep({ draft, set, request, errors, uid, payroll, editing }: { dra
       )}
       <div>
         <label htmlFor={`${uid}-cat`} className="acct-label">Nhóm thu / chi (tùy chọn)</label>
+        <div className="acct-chips" role="group" aria-label="Chọn nhanh nhóm" style={{ margin: "4px 0 8px" }}>
+          {PURPOSE_GROUPS.map((g) => (
+            <button key={g} type="button" className={`acct-btn acct-btn--sm${draft.category === g ? " acct-btn--primary" : ""}`} aria-pressed={draft.category === g} onClick={() => set({ category: g })}>{g}</button>
+          ))}
+        </div>
         <input id={`${uid}-cat`} list={`${uid}-cats`} value={draft.category} maxLength={100} onChange={(e) => set({ category: e.target.value })} className={inputStyle} />
         <datalist id={`${uid}-cats`}>{cats.map((c) => <option key={c} value={c} />)}</datalist>
         <p className="acct-hint">Gợi ý lấy từ các nhóm công ty đã dùng. Để trống sẽ ghi “Khác”.</p>

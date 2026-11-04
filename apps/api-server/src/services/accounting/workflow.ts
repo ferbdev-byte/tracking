@@ -202,7 +202,7 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
         "Chỉ người lập gửi bản nháp/bản trả lại để duyệt.",
         403,
       );
-    if (["EXPENSE", "PAYABLE"].includes(e.kind)) {
+    if (["EXPENSE", "PAYABLE", "TRANSFER_OUT"].includes(e.kind)) {
       const docs = await tx.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${actor.organizationId}`;
@@ -226,7 +226,7 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
       throw new AccountingError("Lương luôn cần người duyệt riêng, không ghi nhận trực tiếp.", 403, { code: "PAYROLL_NEEDS_APPROVER" });
     if (!canEdit(e, actor.id))
       throw new AccountingError("Chỉ người lập ghi nhận bản nháp/bản bị trả lại.", 403);
-    if (["EXPENSE", "PAYABLE"].includes(e.kind)) {
+    if (["EXPENSE", "PAYABLE", "TRANSFER_OUT"].includes(e.kind)) {
       const docs = await tx.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${actor.organizationId}`;

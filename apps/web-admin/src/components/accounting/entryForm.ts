@@ -20,7 +20,7 @@ export type Draft = {
 };
 
 export const NO_PARTY_LABEL = "(Không có đối tượng)";
-export const KINDS_WITHOUT_PARTY = ["INCOME", "EXPENSE"];
+export const KINDS_WITHOUT_PARTY = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN"];
 export const STEPS = [
   { id: "who", title: "Loại và đối tượng" },
   { id: "money", title: "Số tiền và ngày" },

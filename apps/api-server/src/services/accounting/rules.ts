@@ -7,7 +7,11 @@ export const ACCOUNTING_KINDS = [
   "RECEIVABLE",
   "PAYABLE",
   "PAYROLL",
+  // Chuyển giữa các tài khoản của chính công ty: tính vào số dư sổ quỹ, KHÔNG phải doanh thu/chi phí.
+  "TRANSFER_OUT",
+  "TRANSFER_IN",
 ];
+export const TRANSFER_KINDS = ["TRANSFER_OUT", "TRANSFER_IN"];
 export class AccountingError extends Error {
   constructor(
     message: string,
@@ -101,7 +105,7 @@ export function assertWithin(value: bigint, available: bigint) {
     );
 }
 export function direction(kind: string) {
-  return ["INCOME", "RECEIVABLE"].includes(kind) ? "IN" : "OUT";
+  return ["INCOME", "RECEIVABLE", "TRANSFER_IN"].includes(kind) ? "IN" : "OUT";
 }
 export function serialize(value: unknown): any {
   return JSON.parse(
