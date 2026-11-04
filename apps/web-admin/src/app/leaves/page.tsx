@@ -1,4 +1,5 @@
 'use client';
+import VisualGuide from '@/components/guide/VisualGuide';
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -335,7 +336,10 @@ export default function LeavesPage() {
           <h1 className="hr-title">Đơn nghỉ phép</h1>
           <p className="hr-sub">Xử lý đơn đang chờ, kiểm tra lịch nghỉ và theo dõi kết quả duyệt.</p>
         </div>
-        <p className="hr-note">{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}tự làm mới mỗi 20 s khi tab hiển thị, ngay khi quay lại tab</p>
+        <div className="hr-head-side" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <VisualGuide area="leaves" />
+          <p className="hr-note">{updatedAt ? `Cập nhật ${updatedAt} · ` : ''}tự làm mới mỗi 20 s khi tab hiển thị, ngay khi quay lại tab</p>
+        </div>
       </div>
 
       {forbidden ? (

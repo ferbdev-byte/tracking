@@ -18,6 +18,7 @@ import { LucianScheduleConflictResolver } from '@/components/ui/LucianScheduleCo
 import { LucianWeeklyAvailability } from '@/components/ui/LucianWeeklyAvailability';
 import { type Department, type Team } from '@/lib/organizationApi';
 import { accentFor, roleAccent } from '@/components/calm/accent';
+import VisualGuide from '@/components/guide/VisualGuide';
 
 export interface AccountsTableProps {
   /** Danh sách ĐÃ lọc (thứ tự `createdAt desc` từ API, không sort/phân trang). */
@@ -513,6 +514,7 @@ export function AccountsPageView({
             <div className="calm-org-sub">Account Management</div>
           </div>
           <div className="calm-org-actions">
+            <VisualGuide area="accounts" section={activeTab.toLowerCase()} />
             {activeTab === 'ACCOUNTS' && viewerRole === 'SUPER_ADMIN' && (
               <button type="button" className="calm-btn calm-btn--primary" onClick={onOpenCreate}>
                 <UserPlus size={16} aria-hidden="true" />

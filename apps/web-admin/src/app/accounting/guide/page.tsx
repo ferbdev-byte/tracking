@@ -1,15 +1,64 @@
+"use client";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import AccountingShell from "@/components/accounting/AccountingShell";
-const chapters = [
- {id:"tong-quan",title:"1. Bắt đầu và hiểu các số liệu",image:"01-tong-quan.png",steps:["Mở Không gian Kế toán trong menu bên trái. Chỉ ACCOUNTANT và SUPER_ADMIN có quyền thao tác (IT là vai trò hỗ trợ kỹ thuật, không có quyền tài chính).","Chọn Kỳ tra cứu. Tổng quan hiển thị hồ sơ chờ duyệt, chờ thu/chi, ứng chưa quyết toán và nợ quá hạn.","Bấm thẻ số liệu để xem nhóm cần xử lý. Ứng và nợ còn mở có thể thuộc kỳ trước; đừng bỏ qua chỉ vì đang xem tháng mới.","Thu/chi ghi sổ là tiền được ghi nhận trong hệ thống. Đây chưa phải số dư ngân hàng đã xác minh."],check:"Người lập không tự duyệt, kể cả SUPER_ADMIN. Duyệt trên web không chuyển tiền ngân hàng."},
- {id:"thu-chi",title:"2. Lập hồ sơ thu hoặc chi",image:"02-thu-chi.png",steps:["Chọn Thu & Chi → Lập hồ sơ.","Chọn đúng Thu tiền hoặc Chi tiền. Nhập ngày, nội dung, người/đơn vị liên quan, số tiền nguyên VND và nhóm thu/chi.","Nhập kho/công trình nếu có. Bấm Tiếp tục kiểm tra để rà soát thông tin, rồi lưu nháp.","Mở lại hồ sơ, bổ sung chứng từ tại tab Chứng từ. Nếu chưa có, ghi rõ lý do.","Người lập gửi duyệt. Người khác kiểm tra rồi duyệt hoặc trả lại bổ sung; chỉ hồ sơ đã duyệt mới ghi nhận thu/chi."],check:"Lưu nháp chưa ghi tiền. Không bấm ghi nhận thanh toán khi chưa thực sự nhận hoặc chuyển tiền."},
- {id:"bieu-mau",title:"3. Điền biểu mẫu và chứng từ",image:"03-lap-ho-so.png",steps:["Nhập số tiền như 5000000, không nhập 5tr hoặc dấu phân cách.","Ghi người/đơn vị liên quan đủ rõ để tra cứu. Ngày lập hồ sơ khác với ngày tiền thực tế được chuyển.","Kiểm tra lại loại nghiệp vụ, số tiền và đối tượng trước khi gửi duyệt.","Chứng từ chấp nhận JPG, PNG, PDF, tối đa 2MB/tệp và 5 tệp/hồ sơ. Nếu thiếu chứng từ, bổ sung lý do theo yêu cầu.","Bản nháp hoặc bị trả lại do chính bạn lập có thể sửa. Hồ sơ đã duyệt/ghi tiền phải theo quy trình điều chỉnh."],check:"Đóng hoặc Hủy thao tác khi chưa lưu sẽ không tạo hồ sơ. Ảnh biểu mẫu minh họa màn hình chưa điền."},
- {id:"thanh-toan",title:"4. Ghi nhận thanh toán từng lần",image:"09-thanh-toan-mau.png",sample:true,steps:["Mở hồ sơ đã được người khác duyệt. Đọc số còn phải thu/chi trước khi thao tác.","Chọn ghi nhận thu/chi, nhập số tiền thực tế, ngày thực tế, tiền mặt hoặc chuyển khoản và mã giao dịch/số phiếu.","Nếu trả nhiều lần, ghi mỗi lần một khoản với đúng mã riêng. Hệ thống tự tính đã trả và còn lại.","Đọc phần xác nhận rồi thực hiện. Nếu mạng lỗi, tải lại hồ sơ để kiểm tra trước khi thử lại; đừng tạo mã mới cho cùng một giao dịch.","Xem tab Thanh toán và Lịch sử để kiểm tra người thao tác, thời gian và số tiền."],check:"Ví dụ hồ sơ 5 triệu trả 3 triệu thì còn 2 triệu. Ghi sổ một lần; ghép sao kê sau đó không trừ tiền lần nữa. Ảnh dùng dữ liệu mẫu, không dùng số trên ảnh để chi thật."},
- {id:"tam-ung",title:"5. Tạm ứng, quyết toán và hoàn tiền",image:"04-tam-ung.png",steps:["Chọn Tạm ứng → Lập hồ sơ, ghi người nhận ứng, số tiền, mục đích và hạn dự kiến.","Gửi người khác duyệt; khi thực tế giao tiền thì ghi nhận chi ứng.","Khi người nhận nộp chứng từ, mở hồ sơ → quyết toán chi phí, nhập số đã sử dụng và chứng từ/lý do thiếu.","Nếu người nhận trả tiền thừa, chọn hoàn ứng và ghi khoản tiền thực tế nhận lại.","Kiểm tra số ứng còn phải giải trình. Theo dõi cả khoản ứng từ kỳ trước."],check:"Quyết toán chi phí từ tiền ứng không phát sinh thêm lần chi. Hoàn ứng là tiền vào. Hiện hệ thống chưa tự trừ ứng vào lương."},
- {id:"cong-no",title:"6. Theo dõi khoản phải thu và phải trả",image:"05-cong-no.png",steps:["Chọn Công nợ → Lập hồ sơ. Chọn Phải thu khách hàng hoặc Phải trả nhà cung cấp.","Nhập đúng đối tượng, tổng nghĩa vụ, ngày đến hạn và chứng từ liên quan.","Gửi duyệt, rồi ghi từng lần thực tế nhận/trả tiền. Không nhập lại tổng số tiền cho mỗi lần thanh toán.","Lọc Nợ quá hạn để ưu tiên xử lý. Số còn lại giảm theo các lần thanh toán hợp lệ.","Bấm đối chiếu khi đã kiểm tra các khoản. Nếu phát sinh thêm giao dịch, cần đối chiếu lại."],check:"Tạo công nợ chưa làm phát sinh tiền. Tổng nợ còn mở không bị giới hạn vào riêng tháng đang xem."},
- {id:"luong",title:"7. Thanh toán lương từ phiếu đã phát hành",image:"06-luong.png",steps:["Tại Công & Lương, nhập Excel chấm công, kiểm tra mức lương và phát hành phiếu theo quy trình hiện có.","Trong Không gian Kế toán → Lương, chọn phiếu nguồn đã phát hành để lập hồ sơ thanh toán.","Số tiền lấy từ phiếu lương nguồn, không tự gõ thành số khác. Một phiếu nguồn chỉ tạo một hồ sơ thanh toán.","Gửi người khác duyệt, rồi ghi nhận lần thực tế đã trả tiền. Chuyển khoản vẫn thực hiện tại ngân hàng.","Nếu phiếu nguồn đã đổi tiền hoặc bị thu hồi, kiểm tra lại nguồn và đưa hồ sơ chưa trả về nháp để duyệt lại."],check:"Nhân viên nhận phiếu trên app không có nghĩa đã nhận tiền. Mục này quản lý thanh toán, không thay bảng tính công/lương."},
- {id:"sao-ke",title:"8. Nhập sao kê để đối soát",image:"07-ngan-hang.png",steps:["Mở Ngân hàng & Đối soát. Nguồn hiện tại là sao kê do kế toán nhập, chưa có kết nối ACB tự động.","Tải mẫu Excel trong phần Nhập sao kê. Sao chép dữ liệu ACB vào 5 cột date, reference, direction, amount, description.","Ngày theo YYYY-MM-DD; direction là IN (tiền vào) hoặc OUT (tiền ra); amount là số nguyên VND. Giữ nguyên mã giao dịch ngân hàng trong reference.","Nhập đúng tài khoản ACB, chọn file .xlsx tối đa 2MB, 100 dòng/lần, xem trước rồi xác nhận nhập.","Giao dịch trùng hoàn toàn được bỏ qua. Nếu cùng mã nhưng nội dung khác, dừng và kiểm tra nguồn; hệ thống không âm thầm ghi đè."],check:"Bản hiện tại yêu cầu description trong file sao kê. Cách ghép người nhận với nội dung trống mới có trong bản mô phỏng, chưa phải tính năng kết nối ACB thật."},
- {id:"doi-soat",title:"9. Ghép giao dịch, tìm lịch sử và xuất Excel",image:"07-ngan-hang.png",steps:["Mặc định ưu tiên Hôm nay · Chưa đối soát. Để tìm ngày cũ, đổi Từ ngày/Đến ngày hoặc chọn Kỳ sao kê, rồi chọn trạng thái phù hợp.","Tìm theo mã, nội dung, số tiền hoặc người liên quan từ hồ sơ đã ghép; có thể lọc đúng số tài khoản ACB.","Danh sách 50 dòng/trang. Bấm Trước/Sau để tra cứu; các thẻ tổng hợp tính toàn khoảng ngày/tài khoản/tìm kiếm, không chỉ trang đang xem.","Ở giao dịch chưa khớp, bấm Đối soát; chọn khoản BANK đã ghi nhận đúng số tiền và chiều. Nếu chưa thấy, dùng Khoản chi trước/sau.","Kiểm tra người nhận, tài khoản, ngày, mã và nội dung bằng sao kê; ghi căn cứ, tích xác nhận rồi Xác nhận khớp. Đừng kết luận chỉ vì hai khoản cùng số tiền.","Xuất Excel theo bộ lọc để lấy mọi trang, tối đa 10.000 giao dịch/lần; nếu vượt hãy thu hẹp ngày. Khoảng tra cứu tối đa 366 ngày."],check:"Ghép không tạo thêm dòng tiền. Chưa có khoản tương ứng thì giữ Chưa khớp và bổ sung hồ sơ đúng quy trình. Khoản đã đảo hiển thị Cần kiểm tra; hiện chưa có nút bỏ ghép."},
- {id:"kiem-tra",title:"10. Kiểm tra cuối kỳ và xử lý sai sót",image:"01-tong-quan.png",steps:["SUPER_ADMIN hoặc người kiểm tra xem hồ sơ chờ duyệt, ứng chưa quyết toán, nợ quá hạn và giao dịch ngân hàng chưa khớp.","Chọn đúng khoảng ngày và xuất dữ liệu để đối chiếu với sao kê ngân hàng. Tiền nạp quỹ, khách trả tiền, hoàn ứng phải được phân loại đúng.","Khoản đã ghi tiền không sửa âm thầm: mở hồ sơ, gửi yêu cầu điều chỉnh kèm lý do để người khác duyệt.","Giữ chứng từ và lịch sử. Sau điều chỉnh, kiểm tra lại phần thanh toán, số còn lại và trạng thái đối soát.","Hiện chưa có báo cáo số dư ngân hàng tự động hoặc báo cáo tổng kết tuần tự chạy; màn số dư tuần là bản mô phỏng riêng."],check:"Chỉ coi là hoàn tất khi đã xử lý chênh lệch và thiếu chứng từ. Không dùng số ghi sổ như số dư ACB đã xác minh."}
-];
-export default function AccountingGuide(){return <AccountingShell section="settings"><div className="mx-auto w-full max-w-5xl"><header className="acct-head mb-4"><div><p className="acct-eyebrow">Kế toán › Thiết lập › Hướng dẫn</p><h1 className="acct-title">Hướng dẫn Kế toán bằng hình ảnh</h1><p className="acct-lead">Làm theo từng bước. Hướng dẫn chỉ mở khi bạn bấm xem; không tự bật khi đổi mục.</p><p className="acct-caption mt-1">Ảnh chụp giao diện ngày 31/10/2026. Ảnh dữ liệu mẫu có ghi rõ; số liệu trên ảnh không phải căn cứ chi tiền.</p></div><div className="acct-actions"><Link href="/accounting" className="acct-btn">← Quay lại Không gian Kế toán</Link><Link href="/accounting/accounts" className="acct-btn">Tài khoản & quỹ</Link></div></header><nav id="muc-luc" aria-label="Mục lục hướng dẫn kế toán" className="acct-card mb-4 grid gap-1 md:grid-cols-2" style={{scrollMarginTop:16}}>{chapters.map(c=><a key={c.id} href={'#'+c.id} className="acct-link rounded-md px-2 py-2 no-underline hover:underline" style={{minHeight:44,display:'flex',alignItems:'center'}}>{c.title}</a>)}</nav>{chapters.map(c=><section id={c.id} key={c.id} className="acct-card mb-4" style={{scrollMarginTop:16}}><h2 className="acct-h2 mb-3">{c.title}</h2><ol className="list-decimal space-y-2 pl-6 leading-6">{c.steps.map((step,i)=><li key={i}>{step}</li>)}</ol><p className="acct-warn my-4">Kết quả & lưu ý: {c.check}</p><figure className="m-0"><a href={'/accounting-guide/v1/'+c.image} target="_blank" rel="noreferrer" className="block"><img src={'/accounting-guide/v1/'+c.image} alt={c.title+' — ảnh giao diện thao tác'} loading="lazy" width={1280} height={720} className="h-auto w-full rounded-md border" style={{borderColor:'var(--calm-line)'}}/></a><figcaption className="acct-caption mt-2">{c.sample?'Ảnh minh họa với dữ liệu thử. ':'Ảnh màn hình thật, chưa phát sinh dữ liệu tài chính trong lúc chụp. '}Bấm ảnh để phóng to.</figcaption></figure><a href="#muc-luc" className="acct-link mt-4 inline-flex items-center text-sm" style={{minHeight:44}}>↑ Về mục lục</a></section>)}</div></AccountingShell>}
+import { getUserInfo } from "@/lib/auth";
+import { VISUAL_GUIDES, guidesForRole } from "@/components/guide/visualGuides";
+
+const emptySubscribe = () => () => {};
+
+/**
+ * Bản đọc toàn trang của hướng dẫn Kế toán: cùng nội dung và ảnh với nút "Xem hướng dẫn bằng hình ảnh"
+ * ở từng tab (src/components/guide/visual/accounting.json), mỗi tab một chương, có mục lục và bản tải về.
+ */
+export default function AccountingGuide() {
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const set = VISUAL_GUIDES.accounting;
+  const chapters = guidesForRole(set.guides, hydrated ? getUserInfo()?.role : undefined);
+  return (
+    <AccountingShell section="settings">
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="acct-head mb-4">
+          <div>
+            <p className="acct-eyebrow">Kế toán › Thiết lập › Hướng dẫn</p>
+            <h1 className="acct-title">Hướng dẫn Kế toán bằng hình ảnh</h1>
+            <p className="acct-lead">Mỗi tab Kế toán là một chương. Khung cam đánh số trên ảnh là chỗ bấm, khớp với số trong từng bước.</p>
+            <p className="acct-caption mt-1">{set.imageCaption}</p>
+          </div>
+          <div className="acct-actions">
+            <Link href="/accounting" className="acct-btn">← Quay lại Không gian Kế toán</Link>
+            <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn (.html)</a>
+          </div>
+        </header>
+        <nav id="muc-luc" aria-label="Mục lục hướng dẫn kế toán" className="acct-card mb-4 grid gap-1 md:grid-cols-2" style={{ scrollMarginTop: 16 }}>
+          {chapters.map((c, i) => (
+            <a key={c.id} href={`#${c.id}`} className="acct-link rounded-md px-2 py-2 no-underline hover:underline" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>
+              {i + 1}. {c.title.replace(/^Kế toán · /, "")}
+            </a>
+          ))}
+        </nav>
+        {chapters.map((c, i) => (
+          <section id={c.id} key={c.id} className="acct-card mb-4" style={{ scrollMarginTop: 16 }}>
+            <h2 className="acct-h2 mb-3">{i + 1}. {c.title.replace(/^Kế toán · /, "")}</h2>
+            {c.steps.map((step, j) => (
+              <div key={step.title} className="mb-6">
+                <h3 className="acct-h3 mb-2">{i + 1}.{j + 1} {step.title}</h3>
+                <figure className="m-0">
+                  <a href={step.image} target="_blank" rel="noreferrer" className="block">
+                    <img src={step.image} alt={step.alt} loading="lazy" width={step.width} height={step.height} className="h-auto w-full rounded-md border" style={{ borderColor: "var(--calm-line)" }} />
+                  </a>
+                  <figcaption className="acct-caption mt-2">Bấm ảnh để phóng to.</figcaption>
+                </figure>
+                <ol className="mt-3 list-decimal space-y-2 pl-6 leading-6">
+                  {step.actions.map((action) => <li key={action}>{action}</li>)}
+                </ol>
+                <p className="acct-notice mt-3">Kết quả cần kiểm tra: {step.check}</p>
+              </div>
+            ))}
+            <a href="#muc-luc" className="acct-link inline-flex items-center text-sm" style={{ minHeight: 44 }}>↑ Về mục lục</a>
+          </section>
+        ))}
+      </div>
+    </AccountingShell>
+  );
+}

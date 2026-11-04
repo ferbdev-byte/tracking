@@ -5,12 +5,12 @@
     "steps": [
       {
         "title": "Hiểu cấu trúc trước khi thiết lập",
-        "image": "/organization-guide/v1/01-tong-quan.png",
+        "image": "/guides/organization/01-tong-quan.png",
         "alt": "Hiểu cấu trúc trước khi thiết lập — giao diện và dữ liệu minh họa",
-        "width": 1376,
-        "height": 936,
+        "width": 1280,
+        "height": 800,
         "actions": [
-          "Mở Tổ chức từ menu bên trái. Các số đầu trang cho biết số phòng ban, đội ngũ và phân công hiện có.",
+          "Bấm Phòng ban & Đội nhóm ở menu bên trái. Các số đầu trang cho biết số phòng ban, đội ngũ và phân công hiện có.",
           "Cấu trúc gồm tổ chức → phòng ban → đội ngũ. Nhân viên được gắn vào phòng và có thể thuộc một đội.",
           "Nếu chưa có dữ liệu, bắt đầu bằng Thêm Phòng Ban. Không cần tạo tài khoản mới chỉ để xem hướng dẫn."
         ],
@@ -18,12 +18,12 @@
       },
       {
         "title": "Tạo phòng ban",
-        "image": "/organization-guide/v1/02-tao-phong.png",
+        "image": "/guides/organization/02-tao-phong.png",
         "alt": "Tạo phòng ban — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 268,
+        "width": 1280,
+        "height": 800,
         "actions": [
-          "Ở tab Cấu trúc, bấm Thêm Phòng Ban hoặc Tạo Phòng Ban Đầu Tiên.",
+          "Ở tab Cấu trúc, bấm Thêm Phòng Ban (khi chưa có phòng nào, nút là Tạo Phòng Ban Đầu Tiên).",
           "Nhập tên dễ nhận biết, ví dụ Phòng Vận hành; kiểm tra để tránh tạo trùng.",
           "Bấm Tạo Mới để lưu. Bấm Hủy hoặc dấu X nếu chưa muốn tạo."
         ],
@@ -31,10 +31,10 @@
       },
       {
         "title": "Tạo đội trực thuộc phòng",
-        "image": "/organization-guide/v1/04-tao-doi.png",
+        "image": "/guides/organization/04-tao-doi.png",
         "alt": "Tạo đội trực thuộc phòng — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 356,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Tìm đúng phòng ban rồi bấm Thêm Team trong phòng đó.",
           "Kiểm tra phòng cha trong hộp Thêm Đội Ngũ Mới và nhập tên đội.",
@@ -44,23 +44,23 @@
       },
       {
         "title": "Tìm và kiểm tra nhân sự",
-        "image": "/organization-guide/v1/05-nhan-su.png",
+        "image": "/guides/organization/05-nhan-su.png",
         "alt": "Tìm và kiểm tra nhân sự — giao diện và dữ liệu minh họa",
-        "width": 1376,
-        "height": 936,
+        "width": 1280,
+        "height": 1180,
         "actions": [
           "Dùng ô tìm kiếm để tìm phòng ban, đội nhóm hoặc nhân sự.",
-          "Bấm vào phòng để mở cấu trúc; bấm Xem nhân sự trong phòng để đọc danh sách.",
+          "Bấm vào phòng để mở cấu trúc; bấm Xem … nhân sự trong phòng để đọc danh sách.",
           "Kiểm tra tên nhân viên, đội và số lượng trước khi phân công người phụ trách. Xóa từ khóa để xem lại toàn bộ."
         ],
         "check": "Nhân sự hiển thị theo thông tin phòng/đội đã được gắn; đây không phải thao tác cấp role."
       },
       {
         "title": "Chọn phòng và đội khi tạo tài khoản",
-        "image": "/organization-guide/v1/10-phong-doi-tai-khoan.png",
+        "image": "/guides/accounts/02-them-nhan-vien.png",
         "alt": "Chọn phòng và đội khi tạo tài khoản — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 720,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Mở Tài khoản → Thêm Nhân Viên. Chỉ người có quyền tạo tài khoản mới thao tác được.",
           "Điền thông tin cần thiết, chọn Phòng ban trước rồi chọn Đội ngũ thuộc phòng đó. Kiểm tra trước khi tạo.",
@@ -71,10 +71,10 @@
       },
       {
         "title": "Sửa tên và xóa cơ cấu có kiểm tra",
-        "image": "/organization-guide/v1/03-cau-truc.png",
+        "image": "/guides/organization/03-cau-truc.png",
         "alt": "Sửa tên và xóa cơ cấu có kiểm tra — giao diện và dữ liệu minh họa",
-        "width": 1376,
-        "height": 936,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Sửa tên ở khối Tổ chức gốc để đổi tên tổ chức; dùng biểu tượng sửa trên phòng hoặc đội để chỉnh tên tương ứng.",
           "Đọc kỹ tên đối tượng trước khi lưu hoặc xác nhận xóa. Bấm Hủy nếu chọn nhầm.",
@@ -90,10 +90,10 @@
     "steps": [
       {
         "title": "Gán người phụ trách cả phòng",
-        "image": "/organization-guide/v1/06-phu-trach-phong.png",
+        "image": "/guides/organization/06-phu-trach-phong.png",
         "alt": "Gán người phụ trách cả phòng — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 482,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Mở tab Người phụ trách → Gán người phụ trách.",
           "Chọn đúng tài khoản, chọn loại phạm vi Phòng ban rồi chọn phòng cần quản lý.",
@@ -103,10 +103,10 @@
       },
       {
         "title": "Chỉ gán một đội cụ thể",
-        "image": "/organization-guide/v1/07-phu-trach-doi.png",
+        "image": "/guides/organization/07-phu-trach-doi.png",
         "alt": "Chỉ gán một đội cụ thể — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 570,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Bấm Gán người phụ trách và chọn tài khoản phù hợp.",
           "Chọn loại phạm vi Đội ngũ rồi chọn đúng đội trong phòng tương ứng.",
@@ -116,10 +116,10 @@
       },
       {
         "title": "Kiểm tra người và phạm vi sau khi gán",
-        "image": "/organization-guide/v1/08-kiem-tra-phan-cong.png",
+        "image": "/guides/organization/08-kiem-tra-phan-cong.png",
         "alt": "Kiểm tra người và phạm vi sau khi gán — giao diện và dữ liệu minh họa",
-        "width": 1376,
-        "height": 936,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Đọc danh sách trong Người phụ trách & Phạm vi.",
           "Đối chiếu từng tài khoản với loại phạm vi và tên phòng hoặc đội.",
@@ -129,10 +129,10 @@
       },
       {
         "title": "Thu hồi một phân công",
-        "image": "/organization-guide/v1/09-thu-hoi.png",
+        "image": "/guides/organization/09-thu-hoi.png",
         "alt": "Thu hồi một phân công — giao diện và dữ liệu minh họa",
-        "width": 448,
-        "height": 308,
+        "width": 1280,
+        "height": 800,
         "actions": [
           "Tại đúng dòng cần bỏ, bấm Hủy phân công.",
           "Đọc hộp Xác Nhận Thu Hồi và kiểm tra người/phạm vi trước khi quyết định.",

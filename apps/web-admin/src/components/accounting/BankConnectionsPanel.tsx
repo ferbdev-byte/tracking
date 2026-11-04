@@ -4,6 +4,7 @@ import { Plus, RefreshCw } from "lucide-react";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { inputStyle, buttonStyle, primaryStyle, dangerStyle } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
+import VisualGuide from "../guide/VisualGuide";
 import { Connection, connectionLabel, syncSummary } from "./cashflowLogic";
 import {
   ConnectionForm, blankConnection, validateConnection, ActivateForm, validateActivation, SYNCED_DATA, shareScopeText,
@@ -89,11 +90,14 @@ export default function BankConnectionsPanel() {
           <h2 id={`${uid}-t`} className="acct-title">Kết nối ngân hàng tự động</h2>
           <p className="acct-lead">Nhận biến động tài khoản gần thời gian thực. Chỉ chủ tài khoản mới cấp được quyền, tại nhà cung cấp hoặc ngân hàng.</p>
         </div>
+        <div className="acct-actions">
+        <VisualGuide area="accounting" section="bank-connections" />
         {admin ? (
           <button type="button" className={primaryStyle} disabled={busy || free.length === 0} onClick={() => { setForm(blankConnection()); setFormErr({}); }}><Plus size={16} aria-hidden="true" />Thêm kết nối</button>
         ) : (
           <p className="acct-caption">Chỉ SUPER_ADMIN thêm, kích hoạt, tạm dừng hay ngắt kết nối.</p>
         )}
+        </div>
       </header>
 
       <div className="acct-card text-sm leading-6">

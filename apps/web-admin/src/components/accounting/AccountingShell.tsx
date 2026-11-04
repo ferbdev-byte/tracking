@@ -16,6 +16,7 @@ import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { getUserInfo } from "@/lib/auth";
 import { operationalFetch } from "@/lib/operationalCache";
+import VisualGuide from "../guide/VisualGuide";
 import type { Module } from "./types";
 import "../calm/calm-primitives.css";
 import "./accounting-calm.css";
@@ -147,7 +148,11 @@ export default function AccountingShell({ section, children, onSelectSection, co
   return (
     <div className="acct" data-accounting-section={section}>
       <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
-      <div className="acct-page">{children}</div>
+      <div className="acct-page">
+        {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
+        <div className="acct-guide-row"><VisualGuide area="accounting" section={section} /></div>
+        {children}
+      </div>
     </div>
   );
 }

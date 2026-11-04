@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
+import VisualGuide from "../guide/VisualGuide";
 import TaskInbox from "./TaskInbox";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
@@ -21,7 +22,7 @@ import {
   useWorklistCount,
   takeRequestedModule,
 } from "./AccountingShell";
-import { ArrowLeft, BookOpenText, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
+import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
 import {
   Entry,
   Detail,
@@ -486,7 +487,10 @@ export default function AccountingWorkspace() {
           else if (module === "overview") switchModule("cash");
         }}
       />
-      <div className="acct-page">{children}</div>
+      <div className="acct-page">
+        <div className="acct-guide-row"><VisualGuide area="accounting" section={section} /></div>
+        {children}
+      </div>
     </div>
   );
   if (allowed === null) return shell(<AccountingChecking />);
@@ -688,10 +692,6 @@ export default function AccountingWorkspace() {
             <RefreshCw size={15} aria-hidden="true" />
             Tải lại
           </button>
-          <Link href="/accounting/guide" className={buttonStyle}>
-            <BookOpenText size={15} aria-hidden="true" />
-            Hướng dẫn bằng hình ảnh
-          </Link>
         </div>
       </header>
       <nav aria-label="Nghiệp vụ kế toán" className="acct-seg">

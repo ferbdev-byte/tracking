@@ -10,6 +10,7 @@ import { LucianFieldProofModal, FieldProofData } from '@/components/ui/LucianFie
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip } from '@/components/calm/Chip';
 import { SysHead } from '@/components/calm/sys/SysHead';
+import VisualGuide from '@/components/guide/VisualGuide';
 import '@/components/calm/sys/calm-sys.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -139,6 +140,7 @@ export default function GalleryPage() {
           as="h2"
           title="Ảnh check-in hiện trường hôm nay"
           subtitle="Chọn một nhân viên để xem các lượt check-in có ảnh trong ngày; mở ảnh để xem chứng thực GPS, thời gian và ảnh."
+          actions={<VisualGuide area="gallery" />}
         />
 
         <div className={`sys-gallery${selectedUser ? ' has-sel' : ''}`}>

@@ -11,6 +11,7 @@ import LucianEmptySearchState from '@/components/ui/LucianEmptySearchState';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip } from '@/components/calm/Chip';
 import { SysHead } from '@/components/calm/sys/SysHead';
+import VisualGuide from '@/components/guide/VisualGuide';
 import {
   AUDIT_ALLOWED_ROLES,
   RANGE_ERROR_MESSAGE,
@@ -250,6 +251,8 @@ export default function AuditLogPage() {
           title="Nhật ký thao tác (Audit Log)"
           subtitle="Theo dõi và tra cứu toàn bộ hoạt động quản trị trong tổ chức"
           actions={
+            <>
+            <VisualGuide area="audit" />
             <button
               type="button"
               className="calm-btn"
@@ -260,6 +263,7 @@ export default function AuditLogPage() {
               <RotateCcw size={16} className={loading ? 'sys-spin' : ''} aria-hidden="true" />
               <span>{loading ? 'Đang tải…' : 'Làm mới'}</span>
             </button>
+            </>
           }
         />
 

@@ -1,0 +1,121 @@
+[
+  {
+    "id": "accounts",
+    "title": "Tài khoản · Danh sách và thao tác",
+    "steps": [
+      {
+        "title": "Tìm một tài khoản",
+        "image": "/guides/accounts/01-danh-sach.png",
+        "alt": "Trang Tài khoản & Phân quyền: ô Tìm tài khoản, ba ô lọc vai trò, trạng thái, phòng ban, nút Thêm Nhân Viên và bảng tài khoản.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Tài khoản ở menu bên trái. Tab Tài khoản hiện danh sách mọi người trong công ty.",
+          "Gõ tên hoặc username vào ô Tìm tài khoản (khung 1).",
+          "Thu hẹp danh sách bằng ba ô lọc: Vai trò (khung 2), Trạng thái (khung 3), Phòng ban (khung 4).",
+          "Muốn tạo người mới, bấm Thêm Nhân Viên (khung 5). Nút này chỉ hiện với SUPER_ADMIN."
+        ],
+        "check": "Số ngay trên bảng cho biết bao nhiêu tài khoản khớp bộ lọc. Không thấy ai thì xóa từ khóa và chọn lại Tất cả."
+      },
+      {
+        "title": "Thêm nhân viên mới",
+        "image": "/guides/accounts/02-them-nhan-vien.png",
+        "alt": "Ngăn Thêm Nhân Viên Mới: Username, Họ và Tên, Mật khẩu khởi tạo với bốn điều kiện, Mã NV, Vai trò, Phòng ban, Đội ngũ, nút Tạo Tài Khoản.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Nhập Username (khung 1): tên dùng để đăng nhập, viết liền không dấu, ví dụ nv_nguyenvan_a. Nhập Họ và Tên đầy đủ.",
+          "Nhập Mật khẩu khởi tạo (khung 2). Bốn ô tròn bên dưới chuyển xanh khi đủ: từ 6 ký tự, có chữ in hoa, có số, có ký tự đặc biệt.",
+          "Nhập Mã NV đúng như trong file Excel chấm công (để nhập công khớp người). Chọn Vai trò (khung 3); chỉ SUPER_ADMIN được cấp vai trò.",
+          "Chọn Phòng ban trước, rồi chọn Đội ngũ thuộc phòng đó (khung 4). Kiểm tra lại rồi bấm Tạo Tài Khoản (khung 5). Bấm Đóng nếu chưa muốn tạo."
+        ],
+        "check": "Tài khoản mới xuất hiện trong danh sách. Gửi username và mật khẩu khởi tạo cho nhân viên qua kênh riêng, nhắc đổi mật khẩu sau lần đăng nhập đầu."
+      },
+      {
+        "title": "Các nút trên mỗi dòng",
+        "image": "/guides/accounts/03-thao-tac-dong.png",
+        "alt": "Một dòng tài khoản với nút Đổi phòng/đội, công tắc GPS ngoài ca, và bốn nút biểu tượng: hồ sơ, đổi mật khẩu, khóa, xóa.",
+        "width": 1600,
+        "height": 800,
+        "actions": [
+          "Đổi phòng/đội (khung 1): chuyển người sang phòng hoặc đội khác.",
+          "Nút TẮT/BẬT ở cột GPS Ngoài ca (khung 2): cho phép hoặc không cho phép ghi vị trí ngoài giờ ca.",
+          "Bốn nút biểu tượng ở cuối dòng: hồ sơ nhân viên (khung 3), đổi mật khẩu (khung 4), khóa/mở khóa tài khoản (khung 5), xóa tài khoản (khung 6).",
+          "Mọi nút đều hỏi xác nhận trước khi lưu. Đọc kỹ tên người trong hộp xác nhận."
+        ],
+        "check": "Khóa tài khoản (trạng thái DISABLED) là cách an toàn khi nhân viên nghỉ việc: dữ liệu vẫn còn. Xóa tài khoản không hoàn tác được."
+      },
+      {
+        "title": "Đổi phòng ban và đội nhóm",
+        "image": "/guides/accounts/04-doi-phong-doi.png",
+        "alt": "Hộp Phòng ban & đội nhóm: chọn Phòng ban, chọn Đội nhóm, lời nhắc, nút Hủy và Lưu phòng/đội.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Đổi phòng/đội ở dòng của người cần chuyển. Hộp nhỏ mở ngay tại dòng đó (khung 1).",
+          "Chọn Phòng ban, rồi chọn Đội nhóm thuộc phòng đó. Chọn Chưa gán đội nếu người này không thuộc đội nào.",
+          "Bấm Lưu phòng/đội. Bấm Hủy để giữ nguyên."
+        ],
+        "check": "Đổi phòng có thể thay đổi quản lý được xem nhân viên này. Thao tác không đổi vai trò và không đổi người phụ trách."
+      }
+    ]
+  },
+  {
+    "id": "permissions",
+    "title": "Tài khoản · Ma trận quyền",
+    "steps": [
+      {
+        "title": "Ai được làm gì?",
+        "image": "/guides/accounts/05-ma-tran-quyen.png",
+        "alt": "Tab Ma trận quyền: bảng tính năng theo nhóm, mỗi cột là một vai trò SUPER ADMIN, ADMIN, MANAGER, IT DEVOPS, EMPLOYEE.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm tab Ma trận quyền (khung 1).",
+          "Mỗi dòng là một tính năng, mỗi cột là một vai trò (khung 2). Ô ghi Toàn quyền, Đơn vị (chỉ người trong phòng/đội mình phụ trách), Chỉ xem hoặc Không có.",
+          "Dùng bảng này để chọn đúng vai trò khi tạo tài khoản mới."
+        ],
+        "check": "Bảng chỉ để xem, không sửa quyền tại đây. Quyền thật do máy chủ kiểm tra cho mọi thao tác."
+      }
+    ]
+  },
+  {
+    "id": "schedule",
+    "title": "Tài khoản · Lịch ca & Giờ rảnh",
+    "steps": [
+      {
+        "title": "Đăng ký giờ rảnh trong tuần",
+        "image": "/guides/accounts/06-lich-ca.png",
+        "alt": "Tab Lịch ca & Giờ rảnh: lưới giờ từ thứ Hai đến thứ Sáu, tổng giờ, nút Lưu giờ rảnh và khung xử lý xung đột ca làm việc.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm tab Lịch ca & Giờ rảnh (khung 1). Tiêu đề lưới ghi tên nhân viên đang chọn; chọn người khác ở tab Tài khoản trước nếu cần.",
+          "Bấm hoặc kéo chuột qua các ô giờ để đánh dấu giờ rảnh. Ô Tổng cộng số giờ đã chọn.",
+          "Bấm Lưu giờ rảnh (khung 2). Dòng Đã đồng bộ máy chủ cho biết đã lưu.",
+          "Khung Xử lý xung đột ca làm việc bên phải báo ca nào trùng với giờ không rảnh và cho phép dời ca."
+        ],
+        "check": "Giờ rảnh giúp xếp ca không bị trùng. Nhãn Không xung đột nghĩa là các ca trong tuần đều nằm trong giờ rảnh."
+      }
+    ]
+  },
+  {
+    "id": "retention",
+    "title": "Tài khoản · Lưu trữ dữ liệu",
+    "steps": [
+      {
+        "title": "Dọn dữ liệu GPS cũ",
+        "image": "/guides/accounts/07-luu-tru.png",
+        "alt": "Tab Lưu trữ dữ liệu: khung Bảo trì dữ liệu với nhãn UI khóa và nút Dọn dẹp GPS cũ.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm tab Lưu trữ dữ liệu (khung 1). Biểu tượng ổ khóa trên tab cho biết mục này bị giới hạn.",
+          "Khung Bảo trì dữ liệu dùng để xóa lịch sử vị trí và chấm công cũ cho nhẹ cơ sở dữ liệu.",
+          "Nút Dọn dẹp GPS cũ (khung 2) đang bị khóa trên giao diện. Khi cần dọn, liên hệ IT để làm theo quy trình có sao lưu."
+        ],
+        "check": "Dữ liệu đã dọn không lấy lại được. Không tự dọn khi chưa có bản sao lưu và chưa chốt xong các kỳ lương liên quan."
+      }
+    ]
+  }
+]

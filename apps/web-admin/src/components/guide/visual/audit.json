@@ -1,0 +1,61 @@
+[
+  {
+    "id": "audit",
+    "title": "Nhật ký · Tra cứu thao tác",
+    "steps": [
+      {
+        "title": "Chọn khoảng ngày và bộ lọc",
+        "image": "/guides/audit/01-bo-loc.png",
+        "alt": "Nhật ký thao tác: lời nhắc bản rút gọn, khung Bộ lọc tra cứu với nút Hôm nay, 7 ngày qua, 30 ngày qua, Tùy chọn, ô Loại thao tác và Người thực hiện.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Bấm Nhật ký ở menu bên trái. Trang mở sẵn 7 ngày qua.",
+          "Bấm Hôm nay, 7 ngày qua hoặc 30 ngày qua (khung 1). Muốn khoảng khác, bấm Tùy chọn (khung 2) rồi chọn Từ ngày – Đến ngày (tối đa 90 ngày).",
+          "Chọn Loại thao tác (khung 3), ví dụ Duyệt đơn nghỉ phép, Tạo tài khoản.",
+          "Chọn Người thực hiện (khung 4) để chỉ xem thao tác của một người. Đổi bộ lọc là bảng tự tải lại."
+        ],
+        "check": "Khung vàng ghi phạm vi bạn được xem theo vai trò. SUPER_ADMIN và ADMIN xem bản rút gọn, không có địa chỉ IP."
+      },
+      {
+        "title": "Đọc bảng nhật ký",
+        "image": "/guides/audit/02-bang-nhat-ky.png",
+        "alt": "Bảng nhật ký: cột Thời gian, Người thực hiện, Hành động, Đối tượng, Địa chỉ IP, Chi tiết với nút Xem.",
+        "width": 1440,
+        "height": 800,
+        "actions": [
+          "Mỗi dòng (khung 1) là một thao tác: thời gian theo giờ Việt Nam, ai làm, làm gì và trên đối tượng nào. Dòng mới nhất ở trên cùng.",
+          "Hành động hiện bằng tiếng Việt khi có thể (ví dụ Tạo tài khoản); một số thao tác lương/kế toán hiện mã như PAYROLL_TIMESHEET_IMPORT.",
+          "Bấm Xem (khung 2) ở cuối dòng để đọc đầy đủ."
+        ],
+        "check": "Nhật ký chỉ để đọc. Không có nút sửa hay xóa dòng nào."
+      },
+      {
+        "title": "Xem chi tiết một thao tác",
+        "image": "/guides/audit/03-chi-tiet.png",
+        "alt": "Ngăn Chi tiết nhật ký thao tác: Log ID, hành động, mã sự kiện, thời gian, loại tài nguyên, mã đối tượng, người thực hiện và dữ liệu chi tiết JSON.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Ngăn chi tiết hiện: hành động, thời gian, loại tài nguyên và mã đối tượng (bấm biểu tượng sao chép để chép mã).",
+          "Khung Người thực hiện cho biết tên, username và vai trò của người làm.",
+          "Dữ liệu chi tiết (JSON) ghi thêm thông tin, ví dụ tháng, năm và số dòng đã nhập. Bấm Đóng để quay lại."
+        ],
+        "check": "Mật khẩu, mã bí mật và token đã bị máy chủ loại khỏi nhật ký. Dữ liệu dài bị cắt ở 2048 byte."
+      },
+      {
+        "title": "Biết mình đã xem hết chưa",
+        "image": "/guides/audit/04-cuoi-trang.png",
+        "alt": "Cuối bảng nhật ký: dòng Hiện 12 bản ghi trong khoảng ngày, 20 dòng mỗi trang, Đã hiện hết trong khoảng đã chọn.",
+        "width": 1280,
+        "height": 800,
+        "actions": [
+          "Kéo xuống cuối bảng. Dòng ghi số bản ghi đang hiện và khoảng ngày (khung 1).",
+          "Nếu còn dữ liệu cũ hơn, bấm Xem thêm các thao tác cũ hơn ở cuối bảng (mỗi lần thêm 20 dòng).",
+          "Khi thấy Đã hiện hết trong khoảng đã chọn, nghĩa là không còn thao tác nào khác trong khoảng ngày đó."
+        ],
+        "check": "Trang không tự làm mới. Bấm Làm mới ở góc trên để tải lại với bộ lọc hiện tại."
+      }
+    ]
+  }
+]

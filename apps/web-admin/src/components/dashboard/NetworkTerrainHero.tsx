@@ -9,6 +9,7 @@ import { useReducedMotion } from '../three/hooks/useReducedMotion';
 import ScrambleText from '../fx/ScrambleText';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import '../calm/dashboard/calm-dashboard.css';
+import VisualGuide from '../guide/VisualGuide';
 
 export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
 
@@ -822,6 +823,7 @@ export default function NetworkTerrainHero({
           className="calm-db-hero-title truncate"
         />
         <span style={{ flex: 1 }} />
+        <VisualGuide area="dashboard" />
         {/* DB-031 · nút mở / thu gọn, lưu fp_hero_collapsed, phát resize */}
         <button
           type="button"
