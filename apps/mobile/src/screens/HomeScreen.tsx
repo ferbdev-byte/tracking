@@ -24,6 +24,9 @@ import { theme } from "../theme";
 import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
+import { loadHomeToday } from "../services/HomeTodayData";
+import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
+import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "https://tracking-ih70.onrender.com";
 const ATTENDANCE_STATUS_KEY = "attendance_shift_status";
@@ -99,6 +102,11 @@ export default function HomeScreen({ navigation }: any) {
   const [payError, setPayError] = useState(false);
   const [team, setTeam] = useState<TeamToday | null>(null);
   const [teamError, setTeamError] = useState(false);
+  // Ideas 1–4: timeline, mini route and week strip, all read from this phone.
+  const [timeline, setTimeline] = useState<TimelineItem[] | null>(null);
+  const [route, setRoute] = useState<RouteModel | null>(null);
+  const [routeCheckins, setRouteCheckins] = useState(0);
+  const [weekStarts, setWeekStarts] = useState<number[]>([]);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
@@ -181,6 +189,17 @@ export default function HomeScreen({ navigation }: any) {
           setQueueCount(locs.length + chks.length + atts.length);
         const points = await countLocationsSince(currentUser.id, new Date(privacyDay()).toISOString()).catch(() => null);
         if (isMounted.current) setPointsToday(points);
+        try {
+          const today = await loadHomeToday(currentUser.id);
+          if (isMounted.current) {
+            const nowMs = Date.now();
+            const checkins = (today.checkins || []).filter(row => Date.parse(row.deviceTime) >= privacyDay(nowMs));
+            setTimeline(buildTimeline(today, nowMs));
+            setRoute(routeModel(today.points, ROUTE_W, ROUTE_H, checkins as any[]));
+            setRouteCheckins(checkins.length);
+            setWeekStarts(today.weekStarts);
+          }
+        } catch { if (isMounted.current) setTimeline(prev => prev ?? []); }
       }
 
       if ((savedStatus === "ACTIVE" || savedStatus === "ON_BREAK" || savedStatus === "OVERTIME") && isMounted.current) {
@@ -318,6 +337,11 @@ export default function HomeScreen({ navigation }: any) {
     hapticFeedback.action();
     navigation.navigate("TrackingTab", { startShift: Date.now() });
   };
+  // "Check-in ảnh" ở Hôm nay: Ca làm nhận yêu cầu và mở camera (cùng luồng, cùng điều kiện chặn của nút ở Ca làm).
+  const handleCheckinPress = () => {
+    hapticFeedback.action();
+    navigation.navigate("TrackingTab", { openCheckin: Date.now() });
+  };
 
   const openNotice = (kind: 'salary' | 'payroll') => {
     const notice = kind === 'salary' ? salaryNotification : payrollNotification;
@@ -345,6 +369,7 @@ export default function HomeScreen({ navigation }: any) {
           shiftless={!!profile?.allowTrackingWithoutShift} pointsToday={pointsToday}
           salary={salary} timesheet={timesheet} payError={payError}
           team={team} teamError={teamError} onRetryTeam={loadTeam}
+          onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
           onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>
     </ScrollView>

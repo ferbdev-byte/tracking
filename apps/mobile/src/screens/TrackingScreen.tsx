@@ -151,6 +151,7 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [syncNote, setSyncNote] = useState<{ text: string; tone: ChipTone } | null>(null);
   const [now, setNow] = useState(Date.now());
   const startRequestRef = useRef<number | null>(null);
+  const checkinRequestRef = useRef<number | null>(null);
 
   const locationWatchRef = useRef<Location.LocationSubscription | null>(null);
   const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1763,6 +1764,17 @@ export default function TrackingScreen({ navigation, route }: any) {
   const checkinWhy = devPaused ? "GPS đang tạm dừng. Bật lại GPS trong Phòng kỹ thuật trước khi check-in."
     : shiftStatus === "ACTIVE" && policy !== "ALLOWED" ? "Check-in chỉ mở trong giờ GPS."
     : !isOnline ? "Ngoại tuyến: ảnh và vị trí lưu trên máy, tự gửi khi có mạng." : "";
+
+  // "Check-in ảnh" ở Hôm nay: mở camera một lần cho mỗi yêu cầu (hết hạn sau 60 giây). Khi bị chặn (ngoài giờ GPS,
+  // GPS tạm dừng) chỉ mở màn này, nơi checkinWhy giải thích lý do.
+  useEffect(() => {
+    const requested = Number(route?.params?.openCheckin);
+    if (!requested || !user || checkinRequestRef.current === requested) return;
+    if (shiftStatus !== "ACTIVE" && shiftStatus !== "OVERTIME") return;
+    checkinRequestRef.current = requested;
+    navigation.setParams?.({ openCheckin: undefined });
+    if (Date.now() - requested < 60000 && !checkinBlocked && !capturedImageUri && !isCheckingIn) void handleCapturePhoto("REGULAR");
+  }, [route?.params?.openCheckin, user?.id, shiftStatus, checkinBlocked]);
   const resumeOpen = trackingWindowOpen(Date.now(), overtimeMs);
   const showOvertimeStart = shiftStatus === "ACTIVE" && overtimeRegistrationOpen(Date.now());
   const openHistory = () => { hapticFeedback.touch(); navigation.navigate("CheckinHistory", { from: "shift" }); };

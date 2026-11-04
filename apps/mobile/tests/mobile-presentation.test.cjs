@@ -15,7 +15,7 @@ const original = Module._load;
 Module._load = function (id, parent, main) {
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
-  if(id==='react-native-svg') return { __esModule: true, default: ({width,height,viewBox,children}) => React.createElement('svg',{width,height,viewBox},children), Path: props => React.createElement('path',props) };
+  if(id==='react-native-svg') return { __esModule: true, default: ({width,height,viewBox,children}) => React.createElement('svg',{width,height,viewBox},children), Path: props => React.createElement('path',props), Circle: props => React.createElement('circle',{ cx: props.cx, cy: props.cy, r: props.r }), G: ({ children }) => React.createElement('g',null,children) };
   if (id === 'expo-haptics') return {};
   if (id === 'expo-blur') return { BlurView: ({ children }) => children };
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }), SafeAreaView: RN.View };
@@ -37,7 +37,17 @@ const base = { name: 'Nhân viên minh họa', status: 'NO_SHIFT', elapsed: '00h
 function render(props) { return renderToStaticMarkup(h(Home, { ...base, ...props })); }
 assert.match(render(), /Bắt đầu ca/);
 assert.doesNotMatch(render(), /08:00 - 17:30|👋/, 'no hard-coded office hours, no emoji');
-assert.match(render(), /Vào ca 07:30–08:15 · GPS ghi 07:30–11:30 và 13:00–17:30 · ca tự kết thúc 17:30 · tăng ca \(đăng ký 17:00–17:29\) GPS tới 22:00/);
+// The hours note is folded behind "Giờ làm và GPS" (less text on the hero); its wording is unchanged in the source.
+assert.match(render(), /Giờ làm và GPS/);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeDashboard.tsx'), 'utf8'), /\{rulesOpen && <Text style=\{s\.heroNote\}>Vào ca \{SHIFT_HOURS\.admission\} · GPS ghi \{SHIFT_HOURS\.morning\} và \{SHIFT_HOURS\.afternoon\}/);
+// Ideas 1–4: ring, contextual action, timeline, route and week tiles.
+assert.match(render({ status: 'ACTIVE', elapsed: '02h 18m' }), /Check-in ảnh tại điểm/);
+assert.match(render({ status: 'ON_BREAK' }), /Mở Ca làm để tiếp tục/);
+assert.match(render({ timeline: [] }), /Chưa có hoạt động hôm nay/);
+assert.match(render({ timeline: [{ at: Date.parse('2026-11-04T07:42:00+07:00'), kind: 'start', title: 'Vào ca' }] }), /07:42, Vào ca/);
+assert.match(render(), /Chưa có lộ trình hôm nay/);
+assert.match(render({ route: { km: 18.4, count: 40, path: 'M0 0 L10 10', start: { x: 0, y: 0 }, end: { x: 10, y: 10 }, marks: [] }, routeCheckins: 3 }), /Lộ trình hôm nay 18,4 km, 3 check-in/);
+assert.match(render(), /Tuần này đã vào ca \d trên \d ngày/);
 assert.match(render(), /Lối tắt của bạn/);
 assert.doesNotMatch(render(), /PHIÊN LÀM VIỆC \/ 01|Bắt nhịp\./);
 assert.doesNotMatch(render(), /DIAGNOSTIC|DiagnosticModal|Nhân sự/);
@@ -75,7 +85,7 @@ assert.match(render({ unreadCount: 2 }), /2 thông báo chưa đọc/);
 assert.match(render({ status: 'ACTIVE', now: nov, shiftStart: Date.parse('2026-11-03T07:42:00+07:00'), breakMinutes: 25, pointsToday: 214, pending: 2 }), /Vào ca 07:42/);
 assert.match(render({ status: 'ACTIVE', now: nov, shiftStart: Date.parse('2026-11-03T07:42:00+07:00'), breakMinutes: 25 }), /Tạm rời 25 phút/);
 assert.match(render({ status: 'ACTIVE', now: nov, pointsToday: 214 }), />214</);
-assert.match(render({ status: 'ACTIVE', now: nov }), /Tiến độ ngày làm việc 15%/);
+assert.match(render({ status: 'ACTIVE', now: nov, elapsed: '01h 30m' }), /Ca hôm nay: đã làm 01h 30m, còn 8h 30m\. Vòng tính từ 07:30 tới 17:30/);
 assert.match(render({ status: 'ACTIVE', now: nov }), />Đang ghi</);
 assert.doesNotMatch(render(), /Đội hôm nay/, 'staff never sees the team block');
 assert.match(render({ team: { total: 18, checkedIn: 12, notCheckedIn: 6, stale: 1 } }), /Đã vào ca: 12/);

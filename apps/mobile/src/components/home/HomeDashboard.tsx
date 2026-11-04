@@ -1,8 +1,12 @@
 import WeatherCard from './WeatherCard';
+import ShiftRing from './ShiftRing';
+import TodayTimeline from './TodayTimeline';
+import RouteWeek from './RouteWeek';
+import { homeAction, homeNudge, ringModel, weekModel, RouteModel, TimelineItem } from '../../utils/homeToday';
 import FieldPulseLogo from '../FieldPulseLogo';
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { ChevronRight, ShieldCheck, Cloud, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell } from 'lucide-react-native';
+import { ChevronRight, ShieldCheck, Cloud, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell, Clock, Camera, ChevronDown, ChevronUp } from 'lucide-react-native';
 import AnimatedButton from '../AnimatedButton';
 import { Button, Card, ChipTone, Skeleton, StateView } from '../ui';
 import ScreenReveal from '../ui/ScreenReveal';
@@ -34,6 +38,13 @@ export interface HomeDashboardProps {
   payError?: boolean;
   /** Quản lý/admin: số liệu bảng điều khiển (null = không hiện, ví dụ 403). */
   team?: TeamToday | null; teamError?: boolean; onRetryTeam?: () => void;
+  // Ideas 1–4 (owner 04/11/2026): check-in from Hôm nay, today's timeline, mini route, week strip.
+  onCheckin?: () => void;
+  /** null = still reading the phone's database. */
+  timeline?: TimelineItem[] | null;
+  route?: RouteModel | null; routeCheckins?: number;
+  /** START times this week (from the phone). */
+  weekStarts?: number[];
 }
 
 const SHIFT_CHIP: Record<string, [string, ChipTone, string]> = {
@@ -78,6 +89,7 @@ const money = (n?: number | null) => n == null ? '—' : `${Math.round(n).toLoca
 
 export default function HomeDashboard(p: HomeDashboardProps) {
   const [showMoney, setShowMoney] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const now = p.now ?? Date.now();
   const active = ['ACTIVE', 'ON_BREAK', 'OVERTIME'].includes(p.status);
   const [label, , hint] = SHIFT_CHIP[p.status] || ['Chưa vào ca', 'mute' as ChipTone, 'Chưa bắt đầu ca'];
@@ -86,7 +98,10 @@ export default function HomeDashboard(p: HomeDashboardProps) {
   const today = new Date(now).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
   const syncText = !p.online ? `Ngoại tuyến · Dữ liệu được giữ trên thiết bị${p.pending ? ` · ${p.pending} mục đang chờ đồng bộ` : ''}` : p.pending ? `${p.pending} mục đang chờ đồng bộ` : 'Dữ liệu của bạn đã được đồng bộ';
   const overtime = p.status === 'OVERTIME' || p.overtimeStart != null;
-  const progress = dayProgress(p.status, now, overtime);
+  const ring = ringModel(p.status, now, overtime, p.shiftStart);
+  const action = homeAction(p.status, p.canStart);
+  const nudge = homeNudge(p.status, now, { canStart: p.canStart, reportDue: !!p.todos?.some(todo => todo.key === 'report') });
+  const week = weekModel(p.weekStarts || [], now, p.status);
   const since = active && p.shiftStart ? [`Vào ca ${hhmm(p.shiftStart)}`, p.breakMinutes ? `Tạm rời ${p.breakMinutes} phút` : 'Không tạm rời'] : p.status === 'ENDED' ? ['Ca đã kết thúc'] : [`Vào ca ${SHIFT_HOURS.admission}`];
   const rule = monthRule(now);
   const unread = p.unreadCount || 0;
@@ -131,39 +146,38 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Text style={[s.heroH2, { flex: 1 }]} accessibilityRole="header">Ca làm hôm nay</Text>
           <View style={s.glassChip}><View style={[s.dot, { backgroundColor: dot }]} /><Text style={s.glassChipText}>{label}</Text></View>
         </View>
-        <View style={[s.row, { alignItems: 'flex-end' }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.heroSub}>Thời gian làm việc</Text>
-            {p.loading ? <Skeleton width="60%" height={44} /> : <Text style={s.timer} accessibilityLabel={`Thời gian làm việc ${active ? p.elapsed : '00h 00m'}`}>{active ? p.elapsed : '00h 00m'}</Text>}
+        <View style={[s.row, { gap: sp.s4 }]}>
+          {p.loading ? <Skeleton width={132} height={132} /> : <ShiftRing model={ring} elapsed={p.elapsed} active={active} />}
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <Text style={s.heroSub}>{hint}</Text>
+            {since.map(line => <Text key={line} style={s.fact}>{line}</Text>)}
+            <Text style={s.fact}>GPS · <Text style={s.factStrong}>{gpsState(p.status, now, p.overtimeStart ?? null, p.shiftless)}</Text></Text>
+            <Text style={s.fact}>Điểm vị trí · <Text style={s.factStrong}>{p.pointsToday == null ? '—' : p.pointsToday}</Text>{p.pending ? <Text> · {p.pending} chờ gửi</Text> : null}</Text>
           </View>
-          <View>{since.map(line => <Text key={line} style={[s.heroSub, { textAlign: 'right' }]}>{line}</Text>)}</View>
         </View>
-        <Text style={s.heroSub}>{hint}</Text>
-        <View accessible accessibilityRole="progressbar" accessibilityLabel={`Tiến độ ngày làm việc ${Math.round(progress.pct)}%`}>
-          <View style={s.track}>
-            <View style={[s.lunch, { left: `${progress.lunchFrom}%`, width: `${progress.lunchTo - progress.lunchFrom}%` }]} />
-            <View style={[s.fill, { width: `${progress.pct}%` }]} />
-          </View>
-          <View style={s.marks}>{progress.marks.map((m, i) => <Text key={m.label} style={[s.mark, { left: `${m.at}%`, transform: [{ translateX: i === 0 ? 0 : i === progress.marks.length - 1 ? -34 : -17 }] }]}>{m.label}</Text>)}</View>
-        </View>
-        <View style={s.row}>
-          <View style={s.mini}><Text style={s.miniKey}>GPS</Text><Text style={s.miniVal}>{gpsState(p.status, now, p.overtimeStart ?? null, p.shiftless)}</Text></View>
-          <View style={s.mini}><Text style={s.miniKey}>Điểm vị trí hôm nay</Text><Text style={s.miniVal}>{p.pointsToday == null ? '—' : p.pointsToday}</Text></View>
-          <View style={s.mini}><Text style={s.miniKey}>Chờ đồng bộ</Text><Text style={s.miniVal}>{p.pending}</Text></View>
-        </View>
-        {active ? <Button title={p.status === 'ON_BREAK' ? 'Mở Ca làm để tiếp tục' : 'Mở Ca làm'} size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel={p.status === 'ON_BREAK' ? 'Mở Ca làm để tiếp tục' : 'Mở Ca làm'} />
+        {action === 'checkin' ? <>
+            <Button title="Check-in ảnh" size="lg" icon={<Camera size={20} color={c.onNavy} />} onPress={p.onCheckin || (() => p.onNavigate('TrackingTab'))} accessibilityLabel="Check-in ảnh tại điểm" accessibilityHint="Mở Ca làm và bật camera" />
+            <Button title="Mở Ca làm" variant="secondary" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm" />
+          </>
+          : action === 'resume' ? <Button title="Mở Ca làm để tiếp tục" size="lg" onPress={() => p.onNavigate('TrackingTab')} accessibilityLabel="Mở Ca làm để tiếp tục" />
+          : action === 'history' ? <Button title="Xem lịch sử check-in & ca" variant="secondary" onPress={() => p.onNavigate('CheckinHistory')} />
           : <>
             <Button title="Bắt đầu ca" size="lg" onPress={p.onStart} disabled={p.loading || !p.canStart} accessibilityHint="Kiểm tra quyền vị trí, lấy GPS, gửi máy chủ rồi mở Ca làm" />
-            {p.canStart ? <Text style={s.heroSub}>Bắt đầu ca thật ngay tại đây (cùng luồng với tab Ca làm), rồi mở Ca làm.</Text>
-              : <Text style={s.warn} accessibilityRole="text">Chỉ được bắt đầu ca từ {SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
+            {!p.canStart && <Text style={s.warn} accessibilityRole="text">Chỉ được bắt đầu ca từ {SHIFT_HOURS.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
           </>}
-        {p.status === 'ENDED' && <Button title="Xem lịch sử check-in & ca" variant="secondary" onPress={() => p.onNavigate('CheckinHistory')} />}
+        {nudge && <View style={[s.nudge, nudge.tone === 'warn' && s.nudgeWarn]} accessibilityRole="text">
+          <Clock size={16} color={nudge.tone === 'warn' ? b.dotBreak : b.sky} />
+          <Text style={[s.nudgeText, nudge.tone === 'warn' && { color: b.dotBreak }]}>{nudge.text}</Text>
+        </View>}
         {!p.locationPermission && <View style={s.warnBox}><MapPinOff size={18} color={c.warningText} /><Text style={[s.warnText, { flex: 1 }]}>Chưa có quyền vị trí. Kiểm tra quyền trước khi vào ca.</Text></View>}
         <View style={s.row} accessibilityRole="text">
           {p.online ? <Cloud size={18} color={b.sky} /> : <CloudOff size={18} color={b.dotBreak} />}
           <Text style={[s.heroSub, { flex: 1 }, !p.online && { color: b.dotBreak }]}>{syncText}</Text>
         </View>
-        <Text style={s.heroNote}>Vào ca {SHIFT_HOURS.admission} · GPS ghi {SHIFT_HOURS.morning} và {SHIFT_HOURS.afternoon} · ca tự kết thúc {SHIFT_HOURS.end} · tăng ca (đăng ký {SHIFT_HOURS.overtime}) GPS tới {SHIFT_HOURS.overtimeEnd}. Giờ làm tính từ lúc vào ca, chặn ở {SHIFT_HOURS.end} (tăng ca: {SHIFT_HOURS.overtimeEnd}), trừ thời gian tạm rời ca.</Text>
+        <Pressable onPress={() => setRulesOpen(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel="Giờ làm và GPS" style={s.rulesToggle}>
+          <Text style={s.heroSub}>Giờ làm và GPS</Text>{rulesOpen ? <ChevronUp size={16} color={b.sky} /> : <ChevronDown size={16} color={b.sky} />}
+        </Pressable>
+        {rulesOpen && <Text style={s.heroNote}>Vào ca {SHIFT_HOURS.admission} · GPS ghi {SHIFT_HOURS.morning} và {SHIFT_HOURS.afternoon} · ca tự kết thúc {SHIFT_HOURS.end} · tăng ca (đăng ký {SHIFT_HOURS.overtime}) GPS tới {SHIFT_HOURS.overtimeEnd}. Giờ làm tính từ lúc vào ca, chặn ở {SHIFT_HOURS.end} (tăng ca: {SHIFT_HOURS.overtimeEnd}), trừ thời gian tạm rời ca.</Text>}
       </View></ScreenReveal>
     </View>
 
@@ -183,6 +197,8 @@ export default function HomeDashboard(p: HomeDashboardProps) {
         <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với tab Đội.</Text>
       </View></Card>}
 
+      <TodayTimeline items={p.timeline === undefined ? [] : p.timeline} onHistory={() => p.onNavigate('CheckinHistory')} />
+      <RouteWeek route={p.route ?? null} checkins={p.routeCheckins ?? 0} week={week} />
       <View style={s.section}>
         <View style={s.row}>
           <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Tháng {rule.month} của bạn</Text>
@@ -264,15 +280,12 @@ const s = StyleSheet.create({
   glassChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: b.heroGlass },
   glassChipText: { ...t.captionBold, fontSize: 13, color: c.onNavy },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  timer: { ...t.figureLg, fontSize: 44, lineHeight: 52, color: c.onNavy },
-  track: { height: 10, borderRadius: 5, backgroundColor: b.heroGlass, overflow: 'hidden' },
-  lunch: { position: 'absolute', top: 0, bottom: 0, backgroundColor: b.heroTrack },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 5, backgroundColor: c.onNavy },
-  marks: { height: 18, marginTop: 4 },
-  mark: { position: 'absolute', top: 0, width: 34, textAlign: 'center', fontSize: 11, lineHeight: 16, color: b.sky, fontVariant: ['tabular-nums'] },
-  mini: { flex: 1, minWidth: 0, padding: 10, borderRadius: 14, backgroundColor: b.heroGlass, gap: 2 },
-  miniKey: { fontSize: 11, lineHeight: 14, fontWeight: '500', color: b.sky },
-  miniVal: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: c.onNavy, fontVariant: ['tabular-nums'] },
+  fact: { fontSize: 13, lineHeight: 18, color: b.sky },
+  factStrong: { fontWeight: '700', color: c.onNavy, fontVariant: ['tabular-nums'] },
+  nudge: { flexDirection: 'row', alignItems: 'center', gap: sp.s2, paddingHorizontal: sp.s3, paddingVertical: 10, borderRadius: 14, backgroundColor: b.heroGlass },
+  nudgeWarn: { borderWidth: 1, borderColor: b.dotBreak },
+  nudgeText: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: c.onNavy },
+  rulesToggle: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 32 },
   page: { padding: sp.s4, gap: sp.s6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   stack: { gap: sp.s3 },
