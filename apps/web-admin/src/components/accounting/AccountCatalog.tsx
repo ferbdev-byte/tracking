@@ -12,6 +12,7 @@ import {
 import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
 import { Drawer } from "../calm/Drawer";
+import { groupSigned, signedDigits } from "./entryForm";
 import "./accounting-calm.css";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -260,7 +261,7 @@ export default function AccountCatalog() {
                 <input id={`${uid}-hnote`} className={inputStyle} maxLength={300} value={form.holderNote} onChange={(e) => set({ holderNote: e.target.value })} />
               </Field>
               <Field id={`${uid}-balance`} label="Số dư đầu kỳ (VND, tùy chọn)" error={errors.openingBalance} hint="Để trống nếu chưa biết. Hệ thống không tự đặt số dư.">
-                <input id={`${uid}-balance`} className={inputStyle} inputMode="numeric" value={form.openingBalance} onChange={(e) => set({ openingBalance: e.target.value.replace(/[^\d-]/g, "") })} aria-invalid={errors.openingBalance ? true : undefined} />
+                <input id={`${uid}-balance`} className={inputStyle} inputMode="numeric" autoComplete="off" value={groupSigned(form.openingBalance)} onChange={(e) => set({ openingBalance: signedDigits(e.target.value).slice(0, 13) })} aria-invalid={errors.openingBalance ? true : undefined} />
               </Field>
               <Field id={`${uid}-bdate`} label="Ngày bắt đầu theo dõi số dư" error={errors.openingDate} hint="Nhập cả hai (số dư và ngày) hoặc để trống cả hai.">
                 <input id={`${uid}-bdate`} type="date" className={inputStyle} value={form.openingDate} onChange={(e) => set({ openingDate: e.target.value })} aria-invalid={errors.openingDate ? true : undefined} />

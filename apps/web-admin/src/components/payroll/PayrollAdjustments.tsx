@@ -6,6 +6,7 @@ import { formatVND, type PayrollItemGroup, type PayrollSlipItem } from '@/lib/pa
 import { Drawer } from '@/components/calm/Drawer';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip, type ChipTone } from '@/components/calm/Chip';
+import { groupSigned } from '../accounting/entryForm';
 import '@/components/calm/payroll/calm-payroll.css';
 
 // PY-ADJ: điều chỉnh phiếu lương đã phát hành. Gọi đúng 6 endpoint có sẵn (RB-253…256); máy chủ là nơi quyết định quyền.
@@ -348,7 +349,7 @@ export function AdjustmentForm({ slips, onClose, onCreated }: { slips: PayrollSl
             <span className="py-field" style={{ flex: '1 1 120px' }}><span className="py-lbl">Trước</span><span className="py-amt">{formatVND(before)}</span></span>
             <label className="py-field" style={{ flex: '1 1 160px' }}>
               <span className="py-lbl">Số tiền sau * (VND)</span>
-              <input className="py-inp" inputMode="numeric" value={line.after} onChange={e => update(line.key, { after: e.target.value })} aria-invalid={line.after !== '' && after === null} />
+              <input className="py-inp" inputMode="numeric" autoComplete="off" value={line.after} onChange={e => update(line.key, { after: groupSigned(e.target.value.replace('-', '')) })} aria-invalid={line.after !== '' && after === null} />
             </label>
             <span className="py-field" style={{ flex: '1 1 120px' }}><span className="py-lbl">Δ thực lãnh</span><span className="py-amt">{after === null ? '—' : signed(lineDelta(item?.group || line.group, before, after))}</span></span>
             <button type="button" className="calm-btn calm-btn--sm" disabled={lines.length === 1} onClick={() => setLines(prev => prev.filter(l => l.key !== line.key))} aria-label={`Xóa dòng ${index + 1}`}>Xóa</button>

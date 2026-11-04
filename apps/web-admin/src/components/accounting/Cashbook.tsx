@@ -17,6 +17,7 @@ import {
   primaryStyle,
 } from "./types";
 import { downloadCashbookExcel } from "./cashbookExport";
+import { groupSigned, signedDigits } from "./entryForm";
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const subscribeNever = () => () => {};
 
@@ -120,7 +121,8 @@ export default function Cashbook() {
         </label>
         <label className="acct-field">
           <span className="acct-label">Số dư đầu kỳ (VND)</span>
-          <input className={inputStyle} inputMode="numeric" value={form.openingBalance} onChange={(e) => setForm({ ...form, openingBalance: e.target.value })} placeholder="VD: 150000000" />
+          <input className={inputStyle} inputMode="numeric" autoComplete="off" value={groupSigned(form.openingBalance)} onChange={(e) => setForm({ ...form, openingBalance: signedDigits(e.target.value).slice(0, 13) })} placeholder="VD: 150.000.000" />
+          <span className="acct-caption">Chỉ cần gõ số, dấu chấm tự thêm. Số âm nếu tài khoản thấu chi.</span>
         </label>
         <label className="acct-field">
           <span className="acct-label">Ngày đầu kỳ</span>
