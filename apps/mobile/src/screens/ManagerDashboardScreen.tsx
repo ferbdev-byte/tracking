@@ -300,13 +300,17 @@ export default function ManagerDashboardScreen({ navigation }: any) {
     </TouchableOpacity>
   );
 
+  // Shortcuts sit under the list on Giám sát (the live status leads), and stay on top of Danh bạ.
+  const shortcuts = (
+    <Card padding="xs">
+      {shortcut('Duyệt nghỉ phép', pendingLeaves === null ? null : `${pendingLeaves} chờ duyệt`, CalendarCheck, () => go('LeaveScreen', { tab: 'approve' }))}
+      {shortcut('Nghỉ phép của tôi', null, CalendarDays, () => go('LeaveScreen', { tab: 'mine' }))}
+      {shortcut('Báo cáo ngày', null, FileText, () => go('ReportScreen'))}
+    </Card>
+  );
   const top = (
     <View style={{ gap: theme.spacing.s3 }}>
-      <Card padding="xs">
-        {shortcut('Duyệt nghỉ phép', pendingLeaves === null ? null : `${pendingLeaves} chờ duyệt`, CalendarCheck, () => go('LeaveScreen', { tab: 'approve' }))}
-        {shortcut('Nghỉ phép của tôi', null, CalendarDays, () => go('LeaveScreen', { tab: 'mine' }))}
-        {shortcut('Báo cáo ngày', null, FileText, () => go('ReportScreen'))}
-      </Card>
+      {segment === 'directory' ? shortcuts : null}
       <View style={styles.seg} accessibilityRole="tablist">
         {([['monitor', 'Giám sát'], ['directory', 'Danh bạ']] as const).map(([key, label]) => (
           <TouchableOpacity
@@ -446,9 +450,11 @@ export default function ManagerDashboardScreen({ navigation }: any) {
               ) : (
                 <View style={styles.employeeList}>{shown.map(card)}</View>
               )}
-              <Text style={styles.hint}>Kéo xuống để làm mới.</Text>
             </>
           ) : null}
+          <Text style={styles.sectionHeader} accessibilityRole="header">Lối tắt</Text>
+          {shortcuts}
+          {!denied ? <Text style={styles.hint}>Kéo xuống để làm mới.</Text> : null}
         </ScrollView>
       )}
 
