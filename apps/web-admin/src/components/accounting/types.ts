@@ -225,3 +225,52 @@ export const buttonStyle = "acct-btn";
 export const primaryStyle = "acct-btn acct-btn--primary";
 export const dangerStyle = "acct-btn acct-btn--danger";
 export const smallStyle = "acct-btn acct-btn--sm";
+export interface CashbookRow {
+  id: string;
+  entryId: string;
+  kind: string;
+  direction: string;
+  amount: string;
+  reference: string;
+  date: string;
+  note: string;
+  title: string;
+  party: string;
+  category: string;
+  actorName: string;
+  reversed: boolean;
+  bankBalanceAfter: string | null;
+  balanceAfter: string | null;
+  isMatched: boolean | null;
+  mismatchAmount: string | null;
+}
+export interface Cashbook {
+  settings: {
+    account: string;
+    openingBalance: string;
+    openingDate: string;
+    updatedByName: string;
+    updatedAt: string;
+  } | null;
+  rows: CashbookRow[];
+  summary: {
+    openingBalance: string;
+    closingBalance: string;
+    totalIn: string;
+    totalOut: string;
+    mismatchCount: number;
+    missingBankCount: number;
+    lastBank: { date: string; bank: string; system: string; diff: string } | null;
+    totalsByCategory: { category: string; direction: string; total: string }[];
+  } | null;
+}
+/** Tuần hiện tại theo giờ Việt Nam, thứ 2 → chủ nhật. */
+export function currentWeek() {
+  const now = new Date(Date.now() + 25200000),
+    offset = (now.getUTCDay() + 6) % 7;
+  const monday = new Date(now.getTime() - offset * 86400000);
+  return {
+    from: monday.toISOString().slice(0, 10),
+    to: new Date(monday.getTime() + 6 * 86400000).toISOString().slice(0, 10),
+  };
+}

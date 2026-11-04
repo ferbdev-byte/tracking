@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   ListTodo,
   Settings,
+  Wallet,
 } from "lucide-react";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
@@ -26,7 +27,7 @@ export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
 export const isAccountingRole = (role: string | null | undefined) => !!role && ACCOUNTING_ROLES.includes(role);
 
 /** Bảy mục của thanh tab phụ Kế toán (TARGET-IA §2.3). URL không đổi; "Báo cáo" = /accounting/cofounder, "Thiết lập" = /accounting/accounts (+ /accounting/guide). */
-export type AccountingSection = "overview" | "worklist" | "cashflow" | "entries" | "bank" | "reports" | "settings";
+export type AccountingSection = "overview" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings";
 
 interface SectionItem {
   id: AccountingSection;
@@ -39,6 +40,7 @@ interface SectionItem {
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
   { id: "overview", label: "Tổng quan", href: "/accounting", icon: LayoutDashboard, match: ["/accounting"] },
   { id: "worklist", label: "Cần xử lý", href: "/accounting/worklist", icon: ListTodo, match: ["/accounting/worklist"] },
+  { id: "cashbook", label: "Sổ quỹ ACB", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
   { id: "cashflow", label: "Dòng tiền", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
   { id: "entries", label: "Hồ sơ", href: "/accounting", icon: FileText, match: [] },
   { id: "bank", label: "Đối soát", href: "/accounting/bank", icon: GitCompareArrows, match: ["/accounting/bank"] },
