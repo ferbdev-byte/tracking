@@ -252,7 +252,7 @@ try {
   }
 
   // Phase 8.4: Trigger lightweight background location sync
-  // Uses syncLocationsOnly which directly pushes synced=0 points with 10s throttle and bypasses heavy 5-phase syncAll
+  // Uses syncLocationsOnly which directly pushes synced=0 points with 5s throttle (BG_SYNC_MIN_INTERVAL_MS) and bypasses heavy 5-phase syncAll
   if (userId) {
     try {
       console.log('[BACKGROUND GPS] Triggering syncLocationsOnly...');

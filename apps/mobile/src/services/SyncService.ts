@@ -493,7 +493,7 @@ export const syncLocations = async (userId: string) => {
 };
 
 let lastBackgroundSyncTime = 0;
-export const BG_SYNC_MIN_INTERVAL_MS = 10000; // minimum 10s between background sync attempts
+export const BG_SYNC_MIN_INTERVAL_MS = 5000; // minimum 5s between background uploads: dashboard stays near real time (a 4-point batch is ~1 KB)
 
 /** For testing purposes to simulate background sync throttle */
 export const __setLastBackgroundSyncTimeForTest = (t: number) => {
