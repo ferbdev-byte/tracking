@@ -31,10 +31,16 @@ export function useVisibilityInterval(
     }
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
+    // Lần chạy gần nhất (kể cả lúc mount: trang vừa tự tải dữ liệu ban đầu).
+    let lastRun = Date.now();
+    // Quay lại tab chỉ tải lại khi dữ liệu đã cũ. Một số môi trường (khung trình duyệt nhúng, đổi cửa sổ)
+    // bắn visibilitychange/focus liên tục; không chặn thì mỗi lần đều gọi lại mọi API và bị giới hạn tần suất (429).
+    const staleAfterMs = Math.min(delayMs, 30000);
 
     const startTimer = () => {
       if (!intervalId) {
         intervalId = setInterval(() => {
+          lastRun = Date.now();
           savedCallback.current(true);
         }, delayMs);
       }
@@ -52,17 +58,14 @@ export function useVisibilityInterval(
       startTimer();
     }
 
-    let lastTriggerTime = 0;
-
     const handleActive = () => {
       const now = Date.now();
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        if (now - lastTriggerTime > 1000) {
-          lastTriggerTime = now;
+        if (now - lastRun >= staleAfterMs) {
+          lastRun = now;
           savedCallback.current(false);
         }
-        stopTimer();
-        startTimer();
+        startTimer(); // không khởi động lại nếu đang chạy: nhịp định kỳ không bị đẩy lùi mãi
       }
     };
 

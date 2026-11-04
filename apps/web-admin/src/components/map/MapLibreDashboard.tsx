@@ -86,7 +86,7 @@ const SATELLITE_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [SATELLITE_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
       attribution:
         'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
     },
@@ -109,7 +109,7 @@ const HYBRID_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [SATELLITE_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
       attribution:
         'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
     },
@@ -117,7 +117,7 @@ const HYBRID_STYLE: StyleSpecification = {
       type: 'raster',
       tiles: [LABELS_TILE_URL],
       tileSize: 256,
-      maxzoom: 19,
+      maxzoom: 18, // Esri chỉ có ảnh thật tới z18 ở Rạch Giá; z19 trả ô "Map data not yet available"
     },
   },
   layers: [

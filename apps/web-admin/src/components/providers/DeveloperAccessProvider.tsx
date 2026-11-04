@@ -24,7 +24,9 @@ export function DeveloperAccessProvider({ children }: { children: React.ReactNod
     };
     const accountChanged = () => { resetDeveloperAccess(); void refresh(); };
     const logout = () => resetDeveloperAccess();
-    const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    // Tối đa 1 lần/60 s khi quay lại tab: visibilitychange có thể bắn liên tục (xem useVisibilityInterval).
+    let lastVisibleRefresh = Date.now();
+    const visible = () => { if (document.visibilityState === 'visible' && Date.now() - lastVisibleRefresh >= 55000) { lastVisibleRefresh = Date.now(); void refresh(); } };
     const storage = (event: StorageEvent) => { if (event.key === 'admin_jwt_token' || event.key === null) accountChanged(); };
     void refresh();
     window.addEventListener('auth-account-changed', accountChanged);
