@@ -13,7 +13,9 @@ export interface AssignedTask {
   createdAt: string; dueAt: string | null; requirePhoto: boolean; completedAt: string | null; completionNote: string | null; photoCount: number;
 }
 
-export async function createTasks(input: { name: string; description?: string | null; assigneeIds: string[]; dueAt: string | null; requirePhoto: boolean }) {
+export interface NewPoint { name: string; latitude: number; longitude: number }
+export const TASK_POINTS_MAX = 10;
+export async function createTasks(input: { name: string; description?: string | null; assigneeIds: string[]; dueAt: string | null; requirePhoto: boolean; points?: NewPoint[] }) {
   const res = await axios.post(`${API_URL}/api/v1/tasks`, input, { headers: await auth(), timeout: 30000 });
   return res.data?.data || [];
 }

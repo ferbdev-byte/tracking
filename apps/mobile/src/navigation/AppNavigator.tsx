@@ -23,6 +23,7 @@ import { useReduceMotion } from '../theme/motion';
 import { hapticFeedback } from '../utils/haptics';
 import AppBackground from '../components/ui/AppBackground';
 import PushNotificationsBridge from '../components/PushNotificationsBridge';
+import { AppLockGate } from '../components/AppLock';
 import ShiftPrivacyBridge from '../components/ShiftPrivacyBridge';
 
 // Screens
@@ -39,6 +40,8 @@ import AssignTaskScreen from '../screens/AssignTaskScreen';
 import MyTimesheetScreen from '../screens/MyTimesheetScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import FinanceScreen from '../screens/FinanceScreen';
+import TeamMapScreen from '../screens/TeamMapScreen';
+import MapPickScreen from '../screens/MapPickScreen';
 import LeaveScreen from '../screens/LeaveScreen';
 import ReportScreen from '../screens/ReportScreen';
 import StaffScreen from '../screens/StaffScreen';
@@ -246,7 +249,7 @@ function TabNavigator() {
 }
 
 function ConsentedTabs({ navigation }: { navigation: any }) {
-  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><TabNavigator /></TermsGate>;
+  return <TermsGate><PushNotificationsBridge navigation={navigation} /><ShiftPrivacyBridge /><AppLockGate><TabNavigator /></AppLockGate></TermsGate>;
 }
 
 export default function AppNavigator({
@@ -283,6 +286,8 @@ export default function AppNavigator({
         <Stack.Screen name="MyTimesheet" component={MyTimesheetScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Finance" component={FinanceScreen} />
+        <Stack.Screen name="TeamMap" component={TeamMapScreen} />
+        <Stack.Screen name="MapPick" component={MapPickScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
         <Stack.Screen name="ReportScreen" component={ReportScreen} />
         <Stack.Screen name="StaffScreen" component={StaffScreen} />

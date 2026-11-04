@@ -1,10 +1,11 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, Image, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, Image, TouchableOpacity, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Check, MapPin, Play, Camera, X } from 'lucide-react-native';
+import { Check, MapPin, Play, Camera, X, Navigation } from 'lucide-react-native';
+import { directionsUrl } from '../utils/leafletHtml';
 import { theme } from '../theme';
 import { Button, Card, Chip, ScreenHeader, StateView, Sheet, errorStatus } from '../components/ui';
 import { formatVnDate, formatVnTime } from '../components/DatePickerModal';
@@ -141,6 +142,10 @@ export default function TaskDetailScreen({ route, navigation }: any) {
             {isCompleted ? <Chip label="Đã đến" tone="ok" /> : null}
             {isQueued ? <Chip label="Chờ đồng bộ" tone="warn" /> : null}
           </View>
+          {Number.isFinite(point.latitude) && Number.isFinite(point.longitude) ? (
+            <Button title="Chỉ đường" variant="ghost" size="sm" icon={<Navigation size={16} color={theme.colors.navy} />} style={styles.pointBtn}
+              onPress={() => { Linking.openURL(directionsUrl(point.latitude, point.longitude)).catch(() => {}); }} accessibilityLabel={`Chỉ đường tới ${point.name}`} />
+          ) : null}
           {!isCompleted && (
             <Button
               title="Đánh dấu đã đến"

@@ -20,6 +20,8 @@ Module._load = function (id, parent, main) {
   if (id === 'react') return React;
   if (id === 'react-native') return RN;
   if (id === 'expo-haptics') return {};
+  if (id === 'expo-local-authentication') return { hasHardwareAsync: async () => false, isEnrolledAsync: async () => false, supportedAuthenticationTypesAsync: async () => [], authenticateAsync: async () => ({ success: false }), AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2 } };
+  if (id === 'react-native-webview') return { WebView: () => null };
   if (id === 'expo-blur') return { BlurView: ({ children }) => children };
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
   if (id === '@react-navigation/native') return { useIsFocused: () => true, useFocusEffect: () => {} };

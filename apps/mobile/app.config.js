@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "FieldPulse",
   slug: "mobile",
-  version: "1.0.5",
+  version: "1.0.6",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -18,7 +18,7 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 9,
+    versionCode: 10,
     googleServicesFile: "./google-services.json",
     adaptiveIcon: {
       backgroundColor: "#0E1119",
@@ -56,6 +56,7 @@ module.exports = ({ config }) => ({
       }
     ],
     "expo-sqlite",
+    ["expo-local-authentication", { faceIDPermission: "Cho phép dùng Face ID để mở khóa FieldPulse." }],
     [
       "expo-camera",
       {

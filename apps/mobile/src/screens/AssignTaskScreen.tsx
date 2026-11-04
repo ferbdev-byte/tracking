@@ -3,12 +3,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Switch } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import axios from 'axios';
-import { Check, Search } from 'lucide-react-native';
+import { Check, Search, MapPin, X, Map as MapIcon } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
-import { Button, Card, ScreenHeader, StateView, Skeleton, errorStatus } from '../components/ui';
+import { Button, Card, ScreenHeader, StateView, Skeleton, Sheet, errorStatus } from '../components/ui';
+import { loadPlaces } from '../components/tracking/PlaceHint';
+import { Place } from '../utils/places';
 import { hapticFeedback } from '../utils/haptics';
-import { createTasks, dueFromChoice, DueChoice } from '../api/tasks';
+import { createTasks, dueFromChoice, DueChoice, NewPoint, TASK_POINTS_MAX } from '../api/tasks';
 import { inShift, unitLabel, TeamEmployee } from '../utils/teamToday';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -20,6 +22,18 @@ export function pickable(list: TeamEmployee[], query: string): TeamEmployee[] {
   return list
     .filter(e => !q || [nameOf(e), e.username, e.department, e.team].some(v => v && String(v).toLowerCase().includes(q)))
     .sort((a, b) => Number(inShift(b)) - Number(inShift(a)) || nameOf(a).localeCompare(nameOf(b), 'vi'));
+}
+
+/** A work place as a task point: its centre (circle) or the average of its polygon corners. */
+export function placePoint(p: Place): NewPoint | null {
+  if (p.centerLat != null && p.centerLng != null) return { name: p.name, latitude: p.centerLat, longitude: p.centerLng };
+  if (p.polygon?.length) return { name: p.name, latitude: p.polygon.reduce((s, q) => s + q[1], 0) / p.polygon.length, longitude: p.polygon.reduce((s, q) => s + q[0], 0) / p.polygon.length };
+  return null;
+}
+export function addPoint(list: NewPoint[], p: NewPoint | null): NewPoint[] {
+  if (!p || list.length >= TASK_POINTS_MAX) return list;
+  if (list.some(x => x.name === p.name && Math.abs(x.latitude - p.latitude) < 1e-6 && Math.abs(x.longitude - p.longitude) < 1e-6)) return list;
+  return [...list, p];
 }
 
 export function submitLabel(n: number) { return n > 1 ? `Giao cho ${n} người` : 'Giao việc'; }
@@ -53,6 +67,14 @@ export default function AssignTaskScreen({ navigation, route }: any) {
   const [photo, setPhoto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [points, setPoints] = useState<NewPoint[]>([]);
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [placeSheet, setPlaceSheet] = useState(false);
+  useEffect(() => { loadPlaces().then(setPlaces); }, []);
+  useEffect(() => {
+    const p = route?.params?.pickedPoint;
+    if (p) setPoints(prev => addPoint(prev, { name: p.name, latitude: p.latitude, longitude: p.longitude }));
+  }, [route?.params?.pickedPoint?.nonce]);
 
   const load = async () => {
     setLoadError(null);
@@ -75,7 +97,7 @@ export default function AssignTaskScreen({ navigation, route }: any) {
     if (d.error) return setError(d.error);
     setBusy(true);
     try {
-      await createTasks({ name: name.trim(), description: desc.trim() || null, assigneeIds: [...picked], dueAt: d.dueAt, requirePhoto: photo });
+      await createTasks({ name: name.trim(), description: desc.trim() || null, assigneeIds: [...picked], dueAt: d.dueAt, requirePhoto: photo, points });
       hapticFeedback.success?.();
       navigation.navigate('MainTabs', { screen: 'TasksTab', params: { view: 'assigned', refresh: Date.now() } });
     } catch (e: any) {
@@ -126,6 +148,27 @@ export default function AssignTaskScreen({ navigation, route }: any) {
           </> : null}
         </Card>
 
+        <Card style={s.gap}>
+          <View style={s.rowBetween}>
+            <Text style={s.label} accessibilityRole="header">Điểm cần đến <Text style={s.hint}>(không bắt buộc)</Text></Text>
+            <Text style={s.hint}>{points.length}/{TASK_POINTS_MAX}</Text>
+          </View>
+          {points.map((p, i) => (
+            <View key={`${p.name}-${i}`} style={s.point}>
+              <View style={s.pointNo}><Text style={s.pointNoText}>{i + 1}</Text></View>
+              <View style={{ flex: 1, minWidth: 0 }}><Text style={s.name} numberOfLines={1}>{p.name}</Text><Text style={s.hint}>{p.latitude.toFixed(5)}, {p.longitude.toFixed(5)}</Text></View>
+              <TouchableOpacity onPress={() => setPoints(prev => prev.filter((_, j) => j !== i))} style={s.remove} accessibilityRole="button" accessibilityLabel={`Bỏ điểm ${p.name}`}><X size={18} color={c.inkMuted} /></TouchableOpacity>
+            </View>
+          ))}
+          {points.length < TASK_POINTS_MAX ? (
+            <View style={s.pointBtns}>
+              {places.length ? <Button title="Điểm làm việc" variant="secondary" size="sm" style={{ flex: 1 }} icon={<MapPin size={16} color={c.navy} />} onPress={() => setPlaceSheet(true)} accessibilityLabel="Thêm từ điểm làm việc" /> : null}
+              <Button title="Chọn trên bản đồ" variant="secondary" size="sm" style={{ flex: 1 }} icon={<MapIcon size={16} color={c.navy} />} onPress={() => navigation.navigate('MapPick')} accessibilityLabel="Chọn điểm trên bản đồ" />
+            </View>
+          ) : null}
+          <Text style={s.hint}>Người làm thấy các điểm theo thứ tự, bấm "Đã đến" ở từng điểm và mở chỉ đường.</Text>
+        </Card>
+
         <Card>
           <View style={s.rowBetween}>
             <View style={{ flex: 1 }}>
@@ -139,6 +182,15 @@ export default function AssignTaskScreen({ navigation, route }: any) {
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         <Button title={submitLabel(picked.size)} size="lg" variant="accent" onPress={submit} loading={busy} accessibilityLabel={submitLabel(picked.size)} />
       </ScrollView>
+      <Sheet visible={placeSheet} onClose={() => setPlaceSheet(false)} title="Thêm điểm làm việc">
+        <ScrollView style={{ maxHeight: 480 }} contentContainerStyle={{ gap: theme.spacing.sm, paddingBottom: theme.spacing.md }}>
+          {places.map(p => (
+            <TouchableOpacity key={p.id} style={s.pick} onPress={() => { setPoints(prev => addPoint(prev, placePoint(p))); setPlaceSheet(false); }} accessibilityRole="button" accessibilityLabel={`Thêm ${p.name}`}>
+              <MapPin size={18} color={c.navy} /><Text style={[s.name, { flex: 1 }]}>{p.name}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </Sheet>
     </SafeAreaView></ScreenReveal>
   );
 }
@@ -167,4 +219,9 @@ const s = StyleSheet.create({
   pillOn: { backgroundColor: c.navy, borderColor: c.navy },
   pillText: { ...theme.typography.bodyStrong, color: c.ink },
   pillTextOn: { color: c.onNavy },
+  point: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 52, paddingHorizontal: theme.spacing.sm, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  pointNo: { width: 28, height: 28, borderRadius: 14, backgroundColor: c.navy, alignItems: 'center', justifyContent: 'center' },
+  pointNoText: { ...theme.typography.captionBold, color: c.onNavy },
+  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pointBtns: { flexDirection: 'row', gap: theme.spacing.sm },
 });

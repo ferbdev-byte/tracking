@@ -1,6 +1,7 @@
 import DiagnosticModal from '../components/DiagnosticModal';
 import AccountSessionsSheet from '../components/AccountSessionsSheet';
 import AppReleaseInfo from '../components/AppReleaseInfo';
+import { AppLockSetting } from '../components/AppLock';
 import ScreenReveal from '../components/ui/ScreenReveal';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
@@ -284,6 +285,7 @@ export default function ProfileScreen({ navigation }: any) {
             <Row icon={UserCog} title="Chỉnh sửa hồ sơ" subtitle="Cập nhật thông tin cá nhân" onPress={() => setSheet('edit')} />
             <Row icon={Lock} title="Đổi mật khẩu" subtitle="Tăng cường bảo mật" onPress={() => setSheet('password')} />
             <Row icon={Smartphone} title="Thiết bị & phiên đăng nhập" subtitle="Xem và đăng xuất riêng từng phiên" onPress={() => setSheet('sessions')} />
+            <AppLockSetting />
           </Group>
 
           <Group title="Cài đặt ứng dụng">

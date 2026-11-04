@@ -27,6 +27,10 @@ Module._load = function (id, parent, main) {
   if (id === 'expo-notifications') return new Proxy({ AndroidImportance: {}, AndroidNotificationVisibility: {} }, { get: (t, k) => (k in t ? t[k] : () => undefined) });
   if (id === 'expo-constants') return { __esModule: true, default: { expoConfig: {}, easConfig: { projectId: 'x' } } };
   if (id === 'expo-device') return { isDevice: true };
+  if (id === 'react-native-webview') return { WebView: () => null };
+  if (id === 'expo-location') return { getLastKnownPositionAsync: async () => null };
+  if (id === 'expo-local-authentication') return { hasHardwareAsync: async () => true, isEnrolledAsync: async () => true, supportedAuthenticationTypesAsync: async () => [1], authenticateAsync: async () => ({ success: true }), AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2 } };
+  if (id === 'react-native-svg') { const el = tag => ({ children, ...p }) => React.createElement(tag, p, children); return { __esModule: true, default: el('svg'), Path: el('path'), Circle: el('circle'), G: el('g') }; }
   if (id === 'expo-sqlite') return { openDatabaseAsync: async () => ({ execAsync: async () => {}, getAllAsync: async () => [], runAsync: async () => ({}) }) };
   if (id === 'axios') return { __esModule: true, default: axios };
   if (id === '@react-native-community/netinfo') return { __esModule: true, default: { fetch: async () => ({ isConnected: true }) } };
@@ -277,6 +281,57 @@ const Push = require(src('services/PushNotifications.ts'));
   assert.deepEqual(http.calls[1].body, {});
   assert.match(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /\['ACCOUNTANT', 'SUPER_ADMIN'\]\.includes\(role\) \? <Row icon=\{Landmark\} title="Kế toán nhanh"/);
   assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /<Stack.Screen name="Finance"/);
+
+  // ---------- Bản đồ, điểm cần đến, khóa vân tay (APK 1.0.6) ----------
+  const LH = require(src('utils/leafletHtml.ts'));
+  const BS = String.fromCharCode(92);
+  const esc = LH.safeJson({ n: '</script><b>' });
+  assert.equal(esc.includes('<'), false, 'no raw < reaches the page');
+  assert.equal(esc.includes(BS + 'u003c'), true);
+  assert.equal(JSON.parse(esc).n, '</script><b>', 'still the same text once parsed');
+  const html = LH.buildMapHtml({ markers: [{ id: 'a', lat: 10.01, lng: 105.08, label: 'Duy', color: '#0F6B45' }], places: [] });
+  assert.match(html, /unpkg\.com\/leaflet@1\.9\.4\/dist\/leaflet\.js/);
+  assert.match(html, /tile\.openstreetmap\.org/);
+  assert.match(html, /World_Imagery/, 'same satellite layer as the web');
+  assert.deepEqual(LH.initialView({ markers: [{ id: 'a', lat: 10, lng: 105, label: '', color: '' }, { id: 'b', lat: 10.1, lng: 105.1, label: '', color: '' }] }).fit.length, 2);
+  assert.deepEqual(LH.initialView({}), { lat: LH.DEFAULT_CENTER.lat, lng: LH.DEFAULT_CENTER.lng, zoom: 15, fit: [] });
+  assert.deepEqual(LH.parseMapMessage('{"type":"open","id":"x"}'), { type: 'open', id: 'x' });
+  assert.deepEqual(LH.parseMapMessage('{"type":"pick","lat":10.5,"lng":105.2}'), { type: 'pick', lat: 10.5, lng: 105.2 });
+  assert.equal(LH.parseMapMessage('{"type":"pick","lat":200,"lng":0}'), null);
+  assert.equal(LH.parseMapMessage('not json'), null);
+  assert.equal(LH.directionsUrl(10.5, 105.2), 'https://www.google.com/maps/dir/?api=1&destination=10.5,105.2');
+
+  const TM = require(src('screens/TeamMapScreen.tsx'));
+  const live = { id: 'l', fullName: 'Lê Thanh Duy', trackingStatus: 'LIVE', shift: { status: 'ACTIVE', startTime: '2026-11-04T00:40:00Z' }, lastLocation: { latitude: 10.01, longitude: 105.08 }, lastSeen: '2026-11-04T03:00:00Z' };
+  const paused = { ...live, id: 'p', trackingStatus: 'PRIVACY_PAUSED' };
+  const noLoc = { ...live, id: 'n', lastLocation: null };
+  const mk = TM.teamMarkers([live, paused, noLoc]);
+  assert.deepEqual(mk.map(m => m.id), ['l'], 'privacy-paused and position-less people are never drawn');
+  assert.equal(mk[0].label, 'Duy');
+  assert.match(mk[0].sub, /Trực tuyến · 10:00/);
+
+  const AS = require(src('screens/AssignTaskScreen.tsx'));
+  assert.deepEqual(AS.placePoint({ id: 'v', name: 'Văn phòng', centerLat: 10, centerLng: 105, radius: 100, polygon: null }), { name: 'Văn phòng', latitude: 10, longitude: 105 });
+  assert.deepEqual(AS.placePoint({ id: 'k', name: 'Kho', centerLat: null, centerLng: null, radius: null, polygon: [[105, 10], [106, 10], [106, 11], [105, 11]] }), { name: 'Kho', latitude: 10.5, longitude: 105.5 });
+  const p1 = { name: 'A', latitude: 10, longitude: 105 };
+  assert.equal(AS.addPoint([p1], { ...p1 }).length, 1, 'no duplicates');
+  assert.equal(AS.addPoint(Array.from({ length: 10 }, (_, i) => ({ name: `P${i}`, latitude: i, longitude: i })), p1).length, 10, 'max 10');
+  http.calls = []; http.handler = async () => ({ data: { data: [] } });
+  await T.createTasks({ name: 'Đi đại lý', assigneeIds: ['a'], dueAt: null, requirePhoto: false, points: [p1] });
+  assert.deepEqual(http.calls[0].body.points, [p1]);
+
+  const Lock = require(src('components/AppLock.tsx'));
+  assert.equal(Lock.shouldRelock(true, 1000, 1000 + Lock.RELOCK_AFTER), true);
+  assert.equal(Lock.shouldRelock(true, 1000, 1000 + Lock.RELOCK_AFTER - 1), false, 'short trips (camera, a call) do not lock');
+  assert.equal(Lock.shouldRelock(false, 1000, 1e12), false, 'off by default');
+  assert.equal(Lock.shouldRelock(true, null, 1e12), false);
+  assert.deepEqual(await Lock.lockAvailable(), { ok: true, label: 'vân tay' });
+  assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /<AppLockGate><TabNavigator \/><\/AppLockGate>/, 'GPS/sync bridges stay outside the lock');
+  for (const r of ['TeamMap', 'MapPick']) assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), new RegExp(`<Stack.Screen name="${r}"`));
+  const cfg = fs.readFileSync(path.join(__dirname, '../app.config.js'), 'utf8');
+  assert.match(cfg, /version: "1\.0\.6"/);
+  assert.match(cfg, /versionCode: 10/);
+  assert.match(cfg, /expo-local-authentication/);
 
   console.log('PASS mobile-assign-inbox: giao việc, báo xong, ngày công, hộp thông báo');
 })().catch(e => { console.error(e); process.exit(1); });

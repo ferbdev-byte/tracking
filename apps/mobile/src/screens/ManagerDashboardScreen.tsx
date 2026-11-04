@@ -2,7 +2,7 @@ import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { RefreshCw, CalendarCheck, CalendarDays, FileText, ChevronRight, ChevronDown, ChevronUp, Phone, CheckCircle2 } from 'lucide-react-native';
+import { RefreshCw, CalendarCheck, CalendarDays, FileText, ChevronRight, ChevronDown, ChevronUp, Phone, CheckCircle2, Map as MapIcon } from 'lucide-react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -345,6 +345,7 @@ export default function ManagerDashboardScreen({ navigation }: any) {
               ) : (
                 <>
                   <NeedsCall items={attention} list={employees} onCall={a => call(a.phone)} onOpen={openId} />
+                  <LinkRow label="Bản đồ đội" value={String(employees.filter(e => (e as any).lastLocation).length)} Icon={MapIcon} onPress={() => go('TeamMap')} />
                   {SECTION_ORDER.map(key => (
                     <TeamGroupRow key={key} section={key} people={sections[key]} open={open.has(key)} onToggle={() => toggle(key)} onOpen={e => setDetail(e)} />
                   ))}

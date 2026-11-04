@@ -52,7 +52,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   const calls = { navigate: [], dispatch: 0, settings: 0, logout: 0 };
   const storage = store({ user: JSON.stringify(stored) });
   const h = harness('src/screens/ProfileScreen.tsx', {
-    '../components/DiagnosticModal': 'DiagnosticModal', '../components/AccountSessionsSheet': 'AccountSessionsSheet', '../components/AppReleaseInfo': 'AppReleaseInfo', '../components/ui/ScreenReveal': 'ScreenReveal',
+    '../components/DiagnosticModal': 'DiagnosticModal', '../components/AccountSessionsSheet': 'AccountSessionsSheet', '../components/AppReleaseInfo': 'AppReleaseInfo', '../components/AppLock': { AppLockSetting: 'AppLockSetting' }, '../components/ui/ScreenReveal': 'ScreenReveal',
     '../hooks/useDeveloperAccess': { useDeveloperAccess: () => developer }, '../services/DeveloperAccessState': { getDeveloperGeneration: () => 1 },
     '../services/SyncService': { logout: async () => { calls.logout++; } }, '../services/PushNotifications': { readPushPermission: async () => push },
     '../services/TermsService': { loadTerms: async () => ({ userId: 'u1', version: '2026-10-25.1', acceptedAt: null, sections: [{ title: '1. Mục đích', body: 'GPS' }] }) },
