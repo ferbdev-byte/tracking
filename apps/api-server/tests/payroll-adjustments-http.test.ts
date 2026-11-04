@@ -136,6 +136,11 @@ async function main() {
     const list = await http('acct', 'GET', `${P}/adjustments?status=PENDING`);
     assert.equal(list.status, 200);
     assert.equal(list.json.data.length, 1);
+    // names for the reviewer on the phone (additive fields)
+    assert.equal(list.json.data[0].employeeName, 'emp');
+    assert.equal(list.json.data[0].periodName, 'Kỳ HTTP');
+    assert.equal(list.json.data[0].requesterName, 'acct');
+    assert.equal(list.json.data[0].deltaNetSalary, 500_000, 'existing fields unchanged');
     assert.equal((await http('acct', 'POST', `${P}/adjustments/${adjId}/approve`, {})).status, 403);
     assert.equal((await http('acct', 'POST', `${P}/adjustments/${adjId}/reject`, { note: 'không đồng ý' })).status, 403);
     assert.equal((await http('xacct', 'GET', `${P}/adjustments`)).json.data.length, 0, 'tenant isolation on list');

@@ -2305,8 +2305,23 @@ export class PayrollService {
     const where: any = { organizationId };
     if (filter.slipId) where.slipId = filter.slipId;
     if (filter.status && ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(filter.status)) where.status = filter.status;
-    const rows = await this.db.payrollAdjustment.findMany({ where, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 });
-    return rows.map((r) => this.serializeAdjustment(r));
+    const rows = await this.db.payrollAdjustment.findMany({
+      where,
+      include: {
+        lines: true,
+        // Names for the reviewer (mobile "Kế toán nhanh", 04/11/2026); additive fields, the rest is unchanged.
+        slip: { select: { user: { select: { fullName: true, username: true } }, period: { select: { name: true, month: true, year: true } } } },
+        requester: { select: { fullName: true, username: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    return rows.map((r: any) => ({
+      ...this.serializeAdjustment(r),
+      employeeName: r.slip?.user?.fullName || r.slip?.user?.username || null,
+      periodName: r.slip?.period ? r.slip.period.name || `Tháng ${r.slip.period.month}/${r.slip.period.year}` : null,
+      requesterName: r.requester?.fullName || r.requester?.username || null,
+    }));
   }
 
   /** Approve or reject. Only SUPER_ADMIN decides, never the requester, and only once (row lock + status check). */
