@@ -55,7 +55,7 @@ export function GuideViewer({ initialGuide, guides, catalogLabel = 'Các phần 
 
 
   return <>
-    <button ref={triggerRef} type="button" onClick={reopen} aria-haspopup="dialog" className={styles.trigger} title={`Hướng dẫn bằng hình ảnh: ${initialGuide.title}`}><BookOpen size={18} /><span>Xem hướng dẫn bằng hình ảnh</span></button>
+    <button ref={triggerRef} type="button" onClick={reopen} aria-haspopup="dialog" className={styles.trigger} title={`Hướng dẫn bằng hình ảnh: ${initialGuide.title}`}><BookOpen size={18} /><span className={styles.long}>Xem hướng dẫn bằng hình ảnh</span><span className={styles.short}>Hướng dẫn</span></button>
     {open && <dialog ref={dialogRef} onCancel={close} onClose={() => setOpen(false)} aria-labelledby="feature-guide-title" aria-describedby="feature-guide-description" className={styles.dialog}>
       <header className={styles.header}><div><span className={styles.eyebrow}>FIELDPULSE · HƯỚNG DẪN TỪNG BƯỚC</span><h2 id="feature-guide-title">{guide.title}</h2><p id="feature-guide-description">Hướng dẫn chỉ mở khi bạn bấm nút xem hướng dẫn. Chuyển tab hoặc vào lại trang sẽ không tự bật.</p></div><button type="button" autoFocus onClick={close} aria-label={closeLabel} className={styles.close}><X size={22} /></button></header>
       <div className={styles.layout}>

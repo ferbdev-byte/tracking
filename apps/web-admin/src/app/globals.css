@@ -873,3 +873,13 @@ body ::-webkit-scrollbar { width: 8px; height: 8px; }
 /* Ô chọn tháng: tên tháng tiếng Việt dài nhất ("Tháng Mười Hai 2026") + biểu tượng lịch cần ~13.5rem.
    min-width thắng cả width cố định đặt inline, nên mọi ô tháng đều không bị dồn chữ. */
 input[type="month"] { min-width: 13.5rem; }
+
+/* Điện thoại: thẻ số liệu hai cột thay vì một (Kế toán, Sổ quỹ, Báo cáo, Công & Lương, Phòng ban). */
+@media (max-width: 639.98px) {
+  .acct-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .acct-metric { padding: 10px !important; }
+  .acct-metric .acct-metric-value { font-size: 15px !important; line-height: 20px !important; word-break: break-word; }
+  .hr-kpis > .hr-kpi, .py-kpis > .py-kpi, .calm-org-stat { flex: 1 1 calc(50% - 6px) !important; min-width: 0 !important; }
+  .hr-kpi .hr-kpi-value { font-size: 20px; line-height: 26px; }
+  .calm-acc-icon { width: 28px; height: 28px; margin-bottom: 4px; }
+}

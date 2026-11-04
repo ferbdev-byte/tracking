@@ -470,3 +470,44 @@
   .calm-tabs--fit > button { padding: 0 6px; gap: 4px; font-size: 13px; }
   .calm-tabs--fit > button > svg { display: none; }
 }
+
+/* "Nhịp GPS hôm nay": 4 ô thông tin luôn hiện dưới tiêu đề (dải 3D vẫn mở/thu gọn như cũ). */
+.calm-db-pulse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.calm-db-pulse-item[data-tone="ok"]     { --p: #0F6B45; --pb: #DDF5E8; }
+.calm-db-pulse-item[data-tone="warn"]   { --p: #92400E; --pb: #FFF0D6; }
+.calm-db-pulse-item[data-tone="danger"] { --p: #B42318; --pb: #FEE4E2; }
+.calm-db-pulse-item[data-tone="info"]   { --p: #1D4ED8; --pb: #E2EBFF; }
+.calm-db-pulse-item[data-tone="mute"]   { --p: #475467; --pb: #EEF1F6; }
+.calm-db-pulse-item {
+  min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; text-align: left;
+  background: color-mix(in srgb, var(--pb) 55%, var(--calm-surface)); border: 1px solid color-mix(in srgb, var(--p) 22%, var(--calm-line));
+  font: inherit; color: inherit;
+}
+.calm-db-pulse-item--btn { cursor: pointer; }
+.calm-db-pulse-item--btn:hover { border-color: var(--p); }
+.calm-db-pulse-item--btn:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.calm-db-pulse-k { font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--calm-ink-subtle); }
+.calm-db-pulse-v { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--p); min-width: 0; }
+.calm-db-pulse-n { font-size: 12px; line-height: 16px; color: var(--calm-ink-muted); min-width: 0; }
+.calm-db-pulse-bar { display: block; height: 6px; margin-top: 4px; border-radius: 9999px; background: var(--calm-surface-sunken); overflow: hidden; }
+.calm-db-pulse-bar > span { display: block; height: 100%; background: var(--p); border-radius: inherit; transition: width .4s ease; }
+@media (max-width: 1023.98px) { .calm-db-pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .calm-db-pulse-bar > span { transition: none; } }
+
+/* Điện thoại: khối "Nhịp GPS" gọn — bỏ dải 3D trang trí và nút bật nó, chữ nhỏ lại. */
+@media (max-width: 639.98px) {
+  .calm-db-hero-band, .calm-db-hero-row > button[aria-expanded] { display: none; }
+  .calm-db-hero-title { font-size: 11px; }
+  .calm-db-pulse { gap: 6px; }
+  .calm-db-pulse-item { padding: 6px 8px; }
+  .calm-db-pulse-v { font-size: 14px; line-height: 18px; }
+  .calm-db-pulse-n { font-size: 11px; line-height: 14px; }
+}
+
+/* Chú thích bản đồ: ẩn khi định vị tạm dừng (không có điểm nào để chú thích, và nó đè lên thông báo) và trên điện thoại. */
+.calm-db-map-card:has(.calm-db-privacy) .calm-map-legend { display: none !important; }
+.calm-db-map-card:has(.calm-db-privacy) .calm-db-engine { bottom: 84px; }
+@media (max-width: 639.98px) {
+  .calm-map-legend { display: none !important; }
+  .calm-db-privacy { left: 10px; right: 10px; bottom: 12px; padding: 8px 10px; font-size: 12px; line-height: 16px; }
+}

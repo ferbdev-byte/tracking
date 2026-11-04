@@ -207,3 +207,11 @@
 @media (pointer: coarse) {
   .calm-account-menu-item { min-height: 44px; }
 }
+
+/* Máy tính bảng (768–1099px, sidebar đang mở): nhường chỗ cho tên trang — ô tìm kiếm thành nút biểu tượng,
+   chỉ giữ ảnh đại diện. Ctrl+K vẫn mở tìm kiếm như cũ. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .calm-header-search { flex: 0 0 auto; min-width: 0; width: 40px; padding: 0; justify-content: center; }
+  .calm-header-search .calm-header-search-text, .calm-header-search .calm-kbd { display: none; }
+  .calm-header-user { display: none; }
+}

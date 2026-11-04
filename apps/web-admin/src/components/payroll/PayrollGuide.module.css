@@ -49,3 +49,7 @@
 @media(pointer:coarse){.trigger,.footer button,.sidebar nav button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){.dialog *{scroll-behavior:auto}}
 .footer{flex-wrap:wrap}.footer>div{flex-wrap:wrap}@media(max-width:650px){.footer>div{width:100%;justify-content:flex-end}.footer>div>button:first-child{margin-right:auto}}
+
+/* Điện thoại: nút hướng dẫn gọn ("Hướng dẫn") để không chiếm cả một hàng. */
+.short{display:none}
+@media (max-width:639.98px){.long{display:none}.short{display:inline}.trigger{padding:0 10px}}

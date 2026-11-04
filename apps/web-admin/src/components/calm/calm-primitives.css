@@ -179,3 +179,8 @@
   }
   .calm-drawer-close { width: 44px; height: 44px; }
 }
+
+/* Thanh tab phụ cuộn ngang trên màn hẹp: vệt mờ mép phải báo còn tab. */
+@media (max-width: 767.98px) {
+  .calm-subtabs-list { -webkit-mask-image: linear-gradient(to right, #000 88%, transparent); mask-image: linear-gradient(to right, #000 88%, transparent); padding-right: 24px; }
+}

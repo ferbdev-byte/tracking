@@ -1,6 +1,6 @@
 'use client';
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
-import { gpsDisplayStart, isGpsDisplayWindow } from '../lib/shiftPrivacy';
+import { gpsDisplayStart, isGpsDisplayWindow, nextGpsBoundary } from '../lib/shiftPrivacy';
 
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -415,6 +415,23 @@ export default function DashboardPage() {
     return { countCheckedIn: checkedIn, countLive: live, countStale: stale, countOffline: offline };
   }, [employees, now]);
 
+  // "Nhịp GPS hôm nay": tín hiệu mới nhất và người mất tín hiệu lâu nhất (chỉ tính khi đang trong khung giờ GPS).
+  const gpsPulse = useMemo(() => {
+    const inWindow = isGpsDisplayWindow(now);
+    let latest: { name: string; t: number } | null = null;
+    let stalest: { id: string; name: string; t: number } | null = null;
+    if (inWindow) {
+      for (const emp of employees) {
+        const t = Date.parse(markers[emp.id]?.deviceTime || '');
+        if (!Number.isFinite(t) || t > now + 60000) continue;
+        const name = emp.fullName || emp.name || emp.username;
+        if (!latest || t > latest.t) latest = { name, t };
+        if (getUnifiedEmployeeStatus(emp, now).category === 'STALE' && (!stalest || t < stalest.t)) stalest = { id: emp.id, name, t };
+      }
+    }
+    return { inWindow, nextBoundary: nextGpsBoundary(now), now, latest, stalest };
+  }, [employees, markers, now]);
+
   const hasActiveFilters = searchQuery || selectedDepartment !== 'ALL' || selectedTrackingFilter !== 'ALL' || selectedPointFilter !== 'ALL' || selectedStatusFilter !== 'ALL';
 
   const computeCountWithout = useCallback(
@@ -601,6 +618,8 @@ export default function DashboardPage() {
         countStale={countStale}
         countOffline={countOffline}
         hoveredKpi={hoveredKpi}
+        pulse={isForbidden ? undefined : gpsPulse}
+        onSelectEmployee={handleSelectEmployee}
       />
 
       {isForbidden ? (

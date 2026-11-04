@@ -351,7 +351,7 @@ function MapOverlayControls({
       <div className="flex justify-between items-end gap-4 pb-4 md:pb-0">
         {/* BOTTOM-LEFT: Legend */}
         <div
-          className="pointer-events-auto"
+          className="pointer-events-auto calm-map-legend"
           style={{
             background: 'rgba(8,15,32,0.86)',
             border: '1px solid rgba(255,255,255,0.09)',

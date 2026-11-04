@@ -13,12 +13,23 @@ import VisualGuide from '../guide/VisualGuide';
 
 export type KpiCategory = 'CHECKED_IN' | 'LIVE' | 'STALE' | 'OFFLINE';
 
+/** Nhịp GPS hôm nay: chỉ tên/thời điểm khi đang trong khung giờ GPS (quy tắc quyền riêng tư giữ nguyên). */
+export interface GpsPulse {
+  inWindow: boolean;
+  nextBoundary: number;
+  now: number;
+  latest: { name: string; t: number } | null;
+  stalest: { id: string; name: string; t: number } | null;
+}
+
 export interface NetworkTerrainHeroProps {
   countCheckedIn: number;
   countLive: number;
   countStale: number;
   countOffline: number;
   hoveredKpi?: KpiCategory | null;
+  pulse?: GpsPulse;
+  onSelectEmployee?: (id: string) => void;
 }
 
 // Global banner canvas active tracker to ensure at most 1 WebGL canvas exists across the page
@@ -734,12 +745,72 @@ function PlanetHorizonScene({
   );
 }
 
+const clockVN = (t: number) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+const dayVN = (t: number) => Math.floor((t + 25200000) / 86400000);
+const ago = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60000));
+  return m < 1 ? 'vừa xong' : m < 60 ? `${m} phút trước` : `${Math.floor(m / 60)} giờ ${m % 60} phút trước`;
+};
+const lost = (ms: number) => {
+  const m = Math.max(1, Math.round(ms / 60000));
+  return m < 60 ? `${m} phút` : `${Math.floor(m / 60)} giờ ${m % 60} phút`;
+};
+
+/** Bốn ô thông tin của "Nhịp GPS hôm nay", luôn hiện kể cả khi dải 3D thu gọn. */
+function GpsPulseFacts({ pulse, countCheckedIn, countLive, onSelectEmployee }: { pulse: GpsPulse; countCheckedIn: number; countLive: number; onSelectEmployee?: (id: string) => void }) {
+  const { inWindow, nextBoundary, now, latest, stalest } = pulse;
+  const nextText = `${clockVN(nextBoundary)}${dayVN(nextBoundary) !== dayVN(now) ? ' sáng mai' : ''}`;
+  const coverage = countCheckedIn > 0 ? Math.min(100, Math.round((countLive / countCheckedIn) * 100)) : 0;
+  return (
+    <div className="calm-db-pulse" aria-label="Nhịp GPS hôm nay">
+      <div className="calm-db-pulse-item" data-tone={inWindow ? 'ok' : 'mute'}>
+        <span className="calm-db-pulse-k">Khung giờ GPS</span>
+        <span className="calm-db-pulse-v">{inWindow ? 'Đang theo dõi' : 'Đang tạm dừng'}</span>
+        <span className="calm-db-pulse-n">{inWindow ? `Tạm dừng lúc ${nextText}` : `Bảo vệ quyền riêng tư · mở lại ${nextText}`}</span>
+      </div>
+      {inWindow ? (
+        <div className="calm-db-pulse-item" data-tone={countCheckedIn === 0 ? 'mute' : coverage >= 80 ? 'ok' : 'warn'}>
+          <span className="calm-db-pulse-k">Đang gửi GPS</span>
+          <span className="calm-db-pulse-v">{countCheckedIn === 0 ? 'Chưa ai vào ca' : `${countLive}/${countCheckedIn} người trong ca`}</span>
+          <span className="calm-db-pulse-bar" aria-hidden="true"><span style={{ width: `${coverage}%` }} /></span>
+        </div>
+      ) : (
+        <div className="calm-db-pulse-item" data-tone="mute">
+          <span className="calm-db-pulse-k">Trong ca</span>
+          <span className="calm-db-pulse-v">{countCheckedIn === 0 ? 'Chưa ai vào ca' : `${countCheckedIn} người`}</span>
+          <span className="calm-db-pulse-n">GPS tạm dừng nên không đếm tín hiệu</span>
+        </div>
+      )}
+      <div className="calm-db-pulse-item" data-tone="info">
+        <span className="calm-db-pulse-k">Tín hiệu mới nhất</span>
+        <span className="calm-db-pulse-v">{inWindow && latest ? ago(now - latest.t) : '—'}</span>
+        <span className="calm-db-pulse-n truncate">{inWindow ? latest?.name ?? 'Chưa có tín hiệu trong khung giờ' : 'Ẩn ngoài khung giờ GPS'}</span>
+      </div>
+      {inWindow && stalest ? (
+        <button type="button" className="calm-db-pulse-item calm-db-pulse-item--btn" data-tone="danger" onClick={() => onSelectEmployee?.(stalest.id)} title="Mở nhân viên trên bản đồ">
+          <span className="calm-db-pulse-k">Cần chú ý</span>
+          <span className="calm-db-pulse-v truncate">{stalest.name}</span>
+          <span className="calm-db-pulse-n">Mất tín hiệu {lost(now - stalest.t)} · bấm để xem</span>
+        </button>
+      ) : (
+        <div className="calm-db-pulse-item" data-tone={inWindow ? 'ok' : 'mute'}>
+          <span className="calm-db-pulse-k">Cần chú ý</span>
+          <span className="calm-db-pulse-v">{inWindow ? 'Không ai mất tín hiệu' : '—'}</span>
+          <span className="calm-db-pulse-n">{inWindow ? 'Mọi người trong ca đều đang gửi GPS' : 'Theo dõi lại khi mở khung giờ'}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function NetworkTerrainHero({
   countCheckedIn,
   countLive,
   countStale,
   countOffline,
   hoveredKpi,
+  pulse,
+  onSelectEmployee,
 }: NetworkTerrainHeroProps) {
   // Option: Top bar 32px + 3D Scene ~72px = Total 104px when expanded; 32px when collapsed
   const [collapsed, setCollapsed] = useState(true);
@@ -809,14 +880,14 @@ export default function NetworkTerrainHero({
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       className="calm-card calm-db-hero"
-      aria-label="Không gian mạng lưới GPS thời gian thực"
+      aria-label="Nhịp GPS hôm nay"
     >
       {/* DB-030 · hàng tiêu đề 32 px, luôn hiện (mặc định gọn) */}
       <div className="calm-db-hero-row">
         <span className="calm-db-hero-dot animate-pulse" aria-hidden="true" />
         {/* ScrambleText decoding once on mount */}
         <ScrambleText
-          text="KHÔNG GIAN MẠNG LƯỚI GPS THỜI GIAN THỰC"
+          text="NHỊP GPS HÔM NAY"
           duration={1200}
           loop={false}
           monospace={false}
@@ -836,6 +907,8 @@ export default function NetworkTerrainHero({
           {collapsed ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronUp size={13} aria-hidden="true" />}
         </button>
       </div>
+
+      {pulse && <GpsPulseFacts pulse={pulse} countCheckedIn={countCheckedIn} countLive={countLive} onSelectEmployee={onSelectEmployee} />}
 
       {/* DB-032/033 · dải 3D 72 px (tổng 104 px) khi mở; fallback SVG khi tắt đồ họa / giảm chuyển động */}
       {!collapsed && isClient && (

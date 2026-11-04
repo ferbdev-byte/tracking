@@ -674,7 +674,7 @@ function DashboardMapOverlayControls({
       {/* ── BOTTOM SECTION ── */}
       <div className="flex justify-between items-end gap-4 pb-2">
         {/* Bottom-Left: Legend */}
-        <div className="pointer-events-auto bg-[rgba(8,15,32,0.88)] border border-white/10 rounded-xl backdrop-blur-md p-3 flex flex-col gap-1.5 shadow-lg select-none">
+        <div className="pointer-events-auto bg-[rgba(8,15,32,0.88)] border border-white/10 rounded-xl backdrop-blur-md p-3 flex flex-col gap-1.5 shadow-lg select-none calm-map-legend">
           <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-0.5">
             Trạng thái
           </p>
