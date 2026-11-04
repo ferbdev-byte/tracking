@@ -461,3 +461,12 @@
   .calm-tile-wrap, .calm-details > summary::before, .calm-db-drawer { transition: none !important; }
   .calm-status-dot > .is-ping { animation: none !important; }
 }
+
+/* Tab "Danh sách / Theo điểm / Hoạt động" trong khung trái hẹp: ba tab chia đều, khung hẹp thì bỏ biểu tượng
+   và thu khoảng đệm để không tab nào bị cắt (thanh cuộn ngang của .calm-tabs bị ẩn nên trước đây trông như mất chữ). */
+.calm-tabs--fit { container-type: inline-size; }
+.calm-tabs--fit > button { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+@container (max-width: 360px) {
+  .calm-tabs--fit > button { padding: 0 6px; gap: 4px; font-size: 13px; }
+  .calm-tabs--fit > button > svg { display: none; }
+}

@@ -639,7 +639,7 @@ export default function DashboardPage() {
             />
 
             {/* Tab Switcher: Danh sách / Theo điểm / Hoạt động */}
-            <div className="calm-tabs" role="tablist" aria-label="Chế độ xem danh sách">
+            <div className="calm-tabs calm-tabs--fit" role="tablist" aria-label="Chế độ xem danh sách">
               <button
                 type="button"
                 role="tab"
