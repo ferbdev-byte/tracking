@@ -11,6 +11,7 @@ import rateLimit from 'express-rate-limit';
 import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, removePushToken, changePassword } from '../controllers/auth';
 import { getTasks, updateTaskStatus, updateTaskPointStatus, createTasks, getAssignedTasks, completeTask, getTaskPhotos, TASK_PHOTO_MAX } from '../controllers/tasks';
 import { getMyTimesheet } from '../controllers/admin/timesheet-reports.controller';
+import { getPlaces } from '../controllers/geofences';
 import { processLocationBatch } from '../controllers/locations';
 import { processCheckin, processCheckinBatch, getCheckinUrl, serveLocalFile } from '../controllers/checkins';
 import { startShift, endShift, getCurrentShift, startBreak, endBreak, startOvertime } from '../controllers/attendance';
@@ -98,6 +99,8 @@ router.get('/files/checkins/:checkinId/url', getCheckinUrl);
 
 // Bảng công của tôi: the caller's own day-by-day công (same rules as /admin/timesheet-range).
 router.get('/me/timesheet', getMyTimesheet);
+// Điểm làm việc: active geofences (names and shapes) for the check-in hint on the phone.
+router.get('/places', getPlaces);
 
 // Giao việc: /tasks/assigned must stay above /tasks/:userId.
 router.post('/tasks', createTasks);

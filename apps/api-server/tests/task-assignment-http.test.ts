@@ -214,6 +214,21 @@ async function main() {
     assert.deepEqual(n, ['Đơn nghỉ ngày 07/11 đã được duyệt | Bấm để xem đơn nghỉ', 'Đơn nghỉ ngày 09/11 bị từ chối | Lý do: Trùng lịch kiểm kho']);
   });
 
+  await test('điểm làm việc: every signed-in user reads active places of their own organization only', async () => {
+    const other = await db.organization.create({ data: { name: `other-${tag}` } });
+    await db.geofence.create({ data: { organizationId: org.id, name: 'Văn phòng Rạch Giá', centerLat: 10.01, centerLng: 105.08, radius: 150 } });
+    await db.geofence.create({ data: { organizationId: org.id, name: 'Kho Châu Thành', polygon: { type: 'Polygon', coordinates: [[[105.1, 10.0], [105.2, 10.0], [105.2, 10.1], [105.1, 10.0]]] } } });
+    await db.geofence.create({ data: { organizationId: org.id, name: 'Đã tắt', centerLat: 1, centerLng: 1, radius: 10, isActive: false } });
+    await db.geofence.create({ data: { organizationId: org.id, name: 'Thiếu hình', isActive: true } });
+    await db.geofence.create({ data: { organizationId: other.id, name: 'Công ty khác', centerLat: 1, centerLng: 1, radius: 10 } });
+    const r = await http('emp', 'GET', '/places');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.data.map((p: any) => p.name), ['Kho Châu Thành', 'Văn phòng Rạch Giá']);
+    const kho = r.json.data.find((p: any) => p.name === 'Kho Châu Thành');
+    assert.deepEqual(kho.polygon[0], [105.1, 10.0]);
+    assert.equal((await http(null, 'GET', '/places')).status, 401);
+  });
+
   server.close();
   await db.$disconnect();
   const failed = results.filter(([, ok]) => !ok);
