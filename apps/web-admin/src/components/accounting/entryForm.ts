@@ -33,6 +33,18 @@ export const digitsOnly = (value: string) => value.replace(/\D/g, "").replace(/^
 /** 1500000 → "1.500.000" (display only; state keeps plain digits). */
 export const groupDigits = (value: string) => digitsOnly(value).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 export const validAmount = (value: string) => /^[1-9]\d{0,11}$/.test(value);
+/** Số dư (có thể bằng 0 hoặc âm): "-0012500" → "-12500"; giữ "0". State lưu dạng này, không có dấu chấm. */
+export const signedDigits = (value: string) => {
+  const negative = /^\s*-/.test(value);
+  const digits = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  return (negative ? "-" : "") + digits;
+};
+/** "-12500000" → "-12.500.000" (chỉ để hiển thị trong ô nhập). */
+export const groupSigned = (value: string) => {
+  const s = signedDigits(value);
+  const negative = s.startsWith("-");
+  return (negative ? "-" : "") + s.replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+};
 
 export const hasParty = (d: Draft) => d.noParty || Boolean(d.partyId) || d.party.trim().length > 0;
 

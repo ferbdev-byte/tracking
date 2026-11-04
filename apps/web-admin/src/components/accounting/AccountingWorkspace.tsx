@@ -6,7 +6,7 @@ import ReceiptScan from "./ReceiptScan";
 import TaskInbox from "./TaskInbox";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
-import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL } from "./entryForm";
+import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned } from "./entryForm";
 import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
 import { nextStep } from "./nextStep";
@@ -1746,14 +1746,14 @@ export default function AccountingWorkspace() {
                   <input
                     required
                     inputMode="numeric"
-                    pattern="[1-9][0-9]{0,11}"
-                    value={String(action.payload.amount)}
+                    autoComplete="off"
+                    value={groupDigits(String(action.payload.amount))}
                     onChange={(event) =>
                       setAction({
                         ...action,
                         payload: {
                           ...action.payload,
-                          amount: event.target.value,
+                          amount: digitsOnly(event.target.value).slice(0, 12),
                         },
                       })
                     }
@@ -1830,15 +1830,15 @@ export default function AccountingWorkspace() {
                     <Field label="Số dư ACB sau giao dịch (theo tin nhắn biến động)">
                       <input
                         inputMode="numeric"
-                        pattern="-?[0-9]{1,12}"
+                        autoComplete="off"
                         placeholder="Bỏ trống nếu chưa có tin nhắn"
-                        value={String(action.payload.bankBalanceAfter ?? "")}
+                        value={groupSigned(String(action.payload.bankBalanceAfter ?? ""))}
                         onChange={(event) =>
                           setAction({
                             ...action,
                             payload: {
                               ...action.payload,
-                              bankBalanceAfter: event.target.value.replace(/[.,\s]/g, ""),
+                              bankBalanceAfter: signedDigits(event.target.value).slice(0, 13),
                             },
                           })
                         }
@@ -1902,14 +1902,14 @@ export default function AccountingWorkspace() {
                   <input
                     required
                     inputMode="numeric"
-                    pattern="[0-9]{1,12}"
-                    value={String(action.payload.balance)}
+                    autoComplete="off"
+                    value={groupSigned(String(action.payload.balance).replace("-", ""))}
                     onChange={(event) =>
                       setAction({
                         ...action,
                         payload: {
                           ...action.payload,
-                          balance: event.target.value,
+                          balance: signedDigits(event.target.value.replace("-", "")).slice(0, 12),
                         },
                       })
                     }
