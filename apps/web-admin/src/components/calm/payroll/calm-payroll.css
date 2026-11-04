@@ -391,3 +391,6 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
   background: var(--acc-bg); color: var(--acc); font-size: 13px; font-weight: 500;
 }
 .py-pill .py-amt { font-size: 16px; font-weight: 600; color: inherit; }
+
+/* Nút hướng dẫn cạnh ô "Kỳ làm việc": canh đáy cùng ô (nút tự đặt align-self: flex-start). */
+.py-head-side > button { align-self: flex-end; }

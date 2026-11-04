@@ -126,7 +126,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
         <p className="py-intro" style={{ margin: '4px 0 0' }}>Chọn tháng trước. Lập lương từ Excel hoặc kiểm tra ghi nhận từ app ở khu riêng.</p>
       </div>
       <div className="py-head-side">
-        <label className="py-field" style={{ flex: '0 0 200px' }}>
+        <label className="py-field" style={{ flex: '0 0 auto' }}>
           <span className="py-lbl">Kỳ làm việc</span>
           <input className="py-inp" aria-label="Kỳ làm việc" type="month" min="2000-01" max="2100-12" value={month} onInput={event => changeContext(event.currentTarget.value, tab)} />
         </label>
