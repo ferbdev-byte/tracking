@@ -20,6 +20,9 @@ import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
 import * as cofounder from "../services/bank/cofounder";
+import * as cashbook from "../services/accounting/cashbook";
+import { afterAction } from "../services/accounting/notify";
+import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -511,6 +514,8 @@ for (const [path, handler] of Object.entries({
       await prisma.$transaction((tx) =>
         handler(tx, actor(req), uuid(req.params.id), req.body),
       );
+      // Báo SUPER_ADMIN sau khi đã commit (gửi duyệt, điều chỉnh, biến động số dư); không làm hỏng phản hồi.
+      void afterAction(prisma, actor(req), path, req.params.id, req.body);
       return res.json({ success: true });
     }),
   );
@@ -585,6 +590,68 @@ router.post(
       });
     });
     return res.status(201).json({ success: true });
+  }),
+);
+// Sổ quỹ ACB + đọc ảnh chứng từ (giữ nguyên hành vi bản 02/11).
+// Chỉ trả gợi ý để điền form, không ghi tiền. Ảnh được gửi sang Google Gemini nên ghi lịch sử.
+router.post(
+  "/documents/:id/scan",
+  documentLimiter,
+  safe(async (req, res) => {
+    const id = uuid(req.params.id),
+      user = actor(req);
+    const rows = await prisma.$queryRaw<
+      any[]
+    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+    if (!rows.length)
+      throw new AccountingError("Không tìm thấy chứng từ.", 404);
+    if (!scanEnabled())
+      throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
+    await prisma.$transaction((tx) =>
+      workflow.history(tx, user, rows[0].entryId, "DOCUMENT_SCAN", {
+        documentId: id,
+      }),
+    );
+    return res.json(
+      await scanReceipt(
+        Buffer.from(rows[0].content),
+        rows[0].mime,
+        new Date().toLocaleDateString("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+        }),
+      ),
+    );
+  }),
+);
+router.get(
+  "/cashbook",
+  safe(async (req, res) => {
+    const from = date(req.query.from),
+      to = date(req.query.to);
+    if (from > to || Date.parse(to) - Date.parse(from) > 366 * 86400000)
+      throw new AccountingError("Chọn khoảng ngày tối đa 366 ngày.", 400);
+    const result = await prisma.$transaction(
+      (tx) => cashbook.ledger(tx, actor(req).organizationId, { from, to }),
+      { isolationLevel: "RepeatableRead" },
+    );
+    return res.json(serialize(result));
+  }),
+);
+router.get(
+  "/cashbook/balance",
+  safe(async (req, res) =>
+    res.json({
+      balance: await cashbook.currentBalance(prisma, actor(req).organizationId),
+    }),
+  ),
+);
+router.put(
+  "/cashbook/settings",
+  safe(async (req, res) => {
+    await prisma.$transaction((tx) =>
+      cashbook.saveSettings(tx, actor(req), req.body),
+    );
+    return res.json({ success: true });
   }),
 );
 router.get(

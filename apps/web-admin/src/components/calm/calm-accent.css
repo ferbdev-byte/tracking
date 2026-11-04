@@ -1,0 +1,27 @@
+/* Điểm nhấn dùng chung (04/11/2026): màu + biểu tượng riêng cho từng loại số liệu, vai trò, người. Chỉ là trình bày.
+   Mọi cặp chữ/nền đạt ≥ 4.5:1. Cùng bảng màu với Kế toán và Công & Lương. */
+.calm-acc[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
+.calm-acc[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
+.calm-acc[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
+.calm-acc[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
+.calm-acc[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
+.calm-acc[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #D7F5EF; }
+.calm-acc[data-accent="orange"] { --acc: #C2410C; --acc-bg: #FFE7DA; }
+.calm-acc[data-accent="slate"]  { --acc: #475467; --acc-bg: #EEF1F6; }
+
+/* Thẻ số liệu / ô lọc nhanh */
+.calm-acc-tile {
+  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface)) !important;
+  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line)) !important;
+}
+.calm-acc-tile[aria-pressed="true"] { border-color: var(--acc) !important; box-shadow: inset 0 0 0 1px var(--acc); }
+.calm-acc-icon {
+  width: 32px; height: 32px; border-radius: 10px; flex: none; margin-bottom: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--acc-bg); color: var(--acc);
+}
+.calm-acc-value { color: var(--acc) !important; }
+
+/* Nhãn (vai trò…) và ảnh đại diện chữ */
+.calm-acc-chip { background: var(--acc-bg) !important; color: var(--acc) !important; }
+.calm-acc-avatar { background: var(--acc-bg) !important; color: var(--acc) !important; }

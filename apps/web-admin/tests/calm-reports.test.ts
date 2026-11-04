@@ -42,7 +42,7 @@ console.log('✓ 1. Tab tại chỗ: tablist, aria-selected, tabIndex, phím ←
 const overview = { totalWorkHours: 1234.56, lateCount: 7, onTimeRate: 92.5, totalOvertimeHours: 12.345, approvedLeaveDays: 3, unauthorizedLeaveDays: 2, forgotEndShiftDays: 4 };
 html = r(React.createElement(ReportKpiCards, { overview }));
 assert.ok(html.includes('data-fp-motion="cards"'), 'motion cards');
-assert.equal(count(html, 'class="hr-card hr-kpi"'), 4);
+assert.equal(count(html, 'class="hr-card hr-kpi calm-acc calm-acc-tile"'), 4);
 assert.ok(html.includes('Tổng giờ làm việc') && html.includes('1.234,6') && html.includes('>giờ</span>'));
 assert.ok(html.includes('Cần kiểm tra kết thúc ca: <strong') && html.includes('>4</strong> lần'));
 assert.ok(html.includes('Tỷ lệ đúng giờ') && html.includes('92.5%') && html.includes('Số lượt đi trễ: <strong') && html.includes('>7</strong> lượt'));

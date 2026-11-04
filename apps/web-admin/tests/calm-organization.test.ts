@@ -114,7 +114,7 @@ assert.ok(html.includes('Phòng ban &amp; Đội nhóm') && html.includes('Nhân
 assert.ok(html.includes('data-stub="guide"') && html.includes('aria-label="Làm mới dữ liệu"'));
 assert.ok(html.includes('Tổ chức gốc') && html.includes('>Công ty Mẫu</h2>') && html.includes('Sửa tên'));
 for (const [label, value] of [['Phòng ban', '2'], ['Đội ngũ', '2'], ['Phân công', '2'], ['Cập nhật', '—']]) {
-  assert.ok(html.includes(`<div class="calm-org-cap">${label}</div><div class="calm-org-num">${value}</div>`), `ô số liệu ${label}=${value}`);
+  assert.ok(html.includes(`<div class="calm-org-cap">${label}</div><div class="calm-org-num calm-acc-value">${value}</div>`), `ô số liệu ${label}=${value}`);
 }
 assert.ok(html.includes('Đồng bộ lúc 09:42') && html.includes('Tổ chức: đã tải') && html.includes('Tài khoản: 3'));
 assert.ok(html.includes('role="tablist"') && /<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>[^]*?Cấu trúc \(2\)/.test(html) && html.includes('Người phụ trách (2)'));

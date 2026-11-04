@@ -2,7 +2,7 @@
 
 import React, { type RefObject } from 'react';
 import Link from 'next/link';
-import { Building2, ChevronRight, Edit2, FolderTree, Layers, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Building2, ChevronRight, Edit2, FolderTree, Layers, Plus, RefreshCw, Search, ShieldCheck, Trash2, UserPlus, Users, UserCheck, History } from 'lucide-react';
 import { ORG_SOURCES, ORG_SOURCE_LABEL, assigneeInitials, candidateOptionLabel, departmentInitials, describeAssignment, filterDepartments, formatViDate, getTeamsForDepartment, getUsersForDepartment, getUsersForTeam, isDepartmentExpanded, managerNamesForDepartment, managerNamesForTeam, sourceStateLabel, sourceStateTone, userTeamLabel, type OrgSourceStatus } from './organizationLogic';
 import { Chip } from '@/components/calm/Chip';
 import { ButtonTabs, tabPanelProps } from '@/components/calm/org/ButtonTabs';
@@ -10,6 +10,7 @@ import { FormDrawer } from '@/components/calm/org/FormDrawer';
 import '@/components/calm/org/org.css';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { type AccountOption, type Department, type ManagerAssignment, type Organization, type Team } from '@/lib/organizationApi';
+import { accentFor } from '@/components/calm/accent';
 
 export type StructureViewMode = 'tree' | '3d';
 
@@ -132,7 +133,7 @@ export function OrganizationStructureTab({
                     <span className={`calm-org-chev${open ? ' on' : ''}`} aria-hidden="true">
                       <ChevronRight size={18} />
                     </span>
-                    <span className="calm-org-av" aria-hidden="true">
+                    <span className="calm-org-av calm-acc calm-acc-avatar" data-accent={accentFor(dept.name)} aria-hidden="true">
                       {departmentInitials(dept.name)}
                     </span>
                     <span style={{ minWidth: 0 }}>
@@ -296,7 +297,7 @@ export function OrganizationManagersTab({ managerAssignments, onAssign, onRevoke
                   <tr key={assignment.id}>
                     <td>
                       <div className="calm-org-cell-user">
-                        <span className="calm-org-av calm-org-av--round" aria-hidden="true">
+                        <span className="calm-org-av calm-org-av--round calm-acc calm-acc-avatar" data-accent={accentFor(assignment.user?.username || assignment.user?.fullName)} aria-hidden="true">
                           {assigneeInitials(assignment.user)}
                         </span>
                         <div>
@@ -745,21 +746,25 @@ export function OrganizationPageView(props: OrganizationPageViewProps) {
                   </button>
                 </div>
               </div>
-              <div className="calm-org-stat">
+              <div className="calm-org-stat calm-acc calm-acc-tile" data-accent="blue">
+                <span className="calm-acc-icon" aria-hidden="true"><Building2 size={18} /></span>
                 <div className="calm-org-cap">Phòng ban</div>
-                <div className="calm-org-num">{departments.length}</div>
+                <div className="calm-org-num calm-acc-value">{departments.length}</div>
               </div>
-              <div className="calm-org-stat">
+              <div className="calm-org-stat calm-acc calm-acc-tile" data-accent="teal">
+                <span className="calm-acc-icon" aria-hidden="true"><Users size={18} /></span>
                 <div className="calm-org-cap">Đội ngũ</div>
-                <div className="calm-org-num">{teams.length}</div>
+                <div className="calm-org-num calm-acc-value">{teams.length}</div>
               </div>
-              <div className="calm-org-stat">
+              <div className="calm-org-stat calm-acc calm-acc-tile" data-accent="violet">
+                <span className="calm-acc-icon" aria-hidden="true"><UserCheck size={18} /></span>
                 <div className="calm-org-cap">Phân công</div>
-                <div className="calm-org-num">{managerAssignments.length}</div>
+                <div className="calm-org-num calm-acc-value">{managerAssignments.length}</div>
               </div>
-              <div className="calm-org-stat">
+              <div className="calm-org-stat calm-acc calm-acc-tile" data-accent="slate">
+                <span className="calm-acc-icon" aria-hidden="true"><History size={18} /></span>
                 <div className="calm-org-cap">Cập nhật</div>
-                <div className="calm-org-num">{formatViDate(organization?.updatedAt)}</div>
+                <div className="calm-org-num calm-acc-value">{formatViDate(organization?.updatedAt)}</div>
               </div>
             </section>
 

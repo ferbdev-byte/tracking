@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
+import ReceiptScan from "./ReceiptScan";
 import TaskInbox from "./TaskInbox";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
@@ -110,6 +111,7 @@ export default function AccountingWorkspace() {
     [formStep, setFormStep] = useState(0),
     [restorable, setRestorable] = useState<{ at: number; draft: Draft } | null>(null);
   const [action, setAction] = useState<Action | null>(null),
+    [cashbookBalance, setCashbookBalance] = useState<string | null>(null),
     [checked, setChecked] = useState(false),
     [checkedMoney, setCheckedMoney] = useState(false);
   const listSequence = useRef(0),
@@ -320,9 +322,17 @@ export default function AccountingWorkspace() {
         method: "BANK",
         reference: "",
         note: "",
+        bankBalanceAfter: "",
         ...payload,
       },
     });
+    // Số dư sổ quỹ ACB hiện tại: dùng để so ngay với số dư trong tin nhắn biến động trước khi ghi.
+    setCashbookBalance(null);
+    if (type === "payment" || type === "settlement")
+      request("/cashbook/balance")
+        .then((res) => res.json())
+        .then((data) => setCashbookBalance(data.balance ?? null))
+        .catch(() => setCashbookBalance(null));
     setChecked(false);
     setCheckedMoney(false);
     setMode("action");
@@ -1691,6 +1701,23 @@ export default function AccountingWorkspace() {
                 />
               </div>
             </section>
+            {action.type === "payment" && action.payload.method === "BANK" && (
+              <ReceiptScan
+                request={request}
+                entryId={e.id}
+                version={Number(action.payload.version)}
+                expected={e.remaining}
+                onRead={(fields, version) => {
+                  setAction((current) =>
+                    current && {
+                      ...current,
+                      payload: { ...current.payload, ...fields, version },
+                    },
+                  );
+                  void openDetail(e.id, detailTab);
+                }}
+              />
+            )}
             <div className="acct-form-grid">
               {action.type === "settlement" && (
                 <Field label="Loại xử lý">
@@ -1799,6 +1826,56 @@ export default function AccountingWorkspace() {
                       className={inputStyle}
                     />
                   </Field>
+                  {action.payload.method === "BANK" && (
+                    <Field label="Số dư ACB sau giao dịch (theo tin nhắn biến động)">
+                      <input
+                        inputMode="numeric"
+                        pattern="-?[0-9]{1,12}"
+                        placeholder="Bỏ trống nếu chưa có tin nhắn"
+                        value={String(action.payload.bankBalanceAfter ?? "")}
+                        onChange={(event) =>
+                          setAction({
+                            ...action,
+                            payload: {
+                              ...action.payload,
+                              bankBalanceAfter: event.target.value.replace(/[.,\s]/g, ""),
+                            },
+                          })
+                        }
+                        className={inputStyle}
+                      />
+                      {(() => {
+                        const typed = String(action.payload.bankBalanceAfter ?? ""),
+                          value = String(action.payload.amount);
+                        if (cashbookBalance === null)
+                          return (
+                            <p className="acct-caption" style={{ marginTop: 6 }}>
+                              Sổ quỹ chưa mở hoặc chưa tải được số dư; vẫn lưu số dư ngân hàng để đối chiếu sau.
+                            </p>
+                          );
+                        if (!/^[1-9]\d{0,11}$/.test(value)) return null;
+                        const incoming =
+                          action.type === "settlement" ||
+                          (detail && ["INCOME", "RECEIVABLE"].includes(detail.entry.kind));
+                        const expected =
+                          BigInt(cashbookBalance) + (incoming ? BigInt(value) : -BigInt(value));
+                        if (!/^-?\d{1,12}$/.test(typed))
+                          return (
+                            <p className="acct-caption" style={{ marginTop: 6 }}>
+                              Số dư hệ thống sau khoản này: {money(expected.toString())}
+                            </p>
+                          );
+                        const diff = BigInt(typed) - expected;
+                        return (
+                          <p className={diff === BigInt(0) ? "acct-notice" : "acct-alert"} style={{ marginTop: 6 }}>
+                            {diff === BigInt(0)
+                              ? `Khớp số dư hệ thống ${money(expected.toString())}`
+                              : `Lệch ${money(diff.toString())} so với số dư hệ thống ${money(expected.toString())}. Kiểm tra khoản bị sót hoặc nhập sai trước khi ghi.`}
+                          </p>
+                        );
+                      })()}
+                    </Field>
+                  )}
                 </>
               )}
               {action.type === "settlement" &&
