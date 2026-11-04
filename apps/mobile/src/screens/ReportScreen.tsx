@@ -42,6 +42,18 @@ export function nextDraft(current: string, dirty: boolean, today: { content?: st
   return today?.content ?? current;
 }
 
+/**
+ * Ai chưa gửi báo cáo hôm nay (owner 04/11/2026): people in the manager's /admin/employees list who started a
+ * shift today (VN) and have no report dated today. Never the viewer; names in Vietnamese order.
+ */
+export function missingReports(employees: any[], reports: any[], todayKey: string, meId: string | null) {
+  const sent = new Set(reports.filter(r => typeof r?.date === 'string' && r.date.startsWith(todayKey)).map(r => r.userId));
+  return employees
+    .filter(e => e?.id && e.id !== meId && !sent.has(e.id) && e.shift?.startTime && vnDateKey(e.shift.startTime) === todayKey)
+    .map(e => ({ id: e.id as string, name: (e.fullName || e.name || e.username || 'Nhân viên') as string, since: formatVnTime(e.shift.startTime) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+}
+
 export default function ReportScreen({ navigation }: any) {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,6 +61,7 @@ export default function ReportScreen({ navigation }: any) {
   const [loadError, setLoadError] = useState<unknown>(null);
   const [me, setMe] = useState<{ id: string | null; role: string | null }>({ id: null, role: null });
   const [scope, setScope] = useState<'mine' | 'team'>('mine');
+  const [employees, setEmployees] = useState<any[] | null>(null);
 
   const [content, setContent] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -107,6 +120,10 @@ export default function ReportScreen({ navigation }: any) {
       if (!mounted.current) return;
       const data = response.data.data || [];
       setReports(data);
+      if (TEAM_ROLES.includes(String(JSON.parse((await AsyncStorage.getItem('user').catch(() => null)) || 'null')?.role || '').toUpperCase())) {
+        axios.get(`${API_URL}/api/v1/admin/employees`, { headers: { Authorization: `Bearer ${token}` }, timeout: 30000 })
+          .then(r => { if (mounted.current) setEmployees(Array.isArray(r.data) ? r.data : []); }, () => {});
+      }
       // Only the viewer's own report for the VN day; only while the box holds no unsaved typing.
       const found = findTodayReport(data, meRef.current);
       setContent(current => nextDraft(current, dirtyRef.current, found));
@@ -194,6 +211,7 @@ export default function ReportScreen({ navigation }: any) {
   const team = TEAM_ROLES.includes(me.role || '');
   const mine = me.id ? reports.filter(r => r.userId === me.id) : reports;
   const teamToday = reports.filter(r => r.userId !== me.id && typeof r.date === 'string' && r.date.startsWith(todayKey));
+  const notSent = employees ? missingReports(employees, reports, todayKey, me.id) : null;
   const errorKind = loadError ? errorStateKind(loadError) : null;
   const loadErrorText = loadError && errorKind === 'error' ? `${getErrorMsg(loadError, '')} Đã tự thử lại 1 lần sau 2 giây; không bật hộp thoại lặp lại.` : undefined;
 
@@ -266,6 +284,13 @@ export default function ReportScreen({ navigation }: any) {
           </Card>
         ))
       )}
+      {notSent && notSent.length ? (
+        <Card style={styles.card}>
+          <Text style={styles.cardDate} accessibilityRole="header">Chưa gửi hôm nay ({notSent.length})</Text>
+          <Text style={styles.hint}>Người đã vào ca hôm nay nhưng chưa có báo cáo.</Text>
+          {notSent.map(p => <Text key={p.id} style={styles.cardContent}>{p.name} · vào ca {p.since}</Text>)}
+        </Card>
+      ) : notSent ? <Text style={styles.hint}>Mọi người đã vào ca hôm nay đều đã gửi báo cáo.</Text> : null}
     </>
   );
 

@@ -37,6 +37,7 @@ Module._load = function (id, parent, main) {
   if (id === 'lucide-react-native') return original.call(this, require.resolve('lucide-react'), parent, main);
   if (/(^|\/)TokenStorage$/.test(id)) return { getAuthToken: async () => 'tok' };
   if (id === '../services/SyncService') return { syncAll: async () => {} };
+  if (id === '../navigation/AppNavigator') return { TEAM_ROLES: ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'], CUSTOM_TAB_BAR_HEIGHT: 72 };
   return original.call(this, id, parent, main);
 };
 const h = React.createElement;
@@ -204,6 +205,39 @@ const Push = require(src('services/PushNotifications.ts'));
   for (const r of ['AssignTask', 'MyTimesheet', 'Notifications']) assert.match(nav, new RegExp(`<Stack.Screen name="${r}"`));
   assert.match(fs.readFileSync(src('components/home/HomeDashboard.tsx'), 'utf8'), /onNavigate\('Notifications'\)/);
   assert.match(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /title="Ngày công của tôi"[^\n]*go\('MyTimesheet'\)/);
+
+  // ---------- Điểm làm việc (5) ----------
+  const P = require(src('utils/places.ts'));
+  const Hint = require(src('components/tracking/PlaceHint.tsx'));
+  const places = [
+    { id: 'vp', name: 'Văn phòng Rạch Giá', centerLat: 10.0125, centerLng: 105.0809, radius: 150, polygon: null },
+    { id: 'kho', name: 'Kho Châu Thành', centerLat: null, centerLng: null, radius: null, polygon: [[105.10, 10.00], [105.12, 10.00], [105.12, 10.02], [105.10, 10.02], [105.10, 10.00]] },
+  ];
+  assert.equal(P.placeAt(10.0126, 105.0810, places).at.id, 'vp', 'inside the circle');
+  assert.equal(P.placeAt(10.01, 105.11, places).at.id, 'kho', 'inside the polygon (GeoJSON lng,lat order)');
+  const out = P.placeAt(10.0125, 105.0909, places);
+  assert.equal(out.at, null);
+  assert.equal(out.nearest.place.id, 'vp');
+  assert.ok(Math.abs(out.nearest.meters - 945) < 40, 'distance to the circle edge, about 1 km minus 150 m');
+  assert.deepEqual(P.placeLine(P.placeAt(10.0126, 105.081, places), 12), { text: 'Đang ở Văn phòng Rạch Giá', tone: 'ok' });
+  assert.match(P.placeLine(out, 250).text, /^Ngoài điểm làm việc · gần nhất Văn phòng Rạch Giá, 9\d0 m · GPS sai số ~250 m$/);
+  assert.equal(P.distanceText(1234), '1,2 km');
+  assert.equal(P.placeLine(P.placeAt(10, 105, []), 5), null, 'no places configured: say nothing');
+  assert.equal(render(h(Hint.PlaceHintView, { places, location: null })), '', 'no position (GPS not allowed): nothing');
+  assert.match(render(h(Hint.PlaceHintView, { places, location: { latitude: 10.0126, longitude: 105.081, accuracy: 8 } })), /Đang ở Văn phòng Rạch Giá/);
+  assert.equal(fs.readFileSync(src('screens/TrackingScreen.tsx'), 'utf8').includes('<PlaceHint location={gpsAllowed ? currentLocation : null} />'), true, 'only while GPS may be read');
+
+  // ---------- Ai chưa gửi báo cáo (6) ----------
+  const Rep = require(src('screens/ReportScreen.tsx'));
+  const emps = [
+    { id: 'me', fullName: 'Tôi', shift: { startTime: '2026-11-04T00:30:00Z' } },
+    { id: 'a', fullName: 'Trần Bình', shift: { startTime: '2026-11-04T00:45:00Z' } },
+    { id: 'b', fullName: 'An Khang', shift: { startTime: '2026-11-04T01:10:00Z' } },
+    { id: 'c', fullName: 'Chưa vào', shift: { startTime: null } },
+    { id: 'd', fullName: 'Hôm qua', shift: { startTime: '2026-11-03T01:00:00Z' } },
+  ];
+  const reps = [{ userId: 'a', date: '2026-11-04T00:00:00.000Z' }, { userId: 'b', date: '2026-11-03T00:00:00.000Z' }];
+  assert.deepEqual(Rep.missingReports(emps, reps, '2026-11-04', 'me'), [{ id: 'b', name: 'An Khang', since: '08:10' }]);
 
   console.log('PASS mobile-assign-inbox: giao việc, báo xong, ngày công, hộp thông báo');
 })().catch(e => { console.error(e); process.exit(1); });

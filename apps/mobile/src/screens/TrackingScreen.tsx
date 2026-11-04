@@ -2,6 +2,7 @@ import { appendDiagnosticLog } from '../services/DiagnosticHelper';
 import ShiftStartPanel from '../components/tracking/ShiftStartPanel';
 import TrackingInstrument from '../components/tracking/TrackingInstrument';
 import ShiftStatusChips from '../components/tracking/ShiftStatusChips';
+import PlaceHint from '../components/tracking/PlaceHint';
 import { Button, Card, Chip, ChipTone } from '../components/ui';
 import { useVisualMotion } from '../hooks/useVisualMotion';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
@@ -1839,6 +1840,7 @@ export default function TrackingScreen({ navigation, route }: any) {
                 {banner && <Text style={[styles.banner, shiftStatus === "OVERTIME" ? styles.bannerInfo : policy === "LUNCH_BREAK" ? styles.bannerMute : styles.bannerWarn]} accessibilityRole="text">{banner}</Text>}
 
                 {(shiftStatus === "ACTIVE" || shiftStatus === "OVERTIME") && <>
+                  <PlaceHint location={gpsAllowed ? currentLocation : null} />
                   <Button title="Check-in ảnh" size="lg" onPress={() => handleCapturePhoto("REGULAR")} disabled={checkinBlocked} accessibilityLabel="Check In hiện trường" />
                   {!!checkinWhy && <Text style={styles.note}>{checkinWhy}</Text>}
                 </>}
