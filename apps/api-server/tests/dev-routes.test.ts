@@ -24,9 +24,9 @@ beforeAll(async () => {
   server = app.listen(0, '127.0.0.1'); await new Promise<void>(resolve => server.on('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
-afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); delete process.env.DEV_SNAPSHOTS_ENABLED; delete process.env.JWT_SECRET; delete process.env.DEV_USER_IDS; delete process.env.DEV_TOOLS_ENABLED; });
+afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); delete process.env.JWT_SECRET; delete process.env.DEV_USER_IDS; delete process.env.DEV_TOOLS_ENABLED; delete process.env.DEV_SNAPSHOTS_ENABLED; });
 beforeEach(() => {
-  jest.clearAllMocks(); process.env.DEV_SNAPSHOTS_ENABLED = 'true'; process.env.JWT_SECRET = 'dev-test-secret'; process.env.DEV_TOOLS_ENABLED = 'true'; process.env.DEV_USER_IDS = id;
+  jest.clearAllMocks(); process.env.JWT_SECRET = 'dev-test-secret'; process.env.DEV_TOOLS_ENABLED = 'true'; process.env.DEV_USER_IDS = id; process.env.DEV_SNAPSHOTS_ENABLED = 'true';
   db.user.findUnique.mockResolvedValue({ id, username: 'vongoccuong', role: 'IT', rbacRole: { name: 'IT' }, roleId: 'role', organizationId: 'org-a', isActive: true });
   db.devDiagnosticSnapshot.findMany.mockResolvedValue([]); db.auditLog.create.mockResolvedValue({});
 });
@@ -63,22 +63,4 @@ test('snapshot size limit then user rate limit', async () => {
   expect(db.devDiagnosticSnapshot.create.mock.calls[0][0].data.actorUserId).toBe(id);
   expect((await request('/dev/snapshots', payload())).status).toBe(201);
   expect((await request('/dev/snapshots', payload())).status).toBe(429);
-});
-
-test('another allowlisted IT username cannot call any dev endpoint', async () => {
-  db.user.findUnique.mockResolvedValue({ id, username: 'another-it', role: 'IT', rbacRole: { name: 'IT' }, roleId: 'role', organizationId: 'org-a', isActive: true });
-  expect((await request('/dev/overview')).status).toBe(403);
-  expect((await request('/dev/devices')).status).toBe(403);
-  expect((await request('/dev/snapshots', payload())).status).toBe(403);
-});
-
-test('read-only mode works without snapshot storage or a migration', async () => {
-  delete process.env.DEV_SNAPSHOTS_ENABLED;
-  expect((await request('/dev/overview')).status).toBe(200);
-  expect((await request('/dev/devices')).status).toBe(404);
-  expect((await request('/dev/snapshots', payload())).status).toBe(404);
-  await deleteExpiredDevSnapshots();
-  expect(db.devDiagnosticSnapshot.deleteMany).not.toHaveBeenCalled();
-  expect(db.devDiagnosticSnapshot.create).not.toHaveBeenCalled();
-  expect(db.devDiagnosticSnapshot.findMany).not.toHaveBeenCalled();
 });

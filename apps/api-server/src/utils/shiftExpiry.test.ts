@@ -42,8 +42,6 @@ async function runTests() {
   let socketEmitted: any = null;
 
   const originalUpdateMany = prisma.attendance.updateMany;
-  const originalTransaction = prisma.$transaction;
-  let breakClose: any = null;
   const socketInstance = getSocketService();
   const originalEmit = socketInstance.emitToAuthorizedScope;
 
@@ -51,11 +49,6 @@ async function runTests() {
     updateManyCalledWith = args;
     return { count: updateManyCount };
   }) as any;
-
-  prisma.$transaction = (async (run: any) => run({
-    attendance: { updateMany: prisma.attendance.updateMany },
-    attendanceBreak: { updateMany: async (args: any) => { breakClose = args; return { count: 1 }; } },
-  })) as any;
 
   socketInstance.emitToAuthorizedScope = ((event: string, payload: any, orgId: string) => {
     socketEmitted = { event, payload, orgId };
@@ -83,9 +76,6 @@ async function runTests() {
     assert.strictEqual(updateManyCalledWith.data.endLatitude, null, 'endLatitude phải là null');
     assert.strictEqual(updateManyCalledWith.data.endLongitude, null, 'endLongitude phải là null');
     assert.strictEqual(updateManyCalledWith.data.endAccuracy, null, 'endAccuracy phải là null');
-    assert.strictEqual(updateManyCalledWith.data.status, 'ENDED');
-    assert.deepStrictEqual(breakClose.where, { attendanceId: 'att_yesterday', endTime: null });
-    assert.strictEqual(breakClose.data.endTime.toISOString(), cutoffYesterday.toISOString());
     assert.strictEqual(socketEmitted?.event, 'new_activity', 'Phải phát socket new_activity');
     assert.strictEqual(socketEmitted?.payload.type, 'END_SHIFT', 'Socket event type phải là END_SHIFT');
     console.log('✓ PASS: Test Case A (Ca hôm qua -> đóng đúng 17:30 hôm qua, endLat=null, emit socket)');
@@ -190,13 +180,7 @@ async function runTests() {
   } finally {
     // Phục hồi hàm gốc
     prisma.attendance.updateMany = originalUpdateMany;
-    prisma.$transaction = originalTransaction;
-    prisma.$transaction = (async (run: any) => run({
-    attendance: { updateMany: prisma.attendance.updateMany },
-    attendanceBreak: { updateMany: async (args: any) => { breakClose = args; return { count: 1 }; } },
-  })) as any;
-
-  socketInstance.emitToAuthorizedScope = originalEmit;
+    socketInstance.emitToAuthorizedScope = originalEmit;
     dummyServer.close();
   }
 

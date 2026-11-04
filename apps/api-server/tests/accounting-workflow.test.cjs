@@ -29,7 +29,7 @@ async function payment(id, value, reference = randomUUID()) { const e = await ge
   await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
   await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b'); INSERT INTO "User" VALUES ('maker','org-a','Fixture maker','maker'),('checker','org-a','Fixture checker','checker'),('outsider','org-b','Fixture outsider','outsider');`);
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102100000_accounting_cashbook/migration.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102120000_accounting_parties/migration.sql'), 'utf8'));
   for (const v of ['0', '-1', '1.2', '01', '1000000000000', 1000]) assert.throws(() => rules.amount(v));
   const draft = request({ status: 'APPROVED' }); await run(service.create, actor, draft); assert.equal((await get(draft.id)).status, 'DRAFT');
   await assert.rejects(run(service.entry, outsider, draft.id), /Không tìm/);
@@ -76,7 +76,7 @@ async function payment(id, value, reference = randomUUID()) { const e = await ge
   await transition(salary.id, 'REFRESH_PAYROLL', actor, 'Fixture changed payroll'); assert.equal((await get(salary.id)).status,'DRAFT'); assert.equal(String((await get(salary.id)).amount),'6000');
   assert.throws(()=>rules.actualDate('2099-12-31'));
   const history = await db.query('SELECT COUNT(*)::int n FROM "AccountingHistory"'); assert.ok(history.rows[0].n >= 25);
-  const rls = await db.query('SELECT count(*) FILTER (WHERE relrowsecurity)::int n, count(*) FILTER (WHERE NOT relrowsecurity)::int open FROM pg_class WHERE relname LIKE \'Accounting%\' AND relkind=\'r\''); assert.equal(rls.rows[0].n, 8); assert.equal(rls.rows[0].open, 0);
+  const rls = await db.query('SELECT count(*)::int n FROM pg_class WHERE relname LIKE \'Accounting%\' AND relkind=\'r\' AND relrowsecurity'); assert.equal(rls.rows[0].n, 7, 'every accounting table, including AccountingParty (Phase 2), has row level security');
   console.log('PASS: real embedded PostgreSQL migration, state guards, no self approval, tenant isolation, partial payments, exact retries, duplicate references, stale parallel writes, advance settlement, correction audit and immutable payroll-source checks');
   await db.close();
 })().catch(async error => { console.error(error); await db.close(); process.exitCode = 1; });

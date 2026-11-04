@@ -1,7 +1,7 @@
 import { prisma } from '../src/db';
 import { getEmployees } from '../src/controllers/admin/tracking-history.controller';
 import { authService } from '../src/controllers/admin/_shared';
-jest.mock('../src/db', () => ({ prisma: { user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { findMany: jest.fn() }, checkin: { findMany: jest.fn() } } }));
+jest.mock('../src/db', () => ({ prisma: { auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { findMany: jest.fn() }, checkin: { findMany: jest.fn() } } }));
 jest.mock('../src/controllers/admin/_shared', () => ({ authService: { resolveScope: jest.fn() } }));
 const db = prisma as any;
 const user = { id: 'it-tracker', role: 'IT', username: 'synthetic-it', fullName: 'Synthetic', organizationId: 'org-a' };

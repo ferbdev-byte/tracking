@@ -2,25 +2,8 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import {
-  Calendar,
-  FileText,
-  WifiOff,
-  MapPinOff,
-  AlertTriangle,
-  Clock,
-  CheckCheck,
-  Sparkles,
-  Wrench,
-  Zap,
-  Shield,
-  RefreshCw,
-  ExternalLink,
-  CheckCircle2,
-  X,
-  Banknote,
-} from 'lucide-react';
-import { getUserInfo, getToken, authFetch, canViewPayroll } from '@/lib/auth';
+import { Bell } from 'lucide-react';
+import { getUserInfo, getToken, authFetch } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';
@@ -31,140 +14,17 @@ import {
   getUnifiedEmployeeStatus,
 } from '@/lib/trackingStatusUtils';
 import { EmployeeDetail } from '@/hooks/useRealtimeTracking';
-import { SYSTEM_CHANGELOG, ChangelogItem } from '@/content/changelog';
+import { SYSTEM_CHANGELOG } from '@/content/changelog';
 import './ui/lucian-074.css';
 import styles from './NotificationCenter.module.css';
 import { useTrackingPrivacyClock } from '@/hooks/useTrackingPrivacyClock';
 import { isGpsDisplayWindow, isPrivateSignal } from '@/lib/shiftPrivacy';
-import { deduplicateNotices, noticeGroup, noticeAction, type NoticeGroup } from '@/lib/notificationFeed';
+import { deduplicateNotices, noticeGroup, type NoticeGroup } from '@/lib/notificationFeed';
+import { NotificationPanel, type AppNotification, type NotificationSeverity } from '@/components/calm/dialogs/NotificationPanel';
+
+export type { AppNotification, NotificationSeverity };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
-export type NotificationSeverity = 'high' | 'medium' | 'info';
-
-export interface AppNotification {
-  id: string;
-  type:
-    | 'LEAVE_REQUEST'
-    | 'DAILY_REPORT'
-    | 'LOST_HEARTBEAT'
-    | 'GEOFENCE_VIOLATION'
-    | 'FORGOT_END_SHIFT'
-    | 'OVERTIME'
-    | 'PAYROLL'
-    | 'SYSTEM_MESSAGE';
-  title: string;
-  description: string;
-  timestamp: string; // ISO String
-  severity: NotificationSeverity;
-  employeeId?: string;
-  employeeName?: string;
-  actionUrl: string;
-}
-
-// Config icon và màu sắc cho từng loại thông báo
-const NOTIF_CONFIG: Record<
-  AppNotification['type'],
-  {
-    icon: React.ElementType;
-    badgeLabel: string;
-    badgeClass: string;
-  }
-> = {
-  PAYROLL: { icon: Banknote, badgeLabel: 'Công & Lương', badgeClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30' },
-  SYSTEM_MESSAGE: { icon: Shield, badgeLabel: 'Hệ thống', badgeClass: 'text-blue-400 bg-blue-400/10 border-blue-400/30' },
-  LEAVE_REQUEST: {
-    icon: Calendar,
-    badgeLabel: 'Đơn phép',
-    badgeClass: 'text-amber-400 bg-amber-400/10 border-amber-400/30',
-  },
-  DAILY_REPORT: {
-    icon: FileText,
-    badgeLabel: 'Báo cáo',
-    badgeClass: 'text-blue-400 bg-blue-400/10 border-blue-400/30',
-  },
-  LOST_HEARTBEAT: {
-    icon: WifiOff,
-    badgeLabel: 'Mất tín hiệu',
-    badgeClass: 'text-rose-400 bg-rose-400/10 border-rose-400/30',
-  },
-  GEOFENCE_VIOLATION: {
-    icon: MapPinOff,
-    badgeLabel: 'Ngoài vùng',
-    badgeClass: 'text-rose-400 bg-rose-400/10 border-rose-400/30',
-  },
-  FORGOT_END_SHIFT: {
-    icon: AlertTriangle,
-    badgeLabel: 'Chưa chốt ca',
-    badgeClass: 'text-orange-400 bg-orange-400/10 border-orange-400/30',
-  },
-  OVERTIME: {
-    icon: Clock,
-    badgeLabel: 'Tăng ca',
-    badgeClass: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/30',
-  },
-};
-
-const CHANGELOG_TYPE_CONFIG: Record<
-  ChangelogItem['type'],
-  {
-    icon: React.ElementType;
-    color: string;
-    bgColor: string;
-    label: string;
-  }
-> = {
-  feature: {
-    icon: Sparkles,
-    color: 'text-blue-400',
-    bgColor: 'rgba(59,130,246,0.15)',
-    label: 'Tính năng mới',
-  },
-  fix: {
-    icon: Wrench,
-    color: 'text-emerald-400',
-    bgColor: 'rgba(52,211,153,0.15)',
-    label: 'Sửa lỗi',
-  },
-  improvement: {
-    icon: Zap,
-    color: 'text-amber-400',
-    bgColor: 'rgba(251,191,36,0.15)',
-    label: 'Cải tiến',
-  },
-  security: {
-    icon: Shield,
-    color: 'text-rose-400',
-    bgColor: 'rgba(248,113,113,0.15)',
-    label: 'Bảo mật',
-  },
-};
-
-/**
- * Format thời gian tương đối theo giờ thực tế Việt Nam
- */
-function formatRelativeTimeVN(dateInput?: string | number | Date | null): string {
-  if (!dateInput) return 'Vừa xong';
-  const timeMs = new Date(dateInput).getTime();
-  if (isNaN(timeMs)) return 'Vừa xong';
-
-  const diffSec = Math.max(0, Math.floor((Date.now() - timeMs) / 1000));
-  if (diffSec < 60) return 'Vừa xong';
-  const mins = Math.floor(diffSec / 60);
-  if (mins < 60) return `${mins} phút trước`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} ngày trước`;
-
-  return new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(timeMs));
-}
 
 // Helper external store cho Auth User Info
 let cachedUserInfoRaw = '';
@@ -196,6 +56,11 @@ function subscribeUserInfo(callback: () => void) {
 
 const emptySubscribe = () => () => {};
 
+/**
+ * Trung tâm thông báo (SH-130…155): chuông + ngăn phải 540 px (sheet toàn màn ở mobile).
+ * Giữ nguyên mọi nguồn dữ liệu, poll 60 s, socket, đọc-state máy chủ (không localStorage); giao diện theo Calm Enterprise
+ * qua `NotificationPanel` (thuần).
+ */
 export default function NotificationCenter() {
   const router = useRouter();
   const pathname = usePathname();
@@ -273,13 +138,12 @@ export default function NotificationCenter() {
       const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
-      const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes, payrollRes] = await Promise.all([
+      const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes] = await Promise.all([
         canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
         operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
         authFetch(`${API_URL}/api/v1/notifications/my`, { signal: AbortSignal.timeout(20000) }).catch(() => null),
-        canViewPayroll(curUser?.role) ? operationalFetch(`${API_URL}/api/v1/admin/payroll/periods`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
       ]);
 
       const items: AppNotification[] = [];
@@ -508,17 +372,9 @@ export default function NotificationCenter() {
           const payroll = /PAYROLL|SALARY|TIMESHEET/.test(row.type || '');
           const periodId = typeof row.type === 'string' && row.type.startsWith('WEB_PAYROLL_') ? row.type.split(':')[1] : '';
           const operatorNotice = !!periodId;
-          items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: 'info', actionUrl: periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications' });
-        }
-      }
-      if (payrollRes?.ok) {
-        const payload = await payrollRes.json();
-        const periods = Array.isArray(payload) ? payload : Array.isArray(payload.data) ? payload.data : [];
-        for (const period of periods) {
-          const time = period.updatedAt || period.createdAt;
-          if (!time || Date.parse(time) < Date.now() - 30 * 86400000) continue;
-          const status = period.status === 'PUBLISHED' ? 'Bảng công đã phát hành' : period.status === 'REVOKED' ? 'Bảng công đã thu hồi' : 'Kỳ công đang nháp';
-          items.push({ id: `payroll_${period.id}_${period.status}_${time}`, type: 'PAYROLL', title: `${status} · ${period.month}/${period.year}`, description: `${period.name || 'Kỳ công'} · ${Number(period.slipCount) || 0} phiếu. Đây là trạng thái hiện tại của kỳ, không phải xác nhận chuyển tiền.`, timestamp: time, severity: period.status === 'REVOKED' ? 'medium' : 'info', actionUrl: `/payroll/${encodeURIComponent(period.id)}` });
+          // Biến động số dư → Sổ quỹ ACB; hồ sơ chờ duyệt → Kế toán. Nội dung (số tiền, lệch ACB) hiện nguyên văn.
+          const accounting = row.type === 'ACCOUNTING_CASH' ? '/accounting/cashbook' : row.type === 'ACCOUNTING_REVIEW' ? '/accounting' : '';
+          items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: accounting && /LỆCH/.test(row.body || '') ? 'high' : 'info', actionUrl: accounting || (periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications') });
         }
       }
       const capped = deduplicateNotices(items);
@@ -528,7 +384,7 @@ export default function NotificationCenter() {
       const cloudReady = Array.isArray(readPayload?.readKeys);
       setReadSyncReady(cloudReady);
       if (cloudReady) setReadIds(previous => new Set([...previous, ...readPayload.readKeys]));
-      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : []), ...(canViewPayroll(curUser?.role) ? [payrollRes] : [])];
+      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : [])];
       const failures = sources.some(response => !response || (!response.ok && response.status !== 403));
       setLoadError(!cloudReady ? 'Chưa đồng bộ được trạng thái đã đọc. Bạn vẫn có thể mở công việc.' : failures || sources.every(response => !response?.ok) ? 'Một số nguồn chưa tải được. Danh sách có thể chưa đầy đủ.' : '');
       setFeedToken(requestToken);
@@ -583,8 +439,12 @@ export default function NotificationCenter() {
     socket.on('new_checkin', handleNewCheckin);
     socket.on('geofence_violation', handleGeofenceViolation);
     socket.on('new_activity', handleActivity);
+    // Biến động thu chi / hồ sơ chờ duyệt: tải ngay, không chờ nhịp làm mới.
+    const handleAccounting = () => void fetchOperationalNotifications(true, 0);
+    socket.on('accounting_activity', handleAccounting);
 
     return () => {
+      socket.off('accounting_activity', handleAccounting);
       socket.off('connect', handleNewCheckin);
       socket.off('user_location_update', handleNewCheckin);
       socket.off('new_checkin', handleNewCheckin);
@@ -642,249 +502,57 @@ export default function NotificationCenter() {
   };
 
   return (
-    <div className="relative ux u074" ref={containerRef}>
-      {/* Nút Chuông Thông Báo Lucian 074 */}
+    <div className="relative u074" ref={containerRef}>
+      {/* Nút chuông (SH-130): mở ngăn + fetch mới (maxAge 0); badge ẩn tới khi hydrate */}
       <button
         type="button"
         ref={bellRef}
         onClick={() => { setIsOpen(!isOpen); if (!isOpen) void fetchOperationalNotifications(false, 0); }}
-        className={`u074-bell relative ${isBadgeVisible ? 'ring' : ''}`}
+        className={`u074-bell ${isBadgeVisible ? 'ring' : ''}`}
         aria-expanded={isOpen}
         aria-label={`Trung tâm thông báo, ${effectiveUnreadCount} chưa đọc`}
         title="Trung tâm thông báo"
       >
+        <Bell size={20} aria-hidden="true" />
         {isBadgeVisible && (
-          <span
-            className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-orange-500 animate-ping pointer-events-none"
-            aria-hidden="true"
-          />
+          <span className="u074-badge" aria-hidden="true">
+            {effectiveUnreadCount > 99 ? '99+' : effectiveUnreadCount}
+          </span>
         )}
-        <svg viewBox="0 0 22 22" aria-hidden="true">
-          <path d="M5.5 15V10a5.5 5.5 0 0 1 11 0v5l1.5 1.5h-14zM9 18.5a2 2 0 0 0 4 0" />
-        </svg>
-        <span
-          className={`u074-badge ${!isBadgeVisible ? 'zero' : ''}`}
-          aria-hidden="true"
-        >
-          {isBadgeVisible ? (effectiveUnreadCount > 99 ? '99+' : effectiveUnreadCount) : ''}
-        </span>
       </button>
 
-      {/* Popover Dropdown Panel */}
+      {/* Ngăn phải 540 px (desktop) / sheet toàn màn (mobile): <dialog> modal, Esc (onCancel) + backdrop + X; focus trả về chuông */}
       {isOpen && (
-        <dialog ref={dialogRef} aria-label="Trung tâm thông báo" className={styles.drawer} onCancel={() => setIsOpen(false)} onClose={() => { setIsOpen(false); bellRef.current?.focus(); }} onClick={event => { if (event.target === dialogRef.current) setIsOpen(false); }}>
-          {/* Header với 2 Tab */}
-          <div className="p-3 border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]/50 shrink-0">
-            <div className="flex items-center justify-between mb-2 px-1">
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-[var(--fp-text-primary)] text-sm">Trung tâm thông báo</h3>
-                {isBadgeVisible && (
-                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-[var(--fp-accent)]/15 text-[var(--fp-accent)] border border-[var(--fp-accent)]/25">
-                    {effectiveUnreadCount} chưa đọc
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => fetchOperationalNotifications(false)}
-                disabled={isLoading}
-                className="p-1 rounded text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] transition-colors disabled:opacity-50"
-                title="Làm mới dữ liệu"
-              >
-                <RefreshCw size={18} className={isLoading ? 'animate-spin' : ''} />
-              </button>
-            </div>
-
-            <button type="button" aria-label="Đóng trung tâm thông báo" onClick={() => setIsOpen(false)} className="absolute right-12 top-3 p-1 rounded hover:bg-white/10"><X size={18} /></button>
-            {/* Navigation 2 Tabs */}
-            <div className="grid grid-cols-2 p-0.5 rounded-xl bg-zinc-900 border border-[var(--fp-border)]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('notifications')}
-                className={`py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                  activeTab === 'notifications'
-                    ? 'bg-zinc-800 text-white shadow-sm'
-                    : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]'
-                }`}
-              >
-                <span>Thông báo</span>
-                {isBadgeVisible && (
-                  <span className="w-2 h-2 rounded-full bg-[var(--fp-accent)]" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('changelog')}
-                className={`py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 ${
-                  activeTab === 'changelog'
-                    ? 'bg-zinc-800 text-white shadow-sm'
-                    : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-secondary)]'
-                }`}
-              >
-                <span>Hệ thống · Cập nhật</span>
-                <span className="text-[10px] px-1 rounded bg-zinc-700 text-zinc-300 font-mono">
-                  v{SYSTEM_CHANGELOG[0].version}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {activeTab === 'notifications' && <div className="p-3 space-y-3 border-b border-[var(--fp-border)] shrink-0">
-            <div className="grid grid-cols-4 gap-1">{([['action','Cần xử lý'],['payroll','Công & Lương'],['activity','Hoạt động'],['system','Hệ thống']] as const).map(([id,label]) => <button type="button" key={id} aria-pressed={group === id} onClick={() => setGroup(group === id ? 'all' : id)} className="p-2 rounded-xl border border-[var(--fp-border)] text-xs aria-pressed:bg-orange-500/15 aria-pressed:text-orange-400"><strong className="block text-lg">{currentNotifications.filter(item => noticeGroup(item.type) === id).length}</strong>{label}</button>)}</div>
-            <div className="flex items-center justify-between text-xs"><button type="button" onClick={() => setGroup('all')} className="text-orange-400">{group === 'all' ? 'Tất cả nhóm' : 'Xem tất cả nhóm'}</button><label className="flex items-center gap-2"><input type="checkbox" checked={unreadOnly} onChange={e => setUnreadOnly(e.target.checked)} />Chỉ chưa đọc</label></div>
-            <p className="text-[11px] text-[var(--fp-text-muted)]">Đã đọc không đồng nghĩa đã xử lý. {lastUpdated ? `Kiểm tra lúc ${new Date(lastUpdated).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}.` : 'Đang kiểm tra nguồn dữ liệu…'}</p>
-          </div>}
-          {loadError && <p role="alert" className="p-3 text-xs bg-amber-500/10 text-amber-300">{loadError}</p>}
-          {/* TAB 1: THÔNG BÁO VẬN HÀNH */}
-          {activeTab === 'notifications' && (
-            <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60" style={{ scrollbarWidth: 'thin' }}>
-              {isLoading && currentNotifications.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[var(--fp-text-muted)] space-y-2">
-                  <div className="w-5 h-5 mx-auto border-2 border-zinc-700 border-t-[var(--fp-accent)] rounded-full animate-spin" />
-                  <p>Đang kiểm tra thông báo mới...</p>
-                </div>
-              ) : visibleNotifications.length === 0 ? (
-                <div className="py-14 px-4 text-center space-y-2">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-zinc-800/80 flex items-center justify-center text-zinc-500">
-                    <CheckCircle2 size={20} />
-                  </div>
-                  <p className="text-sm font-semibold text-white">Không có thông báo trong phạm vi đang xem</p>
-                  <p className="text-xs text-[var(--fp-text-muted)] max-w-xs mx-auto">
-                    Thử xem tất cả nhóm, tắt Chỉ chưa đọc hoặc Làm mới để kiểm tra lại nguồn dữ liệu.
-                  </p>
-                </div>
-              ) : (
-                visibleNotifications.map((item) => {
-                  const cfg = NOTIF_CONFIG[item.type] || NOTIF_CONFIG.DAILY_REPORT;
-                  const IconComp = cfg.icon;
-                  const isRead = readIds.has(item.id);
-
-                  return (
-                    <button type="button"
-                      key={item.id}
-                      onClick={() => handleItemClick(item)}
-                      className={`w-full text-left p-4 flex items-start gap-3 cursor-pointer transition-colors relative group hover:bg-zinc-800/40 ${
-                        !isRead ? 'bg-zinc-900/60' : 'opacity-85'
-                      }`}
-                    >
-                      {/* Chưa đọc indicator */}
-                      {!isRead && (
-                        <div
-                          className="absolute left-0 top-0 bottom-0 w-1"
-                          style={{ background: 'var(--fp-accent)' }}
-                        />
-                      )}
-
-                      {/* Icon */}
-                      <div
-                        className={`mt-0.5 p-2 rounded-xl shrink-0 border ${
-                          item.severity === 'high'
-                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/25'
-                            : item.severity === 'medium'
-                            ? 'bg-amber-500/10 text-amber-400 border-amber-500/25'
-                            : 'bg-blue-500/10 text-blue-400 border-blue-500/25'
-                        }`}
-                      >
-                        <IconComp size={16} />
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0 space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4
-                            className={`text-xs font-bold leading-5 ${
-                              !isRead ? 'text-white' : 'text-[var(--fp-text-secondary)]'
-                            }`}
-                          >
-                            {item.title}
-                          </h4>
-                          <span
-                            className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded border ${cfg.badgeClass}`}
-                          >
-                            {cfg.badgeLabel}
-                          </span>
-                        </div>
-
-                        <p className="text-[11px] text-[var(--fp-text-muted)] line-clamp-2 leading-relaxed">
-                          {item.description}
-                        </p>
-
-                        <div className="flex items-center justify-between pt-0.5 text-[10px] text-zinc-500 font-medium">
-                          <time dateTime={item.timestamp} title={new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}>{formatRelativeTimeVN(item.timestamp)} · {new Date(item.timestamp).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</time>
-                          <span className="text-[var(--fp-accent)] flex items-center gap-0.5">
-                            {noticeAction(item.type)} <ExternalLink size={10} />
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          )}
-
-          {/* TAB 2: CẬP NHẬT PHIÊN BẢN (CHANGELOG) */}
-          {activeTab === 'changelog' && (
-            <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/60" style={{ scrollbarWidth: 'thin' }}>
-              {SYSTEM_CHANGELOG.map((item, idx) => {
-                const typeCfg = CHANGELOG_TYPE_CONFIG[item.type] || CHANGELOG_TYPE_CONFIG.feature;
-
-                return (
-                  <div key={item.version} className="p-3.5 space-y-1.5 hover:bg-zinc-800/30 transition-colors">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs font-bold text-white">v{item.version}</span>
-                        {idx === 0 && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-[var(--fp-accent)] text-white">
-                            Mới nhất
-                          </span>
-                        )}
-                        <span
-                          className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${typeCfg.color}`}
-                          style={{ background: typeCfg.bgColor }}
-                        >
-                          {typeCfg.label}
-                        </span>
-                      </div>
-                      <span className="text-[11px] text-zinc-500 font-mono">
-                        {item.releaseDate}
-                      </span>
-                    </div>
-
-                    <h5 className="text-xs font-semibold text-zinc-200">{item.title}</h5>
-                    <p className="text-[11px] text-[var(--fp-text-secondary)] leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Footer */}
-          <div className="p-2.5 bg-[var(--fp-bg-base)]/90 border-t border-[var(--fp-border)] flex items-center justify-between shrink-0">
-            {activeTab === 'notifications' && (
-              <>
-                <span className="text-[11px] text-zinc-500">
-                  {visibleNotifications.length}/{currentNotifications.length} mục đã tải
-                </span>
-                <button
-                  type="button"
-                  onClick={handleMarkAllRead}
-                  disabled={!readSyncReady || readSaving || !visibleNotifications.some(item => !readIds.has(item.id))}
-                  className="text-xs font-semibold text-[var(--fp-text-muted)] hover:text-[var(--fp-accent)] transition-colors flex items-center gap-1.5 disabled:opacity-40"
-                >
-                  <CheckCheck size={14} />
-                  <span>{readSaving ? 'Đang lưu…' : 'Đã đọc các mục đang xem'}</span>
-                </button>
-              </>
-            )}
-            {activeTab === 'changelog' && (
-              <div className="w-full text-center text-[11px] text-zinc-500">
-                Lịch sử cập nhật hệ thống FieldPulse
-              </div>
-            )}
-          </div>
+        <dialog
+          ref={dialogRef}
+          aria-label="Trung tâm thông báo"
+          className={`fp-calm ${styles.drawer}`}
+          onCancel={() => setIsOpen(false)}
+          onClose={() => { setIsOpen(false); bellRef.current?.focus(); }}
+          onClick={event => { if (event.target === dialogRef.current) setIsOpen(false); }}
+        >
+          <NotificationPanel
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            unreadCount={effectiveUnreadCount}
+            isLoading={isLoading}
+            onRefresh={() => fetchOperationalNotifications(false)}
+            onClose={() => setIsOpen(false)}
+            feed={currentNotifications}
+            visible={visibleNotifications}
+            readIds={readIds}
+            group={group}
+            onGroupChange={setGroup}
+            unreadOnly={unreadOnly}
+            onUnreadOnlyChange={setUnreadOnly}
+            lastUpdated={lastUpdated}
+            loadError={loadError}
+            readSyncReady={readSyncReady}
+            readSaving={readSaving}
+            onItemClick={handleItemClick}
+            onMarkVisibleRead={handleMarkAllRead}
+            changelog={SYSTEM_CHANGELOG}
+          />
         </dialog>
       )}
     </div>

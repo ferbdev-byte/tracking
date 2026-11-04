@@ -17,6 +17,7 @@ import {
   serialize,
   ACCOUNTING_KINDS,
 } from "./rules";
+import { resolveParty } from "./parties";
 import { bankBalance } from "./cashbook";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
@@ -28,20 +29,49 @@ const hash = (actor: Actor, values: unknown[]) =>
   createHash("sha256")
     .update(JSON.stringify([actor.id, actor.organizationId, ...values]))
     .digest("hex");
+/** Lock the row but leave the version comparison to the caller (pay/settle check idempotency first). */
+export const LOCK_ONLY = Symbol("lock-only");
+const vnTime = (value: unknown) =>
+  new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+  }).format(new Date(value as any));
+/** Optimistic-concurrency conflict told in plain words: who changed it, when, and that nothing was written. */
+export async function staleVersion(tx: DB, actor: Actor, row: any) {
+  const last = await tx.$queryRaw<
+    any[]
+  >`SELECT h."createdAt",u."fullName",u."username" FROM "AccountingHistory" h JOIN "User" u ON u."id"=h."actorId" WHERE h."entryId"=${row.id} AND h."organizationId"=${actor.organizationId} ORDER BY h."createdAt" DESC LIMIT 1`;
+  const who = last[0] ? last[0].fullName || last[0].username : "người khác";
+  const when = last[0] ? ` lúc ${vnTime(last[0].createdAt)}` : "";
+  return new AccountingError(
+    `Hồ sơ vừa được ${who} cập nhật${when}. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất rồi thực hiện lại nếu vẫn cần.`,
+    409,
+    { code: "STALE_VERSION", currentVersion: row.version },
+  );
+}
 export async function entry(
   tx: DB,
   actor: Actor,
   id: string,
-  expected?: number,
+  expected?: unknown,
 ) {
   const rows = await tx.$queryRaw<
     any[]
   >`SELECT * FROM "AccountingEntry" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
   if (!rows.length) throw new AccountingError("Không tìm thấy hồ sơ.", 404);
-  if (expected !== undefined && rows[0].version !== version(expected))
+  if (expected === LOCK_ONLY) return rows[0];
+  // Sensitive edits/decisions must say which version the user was looking at; silence is not accepted.
+  if (expected === undefined || expected === null)
     throw new AccountingError(
-      "Có người vừa cập nhật hồ sơ. Tải lại trước khi tiếp tục.",
+      "Thiếu số phiên bản của hồ sơ nên chưa thể ghi. Tải lại hồ sơ rồi thao tác lại.",
+      400,
+      { code: "VERSION_REQUIRED" },
     );
+  if (rows[0].version !== version(expected))
+    throw await staleVersion(tx, actor, rows[0]);
   return rows[0];
 }
 export async function totals(tx: DB, actor: Actor, id: string) {
@@ -116,14 +146,26 @@ export async function create(tx: DB, actor: Actor, input: any) {
       "Phiếu lương nguồn chỉ dùng cho nghiệp vụ lương.",
       400,
     );
-  const a = fields(input);
+  // Counterparty: a chosen partner (printed name + link), an explicit "none", or legacy free text.
+  const who =
+    input.kind === "PAYROLL"
+      ? { party: input.party as string, partyId: null as string | null }
+      : await resolveParty(tx, actor, input, String(input.kind));
+  const a = fields({ ...input, party: who.party });
   const count =
-    await tx.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","workplace","amount","date","dueDate","note","missingDocumentReason","payrollSlipId") VALUES (${id},${actor.organizationId},${actor.id},${a.kind},${a.title},${a.party},${a.category},${a.workplace},${a.amount},${a.date}::date,${a.dueDate}::date,${a.note},${a.missingDocumentReason},${source?.id || null}) ON CONFLICT DO NOTHING`;
-  if (!count)
+    await tx.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","partyId","category","workplace","amount","date","dueDate","note","missingDocumentReason","payrollSlipId") VALUES (${id},${actor.organizationId},${actor.id},${a.kind},${a.title},${a.party},${who.partyId},${a.category},${a.workplace},${a.amount},${a.date}::date,${a.dueDate}::date,${a.note},${a.missingDocumentReason},${source?.id || null}) ON CONFLICT DO NOTHING`;
+  if (!count) {
+    // Same request sent again (double click, retry after a timeout): the first one already won. Accept it
+    // without writing a second record — but only when it is really the same content from the same person.
+    const same = await tx.$queryRaw<
+      any[]
+    >`SELECT 1 FROM "AccountingEntry" WHERE "id"=${id} AND "organizationId"=${actor.organizationId} AND "createdBy"=${actor.id} AND "kind"=${a.kind} AND "title"=${a.title} AND "amount"=${a.amount} AND "date"=${a.date}::date AND "party"=${a.party}`;
+    if (same.length) return id;
     throw new AccountingError(
       "Mã hồ sơ hoặc phiếu lương đã được dùng. Tải lại danh sách để kiểm tra.",
     );
-  await history(tx, actor, id, "CREATE", a);
+  }
+  await history(tx, actor, id, "CREATE", { ...a, partyId: who.partyId });
   return id;
 }
 export async function edit(tx: DB, actor: Actor, id: string, input: any) {
@@ -137,13 +179,17 @@ export async function edit(tx: DB, actor: Actor, id: string, input: any) {
     throw new AccountingError(
       "Không đổi loại nghiệp vụ hoặc phiếu nguồn sau khi lập.",
     );
+  const who =
+    e.kind === "PAYROLL"
+      ? { party: e.party as string, partyId: null as string | null }
+      : await resolveParty(tx, actor, input, e.kind);
   const a = fields(
     e.kind === "PAYROLL"
       ? { ...input, title: e.title, party: e.party, amount: String(e.amount) }
-      : input,
+      : { ...input, party: who.party },
   );
-  await tx.$executeRaw`UPDATE "AccountingEntry" SET "title"=${a.title},"party"=${a.party},"category"=${a.category},"workplace"=${a.workplace},"amount"=${a.amount},"date"=${a.date}::date,"dueDate"=${a.dueDate}::date,"note"=${a.note},"missingDocumentReason"=${a.missingDocumentReason},"status"='DRAFT',"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
-  await history(tx, actor, id, "EDIT", { before: e, after: a });
+  await tx.$executeRaw`UPDATE "AccountingEntry" SET "title"=${a.title},"party"=${a.party},"partyId"=${who.partyId},"category"=${a.category},"workplace"=${a.workplace},"amount"=${a.amount},"date"=${a.date}::date,"dueDate"=${a.dueDate}::date,"note"=${a.note},"missingDocumentReason"=${a.missingDocumentReason},"status"='DRAFT',"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  await history(tx, actor, id, "EDIT", { before: e, after: { ...a, partyId: who.partyId } });
 }
 export async function transition(tx: DB, actor: Actor, id: string, input: any) {
   const e = await entry(tx, actor, id, input.version);
@@ -173,6 +219,23 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
         );
     }
     next = "SUBMITTED";
+  } else if (action === "POST") {
+    // Ordinary income/expense/advance/debt records are recorded by the accountant directly: no separate approver, no "waiting for approval".
+    // Payroll is the one exception and keeps its independent approval.
+    if (e.kind === "PAYROLL")
+      throw new AccountingError("Lương luôn cần người duyệt riêng, không ghi nhận trực tiếp.", 403, { code: "PAYROLL_NEEDS_APPROVER" });
+    if (!canEdit(e, actor.id))
+      throw new AccountingError("Chỉ người lập ghi nhận bản nháp/bản bị trả lại.", 403);
+    if (["EXPENSE", "PAYABLE"].includes(e.kind)) {
+      const docs = await tx.$queryRaw<
+        any[]
+      >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${actor.organizationId}`;
+      if (!docs[0].count && !e.missingDocumentReason)
+        throw new AccountingError(
+          "Bổ sung chứng từ hoặc ghi lý do chưa có trước khi ghi nhận.",
+        );
+    }
+    next = "APPROVED";
   } else if (action === "APPROVE" || action === "REJECT") {
     requireState(e, ["SUBMITTED"]);
     requireOtherActor(e.createdBy, actor.id);
@@ -230,8 +293,10 @@ export async function transition(tx: DB, actor: Actor, id: string, input: any) {
     }
     next = "DRAFT";
   } else throw new AccountingError("Thao tác không hợp lệ.", 400);
-  await tx.$executeRaw`UPDATE "AccountingEntry" SET "status"=${next},"approvedBy"=${next === "APPROVED" ? actor.id : null},"approvedAt"=${next === "APPROVED" ? new Date() : null},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
-  await history(tx, actor, id, action, { from: e.status, to: next, note });
+  // POST sets postedDirectly in the same statement as approvedBy: the self-approve CHECK is evaluated per statement.
+  if (action === "POST") await tx.$executeRaw`UPDATE "AccountingEntry" SET "status"=${next},"approvedBy"=${actor.id},"approvedAt"=${new Date()},"postedDirectly"=TRUE,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  else await tx.$executeRaw`UPDATE "AccountingEntry" SET "status"=${next},"approvedBy"=${next === "APPROVED" ? actor.id : null},"approvedAt"=${next === "APPROVED" ? new Date() : null},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  await history(tx, actor, id, action === "POST" ? "POST_DIRECT" : action, { from: e.status, to: next, note });
 }
 async function duplicate(
   tx: DB,
@@ -272,13 +337,11 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     ...(bankAfter === null ? [] : [String(bankAfter)]),
   ]);
   // Lock before idempotency lookup: parallel retries wait, then see the first committed request.
-  const e = await entry(tx, actor, id);
+  const e = await entry(tx, actor, id, LOCK_ONLY);
   if (await duplicate(tx, actor, "AccountingMovement", requestId, requestHash))
     return;
   if (e.version !== version(input.version))
-    throw new AccountingError(
-      "Hồ sơ vừa thay đổi. Tải lại và đối chiếu số còn lại.",
-    );
+    throw await staleVersion(tx, actor, e);
   requireState(e, ["APPROVED"]);
   const t = await totals(tx, actor, id);
   assertWithin(value, BigInt(e.amount) - t.paid);
@@ -298,7 +361,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     method: via,
     reference,
     note,
-    bankBalanceAfter: bankAfter,
+    bankBalanceAfter: bankAfter === null ? null : String(bankAfter),
   });
 }
 export async function settle(tx: DB, actor: Actor, id: string, input: any) {
@@ -325,15 +388,13 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
     missing,
     ...(bankAfter === null ? [] : [String(bankAfter)]),
   ]);
-  const e = await entry(tx, actor, id);
+  const e = await entry(tx, actor, id, LOCK_ONLY);
   if (
     await duplicate(tx, actor, "AccountingSettlement", requestId, requestHash)
   )
     return;
   if (e.version !== version(input.version))
-    throw new AccountingError(
-      "Hồ sơ vừa thay đổi. Tải lại trước khi quyết toán.",
-    );
+    throw await staleVersion(tx, actor, e);
   requireState(e, ["APPROVED"]);
   if (e.kind !== "ADVANCE")
     throw new AccountingError("Chỉ quyết toán hồ sơ tạm ứng.");
@@ -361,7 +422,7 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
     missingDocumentReason: missing,
     method: via,
     reference,
-    bankBalanceAfter: bankAfter,
+    bankBalanceAfter: bankAfter === null ? null : String(bankAfter),
   });
 }
 export async function reconcile(tx: DB, actor: Actor, id: string, input: any) {

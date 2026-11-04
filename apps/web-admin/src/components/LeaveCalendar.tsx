@@ -1,8 +1,43 @@
 'use client';
 import { approvedPeople, calendarDays, leavesOnDay, type CalendarLeave } from '@/lib/leaveCalendar';
+import '@/components/calm/hr/calm-hr.css';
+
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+/**
+ * LR-011…016 · HR-LV › chế độ Lịch nghỉ: panel "Lịch nghỉ trong tháng", chọn tháng (`type="month"`, 1900-01…2099-12),
+ * lưới bắt đầu Thứ Hai (`calendarDays`), ô ngày `aria-pressed`, "{n} đã duyệt" (người distinct có đơn APPROVED phủ ngày),
+ * "Có đơn chờ" khi có đơn PENDING phủ ngày. Logic thuần ở `lib/leaveCalendar.ts` (test workspace-ux).
+ */
 export default function LeaveCalendar({ leaves, month, onMonth, day, onDay }: { leaves: CalendarLeave[]; month: string; onMonth: (value: string) => void; day: string; onDay: (value: string) => void }) {
-  return <section className="rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-surface)] p-4 space-y-4" aria-label="Lịch nghỉ phép">
-    <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-bold text-white">Lịch nghỉ trong tháng</h2><p className="text-sm text-[var(--fp-text-muted)]">Số người đã duyệt · đơn chờ duyệt chưa phải lịch nghỉ chính thức.</p></div><label className="text-sm">Tháng <input aria-label="Tháng lịch nghỉ" type="month" min="1900-01" max="2099-12" value={month} onChange={e => { if (e.target.value) onMonth(e.target.value); }} className="rounded-lg border border-[var(--fp-border)] bg-[var(--fp-bg)] p-2" /></label></div>
-    <div className="grid grid-cols-7 gap-1 text-center">{['T2','T3','T4','T5','T6','T7','CN'].map(d => <span key={d} className="text-xs text-[var(--fp-text-muted)] py-2">{d}</span>)}{calendarDays(month).map((date, i) => date ? <button key={date} type="button" aria-pressed={day === date} onClick={() => onDay(date)} className={`min-h-20 rounded-lg border p-2 text-left ${day === date ? 'border-orange-500 bg-orange-500/10' : 'border-[var(--fp-border)] hover:bg-white/5'}`}><span className="text-sm font-bold">{Number(date.slice(-2))}</span><span className="block text-xs text-emerald-400">{approvedPeople(leaves, date)} đã duyệt</span>{leavesOnDay(leaves, date).some(l => l.status === 'PENDING') && <span className="block text-xs text-amber-400">Có đơn chờ</span>}</button> : <span key={`blank-${i}`} />)}</div>
-  </section>;
+  return (
+    <section className="hr-card hr-card--pad" aria-label="Lịch nghỉ phép">
+      <div className="hr-row hr-row--between">
+        <div>
+          <h2 className="hr-h2">Lịch nghỉ trong tháng</h2>
+          <p className="hr-note">Số người đã duyệt · đơn chờ duyệt chưa phải lịch nghỉ chính thức.</p>
+        </div>
+        <label className="hr-field">
+          <span className="hr-note">Tháng</span>
+          <input aria-label="Tháng lịch nghỉ" type="month" min="1900-01" max="2099-12" value={month} onChange={e => { if (e.target.value) onMonth(e.target.value); }} className="hr-input" />
+        </label>
+      </div>
+      <div className="hr-cal" role="group" aria-label="Lưới ngày trong tháng, bắt đầu Thứ Hai">
+        {WEEKDAYS.map(d => <span key={d} className="hr-wd" aria-hidden="true">{d}</span>)}
+        {calendarDays(month).map((date, i) => {
+          if (!date) return <span key={`blank-${i}`} className="hr-blank" aria-hidden="true" />;
+          const approved = approvedPeople(leaves, date);
+          const pending = leavesOnDay(leaves, date).some(l => l.status === 'PENDING');
+          return (
+            <button key={date} type="button" className="hr-day" aria-pressed={day === date} onClick={() => onDay(date)}>
+              <span className="hr-day-n">{Number(date.slice(-2))}</span>
+              <span className="hr-day-ap">{approved} đã duyệt</span>
+              {pending && <span className="hr-day-pd">Có đơn chờ</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="hr-note">Bao phủ theo ngày lịch thuần (từ ≤ ngày ≤ đến), không có logic cuối tuần/lễ; lưới bắt đầu Thứ Hai. Bấm một ngày để lọc bảng bên dưới.</p>
+    </section>
+  );
 }

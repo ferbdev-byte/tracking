@@ -1,37 +1,106 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, ActivityIndicator, RefreshControl, Image, Linking, Alert } from 'react-native';
+import ScreenReveal from '../components/ui/ScreenReveal';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, Image, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Phone, User, Building2 } from 'lucide-react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Search, Phone } from 'lucide-react-native';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
-import { theme } from '../theme';
-import FieldHeader from '../components/FieldHeader';
-import FieldEmptyState from '../components/FieldEmptyState';
-import Skeleton from '../components/ui/Skeleton';
-import AnimatedButton from '../components/AnimatedButton';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
+import { Card, Chip, ScreenHeader, StateView, Toast, Skeleton, errorStateKind } from '../components/ui';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { CUSTOM_TAB_BAR_HEIGHT } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined') ? process.env.EXPO_PUBLIC_API_URL : 'https://tracking-ih70.onrender.com';
+const isNetworkError = (e: any) => e?.message === 'Network Error' || e?.code === 'ECONNABORTED';
 
 const getErrorMsg = (e: any, url: string) => {
   if (__DEV__) {
     console.warn(`API Error [${url}]:`, e.response?.data || e.message);
   }
-  if (e.message === 'Network Error' || e.code === 'ECONNABORTED') {
+  if (isNetworkError(e)) {
     return 'Server đang khởi động, vui lòng đợi và thử lại sau ít phút.';
   }
   return 'Không thể tải dữ liệu, vui lòng thử lại sau.';
 };
 
-export default function StaffScreen({ navigation }: any) {
+/** GET /admin/employees returns the array itself (00-BACKEND §3); a `{ data: [] }` wrapper is tolerated. */
+export const staffFromResponse = (body: unknown): any[] =>
+  Array.isArray(body) ? body : Array.isArray((body as any)?.data) ? (body as any).data : [];
+
+const ROLE_LABELS: Record<string, string> = {
+  EMPLOYEE: 'Nhân viên', USER: 'Nhân viên', STAFF: 'Nhân viên',
+  MANAGER: 'Quản lý', ADMIN: 'Quản trị viên', SUPER_ADMIN: 'Super Admin', IT: 'IT', ACCOUNTANT: 'Kế toán',
+};
+/** Real role first (rbacRole.name, or the flattened roleName), legacy `role` last. */
+export function staffRoleLabel(person: any): string {
+  const name = String(person?.rbacRole?.name || person?.roleName || person?.role || '').toUpperCase();
+  return ROLE_LABELS[name] || (name ? name : 'Nhân viên');
+}
+
+/** Local search by name, employee code or phone. */
+export function filterStaff(list: any[], query: string): any[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return list;
+  return list.filter(u =>
+    (u.fullName && String(u.fullName).toLowerCase().includes(q)) ||
+    (u.employeeCode && String(u.employeeCode).toLowerCase().includes(q)) ||
+    (u.phone && String(u.phone).includes(q))
+  );
+}
+
+const getAvatarUrl = (url?: string) => {
+  if (!url) return undefined;
+  if (url.startsWith('http')) return url;
+  return `${API_URL}${url.startsWith('/') ? url : '/' + url}`;
+};
+
+export function StaffCard({ item, onCall }: { item: any; onCall: (phone: string) => void }) {
+  const name = item.fullName || 'Chưa cập nhật';
+  return (
+    <Card style={styles.card}>
+      <View style={styles.cardRow}>
+        {item.avatarUrl ? (
+          <Image source={{ uri: getAvatarUrl(item.avatarUrl) }} style={styles.avatar} accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={styles.avatarPlaceholder} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Text style={styles.avatarText}>{(item.fullName || item.username || '?').charAt(0).toUpperCase()}</Text>
+          </View>
+        )}
+        <View style={styles.infoContainer}>
+          <Text style={styles.name}>{name}</Text>
+          <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${String(item.employeeCode).toUpperCase()}` : 'Chưa có mã'}</Text>
+          <Chip label={staffRoleLabel(item)} tone="mute" />
+        </View>
+        {item.phone ? (
+          <TouchableOpacity
+            style={styles.phoneButton}
+            onPress={() => onCall(item.phone)}
+            accessibilityRole="button"
+            accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
+          >
+            <Phone size={20} color={theme.colors.navy} />
+          </TouchableOpacity>
+        ) : (
+          <Text style={styles.noPhone}>Không có SĐT</Text>
+        )}
+      </View>
+    </Card>
+  );
+}
+
+/**
+ * Danh bạ nhân sự: used by the StaffScreen route and by the "Danh bạ" segment of the Đội tab.
+ * `header` scrolls with the list; `onLeave` is the way out on a 403.
+ */
+export function StaffDirectory({ header, onLeave, leaveLabel = 'Quay lại' }: { header?: React.ReactElement; onLeave: () => void; leaveLabel?: string }) {
   const [users, setUsers] = useState<any[]>([]);
-  const [filteredUsers, setFilteredUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [search, setSearch] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
 
   useEffect(() => {
     fetchUsers();
@@ -44,24 +113,21 @@ export default function StaffScreen({ navigation }: any) {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 60000
       });
-      const data = response.data.data || [];
-      setUsers(data);
-      setFilteredUsers(data);
+      if (!mounted.current) return;
+      setUsers(staffFromResponse(response.data));
+      setLoadError(null);
       setLoading(false);
       setRefreshing(false);
     } catch (e: any) {
-      if (e.response?.status === 403) {
-        Alert.alert('Không có quyền', 'Bạn không có quyền xem mục này');
-        navigation.goBack();
-        return;
-      }
-      if (!isRetry && (e.message === 'Network Error' || e.code === 'ECONNABORTED')) {
+      if (e.response?.status !== 403 && !isRetry && isNetworkError(e)) {
         setTimeout(() => fetchUsers(true), 2000);
         return;
       }
+      if (!mounted.current) return;
+      getErrorMsg(e, `${API_URL}/api/v1/admin/employees`);
+      setLoadError(e);
       setLoading(false);
       setRefreshing(false);
-      Alert.alert('Lỗi', getErrorMsg(e, `${API_URL}/api/v1/admin/employees`));
     }
   };
 
@@ -70,197 +136,128 @@ export default function StaffScreen({ navigation }: any) {
     fetchUsers();
   };
 
-  const handleSearch = (text: string) => {
-    setSearch(text);
-    if (!text.trim()) {
-      setFilteredUsers(users);
-      return;
-    }
-    const lowerText = text.toLowerCase();
-    setFilteredUsers(users.filter(u => 
-      (u.fullName && u.fullName.toLowerCase().includes(lowerText)) ||
-      (u.employeeCode && u.employeeCode.toLowerCase().includes(lowerText)) ||
-      (u.phone && u.phone.includes(lowerText))
-    ));
-  };
-
   const callPhone = (phone: string) => {
     if (!phone) return;
     hapticFeedback.action();
     Linking.openURL(`tel:${phone}`).catch(() => {
-      Alert.alert('Lỗi', 'Không thể thực hiện cuộc gọi');
+      setToast('Không thể thực hiện cuộc gọi');
     });
   };
 
-  const getAvatarUrl = (url?: string) => {
-    if (!url) return undefined;
-    if (url.startsWith('http')) return url;
-    return `${API_URL}${url.startsWith('/') ? url : '/' + url}`;
-  };
+  // The search term stays applied across pull-to-refresh (MW-086): the list is derived, not stored.
+  const filtered = useMemo(() => filterStaff(users, search), [users, search]);
+  const errorKind = loadError ? errorStateKind(loadError) : null;
 
-  const renderItem = ({ item, index }: { item: any; index: number }) => (
-    <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 45, 300))}>
-      <View style={styles.card}>
-        <View style={styles.avatarContainer}>
-          {item.avatarUrl ? (
-            <Image source={{ uri: getAvatarUrl(item.avatarUrl) }} style={styles.avatar} />
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              <User size={24} color={theme.colors.primary} />
-            </View>
-          )}
-        </View>
-        
-        <View style={styles.infoContainer}>
-          <Text style={styles.name}>{item.fullName || 'Chưa cập nhật'}</Text>
-          <Text style={styles.code}>{item.employeeCode ? `Mã NV: ${item.employeeCode.toUpperCase()}` : 'Chưa có mã'}</Text>
-          
-          {item.role && (
-            <View style={styles.roleContainer}>
-              <Building2 size={12} color={theme.colors.textSecondary} />
-              <Text style={styles.roleText}>{item.role === 'admin' ? 'Quản trị viên' : (item.role === 'manager' ? 'Quản lý' : 'Nhân viên')}</Text>
-            </View>
-          )}
-        </View>
-
-        {item.phone && (
-          <TouchableOpacity
-            style={styles.phoneButton}
-            onPress={() => callPhone(item.phone)}
-            accessibilityRole="button"
-            accessibilityLabel={`Gọi điện thoại cho ${item.fullName || 'nhân viên'}`}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Phone size={20} color={theme.colors.primary} />
-          </TouchableOpacity>
-        )}
-      </View>
-    </Animated.View>
+  const searchBar = (
+    <View style={styles.searchBar}>
+      <Search size={18} color={theme.colors.inkMuted} style={styles.searchIcon} />
+      <TextInput
+        style={styles.searchInput}
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Tìm theo tên, mã NV, SĐT..."
+        placeholderTextColor={theme.colors.inkSubtle}
+        accessibilityLabel="Tìm theo tên, mã nhân viên, số điện thoại"
+      />
+    </View>
   );
 
-  return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FieldHeader
-        title="Danh bạ nhân sự"
-        onBack={() => {
-          hapticFeedback.touch();
-          navigation.goBack();
-        }}
-      />
-
-      <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Search size={18} color={theme.colors.textSecondary} style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            value={search}
-            onChangeText={handleSearch}
-            placeholder="Tìm theo tên, mã NV, SĐT..."
-            placeholderTextColor={theme.colors.textSecondary}
-          />
-        </View>
-      </View>
-
-      {loading ? (
-        <View style={{ paddingHorizontal: 16, gap: 12 }}>
-          {[1, 2, 3, 4].map((key) => (
-            <View key={key} style={[styles.card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+  let empty: React.ReactElement;
+  if (loading && !loadError) {
+    empty = (
+      <View style={{ gap: theme.spacing.s3 }} accessibilityLabel="Đang tải danh bạ…" accessibilityState={{ busy: true }}>
+        {[1, 2, 3, 4].map((key) => (
+          <Card key={key}>
+            <View style={styles.cardRow}>
               <Skeleton width={44} height={44} variant="circle" />
               <View style={{ flex: 1, gap: 6 }}>
                 <Skeleton width={140} height={16} />
                 <Skeleton width={90} height={12} />
               </View>
             </View>
-          ))}
-        </View>
-      ) : (
-        <FlatList
-          data={filteredUsers}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-          ListEmptyComponent={
-            <FieldEmptyState
-              title="Không tìm thấy nhân viên"
-              description="Hãy kiểm tra lại từ khóa tìm kiếm theo tên, mã nhân viên hoặc số điện thoại."
-            />
-          }
-        />
-      )}
-    </SafeAreaView>
+          </Card>
+        ))}
+      </View>
+    );
+  } else if (errorKind === 'noPermission') {
+    empty = <StateView kind="noPermission" message="Bạn không có quyền xem mục này (cần users.view)." action={{ label: leaveLabel, onPress: onLeave }} />;
+  } else if (loadError) {
+    empty = (
+      <StateView
+        kind="error"
+        error={loadError}
+        title="Không tải được danh bạ"
+        message={errorKind === 'error' ? `${getErrorMsg(loadError, '')} Đã tự thử lại 1 lần sau 2 giây.` : undefined}
+        onRetry={onRefresh}
+      />
+    );
+  } else {
+    empty = (
+      <StateView
+        kind="empty"
+        title="Không tìm thấy nhân viên"
+        message="Hãy kiểm tra lại từ khóa tìm kiếm theo tên, mã nhân viên hoặc số điện thoại."
+      />
+    );
+  }
+
+  const showList = !loading && !loadError;
+  return (
+    <View style={{ flex: 1 }}>
+      <FlatList
+        data={showList ? filtered : []}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item, index }) => (
+          <Animated.View entering={FadeInDown.duration(250).delay(Math.min(index * 45, 300))}>
+            <StaffCard item={item} onCall={callPhone} />
+          </Animated.View>
+        )}
+        ListHeaderComponent={
+          <View style={{ gap: theme.spacing.s3, marginBottom: theme.spacing.s3 }}>
+            {header}
+            {errorKind === 'noPermission' ? null : searchBar}
+          </View>
+        }
+        ListEmptyComponent={empty}
+        ListFooterComponent={showList ? <Text style={styles.hint}>Kéo xuống để làm mới — từ khóa đang tìm được giữ và áp lại.</Text> : null}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.colors.navy} />}
+      />
+      <Toast visible={!!toast} message={toast || ''} type="danger" onDismiss={() => setToast(null)} />
+    </View>
   );
 }
 
+export default function StaffScreen({ navigation }: any) {
+  const goBack = () => {
+    hapticFeedback.touch();
+    navigation.goBack();
+  };
+  return (
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <ScreenHeader title="Danh bạ nhân sự" onBack={goBack} />
+      <StaffDirectory onLeave={goBack} />
+    </SafeAreaView></ScreenReveal>
+  );
+}
+
+const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: 'transparent' },
-  
-  searchContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    minHeight: 48,
-  },
-  searchIcon: { marginRight: 10 },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    color: theme.colors.textPrimary,
-    paddingVertical: 10,
-  },
-  
-  list: { padding: 16, paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 30 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(24, 24, 27, 0.78)',
-    padding: 16,
-    borderRadius: 18,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
-    elevation: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-  },
-  
-  avatarContainer: { marginRight: 14 },
-  avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.2)' },
-  avatarPlaceholder: {
-    width: 50, height: 50, borderRadius: 25,
-    backgroundColor: 'rgba(10, 126, 164, 0.18)',
-    borderWidth: 1, borderColor: 'rgba(10, 126, 164, 0.3)',
-    alignItems: 'center', justifyContent: 'center'
-  },
-  
-  infoContainer: { flex: 1 },
-  name: { fontSize: 16, fontWeight: '700', color: theme.colors.textPrimary, marginBottom: 3 },
-  code: { fontSize: 13, color: theme.colors.textSecondary, marginBottom: 4, fontWeight: '500' },
-  roleContainer: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  roleText: { fontSize: 12, color: theme.colors.textSecondary, fontWeight: '600' },
-  
-  phoneButton: {
-    width: 48, height: 48,
-    borderRadius: 24,
-    backgroundColor: 'rgba(10, 126, 164, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.35)',
-    alignItems: 'center', justifyContent: 'center',
-    marginLeft: 8
-  },
-  
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  container: { flex: 1, backgroundColor: c.canvas },
+  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, minHeight: 48 },
+  searchIcon: { marginRight: theme.spacing.sm },
+  searchInput: { flex: 1, ...theme.typography.body, color: c.ink, paddingVertical: theme.spacing.sm },
+  list: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xs, paddingBottom: TAB_BAR_HEIGHT + 30 },
+  hint: { ...theme.typography.caption, color: c.inkMuted, marginTop: theme.spacing.xs },
+  card: { marginBottom: theme.spacing.s3 },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
+  avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line },
+  avatarPlaceholder: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { ...theme.typography.bodyStrong, color: c.navy },
+  infoContainer: { flex: 1, gap: 2 },
+  name: { ...theme.typography.bodyStrong, color: c.ink },
+  code: { ...theme.typography.caption, color: c.inkMuted, marginBottom: theme.spacing.xs },
+  noPhone: { ...theme.typography.caption, color: c.inkSubtle },
+  phoneButton: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
 });

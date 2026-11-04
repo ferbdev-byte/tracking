@@ -18,3 +18,5 @@ node_modules/
 /tmp/
 /scratch/
 /strix_runs/
+**/.next/
+apps/api-server/uploads/

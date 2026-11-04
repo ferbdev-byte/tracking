@@ -1,4 +1,5 @@
 'use client';
+import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -24,6 +25,7 @@ const emptySubscribe = () => () => {};
  */
 export function LucianBottomTabBar() {
   const pathname = usePathname();
+  const isDeveloper = useDeveloperAccess();
   const router = useRouter();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
@@ -76,6 +78,7 @@ export function LucianBottomTabBar() {
 
   // Lọc mục theo quyền của người dùng hiện tại
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.devOnly && !isDeveloper) return false;
     if (item.href === '/help') {
       return canViewHelp(userInfo?.role);
     }

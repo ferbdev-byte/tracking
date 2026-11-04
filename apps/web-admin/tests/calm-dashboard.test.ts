@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+// Test hành vi mảng 02 (Bảng điều khiển Calm): render thật bằng react-dom/server + mock module như tests/calm-rail.test.ts.
+console.log('=== CALM DASHBOARD (DB): KPI, danh sách, hoạt động, theo điểm, trợ lý cảnh báo, drawer, modal ảnh ===\n');
+
+const Module = require('module');
+const originalRequire = Module.prototype.require;
+Module.prototype.require = function (id: string) {
+  if (id.endsWith('.css')) return {};
+  if (id === 'lucide-react') return new Proxy({}, { get: (_t, name) => (props: any) => React.createElement('svg', { 'data-icon': String(name), className: props?.className, 'aria-hidden': 'true' }) });
+  if (id === 'next/link') return { __esModule: true, default: ({ href, children, ...rest }: any) => React.createElement('a', { href: typeof href === 'string' ? href : String(href), ...rest }, children) };
+  if (id === 'next/image') return { __esModule: true, default: ({ src, alt, fill: _f, sizes: _s, ...rest }: any) => React.createElement('img', { src, alt, ...rest }) };
+  if (id === 'next/navigation') return { usePathname: () => '/', useRouter: () => ({ push() {}, replace() {} }), useParams: () => ({ id: 'u1' }), useSearchParams: () => ({ get: () => null }) };
+  if (id.endsWith('lib/motion')) return { useGSAP() {}, animateStagger() {}, animateFadeUp() {}, animateModalEnter() {}, gsap: { set() {}, fromTo() {} }, isReducedMotion: () => true };
+  if (id.endsWith('LucianRollingNumber')) return { LucianRollingNumber: ({ value, label, className }: any) => React.createElement('span', { 'aria-live': 'polite', 'aria-label': label, className }, String(value)) };
+  if (id.endsWith('TiltCard')) return { __esModule: true, default: ({ children, className }: any) => React.createElement('div', { className }, children) };
+  if (id.endsWith('lib/operationalCache')) return { operationalFetch: async () => ({ ok: false }) };
+  if (id.endsWith('hooks/useVisibilityInterval')) return { useVisibilityInterval: () => {} };
+  return originalRequire.apply(this, arguments as any);
+};
+const { KpiStrip } = require('../src/components/dashboard/KpiStrip');
+const ui = require('../src/components/dashboard/DashboardUI');
+const { EmployeeList } = require('../src/components/dashboard/EmployeeList');
+const { ActivityFeed } = require('../src/components/dashboard/ActivityFeed');
+const { LocationGroupList } = require('../src/components/dashboard/LocationGroupList');
+const { AlertAssistant } = require('../src/components/dashboard/AlertAssistant');
+const EmployeeDetailModal = require('../src/components/EmployeeDetailModal').default;
+const CheckinPhotoModal = require('../src/components/CheckinPhotoModal').default;
+const logic = require('../src/components/calm/dashboard/dashboardLogic');
+Module.prototype.require = originalRequire;
+
+const noop = () => {};
+const r = (C: any, props: any) => renderToStaticMarkup(React.createElement(C, props));
+const count = (html: string, needle: string) => html.split(needle).length - 1;
+
+// 1. Logic thuần
+assert.equal(logic.isForbiddenTrackingError('Employees fetch failed: 403 Forbidden - no text'), true);
+assert.equal(logic.isForbiddenTrackingError('Dashboard fetch failed: 403 Forbidden - x'), true);
+assert.equal(logic.isForbiddenTrackingError('Dashboard fetch failed: 500 Internal Server Error - x'), false, '500 vẫn là lỗi thường (DB-003 giữ hiện trạng)');
+assert.equal(logic.isForbiddenTrackingError(null), false);
+assert.equal(logic.toggleActivityTab('LIST'), 'FEED');
+assert.equal(logic.toggleActivityTab('FEED'), 'LIST');
+assert.equal(logic.ACTIVITY_PANEL_STORAGE_KEY, 'fp.dashboard.activityPanel.v2');
+assert.deepEqual(logic.STATUS_FILTER_OPTIONS.map((o: any) => o.label), ['Tất cả trạng thái', 'Đang hoạt động / Trong ca', 'Đã kết thúc ca', 'Mất kết nối', 'Cần chú ý']);
+assert.equal(logic.trackingTone('LIVE'), 'ok'); assert.equal(logic.trackingTone('OFFLINE'), 'danger'); assert.equal(logic.trackingTone(undefined), 'mute');
+console.log('✓ 1. dashboardLogic: 403 → không có quyền, 500 → không; toggle tab; 5 nhãn bộ lọc trạng thái');
+
+// 2. KPI (DB-040…046)
+let html = r(KpiStrip, { countCheckedIn: 5, countLive: 4, countStale: 2, countOffline: 1, currentFilter: 'STALE', onFilterChange: noop });
+assert.ok(html.includes('aria-label="Chỉ số theo dõi"'));
+for (const t of ['Lọc nhân viên vào ca', 'Lọc nhân viên trực tuyến', 'Lọc nhân viên trễ tín hiệu', 'Lọc nhân viên ngoại tuyến']) assert.ok(html.includes(`title="${t}"`), t);
+for (const l of ['Số nhân viên vào ca', 'Số nhân viên GPS trực tuyến', 'Số nhân viên trễ tín hiệu', 'Số nhân viên ngoại tuyến']) assert.ok(html.includes(`aria-label="${l}"`), l);
+assert.equal(count(html, 'aria-pressed="true"'), 1);
+assert.ok(/aria-pressed="true"[^>]*title="Lọc nhân viên trễ tín hiệu"/.test(html), 'thẻ đang lọc = Trễ tín hiệu');
+assert.ok(html.includes('is-warn') && html.includes('is-danger'), 'viền nhấn khi stale/offline > 0');
+assert.ok(html.includes('>Vào ca<') && html.includes('>Trực tuyến<') && html.includes('>Trễ tín hiệu<') && html.includes('>Ngoại tuyến<'));
+html = r(KpiStrip, { countCheckedIn: 0, countLive: 0, countStale: 0, countOffline: 0, currentFilter: 'ALL', onFilterChange: noop, loading: true });
+assert.ok(html.includes('aria-busy="true"') && !html.includes('aria-live'), 'đang tải: skeleton, không số');
+assert.ok(!html.includes('is-warn') && !html.includes('is-danger'));
+console.log('✓ 2. KpiStrip: 4 thẻ aria-pressed/title/nhãn số, viền nhấn >0, skeleton aria-busy');
+
+// 3. DashboardUI: nhãn trạng thái, lần cuối thấy, dòng nhân viên (DB-112…116)
+const labels = ['LIVE', 'RECENT', 'STALE', 'GPS_STALE_HEARTBEAT_RECENT', 'OFFLINE', 'NOT_TRACKING', 'BACKGROUND'].map((s) => ui.getTrackingBadge(s).label);
+assert.deepEqual(labels, ['Trực tuyến', 'Gần đây', 'Trễ tín hiệu', 'Đợi GPS', 'Ngoại tuyến', 'Mất GPS', 'Chưa vào ca']);
+const nowMs = Date.now();
+assert.equal(ui.getLastSeenText(undefined), 'Chưa có tín hiệu');
+assert.equal(ui.getLastSeenText(new Date(nowMs - 30_000).toISOString()), 'Vừa xong');
+assert.equal(ui.getLastSeenText(new Date(nowMs - 5 * 60_000).toISOString()), '5 phút trước');
+assert.equal(ui.getLastSeenText(new Date(nowMs - 2 * 3_600_000).toISOString()), '2h trước');
+assert.equal(ui.getLastSeenText(new Date(nowMs - 30 * 3_600_000).toISOString()), 'Mất tín hiệu');
+const marker = { userId: 'u1', userName: 'Trần Thị B', trackingStatus: 'STALE', deviceTime: new Date(nowMs - 18 * 60_000).toISOString(), department: null, team: 'Kho Bình Tân' };
+html = r(ui.EmployeeRow, { m: marker, emp: { id: 'u1' }, isAttention: true, now: nowMs, isSelected: true, onSelectEmployee: noop, index: 0 });
+assert.ok(html.includes('aria-pressed="true"') && html.includes('Trần Thị B') && html.includes('Chưa phân phòng · Kho Bình Tân · 18 phút trước'));
+assert.ok(html.includes('18m'), 'chip chú ý = phút từ deviceTime');
+html = r(ui.EmployeeRow, { m: { ...marker, trackingStatus: 'LIVE' }, emp: { id: 'u1' }, isAttention: false, now: nowMs, isSelected: false, onSelectEmployee: noop, index: 0 });
+assert.ok(html.includes('aria-pressed="false"') && html.includes('>Trực tuyến<'));
+console.log('✓ 3. DashboardUI: 7 nhãn trạng thái, lần cuối thấy, dòng aria-pressed + chip chú ý "{n}m"');
+
+// 4. EmployeeList (DB-098…100, 110, 111, 118, 119)
+const base = { attentionMarkers: [], normalMarkers: [], filteredMarkers: [], employees: [], now: nowMs, selectedEmployeeId: null, setSelectedEmployeeId: noop, isInitialLoading: false };
+assert.ok(r(EmployeeList, { ...base, isInitialLoading: true }).includes('aria-busy="true"'));
+assert.ok(r(EmployeeList, base).includes('Chưa có nhân viên nào vào ca hôm nay'));
+assert.ok(r(EmployeeList, { ...base, employees: [{ id: 'u1' }] }).includes('Không có nhân viên trong danh sách'));
+assert.ok(r(EmployeeList, { ...base, hasActiveFilters: true }).includes('Không tìm thấy nhân viên phù hợp với bộ lọc'));
+const sug = (n: number) => Array.from({ length: n }, (_, i) => ({ filterKey: `k${i}`, label: i === 0 ? 'Phòng Kho' : 'Trạng thái: Cần chú ý', gainCount: 3, onRemove: noop }));
+html = r(EmployeeList, { ...base, hasActiveFilters: true, filterSuggestions: sug(2), onResetFilters: noop });
+assert.ok(html.includes('Không tìm thấy nhân viên') && html.includes('Không có nhân viên nào thỏa mãn tất cả tiêu chí bộ lọc đang chọn.'));
+assert.ok(html.includes('aria-label="Bỏ lọc Phòng Kho, hiển thị thêm 3 kết quả"') && html.includes('title="Bỏ bộ lọc này"') && html.includes('(+3 kết quả)'));
+assert.ok(html.includes('Xóa toàn bộ bộ lọc') && html.includes('role="status"'), '≥2 gợi ý → nút xóa toàn bộ');
+assert.ok(!r(EmployeeList, { ...base, hasActiveFilters: true, filterSuggestions: sug(1), onResetFilters: noop }).includes('Xóa toàn bộ bộ lọc'), '1 gợi ý → không có nút xóa toàn bộ');
+const m2 = { ...marker, userId: 'u2', userName: 'Lê C', trackingStatus: 'LIVE' };
+html = r(EmployeeList, { ...base, attentionMarkers: [marker], normalMarkers: [m2], filteredMarkers: [marker, m2], employees: [{ id: 'u1' }, { id: 'u2' }] });
+assert.ok(html.includes('Cần chú ý') && html.includes('>Nhân viên<') && html.indexOf('Cần chú ý') < html.indexOf('>Nhân viên<'));
+assert.equal(count(html, 'class="calm-row"'), 2);
+console.log('✓ 4. EmployeeList: skeleton, 3 câu rỗng, chip gợi ý + Xóa toàn bộ bộ lọc khi ≥2, nhóm Cần chú ý trước Nhân viên');
+
+// 5. ActivityFeed (DB-150…155)
+const feedBase = { isOpen: true, activities: [], onSelectCheckin: noop, onSelectEmployee: noop, employees: [{ id: 'u1', fullName: 'Nguyễn Văn A', employeeCode: 'nv001' }], geofences: [] };
+assert.equal(r(ActivityFeed, { ...feedBase, isOpen: false }), '');
+html = r(ActivityFeed, { ...feedBase, isLoading: true });
+assert.ok(html.includes('aria-label="Hoạt động gần đây"') && html.includes('Đang tải...') && html.includes('aria-busy="true"'));
+html = r(ActivityFeed, feedBase);
+assert.ok(html.includes('Chưa có hoạt động') && html.includes('Hôm nay chưa có hoạt động check-in hoặc vào ca nào.'));
+const acts = [
+  { id: 'a1', userId: 'u1', type: 'CHECK_IN', hasPhoto: true, latitude: 10, longitude: 106, timestamp: new Date().toISOString() },
+  { id: 'a2', userId: 'u9', userName: 'User', type: 'CHECK_IN', timestamp: new Date().toISOString() },
+  { id: 'a3', userId: 'u1', type: 'START_SHIFT', timestamp: new Date().toISOString() },
+  { id: 'a4', userId: 'u1', type: 'END_SHIFT', timestamp: new Date().toISOString() },
+  { id: 'a5', userId: 'u1', type: 'GEOFENCE_VIOLATION', timestamp: new Date().toISOString() },
+];
+html = r(ActivityFeed, { ...feedBase, activities: acts });
+assert.ok(html.includes('Nguyễn Văn A (NV001)') && html.includes('>Nhân viên<'), 'tên + (MÃ); fallback "Nhân viên"');
+assert.ok(html.includes('Check-in') && html.includes('Ngoài vùng') && html.includes('Không có GPS'));
+assert.equal(count(html, 'aria-label="Xem ảnh check-in"'), 1);
+for (const t of ['Bắt đầu ca', 'Kết thúc ca', 'Vượt rào Geofence']) assert.ok(html.includes(t), t);
+html = r(ActivityFeed, { ...feedBase, activities: Array.from({ length: 30 }, (_, i) => ({ id: `x${i}`, userId: 'u1', type: 'START_SHIFT' })) });
+assert.equal(count(html, 'class="calm-feed-item"'), 25, 'tối đa 25 dòng');
+console.log('✓ 5. ActivityFeed: aria-label, đang tải, rỗng, 4 loại sự kiện + chip vị trí + nút Ảnh, tối đa 25');
+
+// 6. LocationGroupList (DB-130…135)
+const grpBase = { employees: [], checkins: [], geofences: [], selectedEmployeeId: null, setSelectedEmployeeId: noop, searchQuery: '', selectedPointFilter: 'ALL', selectedStatusFilter: 'ALL' };
+assert.ok(r(LocationGroupList, { ...grpBase, isInitialLoading: true }).includes('aria-busy="true"'));
+assert.ok(r(LocationGroupList, grpBase).includes('Chưa có nhân viên nào tại các điểm hôm nay.'));
+const emps = [
+  { id: 'u1', fullName: 'Nguyễn Văn A', username: 'a', employeeCode: 'nv001', shift: { status: 'WORKING' }, lastCheckinTime: new Date().toISOString() },
+  { id: 'u2', fullName: 'Võ F', username: 'f', shift: { status: 'ENDED' } },
+  { id: 'u3', fullName: 'Lê C', username: 'c', shift: { status: 'ACTIVE' } },
+];
+html = r(LocationGroupList, { ...grpBase, employees: emps });
+assert.ok(html.includes('>Khác<') && html.includes('3 thành viên') && html.includes('aria-expanded="true"'));
+assert.ok(html.includes('>Đang làm<') && html.includes('>Đã check-out<') && html.includes('>Offline<'), 'ACTIVE → "Offline" (DB-132 giữ hiện trạng)');
+assert.ok(html.includes('NV001') && html.includes('Chưa check-in'));
+assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, searchQuery: 'zzz' }).includes('Không có nhân viên nào phù hợp bộ lọc đang chọn.'));
+assert.ok(r(LocationGroupList, { ...grpBase, employees: emps, selectedStatusFilter: 'ATTENTION' }).includes('Không tìm thấy nhân viên'), 'Cần chú ý rỗng ở tab nhóm (DB-134)');
+console.log('✓ 6. LocationGroupList: skeleton, rỗng, nhóm Khác + chip trạng thái, Chưa check-in, lọc');
+
+// 7. AlertAssistant (DB-060…080): 10:00 giờ VN → quy tắc 1 bắn cho nhân viên chưa vào ca, loại trừ ADMIN
+const realNow = Date.now;
+Date.now = () => Date.parse('2026-11-03T03:00:00Z');
+try {
+  const alertBase = { markers: {}, checkins: [], geofences: [], onSelectEmployee: noop };
+  html = r(AlertAssistant, { ...alertBase, employees: [], loading: true });
+  assert.ok(html.includes('Trợ lý AI') && html.includes('Đang quét...') && html.includes('aria-busy="true"') && !html.includes('Xem hết'));
+  html = r(AlertAssistant, { ...alertBase, employees: [] });
+  assert.ok(html.includes('Mọi thứ ổn') && html.includes('Chưa có dữ liệu nhân viên hôm nay.'));
+  const staff = [
+    { id: 'e5', fullName: 'Hoàng E', username: 'e', employeeCode: 'NV005', role: 'USER', department: 'Kinh doanh', shift: { status: 'NOT_STARTED' } },
+    { id: 'e7', fullName: 'Quản trị viên', username: 'admin', role: 'ADMIN', shift: { status: 'NOT_STARTED' } },
+  ];
+  html = r(AlertAssistant, { ...alertBase, employees: staff });
+  assert.ok(!html.includes('✨'), 'không emoji');
+  assert.ok(html.includes('aria-label="1 cảnh báo"') && html.includes('title="Mở rộng danh sách cảnh báo"') && html.includes('Xem hết'));
+  assert.ok(html.includes('Hôm nay: 0 đang làm, 0 trễ, 1 cần chú ý') && html.includes('is-attention'));
+  assert.ok(html.includes('Chưa vào ca sau 08:15 (chưa có phép đã duyệt)') && html.includes('>Vừa<') && html.includes('Hoàng E'));
+  assert.ok(!html.includes('Quản trị viên'), 'ADMIN bị loại khỏi cảnh báo (DB-077)');
+  assert.ok(html.includes('title="Xem lộ trình hôm nay"') && html.includes('title="Xem chi tiết nhân viên"') && html.includes('>Lộ trình<') && html.includes('>Chi tiết<'));
+  assert.ok(!html.includes('Bảng cảnh báo thông minh'), 'modal đóng mặc định');
+} finally { Date.now = realNow; }
+console.log('✓ 7. AlertAssistant: đang quét, rỗng, quy tắc 1 + chip Vừa + Lộ trình/Chi tiết, loại ADMIN, không emoji');
+
+// 8. EmployeeDetailModal (DB-220…235)
+const employee = {
+  id: 'u2', fullName: 'Trần Thị B', username: 'b', employeeCode: 'nv002', role: 'USER', roleName: 'Nhân viên',
+  trackingStatus: 'STALE', trackingStatusLabel: 'Trễ tín hiệu', isLocationStale: true, secondsSinceLastGps: 1080,
+  attendanceMode: 'EXEMPT', department: 'Kho', team: 'Kho Bình Tân',
+  shift: { status: 'ACTIVE', startTime: '2026-11-03T00:55:40Z', endTime: null, lastHeartbeatAt: '2026-11-03T02:40:02Z' },
+  checkinLocation: null, lastKnownLocation: { latitude: 9.97612, longitude: 105.10884, timestamp: '2026-11-03T02:24:00Z', accuracy: 35, speed: 0 },
+};
+assert.equal(r(EmployeeDetailModal, { employee, open: false, onClose: noop }), '');
+html = r(EmployeeDetailModal, { employee, open: true, onClose: noop });
+assert.ok(html.includes('role="dialog"') && html.includes('aria-modal="true"') && html.includes('aria-label="Chi tiết nhân viên Trần Thị B"'));
+assert.ok(html.includes('NV002') && html.includes('Nhân viên') && html.includes('aria-label="Đóng"'));
+assert.ok(html.includes('TRỄ TÍN HIỆU') && html.includes('Cập nhật: 1080s trước') && html.includes('STALE'));
+assert.ok(html.includes('Chế độ: Miễn chấm công') && html.includes('Founder duyệt - Làm việc linh hoạt') && html.includes('>EXEMPT<') && html.includes('>Ngày nghỉ<') && html.includes('Tháng:'));
+assert.ok(!html.includes('Thêm ngày nghỉ') && !html.includes('Xóa ngày nghỉ'), 'EXEMPT: không còn chọn/xóa ngày nghỉ (nghỉ cố định 4 Chủ nhật từ 11/2026)');
+assert.ok(html.includes('Phòng ban') && html.includes('>Kho<') && html.includes('>Nhóm<') && html.includes('Kho Bình Tân'));
+assert.ok(html.includes('Ca làm việc hôm nay') && html.includes('CHƯA VÀO CA'), 'ACTIVE → CHƯA VÀO CA (DB-230 giữ hiện trạng)');
+assert.ok(html.includes('Check-in') && html.includes('Check-out') && html.includes('Heartbeat:'));
+assert.ok(html.includes('Vị trí Check-in') && html.includes('Chưa có vị trí check-in') && html.includes('Vị trí Lần cuối') && html.includes('9.976120, 105.108840') && html.includes('±35m') && html.includes('0 km/h'));
+assert.ok(html.includes('Nhật ký Hoạt động') && html.includes('Không có hoạt động nào hôm nay'));
+assert.ok(/href="\/employees\/u2\?date=\d{4}-\d{2}-\d{2}"[^>]*>[\s\S]*Xem lộ trình \/ Chi tiết/.test(html), 'một nút chân → /employees/:id?date=hôm nay');
+html = r(EmployeeDetailModal, { employee: { ...employee, trackingStatus: 'LIVE', isLocationStale: false, attendanceMode: 'NORMAL', shift: { status: 'WORKING' } }, open: true, onClose: noop });
+assert.ok(html.includes('TRỰC TUYẾN') && html.includes('ĐANG LÀM') && html.includes('Vị trí Hiện tại') && !html.includes('Miễn chấm công'));
+console.log('✓ 8. EmployeeDetailModal: dialog aria, banner, EXEMPT + ngày nghỉ, phòng/nhóm, ca (ACTIVE→CHƯA VÀO CA), vị trí, nhật ký, chân drawer');
+
+// 9. CheckinPhotoModal (DB-241)
+assert.equal(r(CheckinPhotoModal, { checkinId: 'c1', open: false, onClose: noop }), '');
+html = r(CheckinPhotoModal, { checkinId: 'c1', open: true, onClose: noop });
+assert.ok(html.includes('role="dialog"') && html.includes('aria-modal="true"') && html.includes('Ảnh Check-in') && html.includes('aria-label="Đóng ảnh check-in"'));
+console.log('✓ 9. CheckinPhotoModal: dialog + nút đóng có aria-label');
+
+// 10. Hợp đồng tĩnh của app/page.tsx (cùng tiêu chí hôm nay; chuỗi khóa/sự kiện là API công khai)
+const page = fs.readFileSync(path.resolve(__dirname, '../src/app/page.tsx'), 'utf-8');
+assert.ok(!page.includes('fp-legacy'), 'đã gỡ wrapper fp-legacy');
+for (const s of [
+  "'select-dashboard-employee'", "'toggle-activity-feed'", "'fp_map_engine'", 'ACTIVITY_PANEL_STORAGE_KEY', 'isForbiddenTrackingError(error)',
+  'id="dashboard-scroll"', 'window.innerWidth < 1024', 'useSurfaceMotion(motionScope', "new Event('resize')", 'role="tablist"', 'role="tab"',
+  'aria-label="Chọn engine bản đồ"', 'showEngineSwitcher &&', 'Định vị đang tạm dừng để bảo vệ quyền riêng tư.', 'placeholder="Tìm theo tên, mã NV hoặc ID..."',
+  'aria-label="Xóa tìm kiếm"', 'aria-label="Làm mới dữ liệu"', 'Khác (ngoài điểm)', 'Tất cả điểm', 'kind="forbidden"', 'Danh sách ({filteredMarkers.length})',
+  'open={drawerOpen}', "e.key === 'Escape'", 'isGpsDisplayWindow(Date.now())',
+]) assert.ok(page.includes(s), `page.tsx thiếu: ${s}`);
+// DECISIONS-2026-11-03 §2: ACCOUNTANT vào `/` (đăng nhập, logo, URL) → thay bằng /accounting
+assert.ok(page.includes("getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting')"), 'page.tsx: ACCOUNTANT → router.replace(/accounting)');
+const hero = fs.readFileSync(path.resolve(__dirname, '../src/components/dashboard/NetworkTerrainHero.tsx'), 'utf-8');
+assert.ok(hero.includes("'fp_hero_collapsed'") && hero.includes('aria-expanded={!collapsed}') && hero.includes('innerHeight < 900') && hero.includes('Hiện không gian 3D') && hero.includes("new Event('resize')"));
+const modal = fs.readFileSync(path.resolve(__dirname, '../src/components/EmployeeDetailModal.tsx'), 'utf-8');
+// From 11/2026 EXEMPT staff rest on the first 4 Sundays: the drawer only reads the month, it never writes or deletes days off.
+assert.ok(modal.includes('/exempt-days?month=') && modal.includes('new AbortController()'));
+assert.ok(!modal.includes("method: 'DELETE'") && !modal.includes("method: 'POST'") && !modal.includes('Xác nhận xóa ngày nghỉ'), 'drawer has no day-off write calls');
+console.log('✓ 10. page.tsx / hero / drawer: ACCOUNTANT → /accounting, không fp-legacy, giữ khóa localStorage, sự kiện window, resize, cửa sổ GPS, ngày nghỉ chỉ xem');
+
+console.log('\n=== CALM DASHBOARD PASS ===');

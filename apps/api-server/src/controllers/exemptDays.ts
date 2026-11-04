@@ -1,41 +1,8 @@
 import { Response } from 'express';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { logAuditEvent } from '../utils/auditLogger';
 import { getTodayDateStringGMT7 } from '../utils/timezone';
-import { isExemptScheduledDayOff, getExemptStandardWorkDays, automaticExemptSeed } from '../utils/workMetrics';
-
-/**
- * Validate YYYY-MM-DD format and check if date is real
- */
-function isValidDateString(dateStr: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
-  const [year, month, day] = dateStr.split('-').map(Number);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-  const d = new Date(Date.UTC(year, month - 1, day));
-  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
-}
-
-/**
- * Checks if a given YYYY-MM-DD belongs to current month or previous month in GMT+7
- */
-function isCurrentOrPreviousMonth(dateStr: string): boolean {
-  const todayStr = getTodayDateStringGMT7();
-  const [curYear, curMonth] = todayStr.split('-').map(Number);
-  const [tYear, tMonth] = dateStr.split('-').map(Number);
-
-  // Current month
-  if (tYear === curYear && tMonth === curMonth) return true;
-
-  // Previous month
-  let prevYear = curYear;
-  let prevMonth = curMonth - 1;
-  if (prevMonth === 0) {
-    prevMonth = 12;
-    prevYear -= 1;
-  }
-  return tYear === prevYear && tMonth === prevMonth;
-}
+import { isExemptScheduledDayOff, getExemptStandardWorkDays, automaticExemptSeed, isExemptSundayOnlyMonth } from '../utils/workMetrics';
 
 /**
  * GET /api/v1/exempt-days/my?month=YYYY-MM
@@ -60,7 +27,7 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
     const todayStr = getTodayDateStringGMT7();
     const queryMonth = (req.query.month as string) || todayStr.substring(0, 7); // 'YYYY-MM'
 
-    if (!/^\d{4}-\d{2}$/.test(queryMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(queryMonth)) {
       return res.status(400).json({ error: 'Định dạng tháng không hợp lệ (YYYY-MM)' });
     }
 
@@ -80,7 +47,8 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
     const declaredDates = daysOff.map(d => d.date);
 
-    // Compute fallback Sundays if declared count < 2
+    // Days off of the month: first 4 Sundays from EXEMPT_SUNDAY_ONLY_FROM, else legacy declared + Sunday top-up
+    const sundayOnly = isExemptSundayOnlyMonth(queryMonth);
     const [year, month] = queryMonth.split('-').map(Number);
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const fallbackDates: string[] = [];
@@ -95,11 +63,13 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 
     res.json({
       month: queryMonth,
-      maxAllowed: 2,
-      usedCount: daysOff.length,
-      remainingCount: Math.max(0, 2 - daysOff.length),
+      maxAllowed: 0,
+      selectionDisabled: true,
+      rule: sundayOnly ? 'FIRST_4_SUNDAYS' : 'LEGACY_DECLARED',
+      usedCount: sundayOnly ? 0 : daysOff.length,
+      remainingCount: 0,
       standardWorkDays: getExemptStandardWorkDays(queryMonth),
-      declaredDays: daysOff.map(d => ({
+      declaredDays: (sundayOnly ? [] : daysOff).map(d => ({
         id: d.id,
         date: d.date,
         note: d.note,
@@ -115,147 +85,16 @@ export const getMyExemptDays = async (req: AuthorizedRequest, res: Response) => 
 };
 
 /**
- * POST /api/v1/exempt-days/my
- * User EXEMPT tự đặt ngày nghỉ (tối đa 2 ngày/tháng)
+ * Nhân viên tự đặt ngày nghỉ.
+ * Closed since 2026-11 (owner rule 2026-11-03): EXEMPT staff rest on the first 4 Sundays of the month and nobody picks days off.
  */
-export const createMyExemptDay = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const { date, note } = req.body;
-
-    if (!date || !isValidDateString(date)) {
-      return res.status(400).json({ error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD)' });
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: authUser.id },
-      select: { id: true, username: true, attendanceMode: true }
-    });
-
-    if (!user || user.attendanceMode !== 'EXEMPT') {
-      return res.status(400).json({ error: 'Chỉ nhân viên chế độ EXEMPT mới có thể đặt ngày nghỉ linh hoạt' });
-    }
-
-    if (!isCurrentOrPreviousMonth(date)) {
-      return res.status(400).json({ error: 'Chỉ được chọn ngày nghỉ trong tháng hiện tại hoặc tháng trước' });
-    }
-
-    const targetMonth = date.substring(0, 7);
-
-    // Check count in that month
-    const existingInMonth = await prisma.exemptDayOff.findMany({
-      where: {
-        userId: user.id,
-        organizationId: authUser.organizationId,
-        date: { startsWith: targetMonth }
-      }
-    });
-
-    const alreadyChosen = existingInMonth.some(d => d.date === date);
-    if (!alreadyChosen && existingInMonth.length >= 2) {
-      return res.status(400).json({
-        error: `Đã đạt hạn mức tối đa 2 ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn nếu muốn đổi.`
-      });
-    }
-
-    const record = await prisma.exemptDayOff.upsert({
-      where: {
-        userId_date: {
-          userId: user.id,
-          date
-        }
-      },
-      update: {
-        note: note ? String(note).trim() : null,
-        createdById: authUser.id
-      },
-      create: {
-        userId: user.id,
-        organizationId: authUser.organizationId,
-        date,
-        note: note ? String(note).trim() : null,
-        createdById: authUser.id
-      }
-    });
-
-    logAuditEvent({
-      req,
-      action: 'EXEMPT_DAY_OFF_CREATE',
-      resourceType: 'ExemptDayOff',
-      resourceId: record.id,
-      metadata: {
-        actor: { id: authUser.id, username: authUser.username || '' },
-        ip: req.ip,
-        targetUserId: user.id,
-        date,
-        note: note || null
-      }
-    });
-
-    res.status(201).json({
-      message: 'Đặt ngày nghỉ thành công',
-      data: record
-    });
-  } catch (error) {
-    console.error('[exemptDays] createMyExemptDay error:', error);
-    res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
-  }
-};
+export const createMyExemptDay = (_req: AuthorizedRequest, res: Response) => exemptSelectionClosed(res);
 
 /**
- * DELETE /api/v1/exempt-days/my/:date
- * User EXEMPT tự xóa ngày nghỉ của chính mình
+ * Nhân viên xóa ngày nghỉ đã chọn.
+ * Closed since 2026-11 (owner rule 2026-11-03): EXEMPT staff rest on the first 4 Sundays of the month and nobody picks days off.
  */
-export const deleteMyExemptDay = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const { date } = req.params;
-
-    if (!date || !isValidDateString(date)) {
-      return res.status(400).json({ error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD)' });
-    }
-
-    if (!isCurrentOrPreviousMonth(date)) {
-      return res.status(400).json({ error: 'Chỉ được xóa ngày nghỉ trong tháng hiện tại hoặc tháng trước' });
-    }
-
-    const existing = await prisma.exemptDayOff.findUnique({
-      where: {
-        userId_date: {
-          userId: authUser.id,
-          date
-        }
-      }
-    });
-
-    if (!existing) {
-      return res.status(404).json({ error: 'Không tìm thấy ngày nghỉ này để xóa' });
-    }
-
-    await prisma.exemptDayOff.delete({
-      where: { id: existing.id }
-    });
-
-    logAuditEvent({
-      req,
-      action: 'EXEMPT_DAY_OFF_DELETE',
-      resourceType: 'ExemptDayOff',
-      resourceId: existing.id,
-      metadata: {
-        actor: { id: authUser.id, username: authUser.username || '' },
-        ip: req.ip,
-        targetUserId: authUser.id,
-        date,
-        previousNote: existing.note
-      }
-    });
-
-    res.json({ message: 'Xóa ngày nghỉ thành công' });
-  } catch (error) {
-    console.error('[exemptDays] deleteMyExemptDay error:', error);
-    res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
-  }
-};
+export const deleteMyExemptDay = (_req: AuthorizedRequest, res: Response) => exemptSelectionClosed(res);
 
 /**
  * GET /api/v1/admin/users/:userId/exempt-days?month=YYYY-MM
@@ -267,7 +106,7 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
     const { userId } = req.params;
     const queryMonth = (req.query.month as string) || getTodayDateStringGMT7().substring(0, 7);
 
-    if (!/^\d{4}-\d{2}$/.test(queryMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(queryMonth)) {
       return res.status(400).json({ error: 'Định dạng tháng không hợp lệ (YYYY-MM)' });
     }
 
@@ -296,7 +135,8 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
 
     const declaredDates = daysOff.map(d => d.date);
 
-    // Compute fallback Sundays if declared count < 2
+    // Days off of the month: first 4 Sundays from EXEMPT_SUNDAY_ONLY_FROM, else legacy declared + Sunday top-up
+    const sundayOnly = isExemptSundayOnlyMonth(queryMonth);
     const [year, month] = queryMonth.split('-').map(Number);
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const fallbackDates: string[] = [];
@@ -318,11 +158,13 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
         attendanceExemptNote: targetUser.attendanceExemptNote
       },
       month: queryMonth,
-      maxAllowed: 2,
-      usedCount: daysOff.length,
-      remainingCount: Math.max(0, 2 - daysOff.length),
+      maxAllowed: 0,
+      selectionDisabled: true,
+      rule: sundayOnly ? 'FIRST_4_SUNDAYS' : 'LEGACY_DECLARED',
+      usedCount: sundayOnly ? 0 : daysOff.length,
+      remainingCount: 0,
       standardWorkDays: getExemptStandardWorkDays(queryMonth),
-      declaredDays: daysOff.map(d => ({
+      declaredDays: (sundayOnly ? [] : daysOff).map(d => ({
         id: d.id,
         date: d.date,
         note: d.note,
@@ -338,152 +180,21 @@ export const getAdminUserExemptDays = async (req: AuthorizedRequest, res: Respon
 };
 
 /**
- * POST /api/v1/admin/users/:userId/exempt-days
- * Admin đặt ngày nghỉ cho nhân viên EXEMPT
+ * Admin đặt ngày nghỉ linh hoạt cho nhân viên.
+ * Closed since 2026-11 (owner rule 2026-11-03): EXEMPT staff rest on the first 4 Sundays of the month and nobody picks days off.
  */
-export const createAdminUserExemptDay = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const { userId } = req.params;
-    const { date, note } = req.body;
-
-    if (!date || !isValidDateString(date)) {
-      return res.status(400).json({ error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD)' });
-    }
-
-    const targetUser = await prisma.user.findUnique({
-      where: { id: userId, organizationId: authUser.organizationId },
-      select: { id: true, username: true, attendanceMode: true }
-    });
-
-    if (!targetUser) {
-      return res.status(404).json({ error: 'Không tìm thấy nhân viên' });
-    }
-
-    if (targetUser.attendanceMode !== 'EXEMPT') {
-      return res.status(400).json({ error: 'Chỉ có thể đặt ngày nghỉ linh hoạt cho nhân viên có chế độ EXEMPT' });
-    }
-
-    const targetMonth = date.substring(0, 7);
-
-    // Check count in that month
-    const existingInMonth = await prisma.exemptDayOff.findMany({
-      where: {
-        userId,
-        organizationId: authUser.organizationId,
-        date: { startsWith: targetMonth }
-      }
-    });
-
-    const alreadyChosen = existingInMonth.some(d => d.date === date);
-    if (!alreadyChosen && existingInMonth.length >= 2) {
-      return res.status(400).json({
-        error: `Nhân viên đã đạt hạn mức tối đa 2 ngày nghỉ trong tháng ${targetMonth}. Vui lòng xóa ngày đã chọn trước.`
-      });
-    }
-
-    const record = await prisma.exemptDayOff.upsert({
-      where: {
-        userId_date: {
-          userId,
-          date
-        }
-      },
-      update: {
-        note: note ? String(note).trim() : null,
-        createdById: authUser.id
-      },
-      create: {
-        userId,
-        organizationId: authUser.organizationId,
-        date,
-        note: note ? String(note).trim() : null,
-        createdById: authUser.id
-      }
-    });
-
-    logAuditEvent({
-      req,
-      action: 'EXEMPT_DAY_OFF_ADMIN_CREATE',
-      resourceType: 'ExemptDayOff',
-      resourceId: record.id,
-      metadata: {
-        actor: { id: authUser.id, username: authUser.username || '' },
-        ip: req.ip,
-        targetUserId: targetUser.id,
-        targetUsername: targetUser.username,
-        date,
-        note: note || null
-      }
-    });
-
-    res.status(201).json({
-      message: 'Đặt ngày nghỉ cho nhân viên thành công',
-      data: record
-    });
-  } catch (error) {
-    console.error('[exemptDays] createAdminUserExemptDay error:', error);
-    res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
-  }
-};
+export const createAdminUserExemptDay = (_req: AuthorizedRequest, res: Response) => exemptSelectionClosed(res);
 
 /**
- * DELETE /api/v1/admin/users/:userId/exempt-days/:date
- * Admin xóa ngày nghỉ của nhân viên EXEMPT
+ * Admin xóa ngày nghỉ linh hoạt của nhân viên.
+ * Closed since 2026-11 (owner rule 2026-11-03): EXEMPT staff rest on the first 4 Sundays of the month and nobody picks days off.
  */
-export const deleteAdminUserExemptDay = async (req: AuthorizedRequest, res: Response) => {
-  try {
-    const authUser = req.authUser!;
-    const { userId, date } = req.params;
+export const deleteAdminUserExemptDay = (_req: AuthorizedRequest, res: Response) => exemptSelectionClosed(res);
 
-    if (!date || !isValidDateString(date)) {
-      return res.status(400).json({ error: 'Ngày không hợp lệ (định dạng YYYY-MM-DD)' });
-    }
 
-    const targetUser = await prisma.user.findUnique({
-      where: { id: userId, organizationId: authUser.organizationId },
-      select: { id: true, username: true }
-    });
-
-    if (!targetUser) {
-      return res.status(404).json({ error: 'Không tìm thấy nhân viên' });
-    }
-
-    const existing = await prisma.exemptDayOff.findUnique({
-      where: {
-        userId_date: {
-          userId,
-          date
-        }
-      }
-    });
-
-    if (!existing) {
-      return res.status(404).json({ error: 'Không tìm thấy ngày nghỉ này để xóa' });
-    }
-
-    await prisma.exemptDayOff.delete({
-      where: { id: existing.id }
-    });
-
-    logAuditEvent({
-      req,
-      action: 'EXEMPT_DAY_OFF_ADMIN_DELETE',
-      resourceType: 'ExemptDayOff',
-      resourceId: existing.id,
-      metadata: {
-        actor: { id: authUser.id, username: authUser.username || '' },
-        ip: req.ip,
-        targetUserId: targetUser.id,
-        targetUsername: targetUser.username,
-        date,
-        previousNote: existing.note
-      }
-    });
-
-    res.json({ message: 'Xóa ngày nghỉ thành công' });
-  } catch (error) {
-    console.error('[exemptDays] deleteAdminUserExemptDay error:', error);
-    res.status(500).json({ error: 'Lỗi máy chủ nội bộ' });
-  }
-};
+function exemptSelectionClosed(res: Response) {
+  return res.status(403).json({
+    error: "Từ tháng 11/2026, nhân viên chấm công linh hoạt nghỉ cố định 4 Chủ nhật đầu tháng; không còn chọn hoặc xóa ngày nghỉ.",
+    code: "EXEMPT_SELECTION_CLOSED",
+  });
+}

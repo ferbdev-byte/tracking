@@ -15,7 +15,6 @@ export interface SalaryRunItem {
 }
 export interface SalaryRunRow {
     slipId: string;
-    salaryStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
     employeeCode: string | null;
     name: string;
     position: string | null;
@@ -35,11 +34,6 @@ export interface SalaryRunRow {
     netSalary?: number;
 }
 export interface SalaryRunPreview {
-    periodStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
-    salaryStatus?: 'DRAFT' | 'PUBLISHED' | 'REVOKED';
-    supportsSelection?: boolean;
-    canPrepare?: boolean;
-    publishedRows?: SalaryRunRow[];
     revision: string;
     standardWorkDays: number;
     periodName: string;
@@ -51,7 +45,6 @@ export interface SalaryRunPreview {
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 export async function requestSalaryRun(periodId: string, body: {
     mode: 'preview' | 'save';
-    selectedSlipIds?: string[];
     adjustments: SalaryRunAdjustment[];
     revision?: string;
     confirm?: true;

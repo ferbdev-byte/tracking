@@ -1,9 +1,11 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { 
   getExemptStandardWorkDays, 
   isExemptScheduledDayOff, 
   calcExemptOvertime,
-  getVNUTCDayOfWeek 
+  getVNUTCDayOfWeek
 } from '../src/utils/workMetrics';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
@@ -30,11 +32,11 @@ async function runTests() {
   // ----------------------------------------------------
   // TEST 1: Số ngày công chuẩn (Tháng 28/29/30/31 ngày)
   // ----------------------------------------------------
-  console.log('📋 NHÓM 1: Tính công chuẩn tháng (Số ngày trong tháng - 2)');
-  assert(getExemptStandardWorkDays('2023-02') === 26, 'Tháng 2 năm thường (28 ngày) = 26 công');
-  assert(getExemptStandardWorkDays('2024-02') === 27, 'Tháng 2 năm nhuận (29 ngày) = 27 công');
-  assert(getExemptStandardWorkDays('2026-04') === 28, 'Tháng 30 ngày (Tháng 4) = 28 công');
-  assert(getExemptStandardWorkDays('2026-10') === 29, 'Tháng 31 ngày (Tháng 10) = 29 công');
+  console.log('📋 NHÓM 1: Tính công chuẩn tháng (Số ngày trong tháng - 4)');
+  assert(getExemptStandardWorkDays('2023-02') === 24, 'Tháng 2 năm thường (28 ngày) = 24 công');
+  assert(getExemptStandardWorkDays('2024-02') === 25, 'Tháng 2 năm nhuận (29 ngày) = 25 công');
+  assert(getExemptStandardWorkDays('2026-04') === 26, 'Tháng 30 ngày (Tháng 4) = 26 công');
+  assert(getExemptStandardWorkDays('2026-10') === 27, 'Tháng 31 ngày (Tháng 10) = 27 công');
 
   // ----------------------------------------------------
   // TEST 2: Tính thứ trong tuần độc lập timezone server (getVNUTCDayOfWeek)
@@ -46,7 +48,7 @@ async function runTests() {
   assert(getVNUTCDayOfWeek('2026-10-11') === 0, '2026-10-11 là Chủ nhật (0)');
 
   // ----------------------------------------------------
-  // TEST 3: Ngày nghỉ linh hoạt (0 ngày, 1 ngày, 2 ngày, thử ngày thứ 3)
+  // TEST 3: Ngày nghỉ linh hoạt — tháng cũ (trước 11/2026): hạn mức 2 ngày khai báo + bù Chủ nhật
   // ----------------------------------------------------
   console.log('\n📋 NHÓM 3: Ngày nghỉ linh hoạt và cơ chế tự động bù');
   // Trường hợp 0 ngày khai báo: bù bằng 2 Chủ nhật đầu tháng
@@ -85,6 +87,13 @@ async function runTests() {
   const r_pick_sun2 = isExemptScheduledDayOff('2026-10-11', ['2026-10-04']);
   assert(r_pick_sun1.isDayOff === true && r_pick_sun1.isDefaultFallback === false, 'Chọn CN 04/10: tính là ngày khai báo');
   assert(r_pick_sun2.isDayOff === true && r_pick_sun2.isDefaultFallback === true, 'Chọn CN 04/10: bù tiếp CN 11/10 để đủ 2 ngày');
+
+  // Từ tháng 11/2026: nghỉ đúng 4 Chủ nhật đầu tháng (01, 08, 15, 22), Chủ nhật thứ 5 (29) đi làm, ngày khai báo bị bỏ qua
+  for (const sun of ['2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22']) {
+    assert(isExemptScheduledDayOff(sun, []).isDayOff === true, `Từ 11/2026: Chủ nhật ${sun} là ngày nghỉ`);
+  }
+  assert(isExemptScheduledDayOff('2026-11-29', []).isDayOff === false, 'Từ 11/2026: Chủ nhật thứ 5 (29/11) là ngày làm việc');
+  assert(isExemptScheduledDayOff('2026-11-05', ['2026-11-05']).isDayOff === false, 'Từ 11/2026: ngày đã khai báo (05/11) không còn được tính nghỉ');
 
   // ----------------------------------------------------
   // TEST 4: Hàm tính OT dùng chung calcExemptOvertime
@@ -146,9 +155,10 @@ async function runTests() {
   // ----------------------------------------------------
   // TEST 7: Hạn mức bảng ExemptDayOff và validation
   // ----------------------------------------------------
-  console.log('\n📋 NHÓM 7: Kiểm tra bảng ExemptDayOff và giới hạn 2 ngày/tháng');
+  console.log('\n📋 NHÓM 7: Kiểm tra bảng ExemptDayOff (ghi/đếm ngày nghỉ khai báo)');
   if (user) {
     // Dọn dẹp dữ liệu test cũ nếu có
+    assertTestDbStillActive();
     await prisma.exemptDayOff.deleteMany({
       where: {
         userId: user.id,

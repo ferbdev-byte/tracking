@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { PayrollService, PayrollItemInput } from '../src/services/PayrollService';
 import { requirePayrollAdmin } from '../src/routes/payroll';
@@ -197,6 +199,7 @@ async function runPayrollTests() {
     // -------------------------------------------------------------
     // KHỞI TẠO DỮ LIỆU GIẢ CHO TEST TRÊN DB DEV
     // -------------------------------------------------------------
+    assertTestDbStillActive();
     await prisma.organization.createMany({
       data: [
         { id: orgId, name: 'Tổ chức Kiểm thử Payroll' },
@@ -442,8 +445,8 @@ async function runPayrollTests() {
     // 7.3. Nhân viên A xem đúng phiếu của mình khi kỳ PUBLISHED => Thành công, thấy đúng 5.500.000đ
     const empAViewSelf = await payrollService.getMySlipDetail(orgId, empAId, slipA.id);
     assert(
-      empAViewSelf !== null && empAViewSelf.netSalary === 5500000,
-      'Nhân viên A xem đúng phiếu của mình khi PUBLISHED nhận đầy đủ dữ liệu (Thực lãnh = 5.500.000đ)'
+      empAViewSelf !== null && empAViewSelf.id === slipA.id && !('netSalary' in empAViewSelf),
+      'Nhân viên A xem đúng phiếu công của mình khi PUBLISHED và không nhận số tiền lương'
     );
 
     // 7.4. Thu hồi kỳ lương (REVOKED) => Nhân viên A xem lại phiếu của mình nhận NULL (HTTP 404)

@@ -5,8 +5,40 @@ import { deliverPushNotification } from './notification';
 import {
   uploadSalarySlipBuffer,
   getSalarySlipSignedUrl,
-  deleteSalarySlipObject
+  deleteSalarySlipObject,
+  salarySlipObjectExists
 } from '../utils/storage';
+import { writePayrollAuditInTx, PayrollAuditActor } from '../utils/payrollAudit';
+import { standardWorkDays as periodStandardWorkDays } from '../utils/payrollRun';
+
+/** Raised when a write targets payroll data that was already published to employees. */
+export class PayrollLockedError extends Error {
+  readonly code = 'PAYROLL_PUBLISHED_LOCKED';
+  constructor(message: string) {
+    super(message);
+    this.name = 'PayrollLockedError';
+  }
+}
+
+/** The actor is not allowed to take this decision (role, or approving one's own request). */
+export class PayrollPermissionError extends Error {
+  readonly code = 'PAYROLL_FORBIDDEN';
+  constructor(message: string) {
+    super(message);
+    this.name = 'PayrollPermissionError';
+  }
+}
+
+const MAX_MONEY = 999_999_999_999;
+
+/** Whole, non-negative VND amount that stays exact when converted to BigInt. */
+export function toMoney(value: unknown, label: string): bigint {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) throw new Error(`${label} phải là số không âm`);
+  const whole = Math.floor(n);
+  if (!Number.isSafeInteger(whole) || whole > MAX_MONEY) throw new Error(`${label} vượt quá giới hạn cho phép`);
+  return BigInt(whole);
+}
 
 export function calculateEffectiveWorkDays(
   actualWorkDays: number | null | undefined,
@@ -16,7 +48,7 @@ export function calculateEffectiveWorkDays(
 ) {
   const std = (standardWorkDays != null && !isNaN(Number(standardWorkDays)))
     ? Number(standardWorkDays)
-    : (year && month ? new Date(year, month, 0).getDate() - 2 : 26);
+    : (year && month ? periodStandardWorkDays(year, month) : 26); // owner rule 2026-11-03: days in month - 4
 
   const act = (actualWorkDays != null && !isNaN(Number(actualWorkDays)))
     ? Number(actualWorkDays)
@@ -503,7 +535,7 @@ export class PayrollService {
     return this.serializePeriod(period);
   }
 
-  public async createPeriod(organizationId: string, createdById: string, data: CreatePeriodDTO) {
+  public async createPeriod(organizationId: string, createdById: string, data: CreatePeriodDTO, ctx?: { role?: string | null; ip?: string | null }) {
     if (!data.month || data.month < 1 || data.month > 12) {
       throw new Error('Tháng không hợp lệ (phải từ 1 đến 12)');
     }
@@ -528,25 +560,34 @@ export class PayrollService {
       throw new Error(`Kỳ lương tháng ${data.month}/${data.year} đã tồn tại trong tổ chức`);
     }
 
-    const period = await this.db.payrollPeriod.create({
-      data: {
-        organizationId,
-        createdById,
-        month: data.month,
-        year: data.year,
-        name: data.name.trim(),
-        note: data.note?.trim() || null,
-        status: 'DRAFT'
-      },
-      include: {
-        creator: { select: { id: true, fullName: true, username: true } }
-      }
+    const period = await this.db.$transaction(async (tx) => {
+      const row = await tx.payrollPeriod.create({
+        data: {
+          organizationId,
+          createdById,
+          month: data.month,
+          year: data.year,
+          name: data.name.trim(),
+          note: data.note?.trim() || null,
+          status: 'DRAFT'
+        },
+        include: {
+          creator: { select: { id: true, fullName: true, username: true } }
+        }
+      });
+      await writePayrollAuditInTx(tx, organizationId, { id: createdById, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_PERIOD_CREATE',
+        resourceType: 'PayrollPeriod',
+        resourceId: row.id,
+        after: { month: data.month, year: data.year, name: data.name.trim(), status: 'DRAFT' }
+      });
+      return row;
     });
 
     return this.serializePeriod(period);
   }
 
-  public async updatePeriod(organizationId: string, periodId: string, data: UpdatePeriodDTO) {
+  public async updatePeriod(organizationId: string, periodId: string, data: UpdatePeriodDTO, actor: PayrollAuditActor) {
     const period = await this.db.payrollPeriod.findFirst({
       where: { id: periodId, organizationId }
     });
@@ -559,18 +600,31 @@ export class PayrollService {
       throw new Error('Chỉ có thể chỉnh sửa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
     }
 
-    const updated = await this.db.payrollPeriod.update({
-      where: { id: periodId },
-      data: {
-        name: data.name ? data.name.trim() : undefined,
-        note: data.note !== undefined ? (data.note ? data.note.trim() : null) : undefined
-      }
+    const updated = await this.db.$transaction(async (tx) => {
+      const current: any = await tx.payrollPeriod.findFirst({ where: { id: periodId, organizationId } });
+      if (!current) throw new Error('Không tìm thấy kỳ lương');
+      if (current.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
+      const row = await tx.payrollPeriod.update({
+        where: { id: periodId },
+        data: {
+          name: data.name ? data.name.trim() : undefined,
+          note: data.note !== undefined ? (data.note ? data.note.trim() : null) : undefined
+        }
+      });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_PERIOD_UPDATE',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        before: { name: current.name, note: current.note ?? null },
+        after: { name: row.name, note: row.note ?? null }
+      });
+      return row;
     });
 
     return this.serializePeriod(updated);
   }
 
-  public async deletePeriod(organizationId: string, periodId: string) {
+  public async deletePeriod(organizationId: string, periodId: string, actor: PayrollAuditActor) {
     const period = await this.db.payrollPeriod.findFirst({
       where: { id: periodId, organizationId }
     });
@@ -582,15 +636,30 @@ export class PayrollService {
     if (period.status !== 'DRAFT') {
       throw new Error('Chỉ có thể xóa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
     }
+    if (period.salaryStatus === 'PUBLISHED') {
+      throw new PayrollLockedError('Phiếu lương của kỳ này đã phát hành, không thể xóa kỳ lương.');
+    }
 
-    await this.db.payrollPeriod.delete({
-      where: { id: periodId }
+    await this.db.$transaction(async (tx) => {
+      const current: any = await tx.payrollPeriod.findFirst({ where: { id: periodId, organizationId } });
+      if (!current) throw new Error('Không tìm thấy kỳ lương');
+      if (current.status !== 'DRAFT') throw new Error('Chỉ có thể xóa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
+      if (current.salaryStatus === 'PUBLISHED') {
+        throw new PayrollLockedError('Phiếu lương của kỳ này đã phát hành, không thể xóa kỳ lương.');
+      }
+      await tx.payrollPeriod.delete({ where: { id: periodId } });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_PERIOD_DELETE',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        before: { name: current.name, month: current.month, year: current.year, status: current.status }
+      });
     });
 
     return { success: true, deletedPeriodId: periodId };
   }
 
-  public async upsertSlip(organizationId: string, periodId: string, data: UpsertSlipDTO) {
+  public async upsertSlip(organizationId: string, periodId: string, data: UpsertSlipDTO, actor: PayrollAuditActor) {
     const period = await this.db.payrollPeriod.findFirst({
       where: { id: periodId, organizationId }
     });
@@ -601,6 +670,9 @@ export class PayrollService {
 
     if (period.status !== 'DRAFT') {
       throw new Error('Chỉ có thể thêm hoặc sửa phiếu lương khi kỳ lương ở trạng thái bản nháp (DRAFT)');
+    }
+    if (period.salaryStatus === 'PUBLISHED') {
+      throw new PayrollLockedError('Phiếu lương của kỳ này đã phát hành, không thể thêm hoặc sửa phiếu.');
     }
 
     // Kiểm tra nhân viên nhận phiếu
@@ -646,7 +718,7 @@ export class PayrollService {
 
     // Lưu vào database trong transaction để đảm bảo atomic
     const slip = await this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "PayrollSlip" WHERE "periodId" = ${periodId} AND "userId" = ${data.userId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       // Tìm xem đã có phiếu của nhân viên trong kỳ chưa
       const existingSlip = await tx.payrollSlip.findUnique({
         where: {
@@ -656,8 +728,11 @@ export class PayrollService {
           }
         }
       });
+      if (existingSlip) this.assertSlipNotPublished(existingSlip, 'sửa phiếu lương');
+      const beforeSnapshot = existingSlip
+        ? { totalIncome: existingSlip.totalIncome, totalOther: existingSlip.totalOther, totalDeduction: existingSlip.totalDeduction, netSalary: existingSlip.netSalary }
+        : null;
 
-      if (existingSlip?.salaryStatus === 'PUBLISHED') throw new Error('Phiếu đã phát hành; không được ghi đè số tiền.');
       let currentSlipId: string;
 
       if (existingSlip) {
@@ -716,6 +791,15 @@ export class PayrollService {
         });
       }
 
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_SLIP_UPSERT',
+        resourceType: 'PayrollSlip',
+        resourceId: currentSlipId,
+        before: beforeSnapshot,
+        after: { totalIncome: totals.totalIncome, totalOther: totals.totalOther, totalDeduction: totals.totalDeduction, netSalary: totals.netSalary },
+        extra: { periodId, userId: data.userId, itemCount: data.items.length }
+      });
+
       return tx.payrollSlip.findUnique({
         where: { id: currentSlipId },
         include: {
@@ -768,7 +852,7 @@ export class PayrollService {
     return this.serializeSlip(slip);
   }
 
-  public async deleteSlip(organizationId: string, slipId: string) {
+  public async deleteSlip(organizationId: string, slipId: string, actor: PayrollAuditActor) {
     const slip = await this.db.payrollSlip.findFirst({
       where: { id: slipId, organizationId },
       include: { period: true }
@@ -781,9 +865,20 @@ export class PayrollService {
     if (slip.period.status !== 'DRAFT') {
       throw new Error('Chỉ có thể xóa phiếu lương khi kỳ lương ở trạng thái bản nháp (DRAFT)');
     }
+    this.assertSlipNotPublished(slip, 'xóa phiếu lương');
 
-    await this.db.payrollSlip.delete({
-      where: { id: slipId }
+    await this.db.$transaction(async (tx) => {
+      await this.lockSlip(tx, organizationId, slipId);
+      const current: any = await tx.payrollSlip.findFirst({ where: { id: slipId, organizationId }, include: { period: true } });
+      if (!current) throw new Error('Không tìm thấy phiếu lương');
+      this.assertSlipNotPublished(current, 'xóa phiếu lương');
+      await tx.payrollSlip.delete({ where: { id: slipId } });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_SLIP_DELETE',
+        resourceType: 'PayrollSlip',
+        resourceId: slipId,
+        before: { periodId: current.periodId, userId: current.userId, netSalary: current.netSalary, salaryStatus: current.salaryStatus }
+      });
     });
 
     return { success: true, deletedSlipId: slipId };
@@ -794,7 +889,7 @@ export class PayrollService {
    * Kiểm tra điều kiện:
    * 1. Không phát kỳ rỗng
    */
-  public async publishPeriod(organizationId: string, periodId: string, publishedById: string) {
+  public async publishPeriod(organizationId: string, periodId: string, publishedById: string, ctx?: { role?: string | null; ip?: string | null }) {
     const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const period = await tx.payrollPeriod.findFirst({
@@ -860,6 +955,13 @@ export class PayrollService {
           reason: 'Phát hành bảng công cho nhân viên'
         }
       });
+      await writePayrollAuditInTx(tx, organizationId, { id: publishedById, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_PERIOD_PUBLISH',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        before: { status: period.status },
+        after: { status: 'PUBLISHED' }
+      });
 
       await tx.notification.createMany({ data: period.slips.filter(s => s.userId).map(s => ({
         userId: s.userId!, organizationId, type: 'PAYROLL', title: 'Bảng công đã có',
@@ -912,7 +1014,7 @@ export class PayrollService {
    * Thu hồi kỳ lương: PUBLISHED -> REVOKED
    * Bắt buộc có lý do (reason)
    */
-  public async revokePeriod(organizationId: string, periodId: string, revokedById: string, reason: string) {
+  public async revokePeriod(organizationId: string, periodId: string, revokedById: string, reason: string, ctx?: { role?: string | null; ip?: string | null }) {
     if (!reason || reason.trim().length < 3 || reason.trim().length > 500) {
       throw new Error('Lý do thu hồi là bắt buộc và phải có độ dài từ 3 đến 500 ký tự');
     }
@@ -962,6 +1064,14 @@ export class PayrollService {
           reason: reason.trim()
         }
       });
+      await writePayrollAuditInTx(tx, organizationId, { id: revokedById, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_PERIOD_REVOKE',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        reason: reason.trim(),
+        before: { status: 'PUBLISHED' },
+        after: { status: 'REVOKED' }
+      });
 
       return {
         success: true,
@@ -975,7 +1085,7 @@ export class PayrollService {
   /**
    * Mở lại kỳ lương thành bản nháp: REVOKED -> DRAFT
    */
-  public async reopenPeriod(organizationId: string, periodId: string, actorId: string, reason?: string) {
+  public async reopenPeriod(organizationId: string, periodId: string, actorId: string, reason?: string, ctx?: { role?: string | null; ip?: string | null }) {
     return this.db.$transaction(async (tx) => {
       const period = await tx.payrollPeriod.findFirst({
         where: { id: periodId, organizationId }
@@ -1011,6 +1121,14 @@ export class PayrollService {
           actorId,
           reason: reason ? reason.trim() : 'Mở lại bản nháp để điều chỉnh số liệu'
         }
+      });
+      await writePayrollAuditInTx(tx, organizationId, { id: actorId, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_PERIOD_REOPEN',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        reason: reason ? reason.trim() : null,
+        before: { status: 'REVOKED' },
+        after: { status: 'DRAFT' }
       });
 
       return {
@@ -1160,7 +1278,8 @@ export class PayrollService {
   async importTimesheet(
     organizationId: string,
     authUserId: string,
-    dto: ImportTimesheetDTO
+    dto: ImportTimesheetDTO,
+    ctx?: { role?: string | null; ip?: string | null }
   ): Promise<ImportTimesheetResult> {
     const { month, year, rows } = dto;
 
@@ -1208,9 +1327,11 @@ export class PayrollService {
             `Kỳ công Tháng ${month}/${year} hiện đang ở trạng thái '${period.status}', chỉ có thể nhập chấm công khi kỳ công ở trạng thái Bản nháp (DRAFT)`
           );
         }
+        if (period.salaryStatus === 'PUBLISHED') {
+          throw new PayrollLockedError(`Phiếu lương Tháng ${month}/${year} đã phát hành, không thể nhập lại bảng công đè lên số liệu đã chốt.`);
+        }
       }
 
-      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${period.id} AND "organizationId" = ${organizationId} FOR UPDATE`;
       // 2. Lấy danh sách nhân viên active trong organization có employeeCode
       const activeUsers = await tx.user.findMany({
         where: {
@@ -1316,7 +1437,6 @@ export class PayrollService {
           include: { items: true }
         });
 
-        if (existingSlip?.salaryStatus === 'PUBLISHED') { unmatchedRows.push({ employeeCode: row.employeeCode, fullName: row.fullName, reason: 'Phiếu đã phát hành, giữ nguyên dữ liệu cũ.' }); continue; }
         // Lấy hồ sơ lương để tự tính
         const salaryProfile = await tx.employeeSalaryProfile.findUnique({
           where: { organizationId_userId: { organizationId, userId: matchedUser.id } }
@@ -1432,6 +1552,13 @@ export class PayrollService {
         if (hasProfile) autoCalculatedCount++;
         matchedCount++;
       }
+
+      await writePayrollAuditInTx(tx, organizationId, { id: authUserId, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_TIMESHEET_IMPORT',
+        resourceType: 'PayrollPeriod',
+        resourceId: period.id,
+        extra: { month, year, isNewPeriod, totalRows: rows.length, matchedCount, unmatchedCount: unmatchedRows.length, autoCalculatedCount }
+      });
 
       return {
         periodId: period.id,
@@ -1567,7 +1694,7 @@ export class PayrollService {
    * Nhận mảng { userId hoặc employeeCode, baseSalary, positionBonus, responsibilityBonus, note }
    * Chạy trong transaction an toàn, kiểm tra multi-tenant chặt chẽ
    */
-  public async upsertSalaryProfiles(organizationId: string, dto: UpsertSalaryProfilesDTO) {
+  public async upsertSalaryProfiles(organizationId: string, dto: UpsertSalaryProfilesDTO, actor: PayrollAuditActor) {
     if (!Array.isArray(dto.rows) || dto.rows.length === 0) {
       throw new Error('Danh sách hồ sơ lương không được để trống');
     }
@@ -1688,6 +1815,12 @@ export class PayrollService {
             created++;
           }
         }
+        // Rates are salary data: record who/how many (and which employees), never the amounts.
+        await writePayrollAuditInTx(tx, organizationId, actor, {
+          action: 'SALARY_PROFILES_IMPORT',
+          resourceType: 'EmployeeSalaryProfile',
+          extra: { created, updated, skipped: errors.length, employeeIds: validOperations.slice(0, 20).map((op) => op.userId), employeeIdsTruncated: validOperations.length > 20 }
+        });
       });
     }
 
@@ -1892,13 +2025,22 @@ export class PayrollService {
   /**
    * Xóa hồ sơ lương của một nhân viên
    */
-  public async deleteSalaryProfile(organizationId: string, userId: string) {
+  public async deleteSalaryProfile(organizationId: string, userId: string, actor: PayrollAuditActor) {
     const profile = await this.db.employeeSalaryProfile.findUnique({
       where: { organizationId_userId: { organizationId, userId } }
     });
     if (!profile) throw new Error('Không tìm thấy hồ sơ lương của nhân viên này');
-    await this.db.employeeSalaryProfile.delete({
-      where: { organizationId_userId: { organizationId, userId } }
+    await this.db.$transaction(async (tx) => {
+      await tx.employeeSalaryProfile.delete({
+        where: { organizationId_userId: { organizationId, userId } }
+      });
+      // The deleted rates are kept in the audit trail so the profile can be restored.
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'SALARY_PROFILE_DELETE',
+        resourceType: 'EmployeeSalaryProfile',
+        resourceId: userId,
+        before: { baseSalary: (profile as any).baseSalary, positionBonus: (profile as any).positionBonus, responsibilityBonus: (profile as any).responsibilityBonus }
+      });
     });
     return { success: true };
   }
@@ -1908,51 +2050,83 @@ export class PayrollService {
    * - Phiếu phải ở trạng thái DRAFT
    * - Sau khi override: cập nhật lại tổng tiền
    */
+  /** Row lock: concurrent writers of one slip run one after another; reads after the lock see the latest commit. */
+  private async lockSlip(tx: any, organizationId: string, slipId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM "PayrollSlip" WHERE id = ${slipId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+  }
+
+  /** A stored key may only be signed for the organisation that owns it, even if a legacy row points elsewhere. */
+  private static keyBelongsToOrg(organizationId: string, key: string | null | undefined): boolean {
+    return !!key && key.startsWith(`${organizationId}/`) && !key.split('/').some((p) => p === '..');
+  }
+
+  private assertSlipNotPublished(slip: { salaryStatus?: string | null }, action: string): void {
+    if (slip.salaryStatus === 'PUBLISHED') {
+      throw new PayrollLockedError(`Phiếu lương đã phát hành, không thể ${action}. Thay đổi sau phát hành cần quy trình điều chỉnh có phê duyệt.`);
+    }
+  }
+
+  /** Totals derived only from stored items, with exact BigInt arithmetic. */
+  private sumItems(items: Array<{ group: string; amount: unknown }>) {
+    let totalIncome = BigInt(0), totalOther = BigInt(0), totalDeduction = BigInt(0);
+    for (const it of items) {
+      const amt = BigInt(it.amount as any);
+      if (amt < BigInt(0)) throw new Error('Số tiền khoản mục không được âm');
+      if (it.group === 'INCOME') totalIncome += amt;
+      else if (it.group === 'OTHER') totalOther += amt;
+      else if (it.group === 'DEDUCTION') totalDeduction += amt;
+    }
+    return { totalIncome, totalOther, totalDeduction, netSalary: totalIncome + totalOther - totalDeduction };
+  }
+
+  private static readonly SLIP_RESULT_INCLUDE = {
+    items: { orderBy: { order: 'asc' } },
+    period: true,
+    user: { select: { id: true, fullName: true, employeeCode: true, department: true, position: true, avatarUrl: true } }
+  } as const;
+
   public async overridePayrollItem(
     organizationId: string,
     slipId: string,
-    dto: ManualOverrideItemDTO
+    dto: ManualOverrideItemDTO,
+    actor: PayrollAuditActor
   ) {
-    const slip = await this.db.payrollSlip.findFirst({
-      where: { id: slipId, organizationId },
-      include: { items: true, period: true }
-    });
-    if (!slip) throw new Error('Không tìm thấy phiếu lương');
-    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa khoản mục khi phiếu ở trạng thái DRAFT');
+    const newAmount = toMoney(dto.amount, 'Số tiền');
 
-    const item = (slip.items as any[]).find((it) => it.id === dto.itemId);
-    if (!item) throw new Error('Không tìm thấy khoản mục trong phiếu lương này');
+    const updated = await this.db.$transaction(async (tx) => {
+      await this.lockSlip(tx, organizationId, slipId);
+      const slip: any = await tx.payrollSlip.findFirst({
+        where: { id: slipId, organizationId },
+        include: { items: true, period: true }
+      });
+      if (!slip) throw new Error('Không tìm thấy phiếu lương');
+      this.assertSlipNotPublished(slip, 'chỉnh sửa khoản mục');
+      if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa khoản mục khi phiếu ở trạng thái DRAFT');
 
-    const newAmount = Math.max(0, Math.floor(Number(dto.amount)));
-    if (isNaN(newAmount)) throw new Error('Số tiền không hợp lệ');
+      const item = (slip.items as any[]).find((it) => it.id === dto.itemId);
+      if (!item) throw new Error('Không tìm thấy khoản mục trong phiếu lương này');
 
-    await this.db.payrollItem.update({
-      where: { id: dto.itemId },
-      data: {
-        amount: BigInt(newAmount),
-        isManualOverride: true,
-        overrideNote: dto.overrideNote?.trim() || null
-      }
-    });
+      const before = { amount: item.amount, isManualOverride: item.isManualOverride, totals: this.sumItems(slip.items) };
+      await tx.payrollItem.update({
+        where: { id: dto.itemId },
+        data: { amount: newAmount, isManualOverride: true, overrideNote: dto.overrideNote?.trim() || null }
+      });
 
-    // Tính lại totals
-    const updatedItems = (slip.items as any[]).map((it) =>
-      it.id === dto.itemId
-        ? { ...it, amount: BigInt(newAmount) }
-        : { ...it, amount: typeof it.amount === 'bigint' ? it.amount : BigInt(Number(it.amount)) }
-    );
-    let totalIncome = BigInt(0), totalOther = BigInt(0), totalDeduction = BigInt(0);
-    for (const it of updatedItems) {
-      if (it.group === 'INCOME') totalIncome += it.amount;
-      else if (it.group === 'OTHER') totalOther += it.amount;
-      else if (it.group === 'DEDUCTION') totalDeduction += it.amount;
-    }
-    const netSalary = totalIncome + totalOther - totalDeduction;
+      // Totals are always rebuilt from the locked, freshly read items, never from a stale snapshot.
+      const fresh = await tx.payrollItem.findMany({ where: { slipId } });
+      const totals = this.sumItems(fresh);
+      await tx.payrollSlip.update({ where: { id: slipId }, data: totals });
 
-    const updated = await this.db.payrollSlip.update({
-      where: { id: slipId },
-      data: { totalIncome, totalOther, totalDeduction, netSalary },
-      include: { items: { orderBy: { order: 'asc' } }, period: true, user: { select: { id: true, fullName: true, employeeCode: true, department: true, position: true, avatarUrl: true } } }
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_ITEM_MANUAL_OVERRIDE',
+        resourceType: 'PayrollItem',
+        resourceId: dto.itemId,
+        reason: dto.overrideNote?.trim() || null,
+        before,
+        after: { amount: newAmount, isManualOverride: true, totals },
+        extra: { slipId, itemName: item.name }
+      });
+      return tx.payrollSlip.findUnique({ where: { id: slipId }, include: PayrollService.SLIP_RESULT_INCLUDE as any });
     });
     return this.serializeSlip(updated);
   }
@@ -1964,66 +2138,248 @@ export class PayrollService {
   public async resetPayrollItemOverride(
     organizationId: string,
     slipId: string,
-    itemId: string
+    itemId: string,
+    actor: PayrollAuditActor
   ) {
-    const slip = await this.db.payrollSlip.findFirst({
-      where: { id: slipId, organizationId },
-      include: { items: true, period: true, user: { select: { id: true } } }
-    });
-    if (!slip) throw new Error('Không tìm thấy phiếu lương');
-    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể reset khoản khi phiếu ở trạng thái DRAFT');
+    const updated = await this.db.$transaction(async (tx) => {
+      await this.lockSlip(tx, organizationId, slipId);
+      const slip: any = await tx.payrollSlip.findFirst({
+        where: { id: slipId, organizationId },
+        include: { items: true, period: true, user: { select: { id: true } } }
+      });
+      if (!slip) throw new Error('Không tìm thấy phiếu lương');
+      this.assertSlipNotPublished(slip, 'reset khoản mục');
+      if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể reset khoản khi phiếu ở trạng thái DRAFT');
 
-    const item = (slip.items as any[]).find((it) => it.id === itemId);
-    if (!item || !item.isManualOverride) throw new Error('Khoản mục không phải manual override hoặc không tồn tại');
+      const item = (slip.items as any[]).find((it) => it.id === itemId);
+      if (!item || !item.isManualOverride) throw new Error('Khoản mục không phải manual override hoặc không tồn tại');
 
-    // Lấy hồ sơ lương để tính lại giá trị gốc
-    const profile = await this.db.employeeSalaryProfile.findUnique({
-      where: { organizationId_userId: { organizationId, userId: (slip as any).userId } }
-    });
-    if (!profile) throw new Error('Không tìm thấy hồ sơ lương để reset về giá trị tự động');
+      // Lấy hồ sơ lương để tính lại giá trị gốc
+      const profile = await tx.employeeSalaryProfile.findUnique({
+        where: { organizationId_userId: { organizationId, userId: slip.userId } }
+      });
+      if (!profile) throw new Error('Không tìm thấy hồ sơ lương để reset về giá trị tự động');
 
-    const period = slip.period as any;
-    const stdDays = (slip as any).standardWorkDays;
-    const actDays = (slip as any).actualWorkDays;
-    let autoAmount = BigInt(0);
-
-    if (stdDays && actDays && stdDays > 0) {
-      const autoList = PayrollService.calculateAutoSalaryItems(profile, stdDays, actDays);
-      const matched = autoList.find(
-        (a) =>
-          a.name.toLowerCase() === item.name.toLowerCase() ||
-          (a.name === 'Thưởng công việc' && item.name === 'Phụ cấp chức vụ') ||
-          (a.name === 'Lương trách nhiệm' && item.name === 'Phụ cấp trách nhiệm')
-      );
-      if (matched) {
-        autoAmount = matched.amount;
+      const stdDays = slip.standardWorkDays;
+      const actDays = slip.actualWorkDays;
+      let autoAmount = BigInt(0);
+      if (stdDays && actDays && stdDays > 0) {
+        const autoList = PayrollService.calculateAutoSalaryItems(profile, stdDays, actDays);
+        const matched = autoList.find(
+          (a) =>
+            a.name.toLowerCase() === item.name.toLowerCase() ||
+            (a.name === 'Thưởng công việc' && item.name === 'Phụ cấp chức vụ') ||
+            (a.name === 'Lương trách nhiệm' && item.name === 'Phụ cấp trách nhiệm')
+        );
+        if (matched) autoAmount = matched.amount;
       }
-    }
 
-    await this.db.payrollItem.update({
-      where: { id: itemId },
-      data: { amount: autoAmount, isManualOverride: false, overrideNote: null }
-    });
+      const before = { amount: item.amount, isManualOverride: true, totals: this.sumItems(slip.items) };
+      await tx.payrollItem.update({
+        where: { id: itemId },
+        data: { amount: autoAmount, isManualOverride: false, overrideNote: null }
+      });
+      const fresh = await tx.payrollItem.findMany({ where: { slipId } });
+      const totals = this.sumItems(fresh);
+      await tx.payrollSlip.update({ where: { id: slipId }, data: totals });
 
-    // Tính lại totals
-    const updatedItems = (slip.items as any[]).map((it) =>
-      it.id === itemId
-        ? { ...it, amount: autoAmount }
-        : { ...it, amount: typeof it.amount === 'bigint' ? it.amount : BigInt(Number(it.amount)) }
-    );
-    let totalIncome = BigInt(0), totalOther = BigInt(0), totalDeduction = BigInt(0);
-    for (const it of updatedItems) {
-      if (it.group === 'INCOME') totalIncome += it.amount;
-      else if (it.group === 'OTHER') totalOther += it.amount;
-      else if (it.group === 'DEDUCTION') totalDeduction += it.amount;
-    }
-
-    const updated = await this.db.payrollSlip.update({
-      where: { id: slipId },
-      data: { totalIncome, totalOther, totalDeduction, netSalary: totalIncome + totalOther - totalDeduction },
-      include: { items: { orderBy: { order: 'asc' } }, period: true, user: { select: { id: true, fullName: true, employeeCode: true, department: true, position: true, avatarUrl: true } } }
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_ITEM_OVERRIDE_RESET',
+        resourceType: 'PayrollItem',
+        resourceId: itemId,
+        before,
+        after: { amount: autoAmount, isManualOverride: false, totals },
+        extra: { slipId, itemName: item.name }
+      });
+      return tx.payrollSlip.findUnique({ where: { id: slipId }, include: PayrollService.SLIP_RESULT_INCLUDE as any });
     });
     return this.serializeSlip(updated);
+  }
+
+  // ==========================================
+  // ĐIỀU CHỈNH PHIẾU LƯƠNG ĐÃ PHÁT HÀNH
+  // ==========================================
+  // The published slip and its items are never rewritten. An adjustment is a separate record that
+  // holds the original figures, the proposed figures and the difference, and needs a second person
+  // (SUPER_ADMIN) to approve it. Approving does NOT create or change any payment: how an approved
+  // difference reaches the employee / accounting is an open product decision.
+
+  public serializeAdjustment(row: any) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      slipId: row.slipId,
+      periodId: row.periodId,
+      status: row.status,
+      reason: row.reason,
+      requestedById: row.requestedById,
+      originalNetSalary: Number(row.originalNetSalary),
+      deltaNetSalary: Number(row.deltaNetSalary),
+      proposedNetSalary: Number(row.originalNetSalary) + Number(row.deltaNetSalary),
+      decidedById: row.decidedById ?? null,
+      decidedAt: row.decidedAt ?? null,
+      decisionNote: row.decisionNote ?? null,
+      createdAt: row.createdAt,
+      lines: Array.isArray(row.lines)
+        ? row.lines.map((l: any) => ({ id: l.id, itemId: l.itemId ?? null, group: l.group, name: l.name, beforeAmount: Number(l.beforeAmount), afterAmount: Number(l.afterAmount) }))
+        : undefined
+    };
+  }
+
+  public async createAdjustment(
+    organizationId: string,
+    slipId: string,
+    actor: PayrollAuditActor,
+    dto: { reason: string; lines: Array<{ itemId?: string; name?: string; group?: string; afterAmount: unknown }> }
+  ) {
+    const reason = typeof dto?.reason === 'string' ? dto.reason.trim() : '';
+    if (reason.length < 5 || reason.length > 500) throw new Error('Lý do điều chỉnh phải từ 5 đến 500 ký tự');
+    if (!Array.isArray(dto.lines) || dto.lines.length < 1 || dto.lines.length > 50) throw new Error('Cần từ 1 đến 50 dòng điều chỉnh');
+
+    const created = await this.db.$transaction(async (tx) => {
+      await this.lockSlip(tx, organizationId, slipId);
+      const slip: any = await tx.payrollSlip.findFirst({ where: { id: slipId, organizationId }, include: { items: true } });
+      if (!slip) throw new Error('Không tìm thấy phiếu lương');
+      if (slip.salaryStatus !== 'PUBLISHED') {
+        throw new Error('Chỉ tạo điều chỉnh cho phiếu đã phát hành. Phiếu nháp được sửa trực tiếp.');
+      }
+      const pending = await tx.payrollAdjustment.findFirst({ where: { slipId, status: 'PENDING' } });
+      if (pending) throw new Error('Phiếu này đang có một yêu cầu điều chỉnh chờ duyệt');
+
+      const seen = new Set<string>();
+      const lines: Array<{ itemId: string | null; group: PayrollItemGroup; name: string; beforeAmount: bigint; afterAmount: bigint }> = [];
+      for (const line of dto.lines) {
+        const afterAmount = toMoney(line.afterAmount, 'Số tiền sau điều chỉnh');
+        if (line.itemId) {
+          if (seen.has(line.itemId)) throw new Error('Một khoản mục chỉ được điều chỉnh một lần trong cùng yêu cầu');
+          seen.add(line.itemId);
+          // Original figures always come from the database, never from the request.
+          const item = (slip.items as any[]).find((it) => it.id === line.itemId);
+          if (!item) throw new Error('Khoản mục không thuộc phiếu lương này');
+          lines.push({ itemId: item.id, group: item.group, name: item.name, beforeAmount: BigInt(item.amount), afterAmount });
+        } else {
+          const name = typeof line.name === 'string' ? line.name.trim() : '';
+          if (!name || name.length > 100) throw new Error('Tên khoản mục mới phải từ 1 đến 100 ký tự');
+          if (!['INCOME', 'OTHER', 'DEDUCTION'].includes(String(line.group))) throw new Error('Nhóm khoản mục không hợp lệ');
+          lines.push({ itemId: null, group: line.group as PayrollItemGroup, name, beforeAmount: BigInt(0), afterAmount });
+        }
+      }
+      const changed = lines.filter((l) => l.afterAmount !== l.beforeAmount);
+      if (changed.length === 0) throw new Error('Yêu cầu không làm thay đổi khoản mục nào');
+
+      // Difference of the net salary caused by the changes (income/other add, deductions subtract).
+      let delta = BigInt(0);
+      for (const l of changed) {
+        const diff = l.afterAmount - l.beforeAmount;
+        delta += l.group === 'DEDUCTION' ? -diff : diff;
+      }
+
+      const row = await tx.payrollAdjustment.create({
+        data: {
+          organizationId,
+          slipId,
+          periodId: slip.periodId,
+          reason,
+          requestedById: actor.id,
+          originalNetSalary: slip.netSalary,
+          deltaNetSalary: delta,
+          lines: { create: changed.map((l) => ({ itemId: l.itemId, group: l.group, name: l.name, beforeAmount: l.beforeAmount, afterAmount: l.afterAmount })) }
+        },
+        include: { lines: true }
+      });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_ADJUSTMENT_REQUEST',
+        resourceType: 'PayrollAdjustment',
+        resourceId: row.id,
+        reason,
+        before: { netSalary: slip.netSalary },
+        after: { netSalary: slip.netSalary + delta, deltaNetSalary: delta },
+        extra: { slipId, lineCount: changed.length }
+      });
+      return row;
+    });
+    return this.serializeAdjustment(created);
+  }
+
+  public async listAdjustments(organizationId: string, filter: { slipId?: string; status?: string } = {}) {
+    const where: any = { organizationId };
+    if (filter.slipId) where.slipId = filter.slipId;
+    if (filter.status && ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'].includes(filter.status)) where.status = filter.status;
+    const rows = await this.db.payrollAdjustment.findMany({ where, include: { lines: true }, orderBy: { createdAt: 'desc' }, take: 200 });
+    return rows.map((r) => this.serializeAdjustment(r));
+  }
+
+  /** Approve or reject. Only SUPER_ADMIN decides, never the requester, and only once (row lock + status check). */
+  public async decideAdjustment(
+    organizationId: string,
+    adjustmentId: string,
+    actor: PayrollAuditActor & { role: string },
+    decision: 'APPROVE' | 'REJECT',
+    note?: string
+  ) {
+    if (actor.role !== 'SUPER_ADMIN') throw new PayrollPermissionError('Chỉ SUPER_ADMIN được duyệt hoặc từ chối điều chỉnh phiếu lương');
+    const decisionNote = typeof note === 'string' ? note.trim() : '';
+    if (decision === 'REJECT' && decisionNote.length < 5) throw new Error('Từ chối cần ghi lý do (tối thiểu 5 ký tự)');
+    if (decisionNote.length > 500) throw new Error('Ghi chú quá dài');
+
+    const updated = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollAdjustment" WHERE id = ${adjustmentId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const adj: any = await tx.payrollAdjustment.findFirst({ where: { id: adjustmentId, organizationId }, include: { lines: true } });
+      if (!adj) throw new Error('Không tìm thấy yêu cầu điều chỉnh');
+      if (adj.status !== 'PENDING') throw new Error('Yêu cầu điều chỉnh này đã được xử lý');
+      if (adj.requestedById === actor.id) throw new PayrollPermissionError('Người lập yêu cầu không được tự duyệt hoặc tự từ chối');
+
+      if (decision === 'APPROVE') {
+        // The original must still be exactly what the requester looked at.
+        const slip: any = await tx.payrollSlip.findFirst({ where: { id: adj.slipId, organizationId } });
+        if (!slip || slip.salaryStatus !== 'PUBLISHED' || slip.netSalary !== adj.originalNetSalary) {
+          throw new Error('Phiếu gốc đã thay đổi kể từ khi lập yêu cầu. Hãy hủy và lập yêu cầu mới.');
+        }
+      }
+
+      const status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      const row = await tx.payrollAdjustment.update({
+        where: { id: adjustmentId },
+        data: { status, decidedById: actor.id, decidedAt: new Date(), decisionNote: decisionNote || null },
+        include: { lines: true }
+      });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: decision === 'APPROVE' ? 'PAYROLL_ADJUSTMENT_APPROVE' : 'PAYROLL_ADJUSTMENT_REJECT',
+        resourceType: 'PayrollAdjustment',
+        resourceId: adjustmentId,
+        reason: decisionNote || null,
+        before: { status: 'PENDING', netSalary: adj.originalNetSalary },
+        after: { status, deltaNetSalary: adj.deltaNetSalary },
+        extra: { slipId: adj.slipId, requestedById: adj.requestedById }
+      });
+      return row;
+    });
+    return this.serializeAdjustment(updated);
+  }
+
+  public async cancelAdjustment(organizationId: string, adjustmentId: string, actor: PayrollAuditActor) {
+    const updated = await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "PayrollAdjustment" WHERE id = ${adjustmentId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      const adj: any = await tx.payrollAdjustment.findFirst({ where: { id: adjustmentId, organizationId } });
+      if (!adj) throw new Error('Không tìm thấy yêu cầu điều chỉnh');
+      if (adj.status !== 'PENDING') throw new Error('Chỉ hủy được yêu cầu đang chờ duyệt');
+      if (adj.requestedById !== actor.id) throw new PayrollPermissionError('Chỉ người lập yêu cầu mới được hủy');
+      const row = await tx.payrollAdjustment.update({
+        where: { id: adjustmentId },
+        data: { status: 'CANCELLED', decidedById: actor.id, decidedAt: new Date() },
+        include: { lines: true }
+      });
+      await writePayrollAuditInTx(tx, organizationId, actor, {
+        action: 'PAYROLL_ADJUSTMENT_CANCEL',
+        resourceType: 'PayrollAdjustment',
+        resourceId: adjustmentId,
+        before: { status: 'PENDING' },
+        after: { status: 'CANCELLED' },
+        extra: { slipId: adj.slipId }
+      });
+      return row;
+    });
+    return this.serializeAdjustment(updated);
   }
 
   // ==========================================
@@ -2036,7 +2392,7 @@ export class PayrollService {
    * Push notification: "Lương đã về" / "Lương tháng M/YYYY đã về"
    * Lỗi gửi push không rollback transaction
    */
-  public async publishSalaryPeriod(organizationId: string, periodId: string, publishedById: string, selectedSlipIds?: string[]) {
+  public async publishSalaryPeriod(organizationId: string, periodId: string, publishedById: string, ctx?: { role?: string | null; ip?: string | null }) {
     const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const period = await tx.payrollPeriod.findFirst({
@@ -2049,7 +2405,11 @@ export class PayrollService {
               salaryStatus: true,
               salaryFileUrl: true,
               hasSalaryProfile: true,
-              actualWorkDays: true,
+              totalIncome: true,
+              totalOther: true,
+              totalDeduction: true,
+              netSalary: true,
+              items: { select: { group: true, amount: true } },
               _count: { select: { items: true } }
             }
           }
@@ -2060,29 +2420,28 @@ export class PayrollService {
         throw new Error('Không tìm thấy kỳ công / kỳ lương');
       }
 
-      if (selectedSlipIds && (!selectedSlipIds.length || new Set(selectedSlipIds).size !== selectedSlipIds.length || selectedSlipIds.some(id => !period.slips.some(s => s.id === id)))) throw new Error('Danh sách phiếu không thuộc kỳ công này.');
-      if (selectedSlipIds && (period.status === 'REVOKED' || period.salaryStatus === 'REVOKED')) throw new Error('Kỳ đã thu hồi; cần kiểm tra và mở lại trước khi gửi.');
-      const targetSlips = selectedSlipIds ? period.slips.filter(s => selectedSlipIds.includes(s.id)) : period.slips;
-      if (selectedSlipIds) {
-        const working = targetSlips.filter(s => s.salaryStatus !== 'PUBLISHED' && (s.actualWorkDays || 0) > 0);
-        if (working.length) {
-          const profiles = await tx.employeeSalaryProfile.findMany({where:{organizationId,userId:{in:working.map(s=>s.userId)}}});
-          if (working.some(s => !profiles.some(p => p.userId === s.userId && p.baseSalary + p.positionBonus + p.responsibilityBonus > 0n))) throw new Error('Có người được chọn chưa thiết lập mức lương tháng; chưa phát hành.');
-        }
+      // Never publish a slip whose stored totals disagree with its own line items.
+      const inconsistent = (period.slips as any[]).filter((s) => {
+        if (s.salaryStatus === 'PUBLISHED' || !s.items || s.items.length === 0) return false;
+        const t = this.sumItems(s.items);
+        return t.totalIncome !== s.totalIncome || t.totalOther !== s.totalOther || t.totalDeduction !== s.totalDeduction || t.netSalary !== s.netSalary;
+      });
+      if (inconsistent.length > 0) {
+        throw new Error(`Có ${inconsistent.length} phiếu lương có tổng tiền không khớp các khoản mục. Hãy lưu lại các phiếu này trước khi phát hành.`);
       }
+
       // Phiếu sẵn sàng phát hành: có file đính kèm HOẶC có hồ sơ lương/khoản mục tính toán
-      const readySlips = targetSlips.filter((s) => {
+      const readySlips = period.slips.filter((s) => {
         const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
         const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
         return hasFile || hasCalculation;
       });
-      const missingSlips = targetSlips.filter((s) => {
+      const missingSlips = period.slips.filter((s) => {
         const hasFile = s.salaryFileUrl != null && s.salaryFileUrl.trim() !== '';
         const hasCalculation = s.hasSalaryProfile || (s._count && s._count.items > 0);
         return !hasFile && !hasCalculation;
       });
 
-      if (selectedSlipIds && missingSlips.length) throw new Error('Có phiếu được chọn chưa đủ dữ liệu; chưa phát hành.');
       if (readySlips.length === 0) {
         throw new Error('Chưa có nhân viên nào có hồ sơ lương/khoản tính toán hoặc file đính kèm để phát hành.');
       }
@@ -2107,13 +2466,12 @@ export class PayrollService {
         });
       }
 
-      const allPublished = period.slips.every(s => s.salaryStatus === 'PUBLISHED' || slipsToPublish.some(p => p.id === s.id));
       await tx.payrollPeriod.update({
         where: { id: periodId },
         data: {
-          salaryStatus: allPublished ? 'PUBLISHED' : 'DRAFT',
-          salaryPublishedAt: allPublished ? now : null,
-          salaryPublishedById: allPublished ? publishedById : null
+          salaryStatus: 'PUBLISHED',
+          salaryPublishedAt: now,
+          salaryPublishedById: publishedById
         }
       });
 
@@ -2121,15 +2479,23 @@ export class PayrollService {
         data: {
           periodId,
           fromStatus: period.salaryStatus,
-          toStatus: allPublished ? 'PUBLISHED' : 'DRAFT',
+          toStatus: 'PUBLISHED',
           actorId: publishedById,
           reason: `Phát hành phiếu lương cho ${slipsToPublish.length} nhân viên (Tổng có file: ${readySlips.length}, Thiếu: ${missingSlips.length})`
         }
       });
+      await writePayrollAuditInTx(tx, organizationId, { id: publishedById, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_PERIOD_PUBLISH_SALARY',
+        resourceType: 'PayrollPeriod',
+        resourceId: periodId,
+        before: { salaryStatus: period.salaryStatus },
+        after: { salaryStatus: 'PUBLISHED' },
+        extra: { newlyPublished: slipsToPublish.length, readySlips: readySlips.length, missing: missingSlips.length }
+      });
       if (slipsToPublish.length > 0) {
         await tx.notification.createMany({ data: slipsToPublish.filter(s => s.userId).map(s => ({
-          userId: s.userId!, organizationId, type: 'SALARY_SLIP', title: 'Phiếu lương mới',
-          body: `Phiếu lương tháng ${period.month}/${period.year} đã được phát hành`, isRead: false
+          userId: s.userId!, organizationId, type: 'SALARY_SLIP', title: 'Lương đã về',
+          body: `Lương tháng ${period.month}/${period.year} đã về`, isRead: false
         })) });
       }
       return { period, readySlips, missingSlips, slipsToPublish };
@@ -2138,8 +2504,8 @@ export class PayrollService {
 
     // 2. Gửi thông báo push không đồng bộ sau khi commit thành công
     // Lỗi push tuyệt đối không ảnh hưởng đến kết quả phát hành
-    const notifyTitle = 'Phiếu lương mới';
-    const notifyBody = `Phiếu lương tháng ${period.month}/${period.year} đã được phát hành`;
+    const notifyTitle = 'Lương đã về';
+    const notifyBody = `Lương tháng ${period.month}/${period.year} đã về`;
 
     (async () => {
       for (const slip of slipsToPublish) {
@@ -2163,7 +2529,7 @@ export class PayrollService {
     return {
       success: true,
       periodId,
-      salaryStatus: period.slips.every(s => s.salaryStatus === 'PUBLISHED' || slipsToPublish.some(p => p.id === s.id)) ? 'PUBLISHED' : 'DRAFT',
+      salaryStatus: 'PUBLISHED',
       publishedSlipCount: readySlips.length,
       newlyPublishedCount: slipsToPublish.length,
       missingFileSlipCount: missingSlips.length,
@@ -2183,7 +2549,8 @@ export class PayrollService {
     organizationId: string,
     periodId: string,
     authUserId: string,
-    data: SaveSalarySlipDTO
+    data: SaveSalarySlipDTO,
+    ctx?: { role?: string | null; ip?: string | null }
   ) {
     if (!data.employeeCode || typeof data.employeeCode !== 'string' || !data.employeeCode.trim()) {
       throw new Error('Mã nhân viên (employeeCode) là bắt buộc');
@@ -2219,61 +2586,36 @@ export class PayrollService {
 
     // Validate danh sách items nếu có
     const items = Array.isArray(data.items) ? data.items : [];
-    let sumIncome = 0;
-    let sumOther = 0;
-    let sumDeduction = 0;
-
     for (const it of items) {
       if (!it.name || typeof it.name !== 'string' || !it.name.trim()) {
         throw new Error('Tên khoản mục không được để trống');
       }
-      const numAmount = Number(it.amount);
-      if (isNaN(numAmount) || numAmount < 0) {
-        throw new Error(`Số tiền của khoản '${it.name}' phải là số không âm (>= 0)`);
-      }
       if (!['INCOME', 'OTHER', 'DEDUCTION'].includes(it.group)) {
         throw new Error(`Nhóm khoản mục '${it.group}' không hợp lệ (INCOME, OTHER, DEDUCTION)`);
       }
-
-      const amt = Math.floor(numAmount);
-      if (it.group === 'INCOME') sumIncome += amt;
-      else if (it.group === 'OTHER') sumOther += amt;
-      else if (it.group === 'DEDUCTION') sumDeduction += amt;
+      toMoney(it.amount, `Số tiền của khoản '${it.name}'`);
     }
 
-    const computedNet = sumIncome + sumOther - sumDeduction;
+    // Server is the source of truth: when items exist the totals are derived from them, and a
+    // client-supplied total can never raise the amount the employee or accounting will see.
+    const itemTotals = this.sumItems(items.map((it) => ({ group: it.group, amount: toMoney(it.amount, 'Số tiền') })));
+    const useItems = items.length > 0;
+    const finalTotalIncome = useItems ? itemTotals.totalIncome : data.totalIncome != null ? toMoney(data.totalIncome, 'Tổng TIỀN LƯƠNG') : BigInt(0);
+    const finalTotalOther = useItems ? itemTotals.totalOther : data.totalOther != null ? toMoney(data.totalOther, 'Tổng CÁC KHOẢN KHÁC') : BigInt(0);
+    const finalTotalDeduction = useItems ? itemTotals.totalDeduction : data.totalDeduction != null ? toMoney(data.totalDeduction, 'Tổng GIẢM TRỪ') : BigInt(0);
+    const finalNetSalary = finalTotalIncome + finalTotalOther - finalTotalDeduction;
+    const finalRemainingAdvance = data.remainingAdvance != null ? toMoney(data.remainingAdvance, 'Tạm ứng còn lại') : BigInt(0);
 
-    // So sánh và sinh cảnh báo nếu số kế toán gửi lệch so với tổng items (KHÔNG CHẶN)
+    // Report (not trust) any client figure that disagrees with the server-derived one.
     const warnings: string[] = [];
-    if (data.totalIncome != null && Math.floor(Number(data.totalIncome)) !== sumIncome) {
-      warnings.push(`Tổng TIỀN LƯƠNG (${data.totalIncome}) lệch so với tổng các khoản mục (${sumIncome})`);
-    }
-    if (data.totalOther != null && Math.floor(Number(data.totalOther)) !== sumOther) {
-      warnings.push(`Tổng CÁC KHOẢN KHÁC (${data.totalOther}) lệch so với tổng các khoản mục (${sumOther})`);
-    }
-    if (data.totalDeduction != null && Math.floor(Number(data.totalDeduction)) !== sumDeduction) {
-      warnings.push(`Tổng GIẢM TRỪ (${data.totalDeduction}) lệch so với tổng các khoản mục (${sumDeduction})`);
-    }
-    if (data.netSalary != null && Math.floor(Number(data.netSalary)) !== computedNet) {
-      warnings.push(
-        `LƯƠNG THỰC LÃNH (${data.netSalary}) lệch so với công thức tính (Tiền lương + Khoản khác - Giảm trừ = ${computedNet})`
-      );
-    }
-
-    // Ưu tiên số kế toán gửi lên; nếu không gửi thì dùng số tính từ items
-    const finalTotalIncome =
-      data.totalIncome != null ? BigInt(Math.floor(Number(data.totalIncome))) : BigInt(sumIncome);
-    const finalTotalOther =
-      data.totalOther != null ? BigInt(Math.floor(Number(data.totalOther))) : BigInt(sumOther);
-    const finalTotalDeduction =
-      data.totalDeduction != null ? BigInt(Math.floor(Number(data.totalDeduction))) : BigInt(sumDeduction);
-    const finalNetSalary =
-      data.netSalary != null ? BigInt(Math.floor(Number(data.netSalary))) : BigInt(computedNet);
-    const finalRemainingAdvance =
-      data.remainingAdvance != null ? BigInt(Math.max(0, Math.floor(Number(data.remainingAdvance)))) : BigInt(0);
+    const differs = (sent: unknown, own: bigint) => sent != null && BigInt(Math.floor(Number(sent))) !== own;
+    if (differs(data.totalIncome, finalTotalIncome)) warnings.push(`Tổng TIỀN LƯƠNG gửi lên (${data.totalIncome}) lệch số máy chủ tính (${finalTotalIncome}); đã dùng số máy chủ`);
+    if (differs(data.totalOther, finalTotalOther)) warnings.push(`Tổng CÁC KHOẢN KHÁC gửi lên (${data.totalOther}) lệch số máy chủ tính (${finalTotalOther}); đã dùng số máy chủ`);
+    if (differs(data.totalDeduction, finalTotalDeduction)) warnings.push(`Tổng GIẢM TRỪ gửi lên (${data.totalDeduction}) lệch số máy chủ tính (${finalTotalDeduction}); đã dùng số máy chủ`);
+    if (differs(data.netSalary, finalNetSalary)) warnings.push(`LƯƠNG THỰC LÃNH gửi lên (${data.netSalary}) lệch công thức (Tiền lương + Khoản khác - Giảm trừ = ${finalNetSalary}); đã dùng số máy chủ`);
 
     const savedSlip = await this.db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "PayrollPeriod" WHERE id = ${periodId} AND "organizationId" = ${organizationId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM "PayrollSlip" WHERE "periodId" = ${periodId} AND "userId" = ${targetUser.id} AND "organizationId" = ${organizationId} FOR UPDATE`;
       const existingSlip = await tx.payrollSlip.findUnique({
         where: {
           periodId_userId: {
@@ -2282,8 +2624,17 @@ export class PayrollService {
           }
         }
       });
+      if (existingSlip) this.assertSlipNotPublished(existingSlip, 'lưu lại phiếu lương');
+      const beforeSnapshot = existingSlip
+        ? {
+            totalIncome: existingSlip.totalIncome,
+            totalOther: existingSlip.totalOther,
+            totalDeduction: existingSlip.totalDeduction,
+            netSalary: existingSlip.netSalary,
+            salaryStatus: existingSlip.salaryStatus
+          }
+        : null;
 
-      if (existingSlip?.salaryStatus === 'PUBLISHED') throw new Error('Phiếu đã phát hành; không được ghi đè số tiền.');
       let currentSlipId: string;
 
       if (existingSlip) {
@@ -2355,12 +2706,26 @@ export class PayrollService {
             slipId: currentSlipId,
             group: it.group as PayrollItemGroup,
             name: it.name.trim(),
-            amount: BigInt(Math.floor(Number(it.amount))),
+            amount: toMoney(it.amount, 'Số tiền'),
             order: it.order != null ? it.order : idx,
             note: it.note ? it.note.trim() : null
           }))
         });
       }
+
+      await writePayrollAuditInTx(tx, organizationId, { id: authUserId, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_SALARY_SLIP_SAVE',
+        resourceType: 'PayrollSlip',
+        resourceId: currentSlipId,
+        before: beforeSnapshot,
+        after: {
+          totalIncome: finalTotalIncome,
+          totalOther: finalTotalOther,
+          totalDeduction: finalTotalDeduction,
+          netSalary: finalNetSalary
+        },
+        extra: { periodId, employeeCode: cleanCode, itemCount: items.length, warningsCount: warnings.length }
+      });
 
       return tx.payrollSlip.findUnique({
         where: { id: currentSlipId },
@@ -2403,7 +2768,8 @@ export class PayrollService {
     organizationId: string,
     periodId: string,
     authUserId: string,
-    slips: SaveSalarySlipDTO[]
+    slips: SaveSalarySlipDTO[],
+    ctx?: { role?: string | null; ip?: string | null }
   ) {
     if (!Array.isArray(slips) || slips.length === 0) {
       throw new Error('Danh sách phiếu lương (slips) không được rỗng');
@@ -2422,7 +2788,7 @@ export class PayrollService {
 
     for (const item of slips) {
       try {
-        const res = await this.saveSalarySlip(organizationId, periodId, authUserId, item);
+        const res = await this.saveSalarySlip(organizationId, periodId, authUserId, item, ctx);
         results.push({
           employeeCode: item.employeeCode,
           success: true,
@@ -2532,7 +2898,14 @@ export class PayrollService {
         return originalUpper.includes(codeUpper);
       });
 
-      if (matchedUser) {
+      const publishedMatch = matchedUser
+        ? await this.db.payrollSlip.findFirst({
+            where: { organizationId, periodId, userId: matchedUser.id, salaryStatus: 'PUBLISHED' },
+            select: { id: true }
+          })
+        : null;
+
+      if (matchedUser && !publishedMatch) {
         // Tìm hoặc tạo slip cho nhân viên này trong kỳ
         let slip = await this.db.payrollSlip.findUnique({
           where: { periodId_userId: { periodId, userId: matchedUser.id } }
@@ -2555,12 +2928,23 @@ export class PayrollService {
 
         await uploadSalarySlipBuffer(file.buffer, objectKey, mimeType);
 
-        await this.db.payrollSlip.update({
-          where: { id: slip.id },
-          data: {
-            salaryFileUrl: objectKey,
-            salaryFileType: mimeType
-          }
+        await this.db.$transaction(async (tx) => {
+          await this.lockSlip(tx, organizationId, slip!.id);
+          const current: any = await tx.payrollSlip.findFirst({ where: { id: slip!.id, organizationId } });
+          if (!current) throw new Error('Không tìm thấy phiếu lương');
+          this.assertSlipNotPublished(current, 'đổi file đính kèm');
+          await tx.payrollSlip.update({
+            where: { id: slip!.id },
+            data: { salaryFileUrl: objectKey, salaryFileType: mimeType }
+          });
+          await writePayrollAuditInTx(tx, organizationId, { id: authUserId }, {
+            action: 'PAYROLL_SALARY_FILE_ASSIGN',
+            resourceType: 'PayrollSlip',
+            resourceId: slip!.id,
+            before: { salaryFileUrl: current.salaryFileUrl ?? null },
+            after: { salaryFileUrl: objectKey },
+            extra: { periodId, via: 'auto-match' }
+          });
         });
 
         matchedResults.push({
@@ -2606,48 +2990,75 @@ export class PayrollService {
     organizationId: string,
     periodId: string,
     authUserId: string,
-    data: { userId?: string; slipId?: string; fileKey: string; mimeType: string }
+    data: { userId?: string; slipId?: string; fileKey: string; mimeType: string },
+    ctx?: { role?: string | null; ip?: string | null }
   ) {
-    if (!data.fileKey) {
+    if (!data || typeof data.fileKey !== 'string' || !data.fileKey) {
       throw new Error('Thiếu đường dẫn file (fileKey)');
     }
-
-    let slipId = data.slipId;
-    if (!slipId) {
-      if (!data.userId) {
-        throw new Error('Vui lòng chọn nhân viên hoặc phiếu lương cần gán file');
-      }
-      let slip = await this.db.payrollSlip.findUnique({
-        where: { periodId_userId: { periodId, userId: data.userId } }
-      });
-      if (!slip) {
-        slip = await this.db.payrollSlip.create({
-          data: {
-            organizationId,
-            periodId,
-            userId: data.userId,
-            status: 'DRAFT',
-            salaryStatus: 'DRAFT'
-          }
-        });
-      }
-      slipId = slip.id;
+    // A client-sent key is only a claim: it must live under this organisation and this period.
+    const expectedPrefix = `${organizationId}/${periodId}/`;
+    if (
+      !data.fileKey.startsWith(expectedPrefix) ||
+      data.fileKey.length > 512 ||
+      data.fileKey.split('/').some((part) => part === '..' || part === '.' || part === '') ||
+      data.fileKey.includes('\\')
+    ) {
+      throw new Error('File không thuộc tổ chức hoặc kỳ lương này');
+    }
+    const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    const mimeType = data.mimeType || 'application/pdf';
+    if (!ALLOWED.includes(mimeType)) throw new Error('Định dạng file không được hỗ trợ');
+    // The key is only a claim until the object is proven to exist in storage (fails closed on lookup errors).
+    if (!(await salarySlipObjectExists(data.fileKey))) {
+      throw new Error('File không tồn tại trong kho lưu trữ');
     }
 
-    const updatedSlip = await this.db.payrollSlip.update({
-      where: { id: slipId },
-      data: {
-        salaryFileUrl: data.fileKey,
-        salaryFileType: data.mimeType || 'application/pdf'
-      },
-      include: {
-        user: {
-          select: { id: true, fullName: true, employeeCode: true }
+    const updatedSlip = await this.db.$transaction(async (tx) => {
+      const period = await tx.payrollPeriod.findFirst({ where: { id: periodId, organizationId } });
+      if (!period) throw new Error('Không tìm thấy kỳ công / kỳ lương');
+
+      let slip: any;
+      if (data.slipId) {
+        // The slip must belong to this organisation AND this period; ids from the client are never trusted alone.
+        slip = await tx.payrollSlip.findFirst({ where: { id: data.slipId, organizationId, periodId } });
+        if (!slip) throw new Error('Không tìm thấy phiếu lương trong kỳ này');
+      } else {
+        if (!data.userId) throw new Error('Vui lòng chọn nhân viên hoặc phiếu lương cần gán file');
+        const employee = await tx.user.findFirst({ where: { id: data.userId, organizationId, isActive: true }, select: { id: true } });
+        if (!employee) throw new Error('Nhân viên không tồn tại, không thuộc cùng tổ chức hoặc đã bị vô hiệu hóa');
+        slip = await tx.payrollSlip.findUnique({ where: { periodId_userId: { periodId, userId: employee.id } } });
+        if (!slip) {
+          slip = await tx.payrollSlip.create({
+            data: { organizationId, periodId, userId: employee.id, status: 'DRAFT', salaryStatus: 'DRAFT' }
+          });
         }
       }
+
+      await this.lockSlip(tx, organizationId, slip.id);
+      const locked: any = await tx.payrollSlip.findFirst({ where: { id: slip.id, organizationId, periodId } });
+      if (!locked) throw new Error('Không tìm thấy phiếu lương trong kỳ này');
+      this.assertSlipNotPublished(locked, 'đổi file đính kèm');
+
+      const updated = await tx.payrollSlip.update({
+        where: { id: slip.id },
+        data: { salaryFileUrl: data.fileKey, salaryFileType: mimeType },
+        include: { user: { select: { id: true, fullName: true, employeeCode: true } } }
+      });
+
+      await writePayrollAuditInTx(tx, organizationId, { id: authUserId, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_SALARY_FILE_ASSIGN',
+        resourceType: 'PayrollSlip',
+        resourceId: slip.id,
+        before: { salaryFileUrl: locked.salaryFileUrl ?? null },
+        after: { salaryFileUrl: data.fileKey },
+        extra: { periodId, userId: updated.userId }
+      });
+      return updated;
     });
 
-    return updatedSlip;
+    // Prisma rows carry BigInt, which JSON cannot encode: always hand back the serialized form.
+    return this.serializeSlip(updatedSlip);
   }
 
   /**
@@ -2657,9 +3068,10 @@ export class PayrollService {
     organizationId: string,
     slipId: string,
     authUserId: string,
-    file: Express.Multer.File
+    file: Express.Multer.File,
+    ctx?: { role?: string | null; ip?: string | null }
   ) {
-    const slip = await this.db.payrollSlip.findFirst({
+    const slip: any = await this.db.payrollSlip.findFirst({
       where: { id: slipId, organizationId },
       include: {
         user: { select: { id: true, employeeCode: true, fullName: true } }
@@ -2669,6 +3081,7 @@ export class PayrollService {
     if (!slip) {
       throw new Error('Không tìm thấy phiếu lương');
     }
+    this.assertSlipNotPublished(slip, 'thay file đính kèm');
 
     const rawExt = path.extname(file.originalname).toLowerCase();
     const mimeType = file.mimetype || (rawExt === '.pdf' ? 'application/pdf' : 'image/jpeg');
@@ -2677,20 +3090,29 @@ export class PayrollService {
 
     await uploadSalarySlipBuffer(file.buffer, objectKey, mimeType);
 
-    const updated = await this.db.payrollSlip.update({
-      where: { id: slipId },
-      data: {
-        salaryFileUrl: objectKey,
-        salaryFileType: mimeType
-      },
-      include: {
-        user: {
-          select: { id: true, fullName: true, employeeCode: true }
-        }
-      }
+    const updated = await this.db.$transaction(async (tx) => {
+      await this.lockSlip(tx, organizationId, slipId);
+      // Re-check under the lock: the slip may have been published while the upload was running.
+      const current: any = await tx.payrollSlip.findFirst({ where: { id: slipId, organizationId } });
+      if (!current) throw new Error('Không tìm thấy phiếu lương');
+      this.assertSlipNotPublished(current, 'thay file đính kèm');
+      const row = await tx.payrollSlip.update({
+        where: { id: slipId },
+        data: { salaryFileUrl: objectKey, salaryFileType: mimeType },
+        include: { user: { select: { id: true, fullName: true, employeeCode: true } } }
+      });
+      await writePayrollAuditInTx(tx, organizationId, { id: authUserId, role: ctx?.role, ip: ctx?.ip }, {
+        action: 'PAYROLL_SALARY_FILE_REPLACE',
+        resourceType: 'PayrollSlip',
+        resourceId: slipId,
+        before: { salaryFileUrl: current.salaryFileUrl ?? null },
+        after: { salaryFileUrl: objectKey },
+        extra: { filename: file.originalname, size: file.size }
+      });
+      return row;
     });
 
-    return updated;
+    return this.serializeSlip(updated);
   }
 
   /**
@@ -2710,6 +3132,9 @@ export class PayrollService {
       throw new Error('Phiếu lương này chưa có file đính kèm');
     }
 
+    if (!PayrollService.keyBelongsToOrg(organizationId, slip.salaryFileUrl)) {
+      throw new Error('File đính kèm không thuộc tổ chức này');
+    }
     const signedUrl = await getSalarySlipSignedUrl(slip.salaryFileUrl, 600);
     return {
       url: signedUrl,
@@ -2724,7 +3149,7 @@ export class PayrollService {
 
   /**
    * Nhân viên lấy danh sách phiếu lương của CHÍNH MÌNH
-   * CHỈ trả phiếu đã PUBLISHED của chính người dùng, kỳ chưa bị thu hồi (hỗ trợ gửi từng người)
+   * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
    * Trả signed URL thời hạn ~10 phút
    */
   public async getMySalarySlips(organizationId: string, userId: string) {
@@ -2734,7 +3159,7 @@ export class PayrollService {
         userId,
         salaryStatus: 'PUBLISHED',
         period: {
-          salaryStatus: { not: 'REVOKED' }
+          salaryStatus: 'PUBLISHED'
         }
       },
       include: {
@@ -2755,7 +3180,7 @@ export class PayrollService {
     const result = [];
     for (const s of slips) {
       let signedUrl: string | null = null;
-      if (s.salaryFileUrl) {
+      if (s.salaryFileUrl && PayrollService.keyBelongsToOrg(organizationId, s.salaryFileUrl)) {
         try {
           signedUrl = await getSalarySlipSignedUrl(s.salaryFileUrl, 600);
         } catch (e) {
@@ -2793,7 +3218,7 @@ export class PayrollService {
 
   /**
    * Nhân viên xem chi tiết 1 phiếu lương của CHÍNH MÌNH
-   * CHỈ trả phiếu đã PUBLISHED của chính người dùng, kỳ chưa bị thu hồi (hỗ trợ gửi từng người)
+   * CHỈ trả về khi salaryStatus = 'PUBLISHED' VÀ period.salaryStatus = 'PUBLISHED'
    * Nếu không tìm thấy hoặc chưa PUBLISHED: trả về null (Controller trả 404)
    * Trả signed URL thời hạn ~10 phút
    */
@@ -2805,7 +3230,7 @@ export class PayrollService {
         userId,
         salaryStatus: 'PUBLISHED',
         period: {
-          salaryStatus: { not: 'REVOKED' }
+          salaryStatus: 'PUBLISHED'
         }
       },
       include: {
@@ -2838,7 +3263,7 @@ export class PayrollService {
     if (!slip) return null;
 
     let signedUrl: string | null = null;
-    if (slip.salaryFileUrl) {
+    if (slip.salaryFileUrl && PayrollService.keyBelongsToOrg(organizationId, slip.salaryFileUrl)) {
       try {
         signedUrl = await getSalarySlipSignedUrl(slip.salaryFileUrl, 600);
       } catch (e) {

@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Công &amp; Lương - mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng mobile Công & Lương */
+.m .btn{min-height:44px}
+.m .seg button{min-height:44px;flex:1}
+.m .inp{min-height:44px}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:var(--ink2);font-weight:500;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);text-decoration:none;font:500 12px/16px Geist,sans-serif;gap:2px;text-align:center}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+.tabbtn{all:unset;cursor:pointer;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);font:500 12px/16px Geist,sans-serif;gap:2px;text-align:center;box-sizing:border-box}
+.tabbtn:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.emp{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;padding:12px 16px;border-top:1px solid var(--line);min-height:64px}
+.emp:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.emp.on{background:var(--tint)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.2);padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px;z-index:6;max-height:88%;overflow:auto;box-sizing:border-box}
+.sheet-bg{position:absolute;inset:0;background:rgba(18,26,43,.32);z-index:5}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bc);margin:0 auto}
+.daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dcell{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;border-radius:8px;border:1px solid var(--line);box-sizing:border-box;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px;font-weight:500}
+.dcell .dn{font:500 10px/12px Geist,sans-serif;color:var(--ink3)}
+.dcell.flag{background:var(--wb);color:var(--wt);border-color:var(--wb);font-weight:600}
+.dcell.sel{box-shadow:inset 0 0 0 2px var(--navy)}
+.dcell:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.dnone{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;border-radius:8px;border:1px dashed var(--line);color:var(--bc);font-size:12px;box-sizing:border-box}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;margin:0}
+.kv dt{color:var(--ink2);font:500 12px/20px Geist,sans-serif}
+.kv dd{margin:0}
+</style>
+</helmet>
+<div class="m" style="position:relative;width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <header style="padding:16px 16px 0;display:flex;flex-direction:column;gap:12px">
+    <span class="sample" style="align-self:flex-start">DỮ LIỆU MẪU - bản thiết kế</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="min-width:0">
+        <div style="font:600 11px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase">Quản lý công và lương</div>
+        <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Công &amp; Lương</h1>
+      </div>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div style="flex:1">
+        <label class="lbl" for="m-role">Vai trò (bản mẫu)</label>
+        <select class="inp" id="m-role" onChange="{{setRole}}">
+          <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+          <option value="ADMIN">ADMIN</option>
+          <option value="ACCOUNTANT">ACCOUNTANT</option>
+          <option value="IT">IT</option>
+          <option value="IT_DEV">IT + developer</option>
+        </select>
+      </div>
+      <div style="flex:1">
+        <label class="lbl" for="m-st">Trạng thái (bản mẫu)</label>
+        <select class="inp" id="m-st" onChange="{{setSt}}">
+          <option value="normal">Bình thường</option>
+          <option value="empty">Trống</option>
+          <option value="error">Lỗi</option>
+          <option value="denied">Không có quyền</option>
+          <option value="loading">Đang tải</option>
+        </select>
+      </div>
+    </div>
+    <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Đang xem: {{roleLabel}} · {{stLabel}}</div>
+    <div>
+      <label class="lbl" for="m-period">Kỳ làm việc</label>
+      <input class="inp" id="m-period" type="month" value="2026-10" min="2000-01" max="2100-12">
+    </div>
+    <div class="tabs" role="navigation" aria-label="Khu vực Công &amp; Lương">
+      <a href="TimesheetsMobile.dc.html" aria-current="page">Kiểm tra chấm công</a>
+      <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+        <a href="PayrollPeriods.dc.html">Lập &amp; gửi lương<span class="mk role">FIN</span></a>
+      </sc-if>
+    </div>
+  </header>
+
+  <main style="flex:1;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px">
+    <div class="seg" role="group" aria-label="Chế độ xem công hệ thống" style="display:flex">
+      <button aria-pressed="{{vSummary}}" onClick="{{setSummary}}">Tổng hợp</button>
+      <button aria-pressed="{{vDays}}" onClick="{{setDays}}">Từng ngày</button>
+      <button aria-pressed="{{vReview}}" onClick="{{setReview}}">Cần xác nhận ({{reviewDays}})</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <div style="flex:1">
+        <label for="m-q" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Tìm nhân viên</label>
+        <input class="inp" id="m-q" type="search" placeholder="Tên, mã NV, phòng ban…" value="{{q}}" onChange="{{setQ}}">
+      </div>
+      <button class="btn" title="Tải lại" aria-label="Tải lại" style="padding:0 12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 4v6h-6"></path><path d="M1 20v-6h6"></path><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"></path></svg></button>
+      <button class="btn" onClick="{{toggleMore}}" aria-haspopup="menu" aria-expanded="{{moreOpen}}" aria-label="Thêm thao tác">Thêm ▾</button>
+    </div>
+    <sc-if value="{{moreOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="card" role="menu" aria-label="Thao tác khác" style="padding:6px;display:flex;flex-direction:column">
+        <button role="menuitem" class="btn ghost" onClick="{{openExp}}" style="justify-content:flex-start">Xuất bảng công (Excel tổng hợp &amp; chi tiết ngày)</button>
+        <button role="menuitem" class="btn ghost" onClick="{{toggleMore}}" style="justify-content:flex-start">Xuất công hệ thống toàn kỳ · Cong-he-thong-2026-10.xlsx</button>
+        <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}"><a role="menuitem" class="btn ghost" href="PayrollImport.dc.html" style="justify-content:flex-start;text-decoration:none">Import bảng công<span class="mk role">FIN</span></a></sc-if>
+        <a role="menuitem" class="btn ghost" href="DailyReconciliation.dc.html" style="justify-content:flex-start;text-decoration:none">Tra cứu ca / số lần check-in từng ngày</a>
+        <a role="menuitem" class="btn ghost" href="PayrollPeriods.dc.html" style="justify-content:flex-start;text-decoration:none">Mở kỳ Excel / phiếu lương</a>
+        <a role="menuitem" class="btn ghost" href="PayrollImport.dc.html" style="justify-content:flex-start;text-decoration:none">Xem hướng dẫn bằng hình ảnh</a>
+      </div>
+    </sc-if>
+
+    <details class="card" style="padding:10px 12px">
+      <summary style="cursor:pointer;font-weight:500">Công hệ thống · chưa phải bảng Excel / lương đã duyệt</summary>
+      <div style="color:var(--ink2);margin-top:6px"><a href="PayrollPeriods.dc.html">Mở kỳ Excel / phiếu lương</a> (mọi vai trò; ADMIN/IT gặp panel từ chối)</div>
+    </details>
+
+    <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
+      <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+        <div role="status" style="color:var(--ink2)">Đang tổng hợp công tháng 2026-10…</div>
+        <div class="sk" style="width:60%"></div><div class="sk" style="width:92%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:70%"></div>
+      </div>
+    </sc-if>
+    <sc-if value="{{isError}}" hint-placeholder-val="{{ false }}">
+      <div class="card" role="alert" style="padding:16px;border-color:var(--dt);display:flex;flex-direction:column;gap:8px">
+        <div style="font-weight:600;color:var(--dt)">Không tải được bảng công. Vui lòng thử lại.</div>
+        <button class="btn">Thử lại</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{isDenied}}" hint-placeholder-val="{{ false }}">
+      <div class="card" role="alert" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <div style="font-weight:600">Không có quyền xem công từ app</div>
+        <div style="color:var(--ink2)">Tài khoản chưa có quyền xem dữ liệu công từ app (reports.view). Quyền lương được kiểm tra riêng.</div>
+        <div style="color:var(--ink2)">{{deniedWho}}<span class="mk ask">?</span></div>
+        <a class="btn" href="DashboardMobile.dc.html" style="text-decoration:none;justify-content:center">Về Bảng điều khiển</a>
+      </div>
+    </sc-if>
+    <sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}">
+      <div class="card" style="padding:24px 16px;text-align:center;color:var(--ink2);display:flex;flex-direction:column;gap:12px">
+        <div>{{emptyText}}</div>
+        <button class="btn" onClick="{{clearQ}}">Bỏ tìm kiếm</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isNormal}}" hint-placeholder-val="{{ true }}">
+      <div class="card" style="padding:10px 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:baseline">
+        <div><span class="amt" style="font-size:16px">{{empCount}}</span> nhân viên</div>
+        <div><span class="amt" style="font-size:16px">{{reviewDays}}</span> ngày cần xác nhận<span class="mk ask">?</span></div>
+        <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;flex:1 1 100%">Công chuẩn tham chiếu 28 · tháng − 2 = 29<span class="mk ask">?</span></div>
+      </div>
+
+      <sc-if value="{{vReview}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="m-rev">
+          <div style="padding:12px 16px">
+            <h2 id="m-rev" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Các ngày cần xác nhận</h2>
+            <div style="color:var(--ink2)">Đối chiếu trước khi kế toán nhập hoặc chốt công. Các cảnh báo dưới đây chưa tự thay đổi công, lương.</div>
+          </div>
+          <sc-for list="{{reviewRows}}" as="v" hint-placeholder-count="5">
+            <button class="emp" onClick="{{v.pick}}" aria-label="Mở chi tiết: {{v.name}}, {{v.date}}">
+              <span style="flex:1;min-width:0">
+                <span style="display:block;font-weight:600">{{v.name}}</span>
+                <span style="display:block;color:var(--ink2)">{{v.date}} · {{v.hours}} giờ ghi nhận</span>
+                <span class="chip warn" style="margin-top:4px">{{v.reasons}}</span>
+              </span>
+              <span aria-hidden="true" style="color:var(--ink3)">›</span>
+            </button>
+          </sc-for>
+          <div style="padding:12px 16px;border-top:1px solid var(--line)"><a class="btn" href="DailyReconciliation.dc.html" style="text-decoration:none;width:100%;justify-content:center;box-sizing:border-box">Tra cứu ca / số lần check-in từng ngày</a></div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{vList}}" hint-placeholder-val="{{ true }}">
+        <section class="card" aria-labelledby="m-list">
+          <div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+            <h2 id="m-list" style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{listTitle}}</h2>
+            <span style="color:var(--ink3);font:500 12px/16px Geist,sans-serif;white-space:nowrap">tháng 2026-10</span>
+          </div>
+          <sc-for list="{{empRows}}" as="r" hint-placeholder-count="6">
+            <button class="emp {{r.cls}}" onClick="{{r.pick}}" aria-label="Mở ngày công của {{r.name}}">
+              <span style="flex:1;min-width:0">
+                <span style="display:block;font-weight:600">{{r.name}}</span>
+                <span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{r.code}} · {{r.dept}}</span>
+                <span style="display:block;color:var(--ink2);margin-top:2px"><span class="amt">{{r.days}}</span> ngày công · <span class="amt">{{r.total}}</span> h · TC <span class="amt">{{r.ot}}</span> h</span>
+              </span>
+              <span class="chip {{r.sigCls}}">{{r.signals}} dấu hiệu</span>
+              <span aria-hidden="true" style="color:var(--ink3)">›</span>
+            </button>
+          </sc-for>
+        </section>
+      </sc-if>
+      <div style="color:var(--ink2);font:500 12px/16px Geist,sans-serif">{{pageText}} · phân trang chỉ hiện khi &gt; 30</div>
+    </sc-if>
+
+    <div style="color:var(--ink2);border-top:1px solid var(--line);padding-top:12px">— Chưa có ghi nhận · • Cần kiểm tra · Lương, tăng ca và khoản thưởng vẫn cần người có quyền duyệt.</div>
+  </main>
+
+  <nav aria-label="Điều hướng chính" style="position:sticky;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--line);z-index:4">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+      <a class="tab" href="{{t.href}}" aria-current="{{t.cur}}"><span class="chip mute" aria-hidden="true" style="padding:0 6px">{{t.mono}}</span>{{t.label}}</a>
+    </sc-for>
+    <sc-if value="{{hasMore}}" hint-placeholder-val="{{ true }}">
+      <button class="tabbtn" aria-haspopup="menu" aria-label="Thêm mục điều hướng"><span class="chip mute" aria-hidden="true" style="padding:0 6px">…</span>Thêm</button>
+    </sc-if>
+  </nav>
+
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+    <div class="sheet-bg"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-sheet">
+      <div class="grab" aria-hidden="true"></div>
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <div style="flex:1;min-width:0">
+          <h2 id="m-sheet" style="margin:0;font-size:16px;line-height:24px;font-weight:600">{{sel.name}}</h2>
+          <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{sel.code}} · {{sel.dept}} · tháng 2026-10</div>
+        </div>
+        <button class="btn" onClick="{{closeSel}}" aria-label="Đóng chi tiết ngày công" style="padding:0 12px">×</button>
+      </div>
+      <div class="daygrid" role="group" aria-label="Chọn ngày trong tháng">
+        <sc-for list="{{selCells}}" as="c" hint-placeholder-count="31">
+          <sc-if value="{{c.has}}" hint-placeholder-val="{{ true }}"><button class="dcell {{c.cls}}" onClick="{{c.pick}}" aria-label="{{c.aria}}"><span class="dn">{{c.d}}</span>{{c.txt}}</button></sc-if>
+          <sc-if value="{{c.none}}" hint-placeholder-val="{{ false }}"><span class="dnone" title="Chưa có ghi nhận trong dữ liệu trả về"><span class="dn">{{c.d}}</span>—</span></sc-if>
+        </sc-for>
+      </div>
+      <sc-if value="{{hasDay}}" hint-placeholder-val="{{ true }}">
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font:600 11px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink3);text-transform:uppercase">Chi tiết công hệ thống</span><span style="font-weight:600">ngày {{day.date}}</span><span class="chip {{day.flagCls}}">{{day.flagText}}</span></div>
+          <dl class="kv">
+            <dt>Vào ca</dt><dd class="amt">{{day.start}}</dd>
+            <dt>Kết thúc</dt><dd class="amt">{{day.end}}</dd>
+            <dt>Giờ làm</dt><dd><span class="amt">{{day.hours}}</span> giờ</dd>
+            <dt>Giờ tăng ca ghi nhận</dt><dd><span class="amt">{{day.ot}}</span> giờ — chưa phải tiền tăng ca</dd>
+            <dt>Địa điểm</dt><dd>{{day.loc}}</dd>
+            <dt>Xin phép</dt><dd>{{day.leave}}</dd>
+            <dt>Cần kiểm tra</dt><dd>{{day.reasons}}</dd>
+            <dt>Ghi chú server</dt><dd>{{day.note}}</dd>
+          </dl>
+          <div style="color:var(--ink2)">Chỉ xem bằng chứng. Không tự duyệt, sửa công hoặc ghi đè dữ liệu Excel.</div>
+          <a class="btn pri" href="Employee.dc.html" style="text-decoration:none;justify-content:center">Xem lộ trình &amp; check-in ngày này</a>
+          <a class="btn" href="DailyReconciliation.dc.html" style="text-decoration:none;justify-content:center">Đối soát ngày này</a>
+        </div>
+      </sc-if>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{expOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="sheet-bg"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-exp">
+      <div class="grab" aria-hidden="true"></div>
+      <div style="display:flex;align-items:flex-start;gap:8px">
+        <div style="flex:1;min-width:0">
+          <h2 id="m-exp" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Xuất bảng công Excel</h2>
+          <div style="color:var(--ink2)">Tải file .xlsx gồm sheet Tổng hợp &amp; Chi tiết ngày</div>
+        </div>
+        <button class="btn" onClick="{{closeExp}}" aria-label="Đóng xuất bảng công" style="padding:0 12px">×</button>
+      </div>
+      <div class="seg" role="group" aria-label="Chế độ xuất" style="display:flex">
+        <button aria-pressed="{{emMonth}}" onClick="{{setEmMonth}}">Theo tháng</button>
+        <button aria-pressed="{{emRange}}" onClick="{{setEmRange}}">Khoảng ngày (≤ 31)</button>
+      </div>
+      <sc-if value="{{emMonth}}" hint-placeholder-val="{{ true }}">
+        <div><label class="lbl" for="m-ex-month">Chọn tháng</label><input class="inp" id="m-ex-month" type="month" value="2026-10"></div>
+      </sc-if>
+      <sc-if value="{{emRange}}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;gap:8px">
+          <div style="flex:1"><label class="lbl" for="m-ex-from">Từ ngày</label><input class="inp" id="m-ex-from" type="date" value="2026-10-01"></div>
+          <div style="flex:1"><label class="lbl" for="m-ex-to">Đến ngày</label><input class="inp" id="m-ex-to" type="date" value="2026-11-05"></div>
+        </div>
+        <div role="alert" class="card" style="padding:10px 12px;border-color:var(--dt);color:var(--dt)">Khoảng thời gian tối đa để xuất bảng công là 31 ngày</div>
+      </sc-if>
+      <div><label class="lbl" for="m-ex-dept">Phòng ban / Đơn vị</label><select class="inp" id="m-ex-dept"><option>Tất cả phòng ban</option><option>Kho Bình Tân</option><option>Tuyến 3</option><option>Tuyến 5</option><option>Văn phòng</option></select></div>
+      <div><label class="lbl" for="m-ex-user">Nhân viên cụ thể</label><select class="inp" id="m-ex-user"><option>Tất cả nhân viên</option><option>Nguyễn Văn A (mẫu) (NV001)</option><option>Trần Thị B (mẫu) (NV002)</option></select></div>
+      <details class="card" style="padding:10px 12px;background:var(--canvas)">
+        <summary style="cursor:pointer;font-weight:600">Quy tắc tính toán áp dụng</summary>
+        <ul style="margin:6px 0 0;padding-left:18px;color:var(--ink2)">
+          <li>08:00–11:30 &amp; 13:00–17:30, 8.0 giờ/ngày công</li>
+          <li>Trễ sau 08:15; ca tăng ca (≥ 17:30) miễn trễ</li>
+          <li>Sau 17:30 là tăng ca · nghỉ phép duyệt ghi "P"</li>
+          <li>Múi giờ Asia/Ho_Chi_Minh</li>
+        </ul>
+      </details>
+      <div style="color:var(--ink3);font:500 12px/16px Geist,sans-serif">Bang_Cham_Cong_2026-10-01_den_2026-10-31.xlsx · "Đang tạo file Excel..." → "Đã xuất file thành công! Đang đóng cửa sổ..." (1,5 s) · lỗi 401/403/404/500 ánh xạ như desktop · không đóng bằng vuốt/backdrop</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onClick="{{closeExp}}" style="flex:1;justify-content:center">Hủy</button>
+        <button class="btn pri" style="flex:1;justify-content:center">Tải file .xlsx</button>
+      </div>
+    </section>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'SUPER_ADMIN', st: 'normal', view: 'summary', q: '', more: false, selEmp: 0, selDay: 9, exp: false, expMode: 'month' };
+  }
+  renderVals() {
+    const S = this.state;
+    const role = S.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const stLabels = { normal: 'Bình thường', empty: 'Trống', error: 'Lỗi', denied: 'Không có quyền', loading: 'Đang tải' };
+    const isFin = baseRole === 'SUPER_ADMIN' || baseRole === 'ACCOUNTANT';
+    const tabSets = {
+      SUPER_ADMIN: [['Bảng điều khiển', 'DashboardMobile.dc.html', 'BĐ'], ['Công & Lương', 'TimesheetsMobile.dc.html', 'CL', 'page'], ['Kế toán', 'OverviewMobile.dc.html', 'KT'], ['Đơn nghỉ phép', 'LeavesMobile.dc.html', 'NP']],
+      ADMIN: [['Bảng điều khiển', 'DashboardMobile.dc.html', 'BĐ'], ['Công & Lương', 'TimesheetsMobile.dc.html', 'CL', 'page'], ['Đơn nghỉ phép', 'LeavesMobile.dc.html', 'NP'], ['Báo cáo', 'Reports.dc.html', 'BC']],
+      ACCOUNTANT: [['Bảng điều khiển', 'DashboardMobile.dc.html', 'BĐ'], ['Công & Lương', 'TimesheetsMobile.dc.html', 'CL', 'page'], ['Kế toán', 'OverviewMobile.dc.html', 'KT'], ['Thư viện ảnh', 'Gallery.dc.html', 'TV']],
+      IT: [['Bảng điều khiển', 'DashboardMobile.dc.html', 'BĐ'], ['Công & Lương', 'TimesheetsMobile.dc.html', 'CL', 'page'], ['Nhật ký', 'AuditLog.dc.html', 'NK'], ['Thư viện ảnh', 'Gallery.dc.html', 'TV']],
+      IT_DEV: [['Bảng điều khiển', 'DashboardMobile.dc.html', 'BĐ'], ['Công & Lương', 'TimesheetsMobile.dc.html', 'CL', 'page'], ['Nhật ký', 'AuditLog.dc.html', 'NK'], ['Dev', 'Dev.dc.html', 'DV']]
+    };
+    const tabs = tabSets[role].map(t => ({ label: t[0], href: t[1], mono: t[2], cur: t[3] || false }));
+
+    const emp = [
+      { code: 'NV001', name: 'Nguyễn Văn A (mẫu)', dept: 'Kho Bình Tân' },
+      { code: 'NV002', name: 'Trần Thị B (mẫu)', dept: 'Kho Bình Tân' },
+      { code: 'NV003', name: 'Lê Văn C (mẫu)', dept: 'Tuyến 3' },
+      { code: 'NV004', name: 'Phạm D (mẫu)', dept: 'Tuyến 3' },
+      { code: 'NV005', name: 'Hoàng E (mẫu)', dept: 'Văn phòng' },
+      { code: 'NV006', name: 'Vũ Thị F (mẫu)', dept: 'Văn phòng' },
+      { code: 'NV007', name: 'Đặng G (mẫu)', dept: 'Tuyến 5' },
+      { code: 'NV008', name: 'Bùi H (mẫu)', dept: 'Tuyến 5' }
+    ];
+    const DAYS = 31;
+    const isWk = (d) => { const dow = (d + 3) % 7; return dow === 0 || dow === 6; };
+    const mkCell = (i, d) => {
+      if (isWk(d)) return null;
+      const late = (i + d) % 9 === 0;
+      const forgot = (i * 4 + d) % 13 === 0;
+      const leave = i === 1 && d === 14;
+      const ot = (!forgot && !leave && (i * 5 + d * 3) % 7 === 0) ? 1.5 : 0;
+      const h = leave ? 0 : (forgot ? 4.5 : 8 + ot);
+      return { h, ot, late, forgot, leave };
+    };
+    const fmt = (n) => String(Math.round(n * 10) / 10);
+    const dd = (d) => (d < 10 ? '0' : '') + d;
+    const data = emp.map((e, i) => {
+      const cells = []; let days = 0, total = 0, ot = 0, signals = 0;
+      for (let d = 1; d <= DAYS; d++) {
+        const c = mkCell(i, d); cells.push(c);
+        if (c) { if (c.h > 0) days++; total += c.h; ot += c.ot; if (c.late) signals++; if (c.forgot) signals++; }
+      }
+      return { i, code: e.code, name: e.name, dept: e.dept, cells, days, total, ot, signals };
+    });
+    const ql = (S.q || '').toLocaleLowerCase('vi');
+    const match = (e) => !ql || e.code.toLocaleLowerCase('vi').indexOf(ql) >= 0 || e.name.toLocaleLowerCase('vi').indexOf(ql) >= 0 || e.dept.toLocaleLowerCase('vi').indexOf(ql) >= 0;
+    const shown = data.filter(match);
+    const reviewAll = [];
+    data.forEach(e => e.cells.forEach((c, idx) => { if (c && (c.late || c.forgot)) reviewAll.push({ e, d: idx + 1, c }); }));
+    const reviewShown = reviewAll.filter(r => match(r.e));
+    const reasonsOf = (c) => { const r = []; if (c.forgot) r.push('Cần xác nhận kết thúc ca'); if (c.late) r.push('Có ghi nhận đi trễ'); return r; };
+
+    const st = S.st;
+    const scopeDenied = st === 'normal' && baseRole === 'ACCOUNTANT';
+    const isNormal = st === 'normal' && !scopeDenied;
+    const isDenied = st === 'denied' || scopeDenied;
+    const deniedWho = scopeDenied
+      ? 'ACCOUNTANT: resolveScope default-deny, reports.view không seed → bảng rỗng/403; bản mẫu hiện panel thay cho số 0.'
+      : 'Vai trò bị từ chối theo ma trận: ACCOUNTANT (resolveScope); tài khoản chưa có reports.view.';
+    const view = S.view;
+    const emptyTexts = { summary: 'Không có nhân viên phù hợp với kỳ hoặc tìm kiếm.', days: 'Không có nhân viên phù hợp. Thử bỏ tìm kiếm hoặc chọn kỳ khác.', review: 'Không có cảnh báo đi trễ / quên kết thúc ca trong dữ liệu đang xem. Điều này chưa thay cho việc duyệt công.' };
+
+    const selE = S.selEmp === null ? null : data[S.selEmp];
+    const selDay = S.selDay;
+    const selC = selE && selDay ? selE.cells[selDay - 1] : null;
+    let dayVals = {};
+    if (selE && selC) {
+      const rs = reasonsOf(selC); const flagged = rs.length > 0;
+      dayVals = {
+        date: dd(selDay) + '/10/2026',
+        start: selC.leave ? 'Chưa ghi nhận' : (selC.late ? '08:27' : '07:58'),
+        end: selC.leave ? 'Chưa ghi nhận' : (selC.forgot ? 'Chưa ghi nhận' : (selC.ot > 0 ? '19:02' : '17:33')),
+        hours: fmt(selC.h), ot: fmt(selC.ot),
+        loc: selC.leave ? 'Không có dữ liệu' : selE.dept + ' (mẫu)',
+        leave: selC.leave ? 'P (nghỉ phép đã duyệt)' : 'Không có dữ liệu',
+        reasons: flagged ? rs.join(' · ') : 'Không có cờ cảnh báo',
+        note: selC.forgot ? 'Ca chưa có endTime' : 'Không có',
+        flagCls: flagged ? 'warn' : 'ok', flagText: flagged ? 'Cần kiểm tra' : 'Không có cờ'
+      };
+    }
+    const selCells = selE ? selE.cells.map((c, idx) => {
+      const d = idx + 1;
+      if (!c) return { has: false, none: true, d };
+      const flagged = c.late || c.forgot;
+      return { has: true, none: false, d, txt: fmt(c.h) + (flagged ? '•' : ''), cls: (flagged ? 'flag' : '') + (selDay === d ? ' sel' : ''), aria: selE.name + ', ngày ' + d + ', ' + fmt(c.h) + ' giờ' + (flagged ? ', cần kiểm tra' : ''), pick: () => this.setState({ selDay: d }) };
+    }) : [];
+    const total = view === 'review' ? reviewShown.length : shown.length;
+    return {
+      roleLabel: roleLabels[role], stLabel: stLabels[st],
+      setRole: (e) => this.setState({ role: e && e.target ? e.target.value : 'SUPER_ADMIN' }),
+      setSt: (e) => this.setState({ st: e && e.target ? e.target.value : 'normal' }),
+      isFin, tabs, hasMore: role !== 'ACCOUNTANT',
+      vSummary: view === 'summary', vDays: view === 'days', vReview: view === 'review', vList: view !== 'review',
+      listTitle: view === 'days' ? 'Bảng công hệ thống — chọn nhân viên để xem từng ngày' : 'Tổng hợp ghi nhận từ app',
+      setSummary: () => this.setState({ view: 'summary' }), setDays: () => this.setState({ view: 'days' }), setReview: () => this.setState({ view: 'review' }),
+      q: S.q, setQ: (e) => this.setState({ q: e && e.target ? e.target.value : '' }), clearQ: () => this.setState({ q: '', st: 'normal' }),
+      moreOpen: S.more, toggleMore: () => this.setState({ more: !S.more }),
+      isNormal, isDenied, isEmpty: st === 'empty', isError: st === 'error', isLoading: st === 'loading', deniedWho, emptyText: emptyTexts[view],
+      empCount: data.length, reviewDays: reviewAll.length,
+      empRows: shown.map(e => ({ name: e.name, code: e.code, dept: e.dept, days: e.days, total: fmt(e.total), ot: fmt(e.ot), signals: e.signals, sigCls: e.signals > 0 ? 'warn' : 'mute', cls: S.selEmp === e.i ? 'on' : '', pick: () => this.setState({ selEmp: e.i, selDay: null }) })),
+      reviewRows: reviewShown.map(r => ({ name: r.e.name, date: dd(r.d) + '/10/2026', hours: fmt(r.c.h), reasons: reasonsOf(r.c).join(' · '), pick: () => this.setState({ selEmp: r.e.i, selDay: r.d }) })),
+      pageText: (total === 0 ? '0' : '1–' + total) + ' / ' + total + (view === 'review' ? ' ngày cần kiểm tra' : ' nhân viên'),
+      hasSel: !!selE, sel: selE ? { name: selE.name, code: selE.code, dept: selE.dept } : {}, selCells,
+      hasDay: !!(selE && selC), day: dayVals,
+      closeSel: () => this.setState({ selEmp: null, selDay: null }),
+      expOpen: S.exp, openExp: () => this.setState({ exp: true, more: false }), closeExp: () => this.setState({ exp: false }),
+      emMonth: S.expMode === 'month', emRange: S.expMode === 'range',
+      setEmMonth: () => this.setState({ expMode: 'month' }), setEmRange: () => this.setState({ expMode: 'range' })
+    };
+  }
+}
+</script>
+</body>
+</html>

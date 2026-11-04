@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useMemo, useEffect } from 'react';
+import { BufferGeometry } from 'three';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGfxQuality } from '../hooks/useGfxQuality';
@@ -47,7 +48,7 @@ export default function CommandCenterGlobe({
   isPasswordFocused = false,
   isSuccess = false,
   isError = false,
-  mousePosRef = { current: { x: 0, y: 0 } },
+  mousePosRef,
 }: CommandCenterGlobeProps) {
   const { tier } = useGfxQuality();
   const globeGroupRef = useRef<THREE.Group>(null);
@@ -134,12 +135,15 @@ export default function CommandCenterGlobe({
     return {
       employeePoints: pos,
       employeeColors: colors,
-      arcPointsList: arcs.map(points => new Float32Array(points.flatMap(point => [point.x, point.y, point.z]))),
+      arcPointsList: arcs,
       hqPos: hq,
     };
   }, [radius, isLowTier]);
 
   // Starfield dust particles
+  const arcGeometries = useMemo(() => arcPointsList.map(pts => new BufferGeometry().setFromPoints(pts)), [arcPointsList]);
+  useEffect(() => () => arcGeometries.forEach(geo => geo.dispose()), [arcGeometries]);
+
   const starParticles = useMemo(() => {
     const count = isLowTier ? 120 : 350;
     const pos = new Float32Array(count * 3);
@@ -167,21 +171,23 @@ export default function CommandCenterGlobe({
     // Position globe comfortably on the right half on desktop viewports
     const globeBaseX = aspect > 1.25 ? Math.min(2.5, Math.max(1.85, aspect * 1.15)) : 0;
 
+    const mousePos = mousePosRef?.current ?? { x: 0, y: 0 };
+
     // 1. Globe slow rotation + mouse parallax
     if (globeGroupRef.current) {
       const baseSpeed = 0.12;
       globeGroupRef.current.rotation.y += delta * baseSpeed;
 
       // Parallax smooth interpolation
-      const targetRotX = mousePosRef.current.y * 0.25;
+      const targetRotX = mousePos.y * 0.25;
       globeGroupRef.current.rotation.x = THREE.MathUtils.lerp(
         globeGroupRef.current.rotation.x,
         targetRotX,
         0.05
       );
 
-      const targetPosX = globeBaseX + mousePosRef.current.x * 0.15;
-      const targetPosY = mousePosRef.current.y * 0.12;
+      const targetPosX = globeBaseX + mousePos.x * 0.15;
+      const targetPosY = mousePos.y * 0.12;
 
       // Error shake
       if (errorShake.current > 0) {
@@ -305,13 +311,11 @@ export default function CommandCenterGlobe({
         {/* Arcs connecting nodes */}
         <group ref={arcsGroupRef}>
           {arcPointsList.map((pts, idx) => {
+            const lineGeo = arcGeometries[idx];
             const isRedError = isError && idx % 2 === 0;
             const ThreeLine = 'line' as any;
             return (
-              <ThreeLine key={idx}>
-                <bufferGeometry>
-                  <bufferAttribute attach="attributes-position" args={[pts, 3]} />
-                </bufferGeometry>
+              <ThreeLine key={idx} geometry={lineGeo}>
                 <lineBasicMaterial
                   color={isRedError ? '#ef4444' : '#fa5d19'}
                   transparent

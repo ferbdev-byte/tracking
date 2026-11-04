@@ -355,8 +355,9 @@ export async function deletePayrollSlip(slipId: string): Promise<{ id: string }>
  */
 export function getDefaultStandardWorkDays(year: number, month: number): number {
   if (!year || !month) return 26;
+  // Owner rule 2026-11-03: days in month minus 4 Sundays (same as components/payroll/standardWorkDays.ts).
   const daysInMonth = new Date(year, month, 0).getDate();
-  return Math.max(1, daysInMonth - 2);
+  return Math.max(1, daysInMonth - 4);
 }
 
 export interface EffectiveWorkDaysResult {
@@ -541,14 +542,12 @@ export async function getSalaryFilePreviewUrlApi(
 }
 
 export async function publishSalaryPeriodApi(
-  periodId: string, slipIds?: string[]
+  periodId: string
 ): Promise<PublishSalaryPeriodResult> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/publish-salary`, {
     method: 'POST',
-    ...(slipIds ? { body: JSON.stringify({ slipIds }) } : {}),
   });
-  const data = await handleResponse<PublishSalaryPeriodResult & { publishedSlipCount?: number; newlyPublishedCount?: number; missingFileSlipCount?: number }>(res, 'Không thể phát hành phiếu lương');
-  return { ...data, readySlips: data.readySlips ?? data.publishedSlipCount ?? 0, missingSlips: data.missingSlips ?? data.missingFileSlipCount ?? 0, notifiedSlips: data.notifiedSlips ?? data.newlyPublishedCount ?? 0 };
+  return handleResponse<PublishSalaryPeriodResult>(res, 'Không thể phát hành phiếu lương');
 }
 
 // ==========================================

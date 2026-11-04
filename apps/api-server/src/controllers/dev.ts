@@ -24,7 +24,6 @@ const pageSchema = z.object({
 }).strict();
 const TTL_MS = 7 * 86400000;
 export async function deleteExpiredDevSnapshots() {
-  if (process.env.DEV_SNAPSHOTS_ENABLED !== 'true') return;
   return prisma.devDiagnosticSnapshot.deleteMany({ where: { receivedAt: { lt: new Date(Date.now() - TTL_MS) } } });
 }
 

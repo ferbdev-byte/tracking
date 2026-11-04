@@ -1,0 +1,72 @@
+/**
+ * "Bước tiếp theo" of a record, derived ONLY from the rules that exist today (docs/financial-audit/15
+ * §2–§4). It never invents a rule and never performs anything; it explains. When D-01…D-04 are
+ * approved this is the single place to extend (e.g. a check step).
+ */
+export interface NextStepInput {
+  status: string;
+  kind: string;
+  createdBy: string;
+  actor: string;
+  documents: number;
+  missingDocumentReason: string;
+  /** BigInt-safe strings as delivered by the API */
+  amount: string;
+  paid: string;
+  advanceBalance: string;
+  pendingAdjustments: number;
+  version: number;
+  reconciledVersion: number | null;
+}
+export interface NextStep {
+  text: string;
+  /** who is expected to act: the viewer, somebody else, or nobody */
+  who: "YOU" | "OTHER" | "NONE";
+}
+
+const needsDocument = (kind: string) => kind === "EXPENSE" || kind === "PAYABLE";
+const direction = (kind: string) => (kind === "INCOME" || kind === "RECEIVABLE" ? "thu" : "chi");
+
+export function nextStep(i: NextStepInput): NextStep {
+  const mine = i.createdBy === i.actor;
+  switch (i.status) {
+    case "CANCELLED":
+      return mine
+        ? { text: "Hồ sơ đã hủy. Bạn có thể khôi phục thành bản nháp nếu cần.", who: "YOU" }
+        : { text: "Hồ sơ đã hủy.", who: "NONE" };
+    case "DRAFT":
+      if (!mine) return { text: "Đang chờ người lập hoàn thiện và gửi duyệt.", who: "OTHER" };
+      if (i.kind !== "PAYROLL")
+        return needsDocument(i.kind) && i.documents === 0 && !i.missingDocumentReason
+          ? { text: "Thêm chứng từ hoặc ghi lý do chưa có chứng từ, rồi ghi nhận.", who: "YOU" }
+          : { text: "Kiểm tra lại thông tin rồi bấm Ghi nhận. Không cần người khác duyệt.", who: "YOU" };
+      return needsDocument(i.kind) && i.documents === 0 && !i.missingDocumentReason
+        ? { text: "Thêm chứng từ hoặc ghi lý do chưa có chứng từ, rồi gửi duyệt.", who: "YOU" }
+        : { text: "Kiểm tra lại thông tin rồi gửi duyệt.", who: "YOU" };
+    case "SUBMITTED":
+      return mine
+        ? { text: "Đang chờ người khác duyệt hoặc trả lại. Bạn không tự duyệt được hồ sơ của mình.", who: "OTHER" }
+        : { text: "Xem thông tin và chứng từ, rồi Duyệt hoặc Trả lại (trả lại cần ghi lý do).", who: "YOU" };
+    case "REJECTED":
+      return mine
+        ? { text: "Đọc lý do bị trả lại, sửa hồ sơ rồi gửi lại.", who: "YOU" }
+        : { text: "Đang chờ người lập sửa và gửi lại.", who: "OTHER" };
+    case "APPROVED": {
+      if (i.pendingAdjustments > 0) return { text: "Có yêu cầu điều chỉnh đang chờ duyệt. Xem tab Điều chỉnh.", who: "YOU" };
+      const paid = BigInt(i.paid || "0");
+      const amount = BigInt(i.amount || "0");
+      const reconciled = i.reconciledVersion !== null && i.reconciledVersion === i.version;
+      if (i.kind === "ADVANCE") {
+        if (paid < amount) return { text: "Ghi nhận khoản chi ứng khi tiền đã được chi ngoài hệ thống.", who: "YOU" };
+        if (BigInt(i.advanceBalance || "0") > BigInt(0)) return { text: "Quyết toán chi phí hoặc ghi nhận phần hoàn lại cho số còn phải giải trình.", who: "YOU" };
+      } else if (paid < amount) {
+        return { text: `Ghi nhận khoản đã ${direction(i.kind)} khi tiền đã ${direction(i.kind)} ngoài hệ thống. Hệ thống không chuyển tiền.`, who: "YOU" };
+      }
+      return reconciled
+        ? { text: "Hồ sơ đã hoàn tất. Không còn việc tiếp theo.", who: "NONE" }
+        : { text: "Đối chiếu hồ sơ: xác nhận số còn lại khớp với số hệ thống tính.", who: "YOU" };
+    }
+    default:
+      return { text: "Xem tab Lịch sử để biết hồ sơ đang ở bước nào.", who: "NONE" };
+  }
+}

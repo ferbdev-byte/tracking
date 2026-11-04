@@ -1,9 +1,12 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import { AuthorizationService } from '../src/services/AuthorizationService';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  assertTestDbStillActive();
   console.log("--- PHASE 1B-7 REGRESSION TEST ---");
   
   // 1. Verify global system roles continue to work

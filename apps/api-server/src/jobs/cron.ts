@@ -3,6 +3,8 @@ import cron from 'node-cron';
 import { prisma } from '../db';
 import { closeExpiredShift } from '../utils/shiftExpiry';
 import { pauseForLunch } from '../utils/shiftPrivacy';
+import { processInbox, syncConnection, verifyAllPending } from '../services/bank/ingest';
+import { pollSeconds, startBankPoller } from '../services/bank/poller';
 
 export interface AutoCheckoutRunInfo {
   timestamp: string;
@@ -177,6 +179,29 @@ export const setupCronJobs = () => {
   autoCheckoutJob().catch(err => {
     console.error('[CRON] Startup auto-checkout sweep failed:', err);
   });
+
+  // Bank provider intake. Inert unless an authenticated event exists, i.e. unless a SUPER_ADMIN activated a connection.
+  if (process.env.BANK_WORKER_ENABLED !== 'false') {
+    let warned = false;
+    const quiet = (what: string) => (err: unknown) => {
+      if (!warned) console.error(`[BANK] ${what} failed (the integration tables may not be migrated yet):`, (err as Error)?.message);
+      warned = true;
+    };
+    cron.schedule('* * * * *', () => { void processInbox(prisma, { limit: 100 }).then(() => verifyAllPending(prisma)).catch(quiet('inbox worker')); });
+    cron.schedule('7 * * * *', () => {
+      void (async () => {
+        // Polling connections catch up by themselves every 30-60 s (overlapping windows); the hourly pass is for the webhook fallback only.
+        const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "BankConnection" WHERE "status"='ACTIVE' AND "ingestMode"='WEBHOOK' AND "apiTokenEnc" IS NOT NULL`;
+        for (const r of rows) await syncConnection(prisma, r.id, { fetchImpl: fetch }).catch(quiet('history sync'));
+      })().catch(quiet('history sync'));
+    });
+    console.log('[CRON] Bank inbox worker every minute; webhook-fallback catch-up hourly (only for connections that were granted by their owner).');
+    // SePay API v2 polling: needs no webhook. Each ACTIVE polling connection is read every BANK_POLL_SECONDS (30-60, default 45).
+    if (process.env.BANK_POLLING_ENABLED !== 'false') {
+      startBankPoller(prisma, (msg, err) => quiet(msg)(err));
+      console.log(`[CRON] Bank polling every ${pollSeconds()} s for ACTIVE polling connections (GET only, owner-granted API token, per-connection lease).`);
+    }
+  }
 
   // Location retention: 03:00 daily (Asia/Ho_Chi_Minh)
   cron.schedule('0 3 * * *', runLocationRetentionJob, {

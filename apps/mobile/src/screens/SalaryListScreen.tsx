@@ -1,461 +1,149 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
+import ScreenReveal from '../components/ui/ScreenReveal';
+import React, { useCallback, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  ArrowLeft,
-  Calendar,
-  ChevronRight,
-  Sparkles,
-  CheckCircle2,
-  Receipt,
-  FileText,
-  FileImage,
-} from 'lucide-react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect } from '@react-navigation/native';
+import { FileImage, FileText, Receipt } from 'lucide-react-native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
   formatVND,
+  periodLine,
+  salaryFileKind,
+  SALARY_FILE_LABEL,
+  LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
+import { Card, Chip, ScreenHeader, chipColors } from '../components/ui';
 import { theme } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
-import FieldEmptyState from '../components/FieldEmptyState';
+import { CardFooter, PayrollSection, SlipList, SlipListCopy, SlipTarget, StatusChip, fmtDate } from './PayrollListScreen';
 
-export const LAST_SEEN_SALARY_SLIP_KEY = 'last_seen_salary_slip_id';
+export { LAST_SEEN_SALARY_SLIP_KEY };
 
-export default function SalaryListScreen({ navigation }: any) {
-  const [slips, setSlips] = useState<SalarySlipSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastSeenSlipId, setLastSeenSlipId] = useState<string | null>(null);
+const c = theme.colors;
 
-  const fetchSlips = async () => {
-    try {
-      const [data, seenId] = await Promise.all([
-        getMySalarySlips(),
-        AsyncStorage.getItem(LAST_SEEN_SALARY_SLIP_KEY),
-      ]);
-      setSlips(data);
-      setLastSeenSlipId(seenId);
-    } catch (err: any) {
-      if (__DEV__) console.warn('[SalaryList] Error fetching salary slips:', err);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchSlips();
-    }, [])
+export function SalaryCard({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void }) {
+  const kind = salaryFileKind(item);
+  const label = SALARY_FILE_LABEL[kind];
+  const tone = kind === 'pdf' ? 'info' : 'mute';
+  const Icon = kind === 'pdf' ? FileText : kind === 'image' ? FileImage : Receipt;
+  const title = `Phiếu lương tháng ${item.month}/${item.year}`;
+  const net = formatVND(item.netSalary);
+  return (
+    <Card variant={isNew ? 'outlined' : 'surface'} onPress={onPress} accessibilityLabel={`${title}, thực lĩnh ${net}, ${label}${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết phiếu lương">
+      <View style={styles.body}>
+        <View style={styles.head}>
+          <View style={styles.headText}>
+            <Text style={styles.title} numberOfLines={1}>{title}</Text>
+            <Text style={styles.caption} numberOfLines={1}>{periodLine(item.periodName)}</Text>
+          </View>
+          <StatusChip isNew={isNew} />
+        </View>
+        <View style={styles.netRow}>
+          <View style={styles.netText}>
+            <Text style={styles.caption}>Thực lĩnh</Text>
+            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{net}</Text>
+          </View>
+          <View style={styles.meta}>
+            <Chip label={label} tone={tone} icon={<Icon size={12} color={chipColors[tone].fg} />} />
+            {item.actualWorkDays != null ? (
+              <Text style={styles.caption}>{item.actualWorkDays}{item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công</Text>
+            ) : null}
+          </View>
+        </View>
+        <CardFooter left={item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : `Tháng ${item.month}/${item.year}`} />
+      </View>
+    </Card>
   );
+}
 
-  const handleRefresh = () => {
-    hapticFeedback.touch();
-    setRefreshing(true);
-    fetchSlips();
-  };
+const SALARY_COPY: SlipListCopy = {
+  loading: 'Đang tải danh sách phiếu lương...',
+  emptyTitle: 'Chưa có phiếu lương',
+  emptyBody: 'Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành.',
+  errorTitle: 'Không tải được danh sách phiếu lương',
+  refreshLabel: 'Làm mới danh sách phiếu lương',
+};
 
-  const handleOpenSlip = async (slip: SalarySlipSummary) => {
-    hapticFeedback.action();
-    if (slips.length > 0 && slips[0].id === slip.id) {
-      await AsyncStorage.setItem(LAST_SEEN_SALARY_SLIP_KEY, slip.id);
-      setLastSeenSlipId(slip.id);
-    }
-    navigation.navigate('SalaryDetail', { slipId: slip.id });
-  };
+type PayTabKey = 'salary' | 'payroll';
+export type SalaryListParams = SlipTarget & { tab?: PayTabKey };
 
-  const renderSlipItem = ({ item, index }: { item: SalarySlipSummary; index: number }) => {
-    const isNew = index === 0 && lastSeenSlipId !== item.id;
-    const isPdf = item.salaryFileType === 'pdf';
-    const hasFile = Boolean(item.hasSalaryFile ?? item.salaryFileUrl);
+/**
+ * M-PAY "Lương": tab `PayTab` (staff) and route `SalaryList` (Tôi › Phiếu lương, Hôm nay, push).
+ * Two sub-tabs, Phiếu lương · Bảng công, both kept mounted so each carries its own "MỚI".
+ * Optional params `{ tab, slipId | month+year, notificationId }` open that slip once the list loads.
+ */
+export default function SalaryListScreen({ navigation, route }: any) {
+  const params: SalaryListParams = route?.params || {};
+  const isTabRoot = route?.name === 'PayTab';
+  const [tab, setTab] = useState<PayTabKey>(params.tab === 'payroll' ? 'payroll' : 'salary');
+  const [unread, setUnread] = useState<Record<PayTabKey, boolean>>({ salary: false, payroll: false });
+  const onSalaryNew = useCallback((v: boolean) => setUnread(u => (u.salary === v ? u : { ...u, salary: v })), []);
+  const onPayrollNew = useCallback((v: boolean) => setUnread(u => (u.payroll === v ? u : { ...u, payroll: v })), []);
+  const target = params.tab === 'payroll' ? 'payroll' : 'salary';
 
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => handleOpenSlip(item)}
-        style={[
-          styles.card,
-          isNew && styles.cardHighlight,
-        ]}
-      >
-        {/* Card Header: Tiêu đề + Badge */}
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            <View style={[styles.iconCircle, isPdf ? styles.iconCirclePdf : hasFile ? styles.iconCircleImg : styles.iconCircleDoc]}>
-              {isPdf ? (
-                <FileText size={20} color="#F43F5E" />
-              ) : hasFile ? (
-                <FileImage size={20} color="#0A7EA4" />
-              ) : (
-                <Receipt size={20} color="#10B981" />
-              )}
-            </View>
-            <View style={styles.headerTextContainer}>
-              <Text style={styles.periodName} numberOfLines={1} ellipsizeMode="tail">
-                Phiếu lương tháng {item.month}/{item.year}
-              </Text>
-              <Text style={styles.periodSub} numberOfLines={1} ellipsizeMode="tail">
-                {(item.periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công')}
-              </Text>
-            </View>
-          </View>
-
-          {isNew ? (
-            <View style={styles.newBadge}>
-              <Sparkles size={11} color="#ffffff" style={{ marginRight: 3 }} />
-              <Text style={styles.newBadgeText}>MỚI</Text>
-            </View>
-          ) : (
-            <View style={styles.statusBadge}>
-              <CheckCircle2 size={12} color="#10B981" style={{ marginRight: 3 }} />
-              <Text style={styles.statusText}>Đã phát hành</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Tóm tắt Thực lĩnh & thông tin */}
-        <View style={styles.summaryBox}>
-          <View style={styles.summaryLeft}>
-            <Text style={styles.summaryLabel}>Thực lĩnh</Text>
-            <Text style={styles.summaryAmount}>{formatVND(item.netSalary)}</Text>
-          </View>
-          <View style={styles.summaryRight}>
-            {hasFile ? (
-              <View style={[styles.fileTag, isPdf ? styles.fileTagPdf : styles.fileTagImg]}>
-                <Text style={[styles.fileTagText, isPdf ? styles.fileTagTextPdf : styles.fileTagTextImg]}>
-                  {isPdf ? 'TÀI LIỆU PDF' : 'ẢNH GỐC'}
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.fileTagDigital}>
-                <Text style={styles.fileTagTextDigital}>ĐIỆN TỬ</Text>
-              </View>
-            )}
-            {item.actualWorkDays != null && (
-              <Text style={styles.workDaysText}>
-                {item.actualWorkDays}{item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công
-              </Text>
-            )}
-          </View>
-        </View>
-
-        {/* Footer */}
-        <View style={styles.cardFooter}>
-          <Text style={styles.footerDate}>
-            {item.salaryPublishedAt
-              ? `Phát hành: ${new Date(item.salaryPublishedAt).toLocaleDateString('vi-VN')}`
-              : `Tháng ${item.month}/${item.year}`}
-          </Text>
-          <View style={styles.viewDetailLink}>
-            <Text style={styles.viewDetailText}>Xem chi tiết</Text>
-            <ChevronRight size={14} color="#10B981" />
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const tabs: { key: PayTabKey; label: string }[] = [{ key: 'salary', label: 'Phiếu lương' }, { key: 'payroll', label: 'Bảng công' }];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Header Bar */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => {
-            hapticFeedback.touch();
-            navigation.goBack();
-          }}
-          style={styles.backBtn}
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        >
-          <ArrowLeft size={22} color="#ffffff" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Phiếu lương</Text>
-        <View style={{ width: 40 }} />
+    <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
+      <ScreenHeader
+        title="Lương"
+        subtitle="Chỉ phiếu của bạn, đã phát hành"
+        onBack={isTabRoot ? undefined : () => { hapticFeedback.touch(); navigation.goBack(); }}
+      />
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {tabs.map(({ key, label }) => {
+          const selected = tab === key;
+          return (
+            <TouchableOpacity
+              key={key}
+              style={[styles.tab, selected && styles.tabSelected]}
+              onPress={() => { if (!selected) { hapticFeedback.selection(); setTab(key); } }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              aria-selected={selected}
+              accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
+            >
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{label}</Text>
+              {unread[key] ? <Chip label="MỚI" tone="info" /> : null}
+            </TouchableOpacity>
+          );
+        })}
       </View>
-
-      {/* Main Content */}
-      {loading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#10B981" />
-          <Text style={styles.loadingText}>Đang tải danh sách phiếu lương...</Text>
-        </View>
-      ) : slips.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <FieldEmptyState
-            icon={<Receipt size={32} color="#10B981" />}
-            title="Chưa có phiếu lương"
-            description="Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành."
-          />
-        </View>
-      ) : (
-        <FlatList
-          data={slips}
-          keyExtractor={(item) => item.id}
-          renderItem={renderSlipItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              tintColor="#10B981"
-              colors={['#10B981']}
-            />
-          }
+      <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
+        <SlipList<SalarySlipSummary>
+          load={getMySalarySlips}
+          seenKey={LAST_SEEN_SALARY_SLIP_KEY}
+          detailRoute="SalaryDetail"
+          navigation={navigation}
+          params={target === 'salary' ? params : null}
+          copy={SALARY_COPY}
+          onNewChange={onSalaryNew}
+          renderCard={(item, isNew, onPress) => <SalaryCard item={item} isNew={isNew} onPress={onPress} />}
         />
-      )}
-    </SafeAreaView>
+      </View>
+      <View style={[styles.pane, tab !== 'payroll' && styles.hidden]}>
+        <PayrollSection navigation={navigation} params={target === 'payroll' ? params : null} title="Bảng công của tôi" onNewChange={onPayrollNew} />
+      </View>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#090A0F',
-  },
-  header: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
-    backgroundColor: 'rgba(9, 10, 15, 0.95)',
-  },
-  backBtn: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#ffffff',
-    letterSpacing: 0.3,
-  },
-  listContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: 'rgba(255, 255, 255, 0.6)',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  card: {
-    backgroundColor: 'rgba(24, 24, 27, 0.85)',
-    borderRadius: 20,
-    borderWidth: 1.2,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 16,
-    marginBottom: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  cardHighlight: {
-    borderColor: 'rgba(16, 185, 129, 0.5)',
-    backgroundColor: 'rgba(20, 32, 26, 0.9)',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  cardHeaderLeft: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginRight: 8,
-  },
-  headerTextContainer: {
-    flex: 1,
-    minWidth: 0,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  periodName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#ffffff',
-  },
-  periodSub: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    marginTop: 1,
-  },
-  newBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 10,
-  },
-  newBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#ffffff',
-    letterSpacing: 0.5,
-  },
-  statusBadge: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#10B981',
-  },
-  iconCirclePdf: {
-    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-    borderColor: 'rgba(244, 63, 94, 0.25)',
-  },
-  iconCircleImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.12)',
-    borderColor: 'rgba(10, 126, 164, 0.25)',
-  },
-  iconCircleDoc: {
-    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-    borderColor: 'rgba(16, 185, 129, 0.25)',
-  },
-  summaryBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    marginBottom: 12,
-  },
-  summaryLeft: {
-    flex: 1,
-  },
-  summaryLabel: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.5)',
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  summaryAmount: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 0.3,
-  },
-  summaryRight: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  workDaysText: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.45)',
-  },
-  fileTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    flexShrink: 0,
-  },
-  fileTagPdf: {
-    backgroundColor: 'rgba(244, 63, 94, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(244, 63, 94, 0.3)',
-  },
-  fileTagImg: {
-    backgroundColor: 'rgba(10, 126, 164, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(10, 126, 164, 0.3)',
-  },
-  fileTagDigital: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    flexShrink: 0,
-  },
-  fileTagText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  fileTagTextPdf: {
-    color: '#F43F5E',
-  },
-  fileTagTextImg: {
-    color: '#38BDF8',
-  },
-  fileTagTextDigital: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: 6,
-  },
-  footerDate: {
-    fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.4)',
-  },
-  viewDetailLink: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  viewDetailText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#10B981',
-  },
+  safeArea: { flex: 1, backgroundColor: c.canvas },
+  tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, borderBottomWidth: 1, borderBottomColor: c.line },
+  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  tabSelected: { borderBottomColor: c.navy },
+  tabText: { ...theme.typography.body, fontWeight: '500', color: c.inkMuted },
+  tabTextSelected: { fontWeight: '600', color: c.navy },
+  pane: { flex: 1 },
+  hidden: { display: 'none' },
+  body: { gap: theme.spacing.s3 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+  headText: { flex: 1, minWidth: 0 },
+  title: { ...theme.typography.bodyStrong, color: c.ink },
+  caption: { ...theme.typography.caption, color: c.inkMuted },
+  netRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.sm },
+  netText: { flex: 1, minWidth: 0 },
+  amount: { ...theme.typography.mono, fontSize: 20, lineHeight: 28, fontWeight: '600', color: c.ink },
+  meta: { alignItems: 'flex-end', gap: theme.spacing.xs },
 });

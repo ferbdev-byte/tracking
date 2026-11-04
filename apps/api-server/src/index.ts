@@ -69,6 +69,10 @@ app.use(helmet({
 // 2. CORS
 app.use(cors(corsOptions));
 
+// 2.5 Bank provider webhooks: raw body, authenticated per connection (must precede the JSON parser)
+import bankWebhookRouter from './routes/bankWebhook';
+app.use('/api/v1/bank-webhooks', bankWebhookRouter);
+
 // 3. JSON parser with payload limits
 app.use('/api/v1/dev', devToolsEnabled, devBodyParser);
 app.use(express.json({ limit: '10mb' }));

@@ -1,7 +1,7 @@
-import {
-  getShiftAutoEndCutoff,
-  getShiftOvertimeCutoff,
-  isWithinOvertimeWindow,
+import { 
+  getShiftAutoEndCutoff, 
+  getShiftOvertimeCutoff, 
+  isWithinOvertimeWindow, 
   isShiftExpired,
   closeShiftInTransaction,
   closeExpiredShift,
@@ -73,8 +73,8 @@ async function runShiftLifecycleTests() {
   assert(!isShiftExpired(shiftStartMorning, new Date('2026-10-25T17:29:59.000+07:00'), 'ON_BREAK'), '2.5 Ca ON_BREAK lúc 17:29:59 chưa hết hạn');
   assert(isShiftExpired(shiftStartMorning, new Date('2026-10-25T17:30:00.000+07:00'), 'ON_BREAK'), '2.6 Ca ON_BREAK lúc 17:30:00 đã hết hạn');
 
-  // Kiểm tra isShiftExpired cho ca OVERTIME
-  assert(!isShiftExpired(shiftStartMorning, new Date('2026-10-25T17:35:00.000+07:00'), 'OVERTIME'), '2.7 Ca OVERTIME lúc 17:35:00 không bị hết hạn');
+  // Kiểm tra isShiftExpired cho ca OVERTIME — quyết định chủ sản phẩm 2026-11-03: tăng ca theo dõi tới 22:00
+  assert(!isShiftExpired(shiftStartMorning, new Date('2026-10-25T17:35:00.000+07:00'), 'OVERTIME'), '2.7 Ca OVERTIME chưa hết hạn sau 17:30');
   assert(!isShiftExpired(shiftStartMorning, new Date('2026-10-25T21:59:59.000+07:00'), 'OVERTIME'), '2.8 Ca OVERTIME lúc 21:59:59 chưa hết hạn');
   assert(isShiftExpired(shiftStartMorning, new Date('2026-10-25T22:00:00.000+07:00'), 'OVERTIME'), '2.9 Ca OVERTIME lúc 22:00:00 đã hết hạn');
 
@@ -96,6 +96,7 @@ async function runShiftLifecycleTests() {
   (prisma as any).$transaction = async (cb: any) => {
     return await cb({
       attendanceBreak: {
+        findMany: async () => [],
         updateMany: async (args: any) => {
           updatedBreakEndTime = args.data.endTime;
           return { count: 1 };

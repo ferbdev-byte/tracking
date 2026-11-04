@@ -1,4 +1,5 @@
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthToken } from '../services/TokenStorage';
 
 const API_URL =
@@ -56,6 +57,27 @@ export interface AppNotification {
 export function formatVND(amount: number | null | undefined): string {
   if (amount == null || isNaN(amount)) return '0 ₫';
   return `${Math.round(amount).toLocaleString('vi-VN')} ₫`;
+}
+
+// "MỚI" (MP-019/026/042): the newest slip differs from the last one opened. Keys are unchanged.
+export const LAST_SEEN_PAYROLL_SLIP_KEY = 'last_seen_payroll_slip_id';
+export const LAST_SEEN_SALARY_SLIP_KEY = 'last_seen_salary_slip_id';
+
+/** Only opening the newest slip records it as seen, so opening an older one never re-arms "MỚI". */
+export async function rememberSeenSlip(key: string, slipId: string, newestId: string | null | undefined): Promise<void> {
+  if (slipId && slipId === newestId) await AsyncStorage.setItem(key, slipId).catch(() => {});
+}
+
+/** The period line under a slip title ("bảng lương" reads "Bảng công" on every pay screen). */
+export function periodLine(periodName: string | null | undefined): string {
+  return (periodName || '').replace(/bảng lương|bang luong/gi, 'Bảng công');
+}
+
+/** Server message of a failed request (`{ error }` from the payroll API, or `{ message }`). */
+export function serverErrorText(error: unknown): string | undefined {
+  const data = (error as { response?: { data?: { error?: unknown; message?: unknown } } })?.response?.data;
+  const text = data?.error ?? data?.message;
+  return typeof text === 'string' && text.trim() ? text : undefined;
 }
 
 export async function getMyPayrollSlips(): Promise<PayrollSlipSummary[]> {
@@ -144,6 +166,19 @@ export interface SalarySlipDetail extends SalarySlipSummary {
     avatarUrl?: string;
   };
   items?: SalaryItem[];
+}
+
+/**
+ * MP-043: the server stores the MIME type (`application/pdf`, `image/jpeg`); a bare "pdf" or a
+ * `.pdf` path is accepted too. Anything else that has a file is an image; no file = electronic slip.
+ */
+export type SalaryFileKind = 'pdf' | 'image' | 'none';
+export const SALARY_FILE_LABEL: Record<SalaryFileKind, string> = { pdf: 'TÀI LIỆU PDF', image: 'ẢNH GỐC', none: 'ĐIỆN TỬ' };
+export function salaryFileKind(slip: Pick<SalarySlipSummary, 'salaryFileType' | 'salaryFileUrl' | 'hasSalaryFile'>): SalaryFileKind {
+  if (!(slip.hasSalaryFile ?? Boolean(slip.salaryFileUrl))) return 'none';
+  const type = String(slip.salaryFileType || '').trim().toLowerCase();
+  const path = String(slip.salaryFileUrl || '').toLowerCase().split('?')[0];
+  return type === 'application/pdf' || type === 'pdf' || path.endsWith('.pdf') ? 'pdf' : 'image';
 }
 
 /**

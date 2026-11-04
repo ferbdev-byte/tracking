@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -27,6 +29,7 @@ async function runRegression() {
   try {
     console.log("Creating Org A...");
     // 1. Setup Organizations
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Test Org A ${postfix}` } });
     console.log("Org A created.");
     orgAId = orgA.id;
@@ -159,11 +162,10 @@ async function runRegression() {
     r = await callApi('GET', `/admin/employees/${empB.id}/history?date=2026-09-27`, tkAdmin);
     assertStatus(r, 403, "Admin accessing Cross-Org History -> DENY");
 
-    // Account Creation Org Injection Check
+    // Account creation is SUPER_ADMIN-only: an ADMIN is rejected, so no organization can be injected
     r = await callApi('POST', '/admin/accounts', tkAdmin, { username: `hacked_${postfix}`, password: '123', organizationId: orgBId });
-    assertStatus(r, 201, "Admin creates account");
-    const createdUser = await prisma.user.findUnique({ where: { username: `hacked_${postfix}` }});
-    assert(createdUser?.organizationId === orgA.id, "Admin created account MUST inherit Admin's Org (Organization Injection blocked)");
+    assertStatus(r, 403, "Admin cannot create accounts");
+    assert(!(await prisma.user.findUnique({ where: { username: `hacked_${postfix}` } })), "Rejected account creation must not write a user");
 
     console.log("\n--- H, I, J. REGRESSION & IDOR & DATA BOUNDARY ---");
     // Location Batch

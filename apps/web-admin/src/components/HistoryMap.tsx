@@ -97,7 +97,7 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
     if (!markerRef.current) return;
     const leafletMarker = markerRef.current;
     targetPosRef.current = [location.latitude, location.longitude];
-
+    
     if (!isAnimatingRef.current) {
       isAnimatingRef.current = true;
       let lastTime = performance.now();
@@ -137,9 +137,9 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
   }, []);
 
   return (
-    <Marker
+    <Marker 
       ref={markerRef}
-      position={initialPos}
+      position={initialPos} 
       icon={currentGpsIcon}
       zIndexOffset={1000}
     >
@@ -196,11 +196,11 @@ export interface HistoryMapProps {
   geofences?: any[];
 }
 
-function MapController({
-  locations,
-  checkins,
+function MapController({ 
+  locations, 
+  checkins, 
   routePoints,
-  focusedPoint,
+  focusedPoint, 
   onFitRouteRequest,
   fitRouteTrigger, routeKey
 }: HistoryMapProps & { fitRouteTrigger: number }) {
@@ -247,7 +247,7 @@ function MapController({
 
 export default function HistoryMap(props: HistoryMapProps) {
   const { locations, checkins, routePoints: inputPoints = [], routeLoading = false, routeError = null, routeMeta = null, selectedDate, geofences = [] } = props;
-
+  
   const center = useMemo(() => getCompanyLocation(), []);
 
   const replay = useRouteReplay(inputPoints, props.routeKey || selectedDate || '', props.focusedPoint);
@@ -279,7 +279,7 @@ export default function HistoryMap(props: HistoryMapProps) {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; OpenStreetMap'
         />
-
+        
         <MapController {...props} fitRouteTrigger={fitRouteTrigger} />
 
         {/* Company Marker */}
@@ -309,9 +309,9 @@ export default function HistoryMap(props: HistoryMapProps) {
         {/* Checkin Markers */}
         {checkins.map((chk, idx) => (
           chk.latitude && chk.longitude ? (
-            <Marker
-              key={`checkin-${chk.id || idx}`}
-              position={[chk.latitude, chk.longitude]}
+            <Marker 
+              key={`checkin-${chk.id || idx}`} 
+              position={[chk.latitude, chk.longitude]} 
               icon={checkinIcon}
             >
               <Popup>
@@ -329,36 +329,36 @@ export default function HistoryMap(props: HistoryMapProps) {
           <>
             {/* 1. Base Polyline (Whole route - muted/dashed) */}
             {routePoints.length > 1 && (
-              <Polyline
-                positions={allRoutePositions}
-                pathOptions={{
-                  color: '#64748b',
-                  weight: 4,
-                  opacity: 0.35,
-                  lineJoin: 'round',
-                  lineCap: 'round',
-                  dashArray: '6, 6'
-                }}
+              <Polyline 
+                positions={allRoutePositions} 
+                pathOptions={{ 
+                  color: '#64748b', 
+                  weight: 4, 
+                  opacity: 0.35, 
+                  lineJoin: 'round', 
+                  lineCap: 'round', 
+                  dashArray: '6, 6' 
+                }} 
               />
             )}
 
             {/* 2. Passed Polyline (Travelled so far - bright blue) */}
             {safeIndex > 0 && (
-              <Polyline
-                positions={passedRoutePositions}
-                pathOptions={{
-                  color: '#2563eb',
-                  weight: 5,
-                  opacity: 0.95,
-                  lineJoin: 'round',
-                  lineCap: 'round'
-                }}
+              <Polyline 
+                positions={passedRoutePositions} 
+                pathOptions={{ 
+                  color: '#2563eb', 
+                  weight: 5, 
+                  opacity: 0.95, 
+                  lineJoin: 'round', 
+                  lineCap: 'round' 
+                }} 
               />
             )}
 
             {/* 3. Start Marker (A) */}
-            <Marker
-              position={[routePoints[0][0], routePoints[0][1]]}
+            <Marker 
+              position={[routePoints[0][0], routePoints[0][1]]} 
               icon={startIcon}
             >
               <Popup>
@@ -372,8 +372,8 @@ export default function HistoryMap(props: HistoryMapProps) {
             </Marker>
 
             {/* 4. End Marker (B) */}
-            <Marker
-              position={[routePoints[routePoints.length - 1][0], routePoints[routePoints.length - 1][1]]}
+            <Marker 
+              position={[routePoints[routePoints.length - 1][0], routePoints[routePoints.length - 1][1]]} 
               icon={endIcon}
             >
               <Popup>
@@ -389,9 +389,9 @@ export default function HistoryMap(props: HistoryMapProps) {
             {/* 5. Moving Marker (Exactly 1 single moving marker) */}
             {currentPoint && (
               <>
-                <Marker
-                  position={[currentPoint[0], currentPoint[1]]}
-                  icon={movingIcon}
+                <Marker 
+                  position={[currentPoint[0], currentPoint[1]]} 
+                  icon={movingIcon} 
                   zIndexOffset={2000}
                 >
                   <Popup>
@@ -434,9 +434,9 @@ export default function HistoryMap(props: HistoryMapProps) {
               <AnimatedCurrentMarker location={latestLocation} />
             )}
             {validLocations.length > 1 && (
-              <Polyline
-                positions={fallbackPositions}
-                pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }}
+              <Polyline 
+                positions={fallbackPositions} 
+                pathOptions={{ color: '#3b82f6', weight: 4, opacity: 0.8, lineJoin: 'round', lineCap: 'round', dashArray: '10, 10' }} 
               />
             )}
           </>

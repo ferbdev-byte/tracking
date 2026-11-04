@@ -19,16 +19,40 @@ export async function importStatement(tx: DB, actor: Actor, input: any) {
  return {imported,duplicate};
 }
 export async function matchMovement(tx: DB, actor: Actor, id: string, input: any){
- const rows=await tx.$queryRaw<any[]>`SELECT * FROM "AccountingBankTransaction" WHERE id=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
+ const rows=await tx.$queryRaw<any[]>`SELECT * FROM "AccountingBankTransaction" WHERE id=${uuid(id)} AND "organizationId"=${actor.organizationId} AND "visibility"='SHARED' AND "isSandbox"=FALSE FOR UPDATE`;
  if(!rows.length) throw new AccountingError("Không tìm thấy giao dịch.",404);
  const bank=rows[0]; if(bank.movementId) throw new AccountingError("Giao dịch đã được đối soát.");
  const movements=await tx.$queryRaw<any[]>`SELECT m.*,e.status FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m.id=${uuid(input.movementId)} AND m."organizationId"=${actor.organizationId} FOR UPDATE OF m,e`;
  const m=movements[0]; if(!m) throw new AccountingError("Không tìm thấy khoản thu/chi.",404);
  const reversals=await tx.$queryRaw<any[]>`SELECT id FROM "AccountingMovement" WHERE "originalMovementId"=${m.id} AND "organizationId"=${actor.organizationId}`;
  if(m.method!=="BANK"||m.kind==="REVERSAL"||reversals.length||m.status!=="APPROVED"||String(m.amount)!==String(bank.amount)||m.direction!==bank.direction) throw new AccountingError("Khoản thu/chi phải được duyệt, chưa đảo và đúng chiều, đúng số tiền.");
+ if(m.accountId&&bank.accountId&&m.accountId!==bank.accountId) throw new AccountingError("Khoản thu/chi này đã gắn với một tài khoản khác với tài khoản của giao dịch ngân hàng.",409,{code:"ACCOUNT_MISMATCH"});
  if(input.confirm!==true) throw new AccountingError("Xác nhận tài khoản nhận, nội dung và ngày trên sao kê.",400);
  const note=text(input.note,1000); if(!note) throw new AccountingError("Ghi căn cứ đối soát.",400);
  await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "movementId"=${m.id},"matchedBy"=${actor.id},"matchedAt"=NOW() WHERE id=${bank.id} AND "organizationId"=${actor.organizationId}`;
- await tx.$executeRaw`INSERT INTO "AccountingBankHistory" (id,"organizationId","transactionId","actorId",action,detail) VALUES (${randomUUID()},${actor.organizationId},${bank.id},${actor.id},'MATCH',${JSON.stringify({movementId:m.id,note})}::jsonb)`;
+ // Confirming the match also records which physical account the money moved through, so the book balance knows (never overwrites an existing value).
+ const accountSet=Boolean(bank.accountId&&!m.accountId);
+ if(accountSet) await tx.$executeRaw`UPDATE "AccountingMovement" SET "accountId"=${bank.accountId} WHERE id=${m.id} AND "organizationId"=${actor.organizationId} AND "accountId" IS NULL`;
+ await tx.$executeRaw`INSERT INTO "AccountingBankHistory" (id,"organizationId","transactionId","actorId",action,detail) VALUES (${randomUUID()},${actor.organizationId},${bank.id},${actor.id},'MATCH',${JSON.stringify({movementId:m.id,note,...(accountSet?{accountSet:true}:{})})}::jsonb)`;
  await history(tx,actor,m.entryId,"BANK_MATCH",{transactionId:bank.id,reference:bank.reference,note}); return {success:true};
+}
+/** Undo a wrong manual match: the line goes back to "waiting for reconciliation" and the movement becomes matchable again. Nothing is deleted; history keeps both steps. */
+export async function unmatchMovement(tx: DB, actor: Actor, id: string, input: any){
+ const rows=await tx.$queryRaw<any[]>`SELECT * FROM "AccountingBankTransaction" WHERE id=${uuid(id)} AND "organizationId"=${actor.organizationId} AND "visibility"='SHARED' AND "isSandbox"=FALSE FOR UPDATE`;
+ if(!rows.length) throw new AccountingError("Không tìm thấy giao dịch.",404);
+ const bank=rows[0]; if(!bank.movementId) throw new AccountingError("Giao dịch chưa được đối soát nên không có gì để gỡ.",409,{code:"NOT_MATCHED"});
+ // A record created FROM this line has no other basis: unlinking would leave it orphaned. Fix it on the record (reverse the movement) instead.
+ const created=await tx.$queryRaw<any[]>`SELECT id FROM "AccountingEntry" WHERE "createdFromBankTxId"=${bank.id} AND "organizationId"=${actor.organizationId}`;
+ if(created.length) throw new AccountingError("Hồ sơ thu/chi được tạo từ chính giao dịch này nên không gỡ khớp được (gỡ sẽ làm hồ sơ mất căn cứ). Nếu ghi sai, đảo khoản thu/chi trên hồ sơ.",409,{code:"CREATED_FROM_LINE",entryId:created[0].id});
+ if(input?.confirm!==true) throw new AccountingError("Xác nhận gỡ khớp giao dịch này.",400);
+ const reason=text(input?.reason,1000); if(!reason) throw new AccountingError("Ghi lý do gỡ khớp.",400);
+ const m=(await tx.$queryRaw<any[]>`SELECT id,"entryId","accountId" FROM "AccountingMovement" WHERE id=${bank.movementId} AND "organizationId"=${actor.organizationId} FOR UPDATE`)[0];
+ if(!m) throw new AccountingError("Không tìm thấy khoản thu/chi đã khớp.",404);
+ await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "movementId"=NULL,"matchedBy"=NULL,"matchedAt"=NULL WHERE id=${bank.id} AND "organizationId"=${actor.organizationId}`;
+ // Give back the account link only if the match itself had filled it in (never touch a value set some other way).
+ const last=(await tx.$queryRaw<any[]>`SELECT detail FROM "AccountingBankHistory" WHERE "transactionId"=${bank.id} AND "organizationId"=${actor.organizationId} AND action='MATCH' ORDER BY "createdAt" DESC,id DESC LIMIT 1`)[0];
+ const accountReset=Boolean(last?.detail?.movementId===m.id&&last?.detail?.accountSet&&m.accountId&&m.accountId===bank.accountId);
+ if(accountReset) await tx.$executeRaw`UPDATE "AccountingMovement" SET "accountId"=NULL WHERE id=${m.id} AND "organizationId"=${actor.organizationId}`;
+ await tx.$executeRaw`INSERT INTO "AccountingBankHistory" (id,"organizationId","transactionId","actorId",action,detail) VALUES (${randomUUID()},${actor.organizationId},${bank.id},${actor.id},'UNMATCH',${JSON.stringify({movementId:m.id,entryId:m.entryId,reason,matchedBy:bank.matchedBy,matchedAt:bank.matchedAt,...(accountReset?{accountReset:true}:{})})}::jsonb)`;
+ await history(tx,actor,m.entryId,"BANK_UNMATCH",{transactionId:bank.id,reference:bank.reference,reason}); return {success:true};
 }

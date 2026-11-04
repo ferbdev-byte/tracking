@@ -1,4 +1,6 @@
-import React, { useRef } from 'react';
+import { useReduceMotion } from '../theme/motion';
+import { motionSpec } from '../theme/designTokens';
+import React, { useRef, useEffect } from 'react';
 import {
   TouchableWithoutFeedback,
   Animated,
@@ -31,25 +33,28 @@ export default function AnimatedButton({
   accessibilityState,
   hitSlop,
 }: AnimatedButtonProps) {
+  const reduceMotion = useReduceMotion();
   const scale = useRef(new Animated.Value(1)).current;
 
+  useEffect(() => { if (reduceMotion || disabled) scale.setValue(1); }, [reduceMotion, disabled, scale]);
+
   const handlePressIn = () => {
-    if (disabled) return;
+    if (disabled || reduceMotion) return;
     Animated.spring(scale, {
-      toValue: 0.96,
+      toValue: motionSpec.pressScale,
       useNativeDriver: true,
       speed: 20,
-      bounciness: 10,
+      bounciness: 0,
     }).start();
   };
 
   const handlePressOut = () => {
-    if (disabled) return;
+    if (disabled || reduceMotion) return;
     Animated.spring(scale, {
       toValue: 1,
       useNativeDriver: true,
       speed: 20,
-      bounciness: 10,
+      bounciness: 0,
     }).start();
   };
 
@@ -62,7 +67,7 @@ export default function AnimatedButton({
       disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={accessibilityState}
+      accessibilityState={{ ...accessibilityState, disabled: !!disabled }}
       hitSlop={hitSlop}
     >
       <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.7 : 1 }]}>

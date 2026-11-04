@@ -1,0 +1,121 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ShieldCheck } from 'lucide-react-native';
+import { getAuthToken } from '../services/TokenStorage';
+import { logout, stopSyncInterval } from '../services/SyncService';
+import { stopBackgroundTracking } from '../services/BackgroundTasks';
+import { stopHeartbeatService } from '../services/HeartbeatService';
+import { disconnectSocket } from '../services/SocketClient';
+import { acceptTerms, hasTermsReceipt, loadTerms, TermsDocument } from '../services/TermsService';
+import { theme } from '../theme';
+
+const LOAD_ERROR = 'Chưa tải được điều khoản. Hãy kết nối mạng và thử lại.';
+const SESSION_ERROR = 'Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.';
+/** No stored account, or the server refused the session: the cached receipt is never used (MS-056). */
+function loadError(error: any) {
+  const status = error?.response?.status;
+  return error?.message === 'NO_ACCOUNT' || status === 401 || status === 403 ? SESSION_ERROR : LOAD_ERROR;
+}
+
+async function pauseUntilConsent() {
+  stopHeartbeatService(); stopSyncInterval(); disconnectSocket();
+  await stopBackgroundTracking();
+}
+
+export default function TermsGate({ children }: { children: React.ReactNode }) {
+  const [document, setDocument] = useState<TermsDocument | null>(null);
+  const [allowed, setAllowed] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const owner = useRef<{ token: string; userId: string } | null>(null);
+  const alive = useRef(false);
+  const submitting = useRef(false);
+  useEffect(() => {
+    let active = true; alive.current = true;
+    const load = async () => {
+      setBusy(true); setError(''); setChecked(false); setAllowed(false); owner.current = null;
+      const requestToken = await getAuthToken();
+      try {
+        const token = requestToken;
+        const user = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+        if (!token || typeof user?.id !== 'string') throw new Error('NO_ACCOUNT');
+        const terms = await loadTerms(token, user.id);
+        if (!active || await getAuthToken() !== token) return;
+        owner.current = { token, userId: user.id };
+        const accepted = hasTermsReceipt(terms, user.id);
+        if (!accepted) await pauseUntilConsent();
+        if (!active || await getAuthToken() !== token) return;
+        setDocument(terms); setAllowed(accepted);
+      } catch (failure) { if (active && await getAuthToken() === requestToken) { await pauseUntilConsent(); if (active) setError(loadError(failure)); } }
+      finally { if (active) setBusy(false); }
+    };
+    void load();
+    return () => { active = false; alive.current = false; owner.current = null; };
+  }, [attempt]);
+  const confirm = async () => {
+    const account = owner.current;
+    if (!checked || !account || !document || submitting.current) return;
+    submitting.current = true; setBusy(true); setError('');
+    try {
+      if (await getAuthToken() !== account.token) throw new Error('ACCOUNT_CHANGED');
+      const receipt = await acceptTerms(account.token, account.userId, document.version);
+      if (!alive.current || owner.current !== account || await getAuthToken() !== account.token) return;
+      setAllowed(hasTermsReceipt(receipt, account.userId));
+    } catch { if (alive.current) setError('Chưa lưu được xác nhận. Bạn chưa được mở khóa; vui lòng thử lại.'); }
+    finally { submitting.current = false; if (alive.current) setBusy(false); }
+  };
+  if (allowed) return <>{children}</>;
+  const loading = busy && !document;
+  return <SafeAreaView style={s.root}>
+    <StatusBar style="dark" />
+    <ScrollView contentContainerStyle={s.content}>
+      <View style={s.card}>
+        <View style={s.head}>
+          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>FIELDPULSE / QUYỀN RIÊNG TƯ</Text></View>
+          <Text accessibilityRole="header" style={s.title}>Minh bạch trước.{'\n'}Đồng hành sau.</Text>
+          <Text style={s.intro}>Điều khoản sử dụng & thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</Text>
+        </View>
+        {loading && <View accessible accessibilityRole="progressbar" accessibilityLabel="Đang tải điều khoản…" accessibilityState={{ busy: true }} style={s.block}>
+          <Text style={s.body}>Đang tải điều khoản…</Text>
+          {['60%', '95%', '85%', '50%'].map(width => <View key={width} style={[s.skeleton, { width: width as `${number}%` }]} />)}
+        </View>}
+        {!document && !loading && <View style={s.block}>
+          {!!error && <Text accessibilityRole="alert" style={s.alert}>{error}</Text>}
+          <Pressable accessibilityRole="button" onPress={() => setAttempt(value => value + 1)} style={[s.button, s.primary]}><Text style={s.primaryText}>Thử tải lại điều khoản</Text></Pressable>
+        </View>}
+        {document && document.sections.map(section => <View key={section.title} style={s.section}><Text accessibilityRole="header" style={s.heading}>{section.title}</Text><Text style={s.body}>{section.body}</Text></View>)}
+        {document && <View style={s.footer}>
+          <Text style={s.note}>Phiên bản {document.version} · Xác nhận được lưu theo tài khoản trên máy chủ.</Text>
+          {!!error && <Text accessibilityRole="alert" style={s.alert}>{error}</Text>}
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked, disabled: busy }} accessibilityLabel="Tôi đã đọc và đồng ý với điều khoản và phạm vi xử lý dữ liệu" disabled={busy} onPress={() => setChecked(value => !value)} style={s.checkRow}><View style={[s.check, checked && s.selected]}><Text style={s.checkText}>{checked ? '✓' : ''}</Text></View><Text style={s.checkLabel}>Tôi đã đọc, hiểu và đồng ý với điều khoản cùng phạm vi xử lý dữ liệu nêu trên.</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={!checked || busy} accessibilityState={{ disabled: !checked || busy, busy }} onPress={() => void confirm()} style={[s.button, s.primary, (!checked || busy) && s.disabled]}><Text style={s.primaryText}>{busy ? 'Đang lưu xác nhận…' : 'Đồng ý và tiếp tục'}</Text></Pressable>
+        </View>}
+        <View style={s.block}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => void logout()} style={[s.button, s.danger]}><Text style={s.dangerText}>Không đồng ý · Đăng xuất</Text></Pressable>
+          <Text style={s.note}>Khi chưa đồng ý: chấm công, GPS, đồng bộ, heartbeat và thông báo đẩy đều chưa chạy.</Text>
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}
+const c = theme.colors;
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: c.canvas }, content: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 10, overflow: 'hidden' },
+  head: { padding: 16, gap: 6, borderBottomWidth: 1, borderBottomColor: c.line }, brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  eyebrow: { color: c.navy, fontSize: 12, lineHeight: 16, fontWeight: '500', letterSpacing: 0.7 }, title: { color: c.ink, fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  intro: { color: c.inkMuted, fontSize: 14, lineHeight: 20 }, block: { padding: 16, gap: 10, borderTopWidth: 1, borderTopColor: c.line },
+  section: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, gap: 2 }, heading: { color: c.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }, body: { color: c.inkMuted, fontSize: 14, lineHeight: 20 },
+  footer: { padding: 16, gap: 10, backgroundColor: c.canvas }, note: { color: c.inkMuted, fontSize: 12, lineHeight: 16 },
+  skeleton: { height: 12, borderRadius: 6, backgroundColor: c.surfaceSunken },
+  alert: { color: c.dangerText, backgroundColor: c.dangerTint, fontSize: 14, lineHeight: 20, padding: 12, borderRadius: 6 },
+  checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44, paddingVertical: 6 }, check: { width: 22, height: 22, borderWidth: 1.5, borderColor: c.borderControl, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface }, selected: { backgroundColor: c.navy, borderColor: c.navy }, checkText: { fontSize: 14, fontWeight: '700', color: c.onNavy }, checkLabel: { flex: 1, color: c.ink, fontSize: 14, lineHeight: 20 },
+  button: { minHeight: 48, borderRadius: 6, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
+  primary: { backgroundColor: c.navy, borderColor: c.navy }, primaryText: { color: c.onNavy, fontWeight: '600', fontSize: 14 }, disabled: { opacity: .5 },
+  danger: { backgroundColor: c.surface, borderColor: c.dangerText }, dangerText: { color: c.dangerText, fontWeight: '600', fontSize: 14 },
+});

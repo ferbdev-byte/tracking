@@ -6,9 +6,8 @@ jest.mock('../src/services/notification', () => ({ deliverPushNotification: jest
 let period: any, tx: any, db: any, service: PayrollService;
 beforeEach(() => {
   jest.clearAllMocks();
-  period = { id: 'period-test', organizationId: 'org-test', month: 9, year: 2026, status: 'DRAFT', salaryStatus: 'DRAFT', slips: [{ id: 'slip-test', userId: 'user-test', salaryStatus: 'DRAFT', actualWorkDays:28, hasSalaryProfile: true, salaryFileUrl: null, _count: { items: 3 } }] };
-  tx = { $queryRaw: jest.fn().mockResolvedValue([{ id: period.id }]), payrollPeriod: { findFirst: jest.fn(async () => period), update: jest.fn(async ({ data }: any) => Object.assign(period, data)) }, payrollSlip: { update: jest.fn(), updateMany: jest.fn(async ({ where, data }: any) => { period.slips.filter((s: any) => !where?.id?.in || where.id.in.includes(s.id)).forEach((s: any) => Object.assign(s, data)); return { count: 1 }; }) }, payrollStatusHistory: { create: jest.fn() }, notification: { createMany: jest.fn().mockResolvedValue({ count: 1 }) } };
-  tx.employeeSalaryProfile={findMany:jest.fn(async()=>period.slips.map((s:any)=>({userId:s.userId,baseSalary:3000000n,positionBonus:1000000n,responsibilityBonus:1000000n})))};
+  period = { id: 'period-test', organizationId: 'org-test', month: 9, year: 2026, status: 'DRAFT', salaryStatus: 'DRAFT', slips: [{ id: 'slip-test', userId: 'user-test', salaryStatus: 'DRAFT', hasSalaryProfile: true, salaryFileUrl: null, _count: { items: 3 } }] };
+  tx = { $queryRaw: jest.fn().mockResolvedValue([{ id: period.id }]), payrollPeriod: { findFirst: jest.fn(async () => period), update: jest.fn(async ({ data }: any) => Object.assign(period, data)) }, payrollSlip: { update: jest.fn(), updateMany: jest.fn(async ({ data }: any) => { period.slips.forEach((s: any) => Object.assign(s, data)); return { count: 1 }; }) }, payrollStatusHistory: { create: jest.fn() }, notification: { createMany: jest.fn().mockResolvedValue({ count: 1 }) }, auditLog: { create: jest.fn().mockResolvedValue({}) }, user: { findUnique: jest.fn(async () => ({ role: 'ACCOUNTANT' })) } };
   let previous = Promise.resolve();
   db = { $transaction: jest.fn((fn: any) => { const next = previous.then(() => fn(tx)); previous = next.catch(() => undefined); return next; }) };
   service = new PayrollService(db);
@@ -37,39 +36,17 @@ test('serialized concurrent salary requests notify only newly published slips', 
   expect(deliverPushNotification).toHaveBeenCalledTimes(1);
   expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
 });
-
-test('selected publication never sends or updates an unchecked employee; later publication works', async () => {
- period.slips.push({...period.slips[0],id:'second-slip',userId:'second-user'});
- const first=await service.publishSalaryPeriod('org-test',period.id,'admin-test',['slip-test']);
- expect(period.slips.map((s:any)=>s.salaryStatus)).toEqual(['PUBLISHED','DRAFT']);
- expect(period.salaryStatus).toBe('DRAFT'); expect(first.salaryStatus).toBe('DRAFT');
- expect(tx.notification.createMany.mock.calls[0][0].data.map((n:any)=>n.userId)).toEqual(['user-test']);
- await service.publishSalaryPeriod('org-test',period.id,'admin-test',['second-slip']);
- expect(period.salaryStatus).toBe('PUBLISHED');
- expect(tx.notification.createMany.mock.calls[1][0].data.map((n:any)=>n.userId)).toEqual(['second-user']);
+// financial-audit F06: publication audit shares the publication transaction.
+test('salary publication writes its audit record in the same transaction, with the actor role', async () => {
+  await service.publishSalaryPeriod('org-test', period.id, 'admin-test', { role: 'SUPER_ADMIN' });
+  expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  const data = tx.auditLog.create.mock.calls[0][0].data;
+  expect(data).toEqual(expect.objectContaining({ organizationId: 'org-test', actorUserId: 'admin-test', action: 'PAYROLL_PERIOD_PUBLISH_SALARY', resourceId: period.id }));
+  expect(JSON.parse(data.metadata)).toEqual(expect.objectContaining({ role: 'SUPER_ADMIN', result: 'SUCCESS' }));
+  expect(tx.auditLog.create.mock.invocationCallOrder[0]).toBeLessThan((deliverPushNotification as jest.Mock).mock.invocationCallOrder[0]);
 });
-test('foreign, duplicate, empty selection and missing salary abort before writes', async()=>{
- for(const ids of [[],['foreign-slip'],['slip-test','slip-test']]) await expect(service.publishSalaryPeriod('org-test',period.id,'admin-test',ids)).rejects.toThrow();
- period.slips[0].hasSalaryProfile=false;period.slips[0]._count.items=0;
- await expect(service.publishSalaryPeriod('org-test',period.id,'admin-test',['slip-test'])).rejects.toThrow();
- expect(tx.payrollSlip.updateMany).not.toHaveBeenCalled();expect(tx.notification.createMany).not.toHaveBeenCalled();
-});
-
-test('mobile reads published individual slips in a partial period, keeps identity and revoked-period guards',async()=>{
- db.payrollSlip={findMany:jest.fn().mockResolvedValue([]),findFirst:jest.fn().mockResolvedValue(null)};
- await service.getMySalarySlips('org-test','user-test');
- expect(db.payrollSlip.findMany.mock.calls[0][0].where).toEqual({organizationId:'org-test',userId:'user-test',salaryStatus:'PUBLISHED',period:{salaryStatus:{not:'REVOKED'}}});
- await service.getMySalarySlipDetail('org-test','user-test','slip-test');
- expect(db.payrollSlip.findFirst.mock.calls[0][0].where).toEqual({id:'slip-test',organizationId:'org-test',userId:'user-test',salaryStatus:'PUBLISHED',period:{salaryStatus:{not:'REVOKED'}}});
-});
-
-test('manual edits cannot overwrite an individually published slip in a partially sent period',async()=>{
- db.payrollPeriod={findFirst:jest.fn().mockResolvedValue(period)};db.user={findFirst:jest.fn().mockResolvedValue({id:'user-test'})};tx.payrollSlip.findUnique=jest.fn().mockResolvedValue({...period.slips[0],salaryStatus:'PUBLISHED'});tx.payrollItem={deleteMany:jest.fn()};
- await expect(service.upsertSlip('org-test',period.id,{userId:'user-test',items:[{name:'Base',group:'INCOME',amount:5000000}]})).rejects.toThrow('Phiếu đã phát hành');expect(tx.payrollItem.deleteMany).not.toHaveBeenCalled();
-});
-
-test('selected publish rejects zero or missing monthly profile even when hasSalaryProfile flag is true',async()=>{
- tx.employeeSalaryProfile.findMany.mockResolvedValue([{userId:'user-test',baseSalary:0n,positionBonus:0n,responsibilityBonus:0n}]);
- await expect(service.publishSalaryPeriod('org-test',period.id,'admin-test',['slip-test'])).rejects.toThrow('mức lương');
- expect(tx.notification.createMany).not.toHaveBeenCalled();expect(tx.payrollSlip.updateMany).not.toHaveBeenCalled();
+test('audit failure rejects publication and never sends push', async () => {
+  tx.auditLog.create.mockRejectedValue(new Error('audit down'));
+  await expect(service.publishSalaryPeriod('org-test', period.id, 'admin-test')).rejects.toThrow('audit down');
+  expect(deliverPushNotification).not.toHaveBeenCalled();
 });

@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -44,6 +46,7 @@ async function runTest() {
     fs.writeFileSync(testJpgPath, Buffer.alloc(1024, 'a')); // 1KB mock image
     fs.writeFileSync(testTxtPath, Buffer.alloc(1024, 'a')); // 1KB mock text
 
+    assertTestDbStillActive();
     orgA = await prisma.organization.create({ data: { name: `Org A GAP002 ${postfix}` } });
     orgB = await prisma.organization.create({ data: { name: `Org B GAP002 ${postfix}` } });
 

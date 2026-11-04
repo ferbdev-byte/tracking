@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import { io } from 'socket.io-client';
@@ -21,6 +23,7 @@ async function runTest() {
   }
 
   try {
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Org A ${postfix}` } });
     const orgB = await prisma.organization.create({ data: { name: `Org B ${postfix}` } });
 
@@ -105,49 +108,49 @@ async function runTest() {
     try {
       const r = await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(r.status === 200 && r.data.url, "ADMIN + same org -> ALLOW");
-    } catch(e) { assert(false, "ADMIN + same org -> ALLOW", e.response?.status); }
+    } catch(e: any) { assert(false, "ADMIN + same org -> ALLOW", e.response?.status); }
 
     // Case 2: MANAGER + same org + in scope -> ALLOW
     try {
       const r = await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenMgrIn}` }});
       assert(r.status === 200, "MANAGER + in scope -> ALLOW");
-    } catch(e) { assert(false, "MANAGER + in scope -> ALLOW", e.response?.status); }
+    } catch(e: any) { assert(false, "MANAGER + in scope -> ALLOW", e.response?.status); }
 
     // Case 3: MANAGER + same org + out scope -> 403
     try {
       await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenMgrOut}` }});
       assert(false, "MANAGER + out scope -> 403 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 403, "MANAGER + out scope -> 403"); }
+    } catch(e: any) { assert(e.response?.status === 403, "MANAGER + out scope -> 403"); }
 
     // Case 4: Cross-org -> 403
     try {
       await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminB}` }});
       assert(false, "Cross org -> 403 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 403, "Cross org -> 403"); }
+    } catch(e: any) { assert(e.response?.status === 403, "Cross org -> 403"); }
 
     // Case 5: Unauth -> 401
     try {
       await axios.get(`${API_URL}/files/checkins/${checkinWithPhoto.id}/url`);
       assert(false, "Unauth -> 401 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 401, "Unauth -> 401"); }
+    } catch(e: any) { assert(e.response?.status === 401, "Unauth -> 401"); }
 
     // Case 6: Not exists -> 404
     try {
       await axios.get(`${API_URL}/files/checkins/invalid-uuid-123/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(false, "Not exists -> 404 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 404, "Not exists -> 404"); }
+    } catch(e: any) { assert(e.response?.status === 404, "Not exists -> 404"); }
 
     // Case 7: No imageUrl -> 404
     try {
       await axios.get(`${API_URL}/files/checkins/${checkinWithoutPhoto.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(false, "No image -> 404 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 404, "No image -> 404"); }
+    } catch(e: any) { assert(e.response?.status === 404, "No image -> 404"); }
 
     // Case 8: Legacy /uploads -> 404 (graceful fallback, we shouldn't attempt to sign it via Supabase or if we do it fails anyway, but let's check what API returns)
     try {
       await axios.get(`${API_URL}/files/checkins/${legacyCheckin.id}/url`, { headers: { Authorization: `Bearer ${tokenAdminA}` }});
       assert(false, "Legacy /uploads -> 404 (allowed instead)");
-    } catch(e) { 
+    } catch(e: any) { 
       // Current implementation returns 404 or fails to create. Let's ensure it's not 200.
       assert(e.response?.status >= 400, "Legacy image returns error gracefully"); 
     }
@@ -182,7 +185,7 @@ async function runTest() {
     try {
       await axios.get(`${API_URL}/admin/employees/${userA.id}/history?date=${gmt7Date}`, { headers: { Authorization: `Bearer ${tokenAdminB}` }});
       assert(false, "Cross org history -> 403 (allowed instead)");
-    } catch(e) { assert(e.response?.status === 403, "Cross org history -> 403"); }
+    } catch(e: any) { assert(e.response?.status === 403, "Cross org history -> 403"); }
 
     // --- 4. REALTIME SOCKET ---
     console.log("\n--- REALTIME SOCKET ---");
@@ -231,7 +234,7 @@ async function runTest() {
       });
     });
 
-  } catch(e) {
+  } catch(e: any) {
     console.error("Test Exception:", e.response?.data || e.message);
     testsFailed++;
   } finally {

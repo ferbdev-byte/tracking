@@ -89,7 +89,7 @@ export function LucianDateRangeCalendar({
     setIsOpen((prev) => !prev);
   };
 
-  // Click outside to close
+  // Click outside to close; Esc đóng (LR-078 · HR-RP › popover khoảng ngày "thêm Esc")
   useEffect(() => {
     if (!isOpen) return;
     const handleClickOutside = (e: MouseEvent | PointerEvent) => {
@@ -97,8 +97,15 @@ export function LucianDateRangeCalendar({
         setIsOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
     document.addEventListener('pointerdown', handleClickOutside);
-    return () => document.removeEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isOpen]);
 
   const handlePrevMonth = () => {
@@ -171,7 +178,7 @@ export function LucianDateRangeCalendar({
         aria-expanded={isOpen}
         aria-haspopup="dialog"
       >
-        <CalendarIcon size={14} className="text-[var(--fp-accent)]" />
+        <CalendarIcon size={16} aria-hidden="true" />
         <span>
           {formatDateDisplay(from)} – {formatDateDisplay(to)}
         </span>

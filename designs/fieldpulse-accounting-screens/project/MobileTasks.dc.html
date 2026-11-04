@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Công việc - mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F3F5FA;--surface:#FFFFFF;--sunk:#EEF1F6;--line:#E3E7EF;--bc:#98A2B3;--ink:#101828;--ink2:#475467;--ink3:#556275;--navy:#16295A;--navyh:#0F1F47;--tint:#E2EBFF;--focus:#2F5BD3;--okt:#0F6B45;--okb:#DDF5E8;--wt:#92400E;--wb:#FFF0D6;--dt:#B42318;--db:#FEE4E2;--coral:#C2410C;--coralh:#9A3412;--coralb:#FFE7DA;--sky:#B9D1FF}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px "Be Vietnam Pro",sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px "Be Vietnam Pro",sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px "Be Vietnam Pro",sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px "Be Vietnam Pro",sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Mobile 03 — Công việc · Nghỉ phép · Báo cáo ngày · Đội */
+.mp .btn{min-height:44px}
+.mp .btn.sm{min-height:44px;font-size:13px}
+.mp .seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+.mp .seg button{min-height:44px;white-space:nowrap;flex:none}
+.mp .inp{min-height:44px}
+a.btn{text-decoration:none;justify-content:center}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);position:relative;flex:none}
+.ibtn:hover{background:var(--sunk)}
+.ibtn:focus-visible{outline:2px solid var(--focus)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:56px;color:var(--ink2);text-decoration:none;font:500 11px/14px "Be Vietnam Pro",sans-serif;gap:4px;position:relative;box-sizing:border-box;padding:6px 2px;text-align:center}
+.tab[aria-current]{color:var(--navy);font-weight:600}
+.tab .mono{min-width:28px;height:28px;padding:0 4px;box-sizing:border-box;border-radius:6px;background:var(--sunk);font:600 11px/28px "Be Vietnam Pro",sans-serif;text-align:center}
+.tab[aria-current] .mono{background:var(--tint);color:var(--navy)}
+.sheet{position:sticky;bottom:56px;background:var(--surface);border:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -8px 32px rgba(18,26,43,.16);padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px;max-height:72vh;overflow:auto;z-index:6}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--bc);margin:0 auto}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.sub{color:var(--ink2)}
+.note{color:var(--ink3);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.lnk{color:var(--navy)}
+.lcard{display:flex;flex-direction:column;gap:8px;padding:12px;text-decoration:none;color:inherit;min-height:44px;box-sizing:border-box}
+.lcard:hover{border-color:var(--bc)}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.bar span{display:block;height:100%;border-radius:3px}
+.alert{border-color:var(--dt);padding:12px;display:flex;flex-direction:column;gap:8px}
+.amber{background:var(--wb);color:var(--wt);border-radius:8px;padding:10px 12px;font:500 12px/16px "Be Vietnam Pro",sans-serif}
+/* Hướng A — Xanh thương hiệu (chủ sản phẩm chọn 04/11/2026) */
+.h2{font-weight:700}
+.card{border-radius:18px}
+.btn{border-radius:12px}
+.btn.pri{background:var(--coral);border-color:var(--coral);color:#fff}
+.btn.pri:hover{background:var(--coralh)}
+.chip{border-radius:999px;padding:3px 10px}
+.alert{border-radius:12px}
+.sheet{border-radius:24px 24px 0 0}
+.sc{border-radius:16px}
+header:not(.lg){background:var(--navy)!important;color:#fff;border-bottom:0!important;border-radius:0 0 24px 24px;padding-top:12px!important;padding-bottom:16px!important}
+header:not(.lg) .sub,header:not(.lg) .note,header:not(.lg) .cap{color:var(--sky)}
+header:not(.lg) .lnk{color:#fff}
+header:not(.lg) .ibtn{color:#fff;background:rgba(255,255,255,.12)}
+header:not(.lg) .ibtn:hover{background:rgba(255,255,255,.2)}
+header:not(.lg) .ibtn[style*="--navy"]{background:var(--coral)!important}
+header:not(.lg) :focus-visible{outline-color:#fff}
+.tabbar{margin:0 12px 12px;border:0!important;border-radius:22px;padding:6px;gap:4px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.tab{border-radius:16px;min-height:56px}
+.tab[aria-current]{background:var(--navy);color:#fff}
+.tab[aria-current] .ico{background:transparent}
+</style>
+</helmet>
+<div class="mp" style="position:relative;width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--canvas)">
+  <header style="position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;align-items:center;gap:8px;min-height:64px;box-sizing:border-box">
+    <div style="flex:1;min-width:0">
+      <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Công việc</h1>
+      <div class="sub" style="font-size:13px;line-height:18px">Nhiệm vụ được giao cho bạn</div>
+    </div>
+    <button class="ibtn" aria-label="Làm mới danh sách nhiệm vụ" title="Đồng bộ hàng đợi rồi tải lại"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"></path><path d="M21 3v6h-6"></path></svg></button>
+  </header>
+
+  <main style="flex:1;padding:16px 16px 24px;display:flex;flex-direction:column;gap:16px">
+    <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    <div class="seg" role="group" aria-label="Xem màn với vai trò (điều khiển của bản mẫu)">
+      <button aria-pressed="{{rEMP}}" onClick="{{setEMP}}">Nhân viên</button>
+      <button aria-pressed="{{rMGR}}" onClick="{{setMGR}}">MANAGER</button>
+      <button aria-pressed="{{rADM}}" onClick="{{setADM}}">ADMIN</button>
+      <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+      <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+    </div>
+    <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+      <button aria-pressed="{{sOk}}" onClick="{{setOk}}">Bình thường</button>
+      <button aria-pressed="{{sLoad}}" onClick="{{setLoad}}">Đang tải</button>
+      <button aria-pressed="{{sEmpty}}" onClick="{{setEmpty}}">Trống</button>
+      <button aria-pressed="{{sErr}}" onClick="{{setErr}}">Lỗi</button>
+      <button aria-pressed="{{sDeny}}" onClick="{{setDeny}}">Không có quyền</button>
+      <button aria-pressed="{{sOff}}" onClick="{{setOff}}">Offline / chờ đồng bộ</button>
+    </div>
+
+    <sc-if value="{{sOk}}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center" role="status">
+        <span class="chip ok">Đã đồng bộ 09:42</span>
+        <span class="note">Tải lại mỗi khi mở tab · kéo xuống để làm mới</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{sOff}}" hint-placeholder-val="{{ false }}">
+      <div class="amber" role="status" style="display:flex;flex-direction:column;gap:4px">
+        <span style="font-weight:600">Không có mạng · đang xem danh sách lưu trên máy lúc 08:15 03/11/2026</span>
+        <span>2 cập nhật công việc chờ đồng bộ. Ứng dụng tự gửi theo thứ tự khi có mạng; không cần mở lại màn này.</span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showRejBanner}}" hint-placeholder-val="{{ true }}">
+      <section class="card alert" role="alert" aria-labelledby="rej-h">
+        <div style="display:flex;gap:8px;align-items:flex-start">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--dt);flex:none;margin-top:2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16h.01"></path></svg>
+          <div style="min-width:0">
+            <h2 id="rej-h" class="h2" style="color:var(--dt);font-size:15px">1 cập nhật bị máy chủ từ chối</h2>
+            <div class="sub">"Hoàn thành việc" ở <b>Giao hồ sơ chi nhánh 2 (mẫu)</b> không được ghi nhận. Trạng thái trên máy đã trả về theo máy chủ: Đang thực hiện.</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onClick="{{openRej}}" aria-haspopup="dialog" style="flex:1">Xem lý do</button>
+          <button class="btn ghost" onClick="{{ackRej}}" style="flex:1">Đã hiểu</button>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+      <div class="seg" role="group" aria-label="Lọc theo trạng thái nhiệm vụ">
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+          <button aria-pressed="{{f.on}}" onClick="{{f.pick}}">{{f.label}} <span class="amt" style="font-size:12px">{{f.n}}</span></button>
+        </sc-for>
+      </div>
+      <div class="note" style="margin-top:-8px">Lọc trên máy, không gọi thêm API<span class="mk new">ĐỀ XUẤT</span></div>
+
+      <ul aria-label="Danh sách nhiệm vụ" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px">
+        <sc-for list="{{tasks}}" as="t" hint-placeholder-count="4">
+          <li>
+            <a class="card lcard" href="MobileTaskDetail.dc.html" aria-label="Nhiệm vụ: {{t.name}}, {{t.statusLabel}}, {{t.done}}/{{t.total}} điểm hẹn{{t.syncAria}}" style="border-color:{{t.border}}">
+              <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between">
+                <span style="font-weight:600;min-width:0">{{t.name}}</span>
+                <span class="chip {{t.tone}}" style="flex:none">{{t.statusLabel}}</span>
+              </div>
+              <span class="sub clamp2">{{t.desc}}</span>
+              <span class="bar" aria-hidden="true"><span style="width:{{t.pct}};background:{{t.barColor}}"></span></span>
+              <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <span class="note"><span class="amt">{{t.done}}/{{t.total}}</span> điểm hẹn</span>
+                <span class="note">· Tạo {{t.created}}</span>
+                <sc-if value="{{t.pending}}" hint-placeholder-val="{{ false }}"><span class="chip warn">Chờ đồng bộ</span></sc-if>
+                <sc-if value="{{t.rejected}}" hint-placeholder-val="{{ false }}"><span class="chip dng">Bị từ chối</span></sc-if>
+              </span>
+            </a>
+          </li>
+        </sc-for>
+      </ul>
+      <sc-if value="{{filterEmpty}}" hint-placeholder-val="{{ false }}">
+        <div class="card" style="padding:20px 16px;text-align:center"><div style="font-weight:600">Không có nhiệm vụ ở trạng thái này</div><div class="note" style="margin-top:4px">Chọn "Tất cả" để xem lại toàn bộ.</div></div>
+      </sc-if>
+      <div class="note">Cập nhật bạn vừa làm hiện ngay trên danh sách (kể cả khi chưa gửi được) và không bị "lùi" khi tải lại. Máy chủ từ chối thì hiện "Bị từ chối" kèm lý do, không xóa im lặng.</div>
+    </sc-if>
+
+    <sc-if value="{{sLoad}}" hint-placeholder-val="{{ false }}">
+      <section aria-busy="true" aria-label="Đang tải nhiệm vụ" style="display:flex;flex-direction:column;gap:10px">
+        <div role="status" class="sub">Đang tải nhiệm vụ…</div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="width:60%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:100%;height:6px"></div><div class="sk" style="width:35%"></div></div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="width:50%"></div><div class="sk" style="width:80%"></div><div class="sk" style="width:100%;height:6px"></div><div class="sk" style="width:40%"></div></div>
+        <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px"><div class="sk" style="width:70%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:100%;height:6px"></div><div class="sk" style="width:30%"></div></div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sEmpty}}" hint-placeholder-val="{{ false }}">
+      <section class="card" style="padding:28px 16px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--ink3)"><rect x="6" y="4" width="12" height="17" rx="2"></rect><path d="M9 4h6v3H9z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>
+        <h2 class="h2">Chưa có nhiệm vụ</h2>
+        <div class="sub">Bạn hiện tại chưa có nhiệm vụ nào được phân công. Hãy kiểm tra lại sau hoặc kéo xuống để làm mới.</div>
+        <button class="btn">Làm mới</button>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{sErr}}" hint-placeholder-val="{{ false }}">
+      <section class="card alert" role="alert">
+        <h2 class="h2" style="color:var(--dt)">Không tải được nhiệm vụ</h2>
+        <div class="sub">Không thể kết nối đến máy chủ, và trên máy chưa có danh sách đã lưu. (mẫu)</div>
+        <div class="note">Máy chủ bận (429) thì ghi rõ "Máy chủ đang bận, thử lại sau ít phút". Lỗi không bao giờ hiện thành "Chưa có nhiệm vụ".</div>
+        <button class="btn pri">Thử lại</button>
+      </section>
+      <div class="note">Khi đã có bản lưu: hiện danh sách lưu kèm dải báo như trạng thái Offline.</div>
+    </sc-if>
+
+    <sc-if value="{{sDeny}}" hint-placeholder-val="{{ false }}">
+      <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <h2 class="h2">Không có quyền xem nhiệm vụ</h2>
+        <div class="sub">Tài khoản thiếu quyền <code>tracking.view</code> (ví dụ ACCOUNTANT chưa được gán), máy chủ trả 403.</div>
+        <div class="note">Vai trò đang xem: {{roleLabel}}. Nhân viên, MANAGER, ADMIN có quyền theo seed; SUPER_ADMIN, IT luôn qua. Hôm nay lỗi 403 hiện thành danh sách rỗng — thiết kế mới nói rõ là thiếu quyền.</div>
+        <a class="btn" href="MobileHome.dc.html">Về Hôm nay</a>
+      </section>
+    </sc-if>
+
+    <section class="card" style="padding:12px 16px;display:flex;flex-direction:column;gap:4px">
+      <div style="font-weight:600">Nhiệm vụ do đâu mà có?<span class="mk ask">?</span></div>
+      <div class="note">Ứng dụng chỉ xem và cập nhật nhiệm vụ được giao cho chính bạn. Hệ thống chưa có chức năng tạo hay giao nhiệm vụ (không có API tạo) — chờ chủ sản phẩm quyết định.</div>
+      <div class="note">Trang Hôm nay có tính các cập nhật công việc vào số "mục chờ đồng bộ" không?<span class="mk ask">?</span></div>
+    </section>
+  </main>
+
+  <sc-if value="{{rejOpen}}" hint-placeholder-val="{{ false }}">
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="rej-sheet-h">
+      <div class="grab" aria-hidden="true"></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <h2 id="rej-sheet-h" class="h2" style="flex:1">Cập nhật bị từ chối</h2>
+        <button class="ibtn" onClick="{{closeRej}}" aria-label="Đóng chi tiết từ chối"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+      </div>
+      <dl style="margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px">
+        <dt class="note">Nhiệm vụ</dt><dd style="margin:0">Giao hồ sơ chi nhánh 2 (mẫu)</dd>
+        <dt class="note">Thao tác</dt><dd style="margin:0">Hoàn thành việc</dd>
+        <dt class="note">Bấm lúc</dt><dd style="margin:0">08:47 03/11/2026 (đang offline)</dd>
+        <dt class="note">Gửi lúc</dt><dd style="margin:0">09:40 03/11/2026</dd>
+        <dt class="note">Máy chủ trả</dt><dd style="margin:0"><span class="chip dng">403</span> Nhiệm vụ không còn được giao cho bạn</dd>
+      </dl>
+      <div class="sub">Cập nhật này đã được gỡ khỏi hàng đợi. Nhiệm vụ hiện theo trạng thái trên máy chủ. Hỏi quản lý nếu nhiệm vụ đã được giao lại cho người khác.</div>
+      <div class="note">Các mã khác cũng hiện tại đây: 400 dữ liệu không hợp lệ · 404 nhiệm vụ không còn · 409 trạng thái đã đổi. Lỗi mạng, 5xx, 401 vẫn giữ trong hàng đợi và tự gửi lại.</div>
+      <div style="display:flex;gap:8px">
+        <a class="btn" href="MobileTaskDetail.dc.html" style="flex:1">Mở nhiệm vụ</a>
+        <button class="btn pri" onClick="{{ackRej}}" style="flex:1">Đã hiểu</button>
+      </div>
+    </section>
+  </sc-if>
+
+  <nav aria-label="Điều hướng chính" style="position:sticky;bottom:0;z-index:5;display:flex;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+      <a class="tab" href="{{t.href}}" aria-current="{{t.cur}}" aria-label="{{t.aria}}">
+        <span class="mono" aria-hidden="true">{{t.mono}}</span>
+        <span>{{t.label}}</span>
+        <sc-if value="{{t.badge}}" hint-placeholder-val="{{ false }}">
+          <span class="chip dng" aria-hidden="true" style="position:absolute;top:4px;right:8px;padding:0 5px">{{t.badge}}</span>
+        </sc-if>
+      </a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'EMP', st: 'ok', filter: 'all', rejAck: false, rejOpen: false };
+  }
+  renderVals() {
+    const role = this.state.role;
+    const st = this.state.st;
+    const isEmp = role === 'EMP';
+    const roleLabels = { EMP: 'Nhân viên', MANAGER: 'MANAGER', ADMIN: 'ADMIN', SUPER_ADMIN: 'SUPER_ADMIN', IT: 'IT' };
+    const tabDefs = isEmp ? [
+      { label: 'Hôm nay', href: 'MobileHome.dc.html', mono: 'HN' },
+      { label: 'Ca làm', href: 'MobileShift.dc.html', mono: 'CA' },
+      { label: 'Công việc', href: 'MobileTasks.dc.html', mono: 'CV', cur: true },
+      { label: 'Lương', href: 'MobilePay.dc.html', mono: 'LG' },
+      { label: 'Tôi', href: 'MobileProfile.dc.html', mono: 'TÔI' }
+    ] : [
+      { label: 'Đội', href: 'MobileTeam.dc.html', mono: 'ĐỘI', badge: 3, aria: 'Đội, 3 đơn nghỉ chờ duyệt' },
+      { label: 'Hôm nay', href: 'MobileHome.dc.html', mono: 'HN' },
+      { label: 'Ca làm', href: 'MobileShift.dc.html', mono: 'CA' },
+      { label: 'Công việc', href: 'MobileTasks.dc.html', mono: 'CV', cur: true },
+      { label: 'Tôi', href: 'MobileProfile.dc.html', mono: 'TÔI' }
+    ];
+    const tabs = tabDefs.map(t => ({ label: t.label, href: t.href, mono: t.mono, cur: t.cur ? 'page' : null, badge: t.badge || false, aria: t.aria || t.label }));
+    const offline = st === 'off';
+    const base = [
+      { id: 1, name: 'Khảo sát tuyến Quận 7 (mẫu)', status: 'IN_PROGRESS', desc: 'Kiểm tra 5 điểm lắp đặt, ghi hiện trạng từng điểm và tổng hợp vào báo cáo ngày.', done: 2, total: 5, created: '02/11/2026', pending: offline },
+      { id: 2, name: 'Bảo trì trạm Bình Tân (mẫu)', status: offline ? 'IN_PROGRESS' : 'PENDING', desc: 'Thay bộ lọc, kiểm tra nguồn điện dự phòng và chụp biên bản bàn giao.', done: 0, total: 3, created: '03/11/2026', pending: offline },
+      { id: 3, name: 'Giao hồ sơ chi nhánh 2 (mẫu)', status: 'IN_PROGRESS', desc: 'Giao bộ hồ sơ hợp đồng cho chi nhánh 2 và nhận lại bản ký.', done: 4, total: 4, created: '31/10/2026', rejected: true },
+      { id: 4, name: 'Kiểm kê kho Thủ Đức (mẫu)', status: 'COMPLETED', desc: 'Đếm tồn kho cuối tháng 10 theo danh mục đính kèm trong mô tả.', done: 3, total: 3, created: '30/10/2026' }
+    ];
+    const labels = { PENDING: ['Chờ xử lý', 'mute'], IN_PROGRESS: ['Đang thực hiện', 'info'], COMPLETED: ['Hoàn thành', 'ok'] };
+    const f = this.state.filter;
+    const shown = base.filter(t => f === 'all' || t.status === f);
+    const count = (s) => base.filter(t => s === 'all' || t.status === s).length;
+    const filters = [['all', 'Tất cả'], ['PENDING', 'Chờ xử lý'], ['IN_PROGRESS', 'Đang thực hiện'], ['COMPLETED', 'Hoàn thành']].map(x => ({ label: x[1], n: count(x[0]), on: f === x[0], pick: () => this.setState({ filter: x[0] }) }));
+    const tasks = shown.map(t => ({
+      name: t.name, desc: t.desc, done: t.done, total: t.total, created: t.created,
+      statusLabel: labels[t.status][0], tone: labels[t.status][1],
+      pct: Math.round(t.done / t.total * 100) + '%',
+      barColor: t.status === 'COMPLETED' ? 'var(--okt)' : 'var(--navy)',
+      pending: !!t.pending, rejected: !!t.rejected,
+      border: t.rejected ? 'var(--dt)' : 'var(--line)',
+      syncAria: t.rejected ? ', cập nhật bị từ chối' : (t.pending ? ', chờ đồng bộ' : '')
+    }));
+    const listState = st === 'ok' || st === 'off';
+    const setSt = (s) => () => this.setState({ st: s });
+    const setRole = (r) => () => this.setState({ role: r });
+    return {
+      roleLabel: roleLabels[role],
+      rEMP: role === 'EMP', rMGR: role === 'MANAGER', rADM: role === 'ADMIN', rSA: role === 'SUPER_ADMIN', rIT: role === 'IT',
+      setEMP: setRole('EMP'), setMGR: setRole('MANAGER'), setADM: setRole('ADMIN'), setSA: setRole('SUPER_ADMIN'), setIT: setRole('IT'),
+      sOk: st === 'ok', sLoad: st === 'loading', sEmpty: st === 'empty', sErr: st === 'error', sDeny: st === 'denied', sOff: offline,
+      setOk: setSt('ok'), setLoad: setSt('loading'), setEmpty: setSt('empty'), setErr: setSt('error'), setDeny: setSt('denied'), setOff: setSt('off'),
+      showList: listState, showRejBanner: listState && !this.state.rejAck,
+      filters, tasks, filterEmpty: listState && tasks.length === 0,
+      rejOpen: this.state.rejOpen,
+      openRej: () => this.setState({ rejOpen: true }),
+      closeRej: () => this.setState({ rejOpen: false }),
+      ackRej: () => this.setState({ rejAck: true, rejOpen: false }),
+      tabs
+    };
+  }
+}
+</script>
+</body>
+</html>

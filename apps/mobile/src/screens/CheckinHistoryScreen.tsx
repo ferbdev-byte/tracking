@@ -1,165 +1,153 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
+import ScreenReveal from '../components/ui/ScreenReveal';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, Image, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Calendar, MapPin } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAllCheckins } from '../services/CheckinQueue';
+import { getAttendanceTimeline } from '../services/AttendanceQueue';
+import { privacyDay } from '../services/ShiftPrivacy';
 import { theme } from '../theme';
-import FieldHeader from '../components/FieldHeader';
-import FieldEmptyState from '../components/FieldEmptyState';
-import FieldStatusBadge from '../components/FieldStatusBadge';
+import { Card, Chip, ChipTone, ScreenHeader, Sheet, StateView } from '../components/ui';
 
-export default function CheckinHistoryScreen({ navigation }: any) {
-  const [history, setHistory] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+type Row = { id: string | number; eventId?: string; latitude?: number | null; longitude?: number | null; accuracy?: number | null; locationUnavailable?: number | null; deviceTime: string; imageUri?: string | null; synced?: number; type?: string };
 
-  useEffect(() => {
-    loadHistory();
-  }, []);
+/** Check-in có toạ độ thật (không phải "Vẫn gửi (Không GPS)", không null, không 0,0). */
+export function hasGps(item: Row) {
+  const lat = Number(item.latitude), lng = Number(item.longitude);
+  return item.locationUnavailable !== 1 && item.latitude != null && item.longitude != null && Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+}
+export const positionLabel = (item: Row) => hasGps(item) ? `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}` : 'Không có vị trí GPS';
+export function syncState(synced?: number): [string, ChipTone] {
+  return synced === 1 ? ['Đã đồng bộ', 'ok'] : synced === -1 ? ['Lỗi đồng bộ', 'danger'] : ['Chờ đồng bộ', 'warn'];
+}
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
-  const loadHistory = async () => {
+/** Nhóm theo ngày giờ Việt Nam, mới nhất trước; kèm tóm tắt vào/kết thúc ca ghi trên máy này. */
+export function groupHistory(checkins: Row[], timeline: { type: string; deviceTime: string }[], now = Date.now()) {
+  const days = new Map<number, { checkins: Row[]; start?: string; end?: string }>();
+  const day = (iso: string) => { const key = privacyDay(Date.parse(iso)); if (!days.has(key)) days.set(key, { checkins: [] }); return days.get(key)!; };
+  for (const item of checkins) if (Number.isFinite(Date.parse(item.deviceTime))) day(item.deviceTime).checkins.push(item);
+  for (const event of timeline) {
+    if (!Number.isFinite(Date.parse(event.deviceTime))) continue;
+    const entry = day(event.deviceTime);
+    if (event.type === 'START' && !entry.start) entry.start = event.deviceTime;
+    if (event.type === 'END') entry.end = event.deviceTime;
+  }
+  return [...days.entries()].sort((a, b) => b[0] - a[0]).map(([key, entry]) => {
+    const label = new Date(key + 43200000).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+    let shift: { text: string; chip: string; tone: ChipTone } | null = null;
+    if (entry.start) shift = entry.end ? { text: `Vào ${timeOf(entry.start)} · Kết thúc ${timeOf(entry.end)}`, chip: 'Đã kết thúc', tone: 'mute' }
+      : key === privacyDay(now) ? { text: `Vào ${timeOf(entry.start)} · đang trong ca`, chip: 'Trong ca', tone: 'ok' }
+      : { text: `Vào ${timeOf(entry.start)} · máy này chưa ghi nhận kết thúc`, chip: 'Chưa rõ kết thúc', tone: 'mute' };
+    return { key, label, shift, checkins: [...entry.checkins].sort((a, b) => Date.parse(b.deviceTime) - Date.parse(a.deviceTime)) };
+  });
+}
+
+export default function CheckinHistoryScreen({ navigation, route }: any) {
+  const [history, setHistory] = useState<Row[]>([]);
+  const [timeline, setTimeline] = useState<{ type: string; deviceTime: string }[]>([]);
+  const [state, setState] = useState<'loading' | 'ready' | 'error' | 'signedOut'>('loading');
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [detail, setDetail] = useState<Row | null>(null);
+  const fromShift = route?.params?.from === 'shift';
+
+  const loadHistory = useCallback(async () => {
+    setState('loading');
     try {
-      const userData = await AsyncStorage.getItem('user');
-      if (userData) {
-        const user = JSON.parse(userData);
-        const data = await getAllCheckins(user.id);
-        setHistory(data);
-      }
+      const user = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+      if (!user?.id) { setState('signedOut'); return; }
+      const [data, events] = await Promise.all([getAllCheckins(user.id), getAttendanceTimeline(user.id).catch(() => [])]);
+      setHistory(data as Row[]);
+      setTimeline(events);
+      setState('ready');
     } catch (e) {
       console.log('Error loading history:', e);
-    } finally {
-      setLoading(false);
+      setState('error');
     }
-  };
+  }, []);
 
-  const groupCheckinsByDate = (checkins: any[]) => {
-    const groups: { [key: string]: any[] } = {};
-    checkins.forEach(chk => {
-      const dateStr = new Date(chk.deviceTime).toLocaleDateString('vi-VN');
-      if (!groups[dateStr]) groups[dateStr] = [];
-      groups[dateStr].push(chk);
-    });
-    return groups;
-  };
+  useEffect(() => { loadHistory(); }, [loadHistory]);
 
-  const groupedHistory = groupCheckinsByDate(history);
+  const days = groupHistory(history, timeline);
+  const openShift = () => navigation.navigate('MainTabs', { screen: 'TrackingTab' });
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <FieldHeader
-        title="Lịch sử Check-in"
-        onBack={() => navigation.goBack()}
-      />
-
+    <ScreenReveal><SafeAreaView style={styles.container} edges={['left', 'right']}>
+      <ScreenHeader title="Lịch sử check-in & ca" onBack={() => navigation.goBack()} backLabel={fromShift ? 'Quay lại Ca làm' : 'Quay lại'} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {loading ? (
-          <ActivityIndicator color={theme.colors.primary} size="large" style={{ marginTop: 40 }} />
-        ) : history.length === 0 ? (
-          <FieldEmptyState
-            title="Chưa có dữ liệu lịch sử"
-            description="Các lượt check-in chụp ảnh tại điểm hẹn sẽ hiển thị đầy đủ theo dòng thời gian tại đây."
-          />
-        ) : (
-          Object.keys(groupedHistory).map((date) => (
-            <View key={date} style={styles.dateGroup}>
+        <Text style={styles.note}>Check-in và ca của bạn trên máy này, theo ngày, mới nhất trước. Bản ghi đã đồng bộ giữ 7 ngày, ảnh đã đồng bộ xoá khỏi máy sau 24 giờ; bản ghi chưa gửi được giữ tới khi gửi xong.</Text>
+        {state === 'loading' ? <StateView kind="loading" title="Đang tải lịch sử…" />
+          : state === 'error' ? <StateView kind="error" title="Chưa đọc được lịch sử trên máy." message="Cơ sở dữ liệu trên máy đang bận hoặc lỗi. Dữ liệu không bị xoá; thử lại sau giây lát." onRetry={loadHistory} />
+          : state === 'signedOut' ? <StateView kind="noPermission" title="Cần đăng nhập lại" message="Lịch sử chỉ hiện bản ghi của tài khoản đang đăng nhập; bản ghi của người khác dùng chung máy không bao giờ hiện ở đây." />
+          : days.length === 0 ? <StateView kind="empty" title="Chưa có dữ liệu lịch sử" message="Các lượt check-in chụp ảnh tại điểm hẹn sẽ hiển thị đầy đủ theo dòng thời gian tại đây." action={{ label: 'Mở Ca làm', onPress: openShift }} />
+          : days.map(group => (
+            <View key={group.key} style={styles.dateGroup} accessibilityLabel={group.label}>
               <View style={styles.dateHeader}>
-                <View style={styles.dateIconPill}>
-                  <Calendar size={15} color={theme.colors.primary} />
-                </View>
-                <Text style={styles.dateText}>{date}</Text>
+                <Text style={styles.dateText} accessibilityRole="header">{group.label}</Text>
+                <Text style={styles.note}>{group.checkins.length} check-in</Text>
               </View>
-              
-              <View style={styles.timeline}>
-                {groupedHistory[date].map((item: any, index: number) => {
-                  const timeStr = new Date(item.deviceTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                  const syncVariant = item.synced === 1 ? 'success' : (item.synced === -1 ? 'danger' : 'warning');
-                  const syncLabel = item.synced === 1 ? 'Đã đồng bộ' : (item.synced === -1 ? 'Lỗi đồng bộ' : 'Chờ đồng bộ');
-
+              {group.shift && <Card padding="s3"><View style={styles.row}><Text style={[styles.body, { flex: 1 }]}>{group.shift.text}</Text><Chip label={group.shift.chip} tone={group.shift.tone} /></View></Card>}
+              {group.checkins.length > 0 && <Card padding="xs">
+                {group.checkins.map((item: Row) => {
+                  const timeStr = timeOf(item.deviceTime);
+                  const [syncLabel, syncTone] = syncState(item.synced);
+                  const kind = item.type === 'OVERTIME' ? 'CHECK-IN TĂNG CA' : 'CHECK-IN';
                   return (
-                    <View key={item.id} style={styles.timelineItem}>
-                      <View style={styles.timelineGutter}>
-                        <View style={styles.timelineDot} />
-                        {index !== groupedHistory[date].length - 1 && <View style={styles.timelineLine} />}
+                    <Pressable key={item.id} onPress={() => setDetail(item)} style={({ pressed }) => [styles.item, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${kind} ${timeStr}, ${positionLabel(item)}, ${syncLabel}. Mở chi tiết`}>
+                      {item.imageUri && !failedImages[item.id] ? (
+                        <View style={styles.thumbWrap}>
+                          <Image source={{ uri: item.imageUri }} style={styles.thumb} resizeMode="cover" onError={() => setFailedImages(prev => ({ ...prev, [item.id]: true }))} />
+                          <View style={styles.watermark}><Text style={styles.watermarkText}>{timeStr}</Text><Text style={styles.watermarkText}>{hasGps(item) ? Number(item.latitude).toFixed(4) : 'không GPS'}</Text></View>
+                        </View>
+                      ) : <View style={[styles.thumbWrap, styles.thumbGone]}><Text style={styles.goneText}>Ảnh đã xoá khỏi máy</Text></View>}
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <View style={styles.row}><Text style={[styles.kind, { flex: 1 }]}>{kind}</Text><Text style={styles.amount}>{timeStr}</Text></View>
+                        <Text style={[styles.amount, !hasGps(item) && { color: theme.colors.warningText }]}>{positionLabel(item)}</Text>
+                        <Chip label={syncLabel} tone={syncTone} />
                       </View>
-                      <View style={styles.timelineCard}>
-                        <View style={styles.timelineHeaderRow}>
-                          <Text style={styles.timelineActivity}>CHECK-IN HIỆN TRƯỜNG</Text>
-                          <Text style={styles.timelineTime}>{timeStr}</Text>
-                        </View>
-                        
-                        <View style={styles.coordRow}>
-                          <MapPin size={13} color={theme.colors.textSecondary} />
-                          <Text style={styles.timelineLocation}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
-                        </View>
-
-                        {item.imageUri && (
-                          <View style={styles.watermarkWrapper}>
-                            <Image source={{ uri: item.imageUri }} style={styles.timelineImage} resizeMode="cover" />
-                            <View style={styles.watermarkOverlay}>
-                              <Text style={styles.watermarkText}>{timeStr}</Text>
-                              <Text style={styles.watermarkText}>{item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</Text>
-                            </View>
-                          </View>
-                        )}
-                        <View style={styles.timelineStatusRow}>
-                          <FieldStatusBadge
-                            variant={syncVariant}
-                            label={syncLabel}
-                          />
-                        </View>
-                      </View>
-                    </View>
+                    </Pressable>
                   );
                 })}
-              </View>
+              </Card>}
             </View>
-          ))
-        )}
+          ))}
+        {state === 'ready' && days.length > 0 && <Text style={styles.note}>Chạm một dòng để xem ảnh lớn và chi tiết. Dòng không có GPS (đã chọn "Vẫn gửi (Không GPS)") vẫn hiện với nhãn "Không có vị trí GPS".</Text>}
       </ScrollView>
-    </SafeAreaView>
+      <Sheet visible={!!detail} onClose={() => setDetail(null)} title={detail ? `${detail.type === 'OVERTIME' ? 'Check-in tăng ca' : 'Check-in'} ${timeOf(detail.deviceTime)}` : ''}>
+        {detail && <View style={{ gap: theme.spacing.s3 }}>
+          {detail.imageUri && !failedImages[detail.id] ? <View><Image source={{ uri: detail.imageUri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Ảnh check-in" onError={() => setFailedImages(prev => ({ ...prev, [detail.id]: true }))} />
+            <View style={[styles.watermark, styles.photoMark]}><Text style={styles.watermarkText}>{new Date(detail.deviceTime).toLocaleString('vi-VN')} · {hasGps(detail) ? positionLabel(detail) : 'không có GPS'}</Text></View></View>
+            : <View style={[styles.photo, styles.thumbGone]}><Text style={styles.goneText}>Ảnh đã xoá khỏi máy (ảnh đã đồng bộ được xoá sau 24 giờ)</Text></View>}
+          <Text style={styles.body}>Thời gian: {new Date(detail.deviceTime).toLocaleString('vi-VN')}</Text>
+          <Text style={styles.body}>Vị trí: {hasGps(detail) ? positionLabel(detail) : 'Không có vị trí GPS (gửi không kèm vị trí)'}</Text>
+          <Text style={styles.body}>Độ chính xác: {hasGps(detail) && Number.isFinite(Number(detail.accuracy)) && detail.accuracy != null ? `± ${Math.round(Number(detail.accuracy))} m` : '—'}</Text>
+          <Chip label={syncState(detail.synced)[0]} tone={syncState(detail.synced)[1]} />
+        </View>}
+      </Sheet>
+    </SafeAreaView></ScreenReveal>
   );
 }
 
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  scrollContent: { padding: 16, paddingBottom: 110 },
-
-  dateGroup: { marginBottom: 24 },
-  dateHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14, marginLeft: 4 },
-  dateIconPill: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.colors.primaryGlow, justifyContent: 'center', alignItems: 'center' },
-  dateText: { fontSize: 15, fontWeight: '700', color: theme.colors.textPrimary },
-
-  timeline: { flex: 1 },
-  timelineItem: { flexDirection: 'row', marginBottom: 14 },
-  timelineGutter: { width: 24, alignItems: 'center' },
-  timelineDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: theme.colors.primary, marginTop: 12, borderWidth: 2, borderColor: theme.colors.background },
-  timelineLine: { width: 2, flex: 1, backgroundColor: theme.colors.borderStrong, marginTop: 4, marginBottom: -10 },
-  
-  timelineCard: {
-    flex: 1,
-    marginLeft: 10,
-    backgroundColor: theme.colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    padding: 14,
-    ...theme.shadows.card
-  },
-  timelineHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  timelineActivity: { fontSize: 13, fontWeight: '800', color: theme.colors.textPrimary, letterSpacing: 0.5 },
-  timelineTime: { ...theme.typography.mono, color: theme.colors.textSecondary, fontSize: 13, fontWeight: '600' },
-  coordRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 10 },
-  timelineLocation: { fontSize: 12, color: theme.colors.textSecondary, fontFamily: 'monospace' },
-  
-  timelineImage: { width: '100%', height: 180, borderRadius: 12, backgroundColor: theme.colors.background, borderWidth: 1, borderColor: theme.colors.border },
-  watermarkWrapper: { position: 'relative', marginBottom: 10, borderRadius: 12, overflow: 'hidden' },
-  watermarkOverlay: { 
-    position: 'absolute', bottom: 8, right: 8, 
-    backgroundColor: 'rgba(15, 23, 42, 0.75)', 
-    paddingHorizontal: 8, paddingVertical: 4, 
-    borderRadius: 6 
-  },
-  watermarkText: { ...theme.typography.mono, color: '#FFFFFF', fontSize: 10, textAlign: 'right' },
-  
-  timelineStatusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  container: { flex: 1, backgroundColor: c.canvas },
+  scrollContent: { padding: sp.s4, paddingBottom: 110, gap: sp.s4 },
+  note: { ...t.caption, color: c.inkSubtle },
+  body: { ...t.body, color: c.inkMuted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
+  dateGroup: { gap: sp.s2 },
+  dateHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: sp.s2 },
+  dateText: { ...t.sectionTitle, color: c.ink, flexShrink: 1 },
+  item: { flexDirection: 'row', gap: sp.s3, padding: sp.s3, minHeight: 72, borderRadius: theme.radius.control },
+  pressed: { backgroundColor: c.surfaceSunken },
+  kind: { ...t.bodyStrong, color: c.ink },
+  amount: { ...t.amount, color: c.inkMuted },
+  thumbWrap: { width: 72, height: 72, borderRadius: theme.radius.control, overflow: 'hidden', backgroundColor: c.surfaceSunken },
+  thumb: { width: '100%', height: '100%' },
+  thumbGone: { alignItems: 'center', justifyContent: 'center', padding: sp.s1, borderWidth: 1, borderColor: c.line },
+  goneText: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
+  watermark: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.overlay, paddingHorizontal: sp.s1, paddingVertical: 2 },
+  watermarkText: { ...t.caption, fontSize: 10, color: c.onNavy },
+  photoMark: { borderBottomLeftRadius: theme.radius.card, borderBottomRightRadius: theme.radius.card, padding: sp.s2 },
+  photo: { width: '100%', height: 240, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },
 });

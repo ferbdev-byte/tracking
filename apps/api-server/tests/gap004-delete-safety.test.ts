@@ -1,3 +1,5 @@
+import './helpers/requireTestDb';
+import { assertTestDbStillActive } from './helpers/requireTestDb';
 import { PrismaClient } from '@prisma/client';
 import axios from 'axios';
 import jwt from 'jsonwebtoken';
@@ -58,6 +60,7 @@ async function runDeleteSafetyTests() {
     const authService = new AuthorizationService(prisma);
 
     console.log("Setting up Orgs & Data for Delete Safety Tests...");
+    assertTestDbStillActive();
     const orgA = await prisma.organization.create({ data: { name: `Test Org Delete Safety A ${postfix}` } });
     const orgB = await prisma.organization.create({ data: { name: `Test Org Delete Safety B ${postfix}` } });
     

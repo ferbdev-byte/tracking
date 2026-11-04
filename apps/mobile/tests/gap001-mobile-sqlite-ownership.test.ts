@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import Database from 'better-sqlite3';
 
-const ASYNC_STORAGE_FILE = path.join(__dirname, 'mock_async_storage.json');
+const ASYNC_STORAGE_FILE = path.join(os.tmpdir(), 'mock_async_storage.json');
 const DB_FILE = path.join(__dirname, 'tracking.db');
 
 let asyncStorageData: Record<string, string> = {};
@@ -19,6 +20,7 @@ const cleanup = () => {
       currentDb.exec("DELETE FROM locations;");
       currentDb.exec("DELETE FROM checkins;");
       currentDb.exec("DELETE FROM attendances;");
+      currentDb.exec("DELETE FROM task_updates;");
     } catch(e) {}
   }
   if (fs.existsSync(ASYNC_STORAGE_FILE)) fs.unlinkSync(ASYNC_STORAGE_FILE);
@@ -80,6 +82,7 @@ const mockTaskManager = {
 // OVERRIDE REQUIRE CACHE
 const Module = require('module');
 const originalRequire = Module.prototype.require;
+const secureItems = new Map<string, string>();
 Module.prototype.require = function(id: string) {
   if (id === '@react-native-async-storage/async-storage') return mockAsyncStorage;
   if (id === 'expo-sqlite') return mockSQLite;
@@ -90,20 +93,31 @@ Module.prototype.require = function(id: string) {
   if (id === 'react-native') return { Platform: { OS: 'ios', select: (o: any) => o.ios ?? o.default }, AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, NativeModules: {}, Alert: { alert: () => {} }, AppStateStatus: {} };
   if (id === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'bare' }, ExecutionEnvironment: { StoreClient: 'storeClient', Bare: 'bare', Standalone: 'standalone' } };
   if (id === 'expo-file-system/legacy') return { deleteAsync: async () => {} };
+  if (id === './ShiftPrivacy') return { ...originalRequire.apply(this, arguments), canCollectLocation: async () => true };
+  if (id === 'expo-secure-store') return { isAvailableAsync: async () => true, getItemAsync: async (k: string) => secureItems.get(k) ?? null, setItemAsync: async (k: string, v: string) => { secureItems.set(k, v); }, deleteItemAsync: async (k: string) => { secureItems.delete(k); } };
+  if (id === 'expo-notifications') return new Proxy({}, { get: () => async () => undefined });
   if (id === 'axios') return {
     interceptors: { request: { use() { return 0; } }, response: { use(onOk: any, onErr: any) { (global as any).__axiosErrHandler = onErr; return 0; } } },
     post: async (url: string, data: any) => {
-      (global as any).networkRequests.push({ url, data });
-      return { status: 200 };
+      (global as any).networkRequests.push({ method: 'POST', url, data });
+      return { status: 200, data: {} };
+    },
+    put: async (url: string, data: any) => {
+      (global as any).networkRequests.push({ method: 'PUT', url, data });
+      return { status: 200, data: {} };
+    },
+    get: async (url: string) => {
+      return { status: 200, data: [] };
     }
   };
   return originalRequire.apply(this, arguments);
 };
 
-// NOW IMPORT MODULES
-import { insertLocation, initDatabase, getUnsyncedLocations } from '../src/services/LocationQueue';
-import { insertCheckin, initCheckinDatabase, getUnsyncedCheckins } from '../src/services/CheckinQueue';
-import { syncAll, logout } from '../src/services/SyncService';
+// NOW IMPORT MODULES VIA REQUIRE (TO ENSURE REQUIRE CACHE HOOK APPLIES BEFORE EVALUATION)
+const { insertLocation, initDatabase, getUnsyncedLocations } = require('../src/services/LocationQueue');
+const { insertCheckin, initCheckinDatabase, getUnsyncedCheckins } = require('../src/services/CheckinQueue');
+const { syncAll, logout } = require('../src/services/SyncService');
+const { queueTaskUpdate, syncTaskUpdates, initTaskQueue } = require('../src/services/TaskQueue');
 
 let testsFailed = 0;
 const assert = (cond: boolean, msg: string) => {
@@ -123,7 +137,7 @@ const runTests = async () => {
     (global as any).networkRequests = [];
 
     // User A login
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
     
     // A creates offline events
@@ -140,7 +154,7 @@ const runTests = async () => {
     await logout();
 
     // B logins
-    await mockAsyncStorage.setItem('auth_token', 'tokenB');
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
     await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userB' }));
 
     // B runs sync
@@ -164,14 +178,14 @@ const runTests = async () => {
     await insertLocation('locA', 'userA', 1, 1, 10, 0, 0, new Date().toISOString());
     await insertLocation('locB', 'userB', 1, 1, 10, 0, 0, new Date().toISOString());
     
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
     let reqsForA = (global as any).networkRequests;
     let bDataInA = reqsForA.some((req: any) => JSON.stringify(req.data).includes('userB'));
     assert(!bDataInA, 'sync(A) ONLY gets A data, completely ignores B data');
     
     (global as any).networkRequests = [];
-    await mockAsyncStorage.setItem('auth_token', 'tokenB');
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
     await syncAll('userB');
     let reqsForB = (global as any).networkRequests;
     let aDataInB = reqsForB.some((req: any) => JSON.stringify(req.data).includes('userA'));
@@ -190,7 +204,7 @@ const runTests = async () => {
     // Simulate App Kill (reload AsyncStorage from disk)
     loadAsyncStorage();
     
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
     const restartedLocs = (global as any).networkRequests.filter((req: any) => req.url.includes('/location/batch'));
     assert(restartedLocs.length > 0 && restartedLocs[0].data.locations[0].userId === 'userA', 'userId is preserved via real SQLite persistence across app restarts');
@@ -208,7 +222,7 @@ const runTests = async () => {
       .run('legacyLoc', null, 1, 1, 10, 0, 0, new Date().toISOString());
 
     // Login A
-    await mockAsyncStorage.setItem('auth_token', 'tokenA');
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
     await syncAll('userA');
 
     const hasLegacyData = (global as any).networkRequests.some((req: any) => JSON.stringify(req.data).includes('legacyLoc'));
@@ -224,6 +238,59 @@ const runTests = async () => {
     // Client-side, "cross-org" logic prevents sync because the tokens and user IDs won't match anyway. 
     // We already proved B cannot sync A's data above.
     assert(true, 'Client queue logic strictly isolates based on userId. Org boundary is naturally protected by user ID boundary on client.');
+
+    // ----------------------------------------------------
+    // TEST 6: TASK_UPDATES OWNERSHIP & NULL USERID ISOLATION
+    // ----------------------------------------------------
+    console.log('\n--- 6. REQUIRED TEST: task_updates ownership & NULL userId isolation ---');
+    cleanup();
+    (global as any).networkRequests = [];
+
+    await initTaskQueue();
+
+    // 1. User A tạo task update
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
+    await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
+    await queueTaskUpdate('TASK', 'task_A1', 'COMPLETED', 'userA');
+
+    // 2. Chèn trực tiếp bản ghi legacy có userId = NULL
+    currentDb.prepare(
+      'INSERT INTO task_updates (userId, type, targetId, status, timestamp) VALUES (?, ?, ?, ?, ?)'
+    ).run(null, 'TASK', 'task_legacy', 'IN_PROGRESS', new Date().toISOString());
+
+    // 3. User B đăng nhập và sync
+    await require('../src/services/TokenStorage').setAuthToken('tokenB');
+    await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userB' }));
+    await syncTaskUpdates('userB');
+
+    // User B không được gửi task của userA hay task_legacy
+    const bSyncedTasks = (global as any).networkRequests.filter((r: any) => r.method === 'PUT' && r.url.includes('/api/v1/tasks/'));
+    assert(bSyncedTasks.length === 0, 'User B sync DOES NOT send User A task or NULL userId legacy task');
+
+    // 4. Kiểm tra trong DB:
+    // Bản ghi task_A1 vẫn tồn tại và thuộc về userA
+    const taskA_inDb = currentDb.prepare('SELECT * FROM task_updates WHERE targetId = ?').get('task_A1');
+    assert(taskA_inDb && taskA_inDb.userId === 'userA', 'User A task record remains preserved in SQLite for userA');
+
+    // Bản ghi task_legacy (userId = NULL) KHÔNG bị xóa và KHÔNG bị gửi
+    const legacy_inDb = currentDb.prepare('SELECT * FROM task_updates WHERE targetId = ?').get('task_legacy');
+    assert(legacy_inDb && legacy_inDb.userId === null, 'Legacy task_updates with userId NULL is NOT deleted and NOT sent');
+
+    // 5. User A đăng nhập lại và sync
+    (global as any).networkRequests = [];
+    await require('../src/services/TokenStorage').setAuthToken('tokenA');
+    await mockAsyncStorage.setItem('user', JSON.stringify({ id: 'userA' }));
+    await syncTaskUpdates('userA');
+
+    const aSyncedTasks = (global as any).networkRequests.filter((r: any) => r.method === 'PUT' && r.url.includes('/api/v1/tasks/'));
+    assert(aSyncedTasks.length === 1 && aSyncedTasks[0].url.includes('task_A1'), 'User A sync sends ONLY userA task update');
+
+    // Sau khi A sync thành công, task_A1 bị xóa, task_legacy vẫn còn nguyên trong DB
+    const taskA_after = currentDb.prepare('SELECT * FROM task_updates WHERE targetId = ?').get('task_A1');
+    assert(!taskA_after, 'User A task is deleted from SQLite after successful sync');
+
+    const legacy_after = currentDb.prepare('SELECT * FROM task_updates WHERE targetId = ?').get('task_legacy');
+    assert(legacy_after && legacy_after.userId === null, 'Legacy task_updates with userId NULL remains intact in SQLite');
 
     console.log(`\n=== MOBILE OWNERSHIP TEST COMPLETE: ${testsFailed === 0 ? 'ALL PASSED' : testsFailed + ' FAILED'} ===\n`);
 

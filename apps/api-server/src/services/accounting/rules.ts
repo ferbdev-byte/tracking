@@ -1,4 +1,5 @@
-export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN", "IT"];
+// IT is a technical-support role: it must not approve, record money or prepare payroll.
+export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
 export const ACCOUNTING_KINDS = [
   "INCOME",
   "EXPENSE",
@@ -11,6 +12,8 @@ export class AccountingError extends Error {
   constructor(
     message: string,
     public status = 409,
+    /** machine-readable extras sent to the client next to `error` (code, currentVersion, existing…) */
+    public extra?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -87,7 +90,7 @@ export function requireState(entry: { status: string }, states: string[]) {
 export function requireOtherActor(creator: string, actor: string) {
   if (creator === actor)
     throw new AccountingError(
-      "Người lập không được tự duyệt, kể cả SUPER_ADMIN hoặc IT.",
+      "Người lập không được tự duyệt hồ sơ của chính mình, kể cả SUPER_ADMIN.",
       403,
     );
 }

@@ -1,6 +1,6 @@
 import { prisma } from '../src/db';
 import { getDashboard } from '../src/controllers/admin/timesheet-reports.controller';
-jest.mock('../src/db', () => ({ prisma: { user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { groupBy: jest.fn() }, checkin: { count: jest.fn(), findMany: jest.fn() } } }));
+jest.mock('../src/db', () => ({ prisma: { auditLog: { findMany: jest.fn().mockResolvedValue([]) }, user: { findMany: jest.fn() }, attendance: { findMany: jest.fn() }, location: { groupBy: jest.fn() }, checkin: { count: jest.fn(), findMany: jest.fn() } } }));
 jest.mock('../src/controllers/admin/_shared', () => ({ authService: { resolveScope: jest.fn().mockResolvedValue({ organizationId: 'org-test' }) } }));
 const db = prisma as any;
 let sequence = 0;

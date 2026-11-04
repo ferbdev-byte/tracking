@@ -11,6 +11,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
   isSuccessResponse: (value: { type: string }) => value.type === 'success',
 }));
 jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('../src/services/AccountSessions', () => ({ sessionDeviceLabel: () => 'Test device' }));
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { initializeAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import axios from 'axios';

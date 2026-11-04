@@ -6,13 +6,23 @@ import { StatusBar } from 'expo-status-bar';
 import { authEvents } from './src/services/SyncService';
 import { initTaskQueue } from './src/services/TaskQueue';
 import { prefetchUpdate } from './src/services/UpdateService';
+import AppUpdateNotice from './src/components/AppUpdateNotice';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState, AppStateStatus, View, Text, Button, ActivityIndicator, Alert } from 'react-native';
+import { AppState, AppStateStatus, View, Text, ActivityIndicator, Alert, StyleSheet } from 'react-native';
+import UiButton from './src/components/ui/Button';
 import * as SplashScreen from 'expo-splash-screen';
 import { ensureMigrated } from './src/services/StorageMigration';
 import { cleanOldData } from './src/services/Database';
-import { getAuthToken, removeAuthToken } from './src/services/TokenStorage';
+import { getAuthToken, removeAuthToken, launchSessionDecision } from './src/services/TokenStorage';
+import { revokeCurrentServerSession } from './src/services/AccountSessions';
+import { unregisterPushNotifications } from './src/services/PushNotifications';
+import { stopBackgroundTracking } from './src/services/BackgroundTasks';
+import { clearDiagnosticData, getGpsDatabaseFullCounts } from './src/services/DiagnosticHelper';
+import { getUnsyncedLocations } from './src/services/LocationQueue';
+import { getUnsyncedCheckins } from './src/services/CheckinQueue';
+import { getUnsyncedAttendances } from './src/services/AttendanceQueue';
+import { theme } from './src/theme';
 import { checkDeviceSecurity } from './src/services/SecurityService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -21,6 +31,28 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 // Bypass Ngrok and Localtunnel warning pages
 axios.defaults.headers.common['ngrok-skip-browser-warning'] = '69420';
 axios.defaults.headers.common['Bypass-Tunnel-Reminder'] = 'true';
+
+/** Points, check-ins and attendance events still waiting to sync (read only; a DB error throws → session kept). */
+async function countPendingSync(): Promise<number> {
+  const user = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+  const userId = typeof user?.id === 'string' ? user.id : '';
+  const [gps, locations, checkins, attendances] = await Promise.all([
+    getGpsDatabaseFullCounts(), getUnsyncedLocations(userId), getUnsyncedCheckins(userId), getUnsyncedAttendances(userId),
+  ]);
+  return gps.pending + locations.length + checkins.length + attendances.length;
+}
+
+/** Local logout at launch (MS-061): the token is gone before the first screen; server revoke and push cleanup
+ * run in the background so boot never waits on the network. SQLite queues are kept. */
+async function endSessionOnLaunch() {
+  const token = await getAuthToken();
+  const user = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+  await Promise.allSettled([removeAuthToken(), stopBackgroundTracking(), AsyncStorage.removeItem('user'), AsyncStorage.removeItem('attendance_shift_status'), clearDiagnosticData()]);
+  if (token) {
+    void revokeCurrentServerSession(token);
+    if (typeof user?.id === 'string') void unregisterPushNotifications({ token, userId: user.id }).catch(() => {});
+  }
+}
 
 // Keep the splash screen visible while we run migrations and token validation
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -54,6 +86,10 @@ export default function App() {
         } catch(e) {}
         await AsyncStorage.removeItem('background_migration_error');
       }
+
+      // MS-061: "Duy trì đăng nhập" off → reopening the app ends the session, but never during an open shift or
+      // while points/check-ins wait to sync (then it is deferred to the first launch after that).
+      if (await launchSessionDecision(countPendingSync) === 'logout') await endSessionOnLaunch();
 
       const token = await getAuthToken();
       if (token && API_URL) {
@@ -149,8 +185,9 @@ export default function App() {
   // We use ActivityIndicator so if the splash screen fails to hide, there's a fallback indicator.
   if (bootStatus === 'loading') {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color="#fa5d19" />
+      <View style={boot.screen} accessibilityLabel="Đang khởi động FieldPulse…">
+        <ActivityIndicator size="large" color={theme.colors.navy} />
+        <StatusBar style="dark" />
       </View>
     );
   }
@@ -158,10 +195,11 @@ export default function App() {
   if (bootStatus === 'error') {
     return (
       <SafeAreaProvider>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-          <Text style={{ fontSize: 18, fontWeight: 'bold', color: 'red', marginBottom: 10 }}>Khởi tạo ứng dụng thất bại</Text>
-          <Text style={{ textAlign: 'center', marginBottom: 20 }}>Lỗi: {bootError?.message}</Text>
-          <Button title="Thử lại" onPress={initializeApp} />
+        <View style={[boot.screen, { padding: theme.spacing.md, gap: theme.spacing.s3 }]}>
+          <Text accessibilityRole="header" style={boot.title}>Khởi tạo ứng dụng thất bại</Text>
+          <Text selectable style={boot.detail}>Lỗi: {bootError?.message}</Text>
+          <UiButton title="Thử lại" onPress={initializeApp} style={{ alignSelf: 'stretch' }} />
+          <StatusBar style="dark" />
         </View>
       </SafeAreaProvider>
     );
@@ -171,10 +209,19 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <NavigationContainer ref={navigationRef}>
+          {/* Direction A: every signed-in screen opens on a navy header, so status-bar content is light (MS-017).
+              Mounted first so Login and the terms gate (light canvas) can push their own dark style on top. */}
+          <StatusBar style="light" />
           <AppNavigator initialRouteName={initialRoute === 'Login' ? 'Login' : 'MainTabs'} />
-          <StatusBar style="auto" />
+          <AppUpdateNotice />
         </NavigationContainer>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
+
+const boot = StyleSheet.create({
+  screen: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.colors.canvas },
+  title: { ...theme.typography.routeTitle, color: theme.colors.dangerText, textAlign: 'center' },
+  detail: { ...theme.typography.mono, color: theme.colors.inkMuted, backgroundColor: theme.colors.surfaceSunken, padding: theme.spacing.sm, borderRadius: theme.radius.control, alignSelf: 'stretch' },
+});

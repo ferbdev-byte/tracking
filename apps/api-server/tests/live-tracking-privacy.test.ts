@@ -6,7 +6,7 @@ test.each(['07:29:59','11:30:00','12:59:59','17:30:00','23:00:00'])('cached dash
  const now = at(time);
  expect(privateLiveEvent('user_location_update', item, now)).toBeNull();
  for (const event of ['new_activity','new_checkin','geofence_violation']) expect(privateLiveEvent(event, item, now)).toEqual({ ...item, latitude: null, longitude: null });
- const response = privateLiveDashboard(cache, now);
+ const response = privateLiveDashboard(cache, now, at('10:00:00')); // snapshot computed during working hours
  expect(response.recentCheckins).toEqual([]);
  expect(response.recentActivities[0].latitude).toBeNull();
  expect(response.liveCount).toBe(0);

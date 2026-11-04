@@ -1,4 +1,9 @@
-export const STANDARD_WORK_DAYS = 28;
+/** Công chuẩn của kỳ lương = số ngày trong tháng − 4 (nghỉ 4 Chủ nhật): 28→24, 29→25, 30→26, 31→27. */
+export function standardWorkDays(year: number, month: number): number {
+    if (!Number.isInteger(year) || !Number.isInteger(month) || year < 1970 || year > 9999 || month < 1 || month > 12)
+        throw new RangeError('Tháng/năm của kỳ lương không hợp lệ.');
+    return new Date(Date.UTC(year, month, 0)).getUTCDate() - 4;
+}
 export const RUN_INCOME_NAMES = ['Lương cơ bản', 'Thưởng công việc', 'Lương trách nhiệm'] as const;
 export const RUN_EXTRA_NAMES = { overtime: 'Tăng ca', attendanceBonus: 'Thưởng đủ ngày', support: 'Hỗ trợ khác', deduction: 'Khấu trừ kỳ này' } as const;
 export type RunAdjustment = {
@@ -27,11 +32,13 @@ export function prepareRunItems(profile: {
     baseSalary: bigint | number;
     positionBonus: bigint | number;
     responsibilityBonus: bigint | number;
-}, actualDays: number, existing: RunItem[], adjustment?: RunAdjustment) {
+}, actualDays: number, standardDays: number, existing: RunItem[], adjustment?: RunAdjustment) {
     if (!Number.isFinite(actualDays) || actualDays < 0 || !Number.isSafeInteger(Math.round(actualDays * 1e6)))
         throw new Error('Công thực tế không hợp lệ.');
-    const units = BigInt(Math.round(Math.min(actualDays, STANDARD_WORK_DAYS) * 1e6));
-    const denominator = BigInt(STANDARD_WORK_DAYS * 1e6);
+    if (!Number.isInteger(standardDays) || standardDays < 1 || standardDays > 31)
+        throw new Error('Công chuẩn không hợp lệ.');
+    const units = BigInt(Math.round(Math.min(actualDays, standardDays) * 1e6));
+    const denominator = BigInt(standardDays * 1e6);
     const nominal = [profile.baseSalary, profile.positionBonus, profile.responsibilityBonus].map(value => BigInt(money(value)));
     const target = ((nominal.reduce((a, b) => a + b, 0n) * units) + denominator / 2n) / denominator;
     const allocations = nominal.map(value => value * units / denominator);

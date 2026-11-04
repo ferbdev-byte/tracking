@@ -15,7 +15,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 20%, rgba(255, 154, 96, .7) 50%, transparent 80%);
+  background: linear-gradient(90deg, transparent 20%, rgba(27, 47, 91, .55) 50%, transparent 80%);
   opacity: 0;
   animation: assistant-scan 4.5s ease-in-out 2;
 }

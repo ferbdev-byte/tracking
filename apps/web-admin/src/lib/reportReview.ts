@@ -1,3 +1,23 @@
+import type { PeriodReportSummaryData } from './timesheetExporter';
+
+// The summary endpoint returns a flat payload; older cached responses may be wrapped.
+// Its breakdown rows use `id/name/employeeCode`; the table, sort, search and Excel read `key/label/code` (LR-098/099).
+export function readReportSummary(value: PeriodReportSummaryData | { data?: PeriodReportSummaryData } | null | undefined): PeriodReportSummaryData | null {
+  if (!value) return null;
+  const data = 'meta' in value ? value : value.data || null;
+  if (!data) return null;
+  type ApiRow = PeriodReportSummaryData['breakdown'][number] & { id?: string; name?: string; employeeCode?: string };
+  return {
+    ...data,
+    breakdown: (data.breakdown || []).map((row: ApiRow) => ({
+      ...row,
+      key: row.key ?? row.id ?? '',
+      label: row.label ?? row.name ?? '',
+      code: row.code ?? row.employeeCode,
+    })),
+  };
+}
+
 export type ReviewFilter = 'all' | 'review' | 'late' | 'absence' | 'end';
 export type ReportSort = 'hours' | 'name' | 'late';
 export interface ReportRow {

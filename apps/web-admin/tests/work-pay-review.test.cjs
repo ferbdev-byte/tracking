@@ -22,7 +22,10 @@ console.log('PASS: month validation, leap years, review flags, no GPS-based abse
 const authSource = fs.readFileSync(path.join(__dirname, '../src/lib/auth.ts'), 'utf8');
 const authModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(authSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { module: authModule, exports: authModule.exports });
-for (const role of ['USER', 'ADMIN', 'MANAGER', undefined]) assert.equal(authModule.exports.canViewPayroll(role), false);
-for (const role of ['SUPER_ADMIN', 'IT', 'ACCOUNTANT']) assert.equal(authModule.exports.canViewPayroll(role), true);
+// Ranh giới vai trò lương theo lib/auth.ts hôm nay (IT bị loại cả FE lẫn BE — xem financial-role-gating.test.ts,
+// parity 00-RBAC-CROSS-CHECK §4.5). Kỳ vọng cũ "IT được xem lương" đã lỗi thời; test sửa để khớp hành vi hiện tại.
+for (const role of ['USER', 'ADMIN', 'MANAGER', 'IT', undefined]) assert.equal(authModule.exports.canViewPayroll(role), false, `canViewPayroll(${role})`);
+for (const role of ['SUPER_ADMIN', 'ACCOUNTANT']) assert.equal(authModule.exports.canViewPayroll(role), true);
 assert.equal(authModule.exports.canManagePayroll('ACCOUNTANT'), false);
-console.log('PASS: existing salary role boundary preserved');
+assert.equal(authModule.exports.canManagePayroll('IT'), false);
+console.log('PASS: existing salary role boundary preserved (IT excluded)');

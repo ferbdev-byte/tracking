@@ -12,7 +12,7 @@ interface CommandCenterGlobeCanvasProps {
   className?: string;
 }
 
-export default React.memo(function CommandCenterGlobeCanvas({
+export default function CommandCenterGlobeCanvas({
   isPasswordFocused,
   isSuccess,
   isError,
@@ -35,4 +35,4 @@ export default React.memo(function CommandCenterGlobeCanvas({
       </SceneCanvas>
     </div>
   );
-});
+}

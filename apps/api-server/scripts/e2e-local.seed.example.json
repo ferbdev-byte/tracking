@@ -1,0 +1,148 @@
+{
+  "$comment": "LOCAL E2E ONLY. Throwaway Docker Postgres (container tracking_e2e). None of these values is a real secret; never reuse them anywhere else. Passwords are shared by every e2e account listed below.",
+  "database": {
+    "container": "tracking_e2e",
+    "image": "postgres:15",
+    "host": "127.0.0.1",
+    "port": 55433,
+    "name": "e2e",
+    "user": "postgres",
+    "password": "e2e_local",
+    "url": "postgresql://postgres:e2e_local@127.0.0.1:55433/e2e"
+  },
+  "api": {
+    "port": 4001,
+    "jwtSecret": "e2e-local-8d7fb6bf08be14afb1efe084a91932248ec860a7f55820f800cbd3b7f2b0b78a",
+    "bankSecretsKey": "kRgWF1yjTyO9G4wqMOktlFgKmAwHvt60ML1iR0x2Yq0="
+  },
+  "webAdmin": {
+    "port": 3001
+  },
+  "organization": {
+    "id": "e2e-org",
+    "name": "Công ty TNHH E2E Demo"
+  },
+  "password": "E2e-KMjGTuvW5YqUAF",
+  "accounts": [
+    {
+      "id": "e2e-user-superadmin",
+      "username": "superadmin",
+      "role": "SUPER_ADMIN",
+      "fullName": "Nguyễn Quản Trị",
+      "employeeCode": "E2E-SA01",
+      "position": "Giám đốc điều hành",
+      "department": "ke-toan",
+      "webLogin": true
+    },
+    {
+      "id": "e2e-user-admin",
+      "username": "admin",
+      "role": "ADMIN",
+      "fullName": "Trần Hành Chính",
+      "employeeCode": "E2E-AD01",
+      "position": "Trưởng phòng hành chính",
+      "department": "ke-toan",
+      "webLogin": true
+    },
+    {
+      "id": "e2e-user-accountant",
+      "username": "accountant",
+      "role": "ACCOUNTANT",
+      "fullName": "Lê Kế Toán",
+      "employeeCode": "E2E-KT01",
+      "position": "Kế toán trưởng",
+      "department": "ke-toan",
+      "webLogin": true
+    },
+    {
+      "id": "e2e-user-it",
+      "username": "vongoccuong",
+      "role": "IT",
+      "fullName": "Võ Ngọc Cường (IT)",
+      "employeeCode": "E2E-IT01",
+      "position": "Kỹ sư hệ thống",
+      "department": "ky-thuat",
+      "webLogin": true,
+      "developer": true
+    },
+    {
+      "id": "e2e-user-manager",
+      "username": "manager",
+      "role": "MANAGER",
+      "fullName": "Phạm Quản Lý",
+      "employeeCode": "E2E-QL01",
+      "position": "Quản lý đội thi công",
+      "department": "ky-thuat",
+      "team": "thi-cong-a",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv01",
+      "username": "nv01",
+      "role": "USER",
+      "fullName": "Nguyễn Văn An",
+      "employeeCode": "E2E-NV01",
+      "position": "Kỹ thuật viên",
+      "department": "ky-thuat",
+      "team": "thi-cong-a",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv02",
+      "username": "nv02",
+      "role": "USER",
+      "fullName": "Trần Thị Bình",
+      "employeeCode": "E2E-NV02",
+      "position": "Kỹ thuật viên",
+      "department": "ky-thuat",
+      "team": "thi-cong-a",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv03",
+      "username": "nv03",
+      "role": "USER",
+      "fullName": "Lê Văn Cường",
+      "employeeCode": "E2E-NV03",
+      "position": "Lái xe",
+      "department": "ky-thuat",
+      "team": "thi-cong-b",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv04",
+      "username": "nv04",
+      "role": "USER",
+      "fullName": "Phạm Thị Dung",
+      "employeeCode": "E2E-NV04",
+      "position": "Nhân viên kinh doanh",
+      "department": "kinh-doanh",
+      "team": "kinh-doanh-1",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv05",
+      "username": "nv05",
+      "role": "USER",
+      "fullName": "Hoàng Văn Em",
+      "employeeCode": "E2E-NV05",
+      "position": "Nhân viên kinh doanh (miễn chấm công)",
+      "department": "kinh-doanh",
+      "team": "kinh-doanh-1",
+      "attendanceMode": "EXEMPT",
+      "webLogin": false
+    },
+    {
+      "id": "e2e-user-nv06",
+      "username": "nv06",
+      "role": "USER",
+      "fullName": "Đỗ Thị Phương (đã khóa)",
+      "employeeCode": "E2E-NV06",
+      "position": "Kỹ thuật viên",
+      "department": "ky-thuat",
+      "team": "thi-cong-b",
+      "isActive": false,
+      "webLogin": false
+    }
+  ]
+}

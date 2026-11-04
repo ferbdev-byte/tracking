@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Import bảng công, hồ sơ lương, hướng dẫn</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input,select,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line);min-height:960px}
+.rail.c{flex-basis:76px}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail.c .grp{display:none}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.rail .mono{display:none;width:28px;height:28px;border-radius:6px;background:var(--sunk);font:600 11px/28px Geist,sans-serif;text-align:center;flex:none}
+.rail.c .mono{display:block}
+.rail.c .lab,.rail.c .bdg,.rail.c .ft-text{display:none}
+.rail .lab{flex:1;min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.dng{color:var(--dt);border-color:var(--dt)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.mk{display:inline-block;padding:1px 6px;border-radius:4px;font:600 10px/14px Geist,sans-serif;letter-spacing:.03em;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.mk.broken{background:var(--db);color:var(--dt)}.mk.new{background:var(--tint);color:var(--navy)}.mk.ask{background:var(--sunk);color:var(--ink2);border:1px dashed var(--bc)}.mk.role{background:var(--wb);color:var(--wt)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+th{padding:8px 16px;font:500 12px/16px Geist,sans-serif;color:var(--ink2);text-align:left;background:var(--sunk)}
+td{padding:10px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.rowbtn{all:unset;cursor:pointer;display:block;width:100%;box-sizing:border-box}
+.rowbtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.lbl{display:block;font:500 12px/16px Geist,sans-serif;color:var(--ink2);margin-bottom:4px}
+.inp{box-sizing:border-box;width:100%;min-height:36px;padding:0 10px;border:1px solid var(--bc);border-radius:6px;background:var(--surface);color:var(--ink)}
+.menu{position:absolute;right:32px;top:60px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 32px rgba(18,26,43,.16);min-width:240px;padding:6px;display:flex;flex-direction:column;z-index:5}
+.menu button{all:unset;cursor:pointer;display:block;padding:8px 10px;border-radius:6px;box-sizing:border-box}
+.menu button:hover{background:var(--sunk)}
+.menu button:focus-visible{outline:2px solid var(--focus)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto;z-index:6}
+.tile{all:unset;cursor:pointer;box-sizing:border-box;flex:1 1 100px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.tile[aria-pressed="true"]{border-color:var(--navy);background:var(--tint)}
+.tile:focus-visible{outline:2px solid var(--focus)}
+.sk{height:12px;border-radius:6px;background:var(--sunk)}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+/* Riêng màn Import (PY-IMP) + Hướng dẫn (PY-GUIDE) */
+.tabs a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px;text-decoration:none}
+.tabs a[aria-current]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.ov{position:absolute;inset:0;background:rgba(18,26,43,.32);z-index:7;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;box-sizing:border-box;overflow:auto}
+.dlg{background:var(--surface);border-radius:12px;width:min(760px,100%);box-shadow:0 16px 48px rgba(18,26,43,.24);padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.err{border:1px solid var(--dt);background:var(--db);color:var(--dt);border-radius:8px;padding:10px 12px}
+.warn{border:1px solid var(--wt);background:var(--wb);color:var(--wt);border-radius:8px;padding:10px 12px}
+.okb{border:1px solid var(--okt);background:var(--okb);color:var(--okt);border-radius:8px;padding:10px 12px}
+.info{border:1px solid var(--navy);background:var(--tint);color:var(--navy);border-radius:8px;padding:10px 12px}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.kpi{flex:1 1 150px;min-width:0;padding:12px 14px}
+.kpi .k{font:500 12px/16px Geist,sans-serif;color:var(--ink3)}
+.kpi .v{font-size:20px;line-height:28px;font-weight:600}
+.vh{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.drop{border:2px dashed var(--bc);border-radius:10px;padding:28px 20px;text-align:center;color:var(--ink2);background:var(--canvas);display:block;cursor:pointer}
+.steps{display:flex;flex-wrap:wrap;gap:6px}
+.steps button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:8px;color:var(--ink2);font-weight:500}
+.steps button[aria-current="step"]{border-color:var(--navy);background:var(--tint);color:var(--navy);font-weight:600}
+.cell{width:110px}
+.cell.ch{background:var(--wb)}
+.img{border:1px dashed var(--bc);border-radius:8px;background:var(--canvas);display:flex;align-items:center;justify-content:center;color:var(--ink3);font:500 12px/16px Geist,sans-serif;text-align:center;padding:12px}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:960px;align-items:stretch">
+  <nav class="rail {{railCls}}" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" aria-label="FieldPulse, về Bảng điều khiển" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px"><span class="mono" aria-hidden="true">FP</span><span class="lab">FieldPulse</span></a>
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+      <sc-if value="{{g.show}}" hint-placeholder-val="{{ true }}">
+        <div class="grp">{{g.name}}</div>
+      </sc-if>
+      <sc-for list="{{g.items}}" as="n" hint-placeholder-count="2">
+        <a href="{{n.href}}" aria-current="{{n.cur}}" aria-label="{{n.label}}">
+          <span class="mono" aria-hidden="true">{{n.mono}}</span>
+          <span class="lab">{{n.label}}</span>
+          <sc-if value="{{n.badge}}" hint-placeholder-val="{{ false }}">
+            <span class="bdg chip warn" aria-label="{{n.badge}} đơn nghỉ phép chờ duyệt">{{n.badge}}</span>
+          </sc-if>
+        </a>
+      </sc-for>
+    </sc-for>
+    <div style="flex:1"></div>
+    <button class="btn ghost" aria-label="Chất lượng đồ họa 3D: Cao" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">3D</span><span class="ft-text">3D: Cao</span><span class="ft-text mk ask">?</span></button>
+    <button class="btn ghost" onClick="{{toggleRail}}" aria-expanded="{{railExpanded}}" aria-label="{{railToggleAria}}" style="justify-content:flex-start"><span class="mono" aria-hidden="true" style="display:block">«</span><span class="ft-text">Thu gọn</span></button>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line);margin-top:4px">
+      <span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span>
+      <span class="ft-text" style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{userName}}</span><span style="display:block;color:var(--ink3);font:500 12px/16px Geist,sans-serif">{{roleLabel}}</span></span>
+      <button class="btn ghost sm ft-text" aria-label="Đăng xuất (không thu hồi phiên máy chủ)">Đăng xuất<span class="mk ask">?</span></button>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div style="font:500 12px/16px Geist,sans-serif;color:var(--ink3)">Tài chính · Quản lý công và lương</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Công &amp; Lương</h1>
+      </div>
+      <button class="btn" aria-label="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)" style="flex:0 1 320px;justify-content:space-between;color:var(--ink3);font-weight:400"><span>Tìm kiếm nhanh...</span><span class="chip mute">Ctrl K</span></button>
+      <span title="Hệ thống Real-time đang hoạt động" style="display:inline-flex;align-items:center;gap:6px;color:var(--okt)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Real-time đang hoạt động"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span class="mk ask">?</span></span>
+      <button class="btn" aria-label="Trung tâm thông báo, 3 chưa đọc" aria-expanded="false" style="position:relative;padding:0 10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg><span class="chip dng" style="position:absolute;top:-6px;right:-6px;padding:0 6px">3</span></button>
+      <button class="btn" onClick="{{toggleMenu}}" aria-label="Menu tài khoản" aria-haspopup="menu" aria-expanded="{{menuOpen}}"><span class="mono" aria-hidden="true" style="display:block;background:var(--tint);color:var(--navy)">{{userMono}}</span><span>{{userName}}</span><span style="color:var(--ink3)">{{roleLabel}}</span></button>
+    </header>
+
+    <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+      <div class="menu" role="menu" aria-label="Menu tài khoản">
+        <button role="menuitem">Cài đặt hệ thống<span class="mk ask">?</span></button>
+        <button role="menuitem">Hỗ trợ &amp; Tài liệu</button>
+        <button role="menuitem">Thiết bị &amp; phiên đăng nhập</button>
+        <button role="menuitem" style="color:var(--dt)">Đăng xuất</button>
+      </div>
+    </sc-if>
+
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)">
+      <nav class="tabs" aria-label="Khu vực Công và Lương" style="border-bottom:0;flex:1 1 320px">
+        <a href="Timesheets.dc.html">Kiểm tra chấm công</a>
+        <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+          <a href="PayrollPeriods.dc.html" aria-current="page">Lập &amp; gửi lương</a>
+        </sc-if>
+      </nav>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0">
+        <button class="btn" onClick="{{openGuide}}" aria-haspopup="dialog" title="Hướng dẫn bằng hình ảnh: {{guideTitle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>Xem hướng dẫn bằng hình ảnh</button>
+      </div>
+    </div>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+        <div class="seg" role="group" aria-label="Xem với vai trò (điều khiển của bản mẫu)">
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">SUPER_ADMIN</button>
+          <button aria-pressed="{{rAD}}" onClick="{{setAD}}">ADMIN</button>
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">ACCOUNTANT</button>
+          <button aria-pressed="{{rIT}}" onClick="{{setIT}}">IT</button>
+          <button aria-pressed="{{rDV}}" onClick="{{setDV}}">IT + developer</button>
+        </div>
+        <div class="seg" role="group" aria-label="Trạng thái (bản mẫu)">
+          <button aria-pressed="{{vNormal}}" onClick="{{setNormal}}">Bình thường</button>
+          <button aria-pressed="{{vEmpty}}" onClick="{{setEmpty}}">Trống</button>
+          <button aria-pressed="{{vError}}" onClick="{{setError}}">Lỗi</button>
+          <button aria-pressed="{{vDenied}}" onClick="{{setDenied}}">Không có quyền</button>
+          <button aria-pressed="{{vLoading}}" onClick="{{setLoading}}">Đang tải</button>
+        </div>
+      </div>
+
+      <header style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between">
+        <div style="flex:1 1 360px;min-width:0">
+          <h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Nhập dữ liệu lương</h1>
+          <div style="color:var(--ink2)">Hộp thoại nhập bảng chấm công, hồ sơ lương và hướng dẫn — mở từ <a href="PayrollPeriods.dc.html">danh sách kỳ</a> hoặc <a href="PayrollDetail.dc.html">chi tiết kỳ</a>; vẽ thành trang để xem đủ các bước.</div>
+        </div>
+        <div class="seg" role="group" aria-label="Lối vào (bản mẫu)">
+          <button aria-pressed="{{ePP}}" onClick="{{setPP}}">Từ danh sách kỳ · chuẩn 28</button>
+          <button aria-pressed="{{ePD}}" onClick="{{setPD}}">Từ chi tiết kỳ · công chuẩn theo file</button>
+        </div>
+      </header>
+      <div class="warn">Cùng một hộp thoại, hai hành vi: từ danh sách kỳ ép 28 công (ghi đè file, cảnh báo); từ chi tiết kỳ giữ công chuẩn file, mặc định số ngày trong tháng − 2. Thiết kế mới yêu cầu một chính sách duy nhất.<span class="mk broken">ĐANG HỎNG · PY-097 / PY-179</span><span class="mk ask">? PY-C05</span></div>
+
+      <div class="tabs" role="tablist" aria-label="Hộp thoại nhập dữ liệu">
+        <button role="tab" aria-selected="{{pTs}}" onClick="{{setTs}}">Nhập bảng chấm công từ Excel</button>
+        <button role="tab" aria-selected="{{pSp}}" onClick="{{setSp}}">Hồ sơ lương nhân viên</button>
+        <button role="tab" aria-selected="{{pGd}}" onClick="{{setGd}}">Hướng dẫn bằng hình ảnh</button>
+      </div>
+
+      <!-- Không có quyền: import/hồ sơ lương chỉ FIN -->
+      <sc-if value="{{deniedData}}" hint-placeholder-val="{{ false }}">
+        <section class="card" role="alert" style="padding:24px;display:flex;flex-direction:column;gap:8px;max-width:640px">
+          <h2 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Quyền truy cập bị từ chối</h2>
+          <div style="color:var(--ink2)">Nhập bảng công và hồ sơ lương chỉ dành cho ACCOUNTANT hoặc SUPER_ADMIN. Vai trò đang xem: <strong>{{roleLabel}}</strong> — bị từ chối (ADMIN, IT, IT + developer); máy chủ trả 403 cho /import-timesheet và /salary-profiles.</div>
+          <div class="note">Với ACCOUNTANT thật: GET /admin/accounts (users.manage + scope) có thể rỗng/403 → cột "Khớp" trống dù máy chủ tự khớp lại.<span class="mk ask">? PY-C01 / PY-C02</span> Bản build dist cũ còn SA-only cho import/upload.<span class="mk ask">? PY-C20</span></div>
+          <div><a class="btn" href="Dashboard.dc.html">Quay lại Bảng điều khiển</a></div>
+        </section>
+      </sc-if>
+
+      <!-- ===== Panel 1: Nhập bảng chấm công từ Excel (PY-151 … PY-180) ===== -->
+      <sc-if value="{{showTs}}" hint-placeholder-val="{{ true }}">
+        <section class="card" aria-labelledby="h-ts" style="display:flex;flex-direction:column;gap:14px;padding:16px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">
+            <div style="flex:1 1 320px"><h2 id="h-ts" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Nhập bảng chấm công từ Excel</h2><div class="note">Đọc Excel → đối soát mã nhân viên → xem trước → xác nhận lưu. {{policyLine}}</div></div>
+            <a class="btn sm" href="PayrollPeriods.dc.html" aria-label="Đóng hộp thoại, về danh sách kỳ">Đóng</a>
+          </div>
+          <div class="steps" role="group" aria-label="Bước nhập (bản mẫu)">
+            <button aria-current="{{st1}}" onClick="{{goS1}}">1 · Chọn file</button>
+            <button aria-current="{{st2}}" onClick="{{goS2}}">2 · Thông tin &amp; kỳ</button>
+            <button aria-current="{{st3}}" onClick="{{goS3}}">3 · Xem trước</button>
+            <button aria-current="{{st4}}" onClick="{{goS4}}">4 · Kết quả<span class="mk new">ĐỀ XUẤT</span></button>
+          </div>
+
+          <sc-if value="{{tsLoading}}" hint-placeholder-val="{{ false }}">
+            <div role="status" class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="note">Đang phân tích bảng chấm công... (ExcelJS tại trình duyệt; đồng thời tải GET /admin/accounts và GET /admin/payroll/periods)</div><div class="sk" style="width:60%"></div><div class="sk" style="width:85%"></div><div class="sk" style="width:70%"></div></div>
+          </sc-if>
+
+          <sc-if value="{{tsError}}" hint-placeholder-val="{{ false }}">
+            <div class="err" role="alert" style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><strong>Lỗi đọc file (client):</strong> Chỉ chấp nhận tệp định dạng Excel (.xlsx) · Dung lượng tệp vượt quá giới hạn cho phép (tối đa 5MB) · Không tìm thấy dòng tiêu đề có cột "Mã NV" và "Họ tên" trong bảng chấm công · Không xác định được cột "Mã NV" hoặc "Họ tên" · Không tìm thấy cột "Tổng công" trong bảng chấm công · File Excel không có sheet nào.</div><button class="btn sm" onClick="{{setNormal}}" aria-label="Đóng banner lỗi">×</button></div>
+            <div class="err" role="alert"><strong>Lỗi máy chủ (400, cả lệnh thất bại):</strong> Tháng không hợp lệ (phải từ 1 đến 12) · Năm không hợp lệ (2000 - 2100) · Danh sách dòng chấm công không được để trống · Tối đa 500 dòng mỗi lần nhập (UI không kiểm trước) · Dòng {i} ({code}): Công chuẩn không hợp lệ (0 - 31) / Công thực tế không hợp lệ (0 - 62) / Giờ tăng ca không hợp lệ (0 - 400) / Số ngày nghỉ không hợp lệ (0 - 31) / Số giờ nghỉ không hợp lệ (0 - 400) · Kỳ công Tháng {m}/{y} hiện đang ở trạng thái '{STATUS}'… · 409 Phiếu lương Tháng {m}/{y} đã phát hành, không thể nhập lại bảng công đè lên số liệu đã chốt.</div>
+          </sc-if>
+
+          <sc-if value="{{tsReady}}" hint-placeholder-val="{{ true }}">
+            <!-- Bước 1 -->
+            <sc-if value="{{st1on}}" hint-placeholder-val="{{ true }}">
+              <label class="drop" for="ts-file"><div style="font-weight:600;color:var(--ink)">Kéo thả file bảng chấm công vào đây</div><div>hoặc bấm vào khung để chọn file từ máy tính (định dạng .xlsx, tối đa 5MB)</div><div class="note" style="margin-top:6px">Kéo-thả có handler thật (file đầu tiên) — vùng kéo-thả duy nhất trong khu vực.</div></label>
+              <input class="vh" id="ts-file" type="file" accept=".xlsx">
+              <div><button class="btn pri" onClick="{{goS2}}">Dùng file mẫu bang-cong-thang-11.xlsx (bản mẫu)</button></div>
+              <div class="card" style="padding:12px;background:var(--canvas)">
+                <div style="font-weight:600">Cấu trúc file hỗ trợ:</div>
+                <ul style="margin:4px 0 0;padding-left:18px;color:var(--ink2)">
+                  <li>Tiêu đề có "THÁNG MM NĂM YYYY" (tự động nhận diện kỳ lương)</li>
+                  <li>Bảng chứa cột: STT, Mã NV, Họ tên, Tổng công, Công chuẩn, Tăng ca</li>
+                  <li>Bảng 2 bên dưới: hỗ trợ giờ tăng ca từng ngày nếu Bảng 1 thiếu</li>
+                </ul>
+              </div>
+              <details>
+                <summary style="cursor:pointer;font-weight:500">Quy tắc đọc file (logic — không đổi)</summary>
+                <ul style="margin:6px 0 0;padding-left:18px;color:var(--ink2)">
+                  <li>Nhận diện tháng/năm ở ≤15 dòng đầu: "THÁNG 0?M NĂM YYYY" hoặc "THÁNG 0?M/YYYY"; ngoài 1–12 / 2000–2100 → tháng hiện tại, cờ "chọn thủ công".</li>
+                  <li>Dòng tiêu đề trong 25 dòng đầu có ô "MÃ NV" và "HỌ TÊN"; chỉ đọc sheet đầu.</li>
+                  <li>Đồng nghĩa cột: Mã NV / MANV / MÃ NHÂN VIÊN · Họ tên / HỌ VÀ TÊN · Địa điểm / Bộ phận / Phòng ban · Tổng công / TC · Công chuẩn / CC · Tăng ca / Giờ TC / TC (H) · Nghỉ (ngày) / Nghỉ phép / Số ngày nghỉ · Nghỉ (giờ) / Giờ nghỉ · cột ngày 1…31; thứ tự nhánh quan trọng.</li>
+                  <li>Bảng 1 kết thúc ở dòng "TỔNG CỘNG"/"TỔNG"; Bảng 2 (tăng ca) trong 10 dòng sau, chỉ khi Bảng 1 thiếu cột.</li>
+                  <li>Bỏ dòng mã trống, "TỔNG CỘNG", "STT", chứa "MÃ NV"; mã trùng (upper-case) → cảnh báo "Mã NV '{code}' bị lặp lại trong file".</li>
+                  <li>Đọc số: null/""/"-"/"—" → 0; "," → "."; NaN → 0 + cảnh báo "Ô {cột} không đọc được giá trị số"; âm → 0; ô công thức dùng kết quả; "12abc" = 12.</li>
+                  <li>Công tính = min(thực, chuẩn); vượt → cảnh báo chi trả qua tăng ca; lệch Σgiờ/8 &gt; 0,5 → cảnh báo; nghỉ mặc định max(0, chuẩn − thực), giờ = ×8.</li>
+                  <li>Phân tích hoàn toàn tại trình duyệt; file không upload; chỉ gửi dòng "Khớp".</li>
+                </ul>
+              </details>
+            </sc-if>
+
+            <!-- Bước 2 -->
+            <sc-if value="{{st2on}}" hint-placeholder-val="{{ false }}">
+              <div class="card" style="padding:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--canvas)">
+                <span class="amt" style="font-size:13px">bang-cong-thang-11.xlsx</span>
+                <span class="chip mute">7 dòng nhân sự</span>
+                <span class="chip mute">Công chuẩn mặc định: {{defaultStd}} công</span>
+                <span class="chip {{detectTone}}">{{detectText}}</span>
+                <span style="flex:1"></span>
+                <button class="btn sm" onClick="{{goS1}}" title="Chọn file khác">Đổi file</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+                <div><label class="lbl" for="ts-m">Áp dụng cho kỳ: Tháng</label><select id="ts-m" class="inp" style="width:120px"><option>Tháng 10</option><option selected>Tháng 11</option><option>Tháng 12</option></select></div>
+                <div><label class="lbl" for="ts-y">Năm</label><select id="ts-y" class="inp" style="width:110px"><option>2025</option><option selected>2026</option><option>2027</option></select></div>
+                <div class="note" style="flex:1 1 240px">Khởi tạo từ màn gọi, ghi đè bằng tháng/năm trong file; người dùng chỉnh được (file tháng khác → nhập vào tháng đó).</div>
+              </div>
+              <div class="seg" role="group" aria-label="Trạng thái kỳ đích (bản mẫu)">
+                <button aria-pressed="{{psNone}}" onClick="{{setPsNone}}">Kỳ chưa tồn tại</button>
+                <button aria-pressed="{{psDraft}}" onClick="{{setPsDraft}}">Kỳ DRAFT đã có phiếu</button>
+                <button aria-pressed="{{psLocked}}" onClick="{{setPsLocked}}">Kỳ đã phát hành / thu hồi</button>
+              </div>
+              <sc-if value="{{psNone}}" hint-placeholder-val="{{ true }}"><div class="info">Kỳ công chưa tồn tại trên hệ thống: Sẽ tự động tạo kỳ "Bảng công Tháng 11/2026" (Bản nháp DRAFT) khi áp dụng.</div></sc-if>
+              <sc-if value="{{psDraft}}" hint-placeholder-val="{{ false }}"><div class="warn">Kỳ công Bảng công Tháng 11/2026 đã tồn tại (hiện có 24 bảng công ở Bản nháp). Khi áp dụng, hệ thống sẽ cập nhật Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca cho nhân viên có trong file.</div></sc-if>
+              <sc-if value="{{psLocked}}" hint-placeholder-val="{{ false }}"><div class="err">Kỳ công Bảng công Tháng 11/2026 hiện đang ở trạng thái PUBLISHED. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.</div></sc-if>
+              <div class="warn">
+                <div>Phát hiện 1 mã nhân viên xuất hiện nhiều lần trong Bảng 1 (NV001). Theo quy tắc, dòng sau sẽ ghi đè dòng trước.</div>
+                <label style="display:flex;gap:8px;align-items:center;margin-top:6px;color:var(--ink)"><input type="checkbox" onChange="{{toggleAck}}" checked="{{dupAck}}">Tôi xác nhận: Dòng sau sẽ ghi đè dòng trước</label>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{goS1}}">Quay lại</button><button class="btn pri" onClick="{{goS3}}">Xem trước</button></div>
+            </sc-if>
+
+            <!-- Bước 3 -->
+            <sc-if value="{{st3on}}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+                <div class="seg" role="group" aria-label="Lọc dòng xem trước">
+                  <button aria-pressed="{{fvAll}}" onClick="{{setFvAll}}">Tất cả ({{nAll}})</button>
+                  <button aria-pressed="{{fvMatch}}" onClick="{{setFvMatch}}">Khớp ({{nMatch}})</button>
+                  <button aria-pressed="{{fvNo}}" onClick="{{setFvNo}}">Không khớp ({{nNo}})</button>
+                  <button aria-pressed="{{fvWarn}}" onClick="{{setFvWarn}}">Cảnh báo ({{nWarn}})</button>
+                </div>
+                <label class="vh" for="ts-q">Lọc dòng xem trước</label>
+                <input id="ts-q" class="inp" type="search" placeholder="Lọc mã NV, họ tên..." style="flex:0 1 240px">
+              </div>
+              <sc-if value="{{pvEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding:24px;text-align:center;color:var(--ink2)">Không có dòng nào khớp với bộ lọc hiện tại.</div></sc-if>
+              <sc-if value="{{pvHas}}" hint-placeholder-val="{{ true }}">
+                <div style="overflow-x:auto">
+                  <table style="width:100%;border-collapse:collapse;min-width:1100px">
+                    <thead><tr><th scope="col">Mã NV</th><th scope="col">Họ tên</th><th scope="col">Công chuẩn</th><th scope="col">Công thực tế</th><th scope="col">Công tính</th><th scope="col">Nghỉ</th><th scope="col">Tăng ca</th><th scope="col">Trạng thái khớp</th><th scope="col">Cảnh báo</th><th scope="col">Ghi chú</th></tr></thead>
+                    <tbody>
+                      <sc-for list="{{pv}}" as="r" hint-placeholder-count="7">
+                        <tr>
+                          <td class="amt">{{r.code}}</td>
+                          <td>{{r.name}}<div class="note">{{r.dept}}</div></td>
+                          <td class="amt" title="{{r.stdTitle}}">{{r.std}}</td>
+                          <td class="amt">{{r.actual}}</td>
+                          <td class="amt">{{r.eff}}</td>
+                          <td class="amt">{{r.leave}}</td>
+                          <td class="amt">{{r.ot}}</td>
+                          <td><span class="chip {{r.mTone}}">{{r.match}}</span></td>
+                          <td style="color:var(--wt);font-size:12px;line-height:16px;max-width:280px">{{r.warn}}</td>
+                          <td class="note">{{r.noteTx}}</td>
+                        </tr>
+                      </sc-for>
+                    </tbody>
+                  </table>
+                </div>
+              </sc-if>
+              <div class="note">{{footNote}} Backend sẽ tự động kiểm tra lại tính hợp lệ của từng nhân viên trước khi ghi vào cơ sở dữ liệu.</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px">
+                <span class="note" style="flex:1">Sẵn sàng cập nhật {{nMatch}} nhân viên khớp · gửi POST /admin/payroll/import-timesheet {month, year, rows[chỉ dòng Khớp]} · audit PAYROLL_TIMESHEET_IMPORT</span>
+                <a class="btn" href="PayrollPeriods.dc.html">Đóng</a>
+                <button class="btn pri" onClick="{{apply}}" disabled="{{applyDisabled}}" title="{{applyTitle}}">Áp dụng vào bảng công</button>
+              </div>
+              <div class="note">Kiểm tra trước áp dụng: "Không có nhân viên nào khớp mã trong file để nhập chấm công." · "Kỳ công Tháng 11/2026 đang ở trạng thái 'PUBLISHED'. Chỉ có thể nhập chấm công vào kỳ Bản nháp (DRAFT)." · kỳ đã có phiếu → hộp xác nhận ghi đè.</div>
+              <details>
+                <summary style="cursor:pointer;font-weight:500">Quy tắc máy chủ khi ghi (logic — không đổi)</summary>
+                <ul style="margin:6px 0 0;padding-left:18px;color:var(--ink2)">
+                  <li>Tìm kỳ theo (tổ chức, tháng, năm); chưa có → tạo "Bảng công Tháng {m}/{y}" DRAFT; đúng một kỳ mỗi tháng; ≠ DRAFT hoặc phiếu lương đã phát hành → từ chối.</li>
+                  <li>Khớp mã với người dùng đang hoạt động (không khớp → unmatchedRows); phiếu có sẵn: xóa khoản tự động, giữ khoản chỉnh tay, dựng lại khoản tự động, cập nhật công/OT/nghỉ; tính lại tổng chỉ khi có hồ sơ lương.<span class="mk ask">? PY-C16</span></li>
+                  <li>Tiền tự động: target = round(Σmức / chuẩn × min(thực, chuẩn)); từng khoản round, khoản cuối hấp thụ phần dư; bộ khoản Lương cơ bản / Thưởng công việc / Lương trách nhiệm.</li>
+                  <li>Thông báo vận hành WEB_PAYROLL_IMPORT cho người nhập: "Đã cập nhật {m}/{t} nhân viên; {u} dòng chưa khớp. Kiểm tra kỳ trước khi phát hành." → deep link /payroll/{id}.</li>
+                </ul>
+              </details>
+            </sc-if>
+
+            <!-- Bước 4 (đề xuất, PY-H06): kết quả import hiện tại chỉ có trong chuông -->
+            <sc-if value="{{st4on}}" hint-placeholder-val="{{ false }}">
+              <div role="status" class="okb">Nhập chấm công thành công! Đã cập nhật 5 nhân viên vào kỳ Bảng công Tháng 11/2026.</div>
+              <div style="display:flex;flex-wrap:wrap;gap:12px">
+                <div class="card kpi"><div class="k">Đã cập nhật</div><div class="v">5 / 7</div></div>
+                <div class="card kpi"><div class="k">Dòng chưa khớp</div><div class="v">2</div><div class="note">NV009 không tìm thấy · NV010 vô hiệu hóa</div></div>
+                <div class="card kpi"><div class="k">Thiếu hồ sơ lương</div><div class="v">1</div><div class="note">NV003 — phiếu giữ tổng cũ, mất khoản tự động</div></div>
+                <div class="card kpi"><div class="k">Công chuẩn tự tính</div><div class="v">1</div><div class="note">NV002 — không có giá trị trong file</div></div>
+              </div>
+              <div class="note">Bước kết quả này là ĐỀ XUẤT: máy chủ đã trả unmatchedRows / missingProfileCount / autoCalculatedCount nhưng hôm nay không hiển thị (chỉ thông báo chuông).<span class="mk new">ĐỀ XUẤT</span><span class="mk ask">? PY-C24</span></div>
+              <div style="display:flex;gap:8px;justify-content:flex-end"><a class="btn" href="PayrollImport.dc.html">Hồ sơ lương cho người thiếu</a><a class="btn pri" href="PayrollDetail.dc.html">Mở kỳ /payroll/{id}?prepare=1</a></div>
+            </sc-if>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <!-- ===== Panel 2: Hồ sơ lương nhân viên (PY-181 … PY-204) ===== -->
+      <sc-if value="{{showSp}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-sp" style="display:flex;flex-direction:column;gap:14px;padding:16px">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start">
+            <div style="flex:1 1 320px"><h2 id="h-sp" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Hồ sơ lương nhân viên<sc-if value="{{dirtyOn}}" hint-placeholder-val="{{ false }}"><span class="chip warn" style="margin-left:8px">{{dirty}} thay đổi chưa lưu</span></sc-if></h2><div class="note">Kế toán thiết lập mức lương một lần, cập nhật khi có thay đổi; không cần nhập lại mỗi kỳ.</div></div>
+            <button class="btn sm" onClick="{{spClose}}" aria-label="Đóng hộp hồ sơ lương">Đóng</button>
+          </div>
+          <div class="note">Đóng khi còn sửa chưa lưu → hộp xác nhận "Bạn có {n} thay đổi chưa lưu. Bạn có chắc muốn đóng và hủy các thay đổi này?"; không đóng bằng Esc. Sửa hồ sơ lương <strong>không</strong> tính lại phiếu nháp — phải nhập lại bảng công.</div>
+          <div class="tabs" role="tablist" aria-label="Cách thiết lập hồ sơ lương">
+            <button role="tab" aria-selected="{{spGrid}}" onClick="{{setSpGrid}}">Bảng chỉnh trực tiếp</button>
+            <button role="tab" aria-selected="{{spImp}}" onClick="{{setSpImp}}">Nhập từ Excel</button>
+          </div>
+
+          <sc-if value="{{spLoading}}" hint-placeholder-val="{{ false }}"><div role="status" class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="note">Đang tải danh sách nhân viên...</div><div class="sk" style="width:70%"></div><div class="sk" style="width:90%"></div><div class="sk" style="width:60%"></div></div></sc-if>
+          <sc-if value="{{spError}}" hint-placeholder-val="{{ false }}"><div class="err" role="alert" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1">Không tải được danh sách hồ sơ lương (hoặc "Dữ liệu danh sách hồ sơ lương không hợp lệ. Vui lòng thử tải lại."). Sau khi lưu: errors[]/skipped của máy chủ không hiển thị<span class="mk ask">? PY-C19</span></span><button class="btn sm" onClick="{{setNormal}}">Thử tải lại danh sách</button></div></sc-if>
+
+          <sc-if value="{{spGridOn}}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <label class="vh" for="sp-q">Tìm nhân viên</label>
+              <div style="position:relative;flex:0 1 280px"><input id="sp-q" class="inp" type="search" placeholder="Tìm theo tên, mã NV, phòng ban..."></div>
+              <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" onChange="{{toggleMissing}}" checked="{{missingOnly}}">Chỉ hiện chưa có hồ sơ ({{nMissing}})</label>
+              <span class="note">Hiển thị {{spShown}} / {{spTotal}} nhân viên</span>
+              <span style="flex:1"></span>
+              <button class="btn sm" onClick="{{dlTemplate}}" title="Xuất file Excel có sẵn danh sách nhân viên để chỉnh sửa offline">Tải file mẫu Excel</button>
+              <sc-if value="{{dirtyOn}}" hint-placeholder-val="{{ false }}"><button class="btn sm" onClick="{{spRevert}}">Hủy thay đổi</button></sc-if>
+              <sc-if value="{{dirtyOff}}" hint-placeholder-val="{{ true }}"><button class="btn sm ghost" onClick="{{spSimEdit}}">Giả lập sửa 2 ô (bản mẫu)</button></sc-if>
+              <button class="btn sm pri" onClick="{{spSave}}" disabled="{{dirtyOff}}">Lưu ({{dirty}}) thay đổi</button>
+            </div>
+            <div class="note">Mẫu: Bang_Ho_So_Luong_{YYYY-MM-DD}.xlsx, sheet HoSoLuong, chứa mức lương hiện tại của mọi nhân viên (ngày tên file UTC)<span class="mk ask">? PY-C17 audit tải mẫu</span>. "Hủy thay đổi" → "Khôi phục toàn bộ các ô về giá trị ban đầu?".</div>
+            <sc-if value="{{spEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding:24px;text-align:center;color:var(--ink2)">Chưa có nhân viên để thiết lập hồ sơ lương. / Không có nhân viên khớp bộ lọc hiện tại.</div></sc-if>
+            <sc-if value="{{spHas}}" hint-placeholder-val="{{ true }}">
+              <div style="overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;min-width:1180px">
+                  <thead><tr><th scope="col">STT</th><th scope="col">Họ và tên</th><th scope="col">Mã NV</th><th scope="col">Lương cơ bản (đ)</th><th scope="col">Thưởng công việc (đ)</th><th scope="col">Lương trách nhiệm (đ)</th><th scope="col">Tổng danh nghĩa (đ)</th><th scope="col">Ghi chú</th><th scope="col">Hồ sơ</th><th scope="col">Thao tác</th></tr></thead>
+                  <tbody>
+                    <sc-for list="{{spRows}}" as="r" hint-placeholder-count="5">
+                      <tr>
+                        <td class="amt">{{r.i}}</td>
+                        <td>{{r.name}}<div class="note">{{r.dept}}</div></td>
+                        <td class="amt">{{r.code}}</td>
+                        <td><input class="inp amt cell {{r.chBase}}" type="text" inputmode="numeric" value="{{r.base}}" aria-label="Lương cơ bản của {{r.name}}"></td>
+                        <td><input class="inp amt cell {{r.chBonus}}" type="text" inputmode="numeric" value="{{r.bonus}}" aria-label="Thưởng công việc của {{r.name}}"></td>
+                        <td><input class="inp amt cell" type="text" inputmode="numeric" value="{{r.resp}}" aria-label="Lương trách nhiệm của {{r.name}}"></td>
+                        <td class="amt" style="white-space:nowrap">{{r.total}}</td>
+                        <td><input class="inp" type="text" placeholder="Ghi chú..." value="{{r.note}}" aria-label="Ghi chú hồ sơ lương của {{r.name}}"></td>
+                        <td><span class="chip {{r.pTone}}">{{r.pLabel}}</span></td>
+                        <td><sc-if value="{{r.hasProfile}}" hint-placeholder-val="{{ true }}"><button class="btn sm dng" title="DELETE /salary-profiles/:userId — có xác nhận; audit SALARY_PROFILE_DELETE">Xóa hồ sơ lương<span class="mk new">ĐỀ XUẤT</span></button></sc-if></td>
+                      </tr>
+                    </sc-for>
+                  </tbody>
+                </table>
+              </div>
+              <div class="note">Ô tiền dạng text: bỏ mọi ký tự không phải số rồi floor ("1.5"→15, "-5"→5, "8.000.000,50"→800000050); hiển thị vi-VN; nền vàng khi đổi; không giới hạn client (máy chủ ≤ 999.999.999.999).<span class="mk ask">? PY-C19</span> Tổng danh nghĩa = cơ bản + thưởng + trách nhiệm (floor, "{n}đ"). Không phân trang; máy chủ tối đa 500 dòng mỗi lần lưu.</div>
+            </sc-if>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px">
+              <span class="note" style="flex:1">Gõ số trực tiếp vào ô, hệ thống tự động định dạng và tính tổng.<sc-if value="{{dirtyOn}}" hint-placeholder-val="{{ false }}"> <span style="color:var(--wt)">Bạn có {{dirty}} nhân viên đã chỉnh sửa chưa lưu.</span></sc-if></span>
+              <button class="btn" onClick="{{spClose}}">Đóng</button>
+              <button class="btn pri" onClick="{{spSave}}" disabled="{{dirtyOff}}">Lưu thay đổi</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{spImpOn}}" hint-placeholder-val="{{ false }}">
+            <div class="note">Nhập hồ sơ lương hàng loạt qua file Excel hoặc dán text: Hỗ trợ file .xlsx/.csv hoặc dán các cột: Mã NV / Lương CB / Thưởng CV / Lương TN / Ghi chú. Phân cách bằng Tab, dấu phẩy hoặc khoảng trắng.</div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+              <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+                <div style="font-weight:600">Cách 1: Chọn file Excel / CSV</div>
+                <label class="drop" for="sp-file" style="padding:16px"><div>Bấm để chọn file từ máy tính</div><div class="note">Kéo thả file vào đây hoặc bấm duyệt<span class="mk broken">ĐANG HỎNG · không có handler kéo-thả</span></div></label>
+                <input class="vh" id="sp-file" type="file" accept=".xlsx,.xls,.csv">
+                <div class="note">Chấp nhận .xls nhưng không đọc được ("Lỗi khi đọc file Excel: …"); không giới hạn dung lượng; ô công thức → 0; rỗng "Không tìm thấy dữ liệu hợp lệ trong file".<span class="mk broken">ĐANG HỎNG · PY-198</span></div>
+                <button class="btn sm" onClick="{{dlTemplate}}">Tải file mẫu (.xlsx)</button>
+              </div>
+              <div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+                <div style="font-weight:600">Cách 2: Dán trực tiếp từ Excel / bảng tính</div>
+                <label class="vh" for="sp-paste">Dán dữ liệu hồ sơ lương</label>
+                <textarea id="sp-paste" class="inp" rows="4" placeholder="NV001	8000000	1000000	500000	Ghi chú"></textarea>
+                <div><button class="btn sm pri" onClick="{{spPreview}}">Kiểm tra &amp; Xem trước</button></div>
+                <div class="note">"Vui lòng dán dữ liệu vào ô trước" · "Không thể nhận diện dòng dữ liệu nào. Vui lòng kiểm tra lại định dạng" · tách TAB → ";" → "," → khoảng trắng; bỏ dòng tiêu đề.</div>
+              </div>
+            </div>
+            <sc-if value="{{spPv}}" hint-placeholder-val="{{ true }}">
+              <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip ok">3 dòng hợp lệ</span><span class="chip dng">2 dòng lỗi (sẽ bị bỏ qua)</span><span class="note">POST /salary-profiles/preview (không ghi DB)</span></div>
+              <div style="overflow-x:auto">
+                <table style="width:100%;border-collapse:collapse;min-width:900px">
+                  <thead><tr><th scope="col">Dòng</th><th scope="col">Mã NV &amp; Họ tên</th><th scope="col">Lương cũ (CB + CV + TN)</th><th scope="col">Lương mới</th><th scope="col">Trạng thái</th><th scope="col">Lý do</th></tr></thead>
+                  <tbody>
+                    <tr><td class="amt">1</td><td><span class="amt">NV001</span> Nguyễn Văn A (mẫu)</td><td class="amt">8.000.000 + 1.000.000 + 500.000</td><td class="amt">8.500.000 + 1.000.000 + 500.000</td><td><span class="chip ok">Hợp lệ</span></td><td class="note">—</td></tr>
+                    <tr><td class="amt">2</td><td><span class="amt">NV003</span> Lê Văn C (mẫu)</td><td class="note">Chưa có hồ sơ</td><td class="amt">7.000.000 + 0 + 0</td><td><span class="chip ok">Hợp lệ</span></td><td class="note">—</td></tr>
+                    <tr><td class="amt">3</td><td><span class="amt">NV004</span> Phạm Thị D (mẫu)</td><td class="amt">8.500.000 + 0 + 0</td><td class="amt">8.500.000 + 500.000 + 0</td><td><span class="chip ok">Hợp lệ</span></td><td class="note">—</td></tr>
+                    <tr><td class="amt">4</td><td><span class="amt">NV099</span> —</td><td class="note">—</td><td class="amt">6.000.000</td><td><span class="chip dng">Lỗi</span></td><td class="note">Không tìm thấy nhân viên "NV099" trong tổ chức</td></tr>
+                    <tr><td class="amt">5</td><td><span class="amt">NV001</span> Nguyễn Văn A (mẫu)</td><td class="amt">8.000.000 + 1.000.000 + 500.000</td><td class="amt">-1</td><td><span class="chip dng">Lỗi</span></td><td class="note">Mã nhân viên NV001 bị trùng lặp nhiều dòng trong danh sách import · Số tiền lương hoặc thưởng không hợp lệ (phải là số &gt;= 0)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{spPvClear}}">Hủy</button><button class="btn pri" onClick="{{spImport}}">Xác nhận import (3 dòng)</button></div>
+              <div class="note">bulk-upsert chỉ dòng hợp lệ; toast "Đã import thành công {n} hồ sơ lương ({c} tạo mới, {u} cập nhật)"; reload, về tab bảng. Dòng trùng: dòng đầu hợp lệ, dòng sau bị từ chối.</div>
+            </sc-if>
+          </sc-if>
+        </section>
+      </sc-if>
+
+      <!-- ===== Panel 3: Hướng dẫn bằng hình ảnh (PY-222 … PY-230) ===== -->
+      <sc-if value="{{showGd}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="h-gd" style="display:flex;flex-direction:column;gap:12px;padding:16px">
+          <h2 id="h-gd" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Hướng dẫn bằng hình ảnh</h2>
+          <div style="color:var(--ink2)">Nút "Xem hướng dẫn bằng hình ảnh" nằm ở thanh tab Công &amp; Lương và đầu trang chi tiết kỳ; hướng dẫn mở theo phần hiện tại, không tự bật, không ghi localStorage; ẩn nếu vai trò không có guide cho phần đó.</div>
+          <div><button class="btn pri" onClick="{{openGuide}}" aria-haspopup="dialog">Xem hướng dẫn bằng hình ảnh</button></div>
+          <div class="note">Nội dung: month "Công &amp; Lương · Chấm công từ app" (3 bước), review "Công &amp; Lương · Cần kiểm tra" (3), payroll "Công &amp; Lương · Từ Excel đến gửi phiếu" (10), payroll-detail "Công &amp; Lương · Sửa lương và gửi phiếu" (7) = 23 bước. Hai guide payroll mô tả UI chưa mount và tên tab khác tab thật<span class="mk ask">? PY-C11 viết lại hay dựng luồng</span>. <code>payrollGuideSteps</code> (5 bước, bản cũ) export nhưng không import<span class="mk ask">? PY-230</span>.</div>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="card" style="padding:10px 12px;border-color:var(--okt);display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ok">Thông báo</span><span style="flex:1">{{toast}}</span><button class="btn sm ghost" onClick="{{clearToast}}" aria-label="Đóng thông báo">×</button></div>
+      </sc-if>
+    </main>
+  </div>
+
+  <!-- Hộp xác nhận ghi đè (PY-166) -->
+  <sc-if value="{{owOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-ow" style="width:min(560px,100%)">
+        <h2 id="h-ow" style="margin:0;font-size:16px;line-height:24px;font-weight:600">Xác nhận cập nhật bảng chấm công</h2>
+        <div style="color:var(--ink2)">Kỳ công Bảng công Tháng 11/2026 đã có sẵn 24 bảng công.</div>
+        <div class="warn">Hành động này sẽ cập nhật lại các trường: Công chuẩn, Công thực tế, Nghỉ và Giờ tăng ca cho 5 nhân viên có trong file. Khoản tiền tự động cũng được dựng lại (hôm nay hộp thoại chưa nêu).<span class="mk ask">? PY-C16</span></div>
+        <div style="color:var(--ink2)">Bạn có chắc chắn muốn tiếp tục áp dụng?</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" onClick="{{owClose}}">Hủy bỏ</button><button class="btn pri" onClick="{{owOk}}">Xác nhận cập nhật</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- Dialog hướng dẫn (PY-223 … PY-228) -->
+  <sc-if value="{{guideOpen}}" hint-placeholder-val="{{ false }}">
+    <div class="ov">
+      <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="h-guide" style="width:min(880px,100%)">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1;min-width:0">
+            <div style="font:600 11px/16px Geist,sans-serif;letter-spacing:.06em;color:var(--ink3)">FIELDPULSE · HƯỚNG DẪN TỪNG BƯỚC</div>
+            <h2 id="h-guide" style="margin:0;font-size:18px;line-height:24px;font-weight:600">{{guideTitle}}</h2>
+            <div class="note">Hướng dẫn chỉ mở khi bạn bấm nút xem hướng dẫn. Chuyển tab hoặc vào lại trang sẽ không tự bật.</div>
+          </div>
+          <button class="btn sm" onClick="{{closeGuide}}" aria-label="Đóng hướng dẫn bảng công">×</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <label class="lbl" for="g-sec" style="margin:0">Các phần Công &amp; Lương</label>
+          <select id="g-sec" class="inp" style="width:auto;min-width:260px" aria-describedby="g-sec-note"><option>{{guideTitle}}</option></select>
+          <div class="seg" role="group" aria-label="Chọn phần hướng dẫn (bản mẫu)">
+            <button aria-pressed="{{gMonth}}" onClick="{{setGMonth}}">Chấm công từ app</button>
+            <button aria-pressed="{{gReview}}" onClick="{{setGReview}}">Cần kiểm tra</button>
+            <sc-if value="{{isFin}}" hint-placeholder-val="{{ true }}">
+              <button aria-pressed="{{gPayroll}}" onClick="{{setGPayroll}}">Từ Excel đến gửi phiếu</button>
+              <button aria-pressed="{{gDetail}}" onClick="{{setGDetail}}">Sửa lương và gửi phiếu</button>
+            </sc-if>
+          </div>
+          <span id="g-sec-note" class="mk role" style="margin:0">THEO QUYỀN · payroll, payroll-detail chỉ SUPER_ADMIN/ACCOUNTANT</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+          <ol style="margin:0;padding:0;list-style:none;flex:0 1 260px;display:flex;flex-direction:column;gap:4px">
+            <sc-for list="{{gSteps}}" as="st" hint-placeholder-count="5">
+              <li><button class="rowbtn" onClick="{{st.go}}" aria-current="{{st.cur}}" style="padding:6px 8px;border-radius:6px;background:{{st.bg}};font-weight:{{st.fw}}"><span class="amt" style="font-size:12px;color:var(--ink3)">{{st.n}}</span> {{st.title}}<sc-if value="{{st.unmounted}}" hint-placeholder-val="{{ false }}"><span class="mk ask">? UI chưa mount</span></sc-if></button></li>
+            </sc-for>
+          </ol>
+          <div style="flex:999 1 380px;min-width:0;display:flex;flex-direction:column;gap:8px">
+            <div class="note">PHẦN {{gIdx}} / {{gTotal}}</div>
+            <div style="font-weight:600;font-size:16px">{{gCur.title}}</div>
+            <figure style="margin:0">
+              <div class="img" style="height:{{imgH}}px">Ảnh placeholder: /payroll-guide/{{gCur.img}} — {{gCur.title}}</div>
+              <figcaption class="note" style="margin-top:4px">Ảnh giao diện dùng dữ liệu minh họa; giao diện thật có thể khác đôi chút.</figcaption>
+            </figure>
+            <div><button class="btn sm" onClick="{{toggleZoom}}" aria-pressed="{{zoom}}">{{zoomLabel}}</button></div>
+            <div style="color:var(--ink2)"><strong>Thao tác:</strong> {{gCur.action}}</div>
+            <div class="card" style="padding:10px 12px;background:var(--canvas)"><div style="font-weight:600">Kết quả cần kiểm tra</div><div style="color:var(--ink2)">{{gCur.check}}</div></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding-top:12px">
+          <button class="btn sm ghost" title="/payroll-guide/huong-dan-bang-cong.html (download, 16 PNG nhúng)">Tải hướng dẫn (.html)</button>
+          <span style="flex:1"></span>
+          <button class="btn" onClick="{{closeGuide}}">Đóng, không tự hiện lại</button>
+          <button class="btn" onClick="{{gPrev}}" disabled="{{gFirst}}">Trước</button>
+          <sc-if value="{{gNotLast}}" hint-placeholder-val="{{ true }}"><button class="btn pri" onClick="{{gNext}}">Tiếp</button></sc-if>
+          <sc-if value="{{gLast}}" hint-placeholder-val="{{ false }}"><button class="btn pri" onClick="{{closeGuide}}">Đã hiểu, bắt đầu thao tác</button></sc-if>
+        </div>
+        <div class="note">Esc đóng và trả focus về nút mở. Chuyển động GSAP chỉ là trang trí.</div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"collapsed":{"editor":"boolean","default":false,"section":"Khung"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'ACCOUNTANT', view: 'normal', collapsed: null, menu: false, panel: 'ts', entry: 'pp', step: 3, pstate: 'draft', dupAck: false, fv: 'all', ow: false, spTab: 'grid', missingOnly: false, dirty: 0, spPv: true, guide: false, gsec: 'payroll', gstep: 1, zoom: false, toast: '' };
+  }
+  renderVals() {
+    const s = this.state;
+    const role = s.role;
+    const isDev = role === 'IT_DEV';
+    const baseRole = isDev ? 'IT' : role;
+    const can = (roles) => roles === 'all' || roles.indexOf(baseRole) >= 0;
+    const items = [
+      { g: 'Hiện trường', label: 'Bảng điều khiển', href: 'Dashboard.dc.html', mono: 'BĐ', roles: 'all' },
+      { g: 'Hiện trường', label: 'Thư viện ảnh', href: 'Gallery.dc.html', mono: 'TV', roles: 'all' },
+      { g: 'Tài chính', label: 'Kế toán', href: 'Main.dc.html', mono: 'KT', roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+      { g: 'Tài chính', label: 'Công & Lương', href: 'Timesheets.dc.html', mono: 'CL', roles: 'all', cur: 'page' },
+      { g: 'Nhân sự', label: 'Đơn nghỉ phép', href: 'Leaves.dc.html', mono: 'NP', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badge: 3 },
+      { g: 'Nhân sự', label: 'Báo cáo', href: 'Reports.dc.html', mono: 'BC', roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
+      { g: 'Tổ chức', label: 'Phòng ban & Đội nhóm', href: 'Organization.dc.html', mono: 'PB', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Tổ chức', label: 'Tài khoản', href: 'Accounts.dc.html', mono: 'TK', roles: ['SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Nhật ký', href: 'AuditLog.dc.html', mono: 'NK', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
+      { g: 'Hệ thống', label: 'Hướng dẫn', href: 'Help.dc.html', mono: 'HD', roles: ['SUPER_ADMIN', 'IT'] },
+      { g: 'Nhà phát triển', label: 'Dev', href: 'Dev.dc.html', mono: 'DV', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Hệ thống', href: 'SystemHealth.dc.html', mono: 'HT', roles: ['DEV'] },
+      { g: 'Nhà phát triển', label: 'Phiên đăng nhập', href: 'Sessions.dc.html', mono: 'PH', roles: ['DEV'] }
+    ];
+    const visible = items.filter(i => i.roles[0] === 'DEV' ? isDev : can(i.roles));
+    const groupNames = ['Hiện trường', 'Tài chính', 'Nhân sự', 'Tổ chức', 'Hệ thống', 'Nhà phát triển'];
+    const groups = groupNames.map(name => {
+      const list = visible.filter(i => i.g === name).map(i => ({ label: i.label, href: i.href, mono: i.mono, cur: i.cur, badge: i.badge || false }));
+      return { name, show: list.length > 0, items: list };
+    });
+    const collapsed = s.collapsed === null ? !!this.props.collapsed : s.collapsed;
+    const roleLabels = { SUPER_ADMIN: 'SUPER_ADMIN', ADMIN: 'ADMIN', ACCOUNTANT: 'ACCOUNTANT', IT: 'IT', IT_DEV: 'IT · developer' };
+    const isFin = baseRole === 'SUPER_ADMIN' || baseRole === 'ACCOUNTANT';
+    const vi = (n) => n.toLocaleString('vi-VN');
+
+    const dataPanel = s.panel !== 'guide';
+    const deniedData = dataPanel && (s.view === 'denied' || !isFin);
+    const loading = s.view === 'loading', error = s.view === 'error', emptyV = s.view === 'empty';
+    const showTs = s.panel === 'ts' && !deniedData, showSp = s.panel === 'sp' && !deniedData, showGd = s.panel === 'guide';
+    const pp = s.entry === 'pp';
+
+    // Bước 3: xem trước (PY-162) — file có công chuẩn 26, tháng 11 → mặc định 30 − 2 = 28
+    const std = (fileStd) => pp ? 28 : (fileStd === null ? 28 : fileStd);
+    const raw = [
+      { code: 'NV001', name: 'Nguyễn Văn A (mẫu)', dept: 'Kho Bình Tân', fstd: 26, actual: 27, ot: 4.5, m: 'match', w: [] },
+      { code: 'NV002', name: 'Trần Thị B (mẫu)', dept: 'Văn phòng', fstd: null, actual: 29.5, ot: 12, m: 'match', w: [] },
+      { code: 'NV003', name: 'Lê Văn C (mẫu)', dept: 'Tuyến 3', fstd: 26, actual: 26, ot: 0, m: 'match', w: ['Tổng công (26) lệch so với tổng giờ các ngày/8 (24.5) quá 0.5 công'] },
+      { code: 'NV009', name: 'Võ Thị F (mẫu)', dept: 'Tuyến 3', fstd: 26, actual: 25, ot: 0, m: 'notfound', w: [] },
+      { code: 'NV010', name: 'Đặng G (mẫu)', dept: 'Kho Bình Tân', fstd: 26, actual: 24, ot: 2, m: 'inactive', w: [] },
+      { code: 'NV001', name: 'Nguyễn Văn A (mẫu)', dept: 'Kho Bình Tân', fstd: 26, actual: 27.5, ot: 5, m: 'match', w: ["Mã NV 'NV001' bị lặp lại trong file"] },
+      { code: 'NV004', name: 'Phạm Thị D (mẫu)', dept: 'Kho Bình Tân', fstd: 26, actual: 28, ot: 0, m: 'match', w: ["Ô Tăng ca không đọc được giá trị số ('x')"] }
+    ];
+    const pvAll = raw.map(r => {
+      const sd = std(r.fstd);
+      const eff = Math.min(r.actual, sd);
+      const warns = r.w.slice();
+      if (pp && r.fstd !== null && r.fstd !== 28) warns.push('Công chuẩn trong file là ' + r.fstd + '; bản nhập này áp dụng 28 công theo quy tắc công ty.');
+      if (r.actual > sd) warns.push('Công thực tế (' + r.actual + ') > Công chuẩn (' + sd + '): tính lương ' + eff + ' công (phần vượt chi trả qua tăng ca)');
+      const leave = Math.max(0, Math.round((sd - r.actual) * 100) / 100);
+      const mm = { match: ['Khớp', 'ok'], notfound: ['Không tìm thấy', 'dng'], inactive: ['Vô hiệu hóa', 'warn'] }[r.m];
+      return { code: r.code, name: r.name, dept: r.dept, std: (r.fstd === null && !pp ? sd + '*' : String(sd)), stdTitle: r.fstd === null ? 'Tự động tính theo tháng - 2' : (pp ? 'Ghi đè theo chính sách 28 công' : 'Theo file'), actual: r.actual, eff, leave: leave + ' (' + (leave * 8) + 'h)', ot: r.ot, match: mm[0], mTone: mm[1], warn: warns.join(' · ') || '—', noteTx: r.m === 'match' ? 'Gửi lên máy chủ' : 'Bỏ qua, không gửi', isMatch: r.m === 'match', isWarn: warns.length > 0 };
+    });
+    const pv = emptyV ? [] : pvAll.filter(r => s.fv === 'all' || (s.fv === 'match' && r.isMatch) || (s.fv === 'nomatch' && !r.isMatch) || (s.fv === 'warn' && r.isWarn));
+    const nMatch = pvAll.filter(r => r.isMatch).length;
+    const applyDisabled = s.pstate === 'locked' || !s.dupAck || nMatch === 0 || loading;
+    const applyTitle = s.pstate === 'locked' ? 'Kỳ không ở trạng thái DRAFT' : (!s.dupAck ? 'Cần xác nhận mã trùng ở bước 2' : 'Gửi các dòng Khớp lên máy chủ');
+
+    // Hồ sơ lương (PY-191)
+    const emp = [
+      { i: 1, name: 'Nguyễn Văn A (mẫu)', dept: 'Kho Bình Tân • Nhân viên', code: 'NV001', base: 8000000, bonus: 1000000, resp: 500000, note: '', has: true },
+      { i: 2, name: 'Trần Thị B (mẫu)', dept: 'Văn phòng • Kế toán', code: 'NV002', base: 9000000, bonus: 1000000, resp: 0, note: 'Áp dụng từ 10/2026 (mẫu)', has: true },
+      { i: 3, name: 'Lê Văn C (mẫu)', dept: 'Tuyến 3 • Nhân viên', code: 'NV003', base: 0, bonus: 0, resp: 0, note: '', has: false },
+      { i: 4, name: 'Phạm Thị D (mẫu)', dept: 'Kho Bình Tân • Nhân viên', code: 'NV004', base: 8500000, bonus: 0, resp: 0, note: '', has: true },
+      { i: 5, name: 'Hoàng E (mẫu)', dept: 'Tuyến 3 • Nhân viên', code: 'NV005', base: 0, bonus: 0, resp: 0, note: '', has: false }
+    ];
+    const dirty = s.dirty;
+    const spRowsAll = emp.filter(e => !s.missingOnly || !e.has).map(e => {
+      const edited = dirty > 0 && (e.i === 1 || e.i === 3);
+      const base = edited && e.i === 1 ? 8500000 : (edited && e.i === 3 ? 7000000 : e.base);
+      return { i: e.i, name: e.name, dept: e.dept, code: e.code, base: vi(base), bonus: vi(e.bonus), resp: vi(e.resp), total: vi(base + e.bonus + e.resp) + 'đ', note: e.note, hasProfile: e.has,
+        chBase: edited ? 'ch' : '', chBonus: '', pLabel: edited ? 'Đã sửa' : (e.has ? 'Đã có' : 'Chưa có'), pTone: edited ? 'warn' : (e.has ? 'ok' : 'mute') };
+    });
+    const spRows = emptyV ? [] : spRowsAll;
+
+    // Hướng dẫn (PY-229)
+    const guides = {
+      month: { title: 'Công & Lương · Chấm công từ app', ver: 'v2', steps: [
+        { title: 'Chọn kỳ làm việc', action: 'Đổi tháng ở ô "Kỳ làm việc"; bảng công từ app tải lại.', check: 'Dải tóm tắt hiện đúng số nhân viên của tháng.' },
+        { title: 'Đọc bảng tổng hợp nhân viên', action: 'Xem Ngày công hệ thống, Tổng giờ, Giờ tăng ca, Cần xác nhận.', check: 'Cột "Cần xác nhận" đếm dấu hiệu đi trễ / quên kết thúc ca.' },
+        { title: 'Mở chi tiết từng ngày', action: 'Bấm "Xem từng ngày →" rồi bấm một ô ngày.', check: 'Drawer "Chi tiết công hệ thống" chỉ xem bằng chứng, không sửa công.' } ] },
+      review: { title: 'Công & Lương · Cần kiểm tra', ver: 'v2', steps: [
+        { title: 'Mở tab Kiểm tra chấm công', action: 'Chọn chế độ "Cần xác nhận (N)".', check: 'Danh sách các ngày có lý do cần xác nhận.' },
+        { title: 'Đọc lý do từng dòng', action: '"Cần xác nhận kết thúc ca" hoặc "Có ghi nhận đi trễ".', check: 'Cảnh báo chưa tự thay đổi công, lương.' },
+        { title: 'Tra cứu ca từng ngày', action: 'Bấm "Tra cứu ca / số lần check-in từng ngày".', check: 'Bảng đối soát ngày hiện bên dưới.' } ] },
+      payroll: { title: 'Công & Lương · Từ Excel đến gửi phiếu', ver: 'v3', steps: [
+        { title: 'Chọn tháng cần lập lương', action: 'Đặt "Kỳ làm việc" đúng tháng.', check: 'Tab "Lập & gửi lương" hiện kỳ của tháng đó.' },
+        { title: 'Tải Excel chấm công', action: 'Bấm "Bắt đầu · Tải Excel chấm công", chọn file .xlsx.', check: 'Thanh thông tin file nhận diện đúng tháng/năm.' },
+        { title: 'Kiểm tra xem trước', action: 'Lọc Khớp / Không khớp / Cảnh báo.', check: 'Mọi dòng cần nhập đều ở trạng thái Khớp.' },
+        { title: 'Áp dụng vào bảng công', action: 'Bấm "Áp dụng vào bảng công" và xác nhận.', check: 'Toast "Nhập chấm công thành công!" và chuyển vào kỳ.' },
+        { title: 'Bổ sung / Sửa mức lương', action: 'Mở "Hồ sơ lương nhân viên" cho người thiếu.', check: 'Chip "Chưa có" chuyển thành "Đã có".', unmounted: true },
+        { title: 'Lưu mức lương', action: 'Bấm "Lưu thay đổi".', check: 'Guide nói "tính lại dòng" — UI thật không tính lại phiếu nháp.', unmounted: true },
+        { title: 'Sửa tăng ca / thưởng / khấu trừ', action: 'Nhập số tiền từng nhân viên.', check: 'Thuộc luồng Chuẩn bị phiếu lương chưa mount.', unmounted: true },
+        { title: 'Tính lại số tiền', action: 'Bấm "Tính lại số tiền".', check: 'Tổng dự kiến cập nhật.', unmounted: true },
+        { title: 'Chọn nhân viên và phát phiếu', action: 'Tick checkbox dòng, bấm "Phát phiếu cho … người đã chọn".', check: 'UI thật phát hành theo "phiếu sẵn sàng", không chọn dòng.', unmounted: true },
+        { title: 'Xác nhận gửi', action: 'Bấm "Xác nhận gửi".', check: 'Thông báo "Lương đã về" tới nhân viên.', unmounted: true } ] },
+      'payroll-detail': { title: 'Công & Lương · Sửa lương và gửi phiếu', ver: 'v3', steps: [
+        { title: 'Mở kỳ lương', action: 'Bấm "Tiếp tục lập lương ›" ở danh sách kỳ.', check: 'Dải thẻ tóm tắt hiện số phiếu sẵn sàng.' },
+        { title: 'Xem & sửa khoản', action: 'Bấm "Xem & Sửa khoản" ở dòng nhân viên.', check: 'Khoản sửa tay được đánh dấu "Đã chỉnh tay".' },
+        { title: 'Đính kèm phiếu lương', action: 'Bấm "Đính kèm phiếu lương", chọn nhiều file.', check: 'Số "có file" tăng tương ứng.' },
+        { title: 'Kiểm tra cột Đã gửi / Chưa gửi', action: 'Đọc cột trạng thái.', check: 'Cột này không tồn tại trong bảng thật.', unmounted: true },
+        { title: 'Phát hành phiếu lương', action: 'Bấm "Phát hành phiếu lương (sẵn sàng/tổng)".', check: 'Hộp xác nhận nêu số phiếu thiếu dữ liệu.' },
+        { title: 'Xác nhận gửi', action: 'Bấm "Xác nhận gửi".', check: 'Nhãn thật là "Xác nhận phát hành (n phiếu)".', unmounted: true },
+        { title: 'Theo dõi lịch sử', action: 'Cuộn tới "Lịch sử thay đổi trạng thái kỳ công".', check: 'Có dòng "Phát hành phiếu lương cho N nhân viên".' } ] }
+    };
+    const gsec = (!isFin && (s.gsec === 'payroll' || s.gsec === 'payroll-detail')) ? 'month' : s.gsec;
+    const g = guides[gsec];
+    const gTotal = g.steps.length;
+    const gi = Math.min(Math.max(1, s.gstep), gTotal);
+    const gCurRaw = g.steps[gi - 1];
+    const gCur = { title: gCurRaw.title, action: gCurRaw.action, check: gCurRaw.check, img: g.ver + '/' + gsec + '-' + (gi < 10 ? '0' + gi : gi) + '.png' };
+    const gSteps = g.steps.map((st, idx) => ({ n: (idx + 1 < 10 ? '0' : '') + (idx + 1), title: st.title, unmounted: !!st.unmounted, cur: idx + 1 === gi ? 'step' : undefined, bg: idx + 1 === gi ? 'var(--tint)' : 'transparent', fw: idx + 1 === gi ? 600 : 400, go: () => this.setState({ gstep: idx + 1 }) }));
+
+    return {
+      railCls: collapsed ? 'c' : '', railExpanded: !collapsed,
+      railToggleAria: collapsed ? 'Mở rộng menu điều hướng' : 'Thu gọn menu điều hướng',
+      toggleRail: () => this.setState({ collapsed: !collapsed }),
+      groups, userMono: 'CV', userName: 'vongoccuong', roleLabel: roleLabels[role],
+      rSA: role === 'SUPER_ADMIN', rAD: role === 'ADMIN', rAC: role === 'ACCOUNTANT', rIT: role === 'IT', rDV: isDev,
+      setSA: () => this.setState({ role: 'SUPER_ADMIN' }), setAD: () => this.setState({ role: 'ADMIN' }),
+      setAC: () => this.setState({ role: 'ACCOUNTANT' }), setIT: () => this.setState({ role: 'IT' }), setDV: () => this.setState({ role: 'IT_DEV' }),
+      menuOpen: s.menu, toggleMenu: () => this.setState({ menu: !s.menu }),
+      vNormal: s.view === 'normal', vEmpty: emptyV, vError: error, vDenied: s.view === 'denied', vLoading: loading,
+      setNormal: () => this.setState({ view: 'normal' }), setEmpty: () => this.setState({ view: 'empty' }), setError: () => this.setState({ view: 'error' }),
+      setDenied: () => this.setState({ view: 'denied' }), setLoading: () => this.setState({ view: 'loading' }),
+      isFin, deniedData, showTs, showSp, showGd,
+      pTs: s.panel === 'ts', pSp: s.panel === 'sp', pGd: s.panel === 'guide',
+      setTs: () => this.setState({ panel: 'ts' }), setSp: () => this.setState({ panel: 'sp' }), setGd: () => this.setState({ panel: 'guide' }),
+      ePP: pp, ePD: !pp, setPP: () => this.setState({ entry: 'pp' }), setPD: () => this.setState({ entry: 'pd' }),
+      policyLine: pp ? 'Áp dụng chuẩn 28 công; giờ tăng ca lấy riêng từ file.' : 'Giữ công chuẩn theo file.',
+      defaultStd: 28, detectTone: 'ok', detectText: 'Tự động nhận diện từ tiêu đề file (THÁNG 11 NĂM 2026)',
+      st1: s.step === 1 ? 'step' : undefined, st2: s.step === 2 ? 'step' : undefined, st3: s.step === 3 ? 'step' : undefined, st4: s.step === 4 ? 'step' : undefined,
+      st1on: s.step === 1, st2on: s.step === 2, st3on: s.step === 3, st4on: s.step === 4,
+      goS1: () => this.setState({ step: 1, dupAck: false }), goS2: () => this.setState({ step: 2 }), goS3: () => this.setState({ step: 3 }), goS4: () => this.setState({ step: 4 }),
+      tsLoading: loading, tsError: error, tsReady: !loading && !error,
+      psNone: s.pstate === 'none', psDraft: s.pstate === 'draft', psLocked: s.pstate === 'locked',
+      setPsNone: () => this.setState({ pstate: 'none' }), setPsDraft: () => this.setState({ pstate: 'draft' }), setPsLocked: () => this.setState({ pstate: 'locked' }),
+      dupAck: s.dupAck, toggleAck: () => this.setState({ dupAck: !s.dupAck }),
+      fvAll: s.fv === 'all', fvMatch: s.fv === 'match', fvNo: s.fv === 'nomatch', fvWarn: s.fv === 'warn',
+      setFvAll: () => this.setState({ fv: 'all' }), setFvMatch: () => this.setState({ fv: 'match' }), setFvNo: () => this.setState({ fv: 'nomatch' }), setFvWarn: () => this.setState({ fv: 'warn' }),
+      nAll: pvAll.length, nMatch, nNo: pvAll.length - nMatch, nWarn: pvAll.filter(r => r.isWarn).length,
+      pv, pvEmpty: pv.length === 0, pvHas: pv.length > 0,
+      footNote: pp ? 'Công chuẩn áp dụng: 28 công, không đổi theo số ngày trong tháng.' : '* Ô có dấu sao: Công chuẩn tự động tính theo công thức: Số ngày trong tháng - 2.',
+      applyDisabled, applyTitle,
+      apply: () => { if (s.pstate === 'draft') { this.setState({ ow: true }); } else { this.setState({ step: 4, toast: 'Nhập chấm công thành công! Đã cập nhật ' + nMatch + ' nhân viên vào kỳ Bảng công Tháng 11/2026.' }); } },
+      owOpen: s.ow, owClose: () => this.setState({ ow: false }), owOk: () => this.setState({ ow: false, step: 4, toast: 'Nhập chấm công thành công! Đã cập nhật ' + nMatch + ' nhân viên vào kỳ Bảng công Tháng 11/2026.' }),
+      spGrid: s.spTab === 'grid', spImp: s.spTab === 'import', spGridOn: s.spTab === 'grid' && !loading && !error, spImpOn: s.spTab === 'import' && !loading && !error,
+      setSpGrid: () => this.setState({ spTab: 'grid' }), setSpImp: () => this.setState({ spTab: 'import' }),
+      spLoading: loading, spError: error, spEmpty: spRows.length === 0, spHas: spRows.length > 0,
+      spRows, spShown: spRows.length, spTotal: emp.length, nMissing: emp.filter(e => !e.has).length,
+      missingOnly: s.missingOnly, toggleMissing: () => this.setState({ missingOnly: !s.missingOnly }),
+      dirty, dirtyOn: dirty > 0, dirtyOff: dirty === 0,
+      spSimEdit: () => this.setState({ dirty: 2 }), spRevert: () => this.setState({ dirty: 0, toast: 'Khôi phục toàn bộ các ô về giá trị ban đầu? → đã khôi phục (bản mẫu)' }),
+      spSave: () => this.setState({ dirty: 0, toast: 'Đã lưu thành công 2 hồ sơ lương (1 mới, 1 cập nhật) · POST /salary-profiles/bulk-upsert · audit SALARY_PROFILES_IMPORT' }),
+      spClose: () => this.setState({ panel: 'ts', toast: dirty > 0 ? 'Bạn có ' + dirty + ' thay đổi chưa lưu. Bạn có chắc muốn đóng và hủy các thay đổi này? (confirm)' : '' }),
+      dlTemplate: () => this.setState({ toast: 'Đã tải xuống file mẫu Excel thành công (Bang_Ho_So_Luong_2026-11-03.xlsx)' }),
+      spPv: s.spPv, spPreview: () => this.setState({ spPv: true }), spPvClear: () => this.setState({ spPv: false }),
+      spImport: () => this.setState({ spPv: false, spTab: 'grid', toast: 'Đã import thành công 3 hồ sơ lương (1 tạo mới, 2 cập nhật)' }),
+      guideOpen: s.guide, openGuide: () => this.setState({ guide: true, gstep: 1 }), closeGuide: () => this.setState({ guide: false }),
+      guideTitle: g.title, gMonth: gsec === 'month', gReview: gsec === 'review', gPayroll: gsec === 'payroll', gDetail: gsec === 'payroll-detail',
+      setGMonth: () => this.setState({ gsec: 'month', gstep: 1 }), setGReview: () => this.setState({ gsec: 'review', gstep: 1 }), setGPayroll: () => this.setState({ gsec: 'payroll', gstep: 1 }), setGDetail: () => this.setState({ gsec: 'payroll-detail', gstep: 1 }),
+      gSteps, gIdx: gi, gTotal, gCur, gFirst: gi === 1, gLast: gi === gTotal, gNotLast: gi < gTotal,
+      gPrev: () => this.setState({ gstep: Math.max(1, gi - 1) }), gNext: () => this.setState({ gstep: Math.min(gTotal, gi + 1) }),
+      zoom: s.zoom, zoomLabel: s.zoom ? 'Thu gọn ảnh' : 'Phóng to ảnh', imgH: s.zoom ? 420 : 220, toggleZoom: () => this.setState({ zoom: !s.zoom }),
+      toastOn: !!s.toast, toast: s.toast, clearToast: () => this.setState({ toast: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

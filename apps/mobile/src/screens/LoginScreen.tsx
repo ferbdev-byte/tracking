@@ -1,4 +1,5 @@
 import { loginWithEmail, loginWithGoogle, resendVerification, identityError } from '../services/MobileIdentity';
+import { sessionDeviceLabel } from '../services/AccountSessions';
 import RegistrationPanel from '../components/login/RegistrationPanel';
 import { clearDiagnosticData } from '../services/DiagnosticHelper';
 import { applyDeveloperUser, getDeveloperGeneration } from '../services/DeveloperAccessState';
@@ -8,7 +9,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +16,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
@@ -23,7 +24,9 @@ import { connectSocket, disconnectSocket } from '../services/SocketClient';
 import { getAuthToken, setAuthToken, removeAuthToken } from '../services/TokenStorage';
 import ParticleNetwork from '../components/login/ParticleNetwork';
 import LoginHeader from '../components/login/LoginHeader';
-import LoginCard, { LoginCardRef } from '../components/login/LoginCard';
+import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
+import Button from '../components/ui/Button';
+import { theme } from '../theme';
 
 const API_URL =
   process.env.EXPO_PUBLIC_API_URL && process.env.EXPO_PUBLIC_API_URL !== 'undefined'
@@ -38,6 +41,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
   const [rememberMe, setRememberMe] = useState(true);
   const [showSlowWarning, setShowSlowWarning] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [notice, setNotice] = useState<LoginNotice | null>(null);
 
   const cardRef = useRef<LoginCardRef>(null);
   const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,7 +80,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       if (!token || !user) throw new Error('Dữ liệu từ máy chủ không hợp lệ');
 
       const tStorage = Date.now();
-      await setAuthToken(token);
+      if (await setAuthToken(token) !== true) throw new Error('Không thể lưu phiên đăng nhập an toàn. Vui lòng thử lại; bản cài thiếu SecureStore cần nâng cấp APK.');
       const authGeneration = getDeveloperGeneration();
       await clearDiagnosticData();
       await Promise.all([
@@ -96,27 +100,35 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       } catch {}
 
       // Fallback navigation in case animation callback delayed
-      setTimeout(() => {
-        navigation.replace('MainTabs');
+      setTimeout(async () => {
+        if (authGeneration === getDeveloperGeneration() && await getAuthToken() === token) navigation.replace('MainTabs');
       }, 700);
   };
 
   const handleGoogle = async () => {
     if (loading) return;
     setLoading(true);
+    setNotice(null);
+    setShowSlowWarning(false);
+    slowTimerRef.current = setTimeout(() => setShowSlowWarning(true), 5000);
     try { const data = await loginWithGoogle(); if (data) await acceptSession(data); }
-    catch (error) { Alert.alert("Đăng nhập Google", identityError(error)); }
-    finally { setLoading(false); }
+    catch (error) { cardRef.current?.triggerShake(); setNotice({ tone: 'danger', title: 'Đăng nhập Google', message: identityError(error) }); }
+    finally {
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+      setShowSlowWarning(false);
+      setLoading(false);
+    }
   };
 
   const handleLogin = async () => {
     if (!username || !password) {
       cardRef.current?.triggerShake();
-      Alert.alert('Lỗi', 'Vui lòng nhập đầy đủ thông tin.');
+      setNotice({ tone: 'danger', message: 'Vui lòng nhập đầy đủ thông tin.' });
       return;
     }
 
     setLoading(true);
+    setNotice(null);
     setShowSlowWarning(false);
 
     // Show "server is starting" warning after 5 seconds
@@ -128,7 +140,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       const response = username.includes('@')
         ? { data: await loginWithEmail(username, password) }
         : await axios.post(`${API_URL}/api/v1/auth/login`,
-          { username: username.trim(), password }, { timeout: 60000 });
+          { username: username.trim(), password }, { timeout: 60000, headers: { 'X-Device-Label': sessionDeviceLabel() } });
       await acceptSession(response.data);
     } catch (error: any) {
       cardRef.current?.triggerShake();
@@ -141,7 +153,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
       } else if (error.code === 'ECONNABORTED') {
         errorMsg = 'Kết nối quá hạn. Vui lòng kiểm tra mạng (Wi-Fi/5G).';
       }
-      Alert.alert('Đăng nhập thất bại', errorMsg);
+      setNotice({ tone: 'danger', title: 'Đăng nhập thất bại', message: errorMsg });
     } finally {
       if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
       setShowSlowWarning(false);
@@ -149,58 +161,50 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
     }
   };
 
+  const resendEmail = async () => {
+    setLoading(true);
+    setNotice(null);
+    try { await resendVerification(); setNotice({ tone: 'ok', title: 'Đã gửi email', message: 'Kiểm tra hộp thư và thư mục spam.' }); }
+    catch (error) { setNotice({ tone: 'danger', title: 'Xác minh email', message: identityError(error) }); }
+    finally { setLoading(false); }
+  };
+
   return (
     <View style={styles.container}>
-      {/* Skia Particle Network Background */}
-      <ParticleNetwork
-        isSuccess={isSuccess}
-        onSuccessAnimationDone={handleNavigateHome}
-      />
-
+      {/* Light canvas: dark status-bar content while Login is mounted (the app default is light for navy headers). */}
+      <StatusBar style="dark" />
+      <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
       <SafeAreaView style={styles.safeArea}>
-        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ flex: 1 }}
-          >
-            <ScrollView
-              contentContainerStyle={styles.scrollContent}
-              bounces={false}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+            <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
               <LoginHeader />
-
               <LoginCard
                 ref={cardRef}
                 username={username}
-                setUsername={setUsername}
+                setUsername={value => { setUsername(value); setNotice(null); }}
                 password={password}
-                setPassword={setPassword}
+                setPassword={value => { setPassword(value); setNotice(null); }}
                 rememberMe={rememberMe}
                 setRememberMe={setRememberMe}
                 loading={loading}
                 onLogin={handleLogin}
                 showSlowWarning={showSlowWarning}
                 isSuccess={isSuccess}
-              />
-              <View style={{ gap: 12, marginTop: 16 }}>
-                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={handleGoogle}
-                  style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#465268', borderRadius: 14 }}>
-                  <Text style={{ color: '#f5f7fa', fontWeight: '600' }}>Tiếp tục bằng Google</Text>
-                </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={() => setRegisterOpen(true)} style={{ padding: 12 }}>
-                  <Text style={{ color: '#f6a679', textAlign: 'center' }}>Chưa có tài khoản? Đăng ký</Text>
-                </TouchableOpacity>
-              </View>
-              {username.includes('@') && <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={async () => {
-                setLoading(true);
-                try { await resendVerification(); Alert.alert('Đã gửi email', 'Kiểm tra hộp thư và thư mục spam.'); }
-                catch (error) { Alert.alert('Xác minh email', identityError(error)); }
-                finally { setLoading(false); }
-              }} style={{ minHeight: 48, justifyContent: 'center' }}>
-                <Text style={{ color: '#b4bfd0', textAlign: 'center' }}>Gửi lại email xác minh</Text>
-              </TouchableOpacity>}
+                notice={notice}
+              >
+                <View style={form.divider}><View style={form.rule} /><Text style={form.note}>hoặc</Text><View style={form.rule} /></View>
+                <Button variant="secondary" title="Tiếp tục bằng Google" disabled={loading || isSuccess} onPress={handleGoogle} />
+                <View style={styles.links}>
+                  <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={() => setRegisterOpen(true)} style={form.link}>
+                    <Text style={form.linkText}>Chưa có tài khoản? Đăng ký</Text>
+                  </TouchableOpacity>
+                  {username.includes('@') && <TouchableOpacity accessibilityRole="button" disabled={loading} onPress={resendEmail} style={form.link}>
+                    <Text style={form.linkText}>Gửi lại email xác minh</Text>
+                  </TouchableOpacity>}
+                </View>
+              </LoginCard>
+              <Text style={[form.note, styles.footnote]}>Đăng nhập bằng tên đăng nhập hoặc mã nhân viên (không phân biệt hoa thường) hoặc email.</Text>
               <RegistrationPanel visible={registerOpen} onClose={() => setRegisterOpen(false)}
                 onRegistered={(email: string) => { setUsername(email); setRegisterOpen(false); }} />
             </ScrollView>
@@ -212,17 +216,9 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  safeArea: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    justifyContent: 'flex-start',
-    paddingVertical: 18,
-  },
+  container: { flex: 1, backgroundColor: theme.colors.canvas },
+  safeArea: { flex: 1 },
+  scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.xxl },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },
+  footnote: { marginTop: theme.spacing.s3 },
 });

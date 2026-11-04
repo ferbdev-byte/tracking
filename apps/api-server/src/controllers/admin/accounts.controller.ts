@@ -1,12 +1,13 @@
 import { Response } from 'express';
 import { prisma } from '../../db';
-import { io, getIO } from '../../services/SocketService';
+import { io, getIO, socketService } from '../../services/SocketService';
 import * as bcrypt from 'bcryptjs';
 import { AuthorizedRequest, invalidateAuthUserCache } from '../../middleware/authorization';
 import { uploadAvatarToStorage } from '../../utils/storage';
 import { sendPushNotification } from '../../services/notification';
 import { logAuditEvent } from '../../utils/auditLogger';
 import { authService } from './_shared';
+import { canManageAccountRole } from '../../utils/accountAuthority';
 import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
 const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN'];
@@ -191,6 +192,9 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
@@ -204,7 +208,7 @@ export const deleteAccount = async (req: AuthorizedRequest, res: Response) => {
 
     await prisma.user.delete({ where: { id } });
     invalidateAuthUserCache(id);
-    io.emit('force_logout', { userId: id });
+    socketService.disconnectUserSockets(existing.organizationId, id);
 
     logAuditEvent({
       req,
@@ -249,6 +253,9 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
     if (!isSuperAdmin) {
@@ -268,7 +275,7 @@ export const updateAccountStatus = async (req: AuthorizedRequest, res: Response)
     invalidateAuthUserCache(id);
 
     if (!isActive) {
-      io.emit('force_logout', { userId: id });
+      socketService.disconnectUserSockets(existing.organizationId, id);
     }
 
     logAuditEvent({
@@ -304,6 +311,9 @@ export const resetPassword = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const isSuperAdmin = ['SUPER_ADMIN', 'IT'].includes(authUser.role);
@@ -351,6 +361,9 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     const existing = await prisma.user.findUnique({ where: { id, organizationId: authUser.organizationId } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const roleChanging = (role !== undefined && role !== existing.role) || (roleId !== undefined && roleId !== existing.roleId);
@@ -431,6 +444,12 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     });
     invalidateAuthUserCache(id);
 
+    if (assignedRole ||
+        (departmentId !== undefined && (departmentId || null) !== existing.departmentId) ||
+        (teamId !== undefined && (teamId || null) !== existing.teamId)) {
+      socketService.disconnectUserSockets(existing.organizationId, id);
+    }
+
     const modeChanged = attendanceMode !== undefined && attendanceMode !== existing.attendanceMode;
     const noteChanged = attendanceExemptNote !== undefined && attendanceExemptNote !== existing.attendanceExemptNote;
     if (modeChanged || noteChanged) {
@@ -497,6 +516,9 @@ export const uploadAvatarController = async (req: AuthorizedRequest, res: Respon
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
+    }
+    if (!canManageAccountRole(authUser.role, existing.role)) {
+      return res.status(403).json({ error: 'Forbidden' });
     }
 
     const avatarUrl = await uploadAvatarToStorage(file.path, file.filename, file.mimetype);

@@ -1,0 +1,209 @@
+/* Calm Enterprise · PageHeader — thanh trên 64 px, dính, z-index 4000 (như Header.tsx) */
+
+.calm-header {
+  position: sticky;
+  top: 0;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 64px;
+  min-height: 64px;
+  padding: 0 16px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: var(--fp-bg-panel);
+  border-bottom: 1px solid var(--fp-border);
+  color: var(--fp-text-primary);
+}
+@media (min-width: 768px) {
+  .calm-header { padding: 0 32px; }
+}
+
+/* Hiển thị theo breakpoint (không dùng utility display của Tailwind để tránh đè lớp) */
+.calm-only-mobile { display: inline-flex; }
+.calm-only-desktop { display: none; }
+.calm-only-lg { display: none; }
+@media (min-width: 768px) {
+  .calm-only-mobile { display: none !important; }
+  .calm-only-desktop { display: inline-flex; }
+}
+@media (min-width: 1024px) {
+  .calm-only-lg { display: inline-flex; }
+}
+
+.calm-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Titles keep a floor so a crowded header truncates the search box, not the page title. */
+.calm-header-titles { display: flex; flex-direction: column; min-width: 120px; }
+.calm-header-caption {
+  display: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--fp-text-muted);
+}
+@media (min-width: 640px) {
+  .calm-header-caption { display: block; }
+}
+.calm-header-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calm-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 1;
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .calm-header-actions { gap: 12px; }
+}
+@media (max-width: 1099px) {
+  .calm-header-search { width: auto; min-width: 120px; flex: 1 1 160px; }
+}
+
+.calm-header-iconbtn {
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fp-text-primary);
+  cursor: pointer;
+}
+.calm-header-iconbtn:hover { background: var(--fp-bg-hover); }
+
+.calm-header-search {
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  width: 240px;
+  max-width: 320px;
+  padding: 0 12px;
+  border: 1px solid var(--fp-border-strong);
+  border-radius: var(--calm-radius-sm);
+  background: var(--fp-bg-panel);
+  color: var(--fp-text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.calm-header-search:hover { background: var(--fp-bg-hover); color: var(--fp-text-primary); }
+.calm-header-search-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calm-kbd {
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--calm-radius-sm);
+  background: var(--calm-surface-sunken);
+  color: var(--fp-text-secondary);
+  font-family: var(--calm-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.calm-header-live {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: var(--calm-success-text);
+}
+
+.calm-header-account { position: relative; }
+.calm-header-accountbtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px 4px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--fp-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.calm-header-accountbtn:hover { background: var(--fp-bg-hover); border-color: var(--fp-border); }
+.calm-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--calm-navy-tint);
+  color: var(--calm-navy);
+}
+.calm-avatar--super { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
+.calm-avatar--it { background: #EDE9FE; color: #5B21B6; }
+.calm-header-user { display: none; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+@media (min-width: 768px) {
+  .calm-header-user { display: flex; }
+}
+.calm-header-user-name { font-size: 14px; font-weight: 600; }
+.calm-header-user-role { font-size: 12px; font-weight: 500; color: var(--fp-text-muted); }
+
+.calm-account-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5000;
+  min-width: 240px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--fp-bg-panel);
+  border: 1px solid var(--fp-border);
+  border-radius: var(--calm-radius-md);
+  box-shadow: var(--calm-shadow-drawer);
+}
+.calm-account-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--calm-radius-sm);
+  background: transparent;
+  color: var(--fp-text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.calm-account-menu-item:hover { background: var(--fp-bg-hover); }
+.calm-account-menu-item svg { color: var(--fp-text-secondary); }
+.calm-account-menu-item.danger { color: var(--calm-danger-text); }
+.calm-account-menu-item.danger:hover { background: var(--calm-danger-tint); }
+.calm-account-menu-item.danger svg { color: currentColor; }
+@media (pointer: coarse) {
+  .calm-account-menu-item { min-height: 44px; }
+}

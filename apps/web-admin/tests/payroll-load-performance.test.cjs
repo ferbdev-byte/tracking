@@ -1,9 +1,0 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript');
-const root=path.join(__dirname,'..'),mod={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root,'src/lib/payrollPeriodSnapshot.ts'),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{module:mod,exports:mod.exports,Map});
-const {readPayrollPeriodSnapshot:read,writePayrollPeriodSnapshot:write,clearPayrollPeriodSnapshots:clear}=mod.exports;
-const data=[{id:'synthetic-period'}];assert.equal(read('actor-a','2026:ALL'),undefined);write('actor-a','2026:ALL',data);assert.equal(read('actor-a','2026:ALL'),data);assert.equal(read('actor-a','2025:ALL'),undefined);
-assert.equal(read('actor-b','2026:ALL'),undefined);write('actor-a','2026:ALL',data);assert.equal(read('actor-b','2026:ALL'),undefined,'old response cannot populate another login');write('actor-b','2026:ALL',data);clear('actor-b');assert.equal(read('actor-b','2026:ALL'),undefined);read(null,'2026:ALL');write(null,'2026:ALL',data);assert.equal(read(null,'2026:ALL'),undefined);
-const page=fs.readFileSync(path.join(root,'src/app/payroll/[id]/page.tsx'),'utf8');assert.ok(!page.includes('getPayrollPeriodDetail'),'detail must not load a duplicate full-period response before preview');assert.ok(page.includes('onLoaded={setPeriod}'));
-const periods=fs.readFileSync(path.join(root,'src/components/payroll/PayrollPeriods.tsx'),'utf8');assert.ok(periods.includes('await getPayrollPeriods'),'snapshot never replaces server revalidation');assert.ok(periods.includes('getToken() === actorToken'));assert.ok(periods.includes('clearPayrollPeriodSnapshots(actorToken)'));
-console.log('PASS: session isolation, filter isolation, rejected stale writes, permission-error clearing, unconditional revalidation and one-request detail contract');

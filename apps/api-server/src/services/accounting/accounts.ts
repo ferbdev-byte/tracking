@@ -1,0 +1,163 @@
+import { randomUUID } from "crypto";
+import { Prisma } from "@prisma/client";
+import { AccountingError, date, text, uuid, version } from "./rules";
+import { normalizeName, exactKey } from "./parties";
+import type { Actor } from "./workflow";
+
+/**
+ * Catalogue of PHYSICAL money holders (a bank account or a cash fund), independent of "purpose groups"
+ * (business / purchasing / payroll / operating… are labels on transactions, never accounts).
+ *
+ * Nothing here is assumed: ownership, who may transfer money and how an account counts in the company
+ * books are all DECLARED by people and default to "unspecified". No opening balance is ever invented; it stays
+ * empty until someone enters a figure and its date. This catalogue does not change any money logic.
+ */
+type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
+
+export const ACCOUNT_TYPES = ["BANK", "CASH"];
+/** Descriptive only — never used for permissions. */
+export const HOLDER_TYPES = ["UNSPECIFIED", "COMPANY", "PERSONAL"];
+/** How the account takes part in the company books. UNDECIDED = statement lines may be imported but nothing is counted yet. */
+export const BOOK_TREATMENTS = ["UNDECIDED", "COMPANY", "FUNDING_SOURCE", "OUTSIDE_BOOKS"];
+const MAX_BALANCE = BigInt("999999999999");
+
+const optional = (value: unknown, max: number, label: string) => {
+  if (value === undefined || value === null || String(value).trim() === "") return null;
+  if (typeof value !== "string" || value.trim().length > max)
+    throw new AccountingError(`${label} quá dài (tối đa ${max} ký tự).`, 400);
+  return value.trim();
+};
+const oneOf = (value: unknown, allowed: string[], label: string) => {
+  if (typeof value !== "string" || !allowed.includes(value))
+    throw new AccountingError(`${label} không hợp lệ.`, 400);
+  return value;
+};
+/** Opening balance may legitimately be zero or negative (overdraft) — unlike a transaction amount. */
+function balance(value: unknown): bigint | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "string" || !/^-?\d{1,12}$/.test(value))
+    throw new AccountingError("Số dư đầu kỳ phải là số nguyên VND, có thể âm, tối đa 12 chữ số.", 400);
+  const n = BigInt(value);
+  if (n > MAX_BALANCE || n < -MAX_BALANCE) throw new AccountingError("Số dư đầu kỳ vượt giới hạn.", 400);
+  return n;
+}
+
+const COLUMNS = `"id","name","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance"::text AS "openingBalance","openingDate"::text AS "openingDate","isActive","version","updatedAt"`;
+const shape = (r: any) => ({ ...r, openingBalance: r.openingBalance ?? null, openingDate: r.openingDate ?? null });
+
+async function audit(tx: DB, actor: Actor, action: string, id: string, detail: unknown) {
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},${action},'AccountingAccount',${id},${JSON.stringify({ role: actor.role, result: "SUCCESS", ...(detail as object) })})`;
+}
+
+function clean(input: any, current?: any) {
+  const pick = (k: string) => (input?.[k] !== undefined ? input[k] : current?.[k]);
+  const name = text(pick("name"), 100);
+  if (!exactKey(name)) throw new AccountingError("Tên tài khoản cần có chữ hoặc số.", 400);
+  const type = oneOf(pick("type") ?? "BANK", ACCOUNT_TYPES, "Loại tài khoản");
+  const bankName = optional(pick("bankName"), 60, "Tên ngân hàng");
+  const accountLast4 = optional(pick("accountLast4"), 4, "4 số cuối");
+  if (accountLast4 && !/^\d{4}$/.test(accountLast4))
+    throw new AccountingError("Chỉ nhập đúng 4 chữ số cuối của tài khoản, không nhập số tài khoản đầy đủ.", 400);
+  if (type === "CASH" && (bankName || accountLast4))
+    throw new AccountingError("Quỹ tiền mặt không có ngân hàng hay số tài khoản.", 400);
+  const statementKey = optional(pick("statementKey"), 80, "Mã tài khoản trên sao kê");
+  const openingBalance = balance(pick("openingBalance"));
+  const openingDate = pick("openingDate") ? date(pick("openingDate")) : null;
+  if ((openingBalance === null) !== (openingDate === null))
+    throw new AccountingError("Số dư đầu kỳ và ngày bắt đầu theo dõi phải nhập cùng nhau, hoặc để trống cả hai.", 400);
+  return {
+    name,
+    normalizedName: exactKey(name),
+    searchName: normalizeName(name),
+    type,
+    bankName,
+    accountLast4,
+    statementKey,
+    holderType: oneOf(pick("holderType") ?? "UNSPECIFIED", HOLDER_TYPES, "Loại chủ tài khoản"),
+    holderNote: optional(pick("holderNote"), 300, "Ghi chú chủ tài khoản") ?? "",
+    bookTreatment: oneOf(pick("bookTreatment") ?? "UNDECIDED", BOOK_TREATMENTS, "Cách tính vào sổ công ty"),
+    openingBalance,
+    openingDate,
+  };
+}
+
+function clash(found: any, why: string) {
+  return new AccountingError(
+    `${why} Tài khoản “${found.name}” đã có trong danh mục${found.isActive ? "" : " (đang ngừng dùng)"}.`,
+    409,
+    { code: "ACCOUNT_EXISTS", existing: { id: found.id, name: found.name, isActive: found.isActive } },
+  );
+}
+async function guard(tx: DB, org: string, a: ReturnType<typeof clean>, confirmDistinct: boolean, exceptId?: string) {
+  const except = exceptId ?? null;
+  const byName = (
+    await tx.$queryRaw<any[]>`SELECT "id","name","isActive" FROM "AccountingAccount" WHERE "organizationId"=${org} AND "normalizedName"=${a.normalizedName} AND (${except}::text IS NULL OR "id"<>${except}) LIMIT 1`
+  )[0];
+  if (byName) throw clash(byName, "Tên này đã được dùng.");
+  if (a.statementKey) {
+    const byKey = (
+      await tx.$queryRaw<any[]>`SELECT "id","name","isActive" FROM "AccountingAccount" WHERE "organizationId"=${org} AND "statementKey"=${a.statementKey} AND (${except}::text IS NULL OR "id"<>${except}) LIMIT 1`
+    )[0];
+    if (byKey) throw clash(byKey, "Mã trên sao kê này đã gắn với một tài khoản khác.");
+  }
+  // Bank + last 4 digits is NOT a reliable identity (different accounts can share them), so it never blocks:
+  // it only asks the person to confirm. Only a name or a statement code the user declared blocks outright.
+  if (!confirmDistinct && a.bankName && a.accountLast4) {
+    const near = await tx.$queryRaw<any[]>`SELECT "id","name","isActive" FROM "AccountingAccount" WHERE "organizationId"=${org} AND lower("bankName")=lower(${a.bankName}) AND "accountLast4"=${a.accountLast4} AND (${except}::text IS NULL OR "id"<>${except}) ORDER BY "name" LIMIT 5`;
+    if (near.length)
+      throw new AccountingError(
+        `Đã có tài khoản cùng ngân hàng và 4 số cuối: ${near.map((n) => `“${n.name}”`).join(", ")}. 4 số cuối trùng chưa chắc là cùng một tài khoản. Nếu đây là tài khoản khác, hãy xác nhận để thêm.`,
+        409,
+        { code: "ACCOUNT_POSSIBLE_DUPLICATE", similar: near.map((n) => ({ id: n.id, name: n.name, isActive: n.isActive })) },
+      );
+  }
+}
+
+/** Only a SUPER_ADMIN decides how an account counts in the company books (a policy/tax matter, not daily work). */
+function requireAdminForTreatment(actor: Actor, next: string, previous: string) {
+  if (next !== previous && actor.role !== "SUPER_ADMIN")
+    throw new AccountingError("Chỉ SUPER_ADMIN được quyết định cách tính tài khoản vào sổ công ty.", 403);
+}
+
+export async function list(db: DB, org: string, includeInactive: boolean) {
+  const rows = await db.$queryRaw<any[]>(
+    Prisma.sql`SELECT ${Prisma.raw(COLUMNS)} FROM "AccountingAccount" WHERE "organizationId"=${org} AND (${includeInactive} OR "isActive") ORDER BY "isActive" DESC,"name" LIMIT 200`,
+  );
+  return rows.map(shape);
+}
+
+export async function create(tx: DB, actor: Actor, input: any) {
+  const a = clean(input);
+  requireAdminForTreatment(actor, a.bookTreatment, "UNDECIDED");
+  await guard(tx, actor.organizationId, a, input?.confirmDistinct === true);
+  const id = randomUUID();
+  const count = await tx.$executeRaw`INSERT INTO "AccountingAccount" ("id","organizationId","name","normalizedName","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance","openingDate","createdBy") VALUES (${id},${actor.organizationId},${a.name},${a.normalizedName},${a.type},${a.bankName},${a.accountLast4},${a.statementKey},${a.holderType},${a.holderNote},${a.bookTreatment},${a.openingBalance},${a.openingDate}::date,${actor.id}) ON CONFLICT DO NOTHING`;
+  if (!count) await guard(tx, actor.organizationId, a, input?.confirmDistinct === true); // lost a race: report the winner
+  if (!count) throw new AccountingError("Tài khoản vừa được tạo bởi người khác. Tải lại danh mục.", 409);
+  await audit(tx, actor, "ACCOUNTING_ACCOUNT_CREATE", id, { after: { ...a, openingBalance: a.openingBalance?.toString() ?? null } });
+  return (await list(tx, actor.organizationId, true)).find((r) => r.id === id);
+}
+
+export async function update(tx: DB, actor: Actor, id: string, input: any) {
+  const rows = await tx.$queryRaw<any[]>(
+    Prisma.sql`SELECT ${Prisma.raw(COLUMNS)},"organizationId" FROM "AccountingAccount" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`,
+  );
+  if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản.", 404);
+  const before = rows[0];
+  if (input?.version === undefined || input?.version === null)
+    throw new AccountingError("Thiếu số phiên bản của tài khoản. Tải lại danh mục rồi thao tác lại.", 400, { code: "VERSION_REQUIRED" });
+  if (before.version !== version(input.version))
+    throw new AccountingError("Tài khoản vừa được người khác cập nhật. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất.", 409, { code: "STALE_VERSION", currentVersion: before.version });
+  const a = clean(input, before);
+  requireAdminForTreatment(actor, a.bookTreatment, before.bookTreatment);
+  // Re-asking about a shared bank + last-4 on every edit would be noise: only ask when those two fields change.
+  const identityUnchanged = (a.bankName ?? null) === (before.bankName ?? null) && (a.accountLast4 ?? null) === (before.accountLast4 ?? null);
+  await guard(tx, actor.organizationId, a, input?.confirmDistinct === true || identityUnchanged, id);
+  const isActive = input?.isActive === undefined ? before.isActive : input.isActive === true;
+  await tx.$executeRaw`UPDATE "AccountingAccount" SET "name"=${a.name},"normalizedName"=${a.normalizedName},"type"=${a.type},"bankName"=${a.bankName},"accountLast4"=${a.accountLast4},"statementKey"=${a.statementKey},"holderType"=${a.holderType},"holderNote"=${a.holderNote},"bookTreatment"=${a.bookTreatment},"openingBalance"=${a.openingBalance},"openingDate"=${a.openingDate}::date,"isActive"=${isActive},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  await audit(tx, actor, "ACCOUNTING_ACCOUNT_UPDATE", id, {
+    before: { name: before.name, openingBalance: before.openingBalance, openingDate: before.openingDate, bookTreatment: before.bookTreatment, holderType: before.holderType, isActive: before.isActive },
+    after: { name: a.name, openingBalance: a.openingBalance?.toString() ?? null, openingDate: a.openingDate, bookTreatment: a.bookTreatment, holderType: a.holderType, isActive },
+  });
+  return (await list(tx, actor.organizationId, true)).find((r) => r.id === id);
+}

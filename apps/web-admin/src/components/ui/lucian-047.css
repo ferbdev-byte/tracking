@@ -1,27 +1,30 @@
-/* Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · Period segmented control */
+/* Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · Period segmented control
+   Màu/bo góc theo Calm Enterprise (chỉ dùng ở /reports — HR-RP › chọn kỳ nhanh). */
 
 .u047-seg {
   position: relative;
   display: inline-flex;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--ux-surface, #18181b);
-  border: 1px solid var(--ux-line, #27272a);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--calm-surface-sunken, #EEF0F4);
+  border: 0;
   align-items: center;
   max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.u047-seg::-webkit-scrollbar { display: none; }
 
 .u047-knob {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: var(--l, 3px);
-  right: var(--r, 3px);
-  border-radius: 9px;
-  background: var(--ux-surface-2, #27272a);
-  border: 1px solid var(--ux-line-2, #3f3f46);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  top: 2px;
+  bottom: 2px;
+  left: var(--l, 2px);
+  right: var(--r, 2px);
+  border-radius: 6px;
+  background: var(--calm-surface, #fff);
+  border: 1px solid var(--calm-line, #E1E5EB);
+  box-shadow: 0 1px 2px rgba(18, 26, 43, 0.06);
   pointer-events: none;
   z-index: 1;
 }
@@ -36,39 +39,40 @@
 
 .u047-opt {
   position: relative;
-  height: 32px;
+  min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 6px;
   background: none;
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--ux-ink-3, #71717a);
+  font: inherit;
+  font-weight: 500;
+  color: var(--calm-ink-muted, #4A5568);
   white-space: nowrap;
   cursor: pointer;
   z-index: 2;
-  transition: color 0.25s, transform 0.25s var(--ux-spring, cubic-bezier(0.34, 1.45, 0.64, 1));
+  transition: color 0.25s;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
 }
 
 .u047-opt:hover {
-  color: var(--ux-ink-2, #a1a1aa);
-}
-
-.u047-opt:active {
-  transform: scale(0.95);
+  color: var(--calm-ink, #121A2B);
 }
 
 .u047-opt[aria-checked="true"] {
-  color: var(--ux-accent, #fa5d19);
-  font-weight: 750;
+  color: var(--calm-navy, #1B2F5B);
+  font-weight: 600;
 }
 
 .u047-opt:focus-visible {
-  outline: 2px solid var(--ux-accent, #fa5d19);
+  outline: 2px solid var(--calm-focus, #2F5BD3);
   outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .u047-opt { min-height: 40px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -21,6 +21,7 @@ import {
   LngLatTuple,
 } from '../../lib/geoUtils';
 import { Building2, Maximize2, MapPin, AlertTriangle } from 'lucide-react';
+import OfficeMarker from './OfficeMarker';
 import type { StyleSpecification } from 'maplibre-gl';
 
 function isReducedMotion(): boolean {
@@ -678,10 +679,10 @@ function DashboardMapOverlayControls({
             Trạng thái
           </p>
           {[
-            { color: '#22c55e', label: 'Đang làm (Live)' },
-            { color: '#f59e0b', label: 'Vị trí cũ (Stale)' },
+            { color: '#22c55e', label: 'GPS cập nhật gần đây' },
+            { color: '#f59e0b', label: 'Điểm cũ / chờ cập nhật' },
             { color: '#ef4444', label: 'Văn phòng' },
-            { color: '#94a3b8', label: 'Offline' },
+            { color: '#94a3b8', label: 'Chưa có cập nhật' },
           ].map(({ color, label }) => (
             <div key={label} className="flex items-center gap-2">
               <div
@@ -841,11 +842,7 @@ const MapLibreDashboard = memo(function MapLibreDashboard({
         {/* Company HQ Marker */}
         <MapMarker longitude={companyLngLat[0]} latitude={companyLngLat[1]}>
           <MarkerContent>
-            <div className="relative w-10 h-10 flex items-center justify-center">
-              <div className="w-9 h-9 bg-white dark:bg-slate-900 rounded-full border-[3px] border-red-500 shadow-xl flex items-center justify-center text-red-500">
-                <Building2 className="w-5 h-5" />
-              </div>
-            </div>
+            <OfficeMarker size={46} />
           </MarkerContent>
           <MarkerPopup closeButton>
             <div className="p-2 text-center font-sans text-xs">

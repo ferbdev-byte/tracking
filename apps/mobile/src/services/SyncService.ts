@@ -1,16 +1,29 @@
-import { getUnsyncedLocations, markAsSynced, markAsFailed, incrementLocationRetries } from './LocationQueue';
+import { resetDeveloperAccess } from './DeveloperAccessState';
+import { revokeCurrentServerSession } from './AccountSessions';
+import { getUnsyncedLocations, markAsSynced, markAsFailed, applyLocationRetryableBackoff } from './LocationQueue';
 import { getUnsyncedCheckins, markCheckinsAsSynced, markCheckinsAsFailed, incrementCheckinRetries } from './CheckinQueue';
 import {
   getUnsyncedAttendances,
   markAttendancesAsSynced,
   markAttendancesAsFailed,
   incrementAttendanceRetries,
+  hasPendingStartAttendance,
 } from './AttendanceQueue';
 import { syncTaskUpdates } from './TaskQueue';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { EventEmitter } from 'eventemitter3';
 import { cleanOldData, resetQuarantinedRecords } from './Database';
+import { clearDiagnosticData, appendDiagnosticLog, recordDiagnosticSync } from './DiagnosticHelper';
+
+const logSyncDiag = (msg: string, isError = false) => {
+  if (isError) {
+    console.error(msg);
+  } else {
+    console.log(msg);
+  }
+  appendDiagnosticLog(msg).catch(() => {});
+};
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 if (!API_URL) {
@@ -47,8 +60,25 @@ axios.interceptors.response.use(
 const BASE_SYNC_INTERVAL_MS = 5000; // 5s: optimal balance for near real-time checkin without network strain
 let currentBackoffMs = BASE_SYNC_INTERVAL_MS;
 let nextAllowedSyncTime = 0;
+export const getNextAllowedSyncTime = () => nextAllowedSyncTime;
+export const __setNextAllowedSyncTimeForTest = (val: number) => {
+  nextAllowedSyncTime = val;
+};
 let syncTimerRef: ReturnType<typeof setTimeout> | null = null;
 let isSyncLoopRunning = false;
+
+let locationRetryCooldownUntil = 0;
+export const LOCATION_RETRYABLE_COOLDOWN_MS = 30000; // 30s cooldown strictly for location sending on 409
+export const getLocationRetryCooldownUntil = () => locationRetryCooldownUntil;
+export const __setLocationRetryCooldownUntilForTest = (time: number) => {
+  locationRetryCooldownUntil = time;
+};
+
+let currentSyncRunId = 0;
+export const getCurrentSyncRunId = () => currentSyncRunId;
+export const __setCurrentSyncRunIdForTest = (val: number) => {
+  currentSyncRunId = val;
+};
 
 /**
  * Handle HTTP 429 Rate Limiting or network failure with exponential backoff:
@@ -119,13 +149,14 @@ export const stopSyncInterval = () => {
   }
 };
 
-import { getAuthToken, removeAuthToken } from './TokenStorage';
+import { getAuthToken, removeAuthToken, blockAuthSession } from './TokenStorage';
+import { unregisterPushNotifications } from './PushNotifications';
 
 /**
  * Build axios config with Authorization header.
  * Returns null if no token is found (not logged in yet).
  */
-const getAuthHeaders = async (timeoutMs: number = 15000): Promise<{ headers: Record<string, string>, timeout: number } | null> => {
+const getAuthHeaders = async (timeoutMs: number = 10000): Promise<{ headers: Record<string, string>, timeout: number } | null> => {
   const token = await getAuthToken();
   if (!token) return null;
   return { headers: { Authorization: `Bearer ${token}`, 'ngrok-skip-browser-warning': 'true' }, timeout: timeoutMs };
@@ -140,23 +171,33 @@ import { disconnectSocket } from './SocketClient';
  * Preserves SQLite queues to avoid data loss.
  */
 export const logout = async () => {
-  try {
-    // 1. Stop all background tasks and connections
-    await stopBackgroundTracking();
-    stopHeartbeatService();
-    stopSyncInterval();
-    disconnectSocket();
-  } catch (e) {
-    console.log('[SyncService] Failed to stop background tracking on logout', e);
-  }
-
-  // 3. Clear auth state and shift status
-  await removeAuthToken();
-  await AsyncStorage.removeItem('user');
-  await AsyncStorage.removeItem('attendance_shift_status');
-
-  // 4. Emit event to reset navigation and stop any active components
+  const previousToken = blockAuthSession();
+  stopHeartbeatService();
+  stopSyncInterval();
+  disconnectSocket();
+  const tokenRemoval = removeAuthToken();
+  const remoteRemoval = previousToken ? revokeCurrentServerSession(previousToken) : Promise.resolve(true);
+  const pushCleanup = (async () => {
+    const previousUser = JSON.parse(await AsyncStorage.getItem('user') || 'null');
+    await unregisterPushNotifications(previousToken && previousUser?.id ? { token: previousToken, userId: previousUser.id } : undefined);
+  })();
+  const localCleanup = Promise.allSettled([
+    AsyncStorage.removeItem('user'),
+    AsyncStorage.removeItem('attendance_shift_status'),
+    clearDiagnosticData(),
+  ]);
+  await Promise.allSettled([stopBackgroundTracking(), pushCleanup]);
+  const removed = await tokenRemoval;
+  const serverRevoked = await remoteRemoval;
+  await localCleanup;
   authEvents.emit('unauthorized');
+  if (removed !== true) {
+    const { Alert } = await import('react-native');
+    Alert.alert('Phiên hiện tại đã bị khóa', 'Chưa xác nhận xóa hết thông tin đăng nhập trên máy. Vui lòng thử đăng xuất lại khi bộ nhớ hoạt động bình thường trước khi giao máy cho người khác.');
+  } else if (!serverRevoked) {
+    const { Alert } = await import('react-native');
+    Alert.alert('Đã đăng xuất trên máy', 'Chưa xác nhận thu hồi phiên trên server do mất mạng hoặc server chưa hỗ trợ. Khi có mạng, đăng nhập lại và kiểm tra Thiết bị & phiên đăng nhập để thu hồi phiên cũ.');
+  }
 };
 
 /**
@@ -175,12 +216,12 @@ export const handleUnauthorized = async (error?: any) => {
   await logout();
 };
 
-export const syncAttendances = async (userId: string) => {
+export const syncAttendances = async (userId: string, timeoutMs = 10000) => {
   try {
     const events: any[] = await getUnsyncedAttendances(userId);
     if (events.length === 0) return;
 
-    const authConfig = await getAuthHeaders();
+    const authConfig = await getAuthHeaders(timeoutMs);
     if (!authConfig) return; // Not logged in, skip silently
 
     // Process in chronological order (already ordered by deviceTime ASC)
@@ -190,6 +231,7 @@ export const syncAttendances = async (userId: string) => {
         const endpoint =
           evt.type === 'START'
             ? `${API_URL}/api/v1/attendance/start`
+            : evt.type === 'RESUME' ? `${API_URL}/api/v1/attendance/break/end`
             : `${API_URL}/api/v1/attendance/end`;
 
         const response = await axios.post(
@@ -202,7 +244,10 @@ export const syncAttendances = async (userId: string) => {
             accuracy: evt.accuracy,
             deviceTime: evt.deviceTime,
           },
-          authConfig
+          {
+            ...authConfig,
+            timeout: timeoutMs,
+          }
         );
 
         // 200 = already processed (dedup), 201 = newly created
@@ -224,7 +269,11 @@ export const syncAttendances = async (userId: string) => {
           await incrementAttendanceRetries([evt.eventId]);
           return; // Stop current batch to respect rate-limit
         }
-        if (status && [400, 403, 422].includes(status)) {
+        if (status && [400, 403, 404, 409, 422].includes(status)) {
+          if (evt.type === 'START' && innerError.response?.data?.code === 'ATTENDANCE_START_WINDOW') {
+            await AsyncStorage.setItem('attendance_shift_status', 'NO_SHIFT');
+            await stopBackgroundTracking();
+          }
           console.error(`[ATTENDANCE SYNC ${status}] Quarantining event ${evt.eventId}`);
           await markAttendancesAsFailed([evt.eventId], 'HTTP_' + status);
           continue;
@@ -241,16 +290,43 @@ export const syncAttendances = async (userId: string) => {
       await markAttendancesAsSynced(synced);
     }
   } catch (error) {
-    console.error('Failed to sync attendances:', error);
+    console.error('Failed to sync attendances:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
   }
 };
+
+const hasPendingTrackingAdmission = async (userId: string) =>
+  await hasPendingStartAttendance(userId) || (await getUnsyncedAttendances(userId)).some((event: any) => event.type === 'RESUME');
 
 export const syncLocations = async (userId: string) => {
   let locations: any[] = [];
   try {
     locations = await getUnsyncedLocations(userId);
+    const backoffRemainingMs = Math.max(0, nextAllowedSyncTime - Date.now());
+    logSyncDiag(`[SYNC_DIAG] isSyncing=${isSyncing}, unsynced=${locations.length}, backoffRemaining=${backoffRemainingMs}ms`);
+
     if (locations.length === 0) {
       console.log('[LOCATION SYNC] Queue empty, nothing to send.');
+      try {
+        await recordDiagnosticSync({
+          isSyncing,
+          unsyncedCount: 0,
+          backoffRemainingMs,
+          result: 'SUCCESS',
+          error: null,
+        });
+      } catch {}
+      return;
+    }
+
+    // Do not send locations if attendance START is still pending sync
+    if (await hasPendingTrackingAdmission(userId)) {
+      logSyncDiag('[SYNC_SKIP] Skip location sync: pending attendance START not synced yet');
+      return;
+    }
+
+    if (Date.now() < locationRetryCooldownUntil) {
+      const remainingMs = locationRetryCooldownUntil - Date.now();
+      logSyncDiag(`[SYNC_SKIP] Location sending in 409 cooldown (${remainingMs}ms remaining)`);
       return;
     }
 
@@ -274,13 +350,7 @@ export const syncLocations = async (userId: string) => {
         deviceTime: loc.deviceTime,
       }));
 
-      const first = payload[0];
-      const last = payload[payload.length - 1];
       console.log(`[LOCATION SYNC] count=${payload.length}, endpoint=/api/v1/location/batch`);
-      console.log(`[LOCATION SYNC] oldest deviceTime=${first.deviceTime}, lat=${first.latitude}, lng=${first.longitude}`);
-      if (payload.length > 1) {
-        console.log(`[LOCATION SYNC] newest deviceTime=${last.deviceTime}, lat=${last.latitude}, lng=${last.longitude}`);
-      }
 
       try {
         const response = await axios.post(
@@ -292,43 +362,365 @@ export const syncLocations = async (userId: string) => {
 
         if (response.status === 200 || response.status === 201) {
           resetSyncBackoff();
+          locationRetryCooldownUntil = 0;
           const accepted = Array.isArray(response.data?.acceptedEventIds)
             ? response.data.acceptedEventIds.filter(Boolean)
             : chunk.map((loc: any) => loc.eventId);
           if (accepted.length > 0) {
             await markAsSynced(accepted);
           }
+          logSyncDiag(`[SYNC_DIAG] POST batch 200 accepted=${accepted.length}/${chunk.length}`);
+          try {
+            await recordDiagnosticSync({
+              isSyncing,
+              unsyncedCount: Math.max(0, locations.length - accepted.length),
+              backoffRemainingMs: 0,
+              result: 'SUCCESS',
+              error: null,
+            });
+          } catch {}
         }
       } catch (error: any) {
         if (error?.response?.status === 401) {
+          logSyncDiag(`[SYNC_ERROR] status=401 message="Unauthorized"`, true);
+          try {
+            await recordDiagnosticSync({
+              isSyncing,
+              unsyncedCount: locations.length,
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: 401, message: 'Unauthorized' },
+            });
+          } catch {}
           await handleUnauthorized(error);
           return;
         }
 
         if (error?.response?.status === 429) {
           applySyncBackoff(error);
+          logSyncDiag(`[SYNC_ERROR] status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+          try {
+            await recordDiagnosticSync({
+              isSyncing,
+              unsyncedCount: locations.length,
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: 429, message: 'Rate limited' },
+            });
+          } catch {}
           return; // Stop immediately to respect rate limit
+        }
+
+        if (error?.response?.status === 409 && error.response.data?.retryable) {
+          // B3: 409 retryable does NOT trigger global applySyncBackoff, isolating it from syncAll/START
+          locationRetryCooldownUntil = Date.now() + LOCATION_RETRYABLE_COOLDOWN_MS;
+          logSyncDiag(`[SYNC_RETRYABLE] status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue with 30s location cooldown`, false);
+          console.warn(`[LOCATION SYNC 409] Backend reported shift not active yet. Retaining ${chunk.length} locations in queue.`);
+          const accepted = Array.isArray(error.response.data?.acceptedEventIds)
+            ? error.response.data.acceptedEventIds.filter(Boolean)
+            : [];
+          if (accepted.length > 0) {
+            await markAsSynced(accepted);
+          }
+          const retryableEventIds = chunk
+            .map((loc: any) => loc.eventId)
+            .filter((id: string) => !accepted.includes(id));
+          if (retryableEventIds.length > 0) {
+            await applyLocationRetryableBackoff(retryableEventIds);
+          }
+          try {
+            await recordDiagnosticSync({
+              isSyncing,
+              unsyncedCount: locations.length - accepted.length,
+              backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
+              result: 'FAILED',
+              error: { status: 409, message: 'Retryable: shift not active yet' },
+            });
+          } catch {}
+          return;
         }
 
         if (error?.response && [400, 403, 422].includes(error.response.status)) {
           const msg = error.response.data?.error || error.response.data?.message || 'unknown';
           if (error.response.status === 403 && String(msg).includes('attendance')) {
+            logSyncDiag(`[SYNC_ERROR] status=403 message="${msg}" → QUARANTINE OUT_OF_SHIFT count=${chunk.length}`, true);
             console.error(`[LOCATION SYNC 403] Backend rejected ${chunk.length} points: "${msg}". Quarantine with OUT_OF_SHIFT.`);
             await markAsFailed(chunk.map((loc: any) => loc.eventId), 'OUT_OF_SHIFT');
+            try {
+              await recordDiagnosticSync({
+                isSyncing,
+                unsyncedCount: Math.max(0, locations.length - chunk.length),
+                backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+                result: 'FAILED',
+                error: { status: 403, message: msg, quarantinedCount: chunk.length, reason: 'OUT_OF_SHIFT' },
+              });
+            } catch {}
           } else {
+            logSyncDiag(`[SYNC_ERROR] status=${error.response.status} message="${msg}" → quarantine ${chunk.length} locations`, true);
             console.error(`[API] POST /api/v1/location/batch | status=${error.response.status} message="${msg}" → quarantine ${chunk.length} locations.`);
             await markAsFailed(chunk.map((loc: any) => loc.eventId), 'HTTP_' + error.response.status);
+            try {
+              await recordDiagnosticSync({
+                isSyncing,
+                unsyncedCount: Math.max(0, locations.length - chunk.length),
+                backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+                result: 'FAILED',
+                error: { status: error.response.status, message: msg, quarantinedCount: chunk.length, reason: 'HTTP_' + error.response.status },
+              });
+            } catch {}
           }
           continue;
         }
 
         applySyncBackoff(error);
+        logSyncDiag(`[SYNC_ERROR] status=NETWORK_ERROR message="${error.message}"`, true);
         console.error(`[API] POST /api/v1/location/batch | NETWORK_ERROR: ${error.message}`);
+        try {
+          await recordDiagnosticSync({
+            isSyncing,
+            unsyncedCount: locations.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: error.response?.status || 0, message: error.message },
+          });
+        } catch {}
         return;
       }
     }
   } catch (error: any) {
-    console.error('Failed to sync locations:', error);
+    console.error('Failed to sync locations:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
+  }
+};
+
+let lastBackgroundSyncTime = 0;
+export const BG_SYNC_MIN_INTERVAL_MS = 10000; // minimum 10s between background sync attempts
+
+/** For testing purposes to simulate background sync throttle */
+export const __setLastBackgroundSyncTimeForTest = (t: number) => {
+  lastBackgroundSyncTime = t;
+};
+
+/**
+ * Lightweight, direct background sync:
+ * - Only reads unsynced locations (synced = 0)
+ * - Sends exactly one POST /location/batch request
+ * - Bypasses global backoff, but enforces a 10s minimum interval between background syncs
+ * - Only sends if there are pending synced = 0 locations
+ * - Logs all branches to diagnostic buffer ([SYNC_DIAG], [SYNC_SKIP], [SYNC_ERROR])
+ */
+export const syncLocationsOnly = async (userId: string): Promise<void> => {
+  const now = Date.now();
+  const elapsedSinceLast = now - lastBackgroundSyncTime;
+  if (elapsedSinceLast < BG_SYNC_MIN_INTERVAL_MS) {
+    logSyncDiag(`[SYNC_SKIP] background sync throttled (${BG_SYNC_MIN_INTERVAL_MS - elapsedSinceLast}ms remaining)`);
+    return;
+  }
+
+  checkAndResetSyncWatchdog();
+
+  if (isSyncing) {
+    logSyncDiag('[SYNC_SKIP] isSyncing=true (dropped background sync)');
+    return;
+  }
+
+  let locations: any[] = [];
+  try {
+    locations = await getUnsyncedLocations(userId);
+  } catch (dbErr: any) {
+    logSyncDiag(`[SYNC_ERROR] BG sync db read failed: ${dbErr?.message || dbErr}`, true);
+    return;
+  }
+
+  if (!locations || locations.length === 0) {
+    logSyncDiag('[SYNC_SKIP] no pending locations (synced=0 is empty)');
+    return;
+  }
+
+  const authConfig = await getAuthHeaders(10000);
+  if (!authConfig) {
+    logSyncDiag('[SYNC_SKIP] no auth headers (user not logged in)', true);
+    return;
+  }
+
+  isSyncing = true;
+  currentSyncRunId++;
+  const runId = currentSyncRunId;
+  syncStartedAt = Date.now();
+  lastSyncHeartbeatAt = Date.now();
+  lastBackgroundSyncTime = Date.now();
+
+  try {
+    // Try to flush pending START attendance first before sending background locations
+    if (await hasPendingTrackingAdmission(userId)) {
+      logSyncDiag('[SYNC_DIAG] BG sync: pending START attendance detected, attempting push before sending locations...');
+      try {
+        await syncAttendances(userId, 10000);
+      } catch {}
+      touchSyncHeartbeat(runId);
+      if (await hasPendingTrackingAdmission(userId)) {
+        logSyncDiag('[SYNC_SKIP] BG sync skipped: pending attendance START still not synced');
+        return;
+      }
+    }
+
+    if (Date.now() < locationRetryCooldownUntil) {
+      const remainingMs = locationRetryCooldownUntil - Date.now();
+      logSyncDiag(`[SYNC_SKIP] BG sync: location sending in 409 cooldown (${remainingMs}ms remaining)`);
+      return;
+    }
+
+    const BATCH_LIMIT = 100;
+    const chunk = locations.slice(0, BATCH_LIMIT);
+    const payload = chunk.map((loc: any) => ({
+      eventId: loc.eventId,
+      userId,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      accuracy: loc.accuracy,
+      speed: loc.speed,
+      heading: loc.heading,
+      deviceTime: loc.deviceTime,
+    }));
+
+    logSyncDiag(`[SYNC_DIAG] BG sync sending ${payload.length} location(s) to /location/batch`);
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/api/v1/location/batch`,
+        { locations: payload },
+        authConfig
+      );
+
+      if (response.status === 200 || response.status === 201) {
+        resetSyncBackoff();
+        locationRetryCooldownUntil = 0;
+        const accepted = Array.isArray(response.data?.acceptedEventIds)
+          ? response.data.acceptedEventIds.filter(Boolean)
+          : chunk.map((loc: any) => loc.eventId);
+        if (accepted.length > 0) {
+          await markAsSynced(accepted);
+        }
+        logSyncDiag(`[SYNC_DIAG] BG sync 200 accepted=${accepted.length}/${chunk.length}`);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: Math.max(0, locations.length - accepted.length),
+            backoffRemainingMs: 0,
+            result: 'SUCCESS',
+            error: null,
+          });
+        } catch {}
+      }
+    } catch (error: any) {
+      if (error?.response?.status === 401) {
+        logSyncDiag('[SYNC_ERROR] BG sync status=401 message="Unauthorized"', true);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: 401, message: 'Unauthorized' },
+          });
+        } catch {}
+        await handleUnauthorized(error);
+        return;
+      }
+
+      if (error?.response?.status === 429) {
+        applySyncBackoff(error);
+        logSyncDiag(`[SYNC_ERROR] BG sync status=429 message="Rate limited" backoff=${currentBackoffMs}ms`, true);
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length,
+            backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+            result: 'FAILED',
+            error: { status: 429, message: 'Rate limited' },
+          });
+        } catch {}
+        return; // Stop immediately to respect rate limit
+      }
+
+      if (error?.response?.status === 409 && error.response.data?.retryable) {
+        locationRetryCooldownUntil = Date.now() + LOCATION_RETRYABLE_COOLDOWN_MS;
+        logSyncDiag(`[SYNC_RETRYABLE] BG sync status=409 message="${error.response.data?.message || 'No active shift'}" -> retain in queue with 30s location cooldown`, false);
+        const accepted = Array.isArray(error.response.data?.acceptedEventIds)
+          ? error.response.data.acceptedEventIds.filter(Boolean)
+          : [];
+        if (accepted.length > 0) {
+          await markAsSynced(accepted);
+        }
+        const retryableEventIds = chunk
+          .map((loc: any) => loc.eventId)
+          .filter((id: string) => !accepted.includes(id));
+        if (retryableEventIds.length > 0) {
+          await applyLocationRetryableBackoff(retryableEventIds);
+        }
+        try {
+          await recordDiagnosticSync({
+            isSyncing: false,
+            unsyncedCount: locations.length - accepted.length,
+            backoffRemainingMs: Math.max(0, locationRetryCooldownUntil - Date.now()),
+            result: 'FAILED',
+            error: { status: 409, message: 'Retryable: shift not active yet' },
+          });
+        } catch {}
+        return;
+      }
+
+      if (error?.response && [400, 403, 422].includes(error.response.status)) {
+        const msg = error.response.data?.error || error.response.data?.message || 'unknown';
+        if (error.response.status === 403 && String(msg).includes('attendance')) {
+          logSyncDiag(`[SYNC_ERROR] BG sync status=403 message="${msg}" → QUARANTINE OUT_OF_SHIFT count=${chunk.length}`, true);
+          await markAsFailed(chunk.map((loc: any) => loc.eventId), 'OUT_OF_SHIFT');
+          try {
+            await recordDiagnosticSync({
+              isSyncing: false,
+              unsyncedCount: Math.max(0, locations.length - chunk.length),
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: 403, message: msg, quarantinedCount: chunk.length, reason: 'OUT_OF_SHIFT' },
+            });
+          } catch {}
+        } else {
+          logSyncDiag(`[SYNC_ERROR] BG sync status=${error.response.status} message="${msg}" → quarantine ${chunk.length} locations`, true);
+          await markAsFailed(chunk.map((loc: any) => loc.eventId), 'HTTP_' + error.response.status);
+          try {
+            await recordDiagnosticSync({
+              isSyncing: false,
+              unsyncedCount: Math.max(0, locations.length - chunk.length),
+              backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+              result: 'FAILED',
+              error: { status: error.response.status, message: msg, quarantinedCount: chunk.length, reason: 'HTTP_' + error.response.status },
+            });
+          } catch {}
+        }
+        return;
+      }
+
+      applySyncBackoff(error);
+      logSyncDiag(`[SYNC_ERROR] BG sync status=NETWORK_ERROR message="${error.message}"`, true);
+      try {
+        await recordDiagnosticSync({
+          isSyncing: false,
+          unsyncedCount: locations.length,
+          backoffRemainingMs: Math.max(0, nextAllowedSyncTime - Date.now()),
+          result: 'FAILED',
+          error: { status: error.response?.status || 0, message: error.message },
+        });
+      } catch {}
+    }
+  } catch (error: any) {
+    logSyncDiag(`[SYNC_ERROR] BG sync unexpected error: ${error?.message || error}`, true);
+  } finally {
+    if (currentSyncRunId === runId) {
+      isSyncing = false;
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+    } else {
+      logSyncDiag(`[SYNC_LOCK] Stale syncLocationsOnly runId=${runId} completed; active lock preserved for runId=${currentSyncRunId}`);
+    }
   }
 };
 
@@ -337,7 +729,7 @@ export const syncCheckins = async (userId: string) => {
     const checkins: any[] = await getUnsyncedCheckins(userId);
     if (checkins.length === 0) return;
 
-    const authConfig = await getAuthHeaders(60000);
+    const authConfig = await getAuthHeaders(10000);
     if (!authConfig) return;
 
     const checkinsWithPhoto = checkins.filter(c => c.imageUri);
@@ -390,7 +782,7 @@ export const syncCheckins = async (userId: string) => {
           return;
         }
         applySyncBackoff(error);
-        console.error('Failed to sync checkins batch:', error);
+        console.error('Failed to sync checkins batch:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
         await incrementCheckinRetries(checkinsWithoutPhoto.map(chk => chk.eventId));
       }
     }
@@ -425,7 +817,7 @@ export const syncCheckins = async (userId: string) => {
               ...authConfig.headers,
               'Content-Type': 'multipart/form-data',
             },
-            timeout: 60000
+            timeout: 10000
           }
         );
 
@@ -467,14 +859,84 @@ export const syncCheckins = async (userId: string) => {
       }
     }
   } catch (error: any) {
-    console.error('Failed to sync checkins:', error);
+    console.error('Failed to sync checkins:', { status: axios.isAxiosError(error) ? error.response?.status ?? null : null });
   }
 };
 
 let isSyncing = false;
+let syncStartedAt = 0;
+let lastSyncHeartbeatAt = 0;
+
+export const SYNC_WATCHDOG_IDLE_TIMEOUT_MS = 45000; // 45 seconds without heartbeat (idle stuck)
+export const SYNC_WATCHDOG_MAX_TIMEOUT_MS = 120000;  // 120 seconds hard ceiling for an active sync run
+
+/**
+ * Update the heartbeat timestamp for an ongoing sync operation.
+ * Must be called after each major phase or network request finishes.
+ * Only touches heartbeat if runId matches currentSyncRunId, preventing stale calls from delaying watchdog.
+ */
+export const touchSyncHeartbeat = (runId?: number) => {
+  if (isSyncing) {
+    if (typeof runId === 'number' && runId !== currentSyncRunId) {
+      logSyncDiag(`[SYNC_HEARTBEAT] Stale heartbeat from runId=${runId} ignored (current=${currentSyncRunId})`);
+      return;
+    }
+    lastSyncHeartbeatAt = Date.now();
+  }
+};
+
+/** 
+ * Check and forcibly reset isSyncing if:
+ * 1. No heartbeat has been touched for > 45 seconds (idle stuck).
+ * 2. Total active duration exceeds 120 seconds (hard ceiling).
+ */
+export const checkAndResetSyncWatchdog = (): boolean => {
+  if (isSyncing && syncStartedAt > 0) {
+    const now = Date.now();
+    const idleElapsed = now - (lastSyncHeartbeatAt || syncStartedAt);
+    const totalElapsed = now - syncStartedAt;
+
+    const isIdleStuck = idleElapsed > SYNC_WATCHDOG_IDLE_TIMEOUT_MS;
+    const isHardLimitExceeded = totalElapsed > SYNC_WATCHDOG_MAX_TIMEOUT_MS;
+
+    if (isIdleStuck || isHardLimitExceeded) {
+      const reason = isHardLimitExceeded
+        ? `hard ceiling reached (${totalElapsed}ms > 120s)`
+        : `idle without heartbeat (${idleElapsed}ms > 45s)`;
+      logSyncDiag(`[SYNC_WATCHDOG] isSyncing was stuck: ${reason}, forcibly resetting`, true);
+      isSyncing = false;
+      currentSyncRunId++; // invalidate previous run ownership
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+      return true;
+    }
+  }
+  return false;
+};
 
 /** Returns true while a syncAll is in progress. Used by End Shift to wait for in-flight sync. */
-export const getIsSyncing = () => isSyncing;
+export const getIsSyncing = () => {
+  checkAndResetSyncWatchdog();
+  return isSyncing;
+};
+
+export const getSyncStartedAt = () => syncStartedAt;
+export const getLastSyncHeartbeatAt = () => lastSyncHeartbeatAt;
+
+/** For testing purposes to simulate a hung sync or test heartbeat transitions */
+export const __setSyncingForTest = (
+  val: boolean, 
+  startedAt: number = Date.now(),
+  heartbeatAt: number = Date.now(),
+  runId?: number
+) => {
+  isSyncing = val;
+  syncStartedAt = val ? startedAt : 0;
+  lastSyncHeartbeatAt = val ? heartbeatAt : 0;
+  if (typeof runId === 'number') {
+    currentSyncRunId = runId;
+  }
+};
 
 /**
  * Master sync — enforces event ordering to satisfy backend gating:
@@ -484,37 +946,56 @@ export const getIsSyncing = () => isSyncing;
  *   4. Locations (non-blocking, can arrive anytime)
  */
 export const syncAll = async (userId: string, force = false) => {
+  checkAndResetSyncWatchdog();
+
   if (isSyncing) {
+    logSyncDiag('[SYNC_SKIP] isSyncing=true (dropped concurrent syncAll)');
     return;
   }
   // Enforce backoff pause unless user explicitly forces sync
   if (!force && Date.now() < nextAllowedSyncTime) {
+    logSyncDiag(`[SYNC_SKIP] backoff active (${nextAllowedSyncTime - Date.now()}ms remaining)`);
     return;
   }
 
   isSyncing = true;
-  console.log('[SYNC] started');
+  currentSyncRunId++;
+  const runId = currentSyncRunId;
+  syncStartedAt = Date.now();
+  lastSyncHeartbeatAt = Date.now();
+  console.log(`[SYNC] started (runId=${runId})`);
   try {
     // Phase 1: Sync START attendance events only
     await syncAttendances(userId); // internally sorted by deviceTime ASC, so STARTs come first
+    touchSyncHeartbeat(runId);
 
     // Phase 2: Sync Check-ins
     await syncCheckins(userId);
+    touchSyncHeartbeat(runId);
 
     // Phase 3: Sync Tasks
-    await syncTaskUpdates();
+    await syncTaskUpdates(userId);
+    touchSyncHeartbeat(runId);
 
     // Phase 4: Sync remaining attendance events (END)
     await syncAttendances(userId);
+    touchSyncHeartbeat(runId);
 
     // Phase 5: Sync locations (non-blocking for business logic)
     await syncLocations(userId);
+    touchSyncHeartbeat(runId);
 
     console.log('[SYNC] success');
   } catch (error: any) {
     console.log('[SYNC] failed reason=', error?.message || error);
     applySyncBackoff(error);
   } finally {
-    isSyncing = false;
+    if (currentSyncRunId === runId) {
+      isSyncing = false;
+      syncStartedAt = 0;
+      lastSyncHeartbeatAt = 0;
+    } else {
+      console.warn(`[SYNC] Stale syncAll runId=${runId} completed; active lock preserved for runId=${currentSyncRunId}`);
+    }
   }
 };

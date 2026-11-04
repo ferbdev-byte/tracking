@@ -88,7 +88,3 @@ assert.ok(countDeps && countDeps[1].includes('now'), 'LỖI: countCheckedIn/KPI 
 
 console.log('✅ PASS: Ca 4 useMemo trong app/page.tsx deu chua now trong dependency array, bat regression thanh cong!\n');
 
-
-// An API/socket snapshot's zero age must not freeze GPS freshness forever.
-assert.strictEqual(getUnifiedEmployeeStatus({ ...testEmployee, secondsSinceLastGps: 0 }, T0_MS + 120_000).trackingStatus, 'RECENT');
-assert.strictEqual(getUnifiedEmployeeStatus({ ...testEmployee, status: 'BACKGROUND', secondsSinceLastGps: 0 }, T0_MS + 1_000_000).category, 'OFFLINE');

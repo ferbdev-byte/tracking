@@ -7,9 +7,14 @@
   },
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "build": "tsc",
+    "build": "tsc && node scripts/render-migrate.cjs",
+    "test:financial-p0": "npx tsx tests/payroll-p0-hardening.test.ts && npx tsx tests/financial-rbac-p0.test.ts",
+    "test:financial-p0:realdb": "npx tsx tests/payroll-p0-realdb.test.ts && npx tsx tests/payroll-adjustments-http.test.ts && npx tsx tests/accounting-tasks-http.test.ts",
     "start": "node dist/index.js",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/safe-prisma.js db push",
+    "db:safe": "node scripts/safe-prisma.js",
+    "db:check-target": "node scripts/safe-prisma.js --check-only db push",
+    "db:audit-env": "node scripts/safe-prisma.js --audit-env",
     "db:generate": "prisma generate"
   },
   "dependencies": {

@@ -1,0 +1,56 @@
+/**
+ * Logic thuần cho khung Bảng điều khiển Calm (test được, không phụ thuộc React).
+ * Không chứa nghiệp vụ theo dõi — nghiệp vụ nằm ở lib/trackingStatusUtils, hooks/useRealtimeTracking.
+ */
+
+export type DashboardTab = 'LIST' | 'LOCATION' | 'FEED';
+
+/** Khóa localStorage cũ của panel Hoạt động (DB-012) — vẫn được ghi khi chuyển tab Hoạt động. */
+export const ACTIVITY_PANEL_STORAGE_KEY = 'fp.dashboard.activityPanel.v2';
+
+/**
+ * `useRealtimeTracking` không lộ mã HTTP; thông điệp lỗi có dạng
+ * "Employees fetch failed: 403 Forbidden - …" / "Dashboard fetch failed: 403 …".
+ * Chỉ coi là "không có quyền" khi máy chủ thực sự trả 403 (DB-C11); 200 rỗng vẫn là trạng thái rỗng.
+ */
+export function isForbiddenTrackingError(error: string | null | undefined): boolean {
+  if (!error) return false;
+  return /fetch failed:\s*403\b/i.test(error);
+}
+
+/** Tab kế tiếp khi nhận sự kiện window `toggle-activity-feed` (DB-013: listener giữ, không có nơi phát). */
+export function toggleActivityTab(current: DashboardTab): DashboardTab {
+  return current === 'FEED' ? 'LIST' : 'FEED';
+}
+
+/** Nhãn hiển thị của bộ lọc trạng thái (DB-095, 5 tùy chọn giữ nguyên nhãn). */
+export const STATUS_FILTER_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'ALL', label: 'Tất cả trạng thái' },
+  { value: 'WORKING', label: 'Đang hoạt động / Trong ca' },
+  { value: 'ENDED', label: 'Đã kết thúc ca' },
+  { value: 'OFFLINE', label: 'Mất kết nối' },
+  { value: 'ATTENTION', label: 'Cần chú ý' },
+];
+
+/** Tông màu chip theo trạng thái theo dõi (DB-113, DB-116). */
+export type TrackingTone = 'ok' | 'info' | 'warn' | 'danger' | 'mute';
+export function trackingTone(status?: string | null): TrackingTone {
+  switch (status) {
+    case 'LIVE': return 'ok';
+    case 'RECENT': return 'info';
+    case 'STALE':
+    case 'GPS_STALE_HEARTBEAT_RECENT': return 'warn';
+    case 'OFFLINE': return 'danger';
+    default: return 'mute';
+  }
+}
+
+/** Màu chấm trạng thái (giữ ánh xạ hôm nay: LIVE / RECENT / STALE / còn lại = ngoại tuyến). */
+export function trackingDotColor(status?: string | null): string {
+  switch (status) {
+    case 'LIVE': return 'var(--calm-success-text)';
+    case 'RECENT': return 'var(--calm-navy)';
+    case 'STALE': return 'var(--calm-warning-text)';
+    default: return 'var(--calm-danger-text)';
+  }
+}

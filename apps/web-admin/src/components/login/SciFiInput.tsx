@@ -32,7 +32,16 @@ interface Spark {
 }
 
 const ENCRYPT_CHARS = ['ｶ', 'ﾀ', 'ﾅ', '7', 'X', 'Ø', '9', 'λ', '§', 'Ψ', 'Δ', '8', 'Z', '0'];
+const SPARK_COLORS = ['#1B2F5B', '#2F5BD3', '#8FB0FF', '#FFFFFF'];
+const BEAM_NORMAL = 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(47,91,211,0.4) 80%, #2F5BD3 94%, #ffffff 98%, transparent 100%)';
+const BEAM_ERROR = 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(168,38,31,0.4) 80%, #A8261F 94%, #ffffff 98%, transparent 100%)';
 
+/**
+ * Ô nhập của trang đăng nhập (SH-031…SH-033, SH-045) — trình bày Calm Enterprise (sáng, viền navy),
+ * giữ nguyên: nhãn scramble khi focus, tia lửa khi gõ (tier ≥ medium), rung nhẹ khi backspace,
+ * lớp phủ chấm + glyph "mã hoá" 120 ms, nút mắt lật 3D, input password thật bên dưới (autofill, password manager).
+ * Tier "off" / reduced-motion → tĩnh.
+ */
 export default function SciFiInput({
   id,
   type = 'text',
@@ -104,7 +113,6 @@ export default function SciFiInput({
         const originX = Math.min(38 + cursorPos * charWidth, 240);
 
         const newSparks: Spark[] = [];
-        const sparkColors = ['#fa5d19', '#fb923c', '#fdba74', '#ffffff'];
 
         for (let i = 0; i < 2; i++) {
           newSparks.push({
@@ -114,7 +122,7 @@ export default function SciFiInput({
             vx: (Math.random() - 0.5) * 16,
             vy: -(Math.random() * 14 + 10),
             size: Math.random() * 2 + 1.5,
-            color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+            color: SPARK_COLORS[Math.floor(Math.random() * SPARK_COLORS.length)],
           });
         }
 
@@ -175,65 +183,44 @@ export default function SciFiInput({
     };
   }, []);
 
-  return (
-    <div className={`space-y-1.5 ${className}`}>
-      {/* 1. Decoded Scramble Label & Dynamic Icon */}
-      <div className="flex items-center justify-between select-none">
-        <label
-          htmlFor={id}
-          className="text-[11px] font-bold uppercase tracking-widest flex items-center gap-1.5 cursor-pointer"
-        >
-          {isMinimalFx ? (
-            <span
-              className="text-[11px] font-bold uppercase tracking-widest transition-colors duration-200"
-              style={{ color: isFocused ? 'var(--fp-accent,#fa5d19)' : 'var(--fp-text-muted)' }}
-            >
-              {label}
-            </span>
-          ) : (
-            <ScrambleText
-              key={scrambleKey}
-              text={label}
-              duration={650}
-              loop={false}
-              monospace={false}
-              settledColor={isFocused ? 'var(--fp-accent,#fa5d19)' : 'var(--fp-text-muted)'}
-              scrambleColor="#fdba74"
-              flashColor="#ffffff"
-              className="text-[11px] font-bold uppercase tracking-widest transition-colors duration-200"
-            />
-          )}
-        </label>
-      </div>
+  const isMasked = isPassword && !showPassword && value.length > 0;
+  const baseState = hasError ? ' is-error' : isFocused ? ' is-focused' : isHovered ? ' is-hover' : '';
 
-      {/* 2. Input Frame with Clean MASKED Beam Border & Sparks */}
+  return (
+    <div className={`cl-field ${className}`}>
+      {/* 1. Decoded Scramble Label */}
+      <label htmlFor={id} className="cl-lbl">
+        {isMinimalFx ? (
+          <span style={{ color: isFocused ? 'var(--calm-navy)' : 'var(--calm-ink-muted)' }}>{label}</span>
+        ) : (
+          <ScrambleText
+            key={scrambleKey}
+            text={label}
+            duration={650}
+            loop={false}
+            monospace={false}
+            settledColor={isFocused ? 'var(--calm-navy)' : 'var(--calm-ink-muted)'}
+            scrambleColor="#8A94A3"
+            flashColor="#2F5BD3"
+          />
+        )}
+      </label>
+
+      {/* 2. Input Frame with masked beam border & sparks */}
       <div
         ref={containerRef}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`relative w-full rounded-xl transition-transform duration-75 ${
-          isShaking ? 'translate-x-[-1.5px]' : 'translate-x-0'
-        }`}
+        className={`cl-frame${isShaking ? ' is-shaking' : ''}`}
       >
-        {/* Clean Static Glass Base Background (Solid & Smooth) */}
-        <div
-          aria-hidden="true"
-          className={`absolute inset-0 rounded-xl pointer-events-none border transition-all duration-200 ${
-            hasError
-              ? 'border-red-500/80 bg-red-950/30 shadow-[0_0_12px_rgba(239,68,68,0.3)]'
-              : isFocused
-              ? 'border-transparent bg-zinc-950/95 shadow-[0_0_20px_rgba(250,93,25,0.25)]'
-              : isHovered
-              ? 'border-zinc-600 bg-zinc-950/80'
-              : 'border-[var(--fp-border-mid)] bg-zinc-950/70'
-          }`}
-        />
+        {/* Static base */}
+        <div aria-hidden="true" className={`cl-base${baseState}`} />
 
-        {/* 3. True Border-Only Beam (CSS Masked - Zero internal artifacts/rectangles) */}
+        {/* 3. Border-only beam (CSS masked) */}
         {(isFocused || (isHovered && !isMinimalFx)) && !isMinimalFx && (
           <div
             aria-hidden="true"
-            className="absolute -inset-[1.5px] rounded-[13.5px] pointer-events-none p-[1.5px] overflow-hidden"
+            className="cl-beam"
             style={{
               WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
               WebkitMaskComposite: 'xor',
@@ -241,64 +228,23 @@ export default function SciFiInput({
               maskComposite: 'exclude',
             }}
           >
-            <div
-              className="absolute -inset-[100%] animate-fp-conic"
-              style={{
-                background: hasError
-                  ? 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(239,68,68,0.4) 80%, #ef4444 94%, #ffffff 98%, transparent 100%)'
-                  : 'conic-gradient(from 0deg, transparent 0%, transparent 65%, rgba(250,93,25,0.4) 80%, #fa5d19 94%, #ffffff 98%, transparent 100%)',
-                animationDuration: '3.2s',
-              }}
-            />
+            <div className="cl-beam-spin animate-fp-conic" style={{ background: hasError ? BEAM_ERROR : BEAM_NORMAL, animationDuration: '3.2s' }} />
           </div>
         )}
 
-        {/* Static Accent Border for Minimal/Reduced Motion */}
-        {isFocused && isMinimalFx && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 rounded-xl pointer-events-none border-2 border-[var(--fp-accent,#fa5d19)]"
-          />
-        )}
+        {/* Static focus ring for minimal / reduced motion */}
+        {isFocused && isMinimalFx && <div aria-hidden="true" className="cl-base-static" />}
 
-        {/* 4. Left Brand / Role Icon */}
-        <div
-          aria-hidden="true"
-          className="absolute left-3.5 top-1/2 -translate-y-1/2 z-20 pointer-events-none transition-all duration-200"
-          style={{
-            color: isFocused
-              ? 'var(--fp-accent,#fa5d19)'
-              : hasError
-              ? '#ef4444'
-              : 'var(--fp-text-muted)',
-            transform: isFocused
-              ? 'translateY(-50%) rotate(-8deg) scale(1.15)'
-              : 'translateY(-50%) rotate(0deg) scale(1)',
-          }}
-        >
-          {icon}
-        </div>
+        {/* 4. Left icon */}
+        <div aria-hidden="true" className={`cl-icon${isFocused ? ' is-focused' : hasError ? ' is-error' : ''}`}>{icon}</div>
 
-        {/* 5. Encrypted Typing Visual Overlay for Password (only when password is masked) */}
-        {isPassword && !showPassword && value.length > 0 && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pl-[38px] pr-[42px] flex items-center pointer-events-none select-none z-10 font-mono text-sm tracking-[0.28em] overflow-hidden"
-          >
+        {/* 5. Encrypted typing overlay for password (only when masked) */}
+        {isMasked && (
+          <div aria-hidden="true" className="cl-mask">
             {value.split('').map((_, idx) => {
               const isTransient = idx === transientIndex && transientChar !== null;
               return (
-                <span
-                  key={idx}
-                  className={`inline-block transition-transform duration-100 ${
-                    isTransient
-                      ? 'text-[var(--fp-accent,#fa5d19)] font-bold scale-125'
-                      : 'text-zinc-200 scale-100'
-                  }`}
-                  style={{
-                    textShadow: isTransient ? '0 0 8px rgba(250,93,25,0.8)' : 'none',
-                  }}
-                >
+                <span key={idx} className={`cl-mask-ch${isTransient ? ' is-transient' : ''}`}>
                   {isTransient ? transientChar : '•'}
                 </span>
               );
@@ -306,7 +252,7 @@ export default function SciFiInput({
           </div>
         )}
 
-        {/* 6. Real Native HTML Input (preserves 100% autofill, password manager, copy-paste) */}
+        {/* 6. Real native HTML input (preserves autofill, password manager, copy-paste) */}
         <input
           ref={inputRef}
           id={id}
@@ -318,23 +264,17 @@ export default function SciFiInput({
           onBlur={handleBlur}
           required={required}
           autoComplete={autoComplete}
-          placeholder={isPassword && !showPassword && value.length > 0 ? '' : placeholder}
-          className={`relative z-10 w-full px-3 py-2.5 rounded-xl text-sm transition-colors outline-none bg-transparent ${
-            isPassword && !showPassword && value.length > 0 ? 'text-transparent' : 'text-zinc-100'
-          }`}
-          style={{
-            paddingLeft: '38px',
-            paddingRight: isPassword ? '42px' : '14px',
-            caretColor: 'var(--fp-accent,#fa5d19)',
-          }}
+          placeholder={isMasked ? '' : placeholder}
+          className={`cl-input${isMasked ? ' is-masked' : ''}${isPassword ? ' has-eye' : ''}`}
+          aria-invalid={hasError || undefined}
         />
 
-        {/* 7. Typing Sparks Layer */}
+        {/* 7. Typing sparks layer */}
         {sparks.map((spark) => (
           <span
             key={spark.id}
             aria-hidden="true"
-            className="absolute rounded-full pointer-events-none z-30 transition-all ease-out"
+            className="cl-spark"
             style={{
               left: `${spark.x}px`,
               top: `${spark.y}px`,
@@ -343,43 +283,23 @@ export default function SciFiInput({
               backgroundColor: spark.color,
               boxShadow: `0 0 4px ${spark.color}`,
               transform: `translate(${spark.vx}px, ${spark.vy}px) scale(0)`,
-              opacity: 0,
-              transitionDuration: '280ms',
             }}
           />
         ))}
 
-        {/* 8. Password Toggle Button with 3D Y-axis Flip */}
+        {/* 8. Password toggle with 3D Y-axis flip */}
         {isPassword && (
           <button
             type="button"
             onClick={handleTogglePassword}
             aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 z-20 text-zinc-400 hover:text-white transition-colors cursor-pointer rounded-lg focus-visible:ring-1 focus-visible:ring-[var(--fp-accent,#fa5d19)] outline-none"
-            style={{ perspective: 600 }}
+            aria-pressed={showPassword}
+            className="cl-eye"
           >
-            {/* Eye Pulse Ripple on Click */}
-            {showEyePulse && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full border border-orange-500/80 animate-ping pointer-events-none"
-                style={{ animationDuration: '300ms' }}
-              />
-            )}
-
-            <div
-              className="transition-transform duration-250 ease-out"
-              style={{
-                transform: isEyeFlipping ? 'rotateY(180deg) scale(0.9)' : 'rotateY(0deg) scale(1)',
-                transformStyle: 'preserve-3d',
-              }}
-            >
-              {showPassword ? (
-                <EyeOff size={15} aria-hidden="true" className="text-orange-400" />
-              ) : (
-                <Eye size={15} aria-hidden="true" />
-              )}
-            </div>
+            {showEyePulse && <span aria-hidden="true" className="cl-eye-pulse" />}
+            <span className={`cl-eye-inner${isEyeFlipping ? ' is-flipping' : ''}${showPassword ? ' is-shown' : ''}`}>
+              {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+            </span>
           </button>
         )}
       </div>

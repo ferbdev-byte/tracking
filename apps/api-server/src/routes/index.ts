@@ -1,9 +1,11 @@
 import accountingRouter from './accounting';
+import bankIntegrationRouter from './bankIntegration';
 import { requireAuthSession } from '../middleware/authSession';
 import { getMySessions, revokeMySession } from '../controllers/mySessions';
 import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
-import { Router } from 'express';
 import { getTerms, acceptTerms } from '../controllers/terms';
+import { createSupportReport } from '../controllers/support';
+import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
 import { login, getMe, updateProfile, uploadMyAvatar, savePushToken, removePushToken, changePassword } from '../controllers/auth';
@@ -27,7 +29,7 @@ const router = Router();
 router.use(['/admin/system/health', '/admin/system/overview', '/admin/sessions/active'], devToolsEnabled);
 router.use('/dev', devRouter);
 
-const upload = multer({
+const upload = multer({ 
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
 });
@@ -47,7 +49,7 @@ const avatarStorage = multer.diskStorage({
     cb(null, userId + '-avatar' + ext);
   }
 });
-const avatarUpload = multer({
+const avatarUpload = multer({ 
   storage: avatarStorage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
@@ -75,12 +77,15 @@ router.use(authenticate);
 router.use(loadAuthContext);
 router.use(requireAuthSession);
 router.use('/accounting', accountingRouter);
+router.use('/bank-integration', bankIntegrationRouter);
 router.get('/auth/me/sessions', getMySessions);
 router.delete('/auth/me/sessions/:id', revokeMySession);
 router.post('/auth/logout', revokeMySession);
 
+// Cổng điều khoản mobile (RB-299): chỉ tài khoản đã đăng nhập, biên nhận theo tài khoản.
 router.get('/auth/terms', getTerms);
 router.post('/auth/terms/accept', acceptTerms);
+
 router.get('/auth/me', getMe);
 router.put('/auth/me', updateProfile);
 router.post('/auth/me/avatar', avatarUpload.single('avatar'), uploadMyAvatar);
@@ -130,6 +135,10 @@ const webReadLimiter = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: 
 router.post('/notifications/web/read', webReadLimiter, markWebNotificationsRead);
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
+
+// Hỗ trợ & báo lỗi từ mobile: không thêm bảng — ghi AuditLog + thông báo SUPER_ADMIN/IT.
+const supportReportLimiter = rateLimit({ windowMs: 10 * 60000, limit: 5, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}`, message: { error: 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau ít phút.', code: 'SUPPORT_RATE_LIMITED' } });
+router.post('/support/report', supportReportLimiter, createSupportReport);
 
 // Payroll System (Giai đoạn 1: Backend API & Database)
 import payrollRouter, { adminPayrollRouter } from './payroll';

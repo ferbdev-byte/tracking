@@ -6,8 +6,9 @@ const fixture = require('./accounting-fixture.cjs');
   const base = `http://127.0.0.1:${server.address().port}/api/v1/accounting`;
   const call = (path, who = 'maker', method = 'GET', body) => fetch(base + path, { method, headers: { 'X-Fixture-Actor': who, ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) }, body: body instanceof FormData ? body : body ? JSON.stringify(body) : undefined });
   try {
-    for (const who of ['maker', 'checker', 'it']) assert.equal((await call('/context', who)).status, 200);
-    for (const who of ['admin', 'manager', 'user']) {
+    for (const who of ['maker', 'checker']) assert.equal((await call('/context', who)).status, 200);
+    // IT is technical support (financial-audit F01): denied like every other non-accounting role.
+    for (const who of ['it', 'admin', 'manager', 'user']) {
       const before = f.probe.queries;
       for (const [method, path] of [['GET','/context'],['GET','/entries?month=2026-10'],['GET','/summary?month=2026-10'],['GET','/payroll-sources?month=2026-10'],['GET',`/entries/${f.ids.advance}`],['GET',`/entries/${f.ids.advance}/history`],['GET',`/documents/${randomUUID()}`],['POST','/entries'],['PUT',`/entries/${f.ids.advance}`],...['transition','payments','settlements','reconcile','adjustments','adjustment-decision','documents'].map(path=>['POST',`/entries/${f.ids.advance}/${path}`])]) assert.equal((await call(path,who,method,method==='GET'?undefined:{})).status,403,`${who} ${path}`);
       assert.equal(f.probe.queries, before, 'Forbidden role must not reach database or upload processing');

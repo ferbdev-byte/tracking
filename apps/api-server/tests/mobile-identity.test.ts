@@ -11,7 +11,7 @@ import { verifyFirebaseIdentity } from '../src/services/FirebaseIdentity';
 const db = prisma as any;
 const verify = verifyFirebaseIdentity as jest.Mock;
 const response = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn() } as any);
-const request = (body: object = { idToken: 'x'.repeat(60) }) => ({ body } as any);
+const request = (body: object = { idToken: 'x'.repeat(60) }) => ({ body, get: () => undefined } as any);
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.SELF_REGISTRATION_ENABLED = 'true';

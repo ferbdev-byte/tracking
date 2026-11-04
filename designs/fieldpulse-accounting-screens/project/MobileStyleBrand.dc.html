@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hướng A - Xanh thương hiệu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#F3F5FA;--surface:#FFFFFF;--line:#E3E7EF;--ink:#101828;--ink2:#475467;--navy:#16295A;--navy2:#22397A;--sky:#9FC2FF;--coral:#C2410C;--coralb:#FFE7DA;--blue:#1D4ED8;--blueb:#E2EBFF;--teal:#0F766E;--tealb:#D7F5EF;--violet:#6D28D9;--violetb:#EEE5FF;--amber:#92400E;--amberb:#FFF0D6;--ok:#0F6B45;--okb:#DDF5E8;--focus:#2F5BD3}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-direction:column;gap:6px;padding:10px 16px;background:#E6EAF2}
+.seg{display:flex;gap:2px;padding:2px;background:var(--surface);border-radius:10px;overflow-x:auto}
+.seg button{flex:none;min-height:40px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:8px;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff;font-weight:600}
+.sample{font:600 11px/16px "Be Vietnam Pro",sans-serif;color:var(--amber);background:var(--amberb);padding:4px 8px;border-radius:6px;align-self:flex-start}
+.hero{background:var(--navy);color:#fff;padding:12px 16px 72px;display:flex;flex-direction:column;gap:16px}
+.ibtn{all:unset;cursor:pointer;box-sizing:border-box;width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ibtn:focus-visible{outline:2px solid #fff}
+.shift{margin:-56px 16px 0;background:var(--surface);border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(22,41,90,.18)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px/16px "Be Vietnam Pro",sans-serif;white-space:nowrap}
+.btn{min-height:52px;border-radius:14px;border:0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;text-decoration:none;box-sizing:border-box}
+.btn.pri{background:var(--coral);color:#fff}
+.btn.sec{background:var(--blueb);color:var(--navy)}
+.h2{margin:0;font-size:17px;line-height:24px;font-weight:700}
+.sub{color:var(--ink2)}
+.note{color:var(--ink2);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sc{display:flex;flex-direction:column;gap:14px;padding:14px;border-radius:18px;text-decoration:none;min-height:108px;box-sizing:border-box;position:relative}
+.sc .ic{width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center}
+.sc b{font-size:15px;line-height:20px}
+.dot{position:absolute;top:12px;right:12px;width:10px;height:10px;border-radius:50%;background:var(--coral);border:2px solid #fff}
+.card{background:var(--surface);border-radius:18px}
+.row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid var(--line);min-height:60px;box-sizing:border-box;color:inherit;text-decoration:none}
+.row:first-child{border-top:0}
+.badge{flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:700 15px/1 "Be Vietnam Pro",sans-serif}
+.tabbar{position:sticky;bottom:0;display:flex;gap:4px;margin:0 12px 12px;padding:6px;background:var(--surface);border-radius:22px;box-shadow:0 8px 24px rgba(16,24,40,.12)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border-radius:16px;color:var(--ink2);text-decoration:none;font:600 11px/14px "Be Vietnam Pro",sans-serif}
+.tab[aria-current]{background:var(--navy);color:#fff}
+</style>
+</helmet>
+<div style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--ground)">
+  <div class="ctl">
+    <span class="sample">DỮ LIỆU MẪU · hướng A</span>
+    <div class="seg" role="group" aria-label="Ca hôm nay (bản mẫu)">
+      <button aria-pressed="{{cIdle}}" onClick="{{setIdle}}">Chưa vào ca</button>
+      <button aria-pressed="{{cAct}}" onClick="{{setAct}}">Trong ca</button>
+      <button aria-pressed="{{cBrk}}" onClick="{{setBrk}}">Tạm rời ca</button>
+      <button aria-pressed="{{cOT}}" onClick="{{setOT}}">Tăng ca</button>
+      <button aria-pressed="{{cEnd}}" onClick="{{setEnd}}">Đã kết thúc</button>
+    </div>
+  </div>
+
+  <header class="hero">
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3c-5.5 0-10 4.3-10 9.7C6 20 16 29 16 29s10-9 10-16.3C26 7.3 21.5 3 16 3Z" fill="#FF986A"></path><path d="M13 9h7M13 9v10M13 13.5h5.5" stroke="#16295A" stroke-width="2.4" stroke-linecap="round"></path></svg>
+      <span style="flex:1;font-weight:700;font-size:17px">FieldPulse</span>
+      <a href="MobileProfile.dc.html" class="ibtn" aria-label="Mở hồ sơ cá nhân" style="background:var(--navy2)"><span aria-hidden="true" style="font-weight:700">A</span></a>
+    </div>
+    <div>
+      <div style="color:var(--sky);font-weight:500">Chào A · Thứ Ba, 03/11/2026</div>
+      <h1 style="margin:2px 0 0;font-size:26px;line-height:34px;font-weight:800">{{headline}}</h1>
+    </div>
+  </header>
+
+  <main style="flex:1;display:flex;flex-direction:column;gap:22px;padding-bottom:20px">
+    <section class="shift" aria-labelledby="h-shift">
+      <div style="display:flex;align-items:center;gap:8px">
+        <h2 id="h-shift" class="h2" style="flex:1">Ca làm hôm nay</h2>
+        <span class="chip" style="background:{{chipBg}};color:{{chipFg}}"><span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:currentColor"></span>{{shiftLabel}}</span>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:12px">
+        <div style="flex:1">
+          <div class="note">Thời gian làm việc</div>
+          <div class="amt" style="font-size:40px;line-height:46px;font-weight:600;color:var(--navy)">{{timer}}</div>
+        </div>
+        <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="24" fill="none" stroke="#E2EBFF" stroke-width="6"></circle><circle cx="28" cy="28" r="24" fill="none" stroke="#C2410C" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{ring}} 151" transform="rotate(-90 28 28)"></circle></svg>
+      </div>
+      <div class="sub">{{hint}}</div>
+      <a class="btn {{btnCls}}" href="{{btnHref}}">{{btnLabel}}</a>
+      <div style="display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:500">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"></path><path d="m9 14 2 2 4-4"></path></svg>
+        <span role="status">{{syncLine}}</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-sc" style="padding:0 16px;display:flex;flex-direction:column;gap:10px">
+      <h2 id="h-sc" class="h2">Lối tắt của bạn</h2>
+      <div class="grid">
+        <a class="sc" href="MobilePay.dc.html" aria-label="Phiếu lương, có phiếu mới chưa xem" style="background:var(--blueb);color:var(--blue)">
+          <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path><path d="M16 15h2"></path></svg></span>
+          <span><b style="display:block;color:var(--ink)">Phiếu lương</b><span class="note" style="color:var(--blue)">Tháng 10 đã có</span></span>
+          <span class="dot" aria-hidden="true"></span>
+        </a>
+        <a class="sc" href="MobilePay.dc.html" aria-label="Bảng công, có bảng công mới chưa xem" style="background:var(--tealb);color:var(--teal)">
+          <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg></span>
+          <span><b style="display:block;color:var(--ink)">Bảng công</b><span class="note" style="color:var(--teal)">26 / 27 công</span></span>
+          <span class="dot" aria-hidden="true"></span>
+        </a>
+        <a class="sc" href="MobileLeave.dc.html" style="background:var(--coralb);color:var(--coral)">
+          <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4"></path><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="m9 14 2 2 4-4"></path></svg></span>
+          <span><b style="display:block;color:var(--ink)">Xin phép</b><span class="note" style="color:var(--coral)">1 đơn chờ duyệt</span></span>
+        </a>
+        <a class="sc" href="MobileReport.dc.html" style="background:var(--violetb);color:var(--violet)">
+          <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
+          <span><b style="display:block;color:var(--ink)">Báo cáo</b><span class="note" style="color:var(--violet)">Chưa gửi hôm nay</span></span>
+        </a>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-todo" style="padding:0 16px;display:flex;flex-direction:column;gap:10px">
+      <h2 id="h-todo" class="h2">Việc hôm nay</h2>
+      <div class="card">
+        <a class="row" href="MobileReport.dc.html">
+          <span class="badge" style="background:var(--amberb);color:var(--amber)" aria-hidden="true">1</span>
+          <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Báo cáo ngày chưa gửi</span><span class="note">Hạn trong hôm nay</span></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--ink2)"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+        <a class="row" href="MobileTasks.dc.html">
+          <span class="badge" style="background:var(--blueb);color:var(--blue)" aria-hidden="true">2</span>
+          <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">Công việc đang mở</span><span class="note">1 việc đến hạn hôm nay</span></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--ink2)"><path d="m9 6 6 6-6 6"></path></svg>
+        </a>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-wx" style="margin:0 16px;padding:16px;border-radius:18px;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#FF986A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="3"></circle><path d="M17.5 19H9a5 5 0 1 1 4.6-7h1.4a3.5 3.5 0 1 1 0 7"></path></svg>
+      <div style="flex:1;min-width:0"><h2 id="h-wx" class="h2" style="font-size:15px">Rạch Giá · Nhiều mây</h2><div style="color:var(--sky);font-size:12px">MET Norway · CC BY 4.0</div></div>
+      <div class="amt" style="font-size:30px;font-weight:600">31°</div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Thanh tab">
+    <a class="tab" href="MobileHome.dc.html" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-8 9 8"></path><path d="M5 10v10h14V10"></path></svg>Hôm nay</a>
+    <a class="tab" href="MobileShift.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Ca làm</a>
+    <a class="tab" href="MobileTasks.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11 3 3 8-8"></path><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path></svg>Công việc</a>
+    <a class="tab" href="MobilePay.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"></rect><path d="M3 10h18"></path></svg>Lương</a>
+    <a class="tab" href="MobileProfile.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Tôi</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { shift: 'idle' }; }
+  renderVals() {
+    const sh = this.state.shift;
+    const I = {
+      idle: ['Chưa vào ca', '#EEF1F6', '#475467', '00h 00m', 'Vào ca từ 07:30 đến 08:15.', 'Một ngày mới, một nhịp làm việc mới.', 'Bắt đầu ca', 'pri', 'MobileShift.dc.html', 0],
+      active: ['Trong ca', '#DDF5E8', '#0F6B45', '03h 12m', 'Ca làm đang mở · GPS đang ghi.', 'Công việc đang vào nhịp.', 'Mở Ca làm', 'pri', 'MobileShift.dc.html', 54],
+      brk: ['Tạm rời ca', '#FFF0D6', '#92400E', '02h 40m', 'Đang tạm rời ca · mở ca để tiếp tục.', 'Nghỉ một chút rồi quay lại nhé.', 'Mở Ca làm để tiếp tục', 'pri', 'MobileShift.dc.html', 45],
+      ot: ['Tăng ca', '#EEE5FF', '#6D28D9', '09h 05m', 'Đang tăng ca · GPS ghi tới 22:00.', 'Cảm ơn bạn đã ở lại thêm.', 'Mở Ca làm', 'pri', 'MobileShift.dc.html', 120],
+      end: ['Đã kết thúc', '#EEF1F6', '#475467', '09h 15m', 'Ca hôm nay đã kết thúc lúc 17:30.', 'Xong việc hôm nay rồi!', 'Xem lịch sử check-in & ca', 'sec', 'MobileHistory.dc.html', 151]
+    }[sh];
+    const set = (v) => () => this.setState({ shift: v });
+    return {
+      cIdle: sh === 'idle', cAct: sh === 'active', cBrk: sh === 'brk', cOT: sh === 'ot', cEnd: sh === 'end',
+      setIdle: set('idle'), setAct: set('active'), setBrk: set('brk'), setOT: set('ot'), setEnd: set('end'),
+      shiftLabel: I[0], chipBg: I[1], chipFg: I[2], timer: I[3], hint: I[4], headline: I[5],
+      btnLabel: I[6], btnCls: I[7], btnHref: I[8], ring: I[9],
+      syncLine: 'Dữ liệu của bạn đã được đồng bộ'
+    };
+  }
+}
+</script>
+</body>
+</html>

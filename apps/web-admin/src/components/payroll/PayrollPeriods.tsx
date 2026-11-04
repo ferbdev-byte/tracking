@@ -1,63 +1,37 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 
-import React, { useState, useEffect, useMemo, useSyncExternalStore, useRef } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect, useMemo, useSyncExternalStore, useRef, useId } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Banknote,
-  Plus,
-  Search,
-  Filter,
-  ChevronRight,
-  ShieldAlert,
-  AlertCircle,
-  FileText,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  X,
-  FileSpreadsheet
-} from 'lucide-react';
-import { getUserInfo, getToken } from '@/lib/auth';
-import { readPayrollPeriodSnapshot, writePayrollPeriodSnapshot, clearPayrollPeriodSnapshots } from '@/lib/payrollPeriodSnapshot';
+import { Plus, Search, Filter, ChevronRight, ChevronDown, AlertCircle, X, FileSpreadsheet } from 'lucide-react';
+import { getUserInfo } from '@/lib/auth';
 import {
   getPayrollPeriods,
   createPayrollPeriod,
   PayrollPeriodSummary,
   PayrollStatus,
-  formatVND,
-  PayrollApiError,
   formatPeriodName
 } from '@/lib/payrollApi';
-import { canViewPayroll, canManagePayroll } from '@/lib/auth';
+import { canViewPayroll, canManagePayroll, canPreparePayroll } from '@/lib/auth';
 import { useToast } from '@/components/providers/ToastProvider';
-import EmptyState3D from '@/components/ui/EmptyState3D';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip, type ChipTone } from '@/components/calm/Chip';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
+import '@/components/calm/payroll/calm-payroll.css';
 
 const emptySubscribe = () => () => {};
 
-const STATUS_BADGES: Record<PayrollStatus, { label: string; class: string; icon: React.ElementType }> = {
-  DRAFT: {
-    label: 'Bản nháp',
-    class: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    icon: Clock
-  },
-  PUBLISHED: {
-    label: 'Đã phát hành',
-    class: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
-    icon: CheckCircle2
-  },
-  REVOKED: {
-    label: 'Đã thu hồi',
-    class: 'bg-red-500/10 text-red-500 border border-red-500/20',
-    icon: XCircle
-  }
+const STATUS_BADGES: Record<PayrollStatus, { label: string; tone: ChipTone }> = {
+  DRAFT: { label: 'Bản nháp', tone: 'warn' },
+  PUBLISHED: { label: 'Đã phát hành', tone: 'ok' },
+  REVOKED: { label: 'Đã thu hồi', tone: 'danger' }
 };
 
 export default function PayrollPeriods({ month }: { month: string }) {
   const router = useRouter();
   const { showToast } = useToast();
+  const createTitleId = useId();
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -67,13 +41,15 @@ export default function PayrollPeriods({ month }: { month: string }) {
 
   const userInfo = isHydrated ? getUserInfo() : null;
   const isSuperAdmin = canManagePayroll(userInfo?.role);
+  const canPrepare = canPreparePayroll(userInfo?.role);
   const isAccountantOrAdmin = isHydrated ? canViewPayroll(userInfo?.role) : false;
 
   const currentYear = new Date().getFullYear();
   const requestGeneration = useRef(0);
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, month);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -109,12 +85,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
       return;
     }
     const generation = ++requestGeneration.current;
-    const actorToken = getToken();
-    const cacheKey = `${filterYear}:${filterStatus}`;
-    const cached = readPayrollPeriodSnapshot(actorToken, cacheKey);
-    if (cached) setPeriods(cached);
-    setLoading(!cached);
-    setRefreshing(true);
+    setLoading(true);
     setError(null);
     try {
       const yearParam = filterYear !== 'ALL' ? parseInt(filterYear, 10) : undefined;
@@ -122,11 +93,11 @@ export default function PayrollPeriods({ month }: { month: string }) {
         year: yearParam,
         status: filterStatus
       });
-      if (generation === requestGeneration.current && getToken() === actorToken) { setPeriods(data); writePayrollPeriodSnapshot(actorToken, cacheKey, data); }
+      if (generation === requestGeneration.current) setPeriods(data);
     } catch (err: any) {
-      if (generation === requestGeneration.current && getToken() === actorToken) { setError(err.message || 'Lỗi khi tải danh sách kỳ lương'); setPeriods([]); clearPayrollPeriodSnapshots(actorToken); }
+      if (generation === requestGeneration.current) setError(err.message || 'Lỗi khi tải danh sách kỳ lương');
     } finally {
-      if (generation === requestGeneration.current) { setLoading(false); setRefreshing(false); }
+      if (generation === requestGeneration.current) setLoading(false);
     }
   };
 
@@ -189,394 +160,263 @@ export default function PayrollPeriods({ month }: { month: string }) {
     }
   };
 
+  const hasFilter = !!searchQuery || filterStatus !== 'ALL';
+
   // 1. Chặn người dùng nếu không phải ACCOUNTANT hoặc SUPER_ADMIN
   if (isHydrated && !isAccountantOrAdmin) {
     return (
-      <section className="flex-1 flex flex-col items-center justify-center p-6 text-center" style={{ background: 'var(--fp-bg-base)' }}>
-        <div
-          className="p-8 rounded-2xl max-w-md w-full flex flex-col items-center shadow-2xl"
-          style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-        >
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 mb-4">
-            <ShieldAlert size={36} />
-          </div>
-          <h2 className="text-xl font-bold text-white mb-2">Quyền truy cập bị từ chối</h2>
-          <p className="text-[var(--fp-text-muted)] text-sm mb-6 leading-relaxed">
-            Hệ thống Bảng công chứa các thông tin bảo mật và chỉ dành riêng cho tài khoản
-            <span className="text-[var(--fp-accent)] font-semibold"> Kế toán (ACCOUNTANT), Quản trị cấp cao (SUPER_ADMIN) hoặc IT được cấp quyền</span>.
-          </p>
-          <Link
-            href="/"
-            className="px-5 py-2.5 rounded-xl font-medium text-sm text-white transition-all shadow-lg"
-            style={{ background: 'var(--fp-accent)' }}
-          >
-            Quay lại Bảng điều khiển
-          </Link>
-        </div>
+      <section className="py-stack">
+        <StateBlock
+          kind="forbidden"
+          title="Quyền truy cập bị từ chối"
+          role={userInfo?.role}
+          message={<>Hệ thống Bảng công chứa các thông tin bảo mật và chỉ dành riêng cho tài khoản <strong>Kế toán (ACCOUNTANT), Quản trị cấp cao (SUPER_ADMIN) hoặc IT được cấp quyền</strong>.</>}
+          actionLabel="Quay lại Bảng điều khiển"
+          actionHref="/"
+        />
       </section>
     );
   }
 
   return (
-    <section className="flex-1 p-6 overflow-y-auto" style={{ background: 'var(--fp-bg-base)' }}>
-      <div className="max-w-6xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight flex items-center gap-3">
-              <span className="p-2.5 rounded-xl bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] border border-[var(--fp-accent)]/20">
-                <FileSpreadsheet size={26} />
-              </span>
-              Lập & gửi lương
-            </h2>
-            <p className="text-[var(--fp-text-secondary)] mt-1 text-sm">
-              Kỳ công đã nhập từ Excel và phiếu lương. Không tự lấy số giờ từ app để ghi đè công đã duyệt.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2 items-start">
-            {isSuperAdmin && <button type="button" onClick={() => setIsImportModalOpen(true)} className="px-5 py-3 rounded-xl bg-[var(--fp-accent)] text-white text-sm font-bold flex gap-2 items-center"><FileSpreadsheet size={18} />Bắt đầu · Tải Excel chấm công</button>}
-            <details className="relative text-sm"><summary className="cursor-pointer px-4 py-3 border border-[var(--fp-border)] rounded-xl">Thiết lập & thao tác khác</summary><div className="mt-2 rounded-xl border border-[var(--fp-border)] p-3 bg-[var(--fp-surface)] space-y-2"><button type="button" onClick={() => setIsSalaryProfileModalOpen(true)} className="block text-left text-indigo-300 p-2">Hồ sơ lương nhân viên</button>{isSuperAdmin && <button type="button" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }} className="block text-left p-2">Tạo kỳ trống thủ công</button>}</div></details>
-          </div>
-        </div>
-        <div className="rounded-xl border border-[var(--fp-border)] px-4 py-3 text-sm text-[var(--fp-text-secondary)]">{refreshing && !loading && <span role="status" className="block text-xs mb-2">Đang cập nhật danh sách mới nhất…</span>}<strong className="text-white">Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
-
-        {/* Lỗi nếu có */}
-        {error && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex items-center gap-3">
-            <AlertCircle size={20} className="shrink-0" />
-            <div className="flex-1">{error}</div>
-            <button
-              onClick={fetchPeriods}
-              className="px-3 py-1 bg-red-500/20 hover:bg-red-500/30 rounded-lg text-xs font-semibold text-red-300 transition-colors"
-            >
-              Thử lại
-            </button>
-          </div>
-        )}
-
-        {/* Toolbar & Filters */}
-        <div
-          className="flex flex-col md:flex-row gap-4 p-4 rounded-xl"
-          style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-        >
-          {/* Ô tìm kiếm */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)]" size={18} />
-            <input
-              type="text"
-              placeholder="Tìm theo tên kỳ công hoặc ghi chú..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white placeholder-[var(--fp-text-muted)] text-sm focus:outline-none focus:border-[var(--fp-accent)] transition-colors"
-            />
-          </div>
-
-          {/* Lọc Trạng thái */}
-          <div className="flex items-center gap-2">
-            <Filter size={18} className="text-[var(--fp-text-muted)] shrink-0" />
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value as any)}
-              className="px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="DRAFT">Đang chuẩn bị</option>
-              <option value="PUBLISHED">Đã gửi cho nhân viên</option>
-              <option value="REVOKED">Đã thu hồi</option>
-            </select>
-          </div>
+    <section ref={motionScope} data-fp-motion-scope className="py-stack" style={{ gap: 16 }}>
+      {/* Header */}
+      <div className="py-head" style={{ alignItems: 'center' }}>
+        <div className="py-head-text" style={{ flex: '1 1 320px' }}>
+          <h2 data-fp-motion="heading" className="py-h2" style={{ fontSize: 20, lineHeight: '28px' }}>Lập & gửi lương</h2>
+          <p className="py-muted" style={{ margin: '2px 0 0' }}>
+            Kỳ công đã nhập từ Excel và phiếu lương. Không tự lấy số giờ từ app để ghi đè công đã duyệt.
+          </p>
         </div>
 
-        {/* Bảng danh sách kỳ lương */}
-        {loading ? (
-          <div
-            className="overflow-hidden rounded-xl border border-[var(--fp-border)] bg-[var(--fp-surface)] animate-pulse"
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Kỳ lương</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Tháng / Năm</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Số phiếu</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Trạng thái</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider text-right">Chi tiết</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--fp-border)]">
-                  {[1, 2, 3, 4, 5].map((i) => (
-                    <tr key={i} className="h-16">
-                      <td className="p-4">
-                        <div className="h-4 w-48 bg-slate-700/50 rounded mb-1.5" />
-                        <div className="h-3 w-32 bg-slate-700/30 rounded" />
-                      </td>
-                      <td className="p-4"><div className="h-4 w-20 bg-slate-700/50 rounded" /></td>
-                      <td className="p-4"><div className="h-4 w-16 bg-slate-700/50 rounded" /></td>
-                      <td className="p-4"><div className="h-6 w-24 bg-slate-700/40 rounded-full" /></td>
-                      <td className="p-4 text-right"><div className="h-4 w-8 bg-slate-700/40 rounded ml-auto" /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <div className="py-row">
+          {canPrepare && <button type="button" onClick={() => setIsImportModalOpen(true)} className="calm-btn calm-btn--primary"><FileSpreadsheet size={16} aria-hidden="true" />Bắt đầu · Tải Excel chấm công</button>}
+          <details className="py-menu">
+            <summary aria-haspopup="menu">Thêm <ChevronDown size={14} aria-hidden="true" /></summary>
+            <div className="py-menu-list" role="menu" aria-label="Thiết lập & thao tác khác">
+              <button type="button" role="menuitem" onClick={() => setIsSalaryProfileModalOpen(true)}>Hồ sơ lương nhân viên</button>
+              {isSuperAdmin && <button type="button" role="menuitem" onClick={() => { handleMonthYearChange(Number(month.slice(5)), Number(month.slice(0,4))); setIsCreateModalOpen(true); }}>Tạo kỳ trống thủ công</button>}
             </div>
-          </div>
-        ) : filteredPeriods.length === 0 ? (
-          <div
-            className="py-12"
-            style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: '16px' }}
+          </details>
+        </div>
+      </div>
+      <div className="py-card py-card--pad py-muted"><strong style={{ color: 'var(--calm-ink)' }}>Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong style={{ color: 'var(--calm-ink)' }}>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
+
+      {/* Lỗi nếu có */}
+      {error && <StateBlock kind="error" title="Lỗi khi tải danh sách kỳ lương" message={error} actionLabel="Thử lại" onAction={fetchPeriods} />}
+
+      {/* Toolbar & Filters */}
+      <div className="py-card py-card--pad py-row">
+        {/* Ô tìm kiếm */}
+        <label className="py-row" style={{ flex: '1 1 260px', gap: 6, flexWrap: 'nowrap' }}>
+          <Search size={16} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', flex: 'none' }} />
+          <input
+            type="text"
+            className="py-inp"
+            placeholder="Tìm theo tên kỳ công hoặc ghi chú..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Tìm kỳ công"
+          />
+        </label>
+
+        {/* Lọc Trạng thái */}
+        <label className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+          <Filter size={16} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', flex: 'none' }} />
+          <select
+            className="py-inp"
+            style={{ width: 'auto' }}
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as any)}
+            aria-label="Lọc theo trạng thái bảng công"
           >
-            <EmptyState3D
-              enable3D={false}
-              icon={<FileSpreadsheet size={32} className="text-[var(--fp-accent)]" />}
-              title="Chưa có kỳ công nào"
-              description={
-                searchQuery || filterStatus !== 'ALL'
-                  ? 'Không có kỳ công nào phù hợp với bộ lọc tìm kiếm hiện tại.'
-                  : 'Nhập Excel chấm công đã kiểm tra. Hệ thống sẽ tạo kỳ nháp cho tháng trong file; hãy kiểm tra lại tháng trước khi xác nhận.'
-              }
-              action={
-                searchQuery || filterStatus !== 'ALL' ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setFilterStatus('ALL');
-                    }}
-                    className="px-4 py-2 text-xs font-semibold bg-[var(--fp-bg-base)] text-[var(--fp-accent)] border border-[var(--fp-border)] rounded-lg hover:border-[var(--fp-accent)] transition-colors"
-                  >
-                    Xóa tất cả bộ lọc
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsImportModalOpen(true)}
-                    disabled={!isSuperAdmin}
-                    className="px-4 py-2 text-xs font-semibold text-white rounded-lg transition-colors shadow-md"
-                    style={{ background: 'var(--fp-accent)' }}
-                  >
-                    {isSuperAdmin ? 'Nhập Excel để bắt đầu' : 'Chờ người có quyền lập kỳ'}
-                  </button>
-                )
-              }
-            />
-          </div>
-        ) : (
-          <div
-            className="overflow-hidden rounded-xl border border-[var(--fp-border)] shadow-xl"
-            style={{ background: 'var(--fp-surface)' }}
-          >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--fp-border)] bg-[var(--fp-bg-base)]">
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Tên kỳ công</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Thời gian</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider text-center">Số phiếu</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Trạng thái</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider">Người tạo</th>
-                    <th className="p-4 text-xs font-semibold text-[var(--fp-text-muted)] uppercase tracking-wider text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--fp-border)]">
-                  {filteredPeriods.map((period) => {
-                    const badgeInfo = STATUS_BADGES[period.status] || STATUS_BADGES.DRAFT;
-                    const BadgeIcon = badgeInfo.icon;
-                    return (
-                      <tr
-                        key={period.id}
-                        onClick={() => router.push(`/payroll/${period.id}`)}
-                        className="group hover:bg-[var(--fp-bg-base)]/60 cursor-pointer transition-colors"
-                      >
-                        <td className="p-4">
-                          <div className="font-semibold text-white group-hover:text-[var(--fp-accent)] transition-colors flex items-center gap-2">
-                            <FileText size={16} className="text-[var(--fp-accent)]" />
-                            {formatPeriodName(period.name)}
-                          </div>
-                          {period.note && (
-                            <div className="text-xs text-[var(--fp-text-muted)] mt-0.5 line-clamp-1">
-                              {period.note}
-                            </div>
-                          )}
-                        </td>
+            <option value="ALL">Tất cả trạng thái</option>
+            <option value="DRAFT">Đang chuẩn bị</option>
+            <option value="PUBLISHED">Đã gửi cho nhân viên</option>
+            <option value="REVOKED">Đã thu hồi</option>
+          </select>
+        </label>
+      </div>
 
-                        <td className="p-4">
-                          <span className="text-sm font-medium text-white">
-                            Tháng {period.month} / {period.year}
-                          </span>
-                        </td>
-
-                        <td className="p-4 text-center">
-                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700">
-                            {period.slipCount} phiếu
-                          </span>
-                        </td>
-
-                        <td className="p-4">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
-                            <BadgeIcon size={13} />
-                            Công: {badgeInfo.label}
-                          </span><small className="block text-xs text-[var(--fp-text-secondary)] mt-2">Phiếu lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã gửi' : period.salaryStatus === 'REVOKED' ? 'Đã thu hồi' : period.salaryStatus === 'DRAFT' ? 'Còn phiếu chưa gửi' : 'Chưa có thông tin'}</small>
-                        </td>
-
-                        <td className="p-4 text-xs text-[var(--fp-text-secondary)]">
-                          {period.creator?.fullName || period.creator?.username || 'Hệ thống'}
-                        </td>
-
-                        <td className="p-4 text-right">
-                          <button type="button" onClick={event => { event.stopPropagation(); router.push(`/payroll/${period.id}`); }} className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--fp-accent)] group-hover:translate-x-1 transition-transform">
-                            {period.status === 'DRAFT' ? 'Tiếp tục lập lương' : 'Xem kỳ đã xử lý'}
-                            <ChevronRight size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* Modal Tạo kỳ lương mới */}
-        {isCreateModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-            <div
-              className="w-full max-w-md rounded-2xl shadow-2xl p-6 relative"
-              style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
-            >
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--fp-border)]">
-                <div className="flex items-center gap-2.5">
-                  <span className="p-2 rounded-lg bg-[var(--fp-accent)]/10 text-[var(--fp-accent)]">
-                    <Plus size={20} />
-                  </span>
-                  <h3 className="text-lg font-bold text-white">Tạo kỳ công mới</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="text-[var(--fp-text-muted)] hover:text-white p-1 rounded-lg transition-colors"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              {createError && (
-                <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-                  <AlertCircle size={16} className="shrink-0" />
-                  <span>{createError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCreateSubmit} className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--fp-text-secondary)] mb-1.5">
-                      Tháng <span className="text-red-400">*</span>
-                    </label>
-                    <select
-                      value={createMonth}
-                      onChange={(e) => handleMonthYearChange(parseInt(e.target.value, 10), createYear)}
-                      className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
+      {/* Bảng danh sách kỳ lương */}
+      {loading ? (
+        <StateBlock kind="loading" title="Đang tải danh sách kỳ lương" lines={5} />
+      ) : filteredPeriods.length === 0 ? (
+        <StateBlock
+          kind="empty"
+          title="Chưa có kỳ công nào"
+          message={hasFilter
+            ? 'Không có kỳ công nào phù hợp với bộ lọc tìm kiếm hiện tại.'
+            : 'Nhập Excel chấm công đã kiểm tra. Hệ thống sẽ tạo kỳ nháp cho tháng trong file; hãy kiểm tra lại tháng trước khi xác nhận.'}
+          actionLabel={hasFilter ? 'Xóa tất cả bộ lọc' : canPrepare ? 'Nhập Excel để bắt đầu' : 'Chờ người có quyền lập kỳ'}
+          onAction={hasFilter
+            ? () => { setSearchQuery(''); setFilterStatus('ALL'); }
+            : () => { if (canPrepare) setIsImportModalOpen(true); }}
+        />
+      ) : (
+        <section className="py-card" aria-label="Danh sách kỳ công">
+          <div className="py-table-wrap">
+            <table className="py-table" style={{ minWidth: 760 }}>
+              <thead>
+                <tr>
+                  <th scope="col">Tên kỳ công</th>
+                  <th scope="col">Thời gian</th>
+                  <th scope="col" className="py-c">Số phiếu</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Người tạo</th>
+                  <th scope="col" className="py-r">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPeriods.map((period) => {
+                  const badgeInfo = STATUS_BADGES[period.status] || STATUS_BADGES.DRAFT;
+                  return (
+                    <tr
+                      key={period.id}
+                      onClick={() => router.push(`/payroll/${period.id}`)}
+                      className="py-rowclick"
                     >
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                        <option key={m} value={m}>
-                          Tháng {m}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                      <td>
+                        <div className="py-strong" style={{ color: 'var(--calm-navy)' }}>{formatPeriodName(period.name)}</div>
+                        {period.note && (
+                          <div className="py-sub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 320 }}>
+                            {period.note}
+                          </div>
+                        )}
+                      </td>
 
-                  <div>
-                    <label className="block text-xs font-medium text-[var(--fp-text-secondary)] mb-1.5">
-                      Năm <span className="text-red-400">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      value={createYear}
-                      onChange={(e) => handleMonthYearChange(createMonth, parseInt(e.target.value, 10) || currentYear)}
-                      min={2020}
-                      max={2050}
-                      className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
-                      required
-                    />
-                  </div>
-                </div>
+                      <td>Tháng {period.month} / {period.year}</td>
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--fp-text-secondary)] mb-1.5">
-                    Tên kỳ công <span className="text-red-400">*</span>
-                  </label>
+                      <td className="py-c"><Chip tone="mute">{period.slipCount} phiếu</Chip></td>
+
+                      <td>
+                        <Chip tone={badgeInfo.tone}>Công: {badgeInfo.label}</Chip>
+                        <small className="py-sub" style={{ marginTop: 4 }}>Phiếu lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã gửi' : period.salaryStatus === 'REVOKED' ? 'Đã thu hồi' : period.salaryStatus === 'DRAFT' ? 'Chưa gửi' : 'Chưa có thông tin'}</small>
+                      </td>
+
+                      <td className="py-muted">
+                        {period.creator?.fullName || period.creator?.username || 'Hệ thống'}
+                      </td>
+
+                      <td className="py-r">
+                        <button type="button" onClick={event => { event.stopPropagation(); router.push(`/payroll/${period.id}`); }} className={`calm-btn calm-btn--sm${period.status === 'DRAFT' ? ' calm-btn--primary' : ''}`}>
+                          {period.status === 'DRAFT' ? 'Tiếp tục lập lương' : 'Xem kỳ đã xử lý'}
+                          <ChevronRight size={14} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Modal Tạo kỳ lương mới */}
+      {isCreateModalOpen && (
+        <div className="py-modal-bg">
+          <div className="py-modal py-modal--md" role="dialog" aria-modal="true" aria-labelledby={createTitleId}>
+            <div className="py-modal-head">
+              <div className="py-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                <span className="py-avatar" aria-hidden="true" style={{ background: 'var(--calm-navy-tint)', color: 'var(--calm-navy)' }}><Plus size={18} /></span>
+                <h3 id={createTitleId} className="py-modal-title">Tạo kỳ công mới</h3>
+              </div>
+              <button type="button" onClick={() => setIsCreateModalOpen(false)} className="py-iconbtn" aria-label="Đóng tạo kỳ công">
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            {createError && (
+              <div className="py-alert py-row" role="alert" style={{ gap: 8, flexWrap: 'nowrap' }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flex: 'none' }} />
+                <span>{createError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateSubmit} className="py-stack">
+              <div className="py-row">
+                <label className="py-field" style={{ flex: '1 1 140px' }}>
+                  <span className="py-lbl">Tháng <span style={{ color: 'var(--calm-danger-text)' }}>*</span></span>
+                  <select className="py-inp" value={createMonth} onChange={(e) => handleMonthYearChange(parseInt(e.target.value, 10), createYear)}>
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                      <option key={m} value={m}>Tháng {m}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="py-field" style={{ flex: '1 1 140px' }}>
+                  <span className="py-lbl">Năm <span style={{ color: 'var(--calm-danger-text)' }}>*</span></span>
                   <input
-                    type="text"
-                    value={createName}
-                    onChange={(e) => setCreateName(e.target.value)}
-                    placeholder="VD: Bảng công Tháng 10/2026"
-                    className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)]"
+                    type="number"
+                    className="py-inp"
+                    value={createYear}
+                    onChange={(e) => handleMonthYearChange(createMonth, parseInt(e.target.value, 10) || currentYear)}
+                    min={2020}
+                    max={2050}
                     required
                   />
-                </div>
+                </label>
+              </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[var(--fp-text-secondary)] mb-1.5">
-                    Ghi chú bổ sung
-                  </label>
-                  <textarea
-                    value={createNote}
-                    onChange={(e) => setCreateNote(e.target.value)}
-                    rows={3}
-                    placeholder="Ghi chú về kỳ công (nếu có)..."
-                    className="w-full px-3 py-2 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-sm focus:outline-none focus:border-[var(--fp-accent)] resize-none"
-                  />
-                </div>
+              <label className="py-field">
+                <span className="py-lbl">Tên kỳ công <span style={{ color: 'var(--calm-danger-text)' }}>*</span></span>
+                <input
+                  type="text"
+                  className="py-inp"
+                  value={createName}
+                  onChange={(e) => setCreateName(e.target.value)}
+                  placeholder="VD: Bảng công Tháng 10/2026"
+                  required
+                />
+              </label>
 
-                <div className="pt-2 flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
-                    disabled={createSubmitting}
-                    className="px-4 py-2 rounded-xl text-sm font-medium text-[var(--fp-text-secondary)] hover:text-white transition-colors"
-                  >
-                    Hủy bỏ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={createSubmitting}
-                    className="px-5 py-2 rounded-xl text-sm font-medium text-white shadow-lg transition-all disabled:opacity-50"
-                    style={{ background: 'var(--fp-accent)' }}
-                  >
-                    {createSubmitting ? 'Đang khởi tạo...' : 'Tạo kỳ công'}
-                  </button>
-                </div>
-              </form>
-            </div>
+              <label className="py-field">
+                <span className="py-lbl">Ghi chú bổ sung</span>
+                <textarea
+                  className="py-inp"
+                  value={createNote}
+                  onChange={(e) => setCreateNote(e.target.value)}
+                  rows={3}
+                  placeholder="Ghi chú về kỳ công (nếu có)..."
+                />
+              </label>
+
+              <div className="py-modal-foot">
+                <button type="button" onClick={() => setIsCreateModalOpen(false)} disabled={createSubmitting} className="calm-btn">
+                  Hủy bỏ
+                </button>
+                <button type="submit" disabled={createSubmitting} className="calm-btn calm-btn--primary" aria-busy={createSubmitting}>
+                  {createSubmitting ? 'Đang khởi tạo...' : 'Tạo kỳ công'}
+                </button>
+              </div>
+            </form>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Modal Nhập bảng chấm công từ Excel */}
-        <TimesheetImportModal
-          initialMonth={Number(month.slice(5))}
-          initialYear={Number(month.slice(0, 4))}
-          standardWorkDays={28}
-          open={isImportModalOpen}
-          onClose={() => setIsImportModalOpen(false)}
-          onSuccess={(periodId) => {
+      {/* Modal Nhập bảng chấm công từ Excel */}
+      <TimesheetImportModal
+        initialMonth={Number(month.slice(5))}
+        initialYear={Number(month.slice(0, 4))}
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={(periodId) => {
+          fetchPeriods();
+          router.push(`/payroll/${periodId}?prepare=1`);
+        }}
+      />
+
+      {/* Modal Nhập hồ sơ lương từ Excel / Dán bảng */}
+      {isSalaryProfileModalOpen && (
+        <SalaryProfileImportModal
+          onClose={() => setIsSalaryProfileModalOpen(false)}
+          onSuccess={() => {
+            setIsSalaryProfileModalOpen(false);
             fetchPeriods();
-            router.push(`/payroll/${periodId}?prepare=1`);
           }}
         />
-
-        {/* Modal Nhập hồ sơ lương từ Excel / Dán bảng */}
-        {isSalaryProfileModalOpen && (
-          <SalaryProfileImportModal
-            onClose={() => setIsSalaryProfileModalOpen(false)}
-            onSuccess={() => {
-              setIsSalaryProfileModalOpen(false);
-              fetchPeriods();
-            }}
-          />
-        )}
-      </div>
+      )}
     </section>
   );
 }

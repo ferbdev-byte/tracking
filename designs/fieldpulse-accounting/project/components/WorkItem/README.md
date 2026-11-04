@@ -1,0 +1,1 @@
+WorkItem is one line of the to-do list: what needs doing, where, and one button that opens it. It is the first thing on Tổng quan and Cần xử lý. The title states a count and an object ("3 giao dịch chưa phân loại"); detail goes in the drawer. The consumer provides the count and the route.

@@ -100,7 +100,7 @@ export function UndoSnackbarProvider({ children }: { children: React.ReactNode }
     <UndoContext.Provider value={{ triggerUndo, cancelPending }}>
       {children}
       {(isOpen || activeAction) && (
-        <div className="ux u071-snack-host" aria-live="polite">
+        <div className="fp-calm u071-snack-host" aria-live="polite">
           <div
             className={`u071-snack ${isOpen ? 'is-open' : ''}`}
             role="status"

@@ -1,10 +1,13 @@
 import { memo } from 'react';
-import { AlertTriangle, WifiOff, RefreshCw, Search, ChevronRight } from 'lucide-react';
+import { AlertTriangle, WifiOff, RefreshCw, ChevronRight } from 'lucide-react';
 import { EmployeeDetail } from '../../hooks/useRealtimeTracking';
-import EmptyState3D from '../ui/EmptyState3D';
+import { Chip } from '../calm/Chip';
+import { StateBlock } from '../calm/StateBlock';
+import { trackingTone, trackingDotColor, type TrackingTone } from '../calm/dashboard/dashboardLogic';
+import '../calm/dashboard/calm-dashboard.css';
 
 /* ────────────────────────────────────────────────────────
-   Utility helpers
+   Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
 
 export function getLastSeenText(deviceTime?: string | null): string {
@@ -20,112 +23,69 @@ export function getLastSeenText(deviceTime?: string | null): string {
   return 'Mất tín hiệu';
 }
 
-export function getTrackingBadge(status?: string): { label: string; className: string } {
+export function getTrackingBadge(status?: string): { label: string; className: string; tone: TrackingTone } {
+  const tone = trackingTone(status);
   switch (status) {
-    case 'LIVE':               return { label: 'Trực tuyến',    className: 'badge-live' };
-    case 'RECENT':             return { label: 'Gần đây',  className: 'badge-recent' };
-    case 'STALE':              return { label: 'Trễ tín hiệu',   className: 'badge-stale' };
-    case 'GPS_STALE_HEARTBEAT_RECENT': return { label: 'Đợi GPS', className: 'badge-stale' };
-    case 'OFFLINE':            return { label: 'Ngoại tuyến', className: 'badge-offline' };
-    case 'NOT_TRACKING':       return { label: 'Mất GPS',  className: 'badge-nogps' };
-    default:                   return { label: 'Chưa vào ca',className: 'badge-nogps' };
+    case 'LIVE':               return { label: 'Trực tuyến',    className: 'badge-live', tone };
+    case 'RECENT':             return { label: 'Gần đây',  className: 'badge-recent', tone };
+    case 'STALE':              return { label: 'Trễ tín hiệu',   className: 'badge-stale', tone };
+    case 'GPS_STALE_HEARTBEAT_RECENT': return { label: 'Đợi GPS', className: 'badge-stale', tone };
+    case 'OFFLINE':            return { label: 'Ngoại tuyến', className: 'badge-offline', tone };
+    case 'NOT_TRACKING':       return { label: 'Mất GPS',  className: 'badge-nogps', tone };
+    default:                   return { label: 'Chưa vào ca',className: 'badge-nogps', tone };
   }
 }
 
+const DOT_COLORS: Record<string, string> = {
+  LIVE:    'var(--calm-success-text)',
+  RECENT:  'var(--calm-navy)',
+  STALE:   'var(--calm-warning-text)',
+  OFFLINE: 'var(--calm-danger-text)',
+};
+
 /* ── Status dot ───────────────────────────────────────── */
 export function StatusDot({ status }: { status?: string }) {
-  const colors: Record<string, string> = {
-    LIVE:    'var(--fp-live)',
-    RECENT:  'var(--fp-recent)',
-    STALE:   'var(--fp-stale)',
-    OFFLINE: 'var(--fp-offline)',
-  };
-  const color = colors[status || ''] || 'var(--fp-text-muted)';
+  const color = DOT_COLORS[status || ''] || 'var(--calm-ink-subtle)';
   const isLive = status === 'LIVE';
   return (
-    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-      {isLive && (
-        <span
-          className="animate-fp-ping"
-          style={{
-            position: 'absolute', inset: 0, borderRadius: '50%',
-            background: color, opacity: 0.5,
-          }}
-        />
-      )}
-      <span style={{ width: 8, height: 8, borderRadius: '50%', background: color, position: 'relative', display: 'block', flexShrink: 0 }} />
+    <span className="calm-status-dot" aria-hidden="true">
+      {isLive && <span className="is-ping animate-fp-ping" style={{ background: color }} />}
+      <span style={{ background: color }} />
     </span>
   );
 }
 
 /* ── Employee Avatar ──────────────────────────────────── */
 export function EmployeeAvatar({
-  name, userId, status, isSelected, avatarUrl,
+  name, userId, status, isSelected, avatarUrl, size = 'md',
 }: {
-  name?: string; userId: string; status?: string; isSelected: boolean; avatarUrl?: string | null;
+  name?: string; userId: string; status?: string; isSelected: boolean; avatarUrl?: string | null; size?: 'md' | 'lg';
 }) {
   const initials = (name || userId).slice(0, 2).toUpperCase();
-  const isLive = status === 'LIVE' || status === 'RECENT';
+  const dot = trackingDotColor(status);
 
   return (
-    <div style={{ position: 'relative', flexShrink: 0 }}>
-      <div
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 10,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 14,
-          fontWeight: 800,
-          letterSpacing: '0.03em',
-          overflow: 'hidden',
-          color: isSelected ? 'white' : isLive ? 'var(--fp-text-primary)' : 'var(--fp-text-secondary)',
-          background: isSelected
-            ? 'var(--fp-accent)'
-            : isLive
-              ? 'linear-gradient(135deg, var(--fp-bg-elevated) 0%, var(--fp-accent) 100%)'
-              : 'var(--fp-bg-panel)',
-          boxShadow: isSelected ? '0 4px 12px var(--fp-accent-glow)' : undefined,
-          userSelect: 'none',
-        }}
-      >
-        {avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={avatarUrl}
-            alt={name || userId}
-            loading="lazy"
-            decoding="async"
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-          />
-        ) : initials}
-      </div>
+    <span className={`calm-av${isSelected ? ' is-on' : ''}${size === 'lg' ? ' calm-av--lg' : ''}`} aria-hidden="true">
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="calm-av-img"
+          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+        />
+      ) : initials}
       {/* Status indicator */}
-      <span
-        style={{
-          position: 'absolute',
-          bottom: -2,
-          right: -2,
-          width: 11,
-          height: 11,
-          borderRadius: '50%',
-          border: '2px solid var(--fp-bg-panel)',
-          background: status === 'LIVE' ? 'var(--fp-live)'
-            : status === 'RECENT' ? 'var(--fp-recent)'
-            : status === 'STALE' ? 'var(--fp-stale)'
-            : 'var(--fp-offline)',
-        }}
-      />
-    </div>
+      <span className="calm-av-dot" style={{ background: dot }} />
+    </span>
   );
 }
 
 /* ── Employee Row ─────────────────────────────────────── */
 export const EmployeeRow = memo(({
-  m, emp, isAttention, now, isSelected, onSelectEmployee, index
+  m, emp, isAttention, now, isSelected, onSelectEmployee,
 }: {
   m: any;
   emp?: EmployeeDetail;
@@ -137,14 +97,12 @@ export const EmployeeRow = memo(({
 }) => {
   const badge = getTrackingBadge(m.trackingStatus);
   const staleMinutes = isAttention ? Math.floor((now - new Date(m.deviceTime).getTime()) / 60000) : 0;
-  // Cap the animation delay so very long lists don't wait forever
-  const animDelay = Math.min(index * 0.05, 1.5);
 
   return (
     <button
       type="button"
-      className={`employee-row animate-fp-fade-up ${isSelected ? 'selected' : ''}`}
-      style={{ animationDelay: `${0.2 + animDelay}s` }}
+      aria-pressed={isSelected}
+      className="calm-row"
       onClick={() => { if (emp) onSelectEmployee(emp); }}
     >
       <EmployeeAvatar
@@ -155,72 +113,51 @@ export const EmployeeRow = memo(({
         avatarUrl={emp?.avatarUrl}
       />
 
-      <div className="flex-1 min-w-0 text-left">
-        {/* Row 1: Name + Badge */}
-        <div className="flex items-center justify-between gap-2 mb-[3px]">
-          <p className={`text-[15px] font-bold truncate leading-snug ${isSelected ? 'text-[var(--fp-accent)]' : 'text-[var(--fp-text-primary)]'}`}>
-            {m.userName || m.userId}
-          </p>
-          {isAttention ? (
-            <span className="badge-attention shrink-0">
-              <AlertTriangle size={10} aria-hidden="true" />
-              {staleMinutes}m
-            </span>
-          ) : (
-            <span className={`${badge.className} shrink-0`}>{badge.label}</span>
-          )}
-        </div>
+      <span className="calm-row-main">
+        <span className="calm-row-name">{m.userName || m.userId}</span>
+        <span className="calm-row-sub calm-small">
+          {m.department || 'Chưa phân phòng'}
+          {m.team ? ` · ${m.team}` : ''}
+          {` · ${getLastSeenText(m.deviceTime)}`}
+        </span>
+      </span>
 
-        {/* Row 2: Department + Time */}
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[13px] text-[var(--fp-text-secondary)] truncate">
-            {m.department || 'Chưa phân phòng'}
-            {m.team ? ` · ${m.team}` : ''}
-          </p>
-          <p className="text-xs text-[var(--fp-text-muted)] shrink-0 tabular-nums">
-            {getLastSeenText(m.deviceTime)}
-          </p>
-        </div>
-      </div>
+      {isAttention ? (
+        <Chip tone="warn">
+          <AlertTriangle size={12} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 4 }} />
+          {staleMinutes}m
+        </Chip>
+      ) : (
+        <Chip tone={badge.tone}>{badge.label}</Chip>
+      )}
 
       {/* Arrow hint on selected */}
-      {isSelected && (
-        <ChevronRight size={16} style={{ color: 'var(--fp-accent)', flexShrink: 0 }} aria-hidden="true" />
-      )}
+      {isSelected && <ChevronRight size={16} className="calm-row-chev" aria-hidden="true" />}
     </button>
   );
 });
 EmployeeRow.displayName = 'EmployeeRow';
 
-/* ── Connection Pill ─────────────────────────────────── */
+/* ── Connection Pill (không render trên dashboard — DB-H03 CHƯA CÓ UI, giữ export) ── */
 export function ConnectionPill({ status }: { status: string }) {
   if (status === 'CONNECTED') {
-    return (
-      <span className="conn-pill connected">
-        <span className="w-1.5 h-1.5 rounded-full bg-[var(--fp-live)] animate-[fp-ping_2s_infinite] shrink-0 inline-block" />
-        Trực tuyến
-      </span>
-    );
+    return <Chip tone="ok">Trực tuyến</Chip>;
   }
   if (status === 'RECONNECTING') {
     return (
-      <span className="conn-pill reconnecting">
-        <RefreshCw size={10} className="animate-spin" />
-        Đang kết nối
-      </span>
+      <Chip tone="warn">
+        <RefreshCw size={10} className="animate-spin" aria-hidden="true" /> Đang kết nối
+      </Chip>
     );
   }
   return (
-    <span className="conn-pill disconnected">
-      <WifiOff size={10} />
-      Ngoại tuyến
-    </span>
+    <Chip tone="danger">
+      <WifiOff size={10} aria-hidden="true" /> Ngoại tuyến
+    </Chip>
   );
 }
 
 /* ── Empty State ─────────────────────────────────────── */
 export function EmptyState({ message }: { message: string }) {
-
-  return <EmptyState3D message={message} />;
+  return <StateBlock kind="empty" title={message} />;
 }
-

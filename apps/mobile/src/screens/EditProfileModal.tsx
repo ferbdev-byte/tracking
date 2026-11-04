@@ -1,14 +1,13 @@
+import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Alert, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { X, Save, Lock, User, Mail, Phone, Camera } from 'lucide-react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView, Alert, Image } from 'react-native';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
-import AnimatedButton from '../components/AnimatedButton';
+import { Button, Sheet } from '../components/ui';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 
@@ -27,6 +26,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   
   const [avatarFile, setAvatarFile] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   // Sync state when profile changes
   React.useEffect(() => {
@@ -55,6 +55,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
   const handleSave = async () => {
     try {
       setLoading(true);
+      setError('');
       const token = await getAuthToken();
       if (!token) return;
 
@@ -65,15 +66,17 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
         profileData.avatarUrl = avatarUrl;
       }
 
+      const authGeneration = getDeveloperGeneration();
       const updateRes = await axios.put(`${API_URL}/api/v1/auth/me`, profileData, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
+      if (authGeneration !== getDeveloperGeneration()) return;
       // Step 2: Persist to AsyncStorage immediately after profile save
       const currentUserStr = await AsyncStorage.getItem('user');
       const currentUser = currentUserStr ? JSON.parse(currentUserStr) : {};
       const serverUser = updateRes.data?.user ?? {};
-      let newUser = { ...currentUser, ...serverUser };
+      let newUser = { ...currentUser, ...serverUser, isDeveloper: false };
       await AsyncStorage.setItem('user', JSON.stringify(newUser));
 
       // Step 3: Upload avatar if a new one was selected
@@ -96,6 +99,7 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
           if (uploadRes.status >= 200 && uploadRes.status < 300) {
             const uploadData = JSON.parse(uploadRes.body);
             if (uploadData?.avatarUrl) {
+              if (authGeneration !== getDeveloperGeneration()) return;
               const updatedUser = {
                 ...newUser,
                 avatarUrl: uploadData.avatarUrl,
@@ -128,153 +132,62 @@ export default function EditProfileModal({ visible, onClose, profile, onSuccess 
       onSuccess();
       onClose();
     } catch (err: any) {
-      Alert.alert('Lỗi', err.response?.data?.error || 'Không thể cập nhật hồ sơ');
+      // The sheet stays open so the typed values are not lost.
+      setError(err.response?.data?.error || 'Không thể cập nhật hồ sơ');
     } finally {
       setLoading(false);
     }
   };
 
+  const preview = avatarFile ? avatarFile.uri : avatarUrl ? avatarUrl + (avatarUrl.includes('token=') ? '' : (avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile?.avatarVersion || '1')) : '';
+  const words = String(fullName || profile?.username || 'U').trim().split(/\s+/);
+  const initials = ((words[0]?.charAt(0) || 'U') + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
+  const input = (label: string, value: string, onChange: (v: string) => void, extra: object) => <View style={styles.field}>
+    <Text style={styles.label}>{label}</Text>
+    <TextInput style={styles.input} accessibilityLabel={label} placeholder={label} placeholderTextColor={theme.colors.inkSubtle} value={value} onChangeText={onChange} editable={!loading} {...extra} />
+  </View>;
+
+  // MS-103: Calm sheet; the close icon is ink on surface and Android back closes it (Sheet → Modal.onRequestClose).
   return (
-    <Modal visible={visible} animationType="slide" transparent={false}>
-      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Cập nhật hồ sơ</Text>
-          <AnimatedButton onPress={onClose} style={styles.closeBtn}>
-            <X size={24} color={"#000000"} />
-          </AnimatedButton>
+    <Sheet visible={visible} onClose={onClose} title="Cập nhật hồ sơ" closeLabel="Đóng cập nhật hồ sơ">
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <View style={styles.avatarRow}>
+          <View style={styles.avatar}>
+            {preview ? <Image accessibilityIgnoresInvertColors source={{ uri: preview }} style={styles.avatarPreview} /> : <Text style={styles.avatarText}>{initials}</Text>}
+          </View>
+          <View style={styles.grow}>
+            <Text style={styles.rowTitle}>Ảnh đại diện</Text>
+            <Text style={styles.caption}>{avatarFile ? 'Đã chọn ảnh mới — lưu để tải lên' : 'Chọn từ thư viện ảnh, cắt vuông; tối đa 5 MB'}</Text>
+          </View>
+          <Button variant="secondary" size="sm" title="Tải ảnh lên" disabled={loading} onPress={pickImage} accessibilityLabel="Chọn ảnh đại diện từ thư viện" />
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          
-          {/* Thông tin cơ bản */}
-          <Text style={styles.sectionTitle}>THÔNG TIN CÁ NHÂN</Text>
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><User size={20} color={"#666666"} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="Họ và tên"
-              placeholderTextColor={"#999999"}
-              value={fullName}
-              onChangeText={setFullName}
-            />
-          </View>
-          
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Mail size={20} color={"#666666"} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="Email"
-              placeholderTextColor={"#999999"}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-            />
-          </View>
-          
-          <View style={styles.inputGroup}>
-            <View style={styles.inputIcon}><Phone size={20} color={"#666666"} /></View>
-            <TextInput
-              style={styles.input}
-              placeholder="Số điện thoại"
-              placeholderTextColor={"#999999"}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-            />
-          </View>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>Thông tin cá nhân</Text>
+        {input('Họ và tên', fullName, setFullName, { maxLength: 100, autoComplete: 'name' })}
+        {input('Email', email, setEmail, { keyboardType: 'email-address', autoCapitalize: 'none', autoComplete: 'email' })}
+        {input('Số điện thoại', phone, setPhone, { keyboardType: 'phone-pad', maxLength: 100, autoComplete: 'tel' })}
 
-          <View style={styles.avatarSection}>
-            <Text style={styles.avatarLabel}>Ảnh đại diện</Text>
-            <TouchableOpacity style={styles.avatarUploadBtn} onPress={pickImage}>
-              {avatarFile ? (
-                <Image source={{ uri: avatarFile.uri }} style={styles.avatarPreview} />
-              ) : avatarUrl ? (
-                <Image source={{ uri: avatarUrl + (avatarUrl.includes('token=') ? '' : (avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile?.avatarVersion || '1')) }} style={styles.avatarPreview} />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Camera size={32} color={"#999999"} />
-                  <Text style={styles.avatarPlaceholderText}>Tải ảnh lên</Text>
-                </View>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Đổi mật khẩu */}
-
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <AnimatedButton 
-            style={[styles.saveBtn, loading && { opacity: 0.7 }]} 
-            onPress={handleSave}
-            disabled={loading}
-            accessibilityRole="button"
-            accessibilityLabel="Lưu thay đổi hồ sơ"
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Save size={20} color="#FFFFFF" />
-                <Text style={styles.saveBtnText}>LƯU THAY ĐỔI</Text>
-              </>
-            )}
-          </AnimatedButton>
-        </View>
-      </SafeAreaView>
-    </Modal>
+        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+        <Button title="Lưu thay đổi" accessibilityLabel="Lưu thay đổi hồ sơ" loading={loading} onPress={handleSave} />
+        <Text style={styles.caption}>Lưu thông tin trước, rồi tải ảnh. Nếu ảnh lỗi, thông tin vẫn được lưu và app báo lý do.</Text>
+      </ScrollView>
+    </Sheet>
   );
 }
 
+const c = theme.colors;
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    position: 'relative'
-  },
-  title: { ...theme.typography.h3, color: theme.colors.textPrimary },
-  closeBtn: { position: 'absolute', right: 16, padding: 8, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  scrollContent: { padding: 20, paddingBottom: 60 },
-  sectionTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 10, letterSpacing: 1, fontWeight: '700' },
-  inputGroup: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1, borderColor: theme.colors.borderStrong,
-    borderRadius: theme.radius.lg,
-    marginBottom: 14, overflow: 'hidden'
-  },
-  inputIcon: { paddingHorizontal: 16, paddingVertical: 14, borderRightWidth: 1, borderRightColor: theme.colors.border },
-  input: {
-    flex: 1, paddingHorizontal: 16, paddingVertical: 14,
-    ...theme.typography.bodyLg,
-    color: theme.colors.textPrimary,
-    minHeight: 52
-  },
-  footer: {
-    padding: 20, borderTopWidth: 1, borderTopColor: theme.colors.border,
-    backgroundColor: theme.colors.surface
-  },
-  saveBtn: {
-    backgroundColor: theme.colors.primary,
-    flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10,
-    paddingVertical: 16, borderRadius: theme.radius.lg, minHeight: 52
-  },
-  saveBtnText: { ...theme.typography.h3, color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  avatarSection: { alignItems: 'center', marginBottom: 20, marginTop: 10 },
-  avatarLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginBottom: 12, letterSpacing: 1, alignSelf: 'flex-start', fontWeight: '700' },
-  avatarUploadBtn: {
-    width: 110, height: 110, borderRadius: 55,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1.5, borderColor: theme.colors.borderStrong,
-    justifyContent: 'center', alignItems: 'center',
-    overflow: 'hidden', ...theme.shadows.card
-  },
+  body: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
+  avatarRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
+  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarPreview: { width: '100%', height: '100%' },
-  avatarPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  avatarPlaceholderText: { ...theme.typography.caption, color: theme.colors.textSecondary, fontWeight: '600' }
+  avatarText: { fontSize: 20, fontWeight: '600', color: c.navy },
+  grow: { flex: 1, gap: 2 },
+  rowTitle: { ...theme.typography.body, fontWeight: '500', color: c.ink },
+  caption: { ...theme.typography.caption, color: c.inkMuted },
+  sectionTitle: { ...theme.typography.overline, color: c.inkMuted, marginTop: theme.spacing.xs },
+  field: { gap: 6 },
+  label: { ...theme.typography.bodyStrong, color: c.ink },
+  input: { minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: theme.spacing.s3, fontSize: 16, color: c.ink, backgroundColor: c.surface },
+  error: { ...theme.typography.body, color: c.dangerText, backgroundColor: c.dangerTint, padding: theme.spacing.s3, borderRadius: theme.radius.control },
 });
-
-

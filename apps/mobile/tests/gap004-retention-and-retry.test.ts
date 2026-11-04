@@ -207,7 +207,8 @@ const runTests = async () => {
 
     // --- CHECKINS ---
     currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, imageUri) VALUES ('chk-del', 'userA', 1, 1, datetime('now', '-8 days'), 1, 'file:///del.jpg')").run();
-    currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, imageUri) VALUES ('chk-keep1', 'userA', 1, 1, datetime('now', '-3 days'), 1, 'file:///keep1.jpg')").run();
+    currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, imageUri) VALUES ('chk-keep1', 'userA', 1, 1, datetime('now', '-12 hours'), 1, 'file:///keep1.jpg')").run();
+    currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, imageUri) VALUES ('chk-synced-24h', 'userA', 1, 1, datetime('now', '-2 days'), 1, 'file:///synced_24h.jpg')").run();
     currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, imageUri) VALUES ('chk-keep2', 'userA', 1, 1, datetime('now', '-40 days'), 0, 'file:///keep2.jpg')").run();
     currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, quarantineReason, imageUri) VALUES ('chk-keep3', 'userA', 1, 1, datetime('now', '-40 days'), -1, 'MAX_RETRIES', 'file:///keep3.jpg')").run();
     currentDb.prepare("INSERT INTO checkins (eventId, userId, latitude, longitude, deviceTime, synced, quarantineReason, imageUri) VALUES ('chk-keep4', 'userA', 1, 1, datetime('now', '-40 days'), -1, 'HTTP_400', 'file:///keep4.jpg')").run();
@@ -243,15 +244,27 @@ const runTests = async () => {
     const allCheckins = currentDb.prepare("SELECT eventId FROM checkins").all().map((c: any) => c.eventId);
     check(!allCheckins.includes('chk-del'), 'Checkins: Old synced record is deleted');
     check(allCheckins.includes('chk-keep1'), 'Checkins: New synced record is kept');
+    check(allCheckins.includes('chk-synced-24h'), 'Checkins: Synced record > 24h (< 7 days) is kept');
     check(allCheckins.includes('chk-keep2'), 'Checkins: Old unsynced record is kept');
     check(allCheckins.includes('chk-keep3'), 'Checkins: Old MAX_RETRIES record is kept');
     check(allCheckins.includes('chk-keep4'), 'Checkins: Old HTTP_400 record is kept');
 
     check((global as any).deletedFiles.includes('file:///del.jpg'), 'Images: Old synced image is deleted');
-    check(!(global as any).deletedFiles.includes('file:///keep1.jpg'), 'Images: New synced image is NOT deleted');
+    check((global as any).deletedFiles.includes('file:///synced_24h.jpg'), 'Images: Synced image > 24h is deleted');
+    check(!(global as any).deletedFiles.includes('file:///keep1.jpg'), 'Images: Synced image < 24h (12h) is NOT deleted');
     check(!(global as any).deletedFiles.includes('file:///keep2.jpg'), 'Images: Old unsynced image is NOT deleted');
     check(!(global as any).deletedFiles.includes('file:///keep3.jpg'), 'Images: Old MAX_RETRIES image is NOT deleted');
     check(!(global as any).deletedFiles.includes('file:///keep4.jpg'), 'Images: Old HTTP_400 image is NOT deleted');
+
+    // CHECK imageUri NULLIFICATION IN DB
+    const rowSynced24h = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-synced-24h'").get();
+    check(rowSynced24h && rowSynced24h.imageUri === null, 'Checkins: Synced image > 24h has imageUri updated to NULL in DB');
+
+    const rowKeep1 = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-keep1'").get();
+    check(rowKeep1 && rowKeep1.imageUri === 'file:///keep1.jpg', 'Checkins: Synced image < 24h (12h) preserves imageUri');
+
+    const rowKeep2 = currentDb.prepare("SELECT * FROM checkins WHERE eventId = 'chk-keep2'").get();
+    check(rowKeep2 && rowKeep2.imageUri === 'file:///keep2.jpg', 'Checkins: Unsynced image preserves imageUri');
 
     // CHECK LOCATIONS
     const allLocations = currentDb.prepare("SELECT eventId FROM locations").all().map((c: any) => c.eventId);

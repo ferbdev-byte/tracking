@@ -14,8 +14,13 @@ import {
   date,
 } from "../services/accounting/rules";
 import * as bank from "../services/accounting/bank";
-import * as cashbook from "../services/accounting/cashbook";
+import * as statements from "../services/accounting/bankStatements";
 import * as workflow from "../services/accounting/workflow";
+import * as parties from "../services/accounting/parties";
+import * as accounts from "../services/accounting/accounts";
+import * as posting from "../services/accounting/bankPosting";
+import * as cofounder from "../services/bank/cofounder";
+import * as cashbook from "../services/accounting/cashbook";
 import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 export function requireAccounting(
@@ -26,7 +31,7 @@ export function requireAccounting(
   if (!req.authUser || !ACCOUNTING_ROLES.includes(req.authUser.role))
     return res
       .status(403)
-      .json({ error: "Chỉ Kế toán, SUPER_ADMIN và IT được truy cập." });
+      .json({ error: "Chỉ Kế toán và SUPER_ADMIN được truy cập." });
   next();
 }
 const router = Router();
@@ -64,6 +69,7 @@ const safe =
               : 503,
         )
         .json({
+          ...(error instanceof AccountingError ? error.extra : {}),
           error:
             error instanceof AccountingError
               ? error.message
@@ -164,13 +170,239 @@ router.get(
   safe(async (req, res) => {
     const m = month(req.query.month),
       org = actor(req).organizationId;
-    const cash = await prisma.$queryRaw<
+    // Two independent reads: sent together so the page waits one database round trip, not two.
+    const [cash, open] = await Promise.all([prisma.$queryRaw<
       any[]
-    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`;
-    const open = await prisma.$queryRaw<any[]>(
+    >`SELECT CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END AS "direction",m."method",COALESCE(SUM(CASE WHEN m."kind"='REVERSAL' THEN -m."amount" ELSE m."amount" END),0)::text AS amount FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."date">=(${m}||'-01')::date AND m."date"<((${m}||'-01')::date+INTERVAL '1 month') GROUP BY CASE WHEN m."kind"='REVERSAL' THEN o."direction" ELSE m."direction" END,m."method"`,
+    prisma.$queryRaw<any[]>(
       Prisma.sql`WITH rows AS (${overview(org)}) SELECT COUNT(*) FILTER (WHERE "status"='SUBMITTED')::int AS review,COALESCE(SUM("pendingAdjustments"),0)::int AS adjustments,COUNT(*) FILTER (WHERE "status"='APPROVED' AND "amount">paid)::int AS payment,COALESCE(SUM(paid-returned-expensed) FILTER (WHERE "kind"='ADVANCE' AND "status"='APPROVED'),0)::text AS "advanceBalance",COUNT(*) FILTER (WHERE "status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)::int AS overdue,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='RECEIVABLE'),0)::text AS receivable,COALESCE(SUM("amount"-paid) FILTER (WHERE "status"='APPROVED' AND "kind"='PAYABLE'),0)::text AS payable FROM rows`,
-    );
+    )]);
     return res.json(serialize({ cash, open: open[0] }));
+  }),
+);
+/* ───────────────────────────────────────────────────────────────────────────
+ * "Việc của tôi" (Pha 1, CHỈ ĐỌC). Không ghi dữ liệu, không đổi quy tắc duyệt/chi.
+ * Quy tắc hiển thị bám đúng quyền HIỆN HÀNH (mọi người thuộc nhóm kế toán duyệt hồ sơ của
+ * người khác). Khi D-01…D-04 được chốt, chỉ cần thay `canApproveNow` / `canRecordNow`.
+ * ─────────────────────────────────────────────────────────────────────────── */
+const canApproveNow = (_role: string) => true; // hiện trạng: ACCOUNTANT & SUPER_ADMIN (D-02 sẽ thay)
+const canReviewPayrollAdjustment = (role: string) => role === "SUPER_ADMIN"; // đã áp dụng ở P0
+const TODAY = Prisma.sql`(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+const TASK_LIMIT = 5;
+const isoDay = (value: unknown) =>
+  value ? (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10) : null;
+const entryTask = (row: any, action: string) => {
+  const t = withTotals(row);
+  return {
+    id: t.id,
+    kind: t.kind,
+    title: t.title,
+    party: t.party,
+    amount: t.amount,
+    remaining: t.remaining,
+    advanceBalance: t.advanceBalance,
+    dueDate: t.dueDate,
+    overdue: !!t.dueDate && t.dueDate < new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10) && BigInt(t.remaining) > BigInt(0),
+    status: t.status,
+    creatorName: row.creatorName ?? null,
+    documents: Number(row.documents ?? 0),
+    updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+    action: { label: action, target: { type: "ENTRY", id: t.id } },
+  };
+};
+async function entryGroup(
+  org: string,
+  cond: Prisma.Sql,
+  order: Prisma.Sql,
+  action: string,
+) {
+  const rows = await prisma.$queryRaw<any[]>(
+    Prisma.sql`WITH rows AS (${overview(org)}) SELECT *,COUNT(*) OVER()::int AS "groupTotal" FROM rows WHERE (${cond}) ORDER BY ${order} LIMIT ${TASK_LIMIT}`,
+  );
+  return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => entryTask(r, action)) };
+}
+/** Nhóm phụ thuộc bảng có thể chưa được tạo ở môi trường cũ: lỗi thiếu bảng không làm hỏng cả hộp việc. */
+async function optionalGroup<T>(name: string, run: () => Promise<T>): Promise<T | null> {
+  try {
+    return await run();
+  } catch (error: any) {
+    console.error(`[accounting/tasks] nhóm '${name}' bị bỏ qua:`, error?.code || error?.message);
+    return null;
+  }
+}
+router.get(
+  "/tasks",
+  safe(async (req, res) => {
+    const me = actor(req).id,
+      org = actor(req).organizationId,
+      role = actor(req).role;
+    const groups: Array<{ id: string; title: string; hint: string; owner: string; total: number; items: any[] }> = [];
+    // Who is expected to act next, as a ROLE/duty (never a named person we cannot know): taken from the current rules.
+    const OWNER: Record<string, string> = {
+      REVIEW: "Người duyệt (khác người lập)",
+      ENTRY_ADJUSTMENT: "Người duyệt (khác người yêu cầu)",
+      PAYROLL_ADJUSTMENT_REVIEW: "SUPER_ADMIN",
+      PAYROLL_ADJUSTMENT_WAITING: "SUPER_ADMIN",
+      RETURNED: "Người lập (bạn)",
+      PAYMENT: "Người ghi nhận thu/chi",
+      DEBT_DUE: "Người theo dõi công nợ",
+      SETTLEMENT: "Người quyết toán tạm ứng",
+      BANK_UNMATCHED: "Người đối soát",
+      DRAFT: "Người lập (bạn)",
+    };
+    const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
+      if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
+    };
+
+    // Every group is an independent read: start them all, then add them in the fixed order below (one wave of round trips, not ten).
+    const pending: Array<[string, string, string, Promise<{ total: number; items: any[] } | null>]> = [];
+    const queue = (id: string, title: string, hint: string, g: Promise<{ total: number; items: any[] } | null>) => { pending.push([id, title, hint, g]); };
+    if (canApproveNow(role))
+      queue("REVIEW", "Chờ duyệt", "Hồ sơ do người khác lập đang chờ quyết định. Duyệt chỉ cho phép chi/thu, không tạo bản ghi tiền.",
+        entryGroup(org, Prisma.sql`"status"='SUBMITTED' AND "createdBy"<>${me}`, Prisma.sql`"updatedAt" ASC,"id"`, "Xem và duyệt"));
+
+    queue("ENTRY_ADJUSTMENT", "Điều chỉnh sổ chờ duyệt", "Yêu cầu sửa một bản ghi tiền đã ghi nhận. Bản gốc được giữ nguyên.",
+      (async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT a."id",a."entryId",a."targetType",a."reason",a."createdAt",e."title",e."party",e."kind",e."amount"::text AS amount,u."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingAdjustment" a JOIN "AccountingEntry" e ON e."id"=a."entryId" AND e."organizationId"=a."organizationId" JOIN "User" u ON u."id"=a."requestedBy" WHERE a."organizationId"=${org} AND a."status"='SUBMITTED' AND a."requestedBy"<>${me} ORDER BY a."createdAt" ASC LIMIT ${TASK_LIMIT}`;
+        return {
+          total: rows.length ? Number(rows[0].groupTotal) : 0,
+          items: rows.map((r) => ({
+            id: r.id, kind: r.kind, title: r.title, party: r.party, amount: String(r.amount),
+            reason: r.reason, requesterName: r.requesterName, createdAt: new Date(r.createdAt).toISOString(),
+            action: { label: "Xem yêu cầu", target: { type: "ENTRY", id: r.entryId } },
+          })),
+        };
+      })());
+
+    if (canReviewPayrollAdjustment(role))
+      queue("PAYROLL_ADJUSTMENT_REVIEW", "Điều chỉnh lương chờ duyệt", "Phiếu lương đã phát hành không sửa trực tiếp; điều chỉnh là chứng từ riêng và chưa tạo thanh toán.",
+        optionalGroup("PAYROLL_ADJUSTMENT_REVIEW", async () => {
+          const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,req."fullName" AS "requesterName",COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" JOIN "User" req ON req."id"=pa."requestedById" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"<>${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
+          return {
+            total: rows.length ? Number(rows[0].groupTotal) : 0,
+            items: rows.map((r) => ({
+              id: r.id, title: `Điều chỉnh phiếu lương · ${r.employee}`, party: r.employee, amount: String(r.delta),
+              reason: r.reason, requesterName: r.requesterName, createdAt: new Date(r.createdAt).toISOString(),
+              action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId, periodId: r.periodId } },
+            })),
+          };
+        }));
+
+    queue("PAYROLL_ADJUSTMENT_WAITING", "Điều chỉnh lương bạn đã gửi", "Đang chờ SUPER_ADMIN quyết định.",
+      optionalGroup("PAYROLL_ADJUSTMENT_WAITING", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT pa."id",pa."slipId",s."periodId",pa."reason",pa."deltaNetSalary"::text AS delta,pa."createdAt",emp."fullName" AS employee,COUNT(*) OVER()::int AS "groupTotal" FROM "PayrollAdjustment" pa JOIN "PayrollSlip" s ON s."id"=pa."slipId" JOIN "User" emp ON emp."id"=s."userId" WHERE pa."organizationId"=${org} AND pa."status"='PENDING' AND pa."requestedById"=${me} ORDER BY pa."createdAt" ASC LIMIT ${TASK_LIMIT}`;
+        return {
+          total: rows.length ? Number(rows[0].groupTotal) : 0,
+          items: rows.map((r) => ({
+            id: r.id, title: `Điều chỉnh phiếu lương · ${r.employee}`, party: r.employee, amount: String(r.delta),
+            reason: r.reason, createdAt: new Date(r.createdAt).toISOString(), waitingFor: "SUPER_ADMIN",
+            action: { label: "Xem điều chỉnh", target: { type: "PAYROLL_ADJUSTMENT", id: r.id, slipId: r.slipId, periodId: r.periodId } },
+          })),
+        };
+      }));
+
+    queue("RETURNED", "Bị trả lại, cần sửa", "Hồ sơ bạn lập đã bị trả lại kèm lý do.",
+      entryGroup(org, Prisma.sql`"status"='REJECTED' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Sửa và gửi lại"));
+
+    queue("PAYMENT", "Chờ ghi nhận thu/chi", "Hồ sơ đã duyệt còn số chưa thu/chi. Ghi nhận nghĩa là bạn xác nhận tiền đã chi/thu ngoài hệ thống; hệ thống không chuyển tiền.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "amount">paid AND "kind" NOT IN ('RECEIVABLE','PAYABLE')`, Prisma.sql`"dueDate" ASC NULLS LAST,"updatedAt" ASC,"id"`, "Ghi nhận"));
+
+    queue("DEBT_DUE", "Công nợ đến hạn hoặc quá hạn", "Khoản phải thu/phải trả đã duyệt, còn lại > 0 và hạn trong 7 ngày tới hoặc đã qua.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
+
+    queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
+
+    queue("BANK_UNMATCHED", "Sao kê chưa khớp", "Dòng sao kê do bạn nhập chưa được ghép với bản ghi tiền. Hệ thống không kết nối ngân hàng.",
+      optionalGroup("BANK_UNMATCHED", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT b."id",b."account",b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE ORDER BY b."date" DESC,b."id" LIMIT ${TASK_LIMIT}`; // private (HELD) and test lines never reach a task list
+        return {
+          total: rows.length ? Number(rows[0].groupTotal) : 0,
+          items: rows.map((r) => ({
+            id: r.id, title: r.description, party: r.account, amount: String(r.amount), reference: r.reference,
+            date: isoDay(r.date), direction: r.direction,
+            action: { label: "Khớp", target: { type: "BANK", id: r.id } },
+          })),
+        };
+      }));
+
+    queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
+      entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
+
+    const results = await Promise.all(pending.map((p) => p[3]));
+    pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
+
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({
+      generatedAt: new Date().toISOString(),
+      role,
+      groups,
+      total: groups.reduce((n, g) => n + g.total, 0),
+    });
+  }),
+);
+/* ─────────────── M0: catalogue of physical accounts (no money logic) ─────────────── */
+router.get(
+  "/accounts",
+  safe(async (req, res) =>
+    res.json({ data: await accounts.list(prisma, actor(req).organizationId, req.query.all === "1") }),
+  ),
+);
+router.post(
+  "/accounts",
+  safe(async (req, res) => {
+    const data = await prisma.$transaction((tx) => accounts.create(tx, actor(req), req.body));
+    return res.status(201).json({ data });
+  }),
+);
+router.put(
+  "/accounts/:id",
+  safe(async (req, res) => {
+    const data = await prisma.$transaction((tx) => accounts.update(tx, actor(req), req.params.id, req.body));
+    return res.json({ data });
+  }),
+);
+/* ─────────────── Phase 2: partner list (D-16), categories, duplicate warning ─────────────── */
+router.get(
+  "/parties",
+  safe(async (req, res) => {
+    const q = text(String(req.query.q || ""), 100, false);
+    const limit = Math.min(Math.max(Number(req.query.limit || 20), 1), 50);
+    return res.json(await parties.searchParties(prisma, actor(req).organizationId, q, limit));
+  }),
+);
+router.post(
+  "/parties",
+  safe(async (req, res) => {
+    const data = await prisma.$transaction((tx) => parties.createParty(tx, actor(req), req.body));
+    return res.status(201).json({ data });
+  }),
+);
+router.put(
+  "/parties/:id",
+  safe(async (req, res) => {
+    const data = await prisma.$transaction((tx) => parties.updateParty(tx, actor(req), req.params.id, req.body));
+    return res.json({ data });
+  }),
+);
+router.get(
+  "/categories",
+  safe(async (req, res) => res.json({ data: await parties.categories(prisma, actor(req).organizationId) })),
+);
+router.get(
+  "/entries/duplicate-check",
+  safe(async (req, res) => {
+    const amountText = String(req.query.amount || "");
+    if (!/^[1-9]\d{0,11}$/.test(amountText)) return res.json({ data: [] }); // nothing to compare yet
+    const day = date(String(req.query.date || ""));
+    const data = await parties.duplicateCheck(prisma, actor(req).organizationId, {
+      party: typeof req.query.party === "string" ? req.query.party.slice(0, 200) : undefined,
+      partyId: typeof req.query.partyId === "string" && req.query.partyId ? uuid(req.query.partyId) : undefined,
+      amount: BigInt(amountText),
+      date: day,
+      excludeId: typeof req.query.excludeId === "string" && req.query.excludeId ? uuid(req.query.excludeId) : undefined,
+    });
+    return res.json({ data });
   }),
 );
 router.get(
@@ -282,6 +514,7 @@ for (const [path, handler] of Object.entries({
       await prisma.$transaction((tx) =>
         handler(tx, actor(req), uuid(req.params.id), req.body),
       );
+      // Báo SUPER_ADMIN sau khi đã commit (gửi duyệt, điều chỉnh, biến động số dư); không làm hỏng phản hồi.
       void afterAction(prisma, actor(req), path, req.params.id, req.body);
       return res.json({ success: true });
     }),
@@ -326,9 +559,8 @@ router.post(
     if (!mime) throw new AccountingError("Chỉ nhận nội dung JPG/PNG/PDF.", 400);
     const id = uuid(req.params.id),
       user = actor(req),
-      digest = createHash("sha256").update(b).digest("hex"),
-      documentId = randomUUID();
-    const version = await prisma.$transaction(async (tx) => {
+      digest = createHash("sha256").update(b).digest("hex");
+    await prisma.$transaction(async (tx) => {
       const e = await workflow.entry(tx, user, id, Number(req.body.version));
       if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
       const count = await tx.$queryRaw<
@@ -348,7 +580,7 @@ router.post(
           : mime === "image/png"
             ? ".png"
             : ".jpg");
-      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${documentId},${id},${user.organizationId},${name},${mime},${b},${digest})`;
+      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${b},${digest})`;
       await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
       await workflow.history(tx, user, id, "DOCUMENT_ADD", {
         name,
@@ -356,11 +588,11 @@ router.post(
         bytes: b.length,
         sha256: digest,
       });
-      return e.version + 1;
     });
-    return res.status(201).json({ success: true, id: documentId, version });
+    return res.status(201).json({ success: true });
   }),
 );
+// Sổ quỹ ACB + đọc ảnh chứng từ (giữ nguyên hành vi bản 02/11).
 // Chỉ trả gợi ý để điền form, không ghi tiền. Ảnh được gửi sang Google Gemini nên ghi lịch sử.
 router.post(
   "/documents/:id/scan",
@@ -392,49 +624,6 @@ router.post(
   }),
 );
 router.get(
-  "/documents/:id",
-  safe(async (req, res) => {
-    const id = uuid(req.params.id),
-      user = actor(req);
-    const rows = await prisma.$queryRaw<
-      any[]
-    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
-    if (!rows.length)
-      throw new AccountingError("Không tìm thấy chứng từ.", 404);
-    await prisma.$transaction((tx) =>
-      workflow.history(tx, user, rows[0].entryId, "DOCUMENT_VIEW", {
-        documentId: id,
-      }),
-    );
-    res.setHeader("Content-Type", rows[0].mime);
-    res.setHeader("Content-Disposition", 'attachment; filename="chung-tu"');
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    return res.send(Buffer.from(rows[0].content));
-  }),
-);
-router.get("/bank", safe(async(req,res)=>{
- const user=actor(req), selected=month(req.query.month),page=Number(req.query.page||0);
- if(!Number.isSafeInteger(page)||page<0||page>100000)throw new AccountingError("Trang không hợp lệ.",400);
- const from=date(req.query.from||selected+"-01"),to=date(req.query.to||new Date(Date.UTC(Number(selected.slice(0,4)),Number(selected.slice(5,7)),0)).toISOString().slice(0,10));
- if(from>to||(Date.parse(to)-Date.parse(from))>366*86400000)throw new AccountingError("Chọn khoảng ngày tối đa 366 ngày.",400);
- const state=String(req.query.state||"ALL");if(!["ALL","UNMATCHED","MATCHED","REVERSED"].includes(state))throw new AccountingError("Trạng thái không hợp lệ.",400);
- const search=text(req.query.search||"",120,false),account=text(req.query.account||"",80,false);
- const reversed=Prisma.sql`EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId" AND rev."organizationId"=b."organizationId")`;
- const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND (${account}='' OR b.account=${account}) AND (${search}='' OR STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0 OR b.amount::text=${search})`;
- const status=state==='UNMATCHED'?Prisma.sql`b."movementId" IS NULL`:state==='MATCHED'?Prisma.sql`b."movementId" IS NOT NULL AND NOT (${reversed})`:state==='REVERSED'?reversed:Prisma.sql`TRUE`;
- const joins=Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId"`;
- const result=await prisma.$transaction(async tx=>{
- const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing ${joins} WHERE ${base}`);
- const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status}`);
- const exporting=req.query.export==='1';if(exporting&&count[0].total>10000)throw new AccountingError("Xuất tối đa 10.000 giao dịch/lần. Thu hẹp khoảng ngày.",400);
- const rows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
- return {rows,summary:summary[0],total:count[0].total,hasMore:!exporting&&(page+1)*50<count[0].total,page};
- },{isolationLevel:'RepeatableRead'});
- const candidatePage=Number(req.query.candidatePage||0);if(!Number.isSafeInteger(candidatePage)||candidatePage<0||candidatePage>100000)throw new AccountingError("Trang khoản chi không hợp lệ.",400);
- const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC,m.id DESC LIMIT 51 OFFSET ${candidatePage*50}`;
- return res.json(serialize({...result,candidates:candidates.slice(0,50),candidatesHasMore:candidates.length>50}));
-}));
-router.get(
   "/cashbook",
   safe(async (req, res) => {
     const from = date(req.query.from),
@@ -465,6 +654,66 @@ router.put(
     return res.json({ success: true });
   }),
 );
-router.post("/bank/import",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,actor(req),req.body),{timeout:30000}))));
+router.get(
+  "/documents/:id",
+  safe(async (req, res) => {
+    const id = uuid(req.params.id),
+      user = actor(req);
+    const rows = await prisma.$queryRaw<
+      any[]
+    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+    if (!rows.length)
+      throw new AccountingError("Không tìm thấy chứng từ.", 404);
+    await prisma.$transaction((tx) =>
+      workflow.history(tx, user, rows[0].entryId, "DOCUMENT_VIEW", {
+        documentId: id,
+      }),
+    );
+    res.setHeader("Content-Type", rows[0].mime);
+    res.setHeader("Content-Disposition", 'attachment; filename="chung-tu"');
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.send(Buffer.from(rows[0].content));
+  }),
+);
+router.get("/bank", safe(async(req,res)=>{
+ const user=actor(req), selected=month(req.query.month),page=Number(req.query.page||0);
+ if(!Number.isSafeInteger(page)||page<0||page>100000)throw new AccountingError("Trang không hợp lệ.",400);
+ const from=date(req.query.from||selected+"-01"),to=date(req.query.to||new Date(Date.UTC(Number(selected.slice(0,4)),Number(selected.slice(5,7)),0)).toISOString().slice(0,10));
+ if(from>to||(Date.parse(to)-Date.parse(from))>366*86400000)throw new AccountingError("Chọn khoảng ngày tối đa 366 ngày.",400);
+ const state=String(req.query.state||"ALL");if(!["ALL","UNMATCHED","MATCHED","REVERSED"].includes(state))throw new AccountingError("Trạng thái không hợp lệ.",400);
+ const search=text(req.query.search||"",120,false),account=text(req.query.account||"",80,false);
+ const accountId=req.query.accountId?uuid(req.query.accountId):"";
+ const direction=String(req.query.direction||"ALL");if(!["ALL","IN","OUT"].includes(direction))throw new AccountingError("Chiều giao dịch không hợp lệ.",400);
+ const label=String(req.query.classification||"ALL");if(label!=="ALL"&&!statements.CLASSIFICATIONS.includes(label))throw new AccountingError("Loại giao dịch không hợp lệ.",400);
+ const reversed=Prisma.sql`EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId" AND rev."organizationId"=b."organizationId")`;
+ const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND (${account}='' OR b.account=${account}) AND (${accountId}='' OR b."accountId"=${accountId}) AND (${direction}='ALL' OR b.direction=${direction}) AND (${label}='ALL' OR b.classification=${label}) AND (${search}='' OR STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0 OR b.amount::text=${search})`;
+ const status=state==='UNMATCHED'?Prisma.sql`b."movementId" IS NULL`:state==='MATCHED'?Prisma.sql`b."movementId" IS NOT NULL AND NOT (${reversed})`:state==='REVERSED'?reversed:Prisma.sql`TRUE`;
+ const joins=Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId" LEFT JOIN "AccountingAccount" acc ON acc.id=b."accountId" AND acc."organizationId"=b."organizationId"`;
+ const result=await prisma.$transaction(async tx=>{
+ const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COUNT(*) FILTER(WHERE b.classification='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS unclassified,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing ${joins} WHERE ${base}`);
+ const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status}`);
+ const exporting=req.query.export==='1';if(exporting&&count[0].total>10000)throw new AccountingError("Xuất tối đa 10.000 giao dịch/lần. Thu hẹp khoảng ngày.",400);
+ const rows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,acc.name AS "accountName",m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
+ return {rows,summary:summary[0],total:count[0].total,hasMore:!exporting&&(page+1)*50<count[0].total,page};
+ },{isolationLevel:'RepeatableRead'});
+ const candidatePage=Number(req.query.candidatePage||0);if(!Number.isSafeInteger(candidatePage)||candidatePage<0||candidatePage>100000)throw new AccountingError("Trang khoản chi không hợp lệ.",400);
+ const candidates=await prisma.$queryRaw<any[]>`SELECT m.id,m.amount,m.direction,m.reference,m.date,m."entryId",e.title,e.party FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${user.organizationId} AND m.method='BANK' AND m.kind<>'REVERSAL' AND e.status='APPROVED' AND NOT EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m.id) AND NOT EXISTS(SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m.id) ORDER BY m.date DESC,m.id DESC LIMIT 51 OFFSET ${candidatePage*50}`;
+ return res.json(serialize({...result,candidates:candidates.slice(0,50),candidatesHasMore:candidates.length>50}));
+}));
+router.post("/bank/import/preview",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.previewImport(tx,actor(req),req.body),{timeout:30000}))));
+router.post("/bank/import",safe(async(req,res)=>{
+ const user=actor(req);
+ if(req.body?.accountId)return res.status(201).json(await prisma.$transaction(tx=>statements.importForAccount(tx,user,req.body),{timeout:60000}));
+ // Until the organisation has declared at least one account, the older free-text import keeps working.
+ const [{n}]=await prisma.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingAccount" WHERE "organizationId"=${user.organizationId} AND "isActive" AND "type"='BANK'`;
+ if(n>0)throw new AccountingError("Chọn tài khoản ngân hàng đã khai báo để nhập sao kê.",400,{code:"ACCOUNT_REQUIRED"});
+ return res.status(201).json(await prisma.$transaction(tx=>bank.importStatement(tx,user,req.body),{timeout:30000}));
+}));
+router.get("/bank/imports",safe(async(req,res)=>res.json({data:await statements.listImports(prisma,actor(req).organizationId,typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:undefined)})));
+router.post("/bank/classify",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.classify(tx,actor(req),req.body)))));
+router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.worklist(prisma,actor(req).organizationId,{accountId:req.query.accountId?uuid(req.query.accountId):null}))));
+router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
+router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
+router.post("/bank/:id/unmatch",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.unmatchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;

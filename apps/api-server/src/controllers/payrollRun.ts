@@ -4,12 +4,11 @@ import { Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db';
 import { AuthorizedRequest } from '../middleware/authorization';
-import { money, prepareRunItems, STANDARD_WORK_DAYS, RunItem } from '../utils/payrollRun';
+import { money, prepareRunItems, standardWorkDays, RunItem } from '../utils/payrollRun';
 const amount = z.number().int().min(0).max(1000000000000);
 export const payrollRunSchema = z.object({
     mode: z.enum(['preview', 'save']),
     adjustments: z.array(z.object({ slipId: z.string().uuid(), overtime: amount, attendanceBonus: amount, support: amount, deduction: amount }).strict()).max(500).default([]),
-    selectedSlipIds: z.array(z.string().uuid()).min(1).max(500).optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     confirm: z.literal(true).optional(),
 }).strict();
@@ -21,48 +20,44 @@ async function prepare(tx: Prisma.TransactionClient, organizationId: string, id:
     const period = await tx.payrollPeriod.findFirst({ where: { id, organizationId }, include: { slips: { orderBy: { id: 'asc' }, include: { user: { select: { fullName: true, employeeCode: true, isActive: true, organizationId: true, position: true } }, items: { orderBy: { id: 'asc' } } } } } });
     if (!period)
         throw new RunError(404, 'Không tìm thấy kỳ công.');
-    if (input.mode === 'save' && (period.status !== 'DRAFT' || period.salaryStatus !== 'DRAFT'))
+    if (period.status !== 'DRAFT' || period.salaryStatus !== 'DRAFT' || period.slips.some(s => s.salaryStatus !== 'DRAFT'))
         throw new RunError(409, 'Chỉ lập phiếu khi bảng công và phiếu lương còn là bản nháp. Phiếu đã phát hành không được tính lại.');
     if (!period.slips.length || period.slips.length > 500)
         throw new RunError(400, 'Cần nhập bảng công trước; mỗi lần tối đa 500 nhân viên.');
-
+    const standard = standardWorkDays(period.year, period.month);
     const ids = new Set(period.slips.map(s => s.id));
     const edits = new Map(input.adjustments.map(a => [a.slipId, a]));
     if (edits.size !== input.adjustments.length || input.adjustments.some(a => !ids.has(a.slipId)))
         throw new RunError(400, 'Nhân viên bị trùng hoặc không thuộc kỳ công này.');
     const profiles = await tx.employeeSalaryProfile.findMany({ where: { organizationId, userId: { in: period.slips.map(s => s.userId) } }, orderBy: { id: 'asc' } });
-    const rows = period.slips.filter(slip => slip.salaryStatus === 'DRAFT').map(slip => {
-        const profile = profiles.find(p => p.userId === slip.userId);
-        let monthlyRates: Record<string, number> | undefined;
-        const identity = { salaryStatus: slip.salaryStatus, slipId: slip.id, employeeCode: slip.user.employeeCode, name: slip.user.fullName || slip.user.employeeCode || 'Nhân viên', position: slip.user.position, actualWorkDays: slip.actualWorkDays, overtimeHours: slip.overtimeHours || 0, remainingAdvance: money(slip.remainingAdvance ?? 0n), sourceStandardWorkDays: slip.standardWorkDays };
+    const rows = period.slips.map(slip => {
+        const identity = { slipId: slip.id, employeeCode: slip.user.employeeCode, name: slip.user.fullName || slip.user.employeeCode || 'Nhân viên', position: slip.user.position, actualWorkDays: slip.actualWorkDays, overtimeHours: slip.overtimeHours || 0, remainingAdvance: money(slip.remainingAdvance ?? 0n), sourceStandardWorkDays: slip.standardWorkDays };
         try {
-            monthlyRates = profile ? { 'Lương cơ bản': money(profile.baseSalary), 'Thưởng công việc': money(profile.positionBonus), 'Lương trách nhiệm': money(profile.responsibilityBonus) } : undefined;
             if (!slip.user.isActive || slip.user.organizationId !== organizationId)
                 throw new Error('Tài khoản không còn hoạt động trong tổ chức.');
             if (!slip.user.employeeCode)
                 throw new Error('Thiếu mã nhân viên.');
-            if (slip.standardWorkDays !== STANDARD_WORK_DAYS)
-                throw new Error('Công chuẩn của bản nháp này chưa là 28. Hãy nhập lại Excel và xác nhận quy tắc 28 công trước.');
+            if (slip.standardWorkDays !== standard)
+                throw new Error(`Công chuẩn của bản nháp này chưa là ${standard} (số ngày trong tháng − 4). Hãy nhập lại Excel và xác nhận quy tắc ${standard} công trước.`);
             if (slip.actualWorkDays === null)
                 throw new Error('Chưa có công thực tế; cần nhập bảng công.');
+            const profile = profiles.find(p => p.userId === slip.userId);
             if (!profile)
                 throw new Error('Chưa có hồ sơ lương; hãy thiết lập mức lương trước.');
-            if (money(profile.baseSalary) + money(profile.positionBonus) + money(profile.responsibilityBonus) <= 0 && slip.actualWorkDays > 0) throw new Error('Chưa thiết lập mức lương tháng. Bổ sung mức lương trước khi phát phiếu.');
             const existing: RunItem[] = slip.items.map(item => ({ id: item.id, name: item.name, group: item.group, amount: money(item.amount), order: item.order, isManualOverride: item.isManualOverride, overrideNote: item.overrideNote }));
-            const result = prepareRunItems(profile, slip.actualWorkDays, existing, edits.get(slip.id));
+            const result = prepareRunItems(profile, slip.actualWorkDays, standard, existing, edits.get(slip.id));
             result.adjustments.slipId = slip.id;
             if (slip.salaryFileUrl)
                 result.warnings.push('Có file phiếu lương cũ: cần đối chiếu nội dung file trước khi phát hành.');
-            return { ...identity, ...result, paidWorkDays: Math.min(slip.actualWorkDays, STANDARD_WORK_DAYS), monthlyRates: { 'Lương cơ bản': money(profile.baseSalary), 'Thưởng công việc': money(profile.positionBonus), 'Lương trách nhiệm': money(profile.responsibilityBonus) }, error: null };
+            return { ...identity, ...result, paidWorkDays: Math.min(slip.actualWorkDays, standard), monthlyRates: { 'Lương cơ bản': money(profile.baseSalary), 'Thưởng công việc': money(profile.positionBonus), 'Lương trách nhiệm': money(profile.responsibilityBonus) }, error: null };
         }
         catch (error) {
-            return { ...identity, monthlyRates, error: error instanceof Error ? error.message : 'Dữ liệu không hợp lệ.' };
+            return { ...identity, error: error instanceof Error ? error.message : 'Dữ liệu không hợp lệ.' };
         }
     });
     const normalized = rows.map(row => 'adjustments' in row ? row.adjustments : edits.get(row.slipId) || null);
     const revision = createHash('sha256').update(JSON.stringify({ period, profiles, adjustments: normalized }, (_, value) => typeof value === 'bigint' ? value.toString() : value)).digest('hex');
-    const publishedRows = period.slips.filter(s => s.salaryStatus === 'PUBLISHED').map(s => ({ slipId: s.id, name: s.user.fullName || s.user.employeeCode || 'Nhân viên', employeeCode: s.user.employeeCode, position: s.user.position, salaryStatus: s.salaryStatus, actualWorkDays: s.actualWorkDays, overtimeHours: s.overtimeHours || 0, sourceStandardWorkDays: s.standardWorkDays, error: null, totalIncome: money(s.totalIncome), totalOther: money(s.totalOther), totalDeduction: money(s.totalDeduction), netSalary: money(s.netSalary), items: s.items.map(item => ({ name: item.name, group: item.group, amount: money(item.amount), isManualOverride: item.isManualOverride })), monthlyRates: undefined }));
-    return { periodStatus: period.status, salaryStatus: period.salaryStatus, supportsSelection: true, canPrepare: period.status === 'DRAFT' && period.salaryStatus === 'DRAFT', publishedRows, revision, standardWorkDays: STANDARD_WORK_DAYS, periodName: period.name, month: period.month, year: period.year, rows, ready: rows.every(row => !row.error) };
+    return { revision, standardWorkDays: standard, periodName: period.name, month: period.month, year: period.year, rows, ready: rows.every(row => !row.error) };
 }
 export async function payrollRun(req: AuthorizedRequest, res: Response) {
     res.setHeader('Cache-Control', 'private, no-store');
@@ -90,12 +85,9 @@ export async function payrollRun(req: AuthorizedRequest, res: Response) {
                 return preview;
             if (preview.revision !== input.data.revision)
                 throw new RunError(409, 'Dữ liệu vừa thay đổi. Hãy xem trước lại; chưa có phiếu nào được lưu.');
-            const selected = input.data.selectedSlipIds;
-            const targetRows = selected ? preview.rows.filter(row => selected.includes(row.slipId)) : preview.rows;
-            if (selected && (new Set(selected).size !== selected.length || targetRows.length !== selected.length)) throw new RunError(400, 'Danh sách chọn không hợp lệ hoặc phiếu đã phát hành.');
-            if (!targetRows.length || targetRows.some(row => row.error))
+            if (!preview.ready)
                 throw new RunError(400, 'Cần xử lý các dòng lỗi trước khi lưu; chưa có phiếu nào được lưu.');
-            for (const row of targetRows) {
+            for (const row of preview.rows) {
                 if (!('items' in row))
                     throw new RunError(400, 'Dòng dữ liệu chưa sẵn sàng.');
                 for (const item of row.items) {
@@ -105,10 +97,10 @@ export async function payrollRun(req: AuthorizedRequest, res: Response) {
                     else
                         await tx.payrollItem.create({ data: { slipId: row.slipId, ...data } });
                 }
-                await tx.payrollSlip.update({ where: { id: row.slipId }, data: { standardWorkDays: STANDARD_WORK_DAYS, totalIncome: BigInt(row.totalIncome), totalOther: BigInt(row.totalOther), totalDeduction: BigInt(row.totalDeduction), netSalary: BigInt(row.netSalary), hasSalaryProfile: true, autoCalculatedAt: new Date() } });
+                await tx.payrollSlip.update({ where: { id: row.slipId }, data: { standardWorkDays: preview.standardWorkDays, totalIncome: BigInt(row.totalIncome), totalOther: BigInt(row.totalOther), totalDeduction: BigInt(row.totalDeduction), netSalary: BigInt(row.netSalary), hasSalaryProfile: true, autoCalculatedAt: new Date() } });
             }
-            await tx.auditLog.create({ data: { organizationId: user.organizationId, actorUserId: user.id, resourceType: 'PayrollPeriod', resourceId: req.params.id, action: 'PAYROLL_RUN_PREPARED', metadata: JSON.stringify({ standardWorkDays: STANDARD_WORK_DAYS, count: targetRows.length, revision: preview.revision }) } });
-            return { savedCount: targetRows.length };
+            await tx.auditLog.create({ data: { organizationId: user.organizationId, actorUserId: user.id, resourceType: 'PayrollPeriod', resourceId: req.params.id, action: 'PAYROLL_RUN_PREPARED', metadata: JSON.stringify({ standardWorkDays: preview.standardWorkDays, count: preview.rows.length, revision: preview.revision }) } });
+            return { savedCount: preview.rows.length };
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 20000 });
         return res.json({ data: result });
     }

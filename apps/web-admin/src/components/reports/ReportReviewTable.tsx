@@ -1,36 +1,131 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { filterReportRows, needsReportReview, ReportRow, ReportSort, ReviewFilter } from '../../lib/reportReview';
+import '../calm/hr/calm-hr.css';
 
 const filters: [ReviewFilter, string][] = [['all', 'Tất cả'], ['review', 'Cần đối soát'], ['late', 'Có lượt vào trễ'], ['absence', 'Vắng chưa có phép ghi nhận'], ['end', 'Kiểm tra kết thúc ca']];
 const number = (value: number) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
-const panel = 'rounded-2xl border border-[var(--fp-border)] bg-[var(--fp-surface)]';
+
+/**
+ * LR-094…107 · HR-RP › Tổng quan › panel Đối soát + bảng chi tiết. Giữ nguyên cách đọc `row.key/label/code`
+ * (LR-103/098/099 ĐANG HỎNG — không sửa; → LR-C01). Ba thẻ lối tắt và chip lọc dùng chung một state (GỘP LR-096/100).
+ */
 export default function ReportReviewTable({ rows, groupBy }: { rows: ReportRow[]; groupBy: 'user' | 'team' | 'department' }) {
   const [query, setQuery] = useState(''), [filter, setFilter] = useState<ReviewFilter>('all'), [sort, setSort] = useState<ReportSort>('hours'), [limit, setLimit] = useState(20);
-  const table = useRef<HTMLDivElement>(null);
+  const table = useRef<HTMLElement>(null);
   const filtered = useMemo(() => filterReportRows(rows, query, filter, sort), [rows, query, filter, sort]);
   useEffect(() => setLimit(20), [rows, query, filter, sort]);
   const unit = groupBy === 'user' ? 'nhân viên' : groupBy === 'team' ? 'đội nhóm' : 'phòng ban';
+  const unitTitle = unit === 'nhân viên' ? 'Nhân viên' : unit === 'đội nhóm' ? 'Đội nhóm' : 'Phòng ban';
   const reviewCount = rows.filter(needsReportReview).length;
   const shortcuts: [ReviewFilter, string, string][] = [['end', 'Kiểm tra kết thúc ca', 'forgotEndShiftDays'], ['absence', 'Vắng chưa có phép ghi nhận', 'unauthorizedLeaveDays'], ['late', 'Có lượt vào ca trễ', 'lateCount']];
   const choose = (value: ReviewFilter) => { setFilter(value); setQuery(''); table.current?.scrollIntoView({ behavior: 'auto', block: 'start' }); };
-  return <section aria-label="Đối soát báo cáo" className="space-y-4">
-    <div className={`${panel} p-4 sm:p-5`}>
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-[var(--fp-text-primary)]">Những mục cần xem trước</h2><p className="mt-1 text-xs leading-5 text-[var(--fp-text-secondary)]">{reviewCount ? `${reviewCount} ${unit} có số liệu cần đối soát trong kỳ.` : 'Chưa có mục nào cần đối soát theo dữ liệu của kỳ này.'} Kiểm tra tại Bảng công trước khi chốt kỳ.</p></div><button type="button" onClick={() => choose('review')} className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-orange-400">Xem mục cần đối soát</button></div>
-      <div className="mt-4 grid gap-2 sm:grid-cols-3">{shortcuts.map(([value, label, field]) => {
-        const count = rows.filter(row => Number(row[field as keyof ReportRow]) > 0).length;
-        return <button key={value} type="button" onClick={() => choose(value)} aria-pressed={filter === value} className={`rounded-xl border p-3 text-left transition-colors ${filter === value ? 'border-orange-500/50 bg-orange-500/10' : 'border-[var(--fp-border)] hover:border-orange-500/40'}`}><span className="block text-xl font-bold text-[var(--fp-text-primary)]">{count}<span className="ml-1 text-xs font-normal text-[var(--fp-text-secondary)]">{unit}</span></span><span className="mt-1 block text-xs text-[var(--fp-text-secondary)]">{label}</span></button>;
-      })}</div>
-      <p className="mt-3 text-[11px] text-[var(--fp-text-muted)]">Một {unit} có thể xuất hiện ở nhiều mục. Các dấu hiệu này cần kiểm tra, chưa phải kết luận vi phạm.</p>
-    </div>
-    <div ref={table} className={`${panel} scroll-mt-4 overflow-hidden`}>
-      <div className="space-y-3 border-b border-[var(--fp-border)] p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold text-[var(--fp-text-primary)]">Chi tiết theo {unit}</h2><span role="status" className="text-xs text-[var(--fp-text-secondary)]">{filtered.length}/{rows.length} {unit}</span></div>
-        <div className="flex flex-col gap-2 sm:flex-row"><input aria-label="Tìm trong báo cáo tổng hợp" value={query} onChange={event => setQuery(event.target.value)} placeholder={`Tìm ${unit}, mã hoặc phòng ban…`} className="min-w-0 flex-1 rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg)] px-3 py-2 text-sm text-[var(--fp-text-primary)]"/><label className="flex items-center gap-2 text-xs text-[var(--fp-text-secondary)]">Sắp xếp<select aria-label="Sắp xếp báo cáo" value={sort} onChange={event => setSort(event.target.value as ReportSort)} className="rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg)] p-2 text-[var(--fp-text-primary)]"><option value="hours">Giờ làm nhiều nhất</option><option value="name">Tên A–Z</option><option value="late">Lượt vào trễ nhiều nhất</option></select></label></div>
-        <div className="flex flex-wrap gap-2" aria-label="Lọc trường hợp báo cáo">{filters.map(([value, label]) => <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)} className={`rounded-lg border px-2.5 py-1.5 text-xs ${filter === value ? 'border-orange-500/50 bg-orange-500/10 text-orange-400' : 'border-[var(--fp-border)] text-[var(--fp-text-secondary)]'}`}>{label}</button>)}{(query || filter !== 'all') && <button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="px-2 text-xs font-semibold text-orange-400">Xóa bộ lọc</button>}</div>
+  const clear = () => { setQuery(''); setFilter('all'); };
+  return (
+    <section aria-label="Đối soát báo cáo" className="hr-stack">
+      <div className="hr-card hr-card--pad">
+        <div className="hr-row">
+          <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+            <h2 className="hr-h2">Những mục cần xem trước</h2>
+            <p className="hr-sub">{reviewCount ? `${reviewCount} ${unit} có số liệu cần đối soát trong kỳ.` : 'Chưa có mục nào cần đối soát theo dữ liệu của kỳ này.'} Kiểm tra tại Bảng công trước khi chốt kỳ.</p>
+          </div>
+          <button type="button" className="calm-btn" onClick={() => choose('review')}>Xem mục cần đối soát</button>
+        </div>
+        <div className="hr-tiles">
+          {shortcuts.map(([value, label, field]) => {
+            const count = rows.filter(row => Number(row[field as keyof ReportRow]) > 0).length;
+            return (
+              <button key={value} type="button" className="hr-tile" onClick={() => choose(value)} aria-pressed={filter === value}>
+                <span className="hr-tile-label">{label}</span>
+                <span className="hr-mono hr-tile-value">{count}<span className="hr-tile-unit">{unit}</span></span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="hr-note">Một {unit} có thể xuất hiện ở nhiều mục. Các dấu hiệu này cần kiểm tra, chưa phải kết luận vi phạm.</p>
       </div>
-      {!filtered.length ? <div className="p-8 text-center"><p className="text-sm font-semibold text-[var(--fp-text-primary)]">Không có kết quả phù hợp</p><p className="mt-1 text-xs text-[var(--fp-text-secondary)]">Thử đổi từ khóa hoặc xóa bộ lọc. Tổng quan phía trên vẫn là số liệu toàn kỳ.</p><button type="button" onClick={() => { setQuery(''); setFilter('all'); }} className="mt-3 text-xs font-semibold text-orange-400">Hiện tất cả {unit}</button></div> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><caption className="sr-only">Tổng hợp theo {unit}; các chỉ số dựa trên kỳ đã chọn</caption><thead className="bg-[var(--fp-bg)] text-xs text-[var(--fp-text-secondary)]"><tr><th scope="col" className="p-3">{unit === 'nhân viên' ? 'Nhân viên' : unit === 'đội nhóm' ? 'Đội nhóm' : 'Phòng ban'}</th><th scope="col" className="p-3 text-right">Ngày công</th><th scope="col" className="p-3 text-right">Giờ làm</th><th scope="col" className="p-3 text-right">Tăng ca (giờ)</th><th scope="col" className="p-3">Cần đối soát / chi tiết</th></tr></thead><tbody>{filtered.slice(0, limit).map(row => <tr key={row.key} className="border-t border-[var(--fp-border)] align-top hover:bg-[var(--fp-bg-hover)]"><th scope="row" className="p-3 text-left font-semibold text-[var(--fp-text-primary)]">{row.label}<span className="mt-1 block text-[11px] font-normal text-[var(--fp-text-muted)]">{groupBy === 'user' ? [row.code, row.department].filter(Boolean).join(' · ') : `${row.memberCount ?? 0} thành viên`}</span></th><td className="p-3 text-right tabular-nums text-[var(--fp-text-primary)]">{number(row.totalWorkDays)}</td><td className="p-3 text-right tabular-nums text-[var(--fp-text-primary)]">{number(row.totalWorkHours)}</td><td className="p-3 text-right tabular-nums text-[var(--fp-text-primary)]">{number(row.totalOvertimeHours)}</td><td className="max-w-xs p-3"><div className="space-y-1 text-xs text-amber-400">{row.forgotEndShiftDays > 0 && <p>Kiểm tra kết thúc ca: {row.forgotEndShiftDays} ngày</p>}{row.unauthorizedLeaveDays > 0 && <p>Vắng chưa có phép ghi nhận: {row.unauthorizedLeaveDays} ngày</p>}{row.lateCount > 0 && <p>Vào ca trễ: {row.lateCount} lượt</p>}{!needsReportReview(row) && <p className="text-[var(--fp-text-muted)]">Chưa có mục cần đối soát</p>}</div><details className="mt-2 text-xs text-[var(--fp-text-secondary)]"><summary className="cursor-pointer font-medium">Xem đủ chỉ số</summary><p className="mt-2 leading-6">Đúng giờ: {row.onTimeRate}%<br/>Nghỉ phép đã duyệt: {number(row.approvedLeaveDays)} ngày<br/>Vào ca trễ: {row.lateCount} lượt<br/>Kiểm tra kết thúc ca: {row.forgotEndShiftDays} ngày<br/>Vắng chưa có phép ghi nhận: {row.unauthorizedLeaveDays} ngày</p></details></td></tr>)}</tbody></table></div>}
-      {filtered.length > limit && <div className="border-t border-[var(--fp-border)] p-3 text-center"><button type="button" onClick={() => setLimit(value => value + 20)} className="rounded-lg border border-[var(--fp-border)] px-4 py-2 text-xs font-semibold text-orange-400">Xem thêm {Math.min(20, filtered.length - limit)} {unit}</button></div>}
-      <p className="border-t border-[var(--fp-border)] px-4 py-3 text-[11px] text-[var(--fp-text-muted)]">Bộ lọc chỉ thay đổi danh sách này. Xuất Excel lấy toàn bộ kỳ và cách phân nhóm đã chọn.</p>
-    </div>
-  </section>;
+      <section ref={table} id="detail" aria-labelledby="hr-report-detail-title" className="hr-card hr-card--pad" style={{ scrollMarginTop: 16 }}>
+        <div className="hr-row">
+          <h2 id="hr-report-detail-title" className="hr-h2" style={{ flex: '1 1 200px' }}>Chi tiết theo {unit}</h2>
+          <span role="status" className="calm-chip calm-chip--mute">{filtered.length}/{rows.length} {unit}</span>
+        </div>
+        <div className="hr-row">
+          <label className="hr-search" style={{ flexBasis: 240 }}>
+            <Search size={16} aria-hidden="true" />
+            <input type="search" aria-label="Tìm trong báo cáo tổng hợp" value={query} onChange={event => setQuery(event.target.value)} placeholder={`Tìm ${unit}, mã hoặc phòng ban…`} />
+          </label>
+          <label className="hr-field">
+            <span className="hr-note">Sắp xếp</span>
+            <select aria-label="Sắp xếp báo cáo" className="hr-input hr-input--select" style={{ minWidth: 200 }} value={sort} onChange={event => setSort(event.target.value as ReportSort)}>
+              <option value="hours">Giờ làm nhiều nhất</option>
+              <option value="name">Tên A–Z</option>
+              <option value="late">Lượt vào trễ nhiều nhất</option>
+            </select>
+          </label>
+        </div>
+        <div className="hr-row" style={{ gap: 8 }}>
+          <div className="hr-chips" role="group" aria-label="Lọc trường hợp báo cáo">
+            {filters.map(([value, label]) => (
+              <button type="button" key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>
+            ))}
+          </div>
+          {(query || filter !== 'all') && <button type="button" className="hr-link" onClick={clear}>Xóa bộ lọc</button>}
+        </div>
+        {!filtered.length ? (
+          <div className="hr-empty-inline">
+            <p className="hr-empty-inline-title" style={{ margin: 0 }}>Không có kết quả phù hợp</p>
+            <p className="hr-empty-inline-text" style={{ margin: 0 }}>Thử đổi từ khóa hoặc xóa bộ lọc. Tổng quan phía trên vẫn là số liệu toàn kỳ.</p>
+            <button type="button" className="calm-btn calm-btn--sm" onClick={clear}>Hiện tất cả {unit}</button>
+          </div>
+        ) : (
+          <div className="hr-table-wrap">
+            <table className="hr-table hr-table--review">
+              <caption className="hr-sr-only">Tổng hợp theo {unit}; các chỉ số dựa trên kỳ đã chọn</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{unitTitle}</th>
+                  <th scope="col" className="hr-num">Ngày công</th>
+                  <th scope="col" className="hr-num">Giờ làm</th>
+                  <th scope="col" className="hr-num">Tăng ca (giờ)</th>
+                  <th scope="col">Cần đối soát / chi tiết</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, limit).map(row => (
+                  <tr key={row.key}>
+                    <th scope="row">
+                      <span className="hr-rowbtn-title">{row.label}</span>
+                      <span className="hr-note">{groupBy === 'user' ? [row.code, row.department].filter(Boolean).join(' · ') : `${row.memberCount ?? 0} thành viên`}</span>
+                    </th>
+                    <td className="hr-mono hr-num">{number(row.totalWorkDays)}</td>
+                    <td className="hr-mono hr-num">{number(row.totalWorkHours)}</td>
+                    <td className="hr-mono hr-num">{number(row.totalOvertimeHours)}</td>
+                    <td style={{ maxWidth: 320 }}>
+                      {row.forgotEndShiftDays > 0 && <span className="hr-amber">Kiểm tra kết thúc ca: {row.forgotEndShiftDays} ngày</span>}
+                      {row.unauthorizedLeaveDays > 0 && <span className="hr-amber">Vắng chưa có phép ghi nhận: {row.unauthorizedLeaveDays} ngày</span>}
+                      {row.lateCount > 0 && <span className="hr-amber">Vào ca trễ: {row.lateCount} lượt</span>}
+                      {!needsReportReview(row) && <span className="hr-note" style={{ display: 'block' }}>Chưa có mục cần đối soát</span>}
+                      <details className="hr-details">
+                        <summary>Xem đủ chỉ số</summary>
+                        <div className="hr-note hr-metrics">
+                          <span>Đúng giờ: {row.onTimeRate}%</span>
+                          <span>Nghỉ phép đã duyệt: {number(row.approvedLeaveDays)} ngày</span>
+                          <span>Vào ca trễ: {row.lateCount} lượt</span>
+                          <span>Kiểm tra kết thúc ca: {row.forgotEndShiftDays} ngày</span>
+                          <span>Vắng chưa có phép ghi nhận: {row.unauthorizedLeaveDays} ngày</span>
+                        </div>
+                      </details>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {filtered.length > limit && <div><button type="button" className="calm-btn" onClick={() => setLimit(value => value + 20)}>Xem thêm {Math.min(20, filtered.length - limit)} {unit}</button></div>}
+        <p className="hr-note">Bộ lọc chỉ thay đổi danh sách này. Xuất Excel lấy toàn bộ kỳ và cách phân nhóm đã chọn.</p>
+      </section>
+    </section>
+  );
 }

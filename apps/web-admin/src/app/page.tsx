@@ -1,17 +1,30 @@
 'use client';
+import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 import { gpsDisplayStart, isGpsDisplayWindow } from '../lib/shiftPrivacy';
 
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useRealtimeTracking, EmployeeDetail, LocationData } from '../hooks/useRealtimeTracking';
 import { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react';
-import { Search, X, Users, MapPin, Filter, RefreshCw, Activity } from 'lucide-react';
+import { Search, X, Users, MapPin, RefreshCw, Activity } from 'lucide-react';
 import { useTrackingPrivacyClock } from '../hooks/useTrackingPrivacyClock';
 import { useGSAP, animateStagger } from '../lib/motion';
+import { getUserInfo } from '../lib/auth';
+import { Chip } from '../components/calm/Chip';
+import { StateBlock } from '../components/calm/StateBlock';
+import { CalmPortal } from '../components/calm/dashboard/CalmPortal';
+import {
+  ACTIVITY_PANEL_STORAGE_KEY,
+  STATUS_FILTER_OPTIONS,
+  isForbiddenTrackingError,
+  toggleActivityTab,
+  type DashboardTab,
+} from '../components/calm/dashboard/dashboardLogic';
+import '../components/calm/dashboard/calm-dashboard.css';
 const CheckinPhotoModal = dynamic(() => import('../components/CheckinPhotoModal'), { ssr: false });
 const EmployeeDetailModal = dynamic(() => import('../components/EmployeeDetailModal'), { ssr: false });
 
-// Component hiển thị mốc cập nhật gần nhất và nút làm mới (đã memo để tránh re-render thừa)
+// DB-006 · pill "Cập nhật lúc HH:MM:SS" + nút "Làm mới dữ liệu" (đầu panel trái)
 const LastUpdateBar = memo(function LastUpdateBar({
   lastUpdatedAt,
   onRefresh,
@@ -31,61 +44,44 @@ const LastUpdateBar = memo(function LastUpdateBar({
   }, [lastUpdatedAt]);
 
   return (
-    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[11px] text-[var(--fp-text-muted)] shrink-0 shadow-sm">
-      <span className="tabular-nums font-medium whitespace-nowrap">Cập nhật lúc {timeText}</span>
+    <div className="calm-db-panel-meta">
+      <Chip tone="mute" title="Cập nhật theo REST 15 s và mọi sự kiện socket">
+        <span className="calm-amt">Cập nhật lúc {timeText}</span>
+      </Chip>
+      <span style={{ flex: 1 }} />
       <button
         type="button"
         onClick={onRefresh}
         disabled={loading}
         title="Làm mới dữ liệu"
         aria-label="Làm mới dữ liệu"
-        className="p-1 rounded-md hover:bg-[var(--fp-bg-panel)] hover:text-[var(--fp-text-primary)] text-[var(--fp-text-muted)] transition-all active:scale-90 disabled:opacity-50"
+        className="calm-icon-btn"
       >
-        <RefreshCw size={11} className={loading ? 'animate-spin text-[var(--fp-accent)]' : ''} />
+        <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
       </button>
     </div>
   );
 });
 
+function MapLoading({ text }: { text: string }) {
+  return (
+    <div className="calm-map-loading">
+      <div className="calm-map-loading-ring animate-fp-spin-slow" aria-hidden="true" />
+      <span className="calm-map-loading-text">{text}</span>
+    </div>
+  );
+}
+
 // Dynamic import — Map is client-only (Leaflet)
 const MapComponent = dynamic(() => import('../components/Map'), {
   ssr: false,
-  loading: () => (
-    <div className="map-loading">
-      <div
-        className="w-10 h-10 rounded-lg animate-fp-spin-slow"
-        style={{ border: '2px solid var(--fp-border-strong)', borderTopColor: 'var(--fp-accent)' }}
-      />
-      <span style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-        Loading Map…
-      </span>
-    </div>
-  ),
+  loading: () => <MapLoading text="Loading Map…" />,
 });
 
 // Dynamic import — MapLibre Dashboard (client-only)
 const MapLibreDashboard = dynamic(() => import('../components/map/MapLibreDashboard'), {
   ssr: false,
-  loading: () => (
-    <div className="map-loading">
-      <div
-        className="w-10 h-10 rounded-lg animate-fp-spin-slow"
-        style={{ border: '2px solid var(--fp-border-strong)', borderTopColor: 'var(--fp-accent)' }}
-      />
-      <span style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-        Loading MapLibre…
-      </span>
-    </div>
-  ),
-});
-
-const DashboardAnalyticsSection = dynamic(() => import('../components/dashboard/DashboardAnalyticsSection'), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-full min-h-[160px] rounded-2xl bg-[var(--fp-bg-panel)] border border-[var(--fp-border)] animate-pulse flex items-center justify-center text-[var(--fp-text-muted)] text-xs">
-      Đang tải số liệu phân tích…
-    </div>
-  ),
+  loading: () => <MapLoading text="Loading MapLibre…" />,
 });
 
 const NetworkTerrainHero = dynamic(() => import('../components/dashboard/NetworkTerrainHero'), {
@@ -96,15 +92,6 @@ const NetworkTerrainHero = dynamic(() => import('../components/dashboard/Network
    Utility helpers — NO business logic changes
    ──────────────────────────────────────────────────────── */
 
-import {
-  getLastSeenText,
-  getTrackingBadge,
-  StatusDot,
-  EmployeeAvatar,
-  EmployeeRow,
-  ConnectionPill,
-  EmptyState,
-} from '../components/dashboard/DashboardUI';
 import { KpiStrip, type KpiCategory } from '../components/dashboard/KpiStrip';
 import { EmployeeList } from '../components/dashboard/EmployeeList';
 import {
@@ -143,15 +130,18 @@ function createFallbackMarker(emp: EmployeeDetail, nowMs: number = Date.now()): 
 }
 
 /* ════════════════════════════════════════════════════════
-   DASHBOARD PAGE
-   Layout:
-     [Sidebar] | [Left Panel 340px] | [Map hero, flex-1]
-   Mobile: Left panel slides over map
+   DASHBOARD PAGE (Calm Enterprise · mảng 02)
+   Layout desktop (≥1024): hero → KPI → [panel trái 340 | bản đồ + Trợ lý cảnh báo]
+   Mobile: hero → bản đồ → KPI → panel (3 tab) → Trợ lý cảnh báo (cuộn trong #dashboard-scroll)
    ════════════════════════════════════════════════════════ */
 export default function DashboardPage() {
+  // ACCOUNTANT không có Bảng điều khiển (DECISIONS-2026-11-03 §2): đăng nhập / logo / URL `/` → Kế toán
+  const router = useRouter();
+  useEffect(() => { if (getUserInfo()?.role === 'ACCOUNTANT') router.replace('/accounting'); }, [router]);
+
   const {
     markers, employees, checkins, activities, geofences = [],
-    dashboardStats, loading, isLoaded, error, connectionStatus,
+    loading, isLoaded, error,
     lastUpdatedAt, refetch,
   } = useRealtimeTracking();
 
@@ -207,73 +197,67 @@ export default function DashboardPage() {
 
   const [selectedCheckinId, setSelectedCheckinId]   = useState<string | null>(null);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(null);
-  const [mobileListOpen, setMobileListOpen]         = useState(false);
-  // Activity panel open/closed state with new localStorage key (default open)
-  const [isActivityFeedOpen, setIsActivityFeedOpen] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    try {
-      const saved = localStorage.getItem('fp.dashboard.activityPanel.v2');
-      if (saved !== null) {
-        return JSON.parse(saved);
-      }
-    } catch {
-      // Safe fallback
-    }
-    return true;
-  });
 
-  // Toggle Activity Panel handler (with localStorage + map resize invalidation)
-  const handleToggleActivityFeed = useCallback(() => {
-    setIsActivityFeedOpen((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('fp.dashboard.activityPanel.v2', JSON.stringify(next));
-      } catch {
-        // Safe fallback
+  // Vai trò người xem (chỉ để nêu trong trạng thái "Không có quyền" khi máy chủ trả 403)
+  const [viewerRole, setViewerRole] = useState<string | null>(null);
+  useEffect(() => { setViewerRole(getUserInfo()?.role ?? null); }, []);
+
+  // DB-090/091/012 · tab panel trái: Danh sách (mặc định) / Theo điểm / Hoạt động
+  const [sidebarTab, setSidebarTab] = useState<DashboardTab>('LIST');
+
+  // DB-012 · chuyển tab Hoạt động = bật/tắt panel cũ: vẫn lưu fp.dashboard.activityPanel.v2 và phát `resize`
+  const selectTab = useCallback((next: DashboardTab) => {
+    setSidebarTab((prev) => {
+      if (prev === 'FEED' || next === 'FEED') {
+        try {
+          localStorage.setItem(ACTIVITY_PANEL_STORAGE_KEY, JSON.stringify(next === 'FEED'));
+        } catch {
+          // Safe fallback
+        }
+        window.dispatchEvent(new Event('resize'));
+        setTimeout(() => {
+          window.dispatchEvent(new Event('resize'));
+        }, 220);
       }
       return next;
     });
-    window.dispatchEvent(new Event('resize'));
-    setTimeout(() => {
-      window.dispatchEvent(new Event('resize'));
-    }, 220);
   }, []);
 
-  const handleCloseActivityFeed = useCallback(() => {
-    setIsActivityFeedOpen(false);
-    try {
-      localStorage.setItem('fp.dashboard.activityPanel.v2', JSON.stringify(false));
-    } catch {
-      // Safe fallback
-    }
-    window.dispatchEvent(new Event('resize'));
-    setTimeout(() => {
+  const handleToggleActivityFeed = useCallback(() => {
+    setSidebarTab((prev) => {
+      const next = toggleActivityTab(prev);
+      try {
+        localStorage.setItem(ACTIVITY_PANEL_STORAGE_KEY, JSON.stringify(next === 'FEED'));
+      } catch {
+        // Safe fallback
+      }
       window.dispatchEvent(new Event('resize'));
-    }, 220);
+      setTimeout(() => {
+        window.dispatchEvent(new Event('resize'));
+      }, 220);
+      return next;
+    });
   }, []);
-
-  // View tab: Danh sách hoặc Theo điểm
-  const [sidebarTab, setSidebarTab]                 = useState<'LIST' | 'LOCATION'>('LIST');
 
   // KPI hover state to link with 3D banner scene
   const [hoveredKpi, setHoveredKpi]                 = useState<KpiCategory | null>(null);
 
   // Filters — business logic
   const [selectedDepartment,    setSelectedDepartment]    = useState<string>('ALL');
-  const [selectedTeam,          setSelectedTeam]          = useState<string>('ALL');
+  const [selectedTeam]                                    = useState<string>('ALL');
   const [selectedTrackingFilter, setSelectedTrackingFilter] = useState<string>('ALL');
   const [selectedPointFilter,   setSelectedPointFilter]   = useState<string>('ALL');
   const [selectedStatusFilter,  setSelectedStatusFilter]  = useState<string>('ALL');
   const [searchQuery,           setSearchQuery]           = useState('');
 
-  // Listen for navbar toggle
+  // DB-013 · listener sự kiện window `toggle-activity-feed` (không có nơi phát — giữ nguyên)
   useEffect(() => {
     const handleToggle = () => handleToggleActivityFeed();
     window.addEventListener('toggle-activity-feed', handleToggle);
     return () => window.removeEventListener('toggle-activity-feed', handleToggle);
   }, [handleToggleActivityFeed]);
 
-  // Listen for employee selection from notification center
+  // DB-014 · mở drawer từ bảng lệnh / ngăn thông báo (sự kiện window), chỉ trong cửa sổ GPS
   useEffect(() => {
     const handleSelectEmployee = (e: Event) => {
       const customEvent = e as CustomEvent<{ id: string }>;
@@ -326,12 +310,6 @@ export default function DashboardPage() {
     return result;
   }, [activities, now]);
 
-  const departments = useMemo(() => {
-    const s = new Set<string>();
-    employees.forEach(e => { if (e.department) s.add(e.department); });
-    return Array.from(s).sort();
-  }, [employees]);
-
   // Index latest checkin for point filtering
   const employeeLocationMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -358,8 +336,6 @@ export default function DashboardPage() {
     });
     return map;
   }, [checkins, employees, geofences]);
-
-  const ATTENTION_MS = 15 * 60 * 1_000;
 
   const baseMarkerList = useMemo(() => {
     if (selectedTrackingFilter !== 'ALL' || selectedStatusFilter === 'OFFLINE') {
@@ -582,14 +558,26 @@ export default function DashboardPage() {
     setSelectedTrackingFilter('ALL');
   }, []);
 
-  // Scroll to map on mobile when an employee is selected
+  // DB-015 · Scroll to map on mobile when an employee is selected
   useEffect(() => {
     if (selectedEmployeeId && window.innerWidth < 1024) {
       document.getElementById('dashboard-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [selectedEmployeeId]);
 
+  // DB-220 · Esc đóng drawer nhân viên (bổ sung theo chuẩn Drawer Calm; X vẫn đóng như hôm nay)
+  useEffect(() => {
+    if (!selectedEmployeeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedEmployeeId(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedEmployeeId]);
+
   const dashboardGridRef = useRef<HTMLDivElement>(null);
+  const motionScope = useRef<HTMLDivElement>(null);
+  useSurfaceMotion(motionScope, !loading, 'dashboard');
   const hasAnimatedDashboardRef = useRef<boolean>(false);
 
   useGSAP(() => {
@@ -599,13 +587,14 @@ export default function DashboardPage() {
     }
   }, { scope: dashboardGridRef });
 
+  // DB-C11 · chỉ khi máy chủ trả 403 (ACCOUNTANT…) mới nêu "Không có quyền"; 200 rỗng vẫn là trạng thái rỗng
+  const isForbidden = isForbiddenTrackingError(error) && employees.length === 0;
+  const inGpsWindow = isGpsDisplayWindow(now);
+  const drawerOpen = !!selectedEmployeeId && inGpsWindow;
+
   return (
-    <div id="dashboard-scroll" className="w-full h-full min-h-0 overflow-y-auto lg:overflow-hidden bg-[var(--fp-bg-base)] flex flex-col">
-      <div className="fp-mission-heading">
-        <div><span className="fp-eyebrow">OPERATIONS / 01</span><h1>Nhịp làm việc.<br className="sm:hidden" /> Trong tầm mắt.</h1><p>Theo dõi đội ngũ, ca làm và hoạt động thực địa.</p></div>
-        <div className="fp-mission-summary"><span className="fp-signal-dot" /><span><strong>{countLive}</strong> GPS trực tuyến</span><span className="fp-summary-divider" /><span><strong>{countCheckedIn}</strong> đang vào ca</span></div>
-      </div>
-      {/* 3D Mini Network Terrain Hero Banner (shrink-0, 32px khi thu gọn, 104px khi mở) */}
+    <div ref={motionScope} data-fp-motion-scope id="dashboard-scroll" className="calm-db">
+      {/* DB-HERO · banner 3D thành một hàng, mặc định gọn (fp_hero_collapsed giữ nguyên) */}
       <NetworkTerrainHero
         countCheckedIn={countCheckedIn}
         countLive={countLive}
@@ -614,53 +603,245 @@ export default function DashboardPage() {
         hoveredKpi={hoveredKpi}
       />
 
-      {/* Main Content Area: flex-1 min-h-0 flex flex-col overflow-visible lg:overflow-hidden p-3 sm:p-3.5 gap-3 */}
-      <div className="flex-1 min-h-0 p-3 sm:p-3.5 flex flex-col gap-3 overflow-visible lg:overflow-hidden">
-        {/* KPI & AI Assistant Row: Natural height (shrink-0) */}
-        <div className="shrink-0 grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-3 items-stretch">
-          {/* AI Assistant Smart Alerts (Top Left) */}
-          <AlertAssistant
-            employees={employees}
-            markers={markers}
-            checkins={privacyMapCheckins}
-            geofences={geofences}
-            onSelectEmployee={handleSelectEmployee}
-            loading={isInitialLoading}
-          />
+      {isForbidden ? (
+        <StateBlock
+          kind="forbidden"
+          className="calm-db-forbidden"
+          title="Không có quyền xem bảng điều khiển"
+          role={viewerRole}
+          message={`Vai trò ${viewerRole ?? 'hiện tại'} không được xem bảng điều khiển: máy chủ từ chối (403) dữ liệu nhân viên và theo dõi trực tiếp.`}
+          actionLabel="Đi tới Công & Lương"
+          actionHref="/timesheets"
+        />
+      ) : (
+        <KpiStrip
+          countCheckedIn={countCheckedIn}
+          countLive={countLive}
+          countStale={countStale}
+          countOffline={countOffline}
+          currentFilter={selectedTrackingFilter}
+          onFilterChange={setSelectedTrackingFilter}
+          hoveredKpi={hoveredKpi}
+          onHoverKpi={setHoveredKpi}
+          loading={isInitialLoading}
+        />
+      )}
 
-          {/* KPIs (Top Center & Right) */}
-          <div className="dashboard-panel flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
-            <div className="flex-1 min-w-0">
-              <KpiStrip
-                countCheckedIn={countCheckedIn}
-                countLive={countLive}
-                countStale={countStale}
-                countOffline={countOffline}
-                currentFilter={selectedTrackingFilter}
-                onFilterChange={setSelectedTrackingFilter}
-                hoveredKpi={hoveredKpi}
-                onHoverKpi={setHoveredKpi}
-                loading={isInitialLoading}
-              />
+      {/* Hàng chính: panel trái + cột phải (bản đồ, Trợ lý cảnh báo). Mobile: display:contents + order */}
+      <div ref={dashboardGridRef} className="calm-db-main">
+        {/* DB-LIST · panel trái 3 tab */}
+        <section className="dashboard-panel calm-card calm-db-panel" aria-label="Danh sách nhân viên">
+          <div className="calm-db-panel-head">
+            <LastUpdateBar
+              lastUpdatedAt={lastUpdatedAt}
+              onRefresh={refetch}
+              loading={loading}
+            />
+
+            {/* Tab Switcher: Danh sách / Theo điểm / Hoạt động */}
+            <div className="calm-tabs" role="tablist" aria-label="Chế độ xem danh sách">
+              <button
+                type="button"
+                role="tab"
+                id="calm-db-tab-list"
+                aria-selected={sidebarTab === 'LIST'}
+                aria-controls="calm-db-tabpanel"
+                onClick={() => selectTab('LIST')}
+              >
+                <Users size={14} aria-hidden="true" />
+                Danh sách ({filteredMarkers.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="calm-db-tab-location"
+                aria-selected={sidebarTab === 'LOCATION'}
+                aria-controls="calm-db-tabpanel"
+                onClick={() => selectTab('LOCATION')}
+              >
+                <MapPin size={14} aria-hidden="true" />
+                Theo điểm
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="calm-db-tab-feed"
+                aria-selected={sidebarTab === 'FEED'}
+                aria-controls="calm-db-tabpanel"
+                aria-label={`Hoạt động, ${deduplicatedActivities.length} mục`}
+                onClick={() => selectTab('FEED')}
+              >
+                <Activity size={14} aria-hidden="true" />
+                Hoạt động
+                {deduplicatedActivities.length > 0 && (
+                  <Chip tone="mute" aria-hidden="true">{deduplicatedActivities.length}</Chip>
+                )}
+              </button>
             </div>
-            <div className="flex items-center justify-end shrink-0 self-center gap-2">
-              {/* Feature flag engine toggle (Leaflet vs MapLibre) - Chỉ hiện khi có ?map= hoặc môi trường DEV */}
-              {showEngineSwitcher && (
+
+            {/* DB-092…095 · tìm kiếm + bộ lọc dùng chung tab Danh sách / Theo điểm */}
+            {sidebarTab !== 'FEED' && (
+              <div className="calm-db-filters">
+                <div className="calm-db-search">
+                  <label className="calm-sr-only" htmlFor="calm-db-search">Tìm kiếm</label>
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    style={{ position: 'absolute', left: 10, top: 11, color: 'var(--calm-ink-subtle)', pointerEvents: 'none' }}
+                  />
+                  <input
+                    id="calm-db-search"
+                    type="search"
+                    className="calm-input"
+                    style={{ paddingLeft: 30 }}
+                    placeholder="Tìm theo tên, mã NV hoặc ID..."
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Xóa tìm kiếm"
+                      className="calm-icon-btn calm-icon-btn--ghost calm-db-search-clear"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="calm-db-filter-row">
+                  <div>
+                    <label className="calm-label" htmlFor="calm-db-point">Lọc theo điểm</label>
+                    <select
+                      id="calm-db-point"
+                      value={selectedPointFilter}
+                      onChange={e => setSelectedPointFilter(e.target.value)}
+                      className="calm-input"
+                      title="Lọc theo điểm"
+                    >
+                      <option value="ALL">Tất cả điểm</option>
+                      {geofences.map(gf => (
+                        <option key={gf.id} value={gf.id}>
+                          {gf.name}
+                        </option>
+                      ))}
+                      <option value="OTHER">Khác (ngoài điểm)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="calm-label" htmlFor="calm-db-status">Lọc theo trạng thái</label>
+                    <select
+                      id="calm-db-status"
+                      value={selectedStatusFilter}
+                      onChange={e => setSelectedStatusFilter(e.target.value)}
+                      className="calm-input"
+                      title="Lọc theo trạng thái"
+                    >
+                      {STATUS_FILTER_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Tab Content */}
+          <div
+            id="calm-db-tabpanel"
+            role="tabpanel"
+            aria-labelledby={sidebarTab === 'LIST' ? 'calm-db-tab-list' : sidebarTab === 'LOCATION' ? 'calm-db-tab-location' : 'calm-db-tab-feed'}
+            className="calm-db-panel-body"
+          >
+            {sidebarTab === 'LIST' ? (
+              <EmployeeList
+                attentionMarkers={attentionMarkers}
+                normalMarkers={normalMarkers}
+                filteredMarkers={filteredMarkers}
+                employees={employees}
+                now={now}
+                selectedEmployeeId={selectedEmployeeId}
+                setSelectedEmployeeId={handleSelectEmployee}
+                isInitialLoading={isInitialLoading}
+                hasActiveFilters={!!hasActiveFilters}
+                filterSuggestions={filterSuggestions}
+                onResetFilters={handleResetFilters}
+                onRefresh={refetch}
+              />
+            ) : sidebarTab === 'LOCATION' ? (
+              <LocationGroupList
+                employees={employees}
+                checkins={checkins}
+                geofences={geofences}
+                selectedEmployeeId={selectedEmployeeId}
+                setSelectedEmployeeId={handleSelectEmployee}
+                searchQuery={searchQuery}
+                selectedPointFilter={selectedPointFilter}
+                selectedStatusFilter={selectedStatusFilter}
+                isInitialLoading={isInitialLoading}
+              />
+            ) : (
+              <ActivityFeed
+                isOpen={sidebarTab === 'FEED'}
+                activities={deduplicatedActivities}
+                onSelectCheckin={handleSelectCheckin}
+                employees={employees}
+                geofences={geofences}
+                onSelectEmployee={handleSelectEmployee}
+                isLoading={isInitialLoading}
+              />
+            )}
+          </div>
+        </section>
+
+        {/* Cột phải: bản đồ + Trợ lý cảnh báo */}
+        <div className="calm-db-right">
+          {/* DB-MAP · Leaflet mặc định / MapLibre theo cờ — bên trong giữ nguyên */}
+          <section className="dashboard-panel calm-card calm-db-map-card" aria-label="Bản đồ trực tiếp">
+            <div className="calm-db-map-engine">
+              {mapEngine === 'maplibre' ? (
+                <MapLibreDashboard
+                  markers={liveMarkers}
+                  checkins={privacyMapCheckins}
+                  geofences={geofences}
+                  isInitialLoading={isInitialLoading}
+                  selectedEmployeeId={selectedEmployee?.id}
+                  onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
+                />
+              ) : (
+                <MapComponent
+                  markers={liveMarkers}
+                  checkins={privacyMapCheckins}
+                  geofences={geofences}
+                  isInitialLoading={isInitialLoading}
+                  selectedEmployeeId={selectedEmployee?.id}
+                />
+              )}
+            </div>
+            {/* DB-009 · lớp phủ tạm dừng định vị ngoài cửa sổ GPS */}
+            {!inGpsWindow && (
+              <div role="status" className="calm-db-privacy">
+                Định vị đang tạm dừng để bảo vệ quyền riêng tư.
+              </div>
+            )}
+            {/* DB-011 · nhóm nút chọn engine: chỉ khi có ?map= hoặc ngoài production */}
+            {showEngineSwitcher && (
+              <div className="calm-db-engine">
+                <span className="calm-small">Leaflet mặc định · MapLibre theo cờ</span>
                 <div
-                  className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--fp-bg-elevated)] border border-[var(--fp-border)] text-[11px] shrink-0 shadow-sm"
+                  className="calm-seg"
                   role="group"
                   aria-label="Chọn engine bản đồ"
+                  title="Chỉ hiện khi có ?map= hoặc ngoài production"
                 >
                   <button
                     type="button"
                     onClick={() => handleSwitchMapEngine('leaflet')}
                     aria-pressed={mapEngine === 'leaflet'}
                     title="Bản đồ mặc định (Leaflet)"
-                    className={`px-2 py-0.5 rounded-lg font-semibold text-[11px] transition-all ${
-                      mapEngine === 'leaflet'
-                        ? 'bg-[var(--fp-accent)] text-white shadow-xs'
-                        : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                    }`}
                   >
                     Leaflet
                   </button>
@@ -669,246 +850,46 @@ export default function DashboardPage() {
                     onClick={() => handleSwitchMapEngine('maplibre')}
                     aria-pressed={mapEngine === 'maplibre'}
                     title="Bản đồ Vector (MapLibre Beta)"
-                    className={`px-2 py-0.5 rounded-lg font-semibold text-[11px] transition-all ${
-                      mapEngine === 'maplibre'
-                        ? 'bg-[var(--fp-accent)] text-white shadow-xs'
-                        : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                    }`}
                   >
                     MapLibre
                   </button>
                 </div>
-              )}
-
-              {/* Nút bật/tắt Panel Hoạt động */}
-              <button
-                type="button"
-                onClick={handleToggleActivityFeed}
-                aria-pressed={isActivityFeedOpen}
-                aria-label={isActivityFeedOpen ? 'Đóng hoạt động' : 'Mở hoạt động'}
-                title={isActivityFeedOpen ? 'Đóng panel hoạt động' : 'Mở panel hoạt động'}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold shrink-0 shadow-sm transition-all active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--fp-accent)]/50 ${
-                  isActivityFeedOpen
-                    ? 'bg-[var(--fp-accent)]/15 text-[var(--fp-accent)] border-[var(--fp-accent)]/30 font-bold'
-                    : 'bg-[var(--fp-bg-elevated)] hover:bg-[var(--fp-bg-panel)] text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] border-[var(--fp-border)]'
-                }`}
-              >
-                <Activity size={12} className={isActivityFeedOpen ? 'text-[var(--fp-accent)]' : ''} aria-hidden="true" />
-                <span className="whitespace-nowrap">Hoạt động</span>
-                {deduplicatedActivities.length > 0 && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] tabular-nums font-bold ${
-                      isActivityFeedOpen
-                        ? 'bg-[var(--fp-accent)]/20 text-[var(--fp-accent)]'
-                        : 'bg-white/10 text-[var(--fp-text-muted)]'
-                    }`}
-                  >
-                    {deduplicatedActivities.length}
-                  </span>
-                )}
-              </button>
-
-              <LastUpdateBar
-                lastUpdatedAt={lastUpdatedAt}
-                onRefresh={refetch}
-                loading={loading}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
-        {/* Main Map / Employee List / Activity Bento: flex-1 + min-height: 0 to consume remaining space */}
-        <div
-          ref={dashboardGridRef}
-          className={`flex-1 min-h-0 grid grid-cols-1 gap-3 transition-all duration-200 ${
-            isActivityFeedOpen ? 'lg:grid-cols-[320px_1fr_320px]' : 'lg:grid-cols-[320px_1fr]'
-          }`}
-        >
-          {/* Main Map (Center on Desktop, Top on Mobile) */}
-          <div className="order-1 lg:order-2 rounded-2xl overflow-hidden border border-[var(--fp-border)] shadow-[var(--fp-shadow-md)] relative h-[380px] sm:h-[460px] lg:h-full min-h-[300px] lg:min-h-0 shrink-0">
-            {mapEngine === 'maplibre' ? (
-              <MapLibreDashboard
-                markers={liveMarkers}
-                checkins={privacyMapCheckins}
-                geofences={geofences}
-                isInitialLoading={isInitialLoading}
-                selectedEmployeeId={selectedEmployee?.id}
-                onSwitchToLeaflet={() => handleSwitchMapEngine('leaflet')}
-              />
-            ) : (
-              <MapComponent
-                markers={liveMarkers}
-                checkins={privacyMapCheckins}
-                geofences={geofences}
-                isInitialLoading={isInitialLoading}
-                selectedEmployeeId={selectedEmployee?.id}
-              />
+              </div>
             )}
-            {!isGpsDisplayWindow(now) && <div role="status" className="absolute bottom-5 left-4 right-4 z-[1000] rounded-xl border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] px-4 py-3 text-center text-sm text-[var(--fp-text-primary)] shadow-sm">
-              Định vị đang tạm dừng để bảo vệ quyền riêng tư.
-            </div>}
-          </div>
+          </section>
 
-          {/* Employee List / Location Groups (Left Sidebar on Desktop, Middle on Mobile) */}
-          <div className="dashboard-panel order-2 lg:order-1 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col h-[420px] lg:h-full min-h-0">
-            <div className="p-3 border-b border-[var(--fp-border)] shrink-0 flex flex-col gap-2.5 bg-[var(--fp-bg-panel)]">
-              {/* Tab Switcher: Danh sách vs Theo điểm */}
-              <div className="flex bg-[var(--fp-bg-elevated)] p-1 rounded-xl border border-[var(--fp-border)] gap-1">
-                <button
-                  type="button"
-                  onClick={() => setSidebarTab('LIST')}
-                  className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                    sidebarTab === 'LIST'
-                      ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                      : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                  }`}
-                >
-                  <Users size={13} />
-                  Danh sách ({filteredMarkers.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSidebarTab('LOCATION')}
-                  className={`flex-1 py-1 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                    sidebarTab === 'LOCATION'
-                      ? 'bg-[var(--fp-accent)] text-white shadow-sm'
-                      : 'text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)]'
-                  }`}
-                >
-                  <MapPin size={13} />
-                  Theo điểm
-                </button>
-              </div>
-
-              {/* Search input */}
-              <div className="relative w-full">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] shrink-0" size={13} />
-                <input 
-                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg pl-8 pr-7 py-1.5 text-xs focus:outline-none focus:border-[var(--fp-accent)] transition-colors placeholder:text-[var(--fp-text-muted)]" 
-                  placeholder="Tìm theo tên, mã NV hoặc ID..."
-                  value={searchQuery}
-                  onChange={e => setSearchQuery(e.target.value)}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--fp-text-muted)] hover:text-[var(--fp-text-primary)] p-0.5"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-
-              {/* Filter Dropdowns: Theo điểm & Theo trạng thái */}
-              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                <select
-                  value={selectedPointFilter}
-                  onChange={e => setSelectedPointFilter(e.target.value)}
-                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
-                  title="Lọc theo điểm"
-                >
-                  <option value="ALL">📍 Tất cả điểm</option>
-                  {geofences.map(gf => (
-                    <option key={gf.id} value={gf.id}>
-                      📍 {gf.name}
-                    </option>
-                  ))}
-                  <option value="OTHER">📍 Khác (ngoài điểm)</option>
-                </select>
-
-                <select
-                  value={selectedStatusFilter}
-                  onChange={e => setSelectedStatusFilter(e.target.value)}
-                  className="w-full bg-[var(--fp-bg-elevated)] text-[var(--fp-text-primary)] border border-[var(--fp-border)] rounded-lg px-2 py-1 text-[11px] focus:outline-none focus:border-[var(--fp-accent)] truncate"
-                  title="Lọc theo trạng thái"
-                >
-                  <option value="ALL">⚡ Tất cả trạng thái</option>
-                  <option value="WORKING">🟢 Đang hoạt động / Trong ca</option>
-                  <option value="ENDED">⚪ Đã kết thúc ca</option>
-                  <option value="OFFLINE">⚫ Mất kết nối</option>
-                  <option value="ATTENTION">⚠️ Cần chú ý</option>
-                </select>
-              </div>
-            </div>
-
-            {/* List Content */}
-            <div className="flex-1 min-h-0 relative">
-              {sidebarTab === 'LIST' ? (
-                <EmployeeList
-                  attentionMarkers={attentionMarkers}
-                  normalMarkers={normalMarkers}
-                  filteredMarkers={filteredMarkers}
-                  employees={employees}
-                  now={now}
-                  selectedEmployeeId={selectedEmployeeId}
-                  setSelectedEmployeeId={handleSelectEmployee}
-                  isInitialLoading={isInitialLoading}
-                  hasActiveFilters={!!hasActiveFilters}
-                  filterSuggestions={filterSuggestions}
-                  onResetFilters={handleResetFilters}
-                  onRefresh={refetch}
-                />
-              ) : (
-                <LocationGroupList
-                  employees={employees}
-                  checkins={checkins}
-                  geofences={geofences}
-                  selectedEmployeeId={selectedEmployeeId}
-                  setSelectedEmployeeId={handleSelectEmployee}
-                  searchQuery={searchQuery}
-                  selectedPointFilter={selectedPointFilter}
-                  selectedStatusFilter={selectedStatusFilter}
-                  isInitialLoading={isInitialLoading}
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Activity Feed (Right Column on Desktop, Bottom on Mobile): occupies full height when open */}
-          {isActivityFeedOpen && (
-            <div className="order-3 lg:order-3 flex flex-col h-[420px] lg:h-full min-h-0 transition-all duration-200 ease-out animate-fp-fade-up">
-              <div className="dashboard-panel flex-1 h-full min-h-0 rounded-2xl overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-panel)] shadow-[var(--fp-shadow-md)] relative flex flex-col">
-                <div className="flex-1 min-h-0 relative feed-container-bento">
-                  <ActivityFeed
-                    isOpen={isActivityFeedOpen}
-                    onClose={handleCloseActivityFeed}
-                    activities={deduplicatedActivities}
-                    onSelectCheckin={handleSelectCheckin}
-                    employees={employees}
-                    geofences={geofences}
-                    onSelectEmployee={handleSelectEmployee}
-                    isLoading={isInitialLoading}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* DB-ALERT · Trợ lý cảnh báo (card + modal) */}
+          <AlertAssistant
+            className="dashboard-panel"
+            employees={employees}
+            markers={markers}
+            checkins={privacyMapCheckins}
+            geofences={geofences}
+            onSelectEmployee={handleSelectEmployee}
+            loading={isInitialLoading}
+          />
         </div>
-
-
       </div>
 
-      {/* Slide Over / Modals */}
-      {/* Slide Over / Modals */}
-      <div
-        className={`fixed lg:absolute z-[5000] lg:z-[2000] bg-[var(--fp-bg-panel)] shadow-[0_-10px_40px_rgba(0,0,0,0.2)] lg:shadow-[var(--fp-shadow-lg)] transition-[transform,visibility] duration-300 ease-in-out flex flex-col border-[var(--fp-border)]
-          lg:top-0 lg:bottom-0 lg:h-full lg:border-l lg:border-t-0 lg:max-w-[420px] lg:w-full lg:right-0 lg:left-auto
-          bottom-0 left-0 w-full h-[45vh] border-t rounded-t-3xl
-          ${selectedEmployeeId ? 'translate-y-0 lg:translate-x-0 pointer-events-auto visible delay-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full pointer-events-none invisible delay-300 lg:visible lg:delay-0'}
-        `}
-      >
-        {/* Mobile drag handle indicator */}
-        <div className="w-full flex justify-center py-2 lg:hidden shrink-0 bg-[var(--fp-bg-panel)] rounded-t-3xl border-b border-[var(--fp-border)]">
-          <div className="w-12 h-1.5 bg-slate-300 rounded-full"></div>
+      {/* DB-DRW · drawer phải 420 px (≥ lg) / bottom sheet 45 vh (mobile); ra body để nằm trên rail + tab bar */}
+      <CalmPortal>
+        <div
+          className={`fixed z-[5000] bg-[var(--calm-surface)] text-[var(--calm-ink)] transition-[transform,visibility] duration-300 ease-in-out motion-reduce:transition-none flex flex-col
+            lg:top-0 lg:bottom-0 lg:h-full lg:border-l lg:border-t-0 lg:border-[var(--calm-line)] lg:max-w-[420px] lg:w-full lg:right-0 lg:left-auto lg:rounded-none lg:shadow-[var(--calm-shadow-drawer)]
+            bottom-0 left-0 w-full h-[45vh] border-t border-[var(--calm-line)] rounded-t-2xl shadow-[0_-8px_32px_rgba(18,26,43,0.2)]
+            ${drawerOpen ? 'translate-y-0 lg:translate-x-0 pointer-events-auto visible delay-0' : 'translate-y-full lg:translate-y-0 lg:translate-x-full pointer-events-none invisible delay-300 lg:visible lg:delay-0'}
+          `}
+          aria-hidden={drawerOpen ? undefined : true}
+        >
+          {/* Mobile drag handle indicator (trang trí) */}
+          <div className="calm-drw-sheet-handle lg:hidden" aria-hidden="true" />
+          <EmployeeDetailModal
+            employee={selectedEmployee}
+            open={drawerOpen}
+            onClose={() => setSelectedEmployeeId(null)}
+          />
         </div>
-        <EmployeeDetailModal
-          employee={selectedEmployee}
-          open={!!selectedEmployeeId && isGpsDisplayWindow(now)}
-          onClose={() => setSelectedEmployeeId(null)}
-        />
-      </div>
+      </CalmPortal>
 
       <CheckinPhotoModal
         checkinId={selectedCheckinId}

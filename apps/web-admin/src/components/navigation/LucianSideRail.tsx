@@ -1,4 +1,5 @@
 'use client';
+import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -26,8 +27,7 @@ import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { BRANDING } from '@/config/branding';
 import GfxQualitySwitch from '@/components/three/GfxQualitySwitch';
-import { useGSAP, animateStagger } from '@/lib/motion';
-import { motion } from 'motion/react';
+import { useGSAP, animateStagger, gsap } from '@/lib/motion';
 import '../ui/lucian-040.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -38,18 +38,21 @@ export interface NavItemConfig {
   icon: React.ElementType;
   roles?: string[];
   badgeKey?: string;
+  devOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
+  { name: 'Không gian Kế toán', href: '/accounting', icon: Banknote, roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },
   { name: 'Phòng ban & Đội nhóm', href: '/organization', icon: Building2, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Tài khoản', href: '/accounts', icon: Users, roles: ['SUPER_ADMIN', 'ADMIN'] },
   { name: 'Nhật ký', href: '/audit-log', icon: History, roles: ['IT', 'SUPER_ADMIN', 'ADMIN'] },
-  { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'] },
-  { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'] },
+  { name: 'Dev', href: '/dev', icon: Activity, devOnly: true },
+  { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'], devOnly: true },
+  { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'], devOnly: true },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, roles: ['SUPER_ADMIN', 'IT'] },
 ];
@@ -63,6 +66,7 @@ const emptySubscribe = () => () => {};
  */
 export function LucianSideRail() {
   const pathname = usePathname();
+  const isDeveloper = useDeveloperAccess();
   const router = useRouter();
   const [pendingLeaveCount, setPendingLeaveCount] = useState<number>(0);
   const [hoveredItem, setHoveredItem] = useState<{ name: string; top: number } | null>(null);
@@ -145,6 +149,7 @@ export function LucianSideRail() {
 
   // Lọc mục menu theo vai trò tài khoản (Role-based access)
   const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.devOnly && !isDeveloper) return false;
     if (item.href === '/help') {
       return canViewHelp(userInfo?.role);
     }
@@ -179,6 +184,28 @@ export function LucianSideRail() {
     }
   }, { scope: navListRef, dependencies: [visibleNavItems.length > 0] });
 
+  useGSAP((_context, contextSafe) => {
+    const nav = navListRef.current;
+    if (!nav || !contextSafe) return;
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      const pill = nav.querySelector('.fp-nav-active');
+      const icon = nav.querySelector('[aria-current="page"] .u040-nav-icon');
+      if (pill) gsap.fromTo(pill, { scaleX: 0.94, opacity: 0.65 }, { scaleX: 1, opacity: 1, duration: 0.24, ease: 'power2.out', clearProps: 'transform,opacity' });
+      if (icon) gsap.fromTo(icon, { y: 2 }, { y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'transform' });
+      const hover = contextSafe((event: PointerEvent) => {
+        const item = event.target instanceof Element ? event.target.closest('.u040-nav-item') : null;
+        if (!item || (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))) return;
+        const target = item.querySelector('.u040-nav-icon');
+        if (target) gsap.to(target, { x: event.type === 'pointerover' ? 2 : 0, duration: 0.14, ease: 'power2.out', overwrite: 'auto', ...(event.type === 'pointerout' ? { clearProps: 'transform' } : {}) });
+      });
+      nav.addEventListener('pointerover', hover); nav.addEventListener('pointerout', hover);
+      return () => { nav.removeEventListener('pointerover', hover); nav.removeEventListener('pointerout', hover); };
+
+    });
+    return () => media.revert();
+  }, { scope: navListRef, dependencies: [pathname, visibleNavItems.length, isWide], revertOnUpdate: true });
+
   return (
     <aside
       className={`hidden md:flex u040-rail-container ${isWide ? 'expanded' : 'collapsed'}`}
@@ -190,16 +217,15 @@ export function LucianSideRail() {
           <div className="u040-logo-box">
             <img src="/logo.jpg" alt={`${BRANDING.name} Logo`} className="u040-logo-img" />
           </div>
-          <span className="u040-brand-title">{BRANDING.name}<small className="fp-brand-caption">FIELD OPERATIONS</small></span>
+          <span className="u040-brand-title">{BRANDING.name}</span>
         </Link>
       </div>
 
       {/* Navigation List */}
-      <nav className="u040-nav-list" ref={navListRef} role="navigation">
-        <span className="fp-nav-caption" aria-hidden="true">KHÔNG GIAN LÀM VIỆC</span>
+      <nav className="u040-nav-list" ref={navListRef} aria-label="Menu chính">
         {visibleNavItems.map((item) => {
           const IconComponent = item.icon;
-          const isActive = pathname === item.href || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
+          const isActive = item.href === '/' ? pathname === '/' : pathname === item.href || pathname.startsWith(`${item.href}/`) || (item.href === '/timesheets' && (pathname.startsWith('/payroll') || pathname === '/reconciliation'));
           const showBadge = item.badgeKey === 'leaves' && pendingLeaveCount > 0;
 
           return (
@@ -212,10 +238,9 @@ export function LucianSideRail() {
               onMouseLeave={handleMouseLeave}
             >
               {isActive && (
-                <motion.div
-                  layoutId="sidebar-active-pill"
-                  className="fp-nav-active absolute inset-0 rounded-xl z-0"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                <span
+                  aria-hidden="true"
+                  className="fp-nav-active absolute inset-0 rounded-xl bg-[var(--fp-accent-subtle)] border border-[var(--fp-accent-border)] shadow-[inset_3px_0_#fa7d41] z-0"
                 />
               )}
               <span className="u040-nav-icon relative z-10">
@@ -284,7 +309,7 @@ export function LucianSideRail() {
         <button
           type="button"
           onClick={handleLogout}
-          className="u040-logout-btn p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-auto shrink-0"
+          className="u040-logout-btn flex items-center justify-center w-11 h-11 -mr-2 rounded-lg cursor-pointer text-[var(--fp-text-muted)] hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-auto shrink-0"
           title="Đăng xuất"
           aria-label="Đăng xuất"
         >

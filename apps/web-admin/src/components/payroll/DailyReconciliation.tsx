@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, FileText, Filter, ChevronRight as ArrowRight, Users, CheckSquare, AlertCircle, FileSpreadsheet } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Filter, ChevronRight as ArrowRight, FileSpreadsheet } from 'lucide-react';
 import { authFetch } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import TimesheetExportModal from '@/components/TimesheetExportModal';
-import TiltCard from '@/components/ui/TiltCard';
 import { useGSAP, animateTableRows } from '@/lib/motion';
-import { useRef } from 'react';
-import { EmptyState } from '@/components/ui/EmptyState3D';
+import { StateBlock } from '@/components/calm/StateBlock';
+import { Chip, type ChipTone } from '@/components/calm/Chip';
+import '@/components/calm/payroll/calm-payroll.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -30,23 +30,23 @@ function getHistoricalStatus(row: ReconciliationRow): string {
   return 'Chỉ Check-in';
 }
 
-function getStatusBadgeClass(status: string): string {
+function getStatusTone(status: string): ChipTone {
   switch (status) {
-    case 'Đang làm việc': return 'badge-live';
-    case 'Đã kết thúc':   return 'badge-recent';
-    case 'Chỉ Check-in':  return 'badge-stale';
-    default:              return 'badge-nogps';
+    case 'Đang làm việc': return 'ok';
+    case 'Đã kết thúc':   return 'info';
+    case 'Chỉ Check-in':  return 'warn';
+    default:              return 'mute';
   }
 }
+
+const formatTime = (value: string) => new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 // ─── Skeleton Row ────────────────────────────────────
 function SkeletonRow() {
   return (
     <tr>
       {[1, 2, 3, 4, 5].map(i => (
-        <td key={i} className="px-5 py-3 border-b border-[var(--fp-border)]">
-          <div className="h-4 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" style={{ width: `${60 + i * 10}%` }} />
-        </td>
+        <td key={i}><div className="py-skel" style={{ width: `${60 + i * 10}%` }} /></td>
       ))}
     </tr>
   );
@@ -97,6 +97,7 @@ export default function DailyReconciliation({ initialDate }: { initialDate: stri
   const worked = data.filter(r => r.shiftStart || r.checkinCount > 0).length;
   const noActivity = totalEmployees - worked;
   const totalCheckins = data.reduce((sum, r) => sum + r.checkinCount, 0);
+  const hasFilter = !!searchQuery || statusFilter !== 'ALL';
 
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
   const hasAnimatedRowsRef = useRef(false);
@@ -112,327 +113,157 @@ export default function DailyReconciliation({ initialDate }: { initialDate: stri
   }, { scope: tbodyRef, dependencies: [loading, filteredData.length > 0] });
 
   return (
-    <div className="flex flex-col h-full bg-[var(--fp-bg-base)] overflow-hidden relative">
-      {/* ── Background Glow ── */}
-      <div className="absolute top-[-100px] right-[-100px] w-[300px] h-[300px] rounded-full bg-[var(--fp-accent)]/10 blur-[120px] pointer-events-none" />
-
-      {/* ── Page Header ── */}
-      <header className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)]/80 backdrop-blur-md relative z-10">
-        <div>
-          <h1 className="text-base font-black tracking-tight text-[var(--fp-text-primary)]">
-            Đối soát &amp; Chấm công
-          </h1>
-          <p className="text-[10px] font-bold uppercase tracking-widest mt-0.5 text-[var(--fp-text-muted)]">
-            Reconciliation Report
-          </p>
+    <div className="py-stack" style={{ gap: 16 }}>
+      {/* Tiêu đề vùng — dùng chung heading của khung Công & Lương, không còn H1 thứ hai (PY-041 GỘP) */}
+      <header className="py-row py-row--between" style={{ alignItems: 'flex-end' }}>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <h2 className="py-h2">Đối soát &amp; Chấm công</h2>
+          <p className="py-note" style={{ margin: '2px 0 0', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Reconciliation Report</p>
         </div>
 
         {/* Date Navigator & Actions */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsExportModalOpen(true)}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-all"
-          >
-            <FileSpreadsheet size={15} />
+        <div className="py-row">
+          <button type="button" className="calm-btn" onClick={() => setIsExportModalOpen(true)} aria-haspopup="dialog">
+            <FileSpreadsheet size={15} aria-hidden="true" />
             <span>Xuất bảng công</span>
           </button>
 
-          <div className="flex items-center rounded-lg overflow-hidden border border-[var(--fp-border)] bg-[var(--fp-bg-card)]">
-            <button
-              onClick={() => handleDateChange(-1)}
-              aria-label="Ngày trước"
-              className="p-2.5 text-[var(--fp-text-muted)] hover:bg-[var(--fp-bg-elevated)] transition-colors"
-            >
-              <ChevronLeft size={16} strokeWidth={2.5} aria-hidden="true" />
+          <div className="py-row" style={{ gap: 4 }}>
+            <button type="button" className="py-iconbtn" onClick={() => handleDateChange(-1)} aria-label="Ngày trước" style={{ width: 36, height: 36 }}>
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
-
-            <div className="flex items-center px-3 gap-2 border-x border-[var(--fp-border)] min-w-[150px]">
-              <CalendarIcon size={14} className="text-[var(--fp-text-muted)]" aria-hidden="true" />
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="bg-transparent text-[13px] font-bold outline-none cursor-pointer text-[var(--fp-text-primary)] w-full"
-                style={{ colorScheme: 'dark' }}
-                aria-label="Chọn ngày"
-              />
-            </div>
-
-            <button
-              onClick={() => setDate(getTodayDateStringGMT7())}
-              className="px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--fp-accent)] hover:bg-[var(--fp-accent-subtle)] transition-colors"
-            >
-              Hôm nay
-            </button>
-
-            <button
-              onClick={() => handleDateChange(1)}
-              aria-label="Ngày tiếp theo"
-              className="p-2.5 text-[var(--fp-text-muted)] border-l border-[var(--fp-border)] hover:bg-[var(--fp-bg-elevated)] transition-colors"
-            >
-              <ChevronRight size={16} strokeWidth={2.5} aria-hidden="true" />
+            <label className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+              <CalendarIcon size={14} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)' }} />
+              <input type="date" className="py-inp" style={{ width: 160 }} value={date} onChange={(e) => setDate(e.target.value)} aria-label="Chọn ngày" />
+            </label>
+            <button type="button" className="calm-btn" onClick={() => setDate(getTodayDateStringGMT7())}>Hôm nay</button>
+            <button type="button" className="py-iconbtn" onClick={() => handleDateChange(1)} aria-label="Ngày tiếp theo" style={{ width: 36, height: 36 }}>
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ── Content Area ── */}
-      <div className="flex-1 overflow-auto p-5 flex flex-col gap-4">
-        {/* ── Error State ── */}
-        {error && (
-          <div
-            className="flex items-start gap-3 p-4 rounded-lg animate-fp-fade-up bg-[var(--fp-offline-bg)] border border-[rgba(239,68,68,0.2)]"
-            role="alert"
-          >
-            <AlertCircle size={18} className="text-[var(--fp-offline)] flex-shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-red-400">Lỗi tải dữ liệu</p>
-              <p className="text-xs mt-1 text-[var(--fp-text-muted)]">{error}</p>
-            </div>
-            <button
-              onClick={() => fetchReconciliation(date)}
-              className="text-[11px] font-bold uppercase tracking-wide px-3 py-1.5 rounded bg-[var(--fp-offline-bg)] text-[var(--fp-offline)] border border-[rgba(239,68,68,0.3)] hover:bg-[rgba(239,68,68,0.15)] transition-colors"
-            >
-              Thử lại
-            </button>
+      {/* ── Error State ── */}
+      {error && <StateBlock kind="error" title="Lỗi tải dữ liệu" message={<pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--calm-font-mono)', fontSize: 12 }}>{error}</pre>} actionLabel="Thử lại" onAction={() => fetchReconciliation(date)} />}
+
+      {/* ── KPI (tính trên cả ngày, không theo bộ lọc) ── */}
+      <div className="py-kpis">
+        <div className="py-kpi"><span className="py-kpi-k">Tổng nhân sự</span>{loading ? <div className="py-skel" style={{ width: 48, height: 24 }} /> : <div className="py-kpi-v">{totalEmployees}</div>}</div>
+        <div className="py-kpi py-kpi--ok"><span className="py-kpi-k">Hoạt động</span>{loading ? <div className="py-skel" style={{ width: 48, height: 24 }} /> : <div className="py-kpi-v">{worked}</div>}</div>
+        <div className={`py-kpi${noActivity > 0 ? ' py-kpi--danger' : ''}`}><span className="py-kpi-k">Không HĐ</span>{loading ? <div className="py-skel" style={{ width: 48, height: 24 }} /> : <div className="py-kpi-v">{noActivity}</div>}</div>
+        <div className="py-kpi py-kpi--navy"><span className="py-kpi-k">Lượt Check-in</span>{loading ? <div className="py-skel" style={{ width: 48, height: 24 }} /> : <div className="py-kpi-v">{totalCheckins}</div>}</div>
+      </div>
+
+      {/* ── Data Table ── */}
+      <section className="py-card">
+        <div className="py-card-head py-card-head--top" style={{ alignItems: 'center' }}>
+          <div className="py-row" style={{ flex: '1 1 320px', maxWidth: 560 }}>
+            <label className="py-row" style={{ flex: '1 1 180px', gap: 6, flexWrap: 'nowrap' }}>
+              <Search size={16} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', flex: 'none' }} />
+              <input type="text" className="py-inp" placeholder="Tìm nhân viên..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} aria-label="Tìm kiếm nhân viên" />
+            </label>
+            <label className="py-row" style={{ gap: 6, flexWrap: 'nowrap' }}>
+              <Filter size={14} aria-hidden="true" style={{ color: 'var(--calm-ink-subtle)', flex: 'none' }} />
+              <select className="py-inp" style={{ width: 'auto' }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Lọc theo trạng thái">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="Đang làm việc">Đang làm việc</option>
+                <option value="Đã kết thúc">Đã kết thúc</option>
+                <option value="Chưa bắt đầu">Chưa bắt đầu</option>
+                <option value="Chỉ Check-in">Chỉ Check-in</option>
+              </select>
+            </label>
           </div>
-        )}
-
-        {/* ── KPI Cards (Bento) with 3D Tilt ── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 shrink-0 relative z-10 animate-fp-fade-up">
-          <TiltCard maxTilt={5} className="rounded-2xl">
-            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
-              <div className="flex items-center justify-between text-[var(--fp-text-muted)]">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Tổng nhân sự</span>
-                <div className="p-1.5 rounded-lg bg-[var(--fp-bg-elevated)] text-[var(--fp-text-muted)] group-hover:text-[var(--fp-text-primary)] transition-colors">
-                  <Users size={16} aria-hidden="true" />
-                </div>
-              </div>
-              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-                <p className="text-3xl font-black tabular-nums text-[var(--fp-text-primary)]">{totalEmployees}</p>
-              )}
-            </div>
-          </TiltCard>
-
-          <TiltCard maxTilt={5} className="rounded-2xl">
-            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
-              <div className="flex items-center justify-between text-[var(--fp-live)]">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Hoạt động</span>
-                <div className="p-1.5 rounded-lg bg-[var(--fp-live)]/10 text-[var(--fp-live)] ring-1 ring-[var(--fp-live)]/20 group-hover:bg-[var(--fp-live)]/20 transition-colors">
-                  <CheckSquare size={16} aria-hidden="true" />
-                </div>
-              </div>
-              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-                <p className="text-3xl font-black tabular-nums text-[var(--fp-live)]">{worked}</p>
-              )}
-            </div>
-          </TiltCard>
-
-          <TiltCard maxTilt={5} glowColor={noActivity > 0 ? 'rgba(239,68,68,0.18)' : undefined} className="rounded-2xl">
-            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
-              <div className="flex items-center justify-between text-[var(--fp-offline)]">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Không HĐ</span>
-                <div className="p-1.5 rounded-lg bg-[var(--fp-offline)]/10 text-[var(--fp-offline)] ring-1 ring-[var(--fp-offline)]/20 group-hover:bg-[var(--fp-offline)]/20 transition-colors">
-                  <AlertCircle size={16} aria-hidden="true" />
-                </div>
-              </div>
-              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-                <p className="text-3xl font-black tabular-nums text-[var(--fp-offline)]">{noActivity}</p>
-              )}
-            </div>
-          </TiltCard>
-
-          <TiltCard maxTilt={5} className="rounded-2xl">
-            <div className="bg-[var(--fp-bg-panel)]/80 backdrop-blur-md border border-[var(--fp-border)] p-5 rounded-2xl flex flex-col gap-3 shadow-[var(--fp-shadow-float)] transition hover:bg-[var(--fp-bg-hover)] cursor-pointer group h-full">
-              <div className="flex items-center justify-between text-[var(--fp-accent)]">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-secondary)]">Lượt Check-in</span>
-                <div className="p-1.5 rounded-lg bg-[var(--fp-accent)]/10 text-[var(--fp-accent)] ring-1 ring-[var(--fp-accent)]/20 group-hover:bg-[var(--fp-accent)]/20 transition-colors">
-                  <FileText size={16} aria-hidden="true" />
-                </div>
-              </div>
-              {loading ? <div className="h-8 w-12 rounded animate-fp-shimmer bg-[var(--fp-bg-card)]" /> : (
-                <p className="text-3xl font-black tabular-nums text-[var(--fp-accent)]">{totalCheckins}</p>
-              )}
-            </div>
-          </TiltCard>
+          <span className="py-grow" />
+          <span className="py-note" role="status">{loading ? '—' : filteredData.length} bản ghi</span>
         </div>
 
-        {/* ── Data Table ── */}
-        <div className="flex-1 flex flex-col min-h-0 rounded-2xl overflow-hidden bg-[var(--fp-bg-panel)]/90 backdrop-blur-md border border-[var(--fp-border)] shadow-[var(--fp-shadow-float)] relative z-10 animate-fp-fade-up" style={{ animationDelay: '0.1s' }}>
-          {/* Table Toolbar */}
-          <div className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0 border-b border-[var(--fp-border)] bg-[var(--fp-bg-panel)]/50">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 max-w-md">
-              <div className="relative flex-1">
-                <Search
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--fp-text-muted)]"
-                  aria-hidden="true"
-                />
-                <input
-                  type="text"
-                  placeholder="Tìm nhân viên..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="fp-input w-full !pl-8"
-                  aria-label="Tìm kiếm nhân viên"
-                />
-              </div>
+        <div className="py-table-wrap" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+          <table className="py-table py-table--sticky">
+            <thead>
+              <tr>
+                {['Nhân sự', 'Trạng thái', 'Ca làm việc', 'Check-in', 'Hành động'].map((col, i) => (
+                  <th key={col} scope="col" className={i === 3 ? 'py-c' : i === 4 ? 'py-r' : undefined}>{col}</th>
+                ))}
+              </tr>
+            </thead>
 
-              <div className="relative">
-                <Filter
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--fp-text-muted)] pointer-events-none"
-                  aria-hidden="true"
-                />
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="fp-input !pl-8 !pr-3"
-                  aria-label="Lọc theo trạng thái"
-                >
-                  <option value="ALL">Tất cả trạng thái</option>
-                  <option value="Đang làm việc">Đang làm việc</option>
-                  <option value="Đã kết thúc">Đã kết thúc</option>
-                  <option value="Chưa bắt đầu">Chưa bắt đầu</option>
-                  <option value="Chỉ Check-in">Chỉ Check-in</option>
-                </select>
-              </div>
-            </div>
-
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--fp-text-muted)]">
-              {loading ? '—' : filteredData.length} bản ghi
-            </span>
-          </div>
-
-          {/* Table */}
-          <div className="flex-1 overflow-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-10 bg-[var(--fp-bg-card)] shadow-[0_1px_4px_rgba(0,0,0,0.5)]">
+            <tbody ref={tbodyRef}>
+              {loading ? (
+                Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
+              ) : filteredData.length === 0 ? (
                 <tr>
-                  {['Nhân sự', 'Trạng thái', 'Ca làm việc', 'Check-in', 'Hành động'].map((col, i) => (
-                    <th
-                      key={col}
-                      className={`px-5 py-3 text-[10px] uppercase tracking-widest font-bold whitespace-nowrap text-[var(--fp-text-muted)] border-b border-[var(--fp-border)] ${i === 3 ? 'text-center' : i === 4 ? 'text-right' : ''}`}
-                    >
-                      {col}
-                    </th>
-                  ))}
+                  <td colSpan={5} style={{ padding: 16 }}>
+                    <StateBlock
+                      kind="empty"
+                      title="Không có dữ liệu đối soát"
+                      message={hasFilter
+                        ? 'Không tìm thấy nhân viên nào khớp với bộ lọc hiện tại.'
+                        : 'Chưa có dữ liệu hoạt động làm việc hoặc check-in trong ngày đã chọn.'}
+                      actionLabel={hasFilter ? 'Xóa bộ lọc' : undefined}
+                      onAction={hasFilter ? () => { setSearchQuery(''); setStatusFilter('ALL'); } : undefined}
+                    />
+                  </td>
                 </tr>
-              </thead>
+              ) : filteredData.map((row) => {
+                const statusStr = getHistoricalStatus(row);
+                const live = !!row.shiftStart && !row.shiftEnd;
+                return (
+                  <tr key={row.id}>
+                    {/* Employee */}
+                    <td>
+                      <div className="py-row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+                        <span className="py-avatar" aria-hidden="true">{row.username.substring(0, 2).toUpperCase()}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="py-strong" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.username}</div>
+                          <div className="py-sub py-mono">{row.id.substring(0, 8)}</div>
+                        </div>
+                      </div>
+                    </td>
 
-              <tbody ref={tbodyRef}>
-                {loading ? (
-                  Array.from({ length: 6 }).map((_, i) => <SkeletonRow key={i} />)
-                ) : filteredData.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-12 text-center border-b border-[var(--fp-border)]">
-                      <EmptyState
-                        illustration="/illustrations/SpaceCrate-Metal-H-L-Stone100.svg"
-                        illustrationHeight={140}
-                        title="Không có dữ liệu đối soát"
-                        description={searchQuery || statusFilter !== 'ALL'
-                          ? "Không tìm thấy nhân viên nào khớp với bộ lọc hiện tại."
-                          : "Chưa có dữ liệu hoạt động làm việc hoặc check-in trong ngày đã chọn."}
-                        action={
-                          (searchQuery || statusFilter !== 'ALL') ? (
-                            <button
-                              type="button"
-                              onClick={() => { setSearchQuery(''); setStatusFilter('ALL'); }}
-                              className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--fp-accent-orange,#fa5d19)] text-white hover:opacity-90 transition-opacity"
-                            >
-                              Xóa bộ lọc
-                            </button>
-                          ) : undefined
-                        }
-                      />
+                    {/* Status */}
+                    <td><Chip tone={getStatusTone(statusStr)}>{statusStr}</Chip></td>
+
+                    {/* Shift */}
+                    <td className="py-mono" style={{ whiteSpace: 'nowrap' }}>
+                      <span>{row.shiftStart ? formatTime(row.shiftStart) : '—'}</span>
+                      <span aria-hidden="true" style={{ color: 'var(--calm-border-control)', margin: '0 6px' }}>→</span>
+                      <span style={{ color: live ? 'var(--calm-success-text)' : undefined, fontWeight: live ? 600 : undefined }}>
+                        {row.shiftEnd ? formatTime(row.shiftEnd) : row.shiftStart ? 'ĐANG LÀM' : '—'}
+                      </span>
+                    </td>
+
+                    {/* Check-ins */}
+                    <td className="py-c">
+                      <div className="py-row" style={{ justifyContent: 'center', gap: 8, flexWrap: 'nowrap' }}>
+                        <Chip tone={row.checkinCount > 0 ? 'info' : 'mute'}>{row.checkinCount} lượt</Chip>
+                        {row.firstCheckin && (
+                          <span className="py-note py-mono">
+                            <span>{formatTime(row.firstCheckin)}</span>
+                            {row.lastCheckin && row.lastCheckin !== row.firstCheckin ? (
+                              <>
+                                <span aria-hidden="true" style={{ margin: '0 4px' }}>→</span>
+                                <span>{formatTime(row.lastCheckin)}</span>
+                              </>
+                            ) : ''}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Action */}
+                    <td className="py-r">
+                      <Link href={`/employees/${row.id}?date=${date}`} className="calm-btn calm-btn--sm">
+                        Chi tiết <ArrowRight size={12} aria-hidden="true" />
+                      </Link>
                     </td>
                   </tr>
-                ) : filteredData.map((row) => {
-                  const statusStr = getHistoricalStatus(row);
-                  const badgeClass = getStatusBadgeClass(statusStr);
-                  return (
-                    <tr
-                      key={row.id}
-                      className="group border-b border-[var(--fp-border)] hover:bg-[rgba(255,255,255,0.03)] transition-all border-l-2 border-l-transparent hover:border-l-[var(--fp-accent)]"
-                    >
-                      {/* Employee */}
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[10px] font-bold shrink-0 shadow-sm border border-[rgba(255,255,255,0.1)]"
-                            style={{ background: 'linear-gradient(135deg, var(--fp-bg-elevated) 0%, var(--fp-accent) 100%)' }}
-                          >
-                            {row.username.substring(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[13px] font-semibold truncate text-[var(--fp-text-primary)]">{row.username}</p>
-                            <p className="text-[10px] font-mono mt-0.5 text-[var(--fp-text-muted)]">{row.id.substring(0, 8)}</p>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="px-5 py-3">
-                        <span className={`${badgeClass} inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider`}>
-                          {statusStr}
-                        </span>
-                      </td>
-
-                      {/* Shift */}
-                      <td className="px-5 py-3">
-                        <span className="text-xs font-mono text-[var(--fp-text-secondary)] flex gap-1.5 items-center">
-                          <span>{row.shiftStart ? new Date(row.shiftStart).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
-                          <span className="text-[var(--fp-border-strong)]">→</span>
-                          <span style={{ color: row.shiftStart && !row.shiftEnd ? 'var(--fp-live)' : undefined }}>
-                            {row.shiftEnd
-                              ? new Date(row.shiftEnd).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
-                              : row.shiftStart ? 'ĐANG LÀM' : '—'}
-                          </span>
-                        </span>
-                      </td>
-
-                      {/* Check-ins */}
-                      <td className="px-5 py-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          <span
-                            className="inline-flex items-center justify-center text-[11px] font-bold px-2 py-0.5 rounded min-w-[24px]"
-                            style={{
-                              background: row.checkinCount > 0 ? 'var(--fp-accent-subtle)' : 'var(--fp-bg-elevated)',
-                              color: row.checkinCount > 0 ? 'var(--fp-accent)' : 'var(--fp-text-muted)',
-                            }}
-                          >
-                            {row.checkinCount}
-                          </span>
-                          {row.firstCheckin && (
-                            <span className="text-[10px] font-mono text-[var(--fp-text-muted)] flex items-center gap-1">
-                              <span>{new Date(row.firstCheckin).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
-                              {row.lastCheckin && row.lastCheckin !== row.firstCheckin ? (
-                                <>
-                                  <span className="text-[var(--fp-border-strong)]">→</span>
-                                  <span>{new Date(row.lastCheckin).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>
-                                </>
-                              ) : ''}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Action */}
-                      <td className="px-5 py-3 text-right">
-                        <Link
-                          href={`/employees/${row.id}?date=${date}`}
-                          className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded transition-colors border border-[var(--fp-border)] text-[var(--fp-text-muted)] hover:bg-[var(--fp-accent-subtle)] hover:text-[var(--fp-accent)] hover:border-[var(--fp-accent-border)]"
-                        >
-                          Chi tiết <ArrowRight size={12} aria-hidden="true" />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
 
       <TimesheetExportModal
         open={isExportModalOpen}

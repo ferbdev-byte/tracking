@@ -62,10 +62,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: "rgba(10, 126, 164, 0.12)",
+    backgroundColor: theme.colors.navyTint,
     marginBottom: 4,
     borderWidth: 1,
-    borderColor: "rgba(10, 126, 164, 0.25)",
+    borderColor: theme.colors.navyTint,
   },
   dateText: {
     fontSize: 11,
@@ -76,8 +76,8 @@ const styles = StyleSheet.create({
   },
   clockText: {
     fontSize: 24,
-    fontWeight: "800",
-    color: "#f8fafc",
+    fontWeight: "600",
+    color: theme.colors.ink,
     letterSpacing: 1,
     fontVariant: ["tabular-nums"],
   },
