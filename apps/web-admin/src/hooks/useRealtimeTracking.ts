@@ -167,6 +167,9 @@ export function useRealtimeTracking() {
     return initialMarkers;
   });
   const [employees, setEmployees] = useState<EmployeeDetail[]>(() => cachedEmployees || []);
+  // Tên hiển thị cho điểm mới đến qua socket (người chưa có điểm): lấy họ tên đã tải, không hiện mã người dùng.
+  const employeesRef = useRef(employees);
+  useEffect(() => { employeesRef.current = employees; }, [employees]);
   const [checkins, setCheckins] = useState<any[]>(() => cachedDashboard?.recentCheckins || []);
   const [activities, setActivities] = useState<ActivityData[]>(() => cachedDashboard?.recentActivities || []);
   const [geofences, setGeofences] = useState<Geofence[]>(() => cachedGeofences || []);
@@ -428,7 +431,7 @@ export function useRealtimeTracking() {
             longitude: data.longitude,
             accuracy: data.accuracy ?? prevData?.accuracy,
             deviceTime: parsedTime || (prevData ? prevData.deviceTime : ''),
-            userName: prevData?.userName || data.userId,
+            userName: prevData?.userName || (() => { const e = employeesRef.current.find((x) => x.id === data.userId); return e ? e.fullName || e.name || e.username : undefined; })() || data.userId,
             trackingStatus: 'LIVE',
             trackingStatusLabel: 'Trực tuyến',
             isLocationStale: false,
