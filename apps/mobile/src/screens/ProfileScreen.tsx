@@ -11,7 +11,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, TextInput, Image, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
-import { CalendarClock, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
+import { CalendarClock, Landmark, CalendarDays, FileText, History, Contact, Banknote, FileSpreadsheet, UserCog, Lock, Smartphone, Bell, ShieldCheck, LifeBuoy, Wrench, Calendar, ChevronRight } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
@@ -242,6 +242,7 @@ export default function ProfileScreen({ navigation }: any) {
             <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
             <Row icon={CalendarClock} title="Ngày công của tôi" subtitle="Đi làm, đi trễ, tăng ca theo từng ngày" onPress={() => go('MyTimesheet')} />
             <Row icon={History} title="Lịch sử check-in" subtitle="Check-in và ca theo ngày, có ảnh và vị trí" onPress={() => go('CheckinHistory')} />
+            {['ACCOUNTANT', 'SUPER_ADMIN'].includes(role) ? <Row icon={Landmark} title="Kế toán nhanh" subtitle={role === 'SUPER_ADMIN' ? 'Số dư, thu chi tháng, duyệt điều chỉnh lương' : 'Số dư, thu chi tháng, việc kế toán'} onPress={() => go('Finance')} /> : null}
             {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" subtitle="Tìm theo tên, mã NV, SĐT; gọi điện" onPress={() => go('StaffScreen')} /> : null}
           </Group>
 

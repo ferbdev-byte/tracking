@@ -38,6 +38,7 @@ import TaskDetailScreen from '../screens/TaskDetailScreen';
 import AssignTaskScreen from '../screens/AssignTaskScreen';
 import MyTimesheetScreen from '../screens/MyTimesheetScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
+import FinanceScreen from '../screens/FinanceScreen';
 import LeaveScreen from '../screens/LeaveScreen';
 import ReportScreen from '../screens/ReportScreen';
 import StaffScreen from '../screens/StaffScreen';
@@ -281,6 +282,7 @@ export default function AppNavigator({
         <Stack.Screen name="AssignTask" component={AssignTaskScreen} />
         <Stack.Screen name="MyTimesheet" component={MyTimesheetScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Finance" component={FinanceScreen} />
         <Stack.Screen name="LeaveScreen" component={LeaveScreen} />
         <Stack.Screen name="ReportScreen" component={ReportScreen} />
         <Stack.Screen name="StaffScreen" component={StaffScreen} />
