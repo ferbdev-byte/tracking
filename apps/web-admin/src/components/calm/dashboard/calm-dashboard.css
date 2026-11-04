@@ -511,3 +511,6 @@
   .calm-map-legend { display: none !important; }
   .calm-db-privacy { left: 10px; right: 10px; bottom: 12px; padding: 8px 10px; font-size: 12px; line-height: 16px; }
 }
+
+/* Công cụ vẽ vùng chấm công (Leaflet, góc trên trái) nằm dưới dải nút Vệ tinh / Hybrid / Phố, không đè lên nhau. */
+.calm-db-map-card .leaflet-top.leaflet-left { top: 68px; }

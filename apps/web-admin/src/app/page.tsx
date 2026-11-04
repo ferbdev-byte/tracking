@@ -1,6 +1,7 @@
 'use client';
 import { useSurfaceMotion } from '@/hooks/useSurfaceMotion';
 import { gpsDisplayStart, isGpsDisplayWindow, nextGpsBoundary } from '../lib/shiftPrivacy';
+import { CLOCK_SKEW_MS } from '../lib/trackingPresence';
 
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -276,7 +277,7 @@ export default function DashboardPage() {
     if (!isGpsDisplayWindow(now)) return [];
     return checkins.filter((item: any) => {
       const time = Date.parse(item.deviceTime || item.timestamp || '');
-      return !!liveMarkers[item.userId] && time >= gpsDisplayStart(now) && time <= now;
+      return !!liveMarkers[item.userId] && time >= gpsDisplayStart(now) && time <= now + CLOCK_SKEW_MS;
     });
   }, [checkins, liveMarkers, now]);
 
@@ -423,7 +424,7 @@ export default function DashboardPage() {
     if (inWindow) {
       for (const emp of employees) {
         const t = Date.parse(markers[emp.id]?.deviceTime || '');
-        if (!Number.isFinite(t) || t > now + 60000) continue;
+        if (!Number.isFinite(t) || t > now + CLOCK_SKEW_MS) continue;
         const name = emp.fullName || emp.name || emp.username;
         if (!latest || t > latest.t) latest = { name, t };
         if (getUnifiedEmployeeStatus(emp, now).category === 'STALE' && (!stalest || t < stalest.t)) stalest = { id: emp.id, name, t };

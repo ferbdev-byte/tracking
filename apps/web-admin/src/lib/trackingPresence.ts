@@ -3,6 +3,10 @@ import { getUnifiedEmployeeStatus } from './trackingStatusUtils';
 import { gpsDisplayStart, isGpsDisplayWindow, isPrivateSignal } from './shiftPrivacy';
 
 // GPS_PENDING means REST has no point yet; explicit privacy denial always wins.
+/** Đồng hồ máy xem và điện thoại thường lệch nhau vài chục giây: điểm GPS "ở tương lai" tới mức này vẫn là điểm mới
+ *  (cùng ngưỡng máy chủ chấp nhận, xem validation.ts). Trước đây lệch 1 giây cũng bị ẩn khỏi Bảng điều khiển. */
+export const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 export function canKeepLivePoint(employee: EmployeeDetail | undefined, timestamp: string | null | undefined, now: number) {
   if (!employee || !isGpsDisplayWindow(now) || !timestamp) return false;
   if (isPrivateSignal(employee.trackingStatus) && employee.trackingStatus !== 'GPS_PENDING') return false;
@@ -10,7 +14,7 @@ export function canKeepLivePoint(employee: EmployeeDetail | undefined, timestamp
   const point = Date.parse(timestamp);
   return ['ACTIVE', 'WORKING', 'OVERTIME'].includes(employee.shift?.status || '') && !employee.shift?.endTime &&
     Math.floor((start + 25200000) / 86400000) === Math.floor((now + 25200000) / 86400000) &&
-    point >= Math.max(gpsDisplayStart(now), start) && point <= now;
+    point >= Math.max(gpsDisplayStart(now), start) && point <= now + CLOCK_SKEW_MS;
 }
 
 // Socket presence describes transport, not whether background HTTP GPS is alive.
@@ -22,7 +26,7 @@ export function normalizeTrackingSignals(employees: EmployeeDetail[], markers: R
       : input;
     const periodStart = gpsDisplayStart(now);
     const latest = Math.max(Date.parse(employee.lastKnownLocation?.timestamp || '') || 0, Date.parse(markers[employee.id]?.deviceTime || '') || 0);
-    const waitingForPoint = latest < periodStart || latest > now;
+    const waitingForPoint = latest < periodStart || latest > now + CLOCK_SKEW_MS;
     const shiftStart = Date.parse(employee.shift?.startTime || '');
     const currentDay = Math.floor((now + 25200000) / 86400000);
     const activeShift = ['WORKING', 'ACTIVE', 'OVERTIME'].includes(employee.shift?.status || '') && !employee.shift?.endTime && Math.floor((shiftStart + 25200000) / 86400000) === currentDay;
@@ -39,7 +43,7 @@ export function normalizeTrackingSignals(employees: EmployeeDetail[], markers: R
   const nextMarkers: Record<string, LocationData> = {};
   for (const [id, marker] of Object.entries(markers)) {
     const employee = byId.get(id);
-    if (!employee || !isGpsDisplayWindow(now) || isPrivateSignal(employee.trackingStatus) || employee.shift?.status === 'ON_BREAK' || Date.parse(marker.deviceTime) < Math.max(gpsDisplayStart(now), Date.parse(employee.shift?.startTime || '')) || !Number.isFinite(Date.parse(marker.deviceTime)) || Date.parse(marker.deviceTime) > now) continue;
+    if (!employee || !isGpsDisplayWindow(now) || isPrivateSignal(employee.trackingStatus) || employee.shift?.status === 'ON_BREAK' || Date.parse(marker.deviceTime) < Math.max(gpsDisplayStart(now), Date.parse(employee.shift?.startTime || '')) || !Number.isFinite(Date.parse(marker.deviceTime)) || Date.parse(marker.deviceTime) > now + CLOCK_SKEW_MS) continue;
     const savedTime = employee?.lastKnownLocation?.timestamp || employee?.lastSeen;
     const markerMs = Date.parse(marker.deviceTime);
     const savedMs = savedTime ? Date.parse(savedTime) : NaN;
