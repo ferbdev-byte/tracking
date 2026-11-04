@@ -10,36 +10,18 @@ export const processHeartbeat = async (req: AuthorizedRequest, res: Response) =>
       return res.status(401).json({ error: 'Unauthorized' });
     }
 
-    const openAttendance = await prisma.attendance.findFirst({
-      where: {
-        userId: authUser.id,
-        endTime: null,
-      },
-      orderBy: {
-        startTime: 'desc',
-      },
-    });
+    const now = new Date();
 
-    if (!openAttendance) {
+    // One statement (find the newest open shift and stamp it) instead of a read plus an implicit transaction: 1 round trip, not 4.
+    const updated = await prisma.$queryRaw<Array<{ id: string }>>`
+      UPDATE "Attendance" SET "lastHeartbeatAt" = ${now}
+      WHERE "id" = (SELECT "id" FROM "Attendance" WHERE "userId" = ${authUser.id} AND "endTime" IS NULL ORDER BY "startTime" DESC LIMIT 1)
+        AND "endTime" IS NULL
+      RETURNING "id"`;
+
+    if (updated.length === 0) {
       // Reject heartbeat if no active tracking session
       return res.status(400).json({ error: 'No active shift found' });
-    }
-
-    const now = new Date();
-    
-    // Update the attendance record atomically
-    const updateResult = await prisma.attendance.updateMany({
-      where: { 
-        id: openAttendance.id,
-        endTime: null
-      },
-      data: {
-        lastHeartbeatAt: now,
-      },
-    });
-
-    if (updateResult.count === 0) {
-      return res.status(400).json({ error: 'Shift ended before heartbeat could be recorded' });
     }
 
     socketService.emitToAuthorizedScope(

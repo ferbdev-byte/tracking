@@ -33,7 +33,6 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
   }
 
   try {
-    const gpsPrivacy = await readGpsPrivacyEvents(authUser.organizationId, authUser.id);
     // 2. PRIVACY ENFORCEMENT: Check attendance intervals
     // Optimize query by finding the min and max deviceTime in the batch
     const timestamps = locations.map(l => new Date(l.deviceTime).getTime());
@@ -44,7 +43,10 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
     const maxAgeHours = parseInt(process.env.LOCATION_MAX_AGE_HOURS || '36', 10);
     const LOCATION_MAX_AGE_MS = (isNaN(maxAgeHours) ? 36 : maxAgeHours) * 60 * 60 * 1000;
 
-    const relevantAttendances = await prisma.attendance.findMany({
+    // Privacy events, shifts and geofences are independent reads: one round trip together instead of three in a row.
+    const [gpsPrivacy, relevantAttendances, geofenceRead] = await Promise.all([
+      readGpsPrivacyEvents(authUser.organizationId, authUser.id),
+      prisma.attendance.findMany({
       where: {
         userId: authUser.id,
         startTime: { lte: new Date(maxTime.getTime() + LOCATION_TIME_TOLERANCE_MS) },
@@ -56,15 +58,15 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
       include: {
         breaks: true,
       }
-    });
+    }),
+      // Geofence trouble never blocks storing GPS (same as before): failures are kept and only skip the violation check.
+      (async () => prisma.geofence.findMany({ where: { organizationId: authUser.organizationId, isActive: true } }))()
+        .then(geofences => ({ geofences, error: null as unknown }), error => ({ geofences: [] as any[], error: error as unknown })),
+    ]);
 
     // Quét và đóng các ca mở đã quá mốc hết hạn (17:30 ca thường hoặc 22:00 tăng ca)
     const now = new Date();
-    for (const att of relevantAttendances) {
-      if (att.endTime === null) {
-        await closeExpiredShift(att, now);
-      }
-    }
+    await Promise.all(relevantAttendances.filter(att => att.endTime === null).map(att => closeExpiredShift(att, now)));
 
     const intentionallySkippedEventIds: string[] = [];
     const validLocations: typeof locations = [];
@@ -144,9 +146,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
 
     // [NEW] GEOFENCE VIOLATION CHECK
     try {
-      const geofences = await prisma.geofence.findMany({
-        where: { organizationId: authUser.organizationId, isActive: true }
-      });
+      if (geofenceRead.error) throw geofenceRead.error;
+      const { geofences } = geofenceRead;
 
       if (geofences.length > 0) {
         // If they have active geofences, we check if the LATEST point is inside ANY of them

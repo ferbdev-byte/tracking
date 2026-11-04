@@ -15,10 +15,11 @@ test('rejects unauthenticated, malformed and oversized registrations before data
   expect(db.$transaction).not.toHaveBeenCalled();
 });
 test('claims token under a transaction lock and removes previous account ownership', async () => {
-  const tx = { $queryRaw: jest.fn().mockResolvedValue([]), user: { updateMany: jest.fn(), update: jest.fn() } };
+  // $executeRaw: pg_advisory_xact_lock returns void, which $queryRaw cannot deserialize (production 500).
+  const tx = { $executeRaw: jest.fn().mockResolvedValue(1), user: { updateMany: jest.fn(), update: jest.fn() } };
   db.$transaction.mockImplementation((fn: any) => fn(tx));
   const res = response(); await savePushToken({ authUser: user, body: { pushToken } } as any, res);
-  expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+  expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
   expect(tx.user.updateMany).toHaveBeenCalledWith({ where: { pushToken, id: { not: user.id } }, data: { pushToken: null } });
   expect(tx.user.update).toHaveBeenCalledWith({ where: user, data: { pushToken } });
   expect(res.json).toHaveBeenCalledWith({ message: 'Push token saved successfully' });

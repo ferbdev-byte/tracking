@@ -89,6 +89,7 @@ import { canCollectLocation, confirmAfternoonResume, overtimeRegistrationOpen, o
 import { gpsLocallyPaused } from '../services/DeveloperGpsPrivacyState';
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { hapticFeedback } from "../utils/haptics";
+import { shrinkCheckinPhoto } from "../utils/checkinPhoto";
 
 if (
   Platform.OS === "android" &&
@@ -181,6 +182,8 @@ export default function TrackingScreen({ navigation, route }: any) {
   const [isCheckingIn, setIsCheckingIn] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
+  // Smaller copy of the last photo, made in the background while the user reviews it (see utils/checkinPhoto).
+  const shrunkPhotoRef = useRef<{ from: string; task: Promise<string> } | null>(null);
 
   // Hidden Diagnostic Modal State (chạm 5 lần vào huy hiệu)
   const [isDiagModalVisible, setIsDiagModalVisible] = useState(false);
@@ -1346,6 +1349,7 @@ export default function TrackingScreen({ navigation, route }: any) {
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.5 });
       if (photo && photo.uri) {
+        shrunkPhotoRef.current = { from: photo.uri, task: shrinkCheckinPhoto(photo) };
         LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
         setCapturedImageUri(photo.uri);
         setIsCheckingIn(false);
@@ -1404,9 +1408,11 @@ export default function TrackingScreen({ navigation, route }: any) {
         } else {
           const filename = uuid.v4() + ".jpg";
           persistentUri = (FileSystem.documentDirectory || "") + filename;
+          const shrunk = shrunkPhotoRef.current?.from === capturedImageUri ? shrunkPhotoRef.current.task : null;
+          const source = (shrunk && await shrunk) || capturedImageUri;
           try {
             await FileSystem.copyAsync({
-              from: capturedImageUri,
+              from: source,
               to: persistentUri,
             });
             // Cập nhật capturedImageUri thành persistentUri để các lần bấm thử lại không bị mất file
@@ -1414,7 +1420,7 @@ export default function TrackingScreen({ navigation, route }: any) {
             if (__DEV__) console.log(`[PERF][${Date.now()}] Image copy took ${Date.now() - tImg}ms`);
           } catch (fileErr) {
             console.warn("[Checkin] File copy failed, using original uri:", fileErr);
-            persistentUri = capturedImageUri;
+            persistentUri = source;
           }
         }
       }

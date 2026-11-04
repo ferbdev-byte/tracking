@@ -86,10 +86,17 @@ describe('overtime privacy window (17:30 → 22:00)', () => {
     expect(r.body.acceptedEventIds).toEqual(['evt-18:30:00']);
   });
   test('heartbeat is accepted for the open overtime shift at 21:30', async () => {
-    db.attendance.findFirst.mockResolvedValue(overtimeShift());
+    // One UPDATE stamps the newest open shift (no time gate: an open overtime shift at 21:30 is accepted).
+    db.$queryRaw.mockResolvedValueOnce([{ id: 'shift' }]);
     const res = response(); await processHeartbeat({ authUser } as any, res);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(db.attendance.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'shift', endTime: null } }));
+    const sql = db.$queryRaw.mock.calls.at(-1)[0].join('?');
+    expect(sql).toContain('"lastHeartbeatAt"'); expect(sql).toContain('"endTime" IS NULL');
+  });
+  test('heartbeat without an open shift is rejected', async () => {
+    db.$queryRaw.mockResolvedValueOnce([]);
+    const res = response(); await processHeartbeat({ authUser } as any, res);
+    expect(res.status).toHaveBeenCalledWith(400);
   });
   test('resuming a break during overtime returns to OVERTIME; normal shift after 17:30 stays 422', async () => {
     jest.setSystemTime(at('19:00:00'));

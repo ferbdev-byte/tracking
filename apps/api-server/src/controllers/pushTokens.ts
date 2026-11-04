@@ -17,12 +17,13 @@ export async function savePushToken(req: AuthorizedRequest, res: Response) {
   try {
     await prisma.$transaction(async tx => {
       // Serialize ownership of this device token, including switches between organizations.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${pushToken}, 0))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${pushToken}, 0))`;
       await tx.user.updateMany({ where: { pushToken, id: { not: user.id } }, data: { pushToken: null } });
       await tx.user.update({ where: { id: user.id, organizationId: user.organizationId }, data: { pushToken } });
     });
     return res.json({ message: 'Push token saved successfully' });
-  } catch {
+  } catch (error) {
+    console.error('[push-token] save failed:', error);
     return res.status(500).json({ error: 'Could not register notifications' });
   }
 }
