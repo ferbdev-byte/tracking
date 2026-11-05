@@ -62,7 +62,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     axios: { __esModule: true, default: { get: async () => { if (serverError) throw serverError; return { data: { user: server } }; } } },
     '../services/TokenStorage': { getAuthToken: async () => 'token-a' }, '../api/payroll': { getMyPayrollSlips: async () => [{ id: 'p2' }], getMySalarySlips: async () => [{ id: 's1' }] },
     './EditProfileModal': 'EditProfileModal', './ExemptDaysModal': 'ExemptDaysModal', './SupportModal': 'SupportModal', '../theme': { theme: deep() }, '../components/ui': ui,
-    '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
+    '../navigation/AppNavigator': { tabsForRole: role => ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'].includes(String(role || '').toUpperCase()) ? [{ key: 'team' }, { key: 'me' }] : String(role || '').toUpperCase() === 'ACCOUNTANT' ? [{ key: 'finance' }, { key: 'me' }] : [{ key: 'pay' }, { key: 'me' }] },
     '../utils/haptics': { hapticFeedback: new Proxy({}, { get: () => () => {} }) },
   }, { navigation: { navigate: route => calls.navigate.push(route), dispatch: () => { calls.dispatch++; } } });
   storage.map.set('last_seen_salary_slip_id', 's1');
@@ -105,10 +105,13 @@ async function profileScenario({ stored, server, serverError, push, developer = 
     h.byLabel('Ngày nghỉ').props.onPress(); h.render(); assert.equal(h.find(n => n.type === 'ExemptDaysModal').props.visible, true);
     h.byLabel('Hỗ trợ & báo lỗi').props.onPress(); h.render(); assert.equal(h.find(n => n.type === 'SupportModal').props.visible, true);
   }
-  // --- ACCOUNTANT keeps the Lương tab (no note) but gets the directory; unknown push permission is said, not hidden
+  // --- ACCOUNTANT (Giai đoạn 3): a Kế toán tab instead of Lương, so Lương lives here with the note; gets the directory;
+  //     unknown push permission is said, not hidden
   {
     const { h } = await profileScenario({ stored: { id: 'u1', role: 'ACCOUNTANT' }, server: { id: 'u1', role: 'ACCOUNTANT' }, push: 'unknown' });
-    const t = h.text(); assert.ok(t.includes('Kế toán') && t.includes('Danh bạ nhân sự') && t.includes('Không xác định')); assert.ok(!t.includes('không có tab Lương'));
+    const t = h.text(); assert.ok(t.includes('Kế toán') && t.includes('Danh bạ nhân sự') && t.includes('Không xác định'));
+    assert.ok(t.includes('Vai trò Kế toán không có tab Lương — xem phiếu của chính bạn tại đây.'));
+    assert.ok(t.includes('Ghi thu chi, ứng lương, chụp chứng từ'));
   }
   // --- /auth/me failure keeps the stored profile and says so (never a blank or "empty" card)
   {

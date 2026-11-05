@@ -1,17 +1,19 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
 import React, { useCallback, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TextInput, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { theme } from '../theme';
+import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, ChevronRight } from 'lucide-react-native';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Button, Card, ScreenHeader, StateView, Skeleton, errorStatus } from '../components/ui';
 import { hapticFeedback } from '../utils/haptics';
 import { formatVnTime } from '../components/DatePickerModal';
 import {
-  Adjustment, canDecide, cashTotals, CashRow, decideAdjustment, getAccountingTasks, getCashBalance, getMonthSummary, getPendingAdjustments,
-  monthKey, OpenFigures, rejectError, signedVnd, TaskGroup, vnd,
+  Adjustment, canDecide, cashTotals, CashRow, decideAdjustment, getAccountingTasks, getCashBalance, getMissingDocuments, getMonthSummary, getPendingAdjustments,
+  MissingDoc, monthKey, OpenFigures, rejectError, signedVnd, TaskGroup, vnd,
 } from '../api/finance';
+import { dayLabel } from '../api/salaryAdvance';
 
 const c = theme.colors, b = theme.brand;
 type Me = { id: string | null; role: string | null };
@@ -99,38 +101,94 @@ export function TaskGroups({ groups }: { groups: TaskGroup[] }) {
   );
 }
 
-export default function FinanceScreen({ navigation }: any) {
+/** The everyday jobs, one tap each (Giai đoạn 3). Each opens a one-screen form that writes through the same API as the web. */
+export const QUICK_ACTIONS = [
+  { key: 'expense', title: 'Ghi khoản chi', route: 'QuickEntry', params: { kind: 'EXPENSE' }, Icon: ArrowUpRight, bg: c.dangerTint, fg: c.dangerText },
+  { key: 'income', title: 'Ghi khoản thu', route: 'QuickEntry', params: { kind: 'INCOME' }, Icon: ArrowDownLeft, bg: c.successTint, fg: c.successText },
+  { key: 'advance-pay', title: 'Ứng lương', route: 'AdvancePay', params: undefined, Icon: Users, bg: b.blueTint, fg: b.blue },
+  { key: 'work-advance', title: 'Ứng tiền công việc', route: 'QuickEntry', params: { kind: 'ADVANCE' }, Icon: HandCoins, bg: b.violetTint, fg: b.violet },
+  { key: 'receipt', title: 'Chụp chứng từ', route: 'Documents', params: undefined, Icon: Camera, bg: b.coralTint, fg: b.coralHover },
+] as const;
+
+export function QuickActions({ onGo }: { onGo: (route: string, params?: object) => void }) {
+  return (
+    <View style={s.actionGrid}>
+      {QUICK_ACTIONS.map(a => (
+        <Pressable key={a.key} onPress={() => onGo(a.route, a.params)} accessibilityRole="button" accessibilityLabel={a.title} style={({ pressed }) => [s.action, pressed && { backgroundColor: c.surfaceSunken }]}>
+          <View style={[s.actionIcon, { backgroundColor: a.bg }]}><a.Icon size={22} color={a.fg} /></View>
+          <Text style={s.actionTitle}>{a.title}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** Records still waiting for their receipt: tap one to open it, or "Chụp và gắn chứng từ" to photograph first. */
+export function MissingDocs({ list, onOpen }: { list: MissingDoc[]; onOpen: (id: string) => void }) {
+  if (!list.length) return <Card><Text style={[s.strong, { color: c.successText }]}>Không có khoản chi nào đang thiếu chứng từ.</Text></Card>;
+  return (
+    <Card padding="xs">
+      {list.slice(0, 5).map((d, i) => (
+        <Pressable key={d.id} onPress={() => onOpen(d.id)} accessibilityRole="button" accessibilityLabel={`${d.title}, ${vnd(d.amount)}, ngày ${dayLabel(d.date)}, thiếu chứng từ, mở hồ sơ`} style={({ pressed }) => [s.task, i > 0 && s.taskLine, pressed && { backgroundColor: c.surfaceSunken }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.strong} numberOfLines={1}>{d.title}</Text>
+            <Text style={s.hint} numberOfLines={1}>{d.party} · {dayLabel(d.date)}</Text>
+          </View>
+          <Text style={s.money}>{vnd(d.amount, false)}</Text>
+          <ChevronRight size={18} color={c.inkSubtle} />
+        </Pressable>
+      ))}
+      {list.length > 5 ? <Text style={[s.hint, { padding: theme.spacing.s3 }]}>Còn {list.length - 5} hồ sơ khác: xem ở “Chụp chứng từ”.</Text> : null}
+    </Card>
+  );
+}
+
+export default function FinanceScreen({ navigation, route }: any) {
+  // The same screen is the ACCOUNTANT's "Kế toán" tab and a page opened from Hôm nay / Tôi (no back button as a tab).
+  const asTab = route?.name === 'FinanceTab';
   const [me, setMe] = useState<Me>({ id: null, role: null });
   const [balance, setBalance] = useState<Load<string | null>>(null);
   const [summary, setSummary] = useState<Load<{ cash: CashRow[]; open: OpenFigures | null }>>(null);
   const [tasks, setTasks] = useState<Load<TaskGroup[]>>(null);
   const [adj, setAdj] = useState<Load<Adjustment[]>>(null);
+  const [missing, setMissing] = useState<Load<MissingDoc[]>>(null);
   const [done, setDone] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [updated, setUpdated] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try { const raw = await AsyncStorage.getItem('user'); const u = raw ? JSON.parse(raw) : null; setMe({ id: u?.id || null, role: u?.role ? String(u.role).toUpperCase() : null }); } catch {}
-    const [bl, sm, tk, ad] = await Promise.all([settle(getCashBalance()), settle(getMonthSummary(monthKey())), settle(getAccountingTasks()), settle(getPendingAdjustments())]);
-    setBalance(bl); setSummary(sm); setTasks(tk); setAdj(ad); setUpdated(Date.now()); setRefreshing(false);
+    const [bl, sm, tk, ad, ms] = await Promise.all([settle(getCashBalance()), settle(getMonthSummary(monthKey())), settle(getAccountingTasks()), settle(getPendingAdjustments()), settle(getMissingDocuments())]);
+    setBalance(bl); setSummary(sm); setTasks(tk); setAdj(ad); setMissing(ms); setUpdated(Date.now()); setRefreshing(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onDone = (id: string, msg: string) => { setDone(msg); setAdj(prev => (prev?.ok ? { ok: true, value: prev.value.filter(a => a.id !== id) } : prev)); };
   const denied = [balance, summary, tasks].every(x => x && !x.ok && errorStatus((x as any).error) === 403);
   const month = monthKey().split('-');
+  const go = (name: string, params?: object) => { hapticFeedback.touch(); navigation.navigate(name, params); };
 
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
-      <ScreenHeader title="Kế toán nhanh" subtitle={`Tháng ${Number(month[1])}/${month[0]} · chỉ xem, trừ duyệt lương`} onBack={() => navigation.goBack()} />
-      <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
+      <ScreenHeader title="Kế toán" subtitle={`Tháng ${Number(month[1])}/${month[0]}`} onBack={asTab ? undefined : () => navigation.goBack()} />
+      <ScrollView contentContainerStyle={[s.content, asTab && { paddingBottom: TAB_BAR_HEIGHT + 48 }]} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
-        {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={{ label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
+        {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
+          <QuickActions onGo={go} />
+
+          <View style={s.rowBetween}>
+            <Text style={[s.section, { flex: 1 }]} accessibilityRole="header">Chứng từ còn thiếu{missing?.ok ? ` (${missing.value.length})` : ''}</Text>
+            <Button title="Chụp và gắn" variant="ghost" size="sm" onPress={() => go('Documents')} accessibilityLabel="Chụp và gắn chứng từ vào hồ sơ" />
+          </View>
+          {missing === null ? <Skeleton height={96} borderRadius={theme.radius.card} />
+            : !missing.ok ? <StateView kind="error" error={missing.error} title="Chưa tải được danh sách thiếu chứng từ" onRetry={load} />
+            : <MissingDocs list={missing.value} onOpen={id => go('EntryDetail', { id })} />}
+
           <Card style={{ gap: 4 }}>
             <Text style={s.hint}>Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)</Text>
             {balance === null ? <Skeleton height={38} borderRadius={theme.radius.control} />
               : !balance.ok ? <Text style={s.error}>Chưa tải được số dư.</Text>
-              : balance.value === null ? <Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Sổ quỹ).</Text>
+              : balance.value === null ? <Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text>
               : <Text style={s.balance} accessibilityLabel={`Số dư ${vnd(balance.value)}`}>{vnd(balance.value)}</Text>}
             {updated ? <Text style={s.hint}>Cập nhật {formatVnTime(updated)}</Text> : null}
           </Card>
@@ -148,7 +206,7 @@ export default function FinanceScreen({ navigation }: any) {
           <Text style={s.section} accessibilityRole="header">Việc kế toán đang có</Text>
           {tasks === null ? <Skeleton height={120} borderRadius={theme.radius.card} />
             : tasks.ok ? <TaskGroups groups={tasks.value} /> : <Text style={s.error}>Chưa tải được việc kế toán.</Text>}
-          <Text style={s.hint}>Ghi sổ, đối soát và sửa hồ sơ vẫn làm trên web Kế toán.</Text>
+          <Text style={s.hint}>Đối soát sao kê, nhập Excel, sửa hồ sơ và báo cáo làm trên web Kế toán.</Text>
         </>}
       </ScrollView>
     </SafeAreaView></ScreenReveal>
@@ -177,4 +235,8 @@ const s = StyleSheet.create({
   taskLine: { borderTopWidth: 1, borderTopColor: c.line },
   count: { minWidth: 32, height: 32, borderRadius: 10, paddingHorizontal: 6, backgroundColor: c.warningTint, alignItems: 'center', justifyContent: 'center' },
   countText: { ...theme.typography.bodyStrong, color: c.warningText },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  action: { flexBasis: '30%', flexGrow: 1, minHeight: 92, padding: theme.spacing.s3, gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  actionIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actionTitle: { ...theme.typography.captionBold, color: c.ink, textAlign: 'center' },
 });

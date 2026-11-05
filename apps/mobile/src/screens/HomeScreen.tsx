@@ -1,4 +1,5 @@
-import HomeDashboard, { TeamToday, Todo } from '../components/home/HomeDashboard';
+import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
+import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, openTaskCount } from '../api/finance';
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -102,6 +103,8 @@ export default function HomeScreen({ navigation }: any) {
   const [payError, setPayError] = useState(false);
   const [team, setTeam] = useState<TeamToday | null>(null);
   const [teamError, setTeamError] = useState(false);
+  const [finance, setFinance] = useState<FinanceToday | null | undefined>(undefined);
+  const [financeError, setFinanceError] = useState(false);
   // Ideas 1–4: timeline, mini route and week strip, all read from this phone.
   const [timeline, setTimeline] = useState<TimelineItem[] | null>(null);
   const [route, setRoute] = useState<RouteModel | null>(null);
@@ -299,13 +302,34 @@ export default function HomeScreen({ navigation }: any) {
     }
   }, []);
 
+  /** Kế toán hôm nay (ACCOUNTANT / SUPER_ADMIN): the same reads as the Kế toán tab; 403 hides the card. */
+  const loadFinance = useCallback(async () => {
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem("user") || "null");
+      const role = String(user?.role || '').toUpperCase();
+      if (!FINANCE_ROLES.includes(role)) { if (isMounted.current) { setFinance(undefined); setFinanceError(false); } return; }
+      if (isMounted.current) setFinance(prev => prev ?? null);
+      const [groups, missing, adjustments] = await Promise.all([
+        getAccountingTasks(), getMissingDocuments(),
+        role === 'SUPER_ADMIN' ? getPendingAdjustments().then(list => list.length) : Promise.resolve(null),
+      ]);
+      if (!isMounted.current) return;
+      setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: role === 'ACCOUNTANT' ? 'FinanceTab' : 'Finance' });
+      setFinanceError(false);
+    } catch (e: any) {
+      if (!isMounted.current) return;
+      if (e?.response?.status === 403) { setFinance(undefined); setFinanceError(false); } else setFinanceError(true);
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadData();
       checkPayrollAlerts();
       loadTodos();
       loadTeam();
-    }, [loadData, checkPayrollAlerts, loadTodos, loadTeam])
+      loadFinance();
+    }, [loadData, checkPayrollAlerts, loadTodos, loadTeam, loadFinance])
   );
 
   useEffect(() => {
@@ -330,7 +354,7 @@ export default function HomeScreen({ navigation }: any) {
     };
   }, [loadData, navigation]);
 
-  const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); loadTeam(); };
+  const refresh = () => { setRefreshing(true); loadData(); checkPayrollAlerts(); loadTodos(); loadTeam(); loadFinance(); };
 
   // Cùng luồng với tab Ca làm: TrackingScreen nhận yêu cầu và chạy handleStartShift (quyền → GPS → API → lưu).
   const handleStartPress = () => {
@@ -369,6 +393,7 @@ export default function HomeScreen({ navigation }: any) {
           shiftless={!!profile?.allowTrackingWithoutShift} pointsToday={pointsToday}
           salary={salary} timesheet={timesheet} payError={payError}
           team={team} teamError={teamError} onRetryTeam={loadTeam}
+          finance={finance} financeError={financeError} onRetryFinance={loadFinance}
           onCheckin={handleCheckinPress} timeline={timeline} route={route} routeCheckins={routeCheckins} weekStarts={weekStarts}
           onStart={handleStartPress} onRefresh={refresh} onNavigate={route => { hapticFeedback.touch(); navigation.navigate(route); }} />
       </Animated.View>

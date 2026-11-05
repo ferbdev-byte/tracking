@@ -1,0 +1,180 @@
+/**
+ * Kế toán trên điện thoại (Giai đoạn 3): one record, its receipts, and the one-screen quick entry.
+ * Every call goes to the same /accounting API as the web, so a record made or photographed on the phone is the record the web
+ * shows. The server keeps every rule (roles, organisation, versions, duplicates); this file only sends what the person chose.
+ */
+import axios from 'axios';
+import { getAuthToken } from '../services/TokenStorage';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
+const BASE = `${API_URL}/api/v1/accounting`;
+const auth = async () => ({ Authorization: `Bearer ${await getAuthToken()}` });
+
+export interface EntryDoc { id: string; name: string; mime: string; createdAt: string }
+export interface EntrySnapshot {
+  id: string; kind: string; title: string; party: string; amount: string; paid: string; remaining: string; date: string;
+  status: string; version: number; documents: number; missingDocumentReason: string; approvedBy: string | null; createdBy: string;
+}
+export interface EntryView { entry: EntrySnapshot; documents: EntryDoc[] }
+export interface BankAccount { id: string; name: string }
+
+/** The record as the web shows it, or null when it does not exist (yet) in this organisation. */
+export async function getEntry(id: string): Promise<EntryView | null> {
+  try {
+    const r = await axios.get(`${BASE}/entries/${encodeURIComponent(id)}`, { headers: await auth(), timeout: 30000 });
+    return { entry: r.data?.entry, documents: r.data?.documents || [] };
+  } catch (e: any) {
+    if (e?.response?.status === 404) return null;
+    throw e;
+  }
+}
+
+/** A receipt photo (JPEG from the camera or the library) attached to the record at the version the person is looking at. */
+export async function uploadEntryPhoto(id: string, uri: string, version: number) {
+  const form = new FormData();
+  form.append('version', String(version));
+  form.append('file', { uri, name: 'chung-tu.jpg', type: 'image/jpeg' } as any);
+  await axios.post(`${BASE}/entries/${encodeURIComponent(id)}/documents`, form, {
+    headers: { ...(await auth()), 'Content-Type': 'multipart/form-data' }, timeout: 120000,
+  });
+}
+
+/** Attach a photo to a record: reads the current version first, so a record changed on the web is never overwritten blindly. */
+export async function attachPhoto(id: string, uri: string) {
+  const view = await getEntry(id);
+  if (!view) throw new Error('Không tìm thấy hồ sơ. Tải lại danh sách.');
+  await uploadEntryPhoto(id, uri, view.entry.version);
+}
+
+/** Active bank accounts the owner declared as company books: the only accounts a transfer can be recorded through. */
+export async function getCompanyBankAccounts(): Promise<BankAccount[]> {
+  const r = await axios.get(`${BASE}/accounts`, { headers: await auth(), timeout: 30000 });
+  return (r.data?.data || []).filter((a: any) => a.type === 'BANK' && a.isActive && a.bookTreatment === 'COMPANY').map((a: any) => ({ id: a.id, name: a.name }));
+}
+
+/** Download one receipt into the app cache with the signed-in token (never a public link) and return the local file. */
+export async function downloadDocument(doc: EntryDoc): Promise<string> {
+  const FileSystem = require('expo-file-system/legacy');
+  const ext = doc.mime === 'image/png' ? 'png' : doc.mime === 'application/pdf' ? 'pdf' : 'jpg';
+  const target = `${FileSystem.cacheDirectory}chung-tu-${doc.id}.${ext}`;
+  const r = await FileSystem.downloadAsync(`${BASE}/documents/${encodeURIComponent(doc.id)}`, target, { headers: await auth() });
+  if (r?.status !== 200) throw new Error(r?.status === 404 ? 'Không tìm thấy chứng từ.' : `Máy chủ trả ${r?.status}.`);
+  return r.uri;
+}
+
+// ---------- one-screen quick entry ----------
+export type QuickKind = 'EXPENSE' | 'INCOME' | 'ADVANCE';
+export type PayMethod = 'CASH' | 'BANK';
+export interface QuickForm {
+  kind: QuickKind;
+  title: string;
+  party: string;
+  /** digits only */
+  amount: string;
+  date: string;
+  paid: boolean;
+  method: PayMethod | '';
+  accountId: string;
+  photoUri: string;
+}
+export const QUICK_TEXT: Record<QuickKind, { title: string; party: string; paid: string; unpaid: string; submit: string; placeholder: string }> = {
+  EXPENSE: { title: 'Ghi khoản chi', party: 'Người nhận tiền', paid: 'Đã chi', unpaid: 'Chưa chi', submit: 'Ghi khoản chi', placeholder: 'Ví dụ: Mua dầu máy' },
+  INCOME: { title: 'Ghi khoản thu', party: 'Người trả tiền', paid: 'Đã thu', unpaid: 'Chưa thu', submit: 'Ghi khoản thu', placeholder: 'Ví dụ: Khách trả tiền hàng' },
+  ADVANCE: { title: 'Ứng tiền công việc', party: 'Nhân viên nhận ứng', paid: 'Đã đưa tiền', unpaid: 'Chưa đưa', submit: 'Ghi khoản ứng', placeholder: 'Ví dụ: Mua vật tư công trình' },
+};
+/** Same words as the web quick form: the expense is saved now and its receipt is added later. */
+export const MISSING_DOCUMENT_LATER = 'Chưa có chứng từ khi ghi; bổ sung sau.';
+export const digitsOf = (text: string) => text.replace(/\D/g, '').replace(/^0+/, '').slice(0, 12);
+/** "3500000" → "3.500.000" */
+export const groupDigits = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+export const vnToday = (now = Date.now()) => new Date(now + 25200000).toISOString().slice(0, 10);
+/** Same format as the web: PT (money in) / PC (money out) - yyyymmdd - 6 characters of the request id, so a retry sends the same. */
+export const paymentReference = (kind: QuickKind, payId: string, date: string) =>
+  `${kind === 'INCOME' ? 'PT' : 'PC'}-${date.replace(/-/g, '')}-${payId.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
+
+export type BankChoice = { state: 'none' } | { state: 'one'; account: BankAccount } | { state: 'many'; accounts: BankAccount[] };
+export const bankChoice = (accounts: BankAccount[]): BankChoice =>
+  accounts.length === 0 ? { state: 'none' } : accounts.length === 1 ? { state: 'one', account: accounts[0] } : { state: 'many', accounts };
+/** The account a transfer goes through: the only one, the one chosen, or none (the record is saved, the money line waits). */
+export const transferAccount = (bank: BankChoice | null, chosen: string) =>
+  !bank || bank.state === 'none' ? null : bank.state === 'one' ? bank.account.id : bank.accounts.some(a => a.id === chosen) ? chosen : null;
+/** Whether the payment line can be written now. */
+export const canPayNow = (f: QuickForm, bank: BankChoice | null) => f.paid && (f.method === 'CASH' || (f.method === 'BANK' && !!transferAccount(bank, f.accountId)));
+
+/** What still stops the button, in plain words (the server checks again). */
+export function quickProblems(f: QuickForm, bank: BankChoice | null): string[] {
+  const out: string[] = [];
+  if (!f.title.trim()) out.push(f.kind === 'ADVANCE' ? 'Ghi mục đích ứng.' : 'Ghi nội dung khoản tiền.');
+  else if (f.title.trim().length > 200) out.push('Nội dung tối đa 200 ký tự.');
+  if (f.party.trim().length > 200) out.push('Tên người nhận/trả tối đa 200 ký tự.');
+  if (f.kind === 'ADVANCE' && !f.party.trim()) out.push('Chọn nhân viên nhận ứng.');
+  if (!/^[1-9]\d{0,11}$/.test(f.amount)) out.push('Nhập số tiền.');
+  if (f.paid && !f.method) out.push('Chọn tiền mặt hay chuyển khoản.');
+  if (f.paid && f.method === 'BANK' && bank?.state === 'many' && !transferAccount(bank, f.accountId)) out.push('Chọn tài khoản ngân hàng đã chuyển hoặc nhận tiền.');
+  return out;
+}
+
+export type QuickStep = 'create' | 'photo' | 'post' | 'pay';
+export const STEP_TEXT: Record<QuickStep, string> = { create: 'Lưu hồ sơ', photo: 'Tải ảnh chứng từ', post: 'Ghi nhận vào sổ', pay: 'Ghi tiền' };
+/**
+ * The steps still to do for this form, read from the record as the server has it now: a retry after a dropped connection
+ * skips what was already written (the record, its photo, the recording, the payment) instead of doing it twice.
+ */
+export function quickSteps(entry: Pick<EntrySnapshot, 'status' | 'documents' | 'paid'> | null, f: QuickForm, payNow: boolean): QuickStep[] {
+  const todo: Record<QuickStep, boolean> = {
+    create: !entry,
+    photo: !!f.photoUri && !(entry && Number(entry.documents) > 0),
+    post: !entry || ['DRAFT', 'REJECTED'].includes(entry.status),
+    pay: payNow && !(entry && Number(entry.paid || 0) > 0),
+  };
+  return (['create', 'photo', 'post', 'pay'] as QuickStep[]).filter(step => todo[step]);
+}
+
+/**
+ * Save the record in one go, in the order the server needs: record → photo → "ghi nhận" → payment. The ids come from the
+ * screen (made once per form), so pressing again after a timeout continues where it stopped and never writes twice.
+ */
+export async function recordQuick(f: QuickForm, ids: { entryId: string; payId: string }, bank: BankChoice | null, onStep?: (step: QuickStep) => void) {
+  const payNow = canPayNow(f, bank);
+  const first = await getEntry(ids.entryId);
+  const steps = quickSteps(first?.entry ?? null, f, payNow);
+  const version = async () => {
+    const v = await getEntry(ids.entryId);
+    if (!v) throw new Error('Không tìm thấy hồ sơ vừa lưu. Tải lại rồi thử lại.');
+    return v.entry.version;
+  };
+  for (const step of steps) {
+    onStep?.(step);
+    if (step === 'create') {
+      const party = f.party.trim();
+      await axios.post(`${BASE}/entries`, {
+        id: ids.entryId, kind: f.kind, title: f.title.trim(), ...(party ? { party } : { noParty: true }), category: 'Khác',
+        amount: f.amount, date: f.date, note: '', missingDocumentReason: f.kind === 'EXPENSE' && !f.photoUri ? MISSING_DOCUMENT_LATER : '',
+      }, { headers: await auth(), timeout: 30000 });
+    } else if (step === 'photo') {
+      await uploadEntryPhoto(ids.entryId, f.photoUri, await version());
+    } else if (step === 'post') {
+      await axios.post(`${BASE}/entries/${ids.entryId}/transition`, { action: 'POST', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+    } else {
+      const accountId = f.method === 'BANK' ? transferAccount(bank, f.accountId) : null;
+      await axios.post(`${BASE}/entries/${ids.entryId}/payments`, {
+        id: ids.payId, version: await version(), amount: f.amount, date: f.date, method: f.method, reference: paymentReference(f.kind, ids.payId, f.date),
+        note: '', bankBalanceAfter: '', ...(accountId ? { accountId } : {}),
+      }, { headers: await auth(), timeout: 30000 });
+    }
+  }
+  return { entryId: ids.entryId, paymentWaiting: f.paid && !payNow };
+}
+
+/** State words, the same as the web: Bản nháp / Đã ghi nhận; Chưa chi / Đã chi (thu: Chưa thu / Đã thu). */
+export function entryStateText(e: Pick<EntrySnapshot, 'kind' | 'status' | 'paid' | 'amount'>) {
+  const record = e.status === 'APPROVED' ? 'Đã ghi nhận' : e.status === 'CANCELLED' ? 'Đã hủy' : e.status === 'SUBMITTED' ? 'Chờ duyệt' : e.status === 'REJECTED' ? 'Bị trả lại' : 'Bản nháp';
+  const inward = ['INCOME', 'RECEIVABLE', 'TRANSFER_IN'].includes(e.kind);
+  const word = e.kind === 'ADVANCE' ? ['Chưa đưa tiền', 'Đã đưa một phần', 'Đã đưa đủ'] : inward ? ['Chưa thu', 'Đã thu một phần', 'Đã thu đủ'] : ['Chưa chi', 'Đã chi một phần', 'Đã chi đủ'];
+  const paid = Number(e.paid || 0), total = Number(e.amount || 0);
+  return { record, money: paid <= 0 ? word[0] : paid < total ? word[1] : word[2] };
+}
+export const KIND_TEXT: Record<string, string> = {
+  INCOME: 'Thu tiền', EXPENSE: 'Chi tiền', ADVANCE: 'Ứng tiền công việc', RECEIVABLE: 'Phải thu', PAYABLE: 'Phải trả', PAYROLL: 'Lương',
+  TRANSFER_OUT: 'Chuyển tiền đi', TRANSFER_IN: 'Nhận tiền chuyển',
+};

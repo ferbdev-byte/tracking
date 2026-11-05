@@ -614,6 +614,17 @@ router.post("/salary-advances/:id/transfer", safe(async (req, res) => {
   if (!result.already) void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, [result.id], since).then(pushSalaryAdvance).catch(() => undefined);
   return res.json(result);
 }));
+// Mobile › Chứng từ còn thiếu: records that need a receipt (the same kinds the server asks a document for) and have none yet,
+// newest first, so the accountant can photograph and attach it. Salary advances never need an invoice.
+router.get("/documents/missing", safe(async (req, res) => {
+  const org = actor(req).organizationId;
+  const noAdvance = (await hasSalaryAdvances(prisma)) ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "SalaryAdvance" sa WHERE sa."entryId"=e."id" AND sa."organizationId"=e."organizationId")` : Prisma.empty;
+  const rows = await prisma.$queryRaw<any[]>`SELECT e."id",e."kind",e."title",e."party",e."amount"::text AS amount,to_char(e."date",'YYYY-MM-DD') AS date,e."status",e."missingDocumentReason"
+    FROM "AccountingEntry" e WHERE e."organizationId"=${org} AND e."status"<>'CANCELLED' AND e."kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT')
+      AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId")${noAdvance}
+    ORDER BY e."date" DESC,e."createdAt" DESC,e."id" LIMIT 50`;
+  return res.json({ data: serialize(rows) });
+}));
 // Chứng từ & dữ liệu › nhập thu chi / công nợ từ Excel: xem trước (không ghi gì), nhập (ghi hồ sơ thật), nhật ký nhập.
 router.post("/imports/preview", safe(async (req, res) => res.json(serialize(await entryImport.preview(prisma, actor(req), req.body)))));
 router.post("/imports", safe(async (req, res) => {

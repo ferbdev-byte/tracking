@@ -243,7 +243,7 @@ export default function ProfileScreen({ navigation }: any) {
             <Row icon={FileText} title="Báo cáo ngày" subtitle="Soạn và gửi báo cáo hôm nay" onPress={() => go('ReportScreen')} />
             <Row icon={CalendarClock} title="Ngày công của tôi" subtitle="Đi làm, đi trễ, tăng ca theo từng ngày" onPress={() => go('MyTimesheet')} />
             <Row icon={History} title="Lịch sử check-in" subtitle="Check-in và ca theo ngày, có ảnh và vị trí" onPress={() => go('CheckinHistory')} />
-            {['ACCOUNTANT', 'SUPER_ADMIN'].includes(role) ? <Row icon={Landmark} title="Kế toán nhanh" subtitle={role === 'SUPER_ADMIN' ? 'Số dư, thu chi tháng, duyệt điều chỉnh lương' : 'Số dư, thu chi tháng, việc kế toán'} onPress={() => go('Finance')} /> : null}
+            {['ACCOUNTANT', 'SUPER_ADMIN'].includes(role) ? <Row icon={Landmark} title="Kế toán" subtitle={role === 'SUPER_ADMIN' ? 'Thu chi, ứng lương, chứng từ, duyệt điều chỉnh lương' : 'Ghi thu chi, ứng lương, chụp chứng từ'} onPress={() => go('Finance')} /> : null}
             {DIRECTORY_ROLES.includes(role) ? <Row icon={Contact} title="Danh bạ nhân sự" subtitle="Tìm theo tên, mã NV, SĐT; gọi điện" onPress={() => go('StaffScreen')} /> : null}
           </Group>
 

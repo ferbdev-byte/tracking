@@ -1,5 +1,6 @@
 /**
- * Kế toán nhanh (owner 04/11/2026): read-only accounting figures plus the payroll-adjustment decision.
+ * Kế toán on the phone: accounting figures, the payroll-adjustment decision (owner 04/11/2026) and, since Giai đoạn 3,
+ * the missing-receipt list. Recording money and receipts lives in api/accountingEntry.ts and api/salaryAdvance.ts.
  * Server rules stay the server's: /accounting/* is ACCOUNTANT + SUPER_ADMIN; approving/rejecting an adjustment is
  * SUPER_ADMIN only and never your own request (POST /admin/payroll/adjustments/:id/approve|reject).
  */
@@ -53,3 +54,13 @@ export const REJECT_MIN = 5;
 export function rejectError(note: string) { return note.trim().length < REJECT_MIN ? `Ghi lý do từ chối (ít nhất ${REJECT_MIN} ký tự).` : null; }
 /** Who may press Duyệt/Từ chối on this request: SUPER_ADMIN, not the requester (the server enforces it too). */
 export const canDecide = (a: Pick<Adjustment, 'requestedById'>, me: { id: string | null; role: string | null }) => me.role === 'SUPER_ADMIN' && !!me.id && a.requestedById !== me.id;
+
+// ---------- Giai đoạn 3: the "Kế toán" tab ----------
+/** Same count as "Việc hôm nay" on the web: work still to do (an adjustment waiting for the owner is information, not a task). */
+export const openTaskCount = (groups: TaskGroup[]) => groups.filter(g => g.id !== 'PAYROLL_ADJUSTMENT_WAITING').reduce((n, g) => n + (Number(g.total) || 0), 0);
+export interface MissingDoc { id: string; kind: string; title: string; party: string; amount: string; date: string; status: string; missingDocumentReason: string }
+/** Records that need a receipt and have none yet (newest first, at most 50). */
+export async function getMissingDocuments(): Promise<MissingDoc[]> {
+  const r = await axios.get(`${API_URL}/api/v1/accounting/documents/missing`, { headers: await auth(), timeout: 30000 });
+  return r.data?.data || [];
+}

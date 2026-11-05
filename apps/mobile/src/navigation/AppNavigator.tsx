@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Home, Clock, User, Users, ClipboardList, Receipt } from 'lucide-react-native';
+import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
@@ -49,6 +49,10 @@ import PayrollListScreen from '../screens/PayrollListScreen';
 import PayrollDetailScreen from '../screens/PayrollDetailScreen';
 import SalaryListScreen from '../screens/SalaryListScreen';
 import SalaryDetailScreen from '../screens/SalaryDetailScreen';
+import QuickEntryScreen from '../screens/QuickEntryScreen';
+import AdvancePayScreen from '../screens/AdvancePayScreen';
+import DocumentsScreen from '../screens/DocumentsScreen';
+import EntryDetailScreen from '../screens/EntryDetailScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -58,31 +62,38 @@ const Tab = createBottomTabNavigator();
 export const CUSTOM_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 
 // MOBILE-TARGET-IA §1 / §5.1. Route names are stable: deep links and navigate('...') depend on them.
-export type TabKey = 'team' | 'home' | 'shift' | 'tasks' | 'pay' | 'me';
+export type TabKey = 'team' | 'home' | 'finance' | 'shift' | 'tasks' | 'pay' | 'me';
 export interface TabSpec { key: TabKey; name: string; title: string; payBadge: boolean }
 const TAB_META: Record<TabKey, { name: string; title: string }> = {
   team: { name: 'ManagerDashboardTab', title: 'Đội' },
   home: { name: 'HomeTab', title: 'Hôm nay' },
+  finance: { name: 'FinanceTab', title: 'Kế toán' },
   shift: { name: 'TrackingTab', title: 'Ca làm' },
   tasks: { name: 'TasksTab', title: 'Công việc' },
   pay: { name: 'PayTab', title: 'Lương' },
   me: { name: 'ProfileTab', title: 'Tôi' },
 };
 const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
-  team: ManagerDashboardScreen, home: HomeScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
+  team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
 };
 const TAB_ICONS: Record<string, typeof Home> = {
-  ManagerDashboardTab: Users, HomeTab: Home, TrackingTab: Clock, TasksTab: ClipboardList, PayTab: Receipt, ProfileTab: User,
+  ManagerDashboardTab: Users, HomeTab: Home, FinanceTab: Landmark, TrackingTab: Clock, TasksTab: ClipboardList, PayTab: Receipt, ProfileTab: User,
 };
 export const TEAM_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
 export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
 
-/** Staff (USER/STAFF/EMPLOYEE/…): Hôm nay · Ca làm · Công việc · Lương · Tôi. Team roles: Đội first, Lương inside Tôi. */
+/**
+ * Staff (USER/STAFF/EMPLOYEE/…): Hôm nay · Ca làm · Công việc · Lương · Tôi. Team roles: Đội first, Lương inside Tôi.
+ * ACCOUNTANT (Giai đoạn 3): Hôm nay · Kế toán · Ca làm · Công việc · Tôi, Lương inside Tôi.
+ */
 export function tabsForRole(role?: string | null): TabSpec[] {
-  const team = TEAM_ROLES.includes(String(role || '').toUpperCase());
-  const keys: TabKey[] = team ? ['team', 'home', 'shift', 'tasks', 'me'] : ['home', 'shift', 'tasks', 'pay', 'me'];
-  // The "new payslip" dot sits on the tab that leads to Lương: the tab itself, or Tôi for team roles.
-  return keys.map(key => ({ key, ...TAB_META[key], payBadge: key === (team ? 'me' : 'pay') }));
+  const r = String(role || '').toUpperCase();
+  const keys: TabKey[] = TEAM_ROLES.includes(r) ? ['team', 'home', 'shift', 'tasks', 'me']
+    : r === 'ACCOUNTANT' ? ['home', 'finance', 'shift', 'tasks', 'me']
+    : ['home', 'shift', 'tasks', 'pay', 'me'];
+  // The "new payslip" dot sits on the tab that leads to Lương: the tab itself, or Tôi when Lương lives there.
+  const payOn: TabKey = keys.includes('pay') ? 'pay' : 'me';
+  return keys.map(key => ({ key, ...TAB_META[key], payBadge: key === payOn }));
 }
 
 function isNewer(slips: unknown, lastSeenId: string | null) {
@@ -295,6 +306,11 @@ export default function AppNavigator({
         <Stack.Screen name="PayrollDetail" component={PayrollDetailScreen} />
         <Stack.Screen name="SalaryList" component={SalaryListScreen} />
         <Stack.Screen name="SalaryDetail" component={SalaryDetailScreen} />
+        {/* Kế toán on the phone (Giai đoạn 3): the screens check the role themselves; the server enforces it. */}
+        <Stack.Screen name="QuickEntry" component={QuickEntryScreen} />
+        <Stack.Screen name="AdvancePay" component={AdvancePayScreen} />
+        <Stack.Screen name="Documents" component={DocumentsScreen} />
+        <Stack.Screen name="EntryDetail" component={EntryDetailScreen} />
       </Stack.Navigator>
     </View>
   );

@@ -243,7 +243,7 @@ const Push = require(src('services/PushNotifications.ts'));
   const reps = [{ userId: 'a', date: '2026-11-04T00:00:00.000Z' }, { userId: 'b', date: '2026-11-03T00:00:00.000Z' }];
   assert.deepEqual(Rep.missingReports(emps, reps, '2026-11-04', 'me'), [{ id: 'b', name: 'An Khang', since: '08:10' }]);
 
-  // ---------- Kế toán nhanh (8) ----------
+  // ---------- Kế toán (8; the "Kế toán nhanh" page became the Kế toán hub in Giai đoạn 3) ----------
   const F = require(src('api/finance.ts'));
   const Fin = require(src('screens/FinanceScreen.tsx'));
   assert.equal(F.vnd(248350000), '248.350.000 ₫');
@@ -279,7 +279,7 @@ const Push = require(src('services/PushNotifications.ts'));
   assert.deepEqual(http.calls[0].body, { note: 'Chưa có biên bản' });
   await F.decideAdjustment('a1', 'approve');
   assert.deepEqual(http.calls[1].body, {});
-  assert.match(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /\['ACCOUNTANT', 'SUPER_ADMIN'\]\.includes\(role\) \? <Row icon=\{Landmark\} title="Kế toán nhanh"/);
+  assert.match(fs.readFileSync(src('screens/ProfileScreen.tsx'), 'utf8'), /\['ACCOUNTANT', 'SUPER_ADMIN'\]\.includes\(role\) \? <Row icon=\{Landmark\} title="Kế toán"/);
   assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /<Stack.Screen name="Finance"/);
 
   // ---------- Bản đồ, điểm cần đến, khóa vân tay (APK 1.0.6) ----------

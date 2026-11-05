@@ -16,6 +16,7 @@ import { theme } from '../../theme';
 interface Notice { id: string; title: string; body?: string; kind?: string; onPress: () => void }
 export interface Todo { key: string; count: number; tone: ChipTone; title: string; sub: string; route: string }
 export interface TeamToday { total: number; checkedIn: number; notCheckedIn: number; stale: number }
+export interface FinanceToday { tasks: number; missing: number; adjustments: number | null; route: string }
 export interface HomeDashboardProps {
   ownerId?: string; name: string; avatarUrl?: string; status: string; elapsed: string;
   online: boolean; pending: number; locationPermission: boolean; loading: boolean;
@@ -38,6 +39,8 @@ export interface HomeDashboardProps {
   payError?: boolean;
   /** Quản lý/admin: số liệu bảng điều khiển (null = không hiện, ví dụ 403). */
   team?: TeamToday | null; teamError?: boolean; onRetryTeam?: () => void;
+  /** Kế toán / SUPER_ADMIN (Giai đoạn 3): undefined = không hiện; null = đang tải. adjustments: chỉ SUPER_ADMIN. */
+  finance?: FinanceToday | null; financeError?: boolean; onRetryFinance?: () => void;
   // Ideas 1–4 (owner 04/11/2026): check-in from Hôm nay, today's timeline, mini route, week strip.
   onCheckin?: () => void;
   /** null = still reading the phone's database. */
@@ -201,6 +204,22 @@ export default function HomeDashboard(p: HomeDashboardProps) {
             </View>;
           })()}
         <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với tab Đội.</Text>
+      </View></Card>}
+
+      {p.finance !== undefined && <Card><View style={s.stack}>
+        <View style={s.row}>
+          <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Kế toán hôm nay</Text>
+          <Button title="Mở Kế toán" variant="ghost" size="sm" onPress={() => p.onNavigate(p.finance?.route || 'Finance')} />
+        </View>
+        {p.financeError ? <StateView kind="error" title="Chưa tải được việc kế toán." onRetry={p.onRetryFinance} />
+          : !p.finance ? <Skeleton height={72} />
+          : <View style={s.row}>
+            {([['Việc cần xử lý', p.finance.tasks, c.warningTint, c.warningText], ['Thiếu chứng từ', p.finance.missing, b.coralTint, b.coralHover],
+              ...(p.finance.adjustments === null ? [] : [['Điều chỉnh lương chờ duyệt', p.finance.adjustments, b.violetTint, b.violet]])] as [string, number, string, string][]).map(([k, n, bg, fg]) =>
+              <AnimatedButton key={k} onPress={() => p.onNavigate(p.finance?.route || 'Finance')} accessibilityRole="button" accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={[s.stat, { minHeight: 72, backgroundColor: bg }]}>
+                <Text style={[s.statKey, { color: fg }]}>{k}</Text><Text style={s.statVal}>{n}</Text>
+              </AnimatedButton>)}
+          </View>}
       </View></Card>}
 
       <TodayTimeline items={p.timeline === undefined ? [] : p.timeline} onHistory={() => p.onNavigate('CheckinHistory')} />

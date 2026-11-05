@@ -44,7 +44,15 @@ assert.equal(nav.CUSTOM_TAB_BAR_HEIGHT, TAB_BAR_HEIGHT, 'one tab-bar height toke
 // --- Tabs by role (IA §1, §5.1)
 const STAFF = ['HomeTab', 'TrackingTab', 'TasksTab', 'PayTab', 'ProfileTab'];
 const TEAM = ['ManagerDashboardTab', 'HomeTab', 'TrackingTab', 'TasksTab', 'ProfileTab'];
-for (const role of ['USER', 'STAFF', 'EMPLOYEE', 'ACCOUNTANT', 'user', undefined, null, '']) {
+const ACCOUNTANT = ['HomeTab', 'FinanceTab', 'TrackingTab', 'TasksTab', 'ProfileTab'];
+for (const role of ['ACCOUNTANT', 'accountant']) {
+  // Giai đoạn 3: the accountant's daily work gets its own tab; Lương moves into Tôi (like team roles)
+  const tabs = nav.tabsForRole(role);
+  assert.deepEqual(tabs.map(t => t.name), ACCOUNTANT, `accountant tabs for ${role}`);
+  assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Kế toán', 'Ca làm', 'Công việc', 'Tôi']);
+  assert.deepEqual(tabs.filter(t => t.payBadge).map(t => t.name), ['ProfileTab'], 'Lương lives in Tôi for the accountant');
+}
+for (const role of ['USER', 'STAFF', 'EMPLOYEE', 'user', undefined, null, '']) {
   const tabs = nav.tabsForRole(role);
   assert.deepEqual(tabs.map(t => t.name), STAFF, `staff tabs for ${role}`);
   assert.deepEqual(tabs.map(t => t.title), ['Hôm nay', 'Ca làm', 'Công việc', 'Lương', 'Tôi']);
@@ -59,10 +67,10 @@ for (const role of ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT', 'manager']) {
 
 // --- Stack routes exist for every role (not conditional), and every navigate target resolves.
 renderToStaticMarkup(h(nav.default, { initialRouteName: 'MainTabs' }));
-for (const name of ['Login', 'MainTabs', 'CheckinHistory', 'TaskDetail', 'LeaveScreen', 'ReportScreen', 'StaffScreen', 'PayrollList', 'PayrollDetail', 'SalaryList', 'SalaryDetail']) {
+for (const name of ['Login', 'MainTabs', 'CheckinHistory', 'TaskDetail', 'LeaveScreen', 'ReportScreen', 'StaffScreen', 'PayrollList', 'PayrollDetail', 'SalaryList', 'SalaryDetail', 'Finance', 'QuickEntry', 'AdvancePay', 'Documents', 'EntryDetail']) {
   assert.ok(stackNames.includes(name), `stack route ${name}`);
 }
-const known = new Set([...stackNames, ...STAFF, ...TEAM]);
+const known = new Set([...stackNames, ...STAFF, ...TEAM, ...ACCOUNTANT]);
 const srcRoot = path.join(__dirname, '../src');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 for (const file of walk(srcRoot).filter(f => /\.tsx?$/.test(f) && !/backup/i.test(f))) {
