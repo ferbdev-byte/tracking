@@ -33,4 +33,8 @@ test('the notification centre gates leaves, reports, dashboard and geofences; ow
   assert.match(nc, /const sources = \[storedRes, \.\.\.\(seesOperations \? \[reportsRes, dashboardRes, geofencesRes\] : \[\]\)/);
 });
 
+test('after sign-in an accountant goes straight to accounting, so the dashboard never mounts and calls its APIs', () => {
+  assert.ok(src('app/login/page.tsx').includes("router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/')"));
+});
+
 console.log(`\n${passed} passed (accountant shell calls)`);

@@ -117,8 +117,9 @@ export default function LoginPage() {
       setToken(data.token, rememberMe);
 
       // Transition smoothly within 750ms
+      // ACCOUNTANT has no dashboard: go straight to accounting, so the dashboard never mounts and calls APIs it may not use
       setTimeout(() => {
-        router.push('/');
+        router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/');
       }, 750);
     } catch {
       setError('Không thể kết nối đến máy chủ');
