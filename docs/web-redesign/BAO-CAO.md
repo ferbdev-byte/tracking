@@ -63,7 +63,11 @@ Không đổi gì. Không có API, migration hay quyền nào thay đổi. Mọi
 
 ## 5. Web và mobile đã liên thông chưa
 
-- **Màu:** web giữ màu hiện tại. Phiên [Giai đoạn 3 — Mobile App V1] làm lại app bằng taste-skill và báo: app chỉ dùng token Calm, navy là màu nhấn duy nhất.
+- **Màu:** web giữ màu hiện tại. Màu của app đã được quyết định ngày 06/11/2026; phiên [Giai đoạn 3 — Mobile App V1] đang áp dụng, **chưa phát hành**:
+  - navy là màu nhấn duy nhất cho nút, tab và liên kết;
+  - ô số liệu (Hôm nay, thẻ tháng Kế toán, Ngày công) dùng đúng màu nền của web trong `calm-accent.css`, cùng ý nghĩa thì cùng màu;
+  - riêng "Đã chi" dùng xám xanh (`#475467` trên `#EEF1F6`) thay cho cam;
+  - app không có màu cam ở đâu cả.
 - **Token dùng chung:** đã cập nhật `designs/fieldpulse-accounting/project/tokens.json`, không đổi màu nào:
   - cỡ chữ 13 / 14 / 15 / 16 / 18 / 24 (app dùng chữ đọc 16 px, các bậc còn lại giống web);
   - số dùng font chính, chữ số đều cột;
