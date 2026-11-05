@@ -8,6 +8,7 @@ import { processInbox, syncConnection } from "../services/bank/ingest";
 import { pollConnection, pollSeconds } from "../services/bank/poller";
 import * as cofounder from "../services/bank/cofounder";
 import * as metrics from "../services/bank/metrics";
+import { logUnexpected } from "../utils/safeErrorLog";
 
 /**
  * Authenticated management API for provider connections, funding and the cash-flow view.
@@ -29,6 +30,8 @@ const adminOnly = (req: AuthorizedRequest, res: Response, next: NextFunction) =>
 const safe = (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) => (req: AuthorizedRequest, res: Response) => {
   void fn(req, res).catch((error: any) => {
     const conflict = error?.code === "P2002" || (error?.code === "P2010" && error?.meta?.code === "23505");
+    // Business errors and duplicate conflicts are answered as-is; only the unexpected (503) ones are logged, without values.
+    if (!(error instanceof AccountingError) && !conflict) logUnexpected("bank", req, error);
     res.status(error instanceof AccountingError ? error.status : conflict ? 409 : 503).json({
       ...(error instanceof AccountingError ? error.extra : {}),
       error: error instanceof AccountingError ? error.message : conflict ? "Dữ liệu đã tồn tại. Tải lại, không ghi thêm lần nữa." : "Chưa xác nhận xử lý. Tải lại để kiểm tra trước khi thử tiếp.",

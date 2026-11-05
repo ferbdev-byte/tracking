@@ -25,6 +25,7 @@ import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
 import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
+import { logUnexpected } from "../utils/safeErrorLog";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -62,6 +63,8 @@ const safe =
       const conflict =
         error?.code === "P2002" ||
         (error?.code === "P2010" && error?.meta?.code === "23505");
+      // Business errors and duplicate conflicts are answered as-is; only the unexpected (503) ones are logged, without values.
+      if (!(error instanceof AccountingError) && !conflict) logUnexpected("accounting", req, error);
       res
         .status(
           error instanceof AccountingError
