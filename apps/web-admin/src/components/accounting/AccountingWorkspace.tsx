@@ -5,6 +5,7 @@ import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
 import VisualGuide from "../guide/VisualGuide";
 import MyWork from "./MyWork";
+import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned } from "./entryForm";
@@ -114,6 +115,8 @@ export default function AccountingWorkspace() {
     [restorable, setRestorable] = useState<{ at: number; draft: Draft } | null>(null);
   const [action, setAction] = useState<Action | null>(null),
     [cashbookBalance, setCashbookBalance] = useState<string | null>(null),
+    // P0 / B2: the company bank accounts a bank payment or refund can go through (null = not loaded yet)
+    [bankAccounts, setBankAccounts] = useState<CatalogAccount[] | null>(null),
     [checked, setChecked] = useState(false),
     [checkedMoney, setCheckedMoney] = useState(false);
   const listSequence = useRef(0),
@@ -330,11 +333,23 @@ export default function AccountingWorkspace() {
     });
     // Số dư sổ quỹ ACB hiện tại: dùng để so ngay với số dư trong tin nhắn biến động trước khi ghi.
     setCashbookBalance(null);
-    if (type === "payment" || type === "settlement")
+    setBankAccounts(null);
+    if (type === "payment" || type === "settlement") {
       request("/cashbook/balance")
         .then((res) => res.json())
         .then((data) => setCashbookBalance(data.balance ?? null))
         .catch(() => setCashbookBalance(null));
+      // Which accounting account the money went through: preselected only when there is exactly one.
+      request("/accounts")
+        .then((res) => res.json())
+        .then((data) => {
+          const list: CatalogAccount[] = Array.isArray(data.data) ? data.data : [];
+          setBankAccounts(list);
+          const preset = defaultAccountId(accountChoice(list));
+          setAction((current) => current && { ...current, payload: { ...current.payload, accountId: preset } });
+        })
+        .catch(() => setError("Chưa tải được danh sách tài khoản ngân hàng. Đóng và mở lại để thử lại; tiền mặt vẫn ghi được."));
+    }
     setChecked(false);
     setCheckedMoney(false);
     setMode("action");
@@ -363,14 +378,17 @@ export default function AccountingWorkspace() {
       setBusy(false);
     }
   }
+  /** Money actually moves (a payment, or an advance refund): only these carry a method and, for a bank transfer, an account. */
+  const movesMoney = (a: Action) => a.type === "payment" || (a.type === "settlement" && a.payload.kind === "CASH_RETURN");
+  const accountProblem = (a: Action) => (movesMoney(a) ? accountBlocker(String(a.payload.method), String(a.payload.accountId ?? ""), accountChoice(bankAccounts)) : null);
   async function executeAction() {
-    if (!action || !detail || !checked || !checkedMoney) return;
+    if (!action || !detail || !checked || !checkedMoney || accountProblem(action)) return;
     setBusy(true);
     setError("");
     try {
       await request(`/entries/${detail.entry.id}/${action.path}`, {
         method: "POST",
-        body: JSON.stringify(action.payload),
+        body: JSON.stringify(movesMoney(action) ? withAccount(action.payload, accountChoice(bankAccounts)) : action.payload),
       });
       setNotice(
         "Đã ghi nhận thao tác và lịch sử. Hệ thống không chuyển tiền ngân hàng.",
@@ -1816,6 +1834,42 @@ export default function AccountingWorkspace() {
                       <option value="CASH">Tiền mặt</option>
                     </select>
                   </Field>
+                  {action.payload.method === "BANK" && (() => {
+                    const choice = accountChoice(bankAccounts);
+                    const label = action.type === "settlement" || (detail && isIncoming(detail.entry.kind)) ? "Nhận vào tài khoản" : "Chuyển từ tài khoản";
+                    if (choice.state === "loading")
+                      return <Field label={label}><p className="acct-caption">Đang tải danh sách tài khoản…</p></Field>;
+                    if (choice.state === "none")
+                      return (
+                        <Field label={label}>
+                          <p className="acct-alert" role="alert">
+                            Chưa có tài khoản kế toán nên chưa ghi được chuyển khoản. Nhờ chủ khai báo tài khoản ACB của kế toán ở{" "}
+                            <Link href="/accounting/accounts" className="acct-link">Thiết lập › Tài khoản</Link> (chọn “tính vào sổ công ty”). Nếu trả bằng tiền mặt, chọn Tiền mặt ở trên.
+                          </p>
+                        </Field>
+                      );
+                    if (choice.state === "one")
+                      return (
+                        <Field label={label}>
+                          <p className="acct-strong" data-testid="bank-account-fixed">{accountLabel(choice.account)}</p>
+                          <p className="acct-caption">Tài khoản kế toán duy nhất của công ty, đã chọn sẵn.</p>
+                        </Field>
+                      );
+                    return (
+                      <Field label={label}>
+                        <select
+                          required
+                          aria-label={label}
+                          value={String(action.payload.accountId ?? "")}
+                          onChange={(event) => setAction({ ...action, payload: { ...action.payload, accountId: event.target.value } })}
+                          className={inputStyle}
+                        >
+                          <option value="">Chọn tài khoản…</option>
+                          {choice.options.map((o) => <option key={o.id} value={o.id}>{accountLabel(o)}</option>)}
+                        </select>
+                      </Field>
+                    );
+                  })()}
                   <Field label="Mã giao dịch / số phiếu (không trùng)">
                     <input
                       required
@@ -2004,8 +2058,9 @@ export default function AccountingWorkspace() {
               >
                 Quay lại kiểm tra
               </button>
+              {accountProblem(action) && <p className="acct-caption acct-warn-text" style={{ alignSelf: "center" }}>{accountProblem(action)}</p>}
               <button
-                disabled={busy || !checked || !checkedMoney}
+                disabled={busy || !checked || !checkedMoney || !!accountProblem(action)}
                 className={primaryStyle}
                 type="submit"
               >

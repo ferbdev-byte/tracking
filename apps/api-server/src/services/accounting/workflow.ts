@@ -319,21 +319,27 @@ async function duplicate(
   return true;
 }
 /**
- * Which bank account a BANK payment/receipt went through (spec 34, B2). An explicit choice must be an active bank account of this
- * organisation. Without a choice: the one account declared as company books is used; several → the person must choose. While no
- * account is declared yet nothing changes (null), so daily work is never blocked before the owner sets the books up.
+ * Which bank account a BANK payment/receipt went through (spec 34, B2 / P0). A bank movement is NEVER recorded without one.
+ * Only an active BANK account the owner declared as company books ("COMPANY") can be used:
+ *  - chosen explicitly → it must be such an account of this organisation (inactive / other treatment / unknown → refused);
+ *  - not chosen → the single such account is used; several → the person must choose; none → refused with how to set it up.
+ * Cash (and any non-bank method) never carries an account. Nothing here writes; the caller writes after all checks pass.
  */
 async function bankAccountFor(tx: DB, actor: Actor, via: string, input: any): Promise<string | null> {
   if (via !== "BANK") return null;
   if (input.accountId) {
-    const rows = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingAccount" WHERE "id"=${uuid(input.accountId)} AND "organizationId"=${actor.organizationId} AND "type"='BANK' AND "isActive"=TRUE`;
-    if (!rows.length) throw new AccountingError("Tài khoản ngân hàng không hợp lệ hoặc đã ngừng dùng. Chọn lại tài khoản.", 400, { code: "ACCOUNT_INVALID" });
-    return rows[0].id;
+    const rows = await tx.$queryRaw<any[]>`SELECT "id","type","isActive","bookTreatment" FROM "AccountingAccount" WHERE "id"=${uuid(input.accountId)} AND "organizationId"=${actor.organizationId}`;
+    const a = rows[0];
+    if (!a || a.type !== "BANK") throw new AccountingError("Tài khoản ngân hàng không hợp lệ. Chọn lại tài khoản.", 400, { code: "ACCOUNT_INVALID" });
+    if (!a.isActive) throw new AccountingError("Tài khoản này đã ngừng dùng. Chọn tài khoản khác hoặc nhờ chủ mở lại ở Thiết lập › Tài khoản.", 400, { code: "ACCOUNT_INACTIVE" });
+    if (a.bookTreatment !== "COMPANY")
+      throw new AccountingError("Tài khoản này không phải tài khoản kế toán của công ty nên không ghi thu/chi qua đây. Chọn tài khoản kế toán.", 400, { code: "ACCOUNT_NOT_COMPANY" });
+    return a.id;
   }
   const company = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingAccount" WHERE "organizationId"=${actor.organizationId} AND "type"='BANK' AND "isActive"=TRUE AND "bookTreatment"='COMPANY' ORDER BY "name" LIMIT 2`;
   if (company.length === 1) return company[0].id;
   if (company.length > 1) throw new AccountingError("Có nhiều tài khoản kế toán. Chọn tài khoản đã chuyển hoặc nhận tiền.", 400, { code: "ACCOUNT_REQUIRED" });
-  return null;
+  throw new AccountingError("Chưa có tài khoản kế toán nên chưa ghi được chuyển khoản. Nhờ chủ khai báo tài khoản ở Thiết lập › Tài khoản (tính vào sổ công ty), hoặc chọn tiền mặt nếu trả bằng tiền mặt.", 400, { code: "NO_COMPANY_ACCOUNT" });
 }
 export async function pay(tx: DB, actor: Actor, id: string, input: any) {
   const requestId = uuid(input.id),

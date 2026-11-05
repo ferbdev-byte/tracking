@@ -1,0 +1,42 @@
+/**
+ * Which bank account a bank payment / refund goes through (spec 34, P0 / B2). Pure rules shared by the payment form and its tests.
+ * Mirrors the server (workflow.ts bankAccountFor): only ACTIVE BANK accounts the owner declared as company books can be used.
+ */
+export type CatalogAccount = { id: string; name: string; type: string; bankName?: string | null; accountLast4?: string | null; bookTreatment: string; isActive: boolean };
+export type AccountChoice =
+  | { state: "loading" }
+  | { state: "none" }
+  | { state: "one"; account: CatalogAccount }
+  | { state: "many"; options: CatalogAccount[] };
+
+export const isCompanyBankAccount = (a: CatalogAccount) => a.type === "BANK" && a.isActive && a.bookTreatment === "COMPANY";
+
+export function accountChoice(list: CatalogAccount[] | null): AccountChoice {
+  if (list === null) return { state: "loading" };
+  const options = list.filter(isCompanyBankAccount).sort((x, y) => x.name.localeCompare(y.name, "vi"));
+  if (options.length === 0) return { state: "none" };
+  if (options.length === 1) return { state: "one", account: options[0] };
+  return { state: "many", options };
+}
+
+export const accountLabel = (a: CatalogAccount) => [a.name, a.bankName, a.accountLast4 ? `…${a.accountLast4}` : ""].filter(Boolean).join(" · ");
+
+/** The account id to preselect: only when there is exactly one valid account (never a guess among several). */
+export const defaultAccountId = (c: AccountChoice) => (c.state === "one" ? c.account.id : "");
+
+/** Why the form cannot be saved yet, or null when it can. Cash never needs an account. */
+export function accountBlocker(method: string, accountId: string, c: AccountChoice): string | null {
+  if (method !== "BANK") return null;
+  if (c.state === "loading") return "Đang tải danh sách tài khoản…";
+  if (c.state === "none") return "Chưa có tài khoản kế toán nên chưa ghi được chuyển khoản.";
+  if (c.state === "many" && !c.options.some((o) => o.id === accountId)) return "Chọn tài khoản đã chuyển hoặc nhận tiền.";
+  return null;
+}
+
+/** The body sent to the server: the chosen account for a bank movement, no account at all for cash. */
+export function withAccount<T extends Record<string, unknown>>(payload: T, c: AccountChoice): T {
+  const { accountId: _drop, ...rest } = payload as T & { accountId?: unknown };
+  if (payload.method !== "BANK") return rest as T;
+  const id = c.state === "one" ? c.account.id : String(payload.accountId ?? "");
+  return (id ? { ...rest, accountId: id } : rest) as T;
+}

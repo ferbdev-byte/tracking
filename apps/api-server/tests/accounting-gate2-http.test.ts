@@ -81,10 +81,11 @@ async function main() {
   };
   const pay = async (id: string, extra: any = {}) => api('acct', 'POST', `/entries/${id}/payments`, { id: randomUUID(), version: await entryVersion(id), amount: '700000', date: day(-1), method: 'BANK', reference: `P-${randomUUID().slice(0, 6)}`, note: '', ...extra });
 
-  await test('B2: before any accounting account is declared, a bank payment still works (no account is invented)', async () => {
+  await test('B2 (P0): before any accounting account is declared, a bank payment is refused (never recorded without an account); cash still works', async () => {
     const e = await postedExpense();
-    const r = await pay(e); assert.equal(r.status, 200, r.text);
-    assert.equal(await movementAccount(e), null);
+    const r = await pay(e); assert.equal(r.status, 400, r.text); assert.equal(r.json.code, 'NO_COMPANY_ACCOUNT');
+    assert.equal(await movementAccount(e), null, 'nothing written');
+    assert.equal((await pay(e, { method: 'CASH' })).status, 200);
   });
 
   const acc = (await api('sa', 'POST', '/accounts', { name: 'ACB kế toán G2', bankName: 'ACB', accountLast4: '5678', confirmDistinct: true, holderType: 'COMPANY', bookTreatment: 'COMPANY', openingBalance: '0', openingDate: day(-10) })).json.data.id as string;

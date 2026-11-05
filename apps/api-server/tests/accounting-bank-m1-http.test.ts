@@ -283,10 +283,14 @@ async function main() {
     const ver = async () => (await db.accountingEntry.findUniqueOrThrow({ where: { id: entryId } })).version;
     assert.equal((await api('acct', 'POST', `/entries/${entryId}/transition`, { action: 'SUBMIT', version: await ver() })).status, 200);
     assert.equal((await api('sa', 'POST', `/entries/${entryId}/transition`, { action: 'APPROVE', version: await ver() })).status, 200);
-    const pay = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: randomUUID(), version: await ver(), amount: '500000', date: day(-2), method: 'BANK', reference: 'PAY-S4', note: 'Phí' });
+    // P0 / B2: a bank payment always goes through an accounting account, so the owner declares the line's account as company books first.
+    const s4 = await lineId('S-4');
+    const s4Account = ((await db.$queryRaw`SELECT "accountId" FROM "AccountingBankTransaction" WHERE "id"=${s4}`) as any)[0].accountId as string;
+    const s4Version = ((await db.$queryRaw`SELECT "version" FROM "AccountingAccount" WHERE "id"=${s4Account}`) as any)[0].version;
+    assert.equal((await api('sa', 'PUT', `/accounts/${s4Account}`, { version: s4Version, bookTreatment: 'COMPANY' })).status, 200);
+    const pay = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: randomUUID(), version: await ver(), amount: '500000', date: day(-2), method: 'BANK', reference: 'PAY-S4', note: 'Phí', accountId: s4Account });
     assert.equal(pay.status, 200, JSON.stringify(pay.json));
     const movement = (await db.accountingMovement.findFirstOrThrow({ where: { entryId } })).id;
-    const s4 = await lineId('S-4');
     const before = await money();
     const matched = await api('acct', 'POST', `/bank/${s4}/match`, { movementId: movement, confirm: true, note: 'Khớp phí quản lý' });
     assert.equal(matched.status, 200, JSON.stringify(matched.json));

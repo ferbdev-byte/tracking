@@ -317,6 +317,8 @@ async function main() {
     await api('sa', 'POST', `/entries/${id}/transition`, { action: 'APPROVE', version: v });
     assert.equal(await db.accountingMovement.count({ where: { entryId: id } }), 0, 'approval creates no money record');
     v = (await entryRow(id)).version;
+    // P0 / B2: a bank payment needs the accounting account; the owner declares the single one here, so it is chosen automatically.
+    assert.equal((await api('sa', 'POST', '/accounts', { name: `ACB kế toán ${tag}`, bankName: 'ACB', accountLast4: '5678', confirmDistinct: true, bookTreatment: 'COMPANY' })).status, 201);
     const pay = { id: randomUUID(), version: v, amount: '2000000', date: day(), method: 'BANK', reference: `REF-${tag}`, note: 'Đợt 1' };
     assert.equal((await api('acct1', 'POST', `/entries/${id}/payments`, pay)).status, 200);
     assert.equal((await api('acct1', 'POST', `/entries/${id}/payments`, pay)).status, 200, 'same request id: accepted without a second record');
