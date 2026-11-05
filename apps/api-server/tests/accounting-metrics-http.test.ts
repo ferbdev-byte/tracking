@@ -122,7 +122,8 @@ async function main() {
     assert.equal(b.count, 1); assert.equal(b.firstDate, day(-7));
     assert.equal(m.s4.certainThrough, day(-8)); assert.equal(m.s4.certainAmount, '7000000', '20 − 3 − 4 − 6 at the end of the last explained day');
     assert.equal(m.s5.amount, '56150000', 'the bank balance is the last statement line');
-    assert.equal(m.s7.amount, null); assert.match(m.s7.reason, /Chưa so được/);
+    assert.equal(m.s7.amount, null); assert.match(m.s7.reason, /Chưa (so được|đủ dữ liệu)/);
+    assert.equal(m.balanceCheck.state, 'INSUFFICIENT', 'Đợt 1: never "Khớp" while company money is unknown');
     assert.equal(m.s11.amount, null);
   });
 

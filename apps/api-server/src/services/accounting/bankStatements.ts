@@ -11,10 +11,13 @@ import { isProtectedLine, seesPrivateDetail } from "./privacy";
  */
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 
-export const CLASSIFICATIONS = ["UNCLASSIFIED", "FUNDING", "REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER"];
-/** Which statement direction each label can describe (UNCLASSIFIED and INTERNAL_TRANSFER fit both). */
-const ONLY_IN = ["FUNDING", "REVENUE"];
+export const CLASSIFICATIONS = ["UNCLASSIFIED", "FUNDING", "REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER", "PERSONAL", "ADVANCE_RETURN"];
+/** Which statement direction each label can describe (UNCLASSIFIED, INTERNAL_TRANSFER and PERSONAL fit both). */
+const ONLY_IN = ["FUNDING", "REVENUE", "ADVANCE_RETURN"];
 const ONLY_OUT = ["EXPENSE", "PURCHASE", "ADVANCE"];
+const LABEL_VI: Record<string, string> = { FUNDING: "tiền cấp", REVENUE: "doanh thu", ADVANCE_RETURN: "thu hồi tạm ứng", EXPENSE: "chi phí", PURCHASE: "mua hàng", ADVANCE: "tạm ứng" };
+/** A personal line that looks like an unrecorded company payment needs a written reason (same amount, same direction, ±10 days). */
+const SUSPECT_DAYS = 10;
 export const MAX_ROWS = 500;
 const MAX = BigInt("999999999999");
 
@@ -79,7 +82,7 @@ async function loadAccount(db: DB, actor: Actor, accountId: unknown) {
   const id = uuid(accountId);
   const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive","holderType" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
-  // privacy-compat: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
+  // Đợt 1 privacy: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
   if (rows[0].holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
     throw new AccountingError("Sao kê tài khoản cá nhân của kế toán do kế toán nhập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_ACCOUNTANT_ONLY" });
   if (!rows[0].isActive) throw new AccountingError("Tài khoản này đã ngừng dùng. Bật lại trước khi nhập sao kê.", 409);
@@ -197,19 +200,35 @@ export async function listImports(db: DB, org: string, accountId?: string) {
 export async function classify(tx: DB, actor: Actor, input: any) {
   const label = input?.classification;
   if (!CLASSIFICATIONS.includes(label)) throw new AccountingError("Loại giao dịch không hợp lệ.", 400);
+  // A personal line leaves the company books entirely: the person must say so explicitly (Đợt 1, T4).
+  if (label === "PERSONAL" && input?.confirmPersonal !== true)
+    throw new AccountingError("Xác nhận khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.", 400, { code: "CONFIRM_PERSONAL" });
   if (!Array.isArray(input?.ids) || !input.ids.length || input.ids.length > 100) throw new AccountingError("Chọn từ 1 đến 100 giao dịch.", 400);
   const ids = Array.from(new Set(input.ids.map((i: unknown) => uuid(i)))) as string[];
   const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
   if (rows.length !== ids.length) throw new AccountingError("Có giao dịch không tồn tại hoặc không thuộc tổ chức của bạn.", 404);
   for (const r of rows) {
-    // privacy-compat: only the accountant decides what a held line on a personal account is; anyone else re-labelling it would unmask its content.
+    // Privacy (Đợt 1, B): only the accountant decides what a protected line on the personal account is; anyone else re-labelling it would unmask its content.
     if (!seesPrivateDetail(actor.role) && isProtectedLine(r))
       throw new AccountingError("Giao dịch trên tài khoản cá nhân đang được giữ kín: chỉ kế toán phân loại.", 403, { code: "PRIVATE_LINE_ACCOUNTANT_ONLY" });
     if (r.movementId) throw new AccountingError(`Giao dịch ${r.reference} đã đối soát với một hồ sơ thu/chi nên không đổi loại ở đây.`, 409);
-    if (ONLY_IN.includes(label) && r.direction !== "IN") throw new AccountingError(`Giao dịch ${r.reference} là tiền ra, không thể là “${label === "FUNDING" ? "tiền cấp" : "doanh thu"}”.`, 400);
-    if (ONLY_OUT.includes(label) && r.direction !== "OUT") throw new AccountingError(`Giao dịch ${r.reference} là tiền vào, không thể là ${label === "PURCHASE" ? "mua hàng" : label === "ADVANCE" ? "tạm ứng" : "chi phí"}.`, 400);
+    if (ONLY_IN.includes(label) && r.direction !== "IN") throw new AccountingError(`Giao dịch ${r.reference} là tiền ra, không thể là “${LABEL_VI[label]}”.`, 400);
+    if (ONLY_OUT.includes(label) && r.direction !== "OUT") throw new AccountingError(`Giao dịch ${r.reference} là tiền vào, không thể là ${LABEL_VI[label]}.`, 400);
   }
   const classNote = text(input?.note || "", 500, false) || null;
+  if (label === "PERSONAL" && !classNote) {
+    // Guard against hiding company spending as personal: if a recorded company bank payment matches this line, a reason is required.
+    const suspects = await tx.$queryRaw<any[]>`SELECT b."id" FROM "AccountingBankTransaction" b
+      WHERE b."organizationId"=${actor.organizationId} AND b."id" = ANY(${ids}::text[]) AND EXISTS (
+        SELECT 1 FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
+        WHERE m."organizationId"=b."organizationId" AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED'
+          AND m."direction"=b."direction" AND m."amount"=b."amount" AND (m."accountId" IS NULL OR m."accountId"=b."accountId")
+          AND m."date" BETWEEN b."date"-${SUSPECT_DAYS}::int AND b."date"+${SUSPECT_DAYS}::int
+          AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" x WHERE x."movementId"=m."id")
+          AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id"))`;
+    if (suspects.length)
+      throw new AccountingError("Có khoản chi/thu công ty đã ghi cùng số tiền, gần ngày, chưa ghép sao kê. Nếu đây thật sự là khoản riêng, ghi lý do; nếu không, hãy khớp với khoản công ty đó.", 400, { code: "PERSONAL_NEEDS_REASON", ids: suspects.map((s) => s.id) });
+  }
   let updated = 0;
   for (const r of rows) {
     if (r.classification === label && !classNote) continue;

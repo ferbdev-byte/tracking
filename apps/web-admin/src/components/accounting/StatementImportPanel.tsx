@@ -244,6 +244,8 @@ export default function StatementImportPanel({ onImported }: { onImported: () =>
               </p>
               {parsed.notes.map((n) => <p key={n} className="acct-warn-text mt-1 text-xs">{n}</p>)}
               {server?.sameFileBefore && <p className="acct-warn-text mt-1 text-xs">Tệp này đã được nhập lúc {new Date(server.sameFileBefore.at).toLocaleString("vi-VN")} ({server.sameFileBefore.imported} dòng mới). Nhập lại không tạo trùng.</p>}
+              {mapping.balance === undefined && <p role="alert" className="acct-warn mt-2 text-xs">Sao kê thiếu cột số dư: không xác minh được số dư ngân hàng và không phát hiện được giao dịch bị thiếu. Vẫn nhập được, nhưng mục đối soát số dư sẽ ghi “Chưa xác minh số dư ngân hàng”. Nếu tệp có cột số dư, hãy chọn cột “Số dư sau giao dịch”.</p>}
+              {mapping.balance !== undefined && parsed.rows.some((r) => r.balanceAfter === "" && !r.problems.length) && <p role="alert" className="acct-warn mt-2 text-xs">{parsed.rows.filter((r) => r.balanceAfter === "" && !r.problems.length).length} dòng không có số dư sau giao dịch: các dòng này không dùng được để xác minh số dư ngân hàng.</p>}
               {balances && balances.warnings.length > 0 && <p role="alert" className="acct-warn mt-2 text-xs">Số dư sau giao dịch không liền mạch ở {balances.warnings.length} chỗ (ví dụ dòng {balances.warnings[0].line}): có thể thiếu dòng hoặc sao kê bị sắp xếp lại. Vẫn nhập được, nhưng nên kiểm tra.</p>}
               <div className="acct-table-wrap mt-3 max-h-96 overflow-auto">
                 <table className="acct-table">

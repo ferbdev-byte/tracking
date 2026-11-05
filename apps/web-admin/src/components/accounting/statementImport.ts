@@ -281,7 +281,9 @@ export const classLabels: Record<string, string> = {
   PURCHASE: "Mua hàng",
   ADVANCE: "Tạm ứng",
   INTERNAL_TRANSFER: "Chuyển nội bộ",
+  ADVANCE_RETURN: "Thu hồi tạm ứng (nhân viên trả lại)",
+  PERSONAL: "Khoản riêng của chủ tài khoản",
 };
 /** Which labels make sense for a statement direction (mirrors the server rule). */
 export const allowedLabels = (direction: "IN" | "OUT") =>
-  Object.keys(classLabels).filter((k) => !(direction === "OUT" && ["FUNDING", "REVENUE"].includes(k)) && !(direction === "IN" && ["EXPENSE", "PURCHASE", "ADVANCE"].includes(k)));
+  Object.keys(classLabels).filter((k) => !(direction === "OUT" && ["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)) && !(direction === "IN" && ["EXPENSE", "PURCHASE", "ADVANCE"].includes(k)));

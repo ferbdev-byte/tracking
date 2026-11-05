@@ -42,8 +42,8 @@ function balance(value: unknown): bigint | null {
   return n;
 }
 
-const COLUMNS = `"id","name","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance"::text AS "openingBalance","openingDate"::text AS "openingDate","isActive","version","updatedAt"`;
-const shape = (r: any) => ({ ...r, openingBalance: r.openingBalance ?? null, openingDate: r.openingDate ?? null });
+const COLUMNS = `"id","name","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance"::text AS "openingBalance","companyOpeningBalance"::text AS "companyOpeningBalance","openingDate"::text AS "openingDate","isActive","version","updatedAt"`;
+const shape = (r: any) => ({ ...r, openingBalance: r.openingBalance ?? null, companyOpeningBalance: r.companyOpeningBalance ?? null, openingDate: r.openingDate ?? null });
 
 async function audit(tx: DB, actor: Actor, action: string, id: string, detail: unknown) {
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},${action},'AccountingAccount',${id},${JSON.stringify({ role: actor.role, result: "SUCCESS", ...(detail as object) })})`;
@@ -65,6 +65,14 @@ function clean(input: any, current?: any) {
   const openingDate = pick("openingDate") ? date(pick("openingDate")) : null;
   if ((openingBalance === null) !== (openingDate === null))
     throw new AccountingError("Số dư đầu kỳ và ngày bắt đầu theo dõi phải nhập cùng nhau, hoặc để trống cả hai.", 400);
+  // Đợt 1: of the bank balance at the START of day D, how much is company money (the rest is the holder's own money).
+  const companyOpeningBalance = balance(pick("companyOpeningBalance"));
+  if (companyOpeningBalance !== null) {
+    if (openingBalance === null) throw new AccountingError("Nhập số dư đầu ngày D theo sao kê trước, rồi mới nhập phần tiền công ty trong đó.", 400, { code: "OPENING_REQUIRED" });
+    if (companyOpeningBalance < BigInt(0)) throw new AccountingError("Tiền công ty tại đầu ngày D không được âm.", 400, { code: "COMPANY_OPENING_NEGATIVE" });
+    if (companyOpeningBalance > (openingBalance > BigInt(0) ? openingBalance : BigInt(0)))
+      throw new AccountingError("Tiền công ty không thể lớn hơn số dư ngân hàng đầu ngày D. Kiểm tra lại theo sao kê.", 400, { code: "COMPANY_OPENING_TOO_HIGH" });
+  }
   return {
     name,
     normalizedName: exactKey(name),
@@ -77,8 +85,18 @@ function clean(input: any, current?: any) {
     holderNote: optional(pick("holderNote"), 300, "Ghi chú chủ tài khoản") ?? "",
     bookTreatment: oneOf(pick("bookTreatment") ?? "UNDECIDED", BOOK_TREATMENTS, "Cách tính vào sổ công ty"),
     openingBalance,
+    companyOpeningBalance,
     openingDate,
   };
+}
+/** Opening balance, D and its company part decide what counts as company money: like the treatment, only the owner sets them. */
+function requireAdminForOpening(actor: Actor, a: { openingBalance: bigint | null; openingDate: string | null; companyOpeningBalance: bigint | null }, before?: any) {
+  const s = (v: unknown) => (v === null || v === undefined ? null : String(v));
+  const changed = !before
+    ? a.companyOpeningBalance !== null
+    : s(a.companyOpeningBalance) !== s(before.companyOpeningBalance) || (before.companyOpeningBalance !== null && (s(a.openingBalance) !== s(before.openingBalance) || s(a.openingDate) !== s(before.openingDate)));
+  if (changed && actor.role !== "SUPER_ADMIN")
+    throw new AccountingError("Chỉ SUPER_ADMIN được nhập số dư đầu ngày D và phần tiền công ty trong đó.", 403, { code: "OPENING_OWNER_ONLY" });
 }
 
 function clash(found: any, why: string) {
@@ -129,12 +147,13 @@ export async function list(db: DB, org: string, includeInactive: boolean) {
 export async function create(tx: DB, actor: Actor, input: any) {
   const a = clean(input);
   requireAdminForTreatment(actor, a.bookTreatment, "UNDECIDED");
+  requireAdminForOpening(actor, a);
   await guard(tx, actor.organizationId, a, input?.confirmDistinct === true);
   const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingAccount" ("id","organizationId","name","normalizedName","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance","openingDate","createdBy") VALUES (${id},${actor.organizationId},${a.name},${a.normalizedName},${a.type},${a.bankName},${a.accountLast4},${a.statementKey},${a.holderType},${a.holderNote},${a.bookTreatment},${a.openingBalance},${a.openingDate}::date,${actor.id}) ON CONFLICT DO NOTHING`;
+  const count = await tx.$executeRaw`INSERT INTO "AccountingAccount" ("id","organizationId","name","normalizedName","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance","companyOpeningBalance","openingDate","createdBy") VALUES (${id},${actor.organizationId},${a.name},${a.normalizedName},${a.type},${a.bankName},${a.accountLast4},${a.statementKey},${a.holderType},${a.holderNote},${a.bookTreatment},${a.openingBalance},${a.companyOpeningBalance},${a.openingDate}::date,${actor.id}) ON CONFLICT DO NOTHING`;
   if (!count) await guard(tx, actor.organizationId, a, input?.confirmDistinct === true); // lost a race: report the winner
   if (!count) throw new AccountingError("Tài khoản vừa được tạo bởi người khác. Tải lại danh mục.", 409);
-  await audit(tx, actor, "ACCOUNTING_ACCOUNT_CREATE", id, { after: { ...a, openingBalance: a.openingBalance?.toString() ?? null } });
+  await audit(tx, actor, "ACCOUNTING_ACCOUNT_CREATE", id, { after: { ...a, openingBalance: a.openingBalance?.toString() ?? null, companyOpeningBalance: a.companyOpeningBalance?.toString() ?? null } });
   return (await list(tx, actor.organizationId, true)).find((r) => r.id === id);
 }
 
@@ -150,20 +169,21 @@ export async function update(tx: DB, actor: Actor, id: string, input: any) {
     throw new AccountingError("Tài khoản vừa được người khác cập nhật. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất.", 409, { code: "STALE_VERSION", currentVersion: before.version });
   const a = clean(input, before);
   requireAdminForTreatment(actor, a.bookTreatment, before.bookTreatment);
-  // privacy-compat: re-declaring a personal account as company-held would unmask its held lines. Once such lines exist, the holder stays PERSONAL.
+  // Đợt 1 privacy: re-declaring a personal account as company-held would unmask its held lines. Once such lines exist, the holder stays PERSONAL.
   if (before.holderType === "PERSONAL" && a.holderType !== "PERSONAL") {
     const held = await tx.$queryRaw<any[]>`SELECT 1 FROM "AccountingBankTransaction" WHERE "accountId"=${before.id} AND "organizationId"=${actor.organizationId} AND "classification" IN ('UNCLASSIFIED','PERSONAL') LIMIT 1`;
     if (held.length)
       throw new AccountingError("Tài khoản cá nhân đã có giao dịch đang được giữ kín (chưa phân loại hoặc khoản riêng) nên không đổi chủ tài khoản được.", 409, { code: "HOLDER_LOCKED" });
   }
+  requireAdminForOpening(actor, a, before);
   // Re-asking about a shared bank + last-4 on every edit would be noise: only ask when those two fields change.
   const identityUnchanged = (a.bankName ?? null) === (before.bankName ?? null) && (a.accountLast4 ?? null) === (before.accountLast4 ?? null);
   await guard(tx, actor.organizationId, a, input?.confirmDistinct === true || identityUnchanged, id);
   const isActive = input?.isActive === undefined ? before.isActive : input.isActive === true;
-  await tx.$executeRaw`UPDATE "AccountingAccount" SET "name"=${a.name},"normalizedName"=${a.normalizedName},"type"=${a.type},"bankName"=${a.bankName},"accountLast4"=${a.accountLast4},"statementKey"=${a.statementKey},"holderType"=${a.holderType},"holderNote"=${a.holderNote},"bookTreatment"=${a.bookTreatment},"openingBalance"=${a.openingBalance},"openingDate"=${a.openingDate}::date,"isActive"=${isActive},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  await tx.$executeRaw`UPDATE "AccountingAccount" SET "name"=${a.name},"normalizedName"=${a.normalizedName},"type"=${a.type},"bankName"=${a.bankName},"accountLast4"=${a.accountLast4},"statementKey"=${a.statementKey},"holderType"=${a.holderType},"holderNote"=${a.holderNote},"bookTreatment"=${a.bookTreatment},"openingBalance"=${a.openingBalance},"companyOpeningBalance"=${a.companyOpeningBalance},"openingDate"=${a.openingDate}::date,"isActive"=${isActive},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   await audit(tx, actor, "ACCOUNTING_ACCOUNT_UPDATE", id, {
-    before: { name: before.name, openingBalance: before.openingBalance, openingDate: before.openingDate, bookTreatment: before.bookTreatment, holderType: before.holderType, isActive: before.isActive },
-    after: { name: a.name, openingBalance: a.openingBalance?.toString() ?? null, openingDate: a.openingDate, bookTreatment: a.bookTreatment, holderType: a.holderType, isActive },
+    before: { name: before.name, openingBalance: before.openingBalance, companyOpeningBalance: before.companyOpeningBalance, openingDate: before.openingDate, bookTreatment: before.bookTreatment, holderType: before.holderType, isActive: before.isActive },
+    after: { name: a.name, openingBalance: a.openingBalance?.toString() ?? null, companyOpeningBalance: a.companyOpeningBalance?.toString() ?? null, openingDate: a.openingDate, bookTreatment: a.bookTreatment, holderType: a.holderType, isActive },
   });
   return (await list(tx, actor.organizationId, true)).find((r) => r.id === id);
 }

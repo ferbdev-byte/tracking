@@ -138,10 +138,10 @@ test("mapping is remembered by header text, so reordered columns still map corre
 });
 
 test("classification labels: seven, plain Vietnamese (purchase and advance added in M2); direction rules mirror the server", () => {
-  assert.deepEqual(Object.keys(classLabels), ["UNCLASSIFIED", "FUNDING", "REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER"]);
+  assert.deepEqual(Object.keys(classLabels), ["UNCLASSIFIED", "FUNDING", "REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER", "ADVANCE_RETURN", "PERSONAL"]);
   assert.equal(classLabels.UNCLASSIFIED, "Chưa phân loại");
-  assert.deepEqual(allowedLabels("OUT"), ["UNCLASSIFIED", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER"]);
-  assert.deepEqual(allowedLabels("IN"), ["UNCLASSIFIED", "FUNDING", "REVENUE", "INTERNAL_TRANSFER"]);
+  assert.deepEqual(allowedLabels("OUT"), ["UNCLASSIFIED", "EXPENSE", "PURCHASE", "ADVANCE", "INTERNAL_TRANSFER", "PERSONAL"]);  // Đợt 1: a refund is money IN only
+  assert.deepEqual(allowedLabels("IN"), ["UNCLASSIFIED", "FUNDING", "REVENUE", "INTERNAL_TRANSFER", "ADVANCE_RETURN", "PERSONAL"]);
 });
 
 const recon = readFileSync(join(__dirname, "../src/components/accounting/BankReconciliation.tsx"), "utf8");

@@ -14,16 +14,29 @@ export const labelMeaning: Record<string, string> = {
   PURCHASE: "Mua hàng, vật tư. Có thể tạo hồ sơ chi (mục đích Mua hàng).",
   ADVANCE: "Tiền đã đưa cho người khác giữ để chi hộ. Chưa là chi phí cho đến khi người đó quyết toán.",
   INTERNAL_TRANSFER: "Chuyển giữa các nơi giữ tiền của công ty. Không phải thu hay chi.",
+  ADVANCE_RETURN: "Nhân viên trả lại phần tạm ứng chưa dùng. Không phải doanh thu: chỉ khớp với khoản thu hồi tạm ứng đã ghi (Quyết toán → Đã nhận hoàn tiền).",
+  PERSONAL: "Tiền riêng của chủ tài khoản, không liên quan công ty. Không tính vào thu chi công ty; người khác chỉ thấy số tiền, không thấy nội dung.",
 };
 
 /** Labels allowed for a direction (same rule as the server). */
 export const labelsFor = (direction: "IN" | "OUT") =>
-  Object.keys(classLabels).filter((k) => (direction === "IN" ? !["EXPENSE", "PURCHASE", "ADVANCE"].includes(k) : !["FUNDING", "REVENUE"].includes(k)));
+  Object.keys(classLabels).filter((k) => (direction === "IN" ? !["EXPENSE", "PURCHASE", "ADVANCE"].includes(k) : !["FUNDING", "REVENUE", "ADVANCE_RETURN"].includes(k)));
+
+/** A refund line is only matched to the recorded refund; a personal line is matched to nothing (Đợt 1). */
+export const matchOnly = (label: string) => label === "ADVANCE_RETURN";
+/** Server answers that need a second step from the person, in plain words. */
+export const classifyHelp: Record<string, string> = {
+  CONFIRM_PERSONAL: "Tick “Khoản này không liên quan công ty” trước khi chọn Khoản riêng.",
+  PERSONAL_NEEDS_REASON: "Có khoản công ty đã ghi cùng số tiền, gần ngày, chưa ghép sao kê. Ghi lý do vì sao đây là khoản riêng, hoặc khớp với khoản công ty đó.",
+  PRIVATE_LINE_ACCOUNTANT_ONLY: "Giao dịch này nằm trên tài khoản cá nhân của kế toán và đang được giữ kín, nên chỉ kế toán phân loại. Bạn vẫn xem được số tiền, ngày và các tổng ở Tiền & đối soát.",
+};
 
 /** What the button on a line does, so the person knows whether it creates a record. */
 export function actionFor(line: { classification: string; direction: "IN" | "OUT" }): { kind: "CLASSIFY" | "POST" | "NONE"; text: string } {
   if (line.classification === "UNCLASSIFIED") return { kind: "CLASSIFY", text: "Chọn loại giao dịch" };
   if (canPost(line.classification)) return { kind: "POST", text: "Tạo hồ sơ từ giao dịch này, hoặc khớp với hồ sơ có sẵn" };
+  if (line.classification === "ADVANCE_RETURN") return { kind: "POST", text: "Thu hồi tạm ứng: khớp với khoản đã ghi ở hồ sơ tạm ứng (không tạo khoản thu mới)" };
+  if (line.classification === "PERSONAL") return { kind: "NONE", text: "Khoản riêng: không ghép với hồ sơ công ty" };
   return { kind: "NONE", text: "Không tạo hồ sơ thu/chi cho loại này" };
 }
 

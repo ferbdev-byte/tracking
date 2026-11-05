@@ -175,7 +175,7 @@ export default function CashflowLive() {
         <>
           <section className="acct-card" aria-labelledby="cashflow-balances">
             <h2 id="cashflow-balances" className="acct-h2">Tiền vào, tiền ra theo tài khoản (tháng này)</h2>
-            <p className="acct-caption mt-1">Số dư ngân hàng là số chính ngân hàng báo trên giao dịch đã xác minh. Số dư theo sổ là số Tracking tự tính từ hồ sơ. Hai số này không được gọi lẫn nhau.</p>
+            <p className="acct-caption mt-1">Số dư ngân hàng là số dư in trên sao kê đã nhập hoặc do ngân hàng báo qua kết nối (giao dịch mới nhất có số dư). Số dư theo sổ là số Tracking tự tính từ hồ sơ. Hai số này không được gọi lẫn nhau.</p>
             {summary.accounts.length > 0 ? (
               <div className="acct-table-wrap mt-3">
                 <table className="acct-table">

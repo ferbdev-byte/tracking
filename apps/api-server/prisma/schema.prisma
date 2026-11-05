@@ -995,6 +995,8 @@ model AccountingAccount {
   holderNote     String   @default("")
   bookTreatment  String   @default("UNDECIDED")
   openingBalance BigInt?
+  /// Of the bank balance at the start of day D, how much is company money (Đợt 1). NULL = not declared.
+  companyOpeningBalance BigInt?
   openingDate    DateTime? @db.Date
   isActive       Boolean  @default(true)
   version        Int      @default(1)

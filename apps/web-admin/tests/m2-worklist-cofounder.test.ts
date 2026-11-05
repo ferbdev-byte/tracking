@@ -17,8 +17,8 @@ test("only revenue, expense, purchase and advance can become a record; co-founde
   assert.equal(actionFor({ classification: "FUNDING", direction: "IN" }).kind, "NONE");
 });
 test("labels offered for a direction mirror the server: money out never funding/revenue, money in never expense/purchase/advance", () => {
-  assert.deepEqual(labelsFor("OUT").sort(), ["ADVANCE", "EXPENSE", "INTERNAL_TRANSFER", "PURCHASE", "UNCLASSIFIED"]);
-  assert.deepEqual(labelsFor("IN").sort(), ["FUNDING", "INTERNAL_TRANSFER", "REVENUE", "UNCLASSIFIED"]);
+  assert.deepEqual(labelsFor("OUT").sort(), ["ADVANCE", "EXPENSE", "INTERNAL_TRANSFER", "PERSONAL", "PURCHASE", "UNCLASSIFIED"]);
+  assert.deepEqual(labelsFor("IN").sort(), ["ADVANCE_RETURN", "FUNDING", "INTERNAL_TRANSFER", "PERSONAL", "REVENUE", "UNCLASSIFIED"]);
   assert.deepEqual(labelsFor("OUT").sort(), allowedLabels("OUT").sort());
   assert.deepEqual(labelsFor("IN").sort(), allowedLabels("IN").sort());
   for (const k of Object.keys(classLabels)) assert.ok(labelMeaning[k], `${k} has a plain-language meaning`);

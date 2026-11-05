@@ -6,7 +6,7 @@ import { money, dateLabel, today } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
-import { Metrics, figure, checkView, asOfText, groupRows, dayView, rangeFrom } from "./moneyLogic";
+import { Metrics, figure, checkView, asOfText, groupRows, dayView, rangeFrom, statusView, transactionRows, sourceText, basisOf } from "./moneyLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Choice = "D" | "MONTH" | "LAST30";
@@ -19,6 +19,14 @@ async function load(query: string): Promise<Metrics> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(Error(data.error || "Chưa tải được số liệu. Tải lại để kiểm tra."), { code: data.code });
   return data as Metrics;
+}
+
+/** S3 split in words: refunds of advances are money coming back, not revenue (the books are unchanged). */
+function backNote(s3: string | null, refunds: bigint): string | undefined {
+  if (s3 === null || BigInt(s3) <= BigInt(0)) return undefined;
+  const other = BigInt(s3) - refunds;
+  const parts = [refunds > BigInt(0) ? `Thu hồi tạm ứng ${money(refunds.toString())}` : "", other > BigInt(0) ? `Doanh thu và khoản thu khác ${money(other.toString())}` : ""].filter(Boolean);
+  return `${parts.join(" · ")} (S3)`;
 }
 
 /** One figure tile: the number, or — when it cannot be computed — the reason, never a guessed number. */
@@ -62,7 +70,7 @@ export default function MoneyOverview() {
   if (!m.hasCompanyAccount) return (
     <section className="acct-card" aria-labelledby="money-none">
       <h2 id="money-none" className="acct-h2">Chưa có tài khoản kế toán</h2>
-      <p className="acct-caption mt-1">Chủ khai báo tài khoản ACB của kế toán là “tính vào sổ công ty”, kèm số dư và ngày bắt đầu theo dõi (ngày chuyển đổi D). Sau đó các số tiền đã cấp, đã chi và đang quản lý mới tính được.</p>
+      <p className="acct-caption mt-1">Chủ khai báo tài khoản ACB của kế toán là “Tài khoản cá nhân kế toán · dùng thu/chi hộ công ty”, kèm số dư đầu ngày D, phần tiền công ty trong số dư đó và ngày D. Sau đó các số tiền đã cấp, đã chi và đang quản lý mới tính được.</p>
       <Link href="/accounting/accounts" className="acct-btn mt-2">Mở Thiết lập › Tài khoản</Link>
     </section>
   );
@@ -75,6 +83,9 @@ export default function MoneyOverview() {
   const check = checkView(m);
   const rows = groupRows(m);
   const backTotal = m.s2.groups.reduce((n, g) => n + BigInt(g.back), BigInt(0));
+  const status = statusView(m);
+  const txRows = transactionRows(m);
+  const anomalies = m.anomalies ?? [];
   const certain = m.s4.amount === null && m.s4.certainThrough && m.s4.certainAmount
     ? <>Đến hết {dateLabel(m.s4.certainThrough)} (đủ dữ liệu): <span className="acct-num">{money(m.s4.certainAmount)}</span></> : null;
 
@@ -95,6 +106,21 @@ export default function MoneyOverview() {
         </div>
       </div>
 
+      {!m.status && <p role="status" className="acct-warn-text text-xs">Máy chủ chưa cập nhật phiên bản đối soát mới: chưa có trạng thái, nguồn số dư và cảnh báo. Số liệu dưới đây hiển thị theo cách cũ.</p>}
+      {status && (
+        <section className="acct-card" aria-labelledby="money-status">
+          <div className="acct-card-head" style={{ marginBottom: 4 }}><h2 id="money-status" className="acct-h2">Tình trạng đối soát</h2><Chip tone={status.tone}>{status.text}</Chip></div>
+          <p className="acct-caption">{status.help}{m.dataThrough?.latestLineDate ? ` Dữ liệu sao kê đến hết ngày ${dateLabel(m.dataThrough.latestLineDate)}.` : " Chưa có dữ liệu sao kê."}</p>
+          {anomalies.length > 0 && (
+            <div className="mt-2" role="alert">
+              <h3 className="acct-h3">Cần kiểm tra ({anomalies.length})</h3>
+              <ul className="mt-1 list-disc pl-5 text-sm">{anomalies.map((a, i) => <li key={`${a.code}-${i}`}>{a.message}</li>)}</ul>
+              <p className="acct-muted mt-1 text-xs">Đây là cảnh báo để xác minh, không tự tạo công nợ và không kết luận dùng sai tiền. Sửa phân loại nếu nhầm; mọi lần sửa đều được ghi lại.</p>
+            </div>
+          )}
+        </section>
+      )}
+
       <section className="acct-card acct-flow" aria-label="Sơ đồ dòng tiền">
         <div className="acct-flow-node">
           <p className="acct-caption">Người cấp{funder?.last4 ? ` · …${funder.last4}` : ""}</p>
@@ -107,14 +133,14 @@ export default function MoneyOverview() {
           <p className="acct-caption">Tài khoản kế toán{acc?.account.last4 ? ` · …${acc.account.last4}` : ""}</p>
           <p className="acct-strong">Đang giữ cho công ty</p>
           <p className="acct-flow-amount acct-num acct-navy">{s4.value ?? "chưa tính được"}</p>
-          <p className="acct-caption">Ngân hàng báo {s5.value ?? "—"}{m.s6.amount !== null ? ` · trong đó tiền riêng ${money(m.s6.amount)}` : ""}</p>
+          <p className="acct-caption">{basisOf(m) === "BANK_CONNECTION" ? "Ngân hàng báo" : "Số dư theo file sao kê"} {s5.value ?? "—"}{m.s6.amount !== null ? ` · trong đó tiền riêng ${money(m.s6.amount)}` : ""}</p>
         </div>
         <div className="acct-flow-arrow" aria-hidden="true"><span className="acct-caption">chi cho công ty</span><span className="acct-flow-line" /><span className="acct-caption">{m.s2.lines === undefined ? "chưa đủ dữ liệu" : `${m.s2.lines} khoản`}</span></div>
         <div className="acct-flow-node">
           <p className="acct-caption">Chi cho công ty</p>
           <p className="acct-strong">Tiền đã chi ra</p>
           <p className="acct-flow-amount acct-num">{s2.value ?? "chưa tính được"}</p>
-          {backTotal > BigInt(0) && <p className="acct-caption">Nhận lại {money(backTotal.toString())}</p>}
+          {backTotal > BigInt(0) && <p className="acct-caption">Thu hồi tạm ứng {money(backTotal.toString())} (không phải doanh thu)</p>}
         </div>
       </section>
 
@@ -122,28 +148,43 @@ export default function MoneyOverview() {
         <Tile label="Tiền đã cấp" code="S1" value={money(m.s1.amount)} reason={null}
           note={m.s1.pending.count ? `${m.s1.pending.count} khoản (${money(m.s1.pending.amount)}) đang chờ xác nhận, chưa cộng` : `${m.s1.lines} khoản · không tính là doanh thu`} />
         <Tile label="Tiền công ty đã chi ra" code="S2" value={s2.value} reason={s2.reason}
-          note={m.s3.amount !== null && BigInt(m.s3.amount) > BigInt(0) ? `Thu về ${money(m.s3.amount)} (S3)` : undefined} />
+          note={backNote(m.s3.amount, backTotal)} />
         <Tile label="Tiền công ty đang quản lý" code="S4" value={s4.value} reason={s4.reason} accent
-          note={certain ?? (m.s11.amount !== null && m.s10.count ? <>Dự kiến còn <span className="acct-num">{money(m.s11.amount)}</span> sau {m.s10.count} khoản đã ghi chưa lên sao kê (S11)</> : undefined)} />
+          note={certain ?? (m.s4.amount !== null && m.s4.asOf && !(m.s11.amount !== null && m.s10.count) ? `Tính đến giao dịch cuối cùng đã nhập (ngày ${dateLabel(m.s4.asOf)}) · nguồn: số dư đầu ngày D + giao dịch sao kê đã nhập` : undefined) ?? (m.s11.amount !== null && m.s10.count ? <>Dự kiến còn <span className="acct-num">{money(m.s11.amount)}</span> sau {m.s10.count} khoản đã ghi chưa lên sao kê (S11)</> : undefined)} />
         <Tile label="Số dư ngân hàng" code="S5" value={s5.value} reason={s5.value === null ? s5.reason : null}
-          note={m.s5.at ? `Theo sao kê ngày ${dateLabel(m.s5.at)} · gồm cả tiền riêng` : undefined} />
+          note={m.s5.at ? `${sourceText(m)} Gồm cả tiền riêng.` : undefined} />
       </div>
 
       <section className="acct-card" aria-labelledby="money-check">
-        <div className="acct-card-head"><h2 id="money-check" className="acct-h2">Kiểm tra khớp <span className="acct-code">S7</span></h2><span className="acct-caption">Số dư ngân hàng phải bằng tiền công ty cộng tiền riêng</span></div>
+        <div className="acct-card-head"><h2 id="money-check" className="acct-h2">Đối soát số dư <span className="acct-code">S7</span></h2><span className="acct-caption">Số dư ngân hàng (theo nguồn ghi bên dưới) phải bằng tiền công ty cộng tiền riêng</span></div>
         <div className={`acct-eq acct-eq--${check.tone}`} role="status">
           <span className="acct-num">{s5.value ?? "?"}</span><span>=</span><span className="acct-num">{s4.value ?? "?"}</span><span>công ty +</span>
           <span className="acct-num">{m.s6.amount !== null ? money(m.s6.amount) : "?"}</span><span>riêng</span>
           <span style={{ flex: 1 }} /><strong>{check.text}</strong>
         </div>
         <p className="acct-caption mt-2">{check.detail}</p>
+        {m.s6.amount !== null && m.s6.asOf && <p className="acct-caption mt-1">Tiền riêng (S6) tính đến giao dịch cuối cùng đã nhập (ngày {dateLabel(m.s6.asOf)}): số dư riêng đầu ngày D cộng các khoản riêng đã phân loại.{m.s7.asOf ? ` Chênh lệch (S7) so tại giao dịch cuối cùng có số dư (ngày ${dateLabel(m.s7.asOf)}).` : ""}</p>}
+        {m.s7.balanceGaps > 0 && <p role="alert" className="acct-warn-text mt-1 text-sm">Số dư từng dòng không liền mạch ở {m.s7.balanceGaps} chỗ: sao kê có thể thiếu giao dịch hoặc thừa giao dịch. Kiểm tra trước khi tin vào kết quả khớp.</p>}
         {m.s4.blockers.length > 0 && (
           <ul className="mt-2 list-disc pl-5 text-sm">
             {m.s4.blockers.map((b) => <li key={b.code}>{b.message}{b.code === "LINES_UNEXPLAINED" && <> <Link href="/accounting/worklist" className="acct-link">Phân loại ngay</Link></>}{b.code === "NO_OPENING" && <> <Link href="/accounting/accounts" className="acct-link">Mở Thiết lập</Link></>}</li>)}
           </ul>
         )}
         <p className="acct-muted mt-2 text-xs">Tiền riêng chỉ hiện tổng. Chi tiết giao dịch riêng của kế toán không hiện ở đây.</p>
+        {m.personal && (
+          <p className="acct-caption mt-1">Khoản riêng của chủ tài khoản trong kỳ: {m.personal.lines} giao dịch · vào <span className="acct-num">{money(m.personal.in)}</span> · ra <span className="acct-num">{money(m.personal.out)}</span>. {m.personal.note}</p>
+        )}
       </section>
+
+      {m.transactionCheck && (
+        <section className="acct-card" aria-labelledby="money-tx">
+          <div className="acct-card-head"><h2 id="money-tx" className="acct-h2">Đối soát giao dịch với hồ sơ</h2><Chip tone={m.transactionCheck.open ? "warn" : "ok"}>{m.transactionCheck.open ? `Còn ${m.transactionCheck.open} việc` : "Đủ"}</Chip></div>
+          <p className="acct-caption">Tách riêng với đối soát số dư: số dư có thể khớp trong khi vẫn còn giao dịch chưa ghép hồ sơ. Khoản riêng không cần ghép; hoàn ứng chỉ ghép với khoản hoàn ứng đã ghi.</p>
+          <ul className="acct-list mt-2 text-sm">
+            {txRows.map((r) => <li key={r.label}>{r.label}: <strong className="acct-num">{r.count}</strong>{r.count > 0 && <> · <Link href={r.href} className="acct-link">Xử lý</Link></>}</li>)}
+          </ul>
+        </section>
+      )}
 
       <div className="acct-grid-2">
         <section className="acct-card" aria-labelledby="money-groups">
@@ -151,7 +192,7 @@ export default function MoneyOverview() {
           <p className="acct-caption">Tiền thật qua ngân hàng trong kỳ. Quyết toán tạm ứng không tạo dòng tiền.</p>
           {rows.length === 0 ? <div className="mt-2"><StateBlock kind="empty" title="Chưa có khoản chi" message="Chưa có khoản tiền ra nào được phân loại trong kỳ." /></div> : (
             <div className="acct-table-wrap mt-2"><table className="acct-table">
-              <thead><tr><th>Nhóm</th><th className="acct-td-num">Tiền ra</th><th className="acct-td-num">Vào lại</th><th className="acct-td-num">Số khoản</th></tr></thead>
+              <thead><tr><th>Nhóm</th><th className="acct-td-num">Tiền ra</th><th className="acct-td-num">Thu hồi tạm ứng</th><th className="acct-td-num">Số khoản</th></tr></thead>
               <tbody>
                 {rows.map((r) => <tr key={r.label}><td>{r.label}</td><td className="acct-td-num acct-num">{r.out}</td><td className="acct-td-num acct-num">{r.back ?? "—"}</td><td className="acct-td-num">{r.lines}</td></tr>)}
                 <tr><td className="acct-strong">Cộng</td><td className="acct-td-num acct-num acct-strong">{s2.value ?? "chưa tính được"}</td><td className="acct-td-num acct-num">{backTotal > BigInt(0) ? money(backTotal.toString()) : "—"}</td><td /></tr>
@@ -201,7 +242,7 @@ export default function MoneyOverview() {
                         <tr key={x.id} className="acct-subrow">
                           <td /><td className="acct-td-num acct-num">{x.direction === "IN" ? "+" : "−"}{money(x.amount)}</td>
                           <td colSpan={2}>{x.label}{x.matched ? " · đã ghép" : ""}</td>
-                          <td colSpan={3} className="acct-caption">{x.description ?? (x.classification === "PERSONAL" ? "Không tính vào tiền công ty" : "")}</td>
+                          <td colSpan={3} className="acct-caption">{x.masked ? <em>{x.description}</em> : x.description ?? (x.classification === "PERSONAL" ? "Không tính vào tiền công ty" : "")}</td>
                         </tr>
                       ))}
                     </React.Fragment>

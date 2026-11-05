@@ -67,12 +67,15 @@ export function dayChecks(t: Tasks, m: Metrics | null): Check[] {
     { ok: m?.hasCompanyAccount === false ? null : !imp, text: imp ? "Chưa nhập sao kê hôm nay" : m?.hasCompanyAccount === false ? "Chưa có tài khoản kế toán để nhập sao kê" : "Sao kê đã nhập hôm nay", href: imp ? "/accounting/bank#nhap-sao-ke" : undefined },
     { ok: !un, text: un ? `Còn ${un.total} dòng sao kê chưa phân loại` : "Mọi dòng sao kê đã phân loại", href: un ? "/accounting/worklist" : undefined },
     { ok: !book, text: book ? `Còn ${book.total} dòng đã phân loại chưa ghi sổ` : "Mọi dòng thu chi đã ghi sổ hoặc ghép", href: book ? "/accounting/worklist" : undefined },
-    diff === null
+    m?.balanceCheck?.state === "UNVERIFIED"
+      ? { ok: null, text: "Chưa xác minh số dư ngân hàng: sao kê chưa có số dư do ngân hàng báo", href: "/accounting/cashflow" }
+      : diff === null
       ? { ok: null, text: `Chênh lệch: ${m?.s7.reason ?? "chưa so được"}`, href: "/accounting/cashflow" }
       : BigInt(diff) === BigInt(0)
         ? { ok: true, text: `Chênh lệch = 0 (ngân hàng ${money(m!.s5.amount ?? "0")})` }
         : { ok: false, text: `Chênh lệch ${money(diff)}: kiểm tra sao kê có thiếu giao dịch không`, href: "/accounting/cashflow" },
     { ok: !doc, text: doc ? `${doc.total} khoản chi chưa có chứng từ quá 7 ngày` : "Khoản thiếu chứng từ đều còn trong hạn hoặc đã bổ sung" },
+    ...(m?.anomalies?.length ? [{ ok: false, text: `${m.anomalies.length} cảnh báo cần kiểm tra: ${m.anomalies[0].message}`, href: "/accounting/cashflow" }] : []),
   ];
 }
 

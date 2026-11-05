@@ -6,7 +6,7 @@ import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, inputStyle, buttonStyle, primaryStyle } from "./types";
 import { classLabels } from "./statementImport";
 import { errorWithFix } from "../guide/errorCatalog";
-import { PostForm, blankPost, validatePost, postBody, labelsFor, labelMeaning, actionFor, reasonLabels, explainPostError, lineStages } from "./worklistLogic";
+import { PostForm, blankPost, validatePost, postBody, labelsFor, labelMeaning, actionFor, reasonLabels, explainPostError, lineStages, matchOnly, classifyHelp } from "./worklistLogic";
 import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
@@ -67,6 +67,8 @@ export default function BankWorklist() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Record<string, string>>({});
+  // Đợt 1: a personal label needs an explicit tick, and a reason when it looks like a recorded company payment
+  const [personal, setPersonal] = useState<Record<string, { sure: boolean; note: string; needReason: boolean }>>({});
   const [post, setPost] = useState<{ line: Line; id: string; f: PostForm; err: Record<string, string> } | null>(null);
   const [match, setMatch] = useState<{ line: Line; candidates: Candidate[]; note: string; sure: boolean } | null>(null);
 
@@ -85,7 +87,7 @@ export default function BankWorklist() {
   }, [role, load]);
   async function run(fn: () => Promise<void>) {
     setBusy(true); setError(""); setNotice("");
-    try { await fn(); await load(); } catch (e) { const c = (e as { code?: string }).code; setError(explainPostError(c, errorWithFix(e))); } finally { setBusy(false); }
+    try { await fn(); await load(); } catch (e) { const c = (e as { code?: string }).code; setError((c && classifyHelp[c]) || explainPostError(c, errorWithFix(e))); } finally { setBusy(false); }
   }
 
   if (role === null) return <AccountingChecking />;
@@ -96,7 +98,7 @@ export default function BankWorklist() {
         <div>
           <p className="acct-eyebrow">Kế toán › Cần xử lý</p>
           <h1 id={`${uid}-t`} className="acct-title">Cần xử lý</h1>
-          <p className="acct-lead">Chỉ hiện giao dịch thật, đã xác minh và được chủ tài khoản cho phép chia sẻ. Hệ thống không tự tạo hồ sơ: bạn chọn loại rồi bấm tạo hoặc khớp.</p>
+          <p className="acct-lead">Chỉ hiện giao dịch thật (nhập từ sao kê hoặc đã xác minh với nhà cung cấp) mà chủ tài khoản cho phép chia sẻ. Hệ thống không tự tạo hồ sơ: bạn chọn loại rồi bấm tạo hoặc khớp.</p>
         </div>
         <div className="acct-actions">
           <Link href="/accounting/bank" className={buttonStyle}>Ngân hàng & Đối soát</Link>
@@ -120,8 +122,23 @@ export default function BankWorklist() {
                       <option value="">Chọn loại…</option>
                       {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabels[k]}</option>)}
                     </select>
-                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id]} onClick={() => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: pick[l.id] }); setNotice(`Đã phân loại “${classLabels[pick[l.id]]}”.`); })}>Phân loại</button>
+                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim())))} onClick={() => void run(async () => {
+                      const p = personal[l.id];
+                      try {
+                        await call("/bank/classify", { ids: [l.id], classification: pick[l.id], ...(pick[l.id] === "PERSONAL" ? { confirmPersonal: !!p?.sure, ...(p?.note.trim() ? { note: p.note.trim() } : {}) } : {}) });
+                      } catch (e) {
+                        if ((e as { code?: string }).code === "PERSONAL_NEEDS_REASON") setPersonal((cur) => ({ ...cur, [l.id]: { sure: cur[l.id]?.sure ?? false, note: cur[l.id]?.note ?? "", needReason: true } }));
+                        throw e;
+                      }
+                      setNotice(`Đã phân loại “${classLabels[pick[l.id]]}”.`);
+                    })}>Phân loại</button>
                     {pick[l.id] && <span className="acct-caption">{labelMeaning[pick[l.id]]}</span>}
+                    {pick[l.id] === "PERSONAL" && (
+                      <div className="flex w-full flex-col gap-1">
+                        <label className="acct-check"><input type="checkbox" checked={!!personal[l.id]?.sure} onChange={(e) => setPersonal((cur) => ({ ...cur, [l.id]: { sure: e.target.checked, note: cur[l.id]?.note ?? "", needReason: cur[l.id]?.needReason ?? false } }))} /> Khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.</label>
+                        <input aria-label="Lý do là khoản riêng" className={inputStyle} maxLength={500} placeholder={personal[l.id]?.needReason ? "Bắt buộc: vì sao đây là khoản riêng?" : "Ghi chú (không bắt buộc)"} value={personal[l.id]?.note ?? ""} onChange={(e) => setPersonal((cur) => ({ ...cur, [l.id]: { sure: cur[l.id]?.sure ?? false, note: e.target.value, needReason: cur[l.id]?.needReason ?? false } }))} />
+                      </div>
+                    )}
                   </div>
                 </LineRow>
               ))}
@@ -136,7 +153,7 @@ export default function BankWorklist() {
                 <LineRow key={l.id} l={l}>
                   <p className="acct-caption mt-1">{actionFor(l).text}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" className={primaryStyle} disabled={busy || (l.bookTreatment ?? "COMPANY") !== "COMPANY"} onClick={() => { setMatch(null); setPost({ line: l, id: crypto.randomUUID(), f: blankPost(l.description), err: {} }); }}>Tạo hồ sơ từ giao dịch</button>
+                    {!matchOnly(l.classification) && <button type="button" className={primaryStyle} disabled={busy || (l.bookTreatment ?? "COMPANY") !== "COMPANY"} onClick={() => { setMatch(null); setPost({ line: l, id: crypto.randomUUID(), f: blankPost(l.description), err: {} }); }}>Tạo hồ sơ từ giao dịch</button>}
                     <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { const c = await call(`/bank/${l.id}/candidates`); setPost(null); setMatch({ line: l, candidates: c.candidates, note: "", sure: false }); })}>Khớp với hồ sơ có sẵn</button>
                     <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: "UNCLASSIFIED" }); setNotice("Đã đưa về chưa phân loại."); })}>Phân loại lại</button>
                   </div>

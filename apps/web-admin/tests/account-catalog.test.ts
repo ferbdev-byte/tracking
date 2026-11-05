@@ -58,7 +58,7 @@ test("editing round-trips what the server returned without inventing values", ()
 });
 
 test("setup checklist lists exactly what is missing and never claims anything is known", () => {
-  assert.deepEqual(missingSetup(acct()), ["Chưa đặt số dư đầu kỳ", "Chưa khai báo chủ tài khoản", "Chưa quyết định cách tính vào sổ công ty", "Chưa có mã tài khoản trên sao kê"]);
+  assert.deepEqual(missingSetup(acct()), ["Chưa đặt số dư đầu ngày D", "Chưa khai báo chủ tài khoản", "Chưa quyết định cách tính vào sổ công ty", "Chưa có mã tài khoản trên sao kê"]);
   assert.deepEqual(missingSetup(acct({ openingBalance: "0", openingDate: "2026-11-01", holderType: "COMPANY", bookTreatment: "COMPANY", statementKey: "K" })), []);
   assert.deepEqual(missingSetup(acct({ type: "CASH", openingBalance: "0", openingDate: "2026-11-01", holderType: "COMPANY", bookTreatment: "COMPANY" })), []);
 });

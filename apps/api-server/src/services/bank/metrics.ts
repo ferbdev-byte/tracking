@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { date, serialize } from "../accounting/rules";
-import { isProtectedLine, seesPrivateDetail, MASKED_TEXT } from "../accounting/privacy";
+import { maskBankRow } from "../accounting/privacy";
 
 /**
  * ONE place that computes the money figures (spec 34, section 2). Web, mobile and notifications read these numbers and nothing else.
@@ -33,16 +33,16 @@ export const GROUP_LABELS: Record<string, string> = {
   ADVANCE: "Tạm ứng",
   RETURN_TO_FUNDER: "Hoàn trả người cấp",
   REVENUE: "Doanh thu",
-  ADVANCE_RETURN: "Hoàn ứng",
+  ADVANCE_RETURN: "Thu hồi tạm ứng",
   FUNDING: "Tiền cấp",
 };
 const LINE_LABELS: Record<string, string> = {
   UNCLASSIFIED: "Chưa phân loại", FUNDING: "Tiền cấp", REVENUE: "Doanh thu", EXPENSE: "Chi phí vận hành", PURCHASE: "Mua hàng",
-  ADVANCE: "Tạm ứng", INTERNAL_TRANSFER: "Chuyển nội bộ", ADVANCE_RETURN: "Hoàn ứng", RETURN_TO_FUNDER: "Hoàn trả người cấp", PERSONAL: "Khoản riêng",
+  ADVANCE: "Tạm ứng", INTERNAL_TRANSFER: "Chuyển nội bộ", ADVANCE_RETURN: "Thu hồi tạm ứng", RETURN_TO_FUNDER: "Hoàn trả người cấp", PERSONAL: "Khoản riêng",
 };
 
 type Blocker = { code: string; message: string; count?: number; firstDate?: string };
-type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null };
+type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null; movementKind?: string | null; verification?: string };
 
 const big = (s: unknown) => BigInt(String(s ?? "0"));
 const str = (n: bigint | null) => (n === null ? null : n.toString());
@@ -52,7 +52,9 @@ const prevDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86400000)
 /** Signed effect of one line on company money and on personal money. null = the line is not explained yet. */
 function effect(l: Line): { company: bigint; personal: bigint } | null {
   const s = l.direction === "IN" ? l.amount : -l.amount;
-  if (l.held || l.classification === "UNCLASSIFIED") return null;
+  if (l.held) return null;
+  // A line matched to a company record is company business even if nobody picked a label (the record says what it is).
+  if (l.classification === "UNCLASSIFIED") return l.movementId ? { company: s, personal: BigInt(0) } : null;
   if (l.classification === PERSONAL) return { company: BigInt(0), personal: s };
   if (l.classification === TRANSFER) return { company: s, personal: BigInt(0) };
   if (l.direction === "IN" && COMPANY_IN.includes(l.classification)) return { company: s, personal: BigInt(0) };
@@ -64,8 +66,15 @@ function effect(l: Line): { company: bigint; personal: bigint } | null {
 function outGroup(l: Line): string {
   if (l.entryKind === "PAYROLL") return "PAYROLL";
   if (l.entryKind === "PAYABLE") return "DEBT";
+  if (l.classification === "UNCLASSIFIED") return l.entryKind === "ADVANCE" ? "ADVANCE" : "EXPENSE";
   return l.classification;
 }
+/** Company money that left / came back, by the line's label or, for a matched unlabelled line, by its record. */
+const isCompanyOut = (l: Line) => l.direction === "OUT" && (COMPANY_OUT.includes(l.classification) || (l.classification === "UNCLASSIFIED" && !!l.movementId));
+const isCompanyBack = (l: Line) => l.direction === "IN" && (["REVENUE", "ADVANCE_RETURN"].includes(l.classification) || (l.classification === "UNCLASSIFIED" && !!l.movementId && l.entryKind !== "TRANSFER_IN"));
+const isRefund = (l: Line) => l.direction === "IN" && (l.classification === "ADVANCE_RETURN" || (l.classification === "UNCLASSIFIED" && l.movementKind === "ADVANCE_RETURN"));
+const SUSPECT_DAYS = 10;
+type Anomaly = { code: string; message: string; amount?: string; count?: number; since?: string };
 
 const signed = (l: Line) => (l.direction === "IN" ? l.amount : -l.amount);
 /**
@@ -96,7 +105,7 @@ export function chainOrder(lines: Line[], opening: bigint | null): Line[] {
 }
 
 export async function moneyMetrics(db: DB, org: string, opts: { from?: string | null; to?: string | null; role?: string | null } = {}) {
-  const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS "last4",a."holderType",a."bookTreatment",a."openingBalance"::text AS opening,a."openingDate"::text AS "openingDate",
+  const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS "last4",a."holderType",a."bookTreatment",a."openingBalance"::text AS opening,a."companyOpeningBalance"::text AS "companyOpening",a."openingDate"::text AS "openingDate",
       (SELECT c."shareScope" FROM "BankConnection" c WHERE c."accountId"=a."id" AND c."organizationId"=a."organizationId" AND c."status"<>'REVOKED' LIMIT 1) AS "shareScope",
       (SELECT MAX(i."createdAt") FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId") AS "lastImportAt"
     FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."isActive"=TRUE AND a."bookTreatment" IN ('COMPANY','FUNDING_SOURCE') ORDER BY a."name"`;
@@ -131,34 +140,43 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
     db.$queryRaw<any[]>`SELECT COUNT(*)::int AS n FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId" WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."accountId" IS NULL AND m."kind"<>'REVERSAL' AND e."status"='APPROVED'`,
   ]);
 
-  // ---- per company account: S4, S5, S6, S7 and the day-by-day reconciliation history ----
+  // ---- per company account: S4, S5, S6, S7, the checks, and the day-by-day reconciliation history ----
+  // D = the START of the opening date (Vietnam calendar date). The opening balance is the bank balance just before the first
+  // line dated D; every line dated D or later counts once, every line dated before D is already inside the opening balance.
   const perAccount = await Promise.all(company.map(async (a: any) => {
     const since = a.openingDate ?? from;
-    const rows = await db.$queryRaw<any[]>(Prisma.sql`SELECT b."id",b."date"::text AS date,COALESCE(b."occurredAt",b."date"::timestamptz) AS at,b."direction",b."amount"::text AS amount,b."classification",b."movementId",b."balanceAfter"::text AS "balanceAfter",
-        b."reference",b."description",(b."visibility"='HELD') AS held,e."kind" AS "entryKind"
-      FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m."id"=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=b."organizationId"
-      WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL') AND b."date">=${since}::date
-      ORDER BY COALESCE(b."occurredAt",b."date"::timestamptz),b."id" LIMIT 20000`);
-    const sorted: Line[] = rows.map((r) => ({ id: r.id, date: r.date, at: new Date(r.at).toISOString(), direction: r.direction, amount: big(r.amount), classification: r.classification, movementId: r.movementId, balanceAfter: r.balanceAfter === null ? null : big(r.balanceAfter), reference: r.reference, description: r.description, held: !!r.held, entryKind: r.entryKind }));
+    const [rows, beforeD] = await Promise.all([
+      db.$queryRaw<any[]>(Prisma.sql`SELECT b."id",b."date"::text AS date,COALESCE(b."occurredAt",b."date"::timestamptz) AS at,b."direction",b."amount"::text AS amount,b."classification",b."movementId",b."balanceAfter"::text AS "balanceAfter",
+          b."reference",b."description",b."verification",(b."visibility"='HELD') AS held,e."kind" AS "entryKind",m."kind" AS "movementKind"
+        FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m."id"=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=b."organizationId"
+        WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL') AND b."date">=${since}::date
+        ORDER BY COALESCE(b."occurredAt",b."date"::timestamptz),b."id" LIMIT 20000`),
+      // the last reported balance BEFORE day D: if the statement shows one, it must equal the opening balance
+      a.openingDate ? db.$queryRaw<any[]>(Prisma.sql`SELECT b."date"::text AS date,b."balanceAfter"::text AS "balanceAfter" FROM "AccountingBankTransaction" b
+        WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."isSandbox"=FALSE AND b."visibility"='SHARED' AND b."balanceAfter" IS NOT NULL AND b."date"<${a.openingDate}::date
+        ORDER BY b."date" DESC,COALESCE(b."occurredAt",b."date"::timestamptz) DESC,b."id" DESC LIMIT 1`) : Promise.resolve([]),
+    ]);
+    const sorted: Line[] = rows.map((r) => ({ id: r.id, date: r.date, at: new Date(r.at).toISOString(), direction: r.direction, amount: big(r.amount), classification: r.classification, movementId: r.movementId, balanceAfter: r.balanceAfter === null ? null : big(r.balanceAfter), reference: r.reference, description: r.description, held: !!r.held, entryKind: r.entryKind, movementKind: r.movementKind, verification: r.verification }));
     // Private (HELD) lines never feed a figure, an order or a balance: they only make the figure incomplete.
     const visible = chainOrder(sorted.filter((l) => !l.held), a.opening === null ? null : big(a.opening));
     const heldCount = sorted.length - visible.length;
     const lines = visible;
     const shareable = a.shareScope === null || a.shareScope === undefined || a.shareScope === "ALL";
 
-    // Opening split. Until gate 3 adds "company money at D", only an account the company itself owns has a known split (all company, no personal money).
+    // Opening split: holderType stays PERSONAL; the owner declares how much of the opening balance was company money.
     const blockers: Blocker[] = [];
     let openCompany: bigint | null = null, openPersonal: bigint | null = null;
-    if (a.opening === null || a.openingDate === null) blockers.push({ code: "NO_OPENING", message: "Chưa có số dư đầu kỳ và ngày bắt đầu theo dõi (ngày chuyển đổi D). Chủ nhập ở Thiết lập › Tài khoản." });
+    if (a.opening === null || a.openingDate === null) blockers.push({ code: "NO_OPENING", message: "Chưa có số dư đầu ngày D và ngày D. Chủ nhập ở Thiết lập › Tài khoản, theo sao kê." });
+    else if (a.companyOpening !== null && a.companyOpening !== undefined) { openCompany = big(a.companyOpening); openPersonal = big(a.opening) - openCompany; }
     else if (a.holderType === "COMPANY") { openCompany = big(a.opening); openPersonal = BigInt(0); }
-    else blockers.push({ code: "OPENING_NOT_SPLIT", message: "Tài khoản đứng tên cá nhân nên có thể có tiền riêng. Chưa có số \"trong đó tiền công ty tại ngày D\" (sẽ có ở bước thêm dữ liệu đã duyệt riêng), nên chưa tách được tiền công ty và tiền riêng." });
+    else blockers.push({ code: "OPENING_NOT_SPLIT", message: "Tài khoản cá nhân: chưa có số \"trong đó tiền công ty\" tại đầu ngày D nên chưa tách được tiền công ty và tiền riêng. Chủ nhập ở Thiết lập › Tài khoản." });
 
     const open = visible.filter((l) => effect(l) === null);
     const unIn = open.filter((l) => l.direction === "IN"), unOut = open.filter((l) => l.direction === "OUT");
     if (open.length) blockers.push({ code: "LINES_UNEXPLAINED", count: open.length, firstDate: open[0].date, message: `${open.length} dòng sao kê chưa phân loại (${unIn.length} tiền vào, ${unOut.length} tiền ra), sớm nhất ngày ${fmtDay(open[0].date)}.` });
     if (heldCount) blockers.push({ code: "PRIVATE_LINES", message: "Tài khoản có giao dịch đang giữ kín nên chưa tính đủ được." }); // no count: it would reveal private activity
 
-    // Balance chain: every reported balance must follow the previous one.
+    // Balance chain: every reported balance must follow the previous one (a break = a missing or extra line).
     let gaps = 0; const gapDays = new Set<string>();
     let prev: bigint | null = null;
     for (const l of shareable ? lines : []) {
@@ -173,17 +191,46 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
     const s4 = ok && openCompany !== null ? openCompany + netCompany : null;
     const s6 = ok && openPersonal !== null ? openPersonal + netPersonal : null;
 
-    // S5: the bank's own balance on the most recent line, only where the account's activity is fully shared.
-    const last = shareable ? lines[lines.length - 1] : undefined;
-    const lastWithBalance = shareable ? [...lines].reverse().find((l) => l.balanceAfter !== null) : undefined;
-    const s5 = lastWithBalance ? lastWithBalance.balanceAfter : null;
-    const s5Reason = !shareable ? "Tài khoản kết nối chỉ chia sẻ một phần nên không hiện số dư ngân hàng." : !lastWithBalance ? "Chưa có dòng sao kê nào kèm số dư." : null;
+    // S5 = a balance the BANK reported on the latest line (statement column or provider), never one we computed ourselves.
+    const last = lines[lines.length - 1];
+    const lastReported = shareable ? [...lines].reverse().find((l) => l.balanceAfter !== null) : undefined;
+    const verified = !!(shareable && last && last.balanceAfter !== null);
+    const s5 = verified ? last!.balanceAfter : null;
+    const s5Source = verified ? (last!.verification === "VERIFIED" ? "PROVIDER" : "STATEMENT") : null;
+    const s5Reason = !shareable ? "Tài khoản kết nối chỉ chia sẻ một phần nên không có số dư ngân hàng để đối chiếu."
+      : !last ? "Chưa có sao kê nào từ ngày D."
+      : !verified ? `Chưa xác minh số dư ngân hàng: dòng sao kê mới nhất (ngày ${fmtDay(last.date)}) không có cột số dư. Nhập sao kê có cột "Số dư".` : null;
 
     let s7: bigint | null = null; let s7Reason: string | null = null;
-    if (s4 === null || s6 === null) s7Reason = "Chưa so được: tiền công ty hoặc tiền riêng chưa tính được.";
+    if (s4 === null || s6 === null) s7Reason = "Chưa đủ dữ liệu: tiền công ty hoặc tiền riêng chưa tính được.";
     else if (s5 === null) s7Reason = s5Reason;
-    else if (last && last.balanceAfter === null) s7Reason = "Dòng sao kê mới nhất không có số dư nên chưa so cùng thời điểm được.";
     else s7 = s5 - (s4 + s6);
+
+    // ---- checks that a zero difference cannot prove (Đợt 1, bắt buộc C) ----
+    const anomalies: Anomaly[] = [];
+    // (1) personal money below zero: company money may have paid for something personal. A flag to verify, never a debt or a verdict.
+    if (openPersonal !== null && !heldCount) {
+      let run = openPersonal, low = BigInt(0), since: string | null = null;
+      for (const l of visible) {
+        const e = effect(l); if (!e) continue;
+        run += e.personal;
+        if (run < BigInt(0) && since === null) since = l.date;
+        if (run < low) low = run;
+      }
+      if (low < BigInt(0)) anomalies.push({ code: "PERSONAL_NEGATIVE", amount: (-low).toString(), since: since ?? undefined, message: `Tiền riêng trên tài khoản bị âm tới ${(-low).toLocaleString("vi-VN")} đ từ ngày ${fmtDay(since!)}: có thể đã dùng tiền công ty cho khoản riêng, hoặc có dòng bị phân loại sai / thiếu dữ liệu. Cần xác minh.` });
+    }
+    // (2) the opening balance must agree with the statement around D (catches an end-of-day balance typed as start-of-day)
+    if (a.opening !== null && a.openingDate) {
+      const firstWithBalance = lines.find((l) => l.balanceAfter !== null);
+      const firstIsFirst = firstWithBalance && lines[0] === firstWithBalance;
+      if (firstIsFirst && big(a.opening) + (firstWithBalance!.direction === "IN" ? firstWithBalance!.amount : -firstWithBalance!.amount) !== firstWithBalance!.balanceAfter)
+        anomalies.push({ code: "OPENING_MISMATCH", message: `Số dư đầu ngày D không khớp giao dịch đầu tiên ngày ${fmtDay(firstWithBalance!.date)}: có thể đã nhập số dư CUỐI ngày thay vì đầu ngày, hoặc sao kê thiếu giao dịch đầu ngày.` });
+      const pre = beforeD[0];
+      if (pre && big(pre.balanceAfter) !== big(a.opening))
+        anomalies.push({ code: "OPENING_MISMATCH", message: `Số dư đầu ngày D khác số dư cuối ngày ${fmtDay(pre.date)} trên sao kê. Kiểm tra lại số dư đầu kỳ.` });
+    }
+    // (3) a missing or extra line in the statement
+    if (gaps) anomalies.push({ code: "BALANCE_GAP", count: gaps, message: `${gaps} chỗ số dư không liền mạch: sao kê có thể thiếu hoặc thừa giao dịch.` });
 
     // Last fully explained day: the company money as of the end of the day before the first unexplained line.
     let certainThrough: string | null = null, certainAmount: bigint | null = null;
@@ -193,39 +240,36 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
       certainAmount = openCompany + visible.filter((l) => l.date < firstOpen).reduce((n, l) => n + (effect(l)?.company ?? BigInt(0)), BigInt(0));
     }
 
-    // Day by day (newest first, last 62 days with activity).
+    // Day by day (newest first, last 62 days with activity). Protected lines leave the server masked for anyone but the accountant.
     const byDay = new Map<string, Line[]>();
     for (const l of visible) { const d = byDay.get(l.date) ?? []; d.push(l); byDay.set(l.date, d); }
     const history: any[] = [];
     let runCompany = openCompany, runPersonal = openPersonal, broken = openCompany === null || !!heldCount;
     for (const [d, ls] of [...byDay.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
       for (const l of ls) { const e = effect(l); if (!e) broken = true; else if (!broken && runCompany !== null && runPersonal !== null) { runCompany += e.company; runPersonal += e.personal; } }
-      const postable = ls.filter((l) => ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "ADVANCE_RETURN"].includes(l.classification));
-      const endBal = shareable ? [...ls].reverse().find((l) => l.balanceAfter !== null)?.balanceAfter ?? null : null;
+      const postable = ls.filter((l) => ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "ADVANCE_RETURN"].includes(l.classification) || (l.classification === "UNCLASSIFIED" && l.movementId));
+      const dayLast = ls[ls.length - 1];
+      const endBal = shareable && dayLast.balanceAfter !== null ? dayLast.balanceAfter : null; // only a balance the bank reported for the day's last line
       const company = broken ? null : runCompany, personal = broken ? null : runPersonal;
       history.push({
         date: d, lines: ls.length, classified: ls.filter((l) => effect(l) !== null).length,
         toMatch: postable.length, matched: postable.filter((l) => l.movementId).length,
         bankBalance: str(endBal), company: str(company), personal: str(personal),
-        difference: endBal !== null && company !== null && personal !== null && ls[ls.length - 1].balanceAfter !== null ? str(endBal - company - personal) : null,
+        difference: endBal !== null && company !== null && personal !== null ? str(endBal - company - personal) : null,
         balanceGap: gapDays.has(d),
-        items: ls.slice(0, 50).map((l) => ({
-          id: l.id, direction: l.direction, amount: l.amount.toString(), classification: l.classification, label: LINE_LABELS[l.classification] ?? l.classification,
-          // personal lines keep their privacy: amount and label only
-          // privacy-compat: a held line (personal account, unclassified or personal) shows no text to anyone but the accountant
-          ...(isProtectedLine({ holderType: a.holderType, classification: l.classification }) && !seesPrivateDetail(opts.role)
-            ? { description: MASKED_TEXT[l.classification] ?? MASKED_TEXT.UNCLASSIFIED, reference: null, masked: true }
-            : { description: l.classification === PERSONAL ? null : l.description, reference: l.classification === PERSONAL ? null : l.reference, masked: false }),
-          matched: !!l.movementId,
-        })),
+        items: ls.slice(0, 50).map((l) => {
+          const shown = maskBankRow({ holderType: a.holderType, classification: l.classification, description: l.description, reference: l.reference }, opts.role);
+          return { id: l.id, direction: l.direction, amount: l.amount.toString(), classification: l.classification, label: LINE_LABELS[l.classification] ?? l.classification, description: shown.description, reference: shown.reference || null, masked: shown.masked, matched: !!l.movementId };
+        }),
       });
     }
     history.reverse();
 
     return {
-      account: { id: a.id, name: a.name, last4: a.last4, holderType: a.holderType, openingDate: a.openingDate, openingBalance: a.opening, lastImportAt: a.lastImportAt, latestLineDate: lines.length ? lines[lines.length - 1].date : null },
-      lines: visible, blockers,
-      s4: str(s4), s5: str(s5), s5Reason, s5At: lastWithBalance?.date ?? null, s6: str(s6), s7: str(s7), s7Reason,
+      account: { id: a.id, name: a.name, last4: a.last4, holderType: a.holderType, openingDate: a.openingDate, openingBalance: a.opening, companyOpeningBalance: a.companyOpening ?? null, lastImportAt: a.lastImportAt, latestLineDate: last ? last.date : null },
+      lines: visible, blockers, anomalies,
+      s4: str(s4), s5: str(s5), s5Reason, s5At: verified ? last!.date : null, s5Time: verified && last!.verification === "VERIFIED" ? last!.at : null, s5Source, lastReported: lastReported ? { amount: str(lastReported.balanceAfter), date: lastReported.date } : null,
+      s6: str(s6), s7: str(s7), s7Reason,
       certainThrough, certainAmount: str(certainAmount),
       balanceGaps: gaps, history: history.slice(0, 62),
     };
@@ -235,41 +279,79 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
   const inPeriod = perAccount.flatMap((p) => p.lines).filter((l) => l.date >= from && l.date <= to);
   const sum = (ls: Line[]) => ls.reduce((n, l) => n + l.amount, BigInt(0));
   const funding = inPeriod.filter((l) => l.direction === "IN" && l.classification === "FUNDING");
-  const outLines = inPeriod.filter((l) => l.direction === "OUT" && COMPANY_OUT.includes(l.classification));
-  const inLines = inPeriod.filter((l) => l.direction === "IN" && ["REVENUE", "ADVANCE_RETURN"].includes(l.classification));
+  const outLines = inPeriod.filter(isCompanyOut);
+  const inLines = inPeriod.filter(isCompanyBack);
   const unOutP = inPeriod.filter((l) => l.direction === "OUT" && effect(l) === null);
   const unInP = inPeriod.filter((l) => l.direction === "IN" && effect(l) === null);
   const groups = new Map<string, { key: string; label: string; out: bigint; back: bigint; lines: number }>();
   const g = (k: string) => { if (!groups.has(k)) groups.set(k, { key: k, label: GROUP_LABELS[k] ?? k, out: BigInt(0), back: BigInt(0), lines: 0 }); return groups.get(k)!; };
   for (const l of outLines) { const x = g(outGroup(l)); x.out += l.amount; x.lines++; }
-  for (const l of inPeriod.filter((l) => l.direction === "IN" && l.classification === "ADVANCE_RETURN")) { g("ADVANCE").back += l.amount; }
+  for (const l of inPeriod.filter(isRefund)) { g("ADVANCE").back += l.amount; }
   const order = ["PURCHASE", "EXPENSE", "DEBT", "ADVANCE", "PAYROLL", "RETURN_TO_FUNDER"];
   const groupList = [...groups.values()].sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key)).map((x) => ({ key: x.key, label: x.label, out: x.out.toString(), back: x.back.toString(), lines: x.lines }));
 
   const advPeople = advRows.map((r) => ({ id: r.id, who: r.who, since: r.date, outstanding: big(r.paid) - big(r.returned) - big(r.expensed) })).filter((r) => r.outstanding > BigInt(0)).sort((x, y) => (x.since < y.since ? -1 : 1));
   const s9 = advPeople.reduce((n, r) => n + r.outstanding, BigInt(0)) + big(advUnbooked[0].amount);
-  const finalExpense = sum(outLines.filter((l) => ["EXPENSE", "PURCHASE"].includes(l.classification) && !["PAYABLE"].includes(l.entryKind ?? ""))) + big(settledRows[0].amount);
+  const isFinalExpense = (l: Line) => ["EXPENSE", "PURCHASE"].includes(l.classification) || (l.classification === "UNCLASSIFIED" && ["EXPENSE", "PAYROLL"].includes(l.entryKind ?? ""));
+  const finalExpense = sum(outLines.filter((l) => isFinalExpense(l) && l.entryKind !== "PAYABLE")) + big(settledRows[0].amount);
   const s10In = s10Rows.filter((m) => m.direction === "IN").reduce((n, m) => n + big(m.amount), BigInt(0));
   const s10Out = s10Rows.filter((m) => m.direction === "OUT").reduce((n, m) => n + big(m.amount), BigInt(0));
+
+  // ---- personal lines: the owner sees totals, a count and warnings, never the text (Đợt 1, quyết định 1) ----
+  const personalIn = inPeriod.filter((l) => l.classification === PERSONAL && l.direction === "IN");
+  const personalOut = inPeriod.filter((l) => l.classification === PERSONAL && l.direction === "OUT");
+  const anomalies: Anomaly[] = perAccount.flatMap((p) => p.anomalies);
+  // A personal payment with the same amount as a company bank payment recorded nearby but never seen on a statement: maybe mislabelled.
+  const dayDiff = (x: string, y: string) => Math.abs(Date.parse(`${x}T00:00:00Z`) - Date.parse(`${y}T00:00:00Z`)) / 86400000;
+  const suspects = perAccount.flatMap((p) => p.lines).filter((l) => l.classification === PERSONAL && s10Rows.some((m) => m.direction === l.direction && big(m.amount) === l.amount && dayDiff(m.date, l.date) <= SUSPECT_DAYS));
+  if (suspects.length) anomalies.push({ code: "PERSONAL_LOOKS_COMPANY", count: suspects.length, amount: sum(suspects).toString(), message: `${suspects.length} khoản riêng có cùng số tiền với khoản công ty đã ghi nhưng chưa thấy trên sao kê. Kiểm tra có bị phân loại nhầm không.` });
 
   const allKnown = perAccount.length > 0 && perAccount.every((p) => p.s4 !== null);
   const total = (k: "s4" | "s5" | "s6" | "s7") => (perAccount.length && perAccount.every((p) => p[k] !== null) ? perAccount.reduce((n, p) => n + big(p[k]), BigInt(0)).toString() : null);
   const s4 = allKnown ? total("s4") : null;
-  const noCompany = { code: "NO_COMPANY_ACCOUNT", message: "Chưa có tài khoản nào được chủ khai báo là tài khoản kế toán (tính vào sổ công ty)." };
+  const s7 = total("s7");
+  const noCompany = { code: "NO_COMPANY_ACCOUNT", message: "Chưa có tài khoản nào được chủ khai báo là tài khoản kế toán (dùng thu/chi hộ công ty)." };
   const periodBlock = (ls: Line[], dir: string): Blocker[] => (ls.length ? [{ code: "LINES_UNEXPLAINED", count: ls.length, firstDate: ls[0].date, message: `${ls.length} dòng tiền ${dir} trong kỳ chưa phân loại.` }] : []);
+
+  // ---- two different reconciliations (Đợt 1, bắt buộc D) ----
+  const s4Blockers = company.length ? perAccount.flatMap((p) => p.blockers) : [noCompany];
+  const balanceState = !company.length || s4 === null ? "INSUFFICIENT"
+    : perAccount.some((p) => p.s5 === null) ? "UNVERIFIED"
+    : s7 !== null && BigInt(s7) === BigInt(0) ? "MATCH" : "MISMATCH";
+  const allLines = perAccount.flatMap((p) => p.lines);
+  const unclassified = allLines.filter((l) => effect(l) === null).length;
+  const toMatch = allLines.filter((l) => !l.movementId && ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "ADVANCE_RETURN"].includes(l.classification)).length;
+  const transactionsOpen = unclassified + toMatch + s10Rows.length;
+  const status = balanceState === "INSUFFICIENT" ? "INSUFFICIENT"
+    : balanceState === "MISMATCH" ? "MISMATCH"
+    : anomalies.length ? "ANOMALY"
+    : balanceState === "UNVERIFIED" ? "UNVERIFIED"
+    : transactionsOpen ? "OPEN" : "RECONCILED";
+  const latest = perAccount.map((p) => p.account.latestLineDate).filter(Boolean).sort().pop() ?? null;
+  // Đợt 1 acceptance: where the bank balance comes from. A = the statement file the accountant uploaded; B = a bank connection verified by the provider; C = none.
+  const sources = company.length ? perAccount.map((p) => p.s5Source) : [null];
+  const verification = sources.some((x) => x === null) ? "NONE" : sources.every((x) => x === "PROVIDER") ? "BANK_CONNECTION" : "STATEMENT_FILE";
+  const one = perAccount.length === 1 ? perAccount[0] : null;
+  const lastImport = perAccount.map((p) => p.account.lastImportAt).filter(Boolean).map((x: any) => new Date(x).toISOString()).sort().pop() ?? null;
 
   return serialize({
     generatedAt: new Date().toISOString(),
     range: { from, to },
     hasCompanyAccount: company.length > 0,
+    dataThrough: { latestLineDate: latest, lastImportAt: lastImport },
+    status,
+    balanceCheck: { verification, gaps: perAccount.reduce((n, p) => n + p.balanceGaps, 0), asOf: one?.s5At ?? null, asOfTime: one?.s5Time ?? null, state: balanceState, difference: s7, reason: perAccount.find((p) => p.s7Reason)?.s7Reason ?? (company.length ? null : noCompany.message), verifiedAt: perAccount.length === 1 ? perAccount[0].s5At : null, source: perAccount.length === 1 ? perAccount[0].s5Source : null, lastReported: perAccount.length === 1 ? perAccount[0].lastReported : null },
+    transactionCheck: { unclassified, toMatch, recordedNotOnStatement: s10Rows.length, open: transactionsOpen },
+    anomalies,
+    personal: { lines: personalIn.length + personalOut.length, in: sum(personalIn).toString(), out: sum(personalOut).toString(), note: "Chỉ hiện tổng và số lượng giao dịch riêng của chủ tài khoản; nội dung từng khoản không hiển thị cho người khác." },
     funders,
     s1: { amount: sum(funding).toString(), lines: funding.length, pending: { count: fundingPending[0].n, amount: fundingPending[0].amount } },
     s2: company.length && !unOutP.length ? { amount: sum(outLines).toString(), lines: outLines.length, groups: groupList } : { amount: null, groups: groupList, blockers: company.length ? periodBlock(unOutP, "ra") : [noCompany] },
     s3: company.length && !unInP.length ? { amount: sum(inLines).toString(), lines: inLines.length } : { amount: null, blockers: company.length ? periodBlock(unInP, "vào") : [noCompany] },
-    s4: { amount: s4, blockers: company.length ? perAccount.flatMap((p) => p.blockers) : [noCompany], certainThrough: perAccount.length === 1 ? perAccount[0].certainThrough : null, certainAmount: perAccount.length === 1 ? perAccount[0].certainAmount : null },
-    s5: { amount: total("s5"), at: perAccount.length === 1 ? perAccount[0].s5At : null, reason: perAccount.find((p) => p.s5Reason)?.s5Reason ?? (company.length ? null : noCompany.message) },
-    s6: { amount: total("s6") },
-    s7: { amount: total("s7"), reason: perAccount.find((p) => p.s7Reason)?.s7Reason ?? (company.length ? null : noCompany.message), balanceGaps: perAccount.reduce((n, p) => n + p.balanceGaps, 0) },
+    s4: { amount: s4, asOf: latest, blockers: s4Blockers, certainThrough: perAccount.length === 1 ? perAccount[0].certainThrough : null, certainAmount: perAccount.length === 1 ? perAccount[0].certainAmount : null },
+    s5: { amount: total("s5"), at: perAccount.length === 1 ? perAccount[0].s5At : null, atTime: one?.s5Time ?? null, verification, source: perAccount.length === 1 ? perAccount[0].s5Source : null, reason: perAccount.find((p) => p.s5Reason)?.s5Reason ?? (company.length ? null : noCompany.message) },
+    s6: { amount: total("s6"), asOf: latest },
+    s7: { amount: s7, asOf: one?.s5At ?? null, verification, reason: perAccount.find((p) => p.s7Reason)?.s7Reason ?? (company.length ? null : noCompany.message), balanceGaps: perAccount.reduce((n, p) => n + p.balanceGaps, 0) },
     s8: { amount: finalExpense.toString(), settledAdvances: settledRows[0].amount, note: "Chi phí cuối cùng: chi phí và mua hàng trong kỳ cộng phần tạm ứng đã quyết toán bằng chứng từ. Trả nợ cũ và tạm ứng chưa quyết toán không tính." },
     s9: { amount: s9.toString(), notBooked: advUnbooked[0].amount, people: advPeople.slice(0, 20).map((r) => ({ ...r, outstanding: r.outstanding.toString() })) },
     s10: { count: s10Rows.length, in: s10In.toString(), out: s10Out.toString(), withoutAccount: orphanMov[0].n, items: s10Rows.slice(0, 20) },

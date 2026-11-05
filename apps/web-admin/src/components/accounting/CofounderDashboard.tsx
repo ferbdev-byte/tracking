@@ -81,7 +81,7 @@ export default function CofounderDashboard() {
         <div>
           <p className="acct-eyebrow">Kế toán › Báo cáo</p>
           <h1 id={`${uid}-t`} className="acct-title">Báo cáo: tiền đã cấp, đã chi và đang quản lý</h1>
-          <p className="acct-lead">Chỉ gồm giao dịch thật, đã xác minh và được chủ tài khoản cho phép chia sẻ. Giao dịch giữ kín và dữ liệu thử nghiệm không có trong đây.</p>
+          <p className="acct-lead">Chỉ gồm giao dịch thật (nhập từ sao kê hoặc đã xác minh với nhà cung cấp) mà chủ tài khoản cho phép chia sẻ. Giao dịch giữ kín và dữ liệu thử nghiệm không có trong đây.</p>
         </div>
         <div className="acct-actions">
           <select aria-label="Khoảng thời gian" className={`${inputStyle} !w-auto`} value={range} onChange={(e) => setRange(e.target.value as keyof typeof RANGES)}>{Object.entries(RANGES).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}</select>

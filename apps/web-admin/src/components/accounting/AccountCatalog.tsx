@@ -89,10 +89,18 @@ export default function AccountCatalog() {
     setError("");
     try {
       const isNew = editing === "new";
-      await request(isNew ? "/accounts" : `/accounts/${(editing as Account).id}`, {
+      const sent = toBody(form, { canDecideTreatment, version: isNew ? undefined : (editing as Account).version, confirmDistinct }) as Record<string, unknown>;
+      const saved = (await request(isNew ? "/accounts" : `/accounts/${(editing as Account).id}`, {
         method: isNew ? "POST" : "PUT",
-        body: JSON.stringify(toBody(form, { canDecideTreatment, version: isNew ? undefined : (editing as Account).version, confirmDistinct })),
-      });
+        body: JSON.stringify(sent),
+      }))?.data as Partial<Account> | undefined;
+      // Release safety (web may go live before the API): a server without Đợt 1 silently ignores the company part. Never report it as saved.
+      if (sent.companyOpeningBalance != null && String(saved?.companyOpeningBalance ?? "") !== String(sent.companyOpeningBalance)) {
+        setError("Máy chủ chưa cập nhật phiên bản mới nên CHƯA lưu phần tiền công ty tại đầu ngày D. Các thông tin khác đã lưu. Chờ cập nhật máy chủ rồi nhập lại phần này.");
+        setEditing(null);
+        await load();
+        return;
+      }
       setNotice(isNew ? "Đã thêm tài khoản vào danh mục. Chưa có giao dịch nào bị ảnh hưởng." : "Đã lưu thay đổi tài khoản.");
       setEditing(null);
       await load();
@@ -194,9 +202,11 @@ export default function AccountCatalog() {
                   </div>
                 </div>
                 <dl className="acct-dl mt-3">
+                  {a.holderType === "PERSONAL" && a.bookTreatment === "COMPANY" && <div><dt>Vai trò</dt><dd className="acct-strong">Tài khoản cá nhân kế toán · dùng thu/chi hộ công ty</dd></div>}
                   <div><dt>Chủ tài khoản</dt><dd>{holderLabels[a.holderType]}{a.holderNote ? ` · ${a.holderNote}` : ""}</dd></div>
                   <div><dt>Cách tính vào sổ công ty</dt><dd>{treatmentLabels[a.bookTreatment]}</dd></div>
-                  <div><dt>Số dư đầu kỳ</dt><dd>{a.openingBalance === null ? "Chưa đặt" : `${money(a.openingBalance)} · từ ${dateLabel(a.openingDate || "")}`}</dd></div>
+                  <div><dt>Số dư đầu ngày D</dt><dd>{a.openingBalance === null ? "Chưa đặt" : `${money(a.openingBalance)} · đầu ngày ${dateLabel(a.openingDate || "")}`}</dd></div>
+                  {a.openingBalance !== null && a.holderType === "PERSONAL" && <div><dt>Trong đó tiền công ty</dt><dd>{a.companyOpeningBalance == null ? "Chưa nhập" : `${money(a.companyOpeningBalance)} · tiền riêng ${money((BigInt(a.openingBalance) - BigInt(a.companyOpeningBalance)).toString())}`}</dd></div>}
                   {a.type === "BANK" && <div><dt>Mã trên sao kê</dt><dd>{a.statementKey || "Chưa có"}</dd></div>}
                 </dl>
                 {todo.length > 0 && (
@@ -260,12 +270,17 @@ export default function AccountCatalog() {
               <Field id={`${uid}-hnote`} label="Ghi chú chủ tài khoản (tùy chọn)">
                 <input id={`${uid}-hnote`} className={inputStyle} maxLength={300} value={form.holderNote} onChange={(e) => set({ holderNote: e.target.value })} />
               </Field>
-              <Field id={`${uid}-balance`} label="Số dư đầu kỳ (VND, tùy chọn)" error={errors.openingBalance} hint="Để trống nếu chưa biết. Hệ thống không tự đặt số dư.">
+              <Field id={`${uid}-balance`} label="Số dư đầu ngày D (VND, tùy chọn)" error={errors.openingBalance} hint="Số dư NGAY TRƯỚC giao dịch đầu tiên của ngày D (theo giờ Việt Nam), lấy trên sao kê. Không nhập số dư cuối ngày. Hệ thống không tự đặt số dư.">
                 <input id={`${uid}-balance`} className={inputStyle} inputMode="numeric" autoComplete="off" value={groupSigned(form.openingBalance)} onChange={(e) => set({ openingBalance: signedDigits(e.target.value).slice(0, 13) })} aria-invalid={errors.openingBalance ? true : undefined} />
               </Field>
-              <Field id={`${uid}-bdate`} label="Ngày bắt đầu theo dõi số dư" error={errors.openingDate} hint="Nhập cả hai (số dư và ngày) hoặc để trống cả hai.">
+              <Field id={`${uid}-bdate`} label="Ngày D (bắt đầu theo dõi)" error={errors.openingDate} hint="Mọi giao dịch từ ngày D trở đi được tính; giao dịch trước ngày D đã nằm trong số dư đầu ngày.">
                 <input id={`${uid}-bdate`} type="date" className={inputStyle} value={form.openingDate} onChange={(e) => set({ openingDate: e.target.value })} aria-invalid={errors.openingDate ? true : undefined} />
               </Field>
+              {form.type === "BANK" && form.holderType === "PERSONAL" && (
+                <Field id={`${uid}-company`} label="Trong đó tiền công ty tại đầu ngày D (VND)" error={errors.companyOpeningBalance} hint={canDecideTreatment ? "Phần còn lại của số dư là tiền riêng của chủ tài khoản. Chủ sở hữu tài khoản vẫn là cá nhân." : "Chỉ SUPER_ADMIN nhập mục này."}>
+                  <input id={`${uid}-company`} className={inputStyle} inputMode="numeric" autoComplete="off" disabled={!canDecideTreatment} value={groupSigned(form.companyOpeningBalance)} onChange={(e) => set({ companyOpeningBalance: signedDigits(e.target.value).replace("-", "").slice(0, 12) })} aria-invalid={errors.companyOpeningBalance ? true : undefined} />
+                </Field>
+              )}
               <Field id={`${uid}-treat`} label="Cách tính vào sổ công ty" hint={canDecideTreatment ? treatmentHelp[form.bookTreatment] : "Chỉ SUPER_ADMIN quyết định mục này. Mặc định: chưa quyết định."}>
                 <select id={`${uid}-treat`} className={inputStyle} value={form.bookTreatment} disabled={!canDecideTreatment} onChange={(e) => set({ bookTreatment: e.target.value as Form["bookTreatment"] })}>
                   {Object.entries(treatmentLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
