@@ -49,7 +49,7 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
 test("one menu that follows the day (UX redesign); old URLs keep working; the count sits on Việc hôm nay", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(labels, ["Việc hôm nay", "Thu & Chi", "Tạm ứng", "Công nợ", "Lương", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập", "Sổ quỹ (cũ)"]);
+  assert.deepEqual(labels, ["Hôm nay", "Thu & Chi", "Ứng tiền", "Công nợ", "Lương", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập"]);
   assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
   assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));
   const wl = readFileSync(join(__dirname, "../src/app/accounting/worklist/page.tsx"), "utf8");
@@ -58,6 +58,8 @@ test("one menu that follows the day (UX redesign); old URLs keep working; the co
   assert.ok(ws.includes("<MyWork"));
   assert.ok(!ws.includes('aria-label="Nghiệp vụ kế toán"'), "no second menu inside the page");
   const types = readFileSync(join(__dirname, "../src/components/accounting/types.ts"), "utf8");
-  assert.ok(types.includes('label: "Việc hôm nay"'));
+  assert.ok(types.includes('label: "Hôm nay"'));
+  // the old ACB cash book left the menu but is still reachable from Thiết lập
+  assert.ok(shell.includes('"/accounting/cashbook"]'));
 });
 console.log(`\n${passed} passed`);

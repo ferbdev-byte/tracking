@@ -336,7 +336,7 @@ function CategoryInput({ id, value, request, onChange }: { id: string; value: st
   );
 }
 
-function FilePicker({ id, files, setFiles, disabled }: { id: string; files: File[]; setFiles: (f: File[]) => void; disabled: boolean }) {
+export function FilePicker({ id, files, setFiles, disabled }: { id: string; files: File[]; setFiles: (f: File[]) => void; disabled: boolean }) {
   const [problem, setProblem] = useState("");
   return (
     <div>
@@ -373,7 +373,7 @@ function FilePicker({ id, files, setFiles, disabled }: { id: string; files: File
   );
 }
 
-function PartyPicker({ draft, set, request, error, uid }: { draft: Draft; set: (p: Partial<Draft>) => void; request: Req; error?: string; uid: string }) {
+export function PartyPicker({ draft, set, request, error, uid }: { draft: Draft; set: (p: Partial<Draft>) => void; request: Req; error?: string; uid: string }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Party[]>([]);
   const [suggestions, setSuggestions] = useState<{ name: string; uses: number }[]>([]);

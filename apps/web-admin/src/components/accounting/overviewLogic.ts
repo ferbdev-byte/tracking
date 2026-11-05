@@ -48,7 +48,7 @@ export function moneyState(e: Pick<EntryFacts, "status" | "kind" | "paid" | "rem
 /** Dimension 3 — the record's own check ("đối chiếu hồ sơ"), not the bank statement match. */
 export function checkState(e: Pick<EntryFacts, "status" | "reconciledVersion" | "version">): StateWord {
   if (e.reconciledVersion !== null && e.reconciledVersion === e.version) return { label: "Đã đối chiếu", tone: "ok", help: "Đã đối chiếu số còn lại của phiên bản này." };
-  if (e.status === "APPROVED") return { label: "Chưa đối chiếu", tone: "wait", help: "Đối chiếu số còn lại với chứng từ khi đã xong thu/chi." };
+  if (e.status === "APPROVED") return { label: "Chưa đối chiếu", tone: "neutral", help: "Không bắt buộc: chỉ đối chiếu khi cần kiểm tra lại số còn lại." };
   return { label: "Chưa áp dụng", tone: "neutral", help: "Đối chiếu sau khi ghi nhận." };
 }
 

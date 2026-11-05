@@ -8,7 +8,10 @@ import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAcc
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
-import { PAY_DEFAULTS, recordSteps, payVerb, type RecordStepId } from "./recordPlan";
+import { PAY_DEFAULTS, recordSteps, payVerb, needsDocumentToPost, paidLaterByDefault, type RecordStepId } from "./recordPlan";
+import QuickEntryForm from "./QuickEntryForm";
+import { quickModeOf, MISSING_DOCUMENT_LATER, autoPaymentReference } from "./quickEntry";
+import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
@@ -125,6 +128,9 @@ export default function AccountingWorkspace() {
     [progress, setProgress] = useState<RecordProgress | null>(null),
     [recorded, setRecorded] = useState<{ id: string; text: string } | null>(null);
   const paymentId = useRef<string>("");
+  // "Ứng tiền": two different jobs on one menu entry — salary advance (one screen of its own) and work advance (records)
+  const [advanceTab, setAdvanceTab] = useState<"salary" | "work">("salary"),
+    [people, setPeople] = useState<{ id: string; name: string; employeeCode: string | null; position: string | null }[] | null>(null);
   const uploadedCount = useRef(0);
   const listSequence = useRef(0),
     detailSequence = useRef(0),
@@ -288,10 +294,13 @@ export default function AccountingWorkspace() {
     setFormStep(0);
     setMode("form");
     setError("");
+    if (paidLaterByDefault(kind)) value.paidNow = "no";
     setPendingFiles([]);
     setProgress(null);
     setRecorded(null);
     paymentId.current = crypto.randomUUID();
+    if (kind === "ADVANCE" && people === null)
+      request("/salary-advances/employees").then((r) => r.json()).then((d) => setPeople(Array.isArray(d.data) ? d.data : [])).catch(() => setPeople([]));
     uploadedCount.current = 0;
     loadBankAccounts();
     // A new record that was being typed when the window closed can be taken back, never forced on the user.
@@ -414,6 +423,9 @@ export default function AccountingWorkspace() {
   async function recordEntry() {
     if (!draft || editing) return;
     const pay = payOf(draft);
+    // saved without a file: the record says "thiếu chứng từ" (owner: save now, add the document later); no typed reference: a slip number
+    const body = needsDocumentToPost(draft.kind) && !pendingFiles.length && !draft.missingDocumentReason.trim() ? { ...draft, missingDocumentReason: MISSING_DOCUMENT_LATER } : draft;
+    const reference = pay.payReference.trim() || autoPaymentReference(draft.kind, draft.id, pay.payDate || draft.date);
     const steps = recordSteps(draft.kind, pendingFiles.length, pay).map((s) => s.id);
     const done: RecordStepId[] = progress?.done ? [...progress.done] : [];
     const id = draft.id;
@@ -426,7 +438,7 @@ export default function AccountingWorkspace() {
         if (done.includes(step)) continue;
         setProgress({ done: [...done], running: step, failed: null, error: "" });
         if (step === "create") {
-          await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(draft)) });
+          await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(body)) });
           clearLocalDraft(actor, id);
         } else if (step === "documents") {
           for (let i = uploadedCount.current; i < pendingFiles.length; i++) {
@@ -443,7 +455,7 @@ export default function AccountingWorkspace() {
             await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "POST", version: d.entry.version, note: "" }) });
         } else if (step === "pay") {
           const d = await current();
-          const payload = { id: paymentId.current, version: d.entry.version, amount: draft.amount, date: pay.payDate, method: pay.payMethod, reference: pay.payReference.trim(), note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
+          const payload = { id: paymentId.current, version: d.entry.version, amount: draft.amount, date: pay.payDate || draft.date, method: pay.payMethod, reference, note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
           await request(`/entries/${id}/payments`, { method: "POST", body: JSON.stringify(withAccount(payload, accountChoice(bankAccounts))) });
         }
         done.push(step);
@@ -452,7 +464,7 @@ export default function AccountingWorkspace() {
       const v = payVerb(draft.kind);
       setRecorded({
         id,
-        text: `Đã ghi nhận “${draft.title.trim()}”${pay.paidNow === "yes" ? ` và đã ghi lần ${v} ${money(draft.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${pay.payReference.trim()})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}. Hệ thống không chuyển tiền ngân hàng.`,
+        text: `Đã lưu và ghi nhận “${draft.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(draft.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== draft ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
       });
       setNotice("");
       await load();
@@ -473,9 +485,13 @@ export default function AccountingWorkspace() {
     setBusy(true);
     setError("");
     try {
+      // no typed reference on a money line: a slip number (the server needs one per line; never a fake bank code)
+      const payload = movesMoney(action) && !String(action.payload.reference ?? "").trim()
+        ? { ...action.payload, reference: autoPaymentReference(detail.entry.kind, String(action.payload.id), String(action.payload.date)) }
+        : action.payload;
       await request(`/entries/${detail.entry.id}/${action.path}`, {
         method: "POST",
-        body: JSON.stringify(movesMoney(action) ? withAccount(action.payload, accountChoice(bankAccounts)) : action.payload),
+        body: JSON.stringify(movesMoney(action) ? withAccount(payload, accountChoice(bankAccounts)) : payload),
       });
       setNotice(
         "Đã ghi nhận thao tác và lịch sử. Hệ thống không chuyển tiền ngân hàng.",
@@ -736,7 +752,7 @@ export default function AccountingWorkspace() {
         : e?.title ?? "Hồ sơ kế toán";
   const drawerEyebrow =
     mode === "form"
-      ? editing ? "Sửa rồi lưu lại" : "Điền từng bước, kiểm tra lại rồi ghi nhận"
+      ? editing ? "Sửa rồi lưu lại" : draft && quickModeOf(draft.kind) ? "Điền trên một màn hình rồi bấm Ghi" : "Điền từng bước, kiểm tra lại rồi ghi nhận"
       : mode === "action"
         ? "Kiểm tra trước khi xác nhận"
         : e
@@ -765,7 +781,7 @@ export default function AccountingWorkspace() {
         </div>
         {(
           <div className="acct-actions" style={{ alignItems: "flex-end" }}>
-            {MODULE_STARTS[module]?.map((s, i) => (
+            {!(module === "advances" && advanceTab === "salary") && MODULE_STARTS[module]?.map((s, i) => (
               <button key={s.kind} type="button" disabled={busy} className={i === 0 ? primaryStyle : buttonStyle} onClick={() => startForm(s.kind)}>
                 <Plus size={16} aria-hidden="true" />
                 {s.label}
@@ -794,7 +810,9 @@ export default function AccountingWorkspace() {
           onOpenEntry={(id) => void openDetail(id)}
           onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : key === "OVERDUE" ? "debts" : "cash", key as keyof typeof filters)}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
+          onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
           onWant={(w: Start) => {
+            if (w === "advance") setAdvanceTab("work");
             // "Bắt đầu một việc" opens the same form with the right kind already chosen.
             const kind = w === "income" ? "INCOME" : w === "advance" ? "ADVANCE" : w === "purchase-debt" ? "PAYABLE" : w === "receivable" ? "RECEIVABLE" : "EXPENSE";
             startForm(kind);
@@ -803,8 +821,20 @@ export default function AccountingWorkspace() {
         />
       ) : (
         <>
-          <ModuleGuide module={module} steps={currentModule.steps} />
-          {summary && <ModuleFigures module={module} summary={summary} cashIn={cashTotal("IN")} cashOut={cashTotal("OUT")} month={month} />}
+          {module === "advances" && (
+            <nav className="acct-seg" aria-label="Ứng tiền">
+              <button type="button" aria-pressed={advanceTab === "salary"} onClick={() => setAdvanceTab("salary")}>Ứng lương</button>
+              <button type="button" aria-pressed={advanceTab === "work"} onClick={() => setAdvanceTab("work")}>Ứng tiền công việc</button>
+            </nav>
+          )}
+          {module === "advances" && advanceTab === "salary" ? (
+            <SalaryAdvancePanel />
+          ) : (
+            <>
+              <ModuleGuide module={module} steps={currentModule.steps} />
+              {summary && <ModuleFigures module={module} summary={summary} cashIn={cashTotal("IN")} cashOut={cashTotal("OUT")} month={month} />}
+            </>
+          )}
         </>
       )}
       {module === "payroll" && (
@@ -872,7 +902,7 @@ export default function AccountingWorkspace() {
           </p>
         </section>
       )}
-      {module !== "overview" && (
+      {module !== "overview" && !(module === "advances" && advanceTab === "salary") && (
         <section className="acct-card acct-card--flat" aria-labelledby="entries-title">
           <div className="acct-grph" style={{ alignItems: "center" }}>
             <div className="mr-auto min-w-0">
@@ -1119,6 +1149,24 @@ export default function AccountingWorkspace() {
                 <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => { clearLocalDraft(actor, restorable.draft.id); setRestorable(null); }}>Bỏ bản đó</button>
               </div>
             )}
+            {!editing && quickModeOf(draft.kind) ? (
+            <QuickEntryForm
+              key={draft.id}
+              mode={quickModeOf(draft.kind)!}
+              draft={draft}
+              setDraft={(d) => setDraft(d)}
+              busy={busy}
+              request={request}
+              files={pendingFiles}
+              setFiles={setPendingFiles}
+              bankAccounts={bankAccounts}
+              people={people}
+              progress={progress}
+              onRecord={() => void recordEntry()}
+              onSave={() => void saveDraft()}
+              onCancel={() => setMode("closed")}
+            />
+            ) : (
             <EntryWizard
               key={draft.id}
               draft={draft}
@@ -1135,6 +1183,7 @@ export default function AccountingWorkspace() {
               onSave={() => void saveDraft()}
               onCancel={() => setMode("closed")}
             />
+            )}
           </>
         )}
         {mode === "detail" && detail && e && act && (
@@ -1894,9 +1943,8 @@ export default function AccountingWorkspace() {
                       </Field>
                     );
                   })()}
-                  <Field label="Mã giao dịch / số phiếu (không trùng)">
+                  <Field label="Số phiếu / mã giao dịch (không bắt buộc, để trống hệ thống tự đánh số)">
                     <input
-                      required
                       maxLength={100}
                       value={String(action.payload.reference)}
                       onChange={(event) =>
@@ -2100,7 +2148,7 @@ function noteRequired(a: { type: string; payload: Record<string, string | number
 
 /** The title of the entry form, in the words of the job (the kind can still be changed inside the form). */
 const FORM_TITLE: Record<string, string> = {
-  EXPENSE: "Ghi khoản chi", INCOME: "Ghi khoản thu", ADVANCE: "Đưa tạm ứng", RECEIVABLE: "Ghi khoản phải thu", PAYABLE: "Ghi khoản phải trả",
+  EXPENSE: "Ghi khoản chi", INCOME: "Ghi khoản thu", ADVANCE: "Ứng tiền công việc", RECEIVABLE: "Ghi khoản phải thu", PAYABLE: "Ghi khoản phải trả",
   PAYROLL: "Lập hồ sơ trả lương", TRANSFER_OUT: "Ghi chuyển tiền đi", TRANSFER_IN: "Ghi tiền chuyển về",
 };
 
@@ -2110,12 +2158,12 @@ const DEFAULT_FILTER: Partial<Record<Module, keyof typeof filters>> = { advances
 /** The buttons at the top of each job screen: the first one is the usual job. */
 const MODULE_STARTS: Partial<Record<Module, { kind: string; label: string }[]>> = {
   cash: [{ kind: "EXPENSE", label: "Ghi khoản chi" }, { kind: "INCOME", label: "Ghi khoản thu" }],
-  advances: [{ kind: "ADVANCE", label: "Đưa tạm ứng" }],
+  advances: [{ kind: "ADVANCE", label: "Ứng tiền công việc" }],
   debts: [{ kind: "PAYABLE", label: "Ghi khoản phải trả" }, { kind: "RECEIVABLE", label: "Ghi khoản phải thu" }],
 };
 const LIST_TITLE: Partial<Record<Module, string>> = {
   cash: "Các khoản thu, chi",
-  advances: "Các khoản tạm ứng",
+  advances: "Các khoản ứng tiền công việc",
   debts: "Các khoản công nợ",
   payroll: "Hồ sơ trả lương",
 };

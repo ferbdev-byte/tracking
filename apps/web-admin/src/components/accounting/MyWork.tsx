@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet } from "lucide-react";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, dateLabel, today, buttonStyle, primaryStyle, kinds, type Entry, type Summary, type Module } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
@@ -49,12 +49,13 @@ export type Start = "expense" | "income" | "advance" | "purchase-now" | "purchas
  *   D. recent records (who made them, what, state, open).
  * End-of-day / end-of-month checks stay available, folded. Read-only: every write happens on the screen a button opens.
  */
-export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, recent, summary, actor }: {
+export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenModule, onSalaryAdvance, recent, summary, actor }: {
   request: (path: string, options?: RequestInit) => Promise<Response>;
   onOpenEntry: (id: string) => void;
   onSeeAll: (filter: string) => void;
   onWant: (want: Start) => void;
   onOpenModule: (module: Module, filter?: string) => void;
+  onSalaryAdvance: () => void;
   /** This month's newest records (null while loading). */
   recent: Entry[] | null;
   summary: Summary | null;
@@ -67,7 +68,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const giver = useFunder();
   // the funding queue and the "money arrived" button name the configured funder (never a nickname)
   // (the import row names the bank account in its detail line, so its title stays general: not every company account is ACB)
-  const groupTitle = (g: TaskGroup) => (g.id === "FUNDING_CONFIRM" ? `Xác nhận tiền nhận từ ${funderInText(giver)}` : g.id === "IMPORT_STATEMENT" ? "Nhập sao kê ngân hàng hôm nay" : g.title);
+  const groupTitle = (g: TaskGroup) => (g.id === "FUNDING_CONFIRM" ? `Xác nhận tiền nhận từ ${funderInText(giver)}` : g.id === "IMPORT_STATEMENT" ? "Nhập sao kê ngân hàng hôm nay" : g.id === "SETTLEMENT" ? "Ứng tiền công việc cần quyết toán" : g.title);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [intro, setIntro] = useState(false);
@@ -128,7 +129,8 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const STARTS: { key: string; title: string; desc: string; icon: React.ElementType; run: () => void }[] = [
     { key: "expense", title: "Ghi khoản chi", desc: "Tiền đã hoặc sắp chi: xăng dầu, sửa xe, mua vật tư…", icon: ArrowUpRight, run: () => onWant("expense") },
     { key: "income", title: "Ghi khoản thu", desc: "Khách trả tiền, bán hàng, thu nợ", icon: ArrowDownLeft, run: () => onWant("income") },
-    { key: "advance", title: "Tạm ứng", desc: "Đưa tiền ứng, quyết toán, nhận lại tiền thừa", icon: HandCoins, run: () => onOpenModule("advances") },
+    { key: "salary", title: "Ứng lương", desc: "Chọn nhân viên, nhập tiền ứng, xác nhận một lần", icon: Wallet, run: onSalaryAdvance },
+    { key: "advance", title: "Ứng tiền công việc", desc: "Đưa trước để mua vật tư, đi công tác; quyết toán sau", icon: HandCoins, run: () => onWant("advance") },
     { key: "debts", title: "Công nợ", desc: "Ai còn nợ công ty, công ty còn nợ ai, khoản quá hạn", icon: Receipt, run: () => onOpenModule("debts") },
     { key: "import", title: "Nhập sao kê", desc: hasBank === false ? "Cần chủ thiết lập tài khoản ngân hàng trước" : "Tải file sao kê ngân hàng để đối soát", icon: FileUp, run: () => router.push("/accounting/bank#nhap-sao-ke") },
     { key: "payroll", title: "Lương", desc: "Lập hồ sơ trả lương từ bảng lương đã phát hành", icon: Banknote, run: () => onOpenModule("payroll") },
@@ -138,7 +140,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     <div className="flex flex-col gap-4">
       <div className="acct-card-head" style={{ marginBottom: 0, flexWrap: "wrap", gap: 8 }}>
         <div>
-          <p className="acct-eyebrow">Kế toán › Việc hôm nay</p>
+          <p className="acct-eyebrow">Kế toán › Hôm nay</p>
           <h1 className="acct-title">Chào {who?.name ?? ""}, hôm nay cần làm gì?</h1>
           <p className="acct-caption">
             {weekday.charAt(0).toUpperCase() + weekday.slice(1)}, {dateLabel(now)} ·{" "}

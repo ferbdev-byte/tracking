@@ -62,9 +62,10 @@ export function nextStep(i: NextStepInput): NextStep {
       } else if (paid < amount) {
         return { text: `Ghi nhận khoản đã ${direction(i.kind)} khi tiền đã ${direction(i.kind)} ngoài hệ thống. Hệ thống không chuyển tiền.`, who: "YOU" };
       }
+      // Owner: no "đối chiếu" after every transaction. Recorded + paid = done; a check stays available under "Thao tác khác".
       return reconciled
         ? { text: "Hồ sơ đã hoàn tất. Không còn việc tiếp theo.", who: "NONE" }
-        : { text: "Đối chiếu hồ sơ: xác nhận số còn lại khớp với số hệ thống tính.", who: "YOU" };
+        : { text: "Đã xong: đã ghi nhận và đã ghi tiền. Cần kiểm tra lại số còn lại thì dùng “Đối chiếu” ở Thao tác khác.", who: "NONE" };
     }
     default:
       return { text: "Xem tab Lịch sử để biết hồ sơ đang ở bước nào.", who: "NONE" };

@@ -9,6 +9,8 @@ import { recordState, moneyState, checkState, advanceState, rowAction, companyMo
 import { recordSteps, validatePay, documentProblem, fileProblem, whatHappens, payQuestion, PAY_DEFAULTS, type PayFields } from "../src/components/accounting/recordPlan";
 import { NO_BANK_ACCOUNT, type AccountChoice } from "../src/components/accounting/paymentAccount";
 import { QUICK_GUIDE } from "../src/components/accounting/quickGuide";
+import { quickProblems, quickModeOf, autoPaymentReference, MISSING_DOCUMENT_LATER } from "../src/components/accounting/quickEntry";
+import { filterEmployees, selectionTotal, selectionProblems, autoReference, ADVANCE_STATE } from "../src/components/accounting/salaryAdvanceLogic";
 import type { Entry, Summary } from "../src/components/accounting/types";
 import type { Metrics } from "../src/components/accounting/moneyLogic";
 
@@ -153,5 +155,52 @@ test("written quick guide: covers the daily jobs, names the real buttons, never 
   assert.match(all, /không chuyển tiền ngân hàng/);
   assert.ok(!/sếp|co-founder|S\d{1,2}\b/i.test(all));
 });
+
+// ── Giai đoạn 1 (master plan): one-screen forms and "Ứng lương" ──
+const draftOf = (over: Record<string, unknown> = {}) => ({ id: "11111111-1111-4111-8111-111111111111", kind: "EXPENSE", title: "Mua dầu", party: "Nhà xe", partyId: "", noParty: false, category: "", workplace: "", amount: "150000", date: "2026-11-05", dueDate: "", note: "", missingDocumentReason: "", payrollSlipId: "", paidNow: "yes", payMethod: "CASH", payAccountId: "", payReference: "", payDate: "2026-11-05", ...over } as any);
+test("one-screen form: every everyday kind has it; payroll and transfers keep the step form", () => {
+  assert.equal(quickModeOf("EXPENSE"), "money"); assert.equal(quickModeOf("INCOME"), "money");
+  assert.equal(quickModeOf("PAYABLE"), "debt"); assert.equal(quickModeOf("RECEIVABLE"), "debt");
+  assert.equal(quickModeOf("ADVANCE"), "advance");
+  assert.equal(quickModeOf("PAYROLL"), null); assert.equal(quickModeOf("TRANSFER_OUT"), null);
+});
+test("one-screen form checks: amount, content, a person for debts/advances, due date, paid-or-not; no reference or document required", () => {
+  assert.deepEqual(quickProblems("money", draftOf(), one), [], "cash expense with no reference and no file is ready");
+  assert.deepEqual(quickProblems("money", draftOf({ party: "", noParty: false }), one), [], "an expense may have no named person");
+  assert.ok(quickProblems("money", draftOf({ amount: "0" }), one).some((p) => p.field === "amount"));
+  assert.ok(quickProblems("money", draftOf({ title: " " }), one).some((p) => p.field === "title"));
+  assert.ok(quickProblems("money", draftOf({ paidNow: "" }), one).some((p) => p.field === "paidNow"), "never assumes the money moved");
+  assert.ok(quickProblems("debt", draftOf({ kind: "PAYABLE", dueDate: "", paidNow: "no" }), one).some((p) => p.field === "dueDate"));
+  assert.ok(quickProblems("advance", draftOf({ kind: "ADVANCE", party: "" }), one).some((p) => p.field === "party"));
+  assert.ok(quickProblems("money", draftOf({ payMethod: "BANK" }), { state: "none" }).some((p) => p.field === "payMethod"), "no bank account: cash or later");
+  assert.ok(quickProblems("money", draftOf({ date: "2999-01-01" }), one).some((p) => p.field === "date"), "paid money is never in the future");
+});
+test("automatic slip numbers and the 'thiếu chứng từ' state", () => {
+  assert.equal(autoPaymentReference("EXPENSE", "abcdef12-0000-4000-8000-000000000000", "2026-11-06"), "PC-20261106-ABCDEF");
+  assert.equal(autoPaymentReference("INCOME", "abcdef12-0000-4000-8000-000000000000", "2026-11-06"), "PT-20261106-ABCDEF");
+  assert.match(MISSING_DOCUMENT_LATER, /bổ sung sau/);
+  assert.equal(autoReference("abcdef12-3456-4000-8000-000000000000", "BANK"), "CK-UL-ABCDEF12");
+});
+test("Ứng lương screen rules: accent-free search, total of valid amounts, nothing confirmable without a valid amount", () => {
+  const people = [{ id: "1", name: "Nguyễn Văn An", username: "an", employeeCode: "NV01", position: null, role: "USER", openAdvance: "0" }, { id: "2", name: "Trần Thị Bình", username: "binh", employeeCode: "NV02", position: null, role: "USER", openAdvance: "0" }];
+  assert.deepEqual(filterEmployees(people, "van an").map((p) => p.id), ["1"]);
+  assert.deepEqual(filterEmployees(people, "nv02").map((p) => p.id), ["2"]);
+  assert.equal(filterEmployees(people, "").length, 2);
+  assert.equal(selectionTotal([{ amount: "1500000" }, { amount: "2000000" }, { amount: "" }]), BigInt(3500000));
+  assert.ok(selectionProblems([]).length);
+  assert.ok(selectionProblems([{ userId: "1", amount: "0" }]).length);
+  assert.deepEqual(selectionProblems([{ userId: "1", amount: "1500000" }, { userId: "2", amount: "2000000" }]), []);
+  assert.deepEqual(Object.keys(ADVANCE_STATE), ["WAITING_TRANSFER", "TRANSFERRED", "RECONCILED", "PAYROLL_DONE"]);
+  assert.doesNotMatch(JSON.stringify(ADVANCE_STATE), /đã nhận tiền/i);
+});
+test("source contract: the everyday buttons open the one-screen form; Ứng tiền has Ứng lương and Ứng tiền công việc", () => {
+  assert.ok(ws.includes("{!editing && quickModeOf(draft.kind) ? ("));
+  assert.ok(ws.includes("<SalaryAdvancePanel />"));
+  assert.ok(ws.includes(">Ứng lương</button>") && ws.includes(">Ứng tiền công việc</button>"));
+  const panel = readFileSync(join(__dirname, "../src/components/accounting/SalaryAdvancePanel.tsx"), "utf8");
+  assert.ok(panel.includes('"/salary-advances/batch"') && panel.includes("batchId"), "one confirmation, one batch id (a retry never duplicates)");
+  assert.ok(!/sếp|co-founder/i.test(panel));
+});
+
 
 console.log(`\n${passed} tests passed (accounting UX redesign)`);

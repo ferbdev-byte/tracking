@@ -12,7 +12,6 @@ import {
   ListTodo,
   Receipt,
   Settings,
-  Wallet,
 } from "lucide-react";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
@@ -51,16 +50,15 @@ interface SectionItem {
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
   // The menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
   // stays reachable at the end until it is retired (gate 5).
-  { id: "overview", label: "Việc hôm nay", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
+  { id: "overview", label: "Hôm nay", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
   { id: "cash", label: "Thu & Chi", href: "/accounting", icon: FileText, match: [] },
-  { id: "advances", label: "Tạm ứng", href: "/accounting", icon: HandCoins, match: [] },
+  { id: "advances", label: "Ứng tiền", href: "/accounting", icon: HandCoins, match: [] },
   { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
   { id: "payroll", label: "Lương", href: "/accounting", icon: Banknote, match: [] },
   { id: "bank", label: "Sao kê & đối soát", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
   { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
   { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
-  { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide"] },
-  { id: "cashbook", label: "Sổ quỹ (cũ)", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
+  { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide", "/accounting/cashbook"] },
 ];
 
 /** The two views inside "Sao kê": the lines still to process, and importing / reconciling statements. */

@@ -593,3 +593,12 @@ select.acct-input { padding-right: 28px; }
 .acct-money-none { grid-column: span 4; }
 @media (max-width: 1279.98px) { .acct-money-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acct-money-none { grid-column: span 3; } }
 @media (max-width: 767.98px) { .acct-money-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acct-money-none { grid-column: span 2; } }
+
+/* ── Giai đoạn 1: Ứng lương (one screen) and the one-screen entry form ── */
+.acct-sa-search { display: flex; align-items: center; gap: 8px; color: var(--calm-ink-muted); }
+.acct-sa-search .acct-input { width: min(320px, 70vw); }
+.acct-sa-pick { max-height: 52vh; overflow: auto; border-top: 1px solid var(--calm-line); }
+.acct-sa-pick tr[aria-selected="true"] td { background: var(--calm-navy-tint); }
+.acct-sa-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--calm-line); background: var(--calm-surface); }
+.acct-sa-pay { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
+.acct-input--big { font-size: 18px; min-height: 44px; font-variant-numeric: tabular-nums; }

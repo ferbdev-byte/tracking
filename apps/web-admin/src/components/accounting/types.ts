@@ -25,6 +25,8 @@ export interface Entry {
   documents: number;
   pendingAdjustments: number;
   payrollSlipId: string | null;
+  /** Money lines of this record matched to a bank statement line (đối soát ngân hàng). Older servers do not send it. */
+  bankMatched?: number;
 }
 export interface Detail {
   historyHasMore: boolean;
@@ -96,7 +98,7 @@ export const modules: {
 }[] = [
   {
     id: "overview",
-    label: "Việc hôm nay",
+    label: "Hôm nay",
     description: "Việc cần làm hôm nay, tiền công ty và các nút bắt đầu một việc.",
     steps: [],
   },
@@ -106,21 +108,21 @@ export const modules: {
     description:
       "Mỗi khoản thu hoặc chi là một hồ sơ: số tiền, người nhận hoặc trả, chứng từ và từng lần tiền đi hoặc về.",
     steps: [
-      "Bấm “Ghi khoản chi” hoặc “Ghi khoản thu”.",
-      "Điền khoản gì, của ai, số tiền và ngày.",
-      "Đính kèm chứng từ, hoặc ghi lý do chưa có.",
-      "Chọn tiền đã đi/về chưa, kiểm tra lại rồi bấm Ghi nhận. Không cần người khác duyệt.",
+      "Bấm “Ghi khoản chi” hoặc “Ghi khoản thu”: một màn hình duy nhất.",
+      "Chọn người nhận hoặc trả tiền, nhập số tiền và nội dung, chọn đã trả chưa.",
+      "Có chứng từ thì đính kèm; chưa có vẫn lưu được, bổ sung sau.",
+      "Bấm Ghi. Không cần người khác duyệt.",
       "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Sao kê & đối soát”.",
     ],
   },
   {
     id: "advances",
-    label: "Tạm ứng",
+    label: "Ứng tiền",
     description:
-      "Tiền đưa trước cho một người đi mua hoặc đi công tác. Sau đó người đó nộp chứng từ, hoặc trả lại tiền thừa.",
+      "Ứng lương: trả trước một phần lương, tự trừ vào phiếu lương. Ứng tiền công việc: đưa trước để mua vật tư hoặc đi công tác, sau đó quyết toán.",
     steps: [
-      "Bấm “Đưa tạm ứng”: ghi người nhận, số tiền, mục đích.",
-      "Chọn đã đưa tiền chưa rồi bấm Ghi nhận.",
+      "Bấm “Ứng tiền công việc”: chọn nhân viên, nhập số tiền và mục đích, chọn đã đưa tiền chưa rồi bấm Ghi.",
+      "Không trừ vào lương: khoản này được quyết toán bằng biên nhận.",
       "Người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn quyết toán chi phí.",
       "Có tiền thừa trả lại: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn đã nhận lại tiền.",
       "Khoản còn treo hiện ở “Việc hôm nay” cho đến khi quyết toán xong.",
@@ -132,7 +134,7 @@ export const modules: {
     description:
       "Khách còn nợ công ty (phải thu) và công ty còn nợ nhà cung cấp (phải trả), có hạn thanh toán.",
     steps: [
-      "Ghi khoản phải thu hoặc phải trả, kèm hạn thanh toán.",
+      "Bấm “Ghi khoản phải trả” hoặc “Ghi khoản phải thu”: người liên quan, số tiền, nội dung, hạn thanh toán.",
       "Khi tiền về hoặc đi: mở khoản nợ, bấm “Ghi đã thu” hoặc “Ghi đã trả”.",
       "Trả nhiều lần được; số còn lại hệ thống tự tính.",
       "Khoản đến hạn hoặc quá hạn hiện ở “Việc hôm nay”.",
@@ -154,7 +156,7 @@ export const modules: {
 export const kinds: Record<string, string> = {
   INCOME: "Thu tiền",
   EXPENSE: "Chi tiền",
-  ADVANCE: "Tạm ứng",
+  ADVANCE: "Ứng tiền công việc",
   RECEIVABLE: "Phải thu khách hàng",
   PAYABLE: "Phải trả nhà cung cấp",
   PAYROLL: "Thanh toán lương",
