@@ -47,8 +47,11 @@ assert.ok(total >= 80, `detailed coverage (${total} steps)`);
 const accounting = JSON.parse(read('src/components/guide/visual/accounting.json'));
 const shell = read('src/components/accounting/AccountingShell.tsx');
 const sections = [...shell.matchAll(/\{ id: "([a-z]+)", label: "([^"]+)"/g)].map((m) => m[1]);
-assert.deepEqual(sections, ['overview', 'worklist', 'cashbook', 'cashflow', 'entries', 'bank', 'reports', 'settings']);
-for (const id of [...sections, 'bank-connections']) assert.ok(accounting.some((g) => g.id === id), `accounting guide for ${id}`);
+assert.deepEqual(sections, ['overview', 'cash', 'advances', 'debts', 'payroll', 'bank', 'cashflow', 'reports', 'settings', 'cashbook']);
+// the five daily job screens (accounting UX redesign) explain themselves on the page ("Cách làm"); the other tabs open a picture guide
+const pictureTabs = sections.filter((id) => !['overview', 'cash', 'advances', 'debts', 'payroll'].includes(id));
+assert.ok(read('src/components/accounting/AccountingWorkspace.tsx').includes('<ModuleGuide module={module}'), 'job screens show their written steps');
+for (const id of [...pictureTabs, 'worklist', 'bank-connections']) assert.ok(accounting.some((g) => g.id === id), `accounting guide for ${id}`);
 const cashbook = JSON.stringify(accounting.find((g) => g.id === 'cashbook'));
 assert.ok(cashbook.includes('Số dư ACB sau giao dịch') && cashbook.includes('Đọc từ ảnh'), 'cashbook explains entering the ACB balance by message or from a screenshot');
 assert.ok(JSON.stringify(accounting).includes('không chuyển tiền'), 'never implies the system moves money');
@@ -57,8 +60,7 @@ assert.ok(JSON.stringify(accounting).includes('không chuyển tiền'), 'never 
 const buttons = {
   'src/components/dashboard/NetworkTerrainHero.tsx': '<VisualGuide area="dashboard" />',
   'src/app/gallery/page.tsx': '<VisualGuide area="gallery" />',
-  'src/components/accounting/AccountingShell.tsx': '<VisualGuide area="accounting" section={section} />',
-  'src/components/accounting/AccountingWorkspace.tsx': '<VisualGuide area="accounting" section={section} />',
+  'src/components/accounting/AccountingShell.tsx': '<VisualGuide area="accounting" section={guide ?? section} />',
   'src/components/accounting/BankConnectionsPanel.tsx': '<VisualGuide area="accounting" section="bank-connections" />',
   'src/components/payroll/WorkPayWorkspace.tsx': '<PayrollGuide key={tab} section={tab} />',
   'src/app/leaves/page.tsx': '<VisualGuide area="leaves" />',

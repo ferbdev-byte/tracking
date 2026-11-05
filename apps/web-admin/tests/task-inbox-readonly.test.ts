@@ -24,8 +24,8 @@ assert.ok(inbox.includes('Hệ thống không chuyển tiền'), 'states that th
 console.log('✓ 3. No misleading claims; the inbox says the system does not transfer money');
 
 // The four states must stay separate labels (docs/financial-audit/15 §1)
-for (const dim of ['Hồ sơ', 'Thanh toán', 'Ghi sổ', 'Đối chiếu hồ sơ']) assert.ok(bar.includes(`dimension="${dim}"`), `chip ${dim}`);
-console.log('✓ 4. Four independent chips: Hồ sơ · Thanh toán · Ghi sổ · Đối chiếu hồ sơ');
+for (const dim of ['Hồ sơ', 'Tiền', 'Tạm ứng', 'Điều chỉnh', 'Đối chiếu hồ sơ']) assert.ok(bar.includes(`dimension="${dim}"`), `chip ${dim}`);
+console.log('✓ 4. Independent chips: Hồ sơ · Tiền · (Tạm ứng) · (Điều chỉnh) · Đối chiếu hồ sơ');
 
 // AC-048: a pending payroll adjustment opens its payroll period (a plain link, no write), or the payroll list without a period id.
 assert.strictEqual(payrollHref({ periodId: 'p-10/2026' }), '/payroll/p-10%2F2026');

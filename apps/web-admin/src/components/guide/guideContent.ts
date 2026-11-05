@@ -63,12 +63,12 @@ export const GUIDE_TOPICS: GuideTopic[] = [
     title: "Chi tiết hồ sơ và bước tiếp theo",
     intro: "Dòng “Bước tiếp theo” cho biết việc kế tiếp và ai làm. Nó chỉ gợi ý theo trạng thái hiện tại.",
     steps: [
-      { title: "Xem bốn trạng thái", text: "Dải chip ở đầu hồ sơ cho biết hồ sơ đang ở đâu." },
+      { title: "Xem trạng thái", text: "Dải chip ở đầu hồ sơ cho biết riêng từng việc: hồ sơ đã ghi nhận chưa, tiền đã đi/về chưa, đã đối chiếu chưa." },
       { title: "Làm theo bước tiếp theo", text: "Các nút thao tác nằm trong các tab bên dưới (thông tin, chứng từ, thanh toán, điều chỉnh, lịch sử)." },
       { title: "Kiểm tra lịch sử", text: "Tab Lịch sử ghi mọi thay đổi: ai làm, lúc nào, lý do." },
     ],
     pitfalls: [
-      "Hồ sơ chi cần chứng từ hoặc lý do chưa có chứng từ trước khi gửi duyệt.",
+      "Khoản chi cần chứng từ hoặc lý do chưa có chứng từ trước khi ghi nhận (lương: trước khi gửi duyệt).",
       "Ghi sai một khoản tiền thì không sửa trực tiếp: tạo yêu cầu điều chỉnh để người khác duyệt.",
     ],
     roles: ["ACCOUNTANT", "SUPER_ADMIN"],

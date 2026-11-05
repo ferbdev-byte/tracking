@@ -2,6 +2,7 @@
  * Pure rules for the record-entry wizard (no React): steps, per-step validation, money input,
  * request body and local draft storage. Kept separate so they can be tested without a browser.
  */
+import { PAY_DEFAULTS, type PayFields } from "./recordPlan";
 export type Draft = {
   id: string;
   kind: string;
@@ -17,17 +18,25 @@ export type Draft = {
   note: string;
   missingDocumentReason: string;
   payrollSlipId: string;
-};
+} & Partial<PayFields>;
 
 export const NO_PARTY_LABEL = "(Không có đối tượng)";
 export const KINDS_WITHOUT_PARTY = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN"];
+/**
+ * The five steps of the entry form. "pay" (has the money really moved?) only exists for a NEW, non-payroll record:
+ * payroll keeps its separate approver, and an edited draft goes back to the record to be recorded.
+ */
 export const STEPS = [
-  { id: "who", title: "Loại và đối tượng" },
+  { id: "who", title: "Khoản gì, của ai" },
   { id: "money", title: "Số tiền và ngày" },
-  { id: "notes", title: "Ghi chú và chứng từ" },
-  { id: "review", title: "Kiểm tra và lưu nháp" },
+  { id: "notes", title: "Chứng từ" },
+  { id: "pay", title: "Tiền đã đi/về chưa" },
+  { id: "review", title: "Kiểm tra và ghi nhận" },
 ] as const;
 export type StepId = (typeof STEPS)[number]["id"];
+export const stepsFor = (kind: string, editing: boolean) => STEPS.filter((s) => s.id !== "pay" || (!editing && kind !== "PAYROLL"));
+/** The payment answers of a draft, with defaults for drafts saved before these fields existed. */
+export const payOf = (d: Draft): PayFields => ({ ...PAY_DEFAULTS(), ...Object.fromEntries(Object.entries({ paidNow: d.paidNow, payMethod: d.payMethod, payAccountId: d.payAccountId, payReference: d.payReference, payDate: d.payDate }).filter(([, v]) => v !== undefined)) });
 
 export const digitsOnly = (value: string) => value.replace(/\D/g, "").replace(/^0+/, "");
 /** 1500000 → "1.500.000" (display only; state keeps plain digits). */

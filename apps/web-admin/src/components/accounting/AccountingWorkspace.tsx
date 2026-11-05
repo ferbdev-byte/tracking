@@ -3,12 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
-import VisualGuide from "../guide/VisualGuide";
-import MyWork from "./MyWork";
+import MyWork, { type Start } from "./MyWork";
 import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
-import EntryWizard from "./EntryWizard";
-import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned } from "./entryForm";
+import EntryWizard, { type RecordProgress } from "./EntryWizard";
+import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
+import { PAY_DEFAULTS, recordSteps, payVerb, type RecordStepId } from "./recordPlan";
+import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
 import { errorWithFix } from "../guide/errorCatalog";
 import { nextStep } from "./nextStep";
@@ -32,7 +33,6 @@ import {
   Module,
   modules,
   kinds,
-  statuses,
   filters,
   money,
   today,
@@ -61,6 +61,7 @@ const blank = (kind: string): Draft => ({
   note: "",
   missingDocumentReason: "",
   payrollSlipId: "",
+  ...PAY_DEFAULTS(),
 });
 type Action = {
   path: string;
@@ -119,6 +120,12 @@ export default function AccountingWorkspace() {
     [bankAccounts, setBankAccounts] = useState<CatalogAccount[] | null>(null),
     [checked, setChecked] = useState(false),
     [checkedMoney, setCheckedMoney] = useState(false);
+  // "Ghi nhận" from the entry form: the files chosen there, the payment line's own id (a retry never pays twice), and what the server confirmed.
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]),
+    [progress, setProgress] = useState<RecordProgress | null>(null),
+    [recorded, setRecorded] = useState<{ id: string; text: string } | null>(null);
+  const paymentId = useRef<string>("");
+  const uploadedCount = useRef(0);
   const listSequence = useRef(0),
     detailSequence = useRef(0),
     authGeneration = useRef(0);
@@ -194,7 +201,7 @@ export default function AccountingWorkspace() {
   // "Hồ sơ" bấm từ màn Kế toán khác: /accounting không có query (AC-001) nên module được chuyển qua bộ nhớ module-level.
   useEffect(() => {
     const requested = takeRequestedModule();
-    if (requested && requested !== "overview") setModule(requested);
+    if (requested && requested !== "overview") { setModule(requested); setFilter(DEFAULT_FILTER[requested] ?? "ALL"); }
   }, []);
   const load = useCallback(async () => {
     if (!allowed) return;
@@ -236,9 +243,12 @@ export default function AccountingWorkspace() {
     setMode("closed");
     setLoading(false);
     setError("");
+    setRecorded(null);
+    setProgress(null);
   };
   const openDetail = async (id: string, tab = "INFO") => {
     const seq = ++detailSequence.current;
+    setRecorded((r) => (r && r.id === id ? r : null));
     setLoading(true);
     setError("");
     try {
@@ -278,9 +288,23 @@ export default function AccountingWorkspace() {
     setFormStep(0);
     setMode("form");
     setError("");
+    setPendingFiles([]);
+    setProgress(null);
+    setRecorded(null);
+    paymentId.current = crypto.randomUUID();
+    uploadedCount.current = 0;
+    loadBankAccounts();
     // A new record that was being typed when the window closed can be taken back, never forced on the user.
     const saved = source ? null : loadLocalDraft(actor);
     setRestorable(saved && !isBlank(saved.draft) ? saved : null);
+  };
+  /** Company bank accounts for "chuyển khoản" (null while loading; an error keeps cash usable). */
+  const loadBankAccounts = () => {
+    setBankAccounts(null);
+    request("/accounts")
+      .then((res) => res.json())
+      .then((data) => setBankAccounts(Array.isArray(data.data) ? data.data : []))
+      .catch(() => setBankAccounts([]));
   };
   const startEdit = () => {
     if (!detail) return;
@@ -345,8 +369,10 @@ export default function AccountingWorkspace() {
         .then((data) => {
           const list: CatalogAccount[] = Array.isArray(data.data) ? data.data : [];
           setBankAccounts(list);
-          const preset = defaultAccountId(accountChoice(list));
-          setAction((current) => current && { ...current, payload: { ...current.payload, accountId: preset } });
+          const choice = accountChoice(list);
+          const preset = defaultAccountId(choice);
+          // Without any company bank account, cash is the only way that can be recorded: start there instead of on an error.
+          setAction((current) => current && { ...current, payload: { ...current.payload, accountId: preset, ...(choice.state === "none" ? { method: "CASH" } : {}) } });
         })
         .catch(() => setError("Chưa tải được danh sách tài khoản ngân hàng. Đóng và mở lại để thử lại; tiền mặt vẫn ghi được."));
     }
@@ -367,13 +393,74 @@ export default function AccountingWorkspace() {
       });
       const result = await res.json();
       setNotice(
-        "Đã lưu bản nháp. Kiểm tra thông tin và chứng từ rồi gửi người khác duyệt.",
+        draft.kind === "PAYROLL"
+          ? "Đã lưu bản nháp hồ sơ lương. Kiểm tra rồi bấm “Kiểm tra & gửi duyệt” để chủ duyệt."
+          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.",
       );
       clearLocalDraft(actor, draft.id);
       await load();
       await openDetail(editing ? draft.id : result.id);
     } catch (e) {
       setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  /**
+   * "Ghi nhận" from the entry form: create → attach files → record → (only when the person said the money moved) one payment line.
+   * Each step waits for the server; a step the server confirmed is never sent again. Ids are made here once, so a retry after a
+   * timeout can neither create a second record nor a second payment. Nothing is reported as done before the server says so.
+   */
+  async function recordEntry() {
+    if (!draft || editing) return;
+    const pay = payOf(draft);
+    const steps = recordSteps(draft.kind, pendingFiles.length, pay).map((s) => s.id);
+    const done: RecordStepId[] = progress?.done ? [...progress.done] : [];
+    const id = draft.id;
+    const current = async () => (await (await request(`/entries/${id}`)).json()) as Detail;
+    setBusy(true);
+    setError("");
+    let step: RecordStepId = "create";
+    try {
+      for (step of steps) {
+        if (done.includes(step)) continue;
+        setProgress({ done: [...done], running: step, failed: null, error: "" });
+        if (step === "create") {
+          await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(draft)) });
+          clearLocalDraft(actor, id);
+        } else if (step === "documents") {
+          for (let i = uploadedCount.current; i < pendingFiles.length; i++) {
+            const d = await current();
+            const body = new FormData();
+            body.append("file", pendingFiles[i]);
+            body.append("version", String(d.entry.version));
+            await request(`/entries/${id}/documents`, { method: "POST", body });
+            uploadedCount.current = i + 1;
+          }
+        } else if (step === "post") {
+          const d = await current();
+          if (d.entry.status !== "APPROVED")
+            await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "POST", version: d.entry.version, note: "" }) });
+        } else if (step === "pay") {
+          const d = await current();
+          const payload = { id: paymentId.current, version: d.entry.version, amount: draft.amount, date: pay.payDate, method: pay.payMethod, reference: pay.payReference.trim(), note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
+          await request(`/entries/${id}/payments`, { method: "POST", body: JSON.stringify(withAccount(payload, accountChoice(bankAccounts))) });
+        }
+        done.push(step);
+      }
+      setProgress({ done, running: null, failed: null, error: "" });
+      const v = payVerb(draft.kind);
+      setRecorded({
+        id,
+        text: `Đã ghi nhận “${draft.title.trim()}”${pay.paidNow === "yes" ? ` và đã ghi lần ${v} ${money(draft.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${pay.payReference.trim()})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}. Hệ thống không chuyển tiền ngân hàng.`,
+      });
+      setNotice("");
+      await load();
+      await openDetail(id);
+      // show the confirmation at the top of the record, not wherever the long form was scrolled to
+      requestAnimationFrame(() => document.querySelector(".calm-drawer-body")?.scrollTo({ top: 0 }));
+    } catch (e) {
+      setProgress({ done, running: null, failed: step, error: errorText(e) });
     } finally {
       setBusy(false);
     }
@@ -483,18 +570,20 @@ export default function AccountingWorkspace() {
       setBusy(false);
     }
   }
-  const switchModule = (value: Module) => {
+  const switchModule = (value: Module, startFilter: keyof typeof filters = DEFAULT_FILTER[value] ?? "ALL") => {
     setModule(value);
-    setFilter("ALL");
+    setFilter(startFilter);
     setPage(0);
     setSearchInput("");
     setNotice("");
+    // "Việc hôm nay" is always about the current month.
+    if (value === "overview") setMonth(today().slice(0, 7));
   };
   const cashTotal = (dir: string) =>
     summary?.cash
       .filter((row) => row.direction === dir)
       .reduce((sum, row) => sum + BigInt(row.amount), BigInt(0)) || BigInt(0);
-  const section = module === "overview" ? "overview" : "entries";
+  const section = module;
   const shell = (children: React.ReactNode) => (
     <div role="region" aria-label="Không gian Kế toán" className="acct" data-accounting-section={section}>
       <AccountingSubTabs
@@ -502,12 +591,11 @@ export default function AccountingWorkspace() {
         count={worklistCount}
         onSelect={(target) => {
           if (busy) return;
-          if (target === "overview") switchModule("overview");
-          else if (module === "overview") switchModule("cash");
+          switchModule(target);
         }}
       />
       <div className="acct-page">
-        <div className="acct-guide-row"><VisualGuide area="accounting" section={section} /></div>
+        {/* The picture guides still show the previous layout of these five screens: they stay on the other tabs, here the help is on the page itself. */}
         {children}
       </div>
     </div>
@@ -517,16 +605,8 @@ export default function AccountingWorkspace() {
   const e = detail?.entry,
     isMaker = e?.createdBy === actor,
     editable = e && isMaker && ["DRAFT", "REJECTED"].includes(e.status);
-  const filterCount = (key: string): number | null =>
-    !summary
-      ? null
-      : key === "REVIEW"
-        ? summary.open.review + summary.open.adjustments
-        : key === "PAYMENT"
-          ? summary.open.payment
-          : key === "OVERDUE"
-            ? summary.open.overdue
-            : null;
+  // Only "Quá hạn" has a count of its own (debts only); the other open counts cover every kind, so on one job screen they misled.
+  const filterCount = (key: string): number | null => (!summary || key !== "OVERDUE" ? null : summary.open.overdue);
   const visibleFilters = (
     Object.keys(filters) as (keyof typeof filters)[]
   ).filter(
@@ -583,10 +663,8 @@ export default function AccountingWorkspace() {
           startAction(
             "payment",
             "payments",
-            isIncoming(e.kind)
-              ? "Ghi nhận tiền đã thu"
-              : "Ghi nhận tiền đã chi",
-            "Chỉ ghi sau khi tiền đã thực sự thu/chi. Có thể nhập một phần; kiểm tra mã giao dịch/số phiếu để tránh ghi trùng.",
+            `Ghi đã ${payVerb(e.kind)}${e.kind === "ADVANCE" ? " tiền ứng" : ""}`,
+            `Chỉ ghi sau khi tiền đã thực sự ${payVerb(e.kind)}. Ghi một phần cũng được; số phiếu hoặc mã giao dịch giúp không ghi trùng. Hệ thống không chuyển tiền ngân hàng.`,
           ),
         settle: () =>
           startAction(
@@ -627,7 +705,7 @@ export default function AccountingWorkspace() {
       }
     : null;
   const payLabel = e
-    ? `Ghi nhận ${isIncoming(e.kind) ? "đã thu" : "đã chi"} tiền`
+    ? `Ghi đã ${payVerb(e.kind)}${e.kind === "ADVANCE" ? " tiền ứng" : ""}`
     : "";
   const canPay = !!e && e.status === "APPROVED" && BigInt(e.remaining) > BigInt(0);
   const canSettle = !!e && e.status === "APPROVED" && e.kind === "ADVANCE" && BigInt(e.advanceBalance) > BigInt(0);
@@ -652,13 +730,13 @@ export default function AccountingWorkspace() {
     mode === "form"
       ? editing
         ? "Sửa bản nháp"
-        : "Lập hồ sơ nghiệp vụ"
+        : FORM_TITLE[draft?.kind ?? ""] ?? "Lập hồ sơ"
       : mode === "action"
         ? action?.title ?? ""
         : e?.title ?? "Hồ sơ kế toán";
   const drawerEyebrow =
     mode === "form"
-      ? "Lập & kiểm tra thông tin"
+      ? editing ? "Sửa rồi lưu lại" : "Điền từng bước, kiểm tra lại rồi ghi nhận"
       : mode === "action"
         ? "Kiểm tra trước khi xác nhận"
         : e
@@ -678,54 +756,25 @@ export default function AccountingWorkspace() {
               : "Thao tác tiếp theo";
   return shell(
     <>
+      {module !== "overview" && (
       <header className="acct-head">
         <div>
-          <p className="acct-eyebrow">Kế toán › {module === "overview" ? "Việc của tôi" : "Hồ sơ thu chi"}</p>
-          <h1 className="acct-title">{module === "overview" ? "Việc của tôi" : `Hồ sơ · ${currentModule.label}`}</h1>
+          <p className="acct-eyebrow">Kế toán › {currentModule.label}</p>
+          <h1 className="acct-title">{currentModule.label}</h1>
           <p className="acct-lead">{currentModule.description}</p>
         </div>
-        <div className="acct-actions" style={{ alignItems: "flex-end" }}>
-          <label className="acct-label">
-            Kỳ tra cứu
-            <input
-              type="month"
-              min="2000-01"
-              max="2099-12"
-              value={month}
-              disabled={busy}
-              onChange={(event) => {
-                setMonth(event.target.value);
-                setPage(0);
-              }}
-              className={inputStyle}
-              style={{ width: 216, minHeight: 36 }}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={busy || loading}
-            className={buttonStyle}
-            aria-label="Tải lại danh sách hồ sơ và số liệu"
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            Tải lại
-          </button>
-        </div>
+        {(
+          <div className="acct-actions" style={{ alignItems: "flex-end" }}>
+            {MODULE_STARTS[module]?.map((s, i) => (
+              <button key={s.kind} type="button" disabled={busy} className={i === 0 ? primaryStyle : buttonStyle} onClick={() => startForm(s.kind)}>
+                <Plus size={16} aria-hidden="true" />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
-      <nav aria-label="Nghiệp vụ kế toán" className="acct-seg">
-        {modules.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            disabled={busy}
-            aria-pressed={module === item.id}
-            onClick={() => switchModule(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      )}
       {error && mode === "closed" && (
         <p role="alert" className="acct-alert">
           {error}
@@ -737,85 +786,26 @@ export default function AccountingWorkspace() {
         </p>
       )}
       {module === "overview" ? (
-        <>
-          <MyWork
-            request={request}
-            onOpenEntry={(id) => void openDetail(id)}
-            onSeeAll={(key) => {
-              setFilter(key as keyof typeof filters);
-              setPage(0);
-            }}
-            onWant={(w) => {
-              // "Tôi muốn…" opens the same 4-step form with the right kind already chosen (spec 34 §5.1).
-              const kind = w === "income" ? "INCOME" : w === "advance" ? "ADVANCE" : w === "purchase-debt" ? "PAYABLE" : "EXPENSE";
-              startForm(kind);
-              if (w === "purchase-now" || w === "purchase-debt") setDraft((d) => (d ? { ...d, category: "Mua hàng" } : d));
-            }}
-          />
-          <section aria-labelledby="summary-title" className="acct-card">
-            <div className="acct-card-head">
-              <h2 id="summary-title" className="acct-h2">
-                Số liệu tổng hợp · {month.split("-").reverse().join("/")}
-              </h2>
-              <Link href="/accounting/cofounder" className="acct-link">
-                Theo dõi tiền cấp & báo cáo →
-              </Link>
-              <Link href="/accounting/worklist" className="acct-link">
-                Việc với sao kê →
-              </Link>
-            </div>
-            <div className="acct-metrics">
-              <Metric
-                label="Thu ghi sổ trong kỳ"
-                accent="green"
-                value={summary ? money(cashTotal("IN")) : "—"}
-                note="Tiền mặt + chuyển khoản"
-              />
-              <Metric
-                label="Chi ghi sổ trong kỳ"
-                accent="orange"
-                value={summary ? money(cashTotal("OUT")) : "—"}
-                note="Đảo bút toán trừ vào chiều gốc"
-              />
-              <Metric
-                label="Phải thu đã duyệt · mọi kỳ"
-                accent="blue"
-                value={summary ? money(summary.open.receivable) : "—"}
-              />
-              <Metric
-                label="Phải trả đã duyệt · mọi kỳ"
-                accent="amber"
-                value={summary ? money(summary.open.payable) : "—"}
-              />
-              <Metric
-                label="Ứng chưa quyết toán · mọi kỳ"
-                accent="violet"
-                value={summary ? money(summary.open.advanceBalance) : "—"}
-              />
-            </div>
-            <p className="acct-caption" style={{ marginTop: 10 }}>
-              Số ghi sổ sau điều chỉnh; không phải số dư ngân hàng, lợi nhuận
-              hoặc báo cáo thuế. Quyết toán chi phí từ tiền ứng không tạo thêm
-              một lần chi.
-            </p>
-          </section>
-        </>
+        <MyWork
+          request={request}
+          actor={actor}
+          recent={loading && !rows.length ? null : rows.slice(0, 6)}
+          summary={summary}
+          onOpenEntry={(id) => void openDetail(id)}
+          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : key === "OVERDUE" ? "debts" : "cash", key as keyof typeof filters)}
+          onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
+          onWant={(w: Start) => {
+            // "Bắt đầu một việc" opens the same form with the right kind already chosen.
+            const kind = w === "income" ? "INCOME" : w === "advance" ? "ADVANCE" : w === "purchase-debt" ? "PAYABLE" : w === "receivable" ? "RECEIVABLE" : "EXPENSE";
+            startForm(kind);
+            if (w === "purchase-now" || w === "purchase-debt") setDraft((d) => (d ? { ...d, category: "Mua hàng" } : d));
+          }}
+        />
       ) : (
-        <details className="acct-details acct-card acct-card--tight">
-          <summary>Các bước vận hành · {currentModule.label}</summary>
-          <ol
-            className="acct-steps"
-            aria-label="Các bước vận hành"
-            style={{ marginTop: 10 }}
-          >
-            {currentModule.steps.map((step, index) => (
-              <li key={step}>
-                <Chip tone="info" aria-hidden="true">{index + 1}</Chip>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </details>
+        <>
+          <ModuleGuide module={module} steps={currentModule.steps} />
+          {summary && <ModuleFigures module={module} summary={summary} cashIn={cashTotal("IN")} cashOut={cashTotal("OUT")} month={month} />}
+        </>
       )}
       {module === "payroll" && (
         <section className="acct-card">
@@ -826,15 +816,15 @@ export default function AccountingWorkspace() {
                 {month.split("-").reverse().join("/")}
               </h2>
               <p className="acct-caption" style={{ marginTop: 4 }}>
-                Số tiền lấy từ phiếu nguồn. Lập hồ sơ → gửi người khác duyệt →
-                chuyển tiền bên ngoài → ghi nhận tại đây.
+                Số tiền lấy từ phiếu lương nguồn, không sửa ở đây. Lập hồ sơ → gửi chủ duyệt →
+                chuyển tiền bên ngoài → ghi đã trả trong hồ sơ.
               </p>
             </div>
             <Link
               href={`/timesheets?month=${month}&tab=payroll`}
               className={buttonStyle}
             >
-              Nhập Excel / phát phiếu →
+              Mở Công &amp; Lương →
             </Link>
           </div>
           {sources.length ? (
@@ -873,175 +863,192 @@ export default function AccountingWorkspace() {
           ) : (
             <StateBlock
               kind="empty"
-              title="Chưa có phiếu đã phát hành trong kỳ."
-              message="Hãy hoàn tất Công & Lương trước."
+              title="Chưa có phiếu lương đã phát hành trong tháng này."
+              message="Hoàn tất và phát hành bảng lương ở Công & Lương trước, rồi quay lại đây để lập hồ sơ trả lương."
             />
           )}
           <p className="acct-caption" style={{ marginTop: 10 }}>
-            Hiển thị tối đa 500 phiếu nguồn/kỳ. Phiếu đã gửi về app chưa đồng
-            nghĩa với đã trả lương.
+            Hiển thị tối đa 500 phiếu/tháng. Phiếu đã gửi về app chưa có nghĩa là đã trả lương.
           </p>
         </section>
       )}
-      <section className="acct-card acct-card--flat" aria-labelledby="entries-title">
-        <div className="acct-grph" style={{ alignItems: "center" }}>
-          <div className="mr-auto min-w-0">
-            <h2 id="entries-title" className="acct-h2">
-              {module === "overview"
-                ? "Hồ sơ cần tra cứu / xử lý"
-                : `Hồ sơ ${currentModule.label.toLowerCase()}`}
-            </h2>
-            <p className="acct-caption">
-              {filter === "ALL"
-                ? "Ngày lập hồ sơ trong kỳ đang chọn"
-                : "Khoản còn mở từ mọi kỳ, không bỏ sót kỳ trước"}
-            </p>
-          </div>
-          <input
-            type="search"
-            aria-label="Tìm hồ sơ kế toán"
-            placeholder="Tìm người, nội dung, công trình…"
-            maxLength={100}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            className={inputStyle}
-            style={{ width: "min(320px, 100%)" }}
-          />
-          {module !== "payroll" && (
-            <button
-              type="button"
-              disabled={busy}
-              className={primaryStyle}
-              onClick={() => startForm()}
-              aria-label={`Lập hồ sơ (loại mặc định ${kinds[module === "advances" ? "ADVANCE" : module === "debts" ? "PAYABLE" : "EXPENSE"]})`}
-            >
-              <Plus size={16} aria-hidden="true" />
-              Lập hồ sơ
-            </button>
-          )}
-        </div>
-        <div style={{ padding: "12px 16px 0" }}><GuidePanel topicId="entry-list" /></div>
-        <div className="acct-seg" style={{ margin: "0 16px 12px" }} role="group" aria-label="Bộ lọc trạng thái hồ sơ">
-          {visibleFilters.map((key) => (
-            <button
-              key={key}
-              type="button"
-              disabled={busy}
-              aria-pressed={filter === key}
-              onClick={() => {
-                setFilter(key);
-                setPage(0);
-              }}
-            >
-              {filters[key]}
-              {filterCount(key) !== null ? ` (${filterCount(key)})` : ""}
-            </button>
-          ))}
-        </div>
-        {loading && (
-          <div style={{ padding: "0 16px 12px" }}>
-            <StateBlock kind="loading" title="Đang tải hồ sơ…" lines={3} />
-          </div>
-        )}
-        {rows.length > 0 && (
-          <div className="overflow-x-auto" style={{ borderTop: "1px solid var(--calm-line)" }}>
-            <table className="acct-table">
-              <thead>
-                <tr>
-                  {[
-                    "Hồ sơ / đối tượng",
-                    "Giá trị / đã thu chi",
-                    "Trạng thái",
-                    "Còn lại / hạn",
-                    "",
-                  ].map((title, i) => (
-                    <th key={i} scope="col">
-                      {title || <span className="sr-only">Thao tác</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td style={{ maxWidth: 360 }}>
-                      <p className="acct-strong">{row.title}</p>
-                      <p className="acct-muted" style={{ marginTop: 2 }}>{row.party}</p>
-                      <p className="acct-caption" style={{ marginTop: 4 }}>
-                        {kinds[row.kind]} · {dateLabel(row.date)} ·{" "}
-                        {row.documents} chứng từ
-                      </p>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <p className="acct-strong acct-num">{money(row.amount)}</p>
-                      <p className="acct-caption" style={{ marginTop: 4 }}>
-                        Đã thu/chi: {money(row.paid)}
-                      </p>
-                    </td>
-                    <td>
-                      <FourStatusBar entry={row} compact />
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <p className="acct-strong acct-num">{money(balance(row))}</p>
-                      <p className="acct-caption" style={{ marginTop: 4 }}>
-                        {row.kind === "ADVANCE"
-                          ? "Ứng đã chi chưa quyết toán"
-                          : `Hạn: ${dateLabel(row.dueDate)}`}
-                      </p>
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={`${buttonStyle} acct-btn--sm`}
-                        onClick={() => void openDetail(row.id)}
-                      >
-                        Mở hồ sơ →
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {!loading && !rows.length && (
-          <div style={{ padding: "0 16px 12px" }}>
-            <StateBlock
-              kind="empty"
-              title="Chưa có hồ sơ phù hợp"
-              message="Chọn nghiệp vụ để lập hồ sơ hoặc đổi kỳ / trạng thái để tra cứu."
-              actionLabel={module !== "payroll" ? "Lập hồ sơ" : undefined}
-              onAction={module !== "payroll" ? () => startForm() : undefined}
+      {module !== "overview" && (
+        <section className="acct-card acct-card--flat" aria-labelledby="entries-title">
+          <div className="acct-grph" style={{ alignItems: "center" }}>
+            <div className="mr-auto min-w-0">
+              <h2 id="entries-title" className="acct-h2">
+                {LIST_TITLE[module] ?? "Hồ sơ"}
+              </h2>
+              <p className="acct-caption">
+                {filter === "ALL"
+                  ? `Hồ sơ lập trong tháng ${month.split("-").reverse().join("/")}`
+                  : "Khoản còn mở của mọi tháng, không bỏ sót tháng trước"}
+              </p>
+            </div>
+            {filter === "ALL" && <label className="acct-label" style={{ margin: 0 }}>
+              Tháng
+              <input
+                type="month"
+                min="2000-01"
+                max="2099-12"
+                value={month}
+                disabled={busy}
+                onChange={(event) => {
+                  setMonth(event.target.value);
+                  setPage(0);
+                }}
+                className={inputStyle}
+                style={{ width: 216, minHeight: 36 }}
+              />
+            </label>}
+            <input
+              type="search"
+              aria-label="Tìm hồ sơ kế toán"
+              placeholder="Tìm người, nội dung, công trình…"
+              maxLength={100}
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              className={inputStyle}
+              style={{ width: "min(300px, 100%)" }}
             />
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={busy || loading}
+              className={`${buttonStyle} acct-btn--sm`}
+              aria-label="Tải lại danh sách hồ sơ và số liệu"
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              Tải lại
+            </button>
           </div>
-        )}
-        <div className="acct-table-foot">
-          <p style={{ marginRight: "auto" }}>Trang {page + 1} · 50 hồ sơ/trang</p>
-          <button
-            type="button"
-            disabled={!page || busy || loading}
-            className={`${buttonStyle} acct-btn--sm`}
-            onClick={() => setPage(page - 1)}
-          >
-            Trước
-          </button>
-          <button
-            type="button"
-            disabled={!hasMore || busy || loading}
-            className={`${buttonStyle} acct-btn--sm`}
-            onClick={() => setPage(page + 1)}
-          >
-            Sau
-          </button>
-        </div>
-      </section>
+          <div className="acct-seg" style={{ margin: "12px 16px" }} role="group" aria-label="Lọc theo trạng thái">
+            {visibleFilters.map((key) => (
+              <button
+                key={key}
+                type="button"
+                disabled={busy}
+                aria-pressed={filter === key}
+                onClick={() => {
+                  setFilter(key);
+                  setPage(0);
+                }}
+              >
+                {filters[key]}
+                {filterCount(key) !== null ? ` (${filterCount(key)})` : ""}
+              </button>
+            ))}
+          </div>
+          {loading && (
+            <div style={{ padding: "0 16px 12px" }}>
+              <StateBlock kind="loading" title="Đang tải hồ sơ…" lines={3} />
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div className="overflow-x-auto" style={{ borderTop: "1px solid var(--calm-line)" }}>
+              <table className="acct-table">
+                <thead>
+                  <tr>
+                    {[
+                      "Khoản / người liên quan",
+                      "Số tiền",
+                      "Trạng thái",
+                      module === "advances" ? "Còn phải quyết toán" : module === "debts" ? "Còn lại / hạn" : "Còn lại",
+                      "",
+                    ].map((title, i) => (
+                      <th key={i} scope="col">
+                        {title || <span className="sr-only">Thao tác</span>}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const overdue = !!row.dueDate && row.dueDate < today() && BigInt(row.remaining || "0") > BigInt(0) && row.status === "APPROVED";
+                    return (
+                      <tr key={row.id}>
+                        <td style={{ maxWidth: 360 }}>
+                          <p className="acct-strong">{row.title}</p>
+                          <p className="acct-muted" style={{ marginTop: 2 }}>{row.party}</p>
+                          <p className="acct-caption" style={{ marginTop: 4 }}>
+                            {kinds[row.kind]} · {dateLabel(row.date)} ·{" "}
+                            {row.documents ? `${row.documents} chứng từ` : row.missingDocumentReason ? "chưa có chứng từ (đã ghi lý do)" : "chưa có chứng từ"}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <p className="acct-strong acct-num">{money(row.amount)}</p>
+                          {BigInt(row.paid || "0") > BigInt(0) && (
+                            <p className="acct-caption" style={{ marginTop: 4 }}>
+                              {row.kind === "ADVANCE" ? "Đã đưa" : `Đã ${verbOf(row.kind)}`}: {money(row.paid)}
+                            </p>
+                          )}
+                        </td>
+                        <td>
+                          <FourStatusBar entry={row} compact />
+                        </td>
+                        <td className="whitespace-nowrap">
+                          <p className={`acct-strong acct-num${overdue ? " acct-danger-text" : ""}`}>{money(balance(row))}</p>
+                          {(row.dueDate || row.kind === "ADVANCE") && (
+                            <p className={`acct-caption${overdue ? " acct-danger-text" : ""}`} style={{ marginTop: 4 }}>
+                              {row.kind === "ADVANCE" ? "Tiền ứng chưa có chứng từ hoặc chưa trả lại" : `${overdue ? "Quá hạn" : "Hạn"} ${dateLabel(row.dueDate)}`}
+                            </p>
+                          )}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className={`${buttonStyle} acct-btn--sm`}
+                            onClick={() => void openDetail(row.id, /^(Ghi đã|Quyết toán)/.test(rowAction(row, actor)) ? "MONEY" : "INFO")}
+                            aria-label={`${rowAction(row, actor)}: ${row.title}`}
+                          >
+                            {rowAction(row, actor)} →
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {!loading && !rows.length && (
+            <div style={{ padding: "0 16px 12px" }}>
+              <StateBlock
+                kind="empty"
+                title={filter === "ALL" ? `Chưa có hồ sơ nào trong tháng ${month.split("-").reverse().join("/")}` : "Không có khoản nào ở trạng thái này"}
+                message={module === "payroll" ? "Lập hồ sơ thanh toán từ danh sách phiếu lương ở trên." : filter === "ALL" ? "Bấm nút ở đầu trang để ghi khoản đầu tiên, hoặc chọn tháng khác." : "Chọn “Trong tháng” để xem mọi hồ sơ của tháng."}
+                actionLabel={module !== "payroll" && MODULE_STARTS[module]?.[0] ? MODULE_STARTS[module]![0].label : undefined}
+                onAction={module !== "payroll" && MODULE_STARTS[module]?.[0] ? () => startForm(MODULE_STARTS[module]![0].kind) : undefined}
+              />
+            </div>
+          )}
+          <div className="acct-table-foot">
+            <p style={{ marginRight: "auto" }}>Trang {page + 1} · 50 hồ sơ/trang</p>
+            <button
+              type="button"
+              disabled={!page || busy || loading}
+              className={`${buttonStyle} acct-btn--sm`}
+              onClick={() => setPage(page - 1)}
+            >
+              Trước
+            </button>
+            <button
+              type="button"
+              disabled={!hasMore || busy || loading}
+              className={`${buttonStyle} acct-btn--sm`}
+              onClick={() => setPage(page + 1)}
+            >
+              Sau
+            </button>
+          </div>
+        </section>
+      )}
       <div className="acct-shield">
         <ShieldCheck size={16} aria-hidden="true" />
         <p style={{ margin: 0 }}>
-          Người lập không tự duyệt. Khoản đã ghi tiền được khóa; sai sót phải
-          lập yêu cầu điều chỉnh có người khác duyệt. Chuyển tiền vẫn thực hiện
-          thủ công bên ngoài hệ thống.
+          Kế toán tự ghi nhận các khoản thu, chi, tạm ứng, công nợ hằng ngày; lương cần chủ duyệt. Khoản đã ghi tiền không sửa
+          trực tiếp: dùng “Báo sai sót” để lập yêu cầu điều chỉnh, người khác duyệt. Hệ thống không chuyển tiền ngân hàng.
         </p>
       </div>
       <Drawer
@@ -1098,7 +1105,7 @@ export default function AccountingWorkspace() {
           )}
           <p className="acct-drawer-eyebrow" style={{ margin: 0 }}>{drawerEyebrow}</p>
         </div>
-        {error && mode !== "closed" && (
+        {error && mode !== "closed" && mode !== "action" && (
           <p role="alert" className="acct-alert" style={{ marginBottom: 12 }}>
             {error}
           </p>
@@ -1120,6 +1127,11 @@ export default function AccountingWorkspace() {
               userId={actor}
               busy={busy}
               request={request}
+              files={pendingFiles}
+              setFiles={setPendingFiles}
+              bankAccounts={bankAccounts}
+              progress={progress}
+              onRecord={() => void recordEntry()}
               onSave={() => void saveDraft()}
               onCancel={() => setMode("closed")}
             />
@@ -1127,16 +1139,28 @@ export default function AccountingWorkspace() {
         )}
         {mode === "detail" && detail && e && act && (
           <>
+            {recorded && recorded.id === e.id && (
+              <div role="status" className="acct-notice" style={{ marginBottom: 12 }}>
+                <p className="acct-strong" style={{ margin: 0 }}>✓ {recorded.text}</p>
+                <p className="acct-caption" style={{ margin: "4px 0 0" }}>
+                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Tạm ứng" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
+                </p>
+                <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
+                  <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>
+                  <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} disabled={busy} onClick={() => { closeDialog(); switchModule("overview"); }}>Về Việc hôm nay</button>
+                </div>
+              </div>
+            )}
             <section className="acct-card acct-card--tight" style={{ background: "var(--calm-canvas)" }}>
               <div className="acct-metrics">
-                <Metric label="Trạng thái hồ sơ" value={statuses[e.status]} />
+                <Metric label="Trạng thái hồ sơ" value={recordState(e).label} />
                 <Metric label="Giá trị hồ sơ" value={money(e.amount)} />
-                <Metric label="Đã thu / chi" value={money(e.paid)} />
+                <Metric label={`Đã ${payVerb(e.kind)}`} value={money(e.paid)} />
                 <Metric
                   label={
                     e.kind === "ADVANCE"
                       ? "Ứng còn phải quyết toán"
-                      : "Còn phải thu / chi"
+                      : `Còn phải ${payVerb(e.kind)}`
                   }
                   value={money(balance(e))}
                 />
@@ -1155,7 +1179,7 @@ export default function AccountingWorkspace() {
               })()}
               <div style={{ marginTop: 12 }}><GuidePanel topicId="entry-detail" /></div>
               <p className="acct-caption">
-                Người lập: {e.creatorName} · Phiên bản {e.version}. Duyệt chỉ cho phép chi/thu; ghi nhận là xác nhận tiền đã chi/thu ngoài hệ thống.
+                Người lập: {e.creatorName} · Phiên bản {e.version}. “Ghi nhận” là đưa khoản này vào sổ; “Ghi đã {payVerb(e.kind)}” là ghi lại tiền đã thực sự đi hoặc về bên ngoài hệ thống; “Đối chiếu” là kiểm tra lại số còn lại.
               </p>
             </section>
             <div
@@ -1210,7 +1234,7 @@ export default function AccountingWorkspace() {
                     />
                   </dl>
                   <h3 className="acct-h3" style={{ margin: "16px 0 8px" }}>
-                    Kiểm tra trước khi gửi / duyệt
+                    {e.kind === "PAYROLL" ? "Kiểm tra trước khi gửi duyệt" : "Kiểm tra trước khi ghi nhận"}
                   </h3>
                   <ul className="acct-list" style={{ fontSize: 14 }}>
                     <Checklist ok={!!e.party}>
@@ -1235,7 +1259,7 @@ export default function AccountingWorkspace() {
                       Công nợ có hạn thanh toán.
                     </Checklist>
                     <Checklist ok={e.status === "APPROVED"}>
-                      Có người khác duyệt trước khi ghi tiền.
+                      {e.kind === "PAYROLL" ? "Có người khác duyệt trước khi ghi tiền." : "Đã ghi nhận vào sổ trước khi ghi tiền."}
                     </Checklist>
                   </ul>
                   {e.status === "REJECTED" && (
@@ -1941,7 +1965,7 @@ export default function AccountingWorkspace() {
               )}
               {action.type === "settlement" &&
                 action.payload.kind === "EXPENSE" && (
-                  <Field label="Lý do chưa có chứng từ (nếu có)">
+                  <Field label="Chưa có chứng từ chi phí? Ghi lý do (cần nếu tab Chứng từ chưa có tệp)">
                     <textarea
                       maxLength={500}
                       value={String(action.payload.missingDocumentReason)}
@@ -1987,12 +2011,7 @@ export default function AccountingWorkspace() {
                 wide
               >
                 <textarea
-                  required={
-                    action.type !== "transition" ||
-                    ["REJECT", "CANCEL", "RESTORE", "REFRESH_PAYROLL"].includes(
-                      String(action.payload.action),
-                    )
-                  }
+                  required={noteRequired(action)}
                   maxLength={1000}
                   value={String(
                     action.payload[
@@ -2011,44 +2030,40 @@ export default function AccountingWorkspace() {
                   }
                   className="acct-textarea"
                 />
-                {(action.type !== "transition" ||
-                  ["REJECT", "CANCEL", "RESTORE", "REFRESH_PAYROLL"].includes(String(action.payload.action))) && (
-                  <p className="acct-hint">Bắt buộc với loại thao tác này.</p>
-                )}
+                {noteRequired(action) ? <p className="acct-hint">Bắt buộc với loại thao tác này.</p> : <p className="acct-hint">Không bắt buộc.</p>}
               </Field>
             </div>
             <p className="acct-caption" style={{ marginBottom: 12 }}>
-              Mặc định: mã yêu cầu mới mỗi lần mở · phiên bản {e.version} · hôm nay · số tiền = còn lại · chuyển khoản.
+              Đã điền sẵn: ngày hôm nay và số tiền còn lại. Sửa nếu thực tế khác. Bấm hai lần cũng không ghi trùng.
             </p>
             <fieldset className="acct-fieldset" style={{ marginBottom: 16 }}>
               <legend>
-                Xác nhận kiểm tra
+                Xác nhận
               </legend>
-              <label className="acct-check" style={{ marginBottom: 8 }}>
-                <input
-                  required
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(event) => setChecked(event.target.checked)}
-                />
-                <span>
-                  Tôi đã kiểm tra đúng đối tượng, hồ sơ nguồn và nội dung chứng từ
-                  / lý do thiếu.
-                </span>
-              </label>
+              {/* One confirmation instead of two: it says exactly what is being confirmed for this action. */}
               <label className="acct-check">
                 <input
                   required
                   type="checkbox"
-                  checked={checkedMoney}
-                  onChange={(event) => setCheckedMoney(event.target.checked)}
+                  checked={checked && checkedMoney}
+                  onChange={(event) => {
+                    setChecked(event.target.checked);
+                    setCheckedMoney(event.target.checked);
+                  }}
                 />
                 <span>
-                  Tôi đã kiểm tra số tiền, trạng thái và nội dung thao tác; ghi
-                  tiền chỉ khi giao dịch thực tế đã diễn ra.
+                  {action.type === "payment" || action.type === "settlement"
+                    ? `Tôi đã kiểm tra người liên quan, số tiền và chứng từ; khoản tiền này đã thực sự ${action.type === "settlement" ? "được quyết toán hoặc trả lại" : payVerb(e.kind)}.`
+                    : "Tôi đã kiểm tra thông tin, số tiền và chứng từ của hồ sơ này."}
                 </span>
               </label>
             </fieldset>
+            {/* the server's answer sits next to the button that was pressed, not at the top of a long form */}
+            {error && (
+              <p role="alert" className="acct-alert" style={{ marginBottom: 12 }}>
+                {error}
+              </p>
+            )}
             <footer className="flex flex-wrap justify-between gap-3" style={{ borderTop: "1px solid var(--calm-line)", paddingTop: 12 }}>
               <button
                 type="button"
@@ -2073,6 +2088,98 @@ export default function AccountingWorkspace() {
     </>,
   );
 }
+/**
+ * Whether the note of an action must be filled (the same rules as before, plus: a payment's note is optional, as on the server).
+ * Rejecting, cancelling, restoring and re-reading payroll always need a reason.
+ */
+function noteRequired(a: { type: string; payload: Record<string, string | number> }): boolean {
+  if (a.type === "payment") return false;
+  if (a.type !== "transition") return true;
+  return ["REJECT", "CANCEL", "RESTORE", "REFRESH_PAYROLL"].includes(String(a.payload.action));
+}
+
+/** The title of the entry form, in the words of the job (the kind can still be changed inside the form). */
+const FORM_TITLE: Record<string, string> = {
+  EXPENSE: "Ghi khoản chi", INCOME: "Ghi khoản thu", ADVANCE: "Đưa tạm ứng", RECEIVABLE: "Ghi khoản phải thu", PAYABLE: "Ghi khoản phải trả",
+  PAYROLL: "Lập hồ sơ trả lương", TRANSFER_OUT: "Ghi chuyển tiền đi", TRANSFER_IN: "Ghi tiền chuyển về",
+};
+
+/** What each job screen shows first: open advances and open debts are listed from every month, not only this one. */
+const DEFAULT_FILTER: Partial<Record<Module, keyof typeof filters>> = { advances: "SETTLEMENT", debts: "PAYMENT" };
+
+/** The buttons at the top of each job screen: the first one is the usual job. */
+const MODULE_STARTS: Partial<Record<Module, { kind: string; label: string }[]>> = {
+  cash: [{ kind: "EXPENSE", label: "Ghi khoản chi" }, { kind: "INCOME", label: "Ghi khoản thu" }],
+  advances: [{ kind: "ADVANCE", label: "Đưa tạm ứng" }],
+  debts: [{ kind: "PAYABLE", label: "Ghi khoản phải trả" }, { kind: "RECEIVABLE", label: "Ghi khoản phải thu" }],
+};
+const LIST_TITLE: Partial<Record<Module, string>> = {
+  cash: "Các khoản thu, chi",
+  advances: "Các khoản tạm ứng",
+  debts: "Các khoản công nợ",
+  payroll: "Hồ sơ trả lương",
+};
+const GUIDE_KEY = (m: Module) => `acct-guide-open-${m}`;
+
+/** "Cách làm" of a job screen: open the first time, then folded (the person can open it again at any time). */
+function ModuleGuide({ module, steps }: { module: Module; steps: string[] }) {
+  const [open, setOpen] = useState<boolean | null>(null);
+  useEffect(() => {
+    try { setOpen(window.localStorage.getItem(GUIDE_KEY(module)) !== "seen"); } catch { setOpen(true); }
+  }, [module]);
+  if (!steps.length || open === null) return null;
+  return (
+    <details
+      className="acct-details acct-card acct-card--tight"
+      open={open}
+      onToggle={(event) => {
+        const isOpen = (event.target as HTMLDetailsElement).open;
+        setOpen(isOpen);
+        if (!isOpen) try { window.localStorage.setItem(GUIDE_KEY(module), "seen"); } catch { /* shown again next time */ }
+      }}
+    >
+      <summary>Cách làm (bấm để {open ? "thu gọn" : "xem"})</summary>
+      <ol className="acct-howto" aria-label="Các bước làm">
+        {steps.map((step, index) => (
+          <li key={step}>
+            <span className="acct-step-no" aria-hidden="true">{index + 1}</span>
+            <span>{step}</span>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+/** The few figures that matter on each job screen, from GET /accounting/summary (books only: never a bank balance). */
+function ModuleFigures({ module, summary, cashIn, cashOut, month }: { module: Module; summary: Summary; cashIn: bigint; cashOut: bigint; month: string }) {
+  const m = month.split("-").reverse().join("/");
+  const tiles: { label: string; value: string; note?: string; accent?: keyof typeof METRIC_ICON }[] =
+    module === "cash"
+      ? [
+          { label: `Đã thu trong tháng ${m}`, value: money(cashIn), note: "Tiền mặt và chuyển khoản đã ghi", accent: "green" },
+          { label: `Đã chi trong tháng ${m}`, value: money(cashOut), note: "Tiền mặt và chuyển khoản đã ghi", accent: "orange" },
+          { label: "Chưa thu/chi xong", value: `${summary.open.payment} khoản`, note: "Đã ghi nhận, còn tiền chưa ghi" },
+        ]
+      : module === "advances"
+        ? [
+            { label: "Tạm ứng chưa quyết toán", value: money(summary.open.advanceBalance), note: "Tất cả các tháng", accent: "violet" },
+          ]
+        : module === "debts"
+          ? [
+              { label: "Công ty còn phải trả", value: money(summary.open.payable), note: "Đã ghi nhận, tất cả các tháng", accent: "amber" },
+              { label: "Khách còn phải trả công ty", value: money(summary.open.receivable), note: "Đã ghi nhận, tất cả các tháng", accent: "blue" },
+              { label: "Quá hạn", value: `${summary.open.overdue} khoản`, note: summary.open.overdue ? "Bấm bộ lọc “Quá hạn” để xem" : "Không có khoản quá hạn" },
+            ]
+          : [];
+  if (!tiles.length) return null;
+  return (
+    <div className="acct-metrics" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+      {tiles.map((t) => <Metric key={t.label} label={t.label} value={t.value} note={t.note} accent={t.accent} />)}
+    </div>
+  );
+}
+
 const METRIC_ICON = { green: ArrowDownLeft, orange: ArrowUpRight, blue: HandCoins, amber: Receipt, violet: Wallet } as const;
 function Metric({ label, value, note, accent }: { label: string; value: string; note?: string; accent?: keyof typeof METRIC_ICON }) {
   const Icon = accent ? METRIC_ICON[accent] : null;

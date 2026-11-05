@@ -4,10 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
+  Banknote,
   BarChart3,
   FileText,
   GitCompareArrows,
+  HandCoins,
   ListTodo,
+  Receipt,
   Settings,
   Wallet,
 } from "lucide-react";
@@ -26,8 +29,16 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
 export const isAccountingRole = (role: string | null | undefined) => !!role && ACCOUNTING_ROLES.includes(role);
 
-/** Bảy mục của thanh tab phụ Kế toán (TARGET-IA §2.3). URL không đổi; "Báo cáo" = /accounting/cofounder, "Thiết lập" = /accounting/accounts (+ /accounting/guide). */
-export type AccountingSection = "overview" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings";
+/**
+ * One menu for the whole of Kế toán (accounting UX redesign): the everyday jobs first (Hôm nay, Thu & Chi, Tạm ứng, Công nợ, Lương),
+ * then the bank side, reports and settings. There is no second menu inside the page any more. URLs do not change:
+ * the five jobs live on /accounting (switched in place), "Báo cáo" = /accounting/cofounder, "Thiết lập" = /accounting/accounts (+ guide).
+ * "entries" and "worklist" stay as section ids for older callers and visual guides.
+ */
+export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
+export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings";
+export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
+export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
 interface SectionItem {
   id: AccountingSection;
@@ -38,15 +49,18 @@ interface SectionItem {
   match: string[];
 }
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
-  // Spec 34 §9: the menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
+  // The menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
   // stays reachable at the end until it is retired (gate 5).
-  { id: "overview", label: "Việc của tôi", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
-  { id: "cashflow", label: "Tiền & đối soát", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
-  { id: "bank", label: "Sao kê", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
-  { id: "entries", label: "Hồ sơ thu chi", href: "/accounting", icon: FileText, match: [] },
+  { id: "overview", label: "Việc hôm nay", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
+  { id: "cash", label: "Thu & Chi", href: "/accounting", icon: FileText, match: [] },
+  { id: "advances", label: "Tạm ứng", href: "/accounting", icon: HandCoins, match: [] },
+  { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
+  { id: "payroll", label: "Lương", href: "/accounting", icon: Banknote, match: [] },
+  { id: "bank", label: "Sao kê & đối soát", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
+  { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
   { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
   { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide"] },
-  { id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
+  { id: "cashbook", label: "Sổ quỹ (cũ)", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
 ];
 
 /** The two views inside "Sao kê": the lines still to process, and importing / reconciling statements. */
@@ -91,14 +105,15 @@ export function useClientRole(): string | null {
 export interface AccountingSubTabsProps {
   active?: AccountingSection;
   count?: number | null;
-  /** Khi có: "Tổng quan"/"Hồ sơ" là nút đổi module tại chỗ (trên /accounting), các mục khác vẫn là liên kết. */
-  onSelect?: (section: "overview" | "entries") => void;
+  /** Khi có (trên /accounting): năm việc hằng ngày là nút đổi màn tại chỗ; các mục khác vẫn là liên kết. */
+  onSelect?: (section: AccountingModuleSection) => void;
   pathname?: string;
 }
 
 /**
- * Thanh tab phụ Kế toán (Calm Enterprise · SubTabs). Dùng cùng CSS `calm-subtabs` của primitive SubTabs;
- * khác SubTabs ở chỗ hai mục "Tổng quan" / "Hồ sơ" cùng trỏ /accounting (không thêm query) nên là nút đổi module tại chỗ.
+ * Thanh menu Kế toán (Calm Enterprise · SubTabs). Dùng cùng CSS `calm-subtabs` của primitive SubTabs;
+ * năm việc hằng ngày cùng trỏ /accounting (không thêm query) nên là nút đổi màn tại chỗ khi đang ở /accounting,
+ * và là liên kết kèm yêu cầu mở đúng màn khi đang ở trang khác.
  */
 export function AccountingSubTabs({ active, count, onSelect, pathname }: AccountingSubTabsProps) {
   const routerPath = usePathname();
@@ -118,11 +133,11 @@ export function AccountingSubTabs({ active, count, onSelect, pathname }: Account
               {hasCount && <Chip tone={count! > 0 ? "warn" : "mute"} aria-hidden="true">{count}</Chip>}
             </>
           );
-          const inPage = onSelect && (item.id === "overview" || item.id === "entries");
+          const inPage = onSelect && isModuleSection(item.id);
           return (
             <li key={item.id} className="calm-subtabs-li">
               {inPage ? (
-                <button type="button" className="calm-subtab" aria-current={isActive ? "page" : undefined} onClick={() => onSelect(item.id as "overview" | "entries")}>
+                <button type="button" className="calm-subtab" aria-current={isActive ? "page" : undefined} aria-label={label} onClick={() => onSelect(item.id as AccountingModuleSection)}>
                   {inner}
                 </button>
               ) : (
@@ -131,7 +146,7 @@ export function AccountingSubTabs({ active, count, onSelect, pathname }: Account
                   className="calm-subtab"
                   aria-current={isActive ? "page" : undefined}
                   aria-label={label}
-                  onClick={item.id === "entries" ? () => requestAccountingModule("cash") : item.id === "overview" ? () => requestAccountingModule("overview") : undefined}
+                  onClick={isModuleSection(item.id) ? () => requestAccountingModule(item.id as Module) : undefined}
                 >
                   {inner}
                 </Link>
@@ -147,7 +162,7 @@ export function AccountingSubTabs({ active, count, onSelect, pathname }: Account
 export interface AccountingShellProps {
   section: AccountingSection;
   children: React.ReactNode;
-  onSelectSection?: (section: "overview" | "entries") => void;
+  onSelectSection?: (section: AccountingModuleSection) => void;
   /** Mặc định: đếm việc khi vai trò được phép. Truyền false để tắt (ví dụ màn chưa xác định quyền). */
   countEnabled?: boolean;
   /** Which visual guide to show (defaults to the section). */

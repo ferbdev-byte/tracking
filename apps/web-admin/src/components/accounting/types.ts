@@ -96,60 +96,58 @@ export const modules: {
 }[] = [
   {
     id: "overview",
-    label: "Việc của tôi",
-    description: "Việc cần làm hôm nay theo đúng thứ tự, và các số tổng hợp.",
+    label: "Việc hôm nay",
+    description: "Việc cần làm hôm nay, tiền công ty và các nút bắt đầu một việc.",
     steps: [],
   },
   {
     id: "cash",
     label: "Thu & Chi",
     description:
-      "Mỗi khoản tiền có hồ sơ, người duyệt, chứng từ và từng lần thu/chi.",
+      "Mỗi khoản thu hoặc chi là một hồ sơ: số tiền, người nhận hoặc trả, chứng từ và từng lần tiền đi hoặc về.",
     steps: [
-      "Lập hồ sơ",
-      "Kiểm tra & gửi",
-      "Người khác duyệt",
-      "Ghi thu / chi",
-      "Đối chiếu",
+      "Bấm “Ghi khoản chi” hoặc “Ghi khoản thu”.",
+      "Điền khoản gì, của ai, số tiền và ngày.",
+      "Đính kèm chứng từ, hoặc ghi lý do chưa có.",
+      "Chọn tiền đã đi/về chưa, kiểm tra lại rồi bấm Ghi nhận. Không cần người khác duyệt.",
+      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Sao kê & đối soát”.",
     ],
   },
   {
     id: "advances",
     label: "Tạm ứng",
     description:
-      "Tách số đề nghị, số đã chi, chi phí đã quyết toán và tiền đã hoàn.",
+      "Tiền đưa trước cho một người đi mua hoặc đi công tác. Sau đó người đó nộp chứng từ, hoặc trả lại tiền thừa.",
     steps: [
-      "Đề nghị ứng",
-      "Kiểm tra & gửi",
-      "Duyệt số tiền",
-      "Chi thực tế",
-      "Quyết toán / hoàn",
+      "Bấm “Đưa tạm ứng”: ghi người nhận, số tiền, mục đích.",
+      "Chọn đã đưa tiền chưa rồi bấm Ghi nhận.",
+      "Người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn quyết toán chi phí.",
+      "Có tiền thừa trả lại: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn đã nhận lại tiền.",
+      "Khoản còn treo hiện ở “Việc hôm nay” cho đến khi quyết toán xong.",
     ],
   },
   {
     id: "debts",
     label: "Công nợ",
     description:
-      "Theo dõi phải thu / phải trả, ngày đến hạn và thanh toán từng phần.",
+      "Khách còn nợ công ty (phải thu) và công ty còn nợ nhà cung cấp (phải trả), có hạn thanh toán.",
     steps: [
-      "Lập khoản nợ",
-      "Chứng từ & hạn",
-      "Duyệt",
-      "Thanh toán từng lần",
-      "Đối chiếu / tất toán",
+      "Ghi khoản phải thu hoặc phải trả, kèm hạn thanh toán.",
+      "Khi tiền về hoặc đi: mở khoản nợ, bấm “Ghi đã thu” hoặc “Ghi đã trả”.",
+      "Trả nhiều lần được; số còn lại hệ thống tự tính.",
+      "Khoản đến hạn hoặc quá hạn hiện ở “Việc hôm nay”.",
     ],
   },
   {
     id: "payroll",
     label: "Lương",
     description:
-      "Nhập công và phát phiếu tại Công & Lương; theo dõi thanh toán tại đây.",
+      "Bảng lương làm ở Công & Lương. Ở đây lập hồ sơ trả lương cho từng phiếu đã phát hành, gửi chủ duyệt, rồi ghi tiền đã trả.",
     steps: [
-      "Nhập Excel công",
-      "Kiểm tra & phát phiếu",
-      "Duyệt thanh toán",
-      "Chuyển tiền thủ công",
-      "Ghi nhận & đối chiếu",
+      "Hoàn tất và phát hành bảng lương ở Công & Lương.",
+      "Bấm “Lập hồ sơ thanh toán” ở từng phiếu lương bên dưới.",
+      "Mở hồ sơ, kiểm tra rồi gửi chủ duyệt. Lương luôn cần người duyệt riêng.",
+      "Chuyển tiền bên ngoài hệ thống, rồi ghi đã trả trong hồ sơ.",
     ],
   },
 ];
@@ -205,11 +203,11 @@ export const actions: Record<string, string> = {
 };
 export const filters = {
   ALL: "Trong tháng",
-  DRAFT: "Nháp / bổ sung",
+  DRAFT: "Bản nháp / bị trả lại",
   REVIEW: "Chờ duyệt",
-  PAYMENT: "Chờ thu / chi",
+  PAYMENT: "Chưa thu/chi xong",
   SETTLEMENT: "Ứng chưa quyết toán",
-  OVERDUE: "Nợ quá hạn",
+  OVERDUE: "Quá hạn",
   RECONCILE: "Chưa đối chiếu",
 };
 export const money = (value: string | bigint) =>

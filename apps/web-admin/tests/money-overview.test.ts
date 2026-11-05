@@ -53,7 +53,7 @@ test("the money screen reads ONLY the shared metrics source and writes nothing",
   assert.ok(ui.includes("tiền riêng") && ui.includes("Chưa tính được"));
 });
 test("'Dòng tiền' is renamed, not hidden: same URL, and the old funding / sync / per-account blocks are still on the page", () => {
-  assert.ok(shell.includes('label: "Tiền & đối soát", href: "/accounting/cashflow"'));
+  assert.ok(shell.includes('label: "Tiền công ty", href: "/accounting/cashflow"'));
   for (const s of ["<MoneyOverview />", "Đề xuất ghép tiền cấp", "Lịch sử tiền cấp", "Trạng thái đồng bộ ngân hàng", "Tiền vào, tiền ra theo tài khoản"]) assert.ok(page.includes(s), s);
   assert.ok(!page.includes("Còn chưa quyết toán"), "the old conflicting 'unsettled' tile is gone");
 });

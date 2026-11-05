@@ -46,15 +46,18 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
   assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");
 });
-test("menu follows the day (spec 34 §9); old URLs keep working; the count sits on Việc của tôi", () => {
+test("one menu that follows the day (UX redesign); old URLs keep working; the count sits on Việc hôm nay", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(labels, ["Việc của tôi", "Tiền & đối soát", "Sao kê", "Hồ sơ thu chi", "Báo cáo", "Thiết lập", "Sổ quỹ ACB (cũ)"]);
+  assert.deepEqual(labels, ["Việc hôm nay", "Thu & Chi", "Tạm ứng", "Công nợ", "Lương", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập", "Sổ quỹ (cũ)"]);
   assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
   assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));
   const wl = readFileSync(join(__dirname, "../src/app/accounting/worklist/page.tsx"), "utf8");
   assert.ok(wl.includes('section="bank"') && wl.includes("BankSubNav"));
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
-  assert.ok(ws.includes("<MyWork") && ws.includes('"Việc của tôi"'));
+  assert.ok(ws.includes("<MyWork"));
+  assert.ok(!ws.includes('aria-label="Nghiệp vụ kế toán"'), "no second menu inside the page");
+  const types = readFileSync(join(__dirname, "../src/components/accounting/types.ts"), "utf8");
+  assert.ok(types.includes('label: "Việc hôm nay"'));
 });
 console.log(`\n${passed} passed`);

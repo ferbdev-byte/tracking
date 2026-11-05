@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  Draft, STEPS, validateStep, firstIncompleteStep, toRequestBody, groupDigits, digitsOnly, validAmount,
+  Draft, STEPS, stepsFor, payOf, validateStep, firstIncompleteStep, toRequestBody, groupDigits, digitsOnly, validAmount,
   saveLocalDraft, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, DRAFT_TTL_MS, isBlank, filledFields,
 } from "../src/components/accounting/entryForm";
 
@@ -17,8 +17,16 @@ const memory = () => {
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
 
-test("steps: four, in the order who → money → notes → review", () => {
-  assert.deepEqual(STEPS.map((s) => s.id), ["who", "money", "notes", "review"]);
+test("steps: five, in the order who → money → notes → pay → review; 'pay' only for a new, non-payroll record", () => {
+  assert.deepEqual(STEPS.map((s) => s.id), ["who", "money", "notes", "pay", "review"]);
+  assert.deepEqual(stepsFor("EXPENSE", false).map((s) => s.id), ["who", "money", "notes", "pay", "review"]);
+  assert.deepEqual(stepsFor("PAYROLL", false).map((s) => s.id), ["who", "money", "notes", "review"], "payroll keeps its approver");
+  assert.deepEqual(stepsFor("EXPENSE", true).map((s) => s.id), ["who", "money", "notes", "review"], "an edited draft is recorded from the record");
+});
+test("payment answers: drafts saved before the 'pay' step get safe defaults (nothing pre-answered)", () => {
+  const p = payOf(blank());
+  assert.equal(p.paidNow, ""); assert.equal(p.payMethod, "CASH"); assert.equal(p.payReference, "");
+  assert.equal(payOf(blank({ paidNow: "yes", payReference: "PC-1" })).payReference, "PC-1");
 });
 
 test("validation: step 1 needs content and a counterparty, and says how to fix it", () => {
@@ -155,7 +163,7 @@ test("workspace: uses the wizard, sends the version on edit, clears the local dr
 });
 
 test("copy: plain Vietnamese guidance exists for every step and every kind", () => {
-  for (const id of ["who", "money", "notes", "review"]) assert.match(src, new RegExp(`${id}: "`));
+  for (const id of ["who", "money", "notes", "pay", "review"]) assert.match(src, new RegExp(`${id}: "`));
   for (const k of ["INCOME", "EXPENSE", "ADVANCE", "RECEIVABLE", "PAYABLE", "PAYROLL"]) assert.match(src, new RegExp(`${k}: "`));
 });
 

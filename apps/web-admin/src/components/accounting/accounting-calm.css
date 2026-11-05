@@ -570,3 +570,26 @@ select.acct-input { padding-right: 28px; }
 .acct-mark--wait { background: var(--calm-surface-sunken); color: var(--calm-ink-muted); }
 .acct-mark--lg { width: 32px; height: 32px; font-size: 16px; }
 .acct-done { display: flex; gap: 12px; align-items: center; padding: 16px 0; }
+
+/* ── Accounting UX redesign (2026-11-05): "Việc hôm nay" layout, start list, recent records, per-screen "Cách làm" ── */
+.acct-today { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 1099.98px) { .acct-today { grid-template-columns: minmax(0, 1fr); } .acct-today > .acct-start { order: -1; } }
+.acct-start { position: sticky; top: 0; }
+@media (max-width: 1099.98px) { .acct-start { position: static; } }
+.acct-want--list { grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+.acct-want--list > button { min-height: 56px; padding: 10px 12px; }
+.acct-want--list .acct-want-t { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 1099.98px) { .acct-want--list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } }
+.acct-recent { list-style: none; margin: 0; padding: 0; }
+.acct-recent > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--calm-line); }
+.acct-recent > li:first-child { border-top: 0; }
+.acct-howto { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.acct-howto > li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+.acct-howto .acct-step-no { width: 24px; height: 24px; font-size: 12px; }
+/* One menu with ten entries: below 1440 px the icons go, so every entry stays visible at 1366 × 768 (the labels carry the meaning). */
+@media (max-width: 1439.98px) { .acct .calm-subtab > svg { display: none; } }
+.acct-money-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.acct-money-row > .acct-metric { min-width: 0; }
+.acct-money-none { grid-column: span 4; }
+@media (max-width: 1279.98px) { .acct-money-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acct-money-none { grid-column: span 3; } }
+@media (max-width: 767.98px) { .acct-money-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acct-money-none { grid-column: span 2; } }
