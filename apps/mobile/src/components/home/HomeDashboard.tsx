@@ -8,7 +8,7 @@ import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck, Cloud, CloudOff, Banknote, FileSpreadsheet, CalendarDays, CalendarCheck, PenLine, Users, MapPinOff, FileText, ListChecks, Bell, Clock, Camera, ChevronDown, ChevronUp } from 'lucide-react-native';
 import AnimatedButton from '../AnimatedButton';
-import { Button, Card, Chip, ChipTone, CountUp, ListRow, LivePulse, Skeleton, StateView } from '../ui';
+import { Button, Card, Chip, ChipTone, CountUp, FigureTile, ListRow, LivePulse, Skeleton, StateView } from '../ui';
 import ScreenReveal from '../ui/ScreenReveal';
 import { SHIFT_HOURS, SHIFT_TIMES, privacyDay, trackingWindowOpen } from '../../services/ShiftPrivacy';
 import { theme } from '../../theme';
@@ -206,21 +206,20 @@ export default function HomeDashboard(p: HomeDashboardProps) {
         <Text style={s.note}>Theo phạm vi phòng/đội bạn được giao, cùng số liệu với tab Đội.</Text>
       </View></Card>}
 
-      {p.finance !== undefined && <Card><View style={s.stack}>
+      {/* Counts of work items: plain white tiles, as on the web (counts take no tint). */}
+      {p.finance !== undefined && <View style={s.section}>
         <View style={s.row}>
           <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Kế toán hôm nay</Text>
           <Button title="Mở Kế toán" variant="ghost" size="sm" onPress={() => p.onNavigate(financeRoute)} />
         </View>
         {p.financeError ? <StateView kind="error" title="Chưa tải được việc kế toán." onRetry={p.onRetryFinance} />
-          : !p.finance ? <Skeleton height={72} />
-          : <View style={s.grid}>
+          : !p.finance ? <Skeleton height={88} borderRadius={theme.radius.card} />
+          : <View style={s.tileRow}>
             {([['Việc cần xử lý', p.finance.tasks], ['Thiếu chứng từ', p.finance.missing],
-              ...(p.finance.adjustments === null ? [] : [['Điều chỉnh lương chờ duyệt', p.finance.adjustments]])] as [string, number][]).map(([k, n], i) =>
-              <AnimatedButton key={k} onPress={() => p.onNavigate(financeRoute)} accessibilityRole="button" accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={[s.cell, i > 0 && s.cellLine]}>
-                <CountUp value={n} format={String} style={s.cellVal} /><Text style={s.cellKey}>{k}</Text>
-              </AnimatedButton>)}
+              ...(p.finance.adjustments === null ? [] : [['Điều chỉnh lương chờ duyệt', p.finance.adjustments]])] as [string, number][]).map(([k, n]) =>
+              <FigureTile key={k} label={k} value={n} format={String} onPress={() => p.onNavigate(financeRoute)} accessibilityLabel={`${k}: ${n}, mở Kế toán`} style={s.tileCell} />)}
           </View>}
-      </View></Card>}
+      </View>}
 
       <TodayTimeline items={p.timeline === undefined ? [] : p.timeline} onHistory={() => p.onNavigate('CheckinHistory')} />
       <RouteWeek route={p.route ?? null} checkins={p.routeCheckins ?? 0} week={week} />
@@ -229,16 +228,12 @@ export default function HomeDashboard(p: HomeDashboardProps) {
           <Text style={[s.h2, { flex: 1 }]} accessibilityRole="header">Tháng {rule.month} của bạn</Text>
           {p.salary ? <Button title={showMoney ? 'Ẩn số tiền' : 'Hiện số tiền'} variant="ghost" size="sm" onPress={() => setShowMoney(v => !v)} accessibilityLabel={showMoney ? 'Ẩn số tiền lương' : 'Hiện số tiền lương'} /> : null}
         </View>
-        <View style={[s.grid, s.panel]}>
-          <AnimatedButton onPress={() => p.onNavigate('PayrollList')} accessibilityRole="button" accessibilityLabel={`Công chuẩn tháng ${rule.month}: ${rule.standard} công, ${rule.days} ngày trừ 4`} style={s.cell}>
-            <Text style={s.cellKey}>Công chuẩn</Text><Text style={s.cellVal}>{rule.standard}</Text><Text style={s.note}>{rule.days} ngày − 4</Text>
-          </AnimatedButton>
-          <View style={[s.cell, s.cellLine]} accessible accessibilityLabel={`Ngày nghỉ: 4 Chủ nhật, ngày ${rule.sundays.join(', ')}`}>
-            <Text style={s.cellKey}>Ngày nghỉ</Text><Text style={s.cellVal}>4 CN</Text><Text style={s.note}>{rule.sundays.join(' · ')}</Text>
-          </View>
-          <AnimatedButton onPress={() => p.onNavigate('SalaryList')} accessibilityRole="button" accessibilityLabel={`${salaryAria}. ${sheetLine}`} style={[s.cell, s.cellLine]}>
-            <Text style={s.cellKey}>{salaryLabel}</Text><Text style={[s.cellVal, s.cellMoney]} numberOfLines={1} adjustsFontSizeToFit>{salaryValue}</Text><Text style={s.note}>{sheetLine}</Text>
-          </AnimatedButton>
+        {/* The web's tint for the same meaning (HR cards): work time blue, days off violet. The salary has no web tile: white. */}
+        <View style={s.tileRow}>
+          <FigureTile tint="blue" label="Công chuẩn" value={rule.standard} format={String} note={`${rule.days} ngày − 4`} onPress={() => p.onNavigate('PayrollList')}
+            accessibilityLabel={`Công chuẩn tháng ${rule.month}: ${rule.standard} công, ${rule.days} ngày trừ 4`} style={s.tileCell} />
+          <FigureTile tint="violet" label="Ngày nghỉ" value="4 CN" note={rule.sundays.join(' · ')} accessibilityLabel={`Ngày nghỉ: 4 Chủ nhật, ngày ${rule.sundays.join(', ')}`} style={s.tileCell} />
+          <FigureTile label={salaryLabel} value={salaryValue} note={sheetLine} onPress={() => p.onNavigate('SalaryList')} accessibilityLabel={`${salaryAria}. ${sheetLine}`} style={s.tileCell} />
         </View>
       </View>
 
@@ -316,14 +311,10 @@ const s = StyleSheet.create({
   teamBar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2 },
   teamKey: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   teamDot: { width: 8, height: 8, borderRadius: 4 },
-  // A hairline grid of figures (the web's stat strip): no tinted boxes, one line between cells.
+  // One white panel for lists; figures sit in tiles (ui/FigureTile), tinted only where the web tints the same meaning.
   panel: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
-  grid: { flexDirection: 'row' },
-  cell: { flex: 1, minWidth: 0, minHeight: 88, paddingHorizontal: sp.s3, paddingVertical: sp.s3, gap: 2, justifyContent: 'center' },
-  cellLine: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line },
-  cellKey: { ...t.caption, color: c.inkMuted },
-  cellVal: { fontSize: 24, lineHeight: 32, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
-  cellMoney: { fontSize: 16, lineHeight: 22 },
+  tileRow: { flexDirection: 'row', gap: sp.s2 },
+  tileCell: { flex: 1 },
   countChip: { alignSelf: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: sp.s3 },
   tile: { width: '25%', minHeight: 84, gap: 6, alignItems: 'center' },

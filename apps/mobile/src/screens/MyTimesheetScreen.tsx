@@ -6,7 +6,8 @@ import axios from 'axios';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { getAuthToken } from '../services/TokenStorage';
 import { theme } from '../theme';
-import { Card, ScreenHeader, StateView, Skeleton } from '../components/ui';
+import { Card, FigureTile, ScreenHeader, StateView, Skeleton } from '../components/ui';
+import type { TintName } from '../theme/designTokens';
 import { hapticFeedback } from '../utils/haptics';
 import {
   calendarCells, DAY_LABEL, DayState, dayTitle, hours, initialDay, monthRange, shiftMonth, TimesheetDay, TimesheetSummary, vnToday,
@@ -23,22 +24,24 @@ export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = {
 
 interface Data { summary: TimesheetSummary | null; details: TimesheetDay[] }
 
-/** The month in figures: a hairline 3 × 2 grid (no tinted boxes); a small dot in the day colour links each figure to the calendar. */
+/** The month in figures, 3 × 2, as the web's HR tiles (owner 06/11/2026, option 3): work time blue, overtime amber, leave and
+ *  absence violet. Late arrivals and unclosed shifts have no web tile, so they stay white; a count that is not zero takes the
+ *  status colour, as the web's notes do (late, unexcused absence: danger; unclosed shift: warning). */
 export function SummaryTiles({ s }: { s: TimesheetSummary | null }) {
-  const t: [string, string, string][] = [
-    ['Ngày công', String(s?.totalWorkDays ?? 0), DAY_COLOR.ok.bg],
-    ['Đi trễ', String(s?.lateCount ?? 0), c.warningText],
-    ['Tăng ca', s?.totalOvertimeHours ? `${(Math.round(s.totalOvertimeHours * 10) / 10).toLocaleString('vi-VN')}h` : '0h', c.inkSubtle],
-    ['Nghỉ phép', String(s?.approvedLeaveDays ?? 0), DAY_COLOR.leave.bg],
-    ['Vắng', String(s?.unauthorizedLeaveDays ?? 0), DAY_COLOR.absent.bg],
-    ['Quên kết ca', String(s?.forgotEndShiftDays ?? 0), DAY_COLOR.forgot.fg],
+  const late = s?.lateCount ?? 0, absent = s?.unauthorizedLeaveDays ?? 0, forgot = s?.forgotEndShiftDays ?? 0;
+  const t: [string, string, TintName | undefined, 'warn' | 'danger' | undefined][] = [
+    ['Ngày công', String(s?.totalWorkDays ?? 0), 'blue', undefined],
+    ['Đi trễ', String(late), undefined, late ? 'danger' : undefined],
+    ['Tăng ca', s?.totalOvertimeHours ? `${(Math.round(s.totalOvertimeHours * 10) / 10).toLocaleString('vi-VN')}h` : '0h', 'amber', undefined],
+    ['Nghỉ phép', String(s?.approvedLeaveDays ?? 0), 'violet', undefined],
+    ['Vắng', String(absent), 'violet', absent ? 'danger' : undefined],
+    ['Quên kết ca', String(forgot), undefined, forgot ? 'warn' : undefined],
   ];
   return (
     <View style={st.tiles}>
-      {t.map(([k, v, dot], i) => (
-        <View key={k} style={[st.tile, i % 3 > 0 && st.tileLeft, i > 2 && st.tileTop]} accessible accessibilityLabel={`${k}: ${v}`}>
-          <View style={st.tileHead}><View style={[st.tileDot, { backgroundColor: dot }]} /><Text style={st.tileKey} numberOfLines={1}>{k}</Text></View>
-          <Text style={st.tileVal}>{v}</Text>
+      {[t.slice(0, 3), t.slice(3)].map((row, r) => (
+        <View key={r} style={st.tileRow}>
+          {row.map(([k, v, tint, tone]) => <FigureTile key={k} label={k} value={v} tint={tint} valueTone={tone} accessibilityLabel={`${k}: ${v}`} style={st.tileCell} />)}
         </View>
       ))}
     </View>
@@ -136,14 +139,9 @@ const st = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   monthBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   month: { flex: 1, textAlign: 'center', ...theme.typography.sectionTitle, color: c.ink },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
-  tile: { width: '33.333%', padding: theme.spacing.s3, gap: 2 },
-  tileLeft: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line },
-  tileTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tileDot: { width: 8, height: 8, borderRadius: 4 },
-  tileKey: { ...theme.typography.caption, color: c.inkMuted, flexShrink: 1 },
-  tileVal: { fontSize: 22, lineHeight: 28, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
+  tiles: { gap: theme.spacing.sm },
+  tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  tileCell: { flex: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dow: { width: `${100 / 7}%`, textAlign: 'center', ...theme.typography.captionBold, color: c.inkMuted, paddingBottom: 4 },
   cellWrap: { width: `${100 / 7}%`, padding: 3 },

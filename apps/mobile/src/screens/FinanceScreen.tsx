@@ -4,9 +4,10 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, TextInput, Pressabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus } from 'lucide-react-native';
+import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt } from 'lucide-react-native';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
-import { Button, Card, CountUp, ListRow, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
+import { Button, Card, FigureTile, ListRow, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
+import type { TintName } from '../theme/designTokens';
 import { hapticFeedback } from '../utils/haptics';
 import { formatVnTime } from '../components/DatePickerModal';
 import {
@@ -67,23 +68,26 @@ export function AdjustmentCard({ a, me, onDone }: { a: Adjustment; me: Me; onDon
   );
 }
 
-/** The month in figures: a hairline 2 × 2 grid like the web's stat strip (no tinted boxes); each figure rolls once to its value. */
+/** The month in figures, 2 × 2, as the web's tinted tiles (owner 06/11/2026, option 3): the same tint and icon as the web
+ *  for the same meaning (Kế toán › Việc của tôi), except money out, which is slate in the app instead of the web's orange.
+ *  Each figure rolls once to its value. */
 export function MonthTiles({ cash, open }: { cash: CashRow[]; open: OpenFigures | null }) {
   const t = cashTotals(cash);
   const overdue = open?.overdue ? `${open.overdue} quá hạn` : null;
-  const tiles: [string, number, string | null][] = [
-    ['Thu tháng này', t.in, null],
-    ['Chi tháng này', t.out, null],
-    ['Còn phải thu', Number(open?.receivable ?? 0) || 0, null],
-    ['Còn phải trả', Number(open?.payable ?? 0) || 0, overdue],
+  const tiles: [string, number, TintName, typeof Receipt, string | null][] = [
+    ['Thu tháng này', t.in, 'green', ArrowDownLeft, null],
+    ['Chi tháng này', t.out, 'slate', ArrowUpRight, null],
+    ['Còn phải thu', Number(open?.receivable ?? 0) || 0, 'blue', HandCoins, null],
+    ['Còn phải trả', Number(open?.payable ?? 0) || 0, 'amber', Receipt, overdue],
   ];
   return (
     <View style={s.tiles}>
-      {tiles.map(([k, v, alert], i) => (
-        <View key={k} style={[s.tile, i % 2 === 1 && s.tileLeft, i > 1 && s.tileTop]} accessible accessibilityLabel={`${k}${alert ? ` · ${alert}` : ''}: ${vnd(v, false)} đồng`}>
-          <Text style={s.tileKey} numberOfLines={1}>{k}</Text>
-          <CountUp value={Math.round(v)} format={n => vnd(n, false)} style={s.tileVal} numberOfLines={1} />
-          {alert ? <Text style={s.tileAlert}>{alert}</Text> : null}
+      {[tiles.slice(0, 2), tiles.slice(2)].map((row, r) => (
+        <View key={r} style={s.tileRow}>
+          {row.map(([k, v, tint, Icon, alert]) => (
+            <FigureTile key={k} label={k} value={Math.round(v)} format={n => vnd(n, false)} tint={tint} icon={Icon} note={alert ?? undefined} noteTone="warn"
+              accessibilityLabel={`${k}${alert ? ` · ${alert}` : ''}: ${vnd(v, false)} đồng`} style={s.tileCell} />
+          ))}
         </View>
       ))}
     </View>
@@ -195,18 +199,14 @@ export default function FinanceScreen({ navigation, route }: any) {
       <ScrollView contentContainerStyle={[s.content, asTab && { paddingBottom: TAB_BAR_HEIGHT + 48 }]} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
-          <Card padding="xs">
-            <View style={s.balanceBox}>
-              <Text style={s.hint}>Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)</Text>
-              {balance === null ? <Skeleton height={36} width="60%" borderRadius={theme.radius.control} />
-                : !balance.ok ? <Text style={s.error}>Chưa tải được số dư.</Text>
-                : balance.value === null ? <Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text>
-                : <CountUp value={Math.round(Number(balance.value) || 0)} format={n => vnd(n)} style={s.balance} accessibilityLabel={`Số dư ${vnd(balance.value)}`} />}
-              {updated ? <Text style={s.hint}>Cập nhật {formatVnTime(updated)}</Text> : null}
-            </View>
-            {summary === null ? <View style={s.balanceBox}><Skeleton height={96} borderRadius={theme.radius.control} /></View>
-              : summary.ok ? <MonthTiles cash={summary.value.cash} open={summary.value.open} /> : <Text style={[s.error, s.balanceBox]}>Chưa tải được số liệu tháng.</Text>}
-          </Card>
+          {/* The books balance is blue, like the web's Sổ quỹ "Số dư hệ thống cuối kỳ". */}
+          {balance === null ? <Skeleton height={124} borderRadius={theme.radius.card} />
+            : !balance.ok ? <Card><Text style={s.error}>Chưa tải được số dư.</Text></Card>
+            : balance.value === null ? <Card><Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Card>
+            : <FigureTile size="lg" tint="blue" icon={Landmark} label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={Math.round(Number(balance.value) || 0)} format={n => vnd(n)}
+                note={updated ? `Cập nhật ${formatVnTime(updated)}` : undefined} accessibilityLabel={`Số dư ${vnd(balance.value)}`} />}
+          {summary === null ? <Skeleton height={232} borderRadius={theme.radius.card} />
+            : summary.ok ? <MonthTiles cash={summary.value.cash} open={summary.value.open} /> : <Text style={s.error}>Chưa tải được số liệu tháng.</Text>}
 
           <Button title="Ghi khoản" size="lg" icon={<Plus size={20} color={c.onNavy} />} onPress={() => { hapticFeedback.touch(); setPicking(true); }}
             accessibilityLabel="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ" testID="finance-record" />
@@ -267,19 +267,13 @@ const s = StyleSheet.create({
   strong: { ...theme.typography.bodyStrong, color: c.ink },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
   section: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
-  balanceBox: { padding: theme.spacing.s3, gap: 4 },
-  balance: { ...theme.typography.figureLg, color: c.ink },
   money: { ...theme.typography.bodyStrong, fontVariant: ['tabular-nums'] },
   rowBetween: { flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.sm },
   actions: { flexDirection: 'row', gap: theme.spacing.sm },
   input: { ...theme.typography.body, color: c.ink, minHeight: 72, textAlignVertical: 'top', borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, padding: theme.spacing.s3, backgroundColor: c.surface },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  tile: { width: '50%', padding: theme.spacing.s3, gap: 2 },
-  tileLeft: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line },
-  tileTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  tileKey: { ...theme.typography.caption, color: c.inkMuted },
-  tileVal: { fontSize: 18, lineHeight: 26, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
-  tileAlert: { ...theme.typography.captionBold, color: c.warningText },
+  tiles: { gap: theme.spacing.sm },
+  tileRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  tileCell: { flex: 1 },
   task: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 56 },
   taskLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   count: { minWidth: 32, height: 32, borderRadius: theme.radius.control, paddingHorizontal: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },

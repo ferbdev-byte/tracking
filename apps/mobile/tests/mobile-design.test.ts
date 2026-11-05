@@ -1,7 +1,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { calm, palette, brand } from '../src/theme/designTokens';
+import { calm, palette, brand, tintPairs, tints } from '../src/theme/designTokens';
 import { lightColors, darkColors } from '../src/theme/colors';
 const yaml = require('yaml');
 
@@ -48,6 +48,25 @@ pairs.push([brand.onCoral, brand.coral], [brand.onCoral, brand.coralHover], [bra
 for (const [text, background] of pairs) assert.ok(ratio(text, background) >= 4.5, `${text} on ${background} must meet normal text contrast (${ratio(text, background).toFixed(2)})`);
 assert.ok(ratio(calm.borderControl, calm.surface) >= 3, 'control border is 3:1 on surface');
 assert.ok(ratio(calm.focus, calm.canvas) >= 3 && ratio(calm.focus, calm.surface) >= 3, 'focus ring is 3:1');
+
+// 3b. Figure tiles take the web's tints by meaning (owner 06/11/2026, option 3): the same pairs as the web's calm-accent.css,
+// mixed by the web's tile recipe, never orange or peach in the app, every text on a tile still 4.5:1.
+const accentCss = fs.readFileSync(path.join(__dirname, '../../web-admin/src/components/calm/calm-accent.css'), 'utf8');
+for (const [name, pair] of Object.entries(tintPairs)) {
+  const web = accentCss.match(new RegExp(`data-accent="${name}"\\]\\s*\\{\\s*--acc:\\s*(#[0-9A-Fa-f]{6});\\s*--acc-bg:\\s*(#[0-9A-Fa-f]{6})`));
+  assert.ok(web, `the web defines the ${name} tint`);
+  assert.deepEqual([pair.fg, pair.bg], [web![1].toUpperCase(), web![2].toUpperCase()], `${name} tint equals the web's`);
+}
+assert.ok(/calm-acc-tile \{[^}]*--acc-bg\) 40%, var\(--calm-surface\)[^}]*--acc\) 22%, var\(--calm-line\)/.test(accentCss), 'web tile recipe is still bg 40 % / border 22 %');
+const allTints = JSON.stringify(tints).toUpperCase();
+assert.ok(!('orange' in tintPairs) && !allTints.includes('C2410C') && !allTints.includes('FFE7DA'), 'no orange or peach anywhere in the app');
+const mix = (a: string, b: string, p: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p)).toString(16).padStart(2, '0')).join('').toUpperCase();
+for (const [name, tint] of Object.entries(tints)) {
+  assert.equal(tint.tile, mix(tint.bg, calm.surface, 0.4), `${name}: tile = acc-bg 40 % into white`);
+  assert.equal(tint.border, mix(tint.fg, calm.line, 0.22), `${name}: border = acc 22 % into the line`);
+  for (const text of [tint.fg, calm.ink, calm.inkMuted, calm.warningText, calm.dangerText]) assert.ok(ratio(text, tint.tile) >= 4.5, `${text} on the ${name} tile (${ratio(text, tint.tile).toFixed(2)})`);
+  assert.ok(ratio(tint.fg, tint.bg) >= 4.5, `${name} icon on its square`);
+}
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',

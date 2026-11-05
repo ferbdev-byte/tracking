@@ -10,3 +10,4 @@ export { default as ListRow, ListRowProps } from './ListRow';
 export { default as LivePulse } from './LivePulse';
 export { default as CountUp } from './CountUp';
 export { default as AnimatedCheck } from './AnimatedCheck';
+export { default as FigureTile, FigureTileProps } from './FigureTile';

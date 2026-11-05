@@ -43,3 +43,29 @@ export const brand = {
 export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 12, controlRadius: 8, sheetRadius: 16 } as const;
 // taste-skill motion: a press settles to .985 in 90 ms; state changes 150–300 ms on one ease, no bounce.
 export const motionSpec = { pressScale: 0.985, pressDuration: 90, revealOffset: 8, revealDuration: 220, tabDuration: 220 } as const;
+
+// Figure tiles take the web's accent tints by meaning (owner 06/11/2026, option 3), copied from the web's
+// apps/web-admin/src/components/calm/calm-accent.css. Never orange or peach in the app; red only for real problems.
+// Navy stays the one accent for actions, the current tab and links.
+export const tintPairs = {
+  blue: { fg: '#1D4ED8', bg: '#E2EBFF' },
+  green: { fg: '#0F6B45', bg: '#DDF5E8' },
+  amber: { fg: '#92400E', bg: '#FFF0D6' },
+  violet: { fg: '#6D28D9', bg: '#EEE5FF' },
+  slate: { fg: '#475467', bg: '#EEF1F6' },
+  red: { fg: '#B42318', bg: '#FEE4E2' },
+} as const;
+export type TintName = keyof typeof tintPairs;
+export interface Tint { fg: string; bg: string; tile: string; border: string }
+
+/** CSS `color-mix(in srgb, a p, b)`, computed once (React Native has no color-mix). */
+export function mixHex(a: string, b: string, p: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2].map(i => Math.round(channel(a, i) * p + channel(b, i) * (1 - p)).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/** The web's tile recipe per tint: value/icon in `fg`, icon square `bg`, tile = acc-bg 40 % into white, border = acc 22 % into the line. */
+export const tints = Object.fromEntries((Object.keys(tintPairs) as TintName[]).map(name => {
+  const { fg, bg } = tintPairs[name];
+  return [name, { fg, bg, tile: mixHex(bg, calm.surface, 0.4), border: mixHex(fg, calm.line, 0.22) }];
+})) as Record<TintName, Tint>;

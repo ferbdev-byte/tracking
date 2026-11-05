@@ -5,7 +5,7 @@ import { radius, Radius } from './radius';
 import { typography, Typography } from './typography';
 import { shadows, Shadows } from './shadows';
 import { motion } from './motion';
-import { brand } from './designTokens';
+import { brand, tints } from './designTokens';
 
 // Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT).
 export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
@@ -13,6 +13,8 @@ export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
 export const theme = {
   colors: lightColors,
   brand,
+  // figure tiles only, by meaning (see designTokens.tints)
+  tints,
   spacing,
   radius,
   typography,

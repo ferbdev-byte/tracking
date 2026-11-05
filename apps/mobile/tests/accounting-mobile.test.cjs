@@ -209,7 +209,36 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.doesNotMatch(tabHub, /aria-label="Quay lại"/, 'as a tab there is no back button');
   assert.match(render(h(Fin.default, { navigation: nav(), route: { name: 'Finance' } })), /aria-label="Quay lại"/);
   assert.doesNotMatch(fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8'), /chỉ xem/, 'the hub is no longer read-only');
-  ok('Kế toán hub: five jobs one tap each, missing receipts, tab without a back button');
+  assert.match(tabHub, /aria-label="Ghi khoản: chọn chi, thu, ứng lương, ứng tiền công việc hoặc chụp chứng từ"/, 'one primary action opens the five jobs');
+  ok('Kế toán hub: five jobs behind the one "Ghi khoản" button, missing receipts, tab without a back button');
+
+  // ---------- figure tiles take the web's tints by meaning (owner 06/11/2026, option 3) ----------
+  const { FigureTile } = require(src('components/ui/index.ts'));
+  const tilesOf = el => {
+    const out = {};
+    const walk = n => {
+      if (Array.isArray(n)) return n.forEach(walk);
+      if (!n || typeof n !== 'object' || !n.props) return;
+      if (n.type === FigureTile) out[n.props.label] = [n.props.tint || 'white', n.props.valueTone || null];
+      walk(n.props.children);
+    };
+    walk(el);
+    return out;
+  };
+  const month = tilesOf(Fin.MonthTiles({ cash: [{ direction: 'IN', method: 'BANK', amount: '100' }], open: { review: 0, adjustments: 0, payment: 0, advanceBalance: '0', overdue: 2, receivable: '5', payable: '7' } }));
+  assert.deepEqual(Object.fromEntries(Object.entries(month).map(([k, [t]]) => [k, t])),
+    { 'Thu tháng này': 'green', 'Chi tháng này': 'slate', 'Còn phải thu': 'blue', 'Còn phải trả': 'amber' }, 'same tint as the web for the same meaning; money out is slate, never orange');
+  const Sheet = require(src('screens/MyTimesheetScreen.tsx'));
+  assert.deepEqual(tilesOf(Sheet.SummaryTiles({ s: { totalWorkDays: 18, lateCount: 2, totalWorkHours: 140, totalOvertimeHours: 3.5, approvedLeaveDays: 1, unauthorizedLeaveDays: 1, forgotEndShiftDays: 1 } })), {
+    'Ngày công': ['blue', null], 'Đi trễ': ['white', 'danger'], 'Tăng ca': ['amber', null], 'Nghỉ phép': ['violet', null], 'Vắng': ['violet', 'danger'], 'Quên kết ca': ['white', 'warn'],
+  }, 'HR tiles as the web; late/absence/unclosed counts take the status colour only when not zero');
+  assert.deepEqual(Object.values(tilesOf(Sheet.SummaryTiles({ s: null }))).map(([, tone]) => tone).filter(Boolean), [], 'zero counts carry no status colour');
+  const homeSrc = fs.readFileSync(src('components/home/HomeDashboard.tsx'), 'utf8');
+  assert.match(homeSrc, /<FigureTile tint="blue" label="Công chuẩn"/);
+  assert.match(homeSrc, /<FigureTile tint="violet" label="Ngày nghỉ"/);
+  assert.match(homeSrc, /<FigureTile label=\{salaryLabel\}/, 'the salary has no web tile: white');
+  assert.match(homeSrc, /<FigureTile key=\{k\} label=\{k\} value=\{n\} format=\{String\} onPress/, 'Kế toán hôm nay counts stay white, as on the web');
+  ok('figure tiles: web tints by meaning (blue/green/amber/violet/slate), counts white, no orange');
 
   const qe = render(h(Quick.default, { navigation: nav(), route: { params: { kind: 'EXPENSE' } } }));
   for (const s of ['Ghi khoản chi', 'Số tiền', 'Nội dung', 'Người nhận tiền (không bắt buộc)', 'Đã chi', 'Tiền mặt', 'Chụp ảnh', 'Chọn ảnh', 'Chưa có chứng từ vẫn lưu được']) assert.ok(qe.includes(s), s);

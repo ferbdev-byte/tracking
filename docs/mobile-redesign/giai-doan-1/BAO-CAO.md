@@ -2,7 +2,9 @@
 
 Yêu cầu của chủ: giữ màu web đang dùng (Calm, xanh navy), bỏ màu cam, làm lại hết giao diện app cho hiện đại, dễ dùng, có chuyển động thật nhưng nhẹ và không chậm; tạo lại biểu tượng app; không viết lại app bằng ngôn ngữ khác.
 
-Ảnh "trước" dựng từ commit gốc `90dd7102`, ảnh "sau" dựng từ bản này, cùng một bộ dữ liệu mẫu. Đây là **bản xem trước trên trình duyệt (react-native-web)**, không phải ảnh chụp trên điện thoại.
+Ảnh "trước" dựng từ commit gốc `90dd7102`, ảnh "sau" dựng từ commit `f60628c3`, cùng một bộ dữ liệu mẫu. Đây là **bản xem trước trên trình duyệt (react-native-web)**, không phải ảnh chụp trên điện thoại.
+
+> **Cập nhật cùng ngày (đợt 1b):** các ô số liệu đã chuyển sang tô màu nhạt theo web. Xem mục "Đợt 1b" cuối báo cáo. Ảnh 02–11 dưới đây là bản trước đợt 1b, khi ô số liệu còn nền trắng.
 
 | Trước | Sau |
 |---|---|
@@ -16,21 +18,21 @@ Yêu cầu của chủ: giữ màu web đang dùng (Calm, xanh navy), bỏ màu 
 
 ## 1. Đã làm gì trên giao diện
 
-- **Màu:** chỉ dùng bảng màu Calm của web. Navy `#1B2F5B` là màu nhấn duy nhất (nút chính, tab đang chọn, đường dẫn). Màu trạng thái (xanh lá, vàng, đỏ) chỉ dùng cho trạng thái thật và luôn nhỏ. Bỏ hết cam, tím, nền tô màu theo từng chức năng.
+- **Màu:** chỉ dùng bảng màu của web. Navy `#1B2F5B` là màu nhấn duy nhất cho thao tác (nút chính, tab đang chọn, đường dẫn). Màu trạng thái (xanh lá, vàng, đỏ) chỉ dùng cho trạng thái thật và luôn nhỏ. Bỏ hết cam và các ô tô màu riêng của bản cũ. Từ đợt 1b, ô số liệu tô màu nhạt giống web, theo ý nghĩa của số.
 - **Khung chung (mọi màn đổi theo):**
   - Thanh tiêu đề trắng có một đường kẻ mảnh như web (trước là dải navy bo góc). Thanh trạng thái điện thoại đổi sang chữ tối.
   - Thanh tab dưới: nền trắng, kẻ mảnh phía trên, không bóng đổ. Tab đang chọn có chữ navy và một viên nền nhạt sau biểu tượng; chữ tab 13px (trước 11px).
   - Nút chính navy cao 48px, chữ 16px. Thẻ trắng viền mảnh, bo 12px. Chip trạng thái bo 6px. Bảng chọn trượt từ dưới lên, bo 16px.
   - Chữ đọc 16px, nhãn 13px, không còn chữ dưới 13px trên các màn nghiệp vụ, không còn chữ IN HOA làm nhãn.
-- **Hôm nay:** đầu màn trắng (lời chào, chuông, ảnh đại diện). Thẻ "Ca làm hôm nay" có vòng giờ làm nền sáng. Các ô số liệu đổi thành lưới kẻ mảnh, không còn ô tô màu. "Việc hôm nay" và "Nhịp hoạt động" dùng một kiểu hàng danh sách chung. Lối tắt có biểu tượng nét navy trong ô viền mảnh.
+- **Hôm nay:** đầu màn trắng (lời chào, chuông, ảnh đại diện). Thẻ "Ca làm hôm nay" có vòng giờ làm nền sáng. Ô số liệu theo kiểu ô của web (đợt 1b: tô màu theo ý nghĩa). "Việc hôm nay" và "Nhịp hoạt động" dùng một kiểu hàng danh sách chung. Lối tắt có biểu tượng nét navy trong ô viền mảnh.
 - **Kế toán:**
-  - Trên cùng là số dư và số liệu tháng, xếp trong một thẻ lưới 2 × 2 kẻ mảnh.
+  - Trên cùng là số dư và số liệu tháng (đợt 1b: ô tô màu theo web, lưới 2 × 2).
   - Bên dưới là **một nút "Ghi khoản"**, bấm vào mở bảng chọn: Ghi khoản chi · Ghi khoản thu · Ứng lương · Ứng tiền công việc · Chụp chứng từ. Mỗi dòng có một câu gợi ý ngắn.
   - "Chứng từ còn thiếu" là danh sách hàng 56px.
 - **Ca làm:** thanh tiêu đề trắng (chỉ đổi kiểu, không đổi logic). Khối GPS bỏ chữ in hoa.
 - **Các màn khác:**
   - Thông báo: biểu tượng nét chung một kiểu.
-  - Ngày công: lưới số liệu kẻ mảnh, chấm màu nhỏ khớp với lịch. Ô "Quên kết ca" giờ khác hẳn ô "Nghỉ"; trước đây hai ô gần như trùng màu.
+  - Ngày công: ô số liệu theo kiểu web (đợt 1b). Trên lịch, ngày "Quên kết ca" giờ khác hẳn ngày "Nghỉ"; trước đây hai ô gần như trùng màu.
   - Tôi: nền trắng phía trên; dòng "Mã nhân viên: …" thay cho "MÃ: …".
   - Màn khóa vân tay: nền sáng.
   - Đăng nhập: bỏ chữ in hoa, thông báo "Đăng nhập thành công" có dấu tích tự vẽ.
@@ -116,3 +118,63 @@ Một commit riêng cho đợt này: `feat(mobile): làm lại giao diện theo 
 - Ảnh: thư mục này.
 - Trên điện thoại: sau khi deploy API, đẩy OTA nhánh `production`. Muốn có biểu tượng mới thì cài APK mới.
 - Tài khoản thử: theo file seed `apps/api-server/scripts/e2e-local.seed.example.json`. Không ghi mật khẩu ở đây.
+
+---
+
+## Đợt 1b — ô số liệu tô màu theo web (06/11/2026)
+
+**Quyết định:** chọn cách 3. Ô số liệu của app lấy màu tô nhạt của web, cùng ý nghĩa thì cùng màu, và trong app không có màu cam hay màu đào ở bất cứ đâu. Căn cứ là các câu của chủ:
+- "app và web phải có mối liên kết giao diện";
+- "t khá thích màu này", nói về các ô tô màu trên web;
+- "ko dùng màu cam", nói về app. Ô cam của web (`#C2410C`) chính là màu cam chủ đã bỏ trên app.
+
+**Đã làm:**
+- Thêm một kiểu ô dùng chung, `ui/FigureTile`, theo đúng công thức ô của web (`calm-accent.css`):
+  - nền: màu nền nhạt pha 40% vào trắng;
+  - viền: màu đậm pha 22% vào màu đường kẻ;
+  - số: hiện bằng màu đậm;
+  - biểu tượng: tùy chọn, trong ô vuông 32px bo 10px.
+  
+  Màu đúng bằng các cặp của web: xanh dương, xanh lá, vàng hổ phách, tím, xám xanh, đỏ (đỏ chỉ dùng cho vấn đề thật).
+- Phạm vi chỉ gồm ô số liệu ở Hôm nay, Kế toán và Ngày công. Mọi thứ khác của `f60628c3` giữ nguyên: đầu màn trắng, navy cho thao tác, hàng danh sách không tô màu, cùng chuyển động.
+- Gán màu theo ý nghĩa, chép từ web:
+
+| Ô trong app | Màu | Chỗ tương ứng trên web |
+|---|---|---|
+| Số dư Sổ quỹ ACB | xanh dương, biểu tượng ngân hàng | Sổ quỹ "Số dư hệ thống cuối kỳ" |
+| Thu tháng này | xanh lá | "Đã thu trong tháng" |
+| Chi tháng này | **xám xanh** (web dùng cam, app không dùng cam) | "Đã chi trong tháng" |
+| Còn phải thu | xanh dương | "Khách còn phải trả công ty" |
+| Còn phải trả (· n quá hạn) | vàng hổ phách; dòng quá hạn chữ vàng đậm | "Công ty còn phải trả" |
+| Hôm nay: Công chuẩn | xanh dương | thẻ HR "Tổng giờ làm việc" |
+| Hôm nay: Ngày nghỉ | tím | thẻ HR "Nghỉ phép & Vắng mặt" |
+| Hôm nay: Lương | trắng (web không có ô tương ứng) | — |
+| Hôm nay: Việc cần xử lý, Thiếu chứng từ, Điều chỉnh chờ duyệt | trắng (là số đếm việc) | như "Chưa thu/chi xong", "Quá hạn" |
+| Ngày công: Ngày công | xanh dương | "Tổng giờ làm việc" |
+| Ngày công: Tăng ca | vàng hổ phách | "Tổng giờ tăng ca" |
+| Ngày công: Nghỉ phép, Vắng | tím | "Nghỉ phép & Vắng mặt" |
+| Ngày công: Đi trễ, Quên kết ca | trắng; số khác 0 thì hiện chữ đỏ (đi trễ) hoặc vàng (quên kết ca), như ghi chú trên web | ghi chú trong thẻ HR |
+
+- Ngày công: số "Vắng" khác 0 cũng hiện chữ đỏ, như ghi chú "Vắng chưa có phép" trên web. Lịch ngày công vẫn giữ màu và chú thích riêng.
+
+| Trước (f60628c3, ô trắng) | Sau (đợt 1b, tô màu theo web) |
+|---|---|
+| ![Kế toán ô trắng](14-ke-toan-o-trang.png) | ![Kế toán ô màu](15-ke-toan-o-mau.png) |
+| ![Hôm nay Kế toán hôm nay trước](16-hom-nay-ke-toan-o-trang.png) | ![Hôm nay Kế toán hôm nay sau](17-hom-nay-ke-toan-o-mau.png) |
+| ![Hôm nay Tháng của bạn trước](18-hom-nay-thang-o-trang.png) | ![Hôm nay Tháng của bạn sau](19-hom-nay-thang-o-mau.png) |
+| ![Ngày công trước](20-ngay-cong-o-trang.png) | ![Ngày công sau](21-ngay-cong-o-mau.png) |
+
+**Kiểm tra:**
+
+- `npx tsc --noEmit`: **đạt**.
+- Cả bộ test: **40 đạt, 8 lỗi**. Vẫn đúng 8 lỗi cũ như mục 6. `mobile-assign-inbox` chạy với ngày mẫu thì **đạt toàn bộ**; phần này kiểm cả nhãn đọc màn hình của ô Kế toán và ô Ngày công.
+- `mobile-design`:
+  - 6 cặp màu bằng đúng `calm-accent.css` của web;
+  - công thức pha 40% / 22% còn khớp với web;
+  - không có `#C2410C` hay `#FFE7DA` trong app;
+  - chữ màu đậm, chữ thường, chữ phụ và chữ trạng thái trên mọi nền ô đều đạt 4,5:1; biểu tượng trên ô vuông của nó cũng đạt.
+- `accounting-mobile` (18/18): ô nào màu nào theo bảng trên; ô đếm việc và ô Lương giữ nền trắng; số đếm bằng 0 không đổi màu.
+
+**Chưa xác minh:** màu thật trên màn hình điện thoại. Ảnh trên là bản xem trước trên trình duyệt với dữ liệu mẫu. Chưa có thay đổi API hay database nào.
+
+**Commit:** một commit riêng sau `f60628c3`, cùng nhánh `feat/salary-advance`, chưa push.
