@@ -67,6 +67,17 @@ export const QUICK_GUIDE: GuideSection[] = [
     ],
   },
   {
+    id: "nhap-excel",
+    title: "Nhập thu chi, công nợ từ Excel",
+    steps: [
+      "Vào “Chứng từ & dữ liệu”, chọn tệp Excel (.xlsx) hoặc CSV. Chưa có mẫu thì bấm “Tải tệp mẫu”.",
+      "Kiểm tra cột hệ thống đã nhận; sai thì chọn lại. Tệp không có cột Loại thì chọn loại cho mọi dòng.",
+      "Đọc bảng xem trước: “Sẽ nhập”, “Có thể trùng” (tích “Vẫn nhập” nếu đúng là khoản khác), “Đã nhập trước”, “Lỗi”. Chưa có gì được lưu ở bước này.",
+      "Bấm “Nhập dữ liệu”. Dòng lỗi: bấm “Tải danh sách lỗi”, sửa trong Excel rồi nhập lại; dòng đã nhập sẽ tự bỏ qua.",
+    ],
+    note: "Dữ liệu ở Google Sheets: Tệp › Tải xuống › Microsoft Excel (.xlsx), rồi nhập tệp đó. Hệ thống chưa kết nối thẳng với Google Sheets.",
+  },
+  {
     id: "trang-thai",
     title: "Các trạng thái nghĩa là gì",
     steps: [

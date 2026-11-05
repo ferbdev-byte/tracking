@@ -119,9 +119,11 @@ export function parseDate(raw: string): string | null {
   if (hit) [y, m, d] = [Number(hit[1]), Number(hit[2]), Number(hit[3])];
   else if ((hit = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[T ].*)?$/))) [d, m, y] = [Number(hit[1]), Number(hit[2]), Number(hit[3])];
   else return null;
-  if (y < 2000 || y > 2099 || m < 1 || m > 12 || d < 1) return null;
+  // day 32+ makes an Invalid Date (toISOString would throw): refuse it before building the date
+  if (y < 2000 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return null;
   const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-  return new Date(iso + "T00:00:00Z").toISOString().slice(0, 10) === iso ? iso : null;
+  const t = new Date(iso + "T00:00:00Z");
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
 }
 
 export type StatementRow = {

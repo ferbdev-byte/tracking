@@ -27,6 +27,7 @@ import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
+import * as entryImport from "../services/accounting/entryImport";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
@@ -613,6 +614,15 @@ router.post("/salary-advances/:id/transfer", safe(async (req, res) => {
   if (!result.already) void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, [result.id], since).then(pushSalaryAdvance).catch(() => undefined);
   return res.json(result);
 }));
+// Chứng từ & dữ liệu › nhập thu chi / công nợ từ Excel: xem trước (không ghi gì), nhập (ghi hồ sơ thật), nhật ký nhập.
+router.post("/imports/preview", safe(async (req, res) => res.json(serialize(await entryImport.preview(prisma, actor(req), req.body)))));
+router.post("/imports", safe(async (req, res) => {
+  const result = await prisma.$transaction((tx) => entryImport.commit(tx, actor(req), req.body), { timeout: 120000, maxWait: 15000 });
+  return res.status(result.already ? 200 : 201).json(serialize(result));
+}));
+router.get("/imports", safe(async (req, res) => res.json({ data: serialize(await entryImport.list(prisma, actor(req))) })));
+router.get("/imports/:id", safe(async (req, res) => res.json(serialize(await entryImport.detail(prisma, actor(req), req.params.id)))));
+router.get("/entries/:id/source", safe(async (req, res) => res.json({ data: serialize(await entryImport.sourceOf(prisma, actor(req), req.params.id)) })));
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1 },

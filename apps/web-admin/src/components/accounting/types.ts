@@ -189,6 +189,7 @@ export const actions: Record<string, string> = {
   SUBMIT: "Gửi duyệt",
   POST: "Ghi nhận trực tiếp",
   POST_DIRECT: "Ghi nhận trực tiếp (không cần người duyệt riêng)",
+  IMPORT: "Nhập từ tệp Excel",
   BANK_MATCH: "Khớp với giao dịch ngân hàng",
   BANK_UNMATCH: "Gỡ khớp giao dịch ngân hàng",
   APPROVE: "Duyệt hồ sơ",

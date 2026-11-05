@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Banknote,
   BarChart3,
+  FileSpreadsheet,
   FileText,
   GitCompareArrows,
   HandCoins,
@@ -35,7 +36,7 @@ export const isAccountingRole = (role: string | null | undefined) => !!role && A
  * "entries" and "worklist" stay as section ids for older callers and visual guides.
  */
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
-export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings";
+export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "data";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -55,6 +56,7 @@ export const ACCOUNTING_SECTIONS: SectionItem[] = [
   { id: "advances", label: "Ứng tiền", href: "/accounting", icon: HandCoins, match: [] },
   { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
   { id: "payroll", label: "Lương", href: "/accounting", icon: Banknote, match: [] },
+  { id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data", icon: FileSpreadsheet, match: ["/accounting/data"] },
   { id: "bank", label: "Sao kê & đối soát", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
   { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
   { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
@@ -76,6 +78,10 @@ export function BankSubNav({ current }: { current: "worklist" | "bank" }) {
 let requestedModule: Module | null = null;
 export function requestAccountingModule(module: Module) { requestedModule = module; }
 export function takeRequestedModule(): Module | null { const m = requestedModule; requestedModule = null; return m; }
+/** "Mở hồ sơ" from another accounting page (the import log): the record to open once /accounting mounts. */
+let requestedEntry: string | null = null;
+export function requestAccountingEntry(id: string) { requestedEntry = id; }
+export function takeRequestedEntry(): string | null { const id = requestedEntry; requestedEntry = null; return id; }
 
 /** Số việc cho chip "Cần xử lý (n)": cùng GET /accounting/tasks (chỉ đọc) qua operationalFetch (cache 30 s, dedupe). Chỉ gọi khi vai trò được phép. */
 export function useWorklistCount(enabled: boolean): number | null {
@@ -163,8 +169,8 @@ export interface AccountingShellProps {
   onSelectSection?: (section: AccountingModuleSection) => void;
   /** Mặc định: đếm việc khi vai trò được phép. Truyền false để tắt (ví dụ màn chưa xác định quyền). */
   countEnabled?: boolean;
-  /** Which visual guide to show (defaults to the section). */
-  guide?: AccountingSection;
+  /** Which visual guide to show (defaults to the section); false when the page has no picture guide (it explains itself). */
+  guide?: AccountingSection | false;
 }
 
 /** Khung chung 7 màn Kế toán: thanh tab phụ + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay. */
@@ -176,7 +182,7 @@ export default function AccountingShell({ section, children, onSelectSection, co
       <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
       <div className="acct-page">
         {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
-        <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>
+        {guide !== false && <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>}
         {children}
       </div>
     </div>

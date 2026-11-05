@@ -26,6 +26,7 @@ import {
   AccountingChecking,
   useWorklistCount,
   takeRequestedModule,
+  takeRequestedEntry,
 } from "./AccountingShell";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
 import {
@@ -271,6 +272,12 @@ export default function AccountingWorkspace() {
       if (seq === detailSequence.current) setLoading(false);
     }
   };
+  // "Mở hồ sơ" from the import log (Chứng từ & dữ liệu): open that record once.
+  useEffect(() => {
+    const id = takeRequestedEntry();
+    if (id) void openDetail(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const startForm = (
     kind = module === "advances"
       ? "ADVANCE"

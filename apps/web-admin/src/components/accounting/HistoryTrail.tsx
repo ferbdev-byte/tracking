@@ -19,6 +19,8 @@ const labels: Record<string, string> = {
   to: "Trạng thái sau",
   kind: "Loại",
   missingDocumentReason: "Lý do chưa có chứng từ",
+  fileName: "Tệp nguồn",
+  line: "Dòng trong tệp",
 };
 function display(key: string, value: unknown) {
   if (value === null || value === undefined || value === "") return "—";

@@ -84,7 +84,8 @@ class MemoryStorage implements StorageLike {
   assert.match(s(approved).text, /Ghi nhận khoản đã chi/);
   assert.match(s({ ...approved, kind: 'INCOME' }).text, /đã thu/);
   assert.match(s(approved).text, /không chuyển tiền/, 'never implies the system moves money');
-  assert.match(s({ ...approved, paid: '1000000' }).text, /Đối chiếu hồ sơ/);
+  // Giai đoạn 1: once recorded and paid the job is done; reconciling the record is optional, offered, never demanded
+  assert.match(s({ ...approved, paid: '1000000' }).text, /^Đã xong: đã ghi nhận và đã ghi tiền..*“Đối chiếu”/);
   assert.strictEqual(s({ ...approved, paid: '1000000', reconciledVersion: 3 }).who, 'NONE');
   assert.match(s({ ...approved, kind: 'ADVANCE', paid: '1000000', amount: '3000000' }).text, /chi ứng/);
   assert.match(s({ ...approved, kind: 'ADVANCE', paid: '3000000', amount: '3000000', advanceBalance: '1000000' }).text, /Quyết toán/);

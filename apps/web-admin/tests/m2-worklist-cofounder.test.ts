@@ -123,7 +123,9 @@ test("the work list is honest: nothing is created until a person presses the but
   assert.ok(wl.includes("Không có khoản tiền mới nào được tạo"), "matching says it creates no money");
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes('{ action: "POST" }') && /e\.kind === "PAYROLL" && \(/.test(ws), "ordinary records are recorded directly; payroll keeps 'send for approval'");
-  assert.ok(ws.includes('href="/accounting/worklist"') && ws.includes('href="/accounting/cofounder"'));
+  // since the one-menu redesign the links to Sao kê (worklist) and Báo cáo (co-founder view) live in the accounting menu
+  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
+  assert.ok(shell.includes('href: "/accounting/worklist"') && shell.includes('href: "/accounting/cofounder"'));
 });
 
 test("row components are declared OUTSIDE the screen component (declared inside, they are rebuilt on every render and the inputs lose focus)", () => {

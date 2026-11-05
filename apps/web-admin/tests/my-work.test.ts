@@ -49,7 +49,7 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
 test("one menu that follows the day (UX redesign); old URLs keep working; the count sits on Việc hôm nay", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(labels, ["Hôm nay", "Thu & Chi", "Ứng tiền", "Công nợ", "Lương", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập"]);
+  assert.deepEqual(labels, ["Hôm nay", "Thu & Chi", "Ứng tiền", "Công nợ", "Lương", "Chứng từ & dữ liệu", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập"]);
   assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
   assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));
   const wl = readFileSync(join(__dirname, "../src/app/accounting/worklist/page.tsx"), "utf8");
