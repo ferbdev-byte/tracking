@@ -227,7 +227,10 @@ async function main() {
     assert.equal(e.status, 'APPROVED'); assert.equal(e.postedDirectly, true); assert.equal(e.approvedBy, users.acct.id, 'no second person was needed');
     assert.ok((await db.$queryRaw`SELECT 1 FROM "AccountingHistory" WHERE "entryId"=${entryId} AND "action"='POST_DIRECT'`).length === 1);
     const payId = randomUUID(), ref = `PAY-${tag}`;
-    const pay = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: payId, version: e.version, amount: '700000', date: day(-1), method: 'BANK', reference: ref, note: '' });
+    // two accounting accounts exist here, so a bank payment must say which one it went through (spec 34, B2)
+    const unchosen = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: randomUUID(), version: e.version, amount: '700000', date: day(-1), method: 'BANK', reference: ref, note: '' });
+    assert.equal(unchosen.status, 400); assert.equal(unchosen.json.code, 'ACCOUNT_REQUIRED');
+    const pay = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: payId, version: e.version, amount: '700000', date: day(-1), method: 'BANK', reference: ref, note: '', accountId: company });
     assert.equal(pay.status, 200, pay.text);
     const l = await label(company, 'OUT', '700000', 'EXPENSE', { reference: `BANKREF-${ref}` });
     const cand = await api('acct', 'GET', `/bank/${l.id}/candidates`);

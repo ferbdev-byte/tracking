@@ -7,7 +7,6 @@ import {
   BarChart3,
   FileText,
   GitCompareArrows,
-  LayoutDashboard,
   ListTodo,
   Settings,
   Wallet,
@@ -39,15 +38,26 @@ interface SectionItem {
   match: string[];
 }
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
-  { id: "overview", label: "Tổng quan", href: "/accounting", icon: LayoutDashboard, match: ["/accounting"] },
-  { id: "worklist", label: "Cần xử lý", href: "/accounting/worklist", icon: ListTodo, match: ["/accounting/worklist"] },
-  { id: "cashbook", label: "Sổ quỹ ACB", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
+  // Spec 34 §9: the menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
+  // stays reachable at the end until it is retired (gate 5).
+  { id: "overview", label: "Việc của tôi", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
   { id: "cashflow", label: "Tiền & đối soát", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
-  { id: "entries", label: "Hồ sơ", href: "/accounting", icon: FileText, match: [] },
-  { id: "bank", label: "Đối soát", href: "/accounting/bank", icon: GitCompareArrows, match: ["/accounting/bank"] },
+  { id: "bank", label: "Sao kê", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
+  { id: "entries", label: "Hồ sơ thu chi", href: "/accounting", icon: FileText, match: [] },
   { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
   { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide"] },
+  { id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
 ];
+
+/** The two views inside "Sao kê": the lines still to process, and importing / reconciling statements. */
+export function BankSubNav({ current }: { current: "worklist" | "bank" }) {
+  return (
+    <nav aria-label="Sao kê" className="acct-seg" style={{ marginBottom: 12 }}>
+      <Link href="/accounting/worklist" aria-current={current === "worklist" ? "page" : undefined}>Cần xử lý</Link>
+      <Link href="/accounting/bank" aria-current={current === "bank" ? "page" : undefined}>Nhập sao kê &amp; đối soát</Link>
+    </nav>
+  );
+}
 
 /* ── "Hồ sơ" từ màn khác: /accounting không có query (AC-001 giữ state nội bộ), nên mục module cần mở
    được truyền qua bộ nhớ module-level, AccountingWorkspace đọc một lần khi mount. ── */
@@ -63,7 +73,8 @@ export function useWorklistCount(enabled: boolean): number | null {
     let live = true;
     operationalFetch(`${API}/api/v1/accounting/tasks`, undefined, 30_000)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (live && d && typeof d.total === "number") setCount(d.total); })
+      // same number as "Việc của tôi": work still to DO (a payroll adjustment waiting for the owner is information, not a task)
+      .then((d) => { if (live && d && Array.isArray(d.groups)) setCount(d.groups.filter((g: { id: string }) => g.id !== "PAYROLL_ADJUSTMENT_WAITING").reduce((n: number, g: { total: number }) => n + g.total, 0)); })
       .catch(() => {});
     return () => { live = false; };
   }, [enabled]);
@@ -98,7 +109,7 @@ export function AccountingSubTabs({ active, count, onSelect, pathname }: Account
         {ACCOUNTING_SECTIONS.map((item) => {
           const Icon = item.icon;
           const isActive = active ? active === item.id : item.match.some((m) => current === m || current.startsWith(`${m}/`));
-          const hasCount = item.id === "worklist" && typeof count === "number";
+          const hasCount = item.id === "overview" && typeof count === "number";
           const label = hasCount ? `${item.label}, ${count} việc` : undefined;
           const inner = (
             <>
@@ -139,10 +150,12 @@ export interface AccountingShellProps {
   onSelectSection?: (section: "overview" | "entries") => void;
   /** Mặc định: đếm việc khi vai trò được phép. Truyền false để tắt (ví dụ màn chưa xác định quyền). */
   countEnabled?: boolean;
+  /** Which visual guide to show (defaults to the section). */
+  guide?: AccountingSection;
 }
 
 /** Khung chung 7 màn Kế toán: thanh tab phụ + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay. */
-export default function AccountingShell({ section, children, onSelectSection, countEnabled }: AccountingShellProps) {
+export default function AccountingShell({ section, children, onSelectSection, countEnabled, guide }: AccountingShellProps) {
   const role = useClientRole();
   const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
   return (
@@ -150,7 +163,7 @@ export default function AccountingShell({ section, children, onSelectSection, co
       <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
       <div className="acct-page">
         {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
-        <div className="acct-guide-row"><VisualGuide area="accounting" section={section} /></div>
+        <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>
         {children}
       </div>
     </div>

@@ -318,6 +318,23 @@ async function duplicate(
     throw new AccountingError("Mã yêu cầu đã dùng cho nội dung khác.");
   return true;
 }
+/**
+ * Which bank account a BANK payment/receipt went through (spec 34, B2). An explicit choice must be an active bank account of this
+ * organisation. Without a choice: the one account declared as company books is used; several → the person must choose. While no
+ * account is declared yet nothing changes (null), so daily work is never blocked before the owner sets the books up.
+ */
+async function bankAccountFor(tx: DB, actor: Actor, via: string, input: any): Promise<string | null> {
+  if (via !== "BANK") return null;
+  if (input.accountId) {
+    const rows = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingAccount" WHERE "id"=${uuid(input.accountId)} AND "organizationId"=${actor.organizationId} AND "type"='BANK' AND "isActive"=TRUE`;
+    if (!rows.length) throw new AccountingError("Tài khoản ngân hàng không hợp lệ hoặc đã ngừng dùng. Chọn lại tài khoản.", 400, { code: "ACCOUNT_INVALID" });
+    return rows[0].id;
+  }
+  const company = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingAccount" WHERE "organizationId"=${actor.organizationId} AND "type"='BANK' AND "isActive"=TRUE AND "bookTreatment"='COMPANY' ORDER BY "name" LIMIT 2`;
+  if (company.length === 1) return company[0].id;
+  if (company.length > 1) throw new AccountingError("Có nhiều tài khoản kế toán. Chọn tài khoản đã chuyển hoặc nhận tiền.", 400, { code: "ACCOUNT_REQUIRED" });
+  return null;
+}
 export async function pay(tx: DB, actor: Actor, id: string, input: any) {
   const requestId = uuid(input.id),
     value = amount(input.amount),
@@ -335,6 +352,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
     reference,
     note,
     ...(bankAfter === null ? [] : [String(bankAfter)]),
+    ...(input.accountId ? [`account:${input.accountId}`] : []),
   ]);
   // Lock before idempotency lookup: parallel retries wait, then see the first committed request.
   const e = await entry(tx, actor, id, LOCK_ONLY);
@@ -345,6 +363,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
   requireState(e, ["APPROVED"]);
   const t = await totals(tx, actor, id);
   assertWithin(value, BigInt(e.amount) - t.paid);
+  const accountId = await bankAccountFor(tx, actor, via, input);
   if (e.kind === "PAYROLL") {
     const s = await sourceSlip(tx, actor, e.payrollSlipId);
     if (BigInt(s.netSalary) !== BigInt(e.amount))
@@ -352,7 +371,7 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
         "Phiếu lương đã đổi số tiền. Chưa được ghi thanh toán.",
       );
   }
-  await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","bankBalanceAfter") VALUES (${requestId},${id},${actor.organizationId},${actor.id},'PAYMENT',${direction(e.kind)},${value},${via},${reference},${paidDate}::date,${note},${requestHash},${bankAfter})`;
+  await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","bankBalanceAfter","accountId") VALUES (${requestId},${id},${actor.organizationId},${actor.id},'PAYMENT',${direction(e.kind)},${value},${via},${reference},${paidDate}::date,${note},${requestHash},${bankAfter},${accountId})`;
   await touch(tx, actor, id);
   await history(tx, actor, id, "PAYMENT", {
     id: requestId,
@@ -387,6 +406,7 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
     reference,
     missing,
     ...(bankAfter === null ? [] : [String(bankAfter)]),
+    ...(input.accountId ? [`account:${input.accountId}`] : []),
   ]);
   const e = await entry(tx, actor, id, LOCK_ONLY);
   if (
@@ -409,9 +429,10 @@ export async function settle(tx: DB, actor: Actor, id: string, input: any) {
         "Cần chứng từ chi phí hoặc lý do chưa có chứng từ.",
       );
   }
+  const accountId = kind === "CASH_RETURN" ? await bankAccountFor(tx, actor, via, input) : null;
   await tx.$executeRaw`INSERT INTO "AccountingSettlement" ("id","entryId","organizationId","createdBy","kind","amount","date","note","requestHash") VALUES (${requestId},${id},${actor.organizationId},${actor.id},${kind},${value},${at}::date,${note},${requestHash})`;
   if (kind === "CASH_RETURN")
-    await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","settlementId","requestHash","bankBalanceAfter") VALUES (${randomUUID()},${id},${actor.organizationId},${actor.id},'ADVANCE_RETURN','IN',${value},${via},${reference},${at}::date,${note},${requestId},${requestHash},${bankAfter})`;
+    await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","settlementId","requestHash","bankBalanceAfter","accountId") VALUES (${randomUUID()},${id},${actor.organizationId},${actor.id},'ADVANCE_RETURN','IN',${value},${via},${reference},${at}::date,${note},${requestId},${requestHash},${bankAfter},${accountId})`;
   await touch(tx, actor, id);
   await history(tx, actor, id, "SETTLEMENT", {
     id: requestId,

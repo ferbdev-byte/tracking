@@ -121,7 +121,7 @@ export default function CashflowLive() {
 
       {sandbox && <p role="status" className="acct-warn">Đang xem dữ liệu THỬ NGHIỆM hoặc chưa xác minh. Không dùng các số này để quyết định tiền thật.</p>}
 
-      <section className="acct-card" aria-labelledby="cashflow-funding">
+      <section className="acct-card" aria-labelledby="cashflow-funding" id="tien-cap">
         <div className="acct-card-head">
           <h2 id="cashflow-funding" className="acct-h2">Đề xuất ghép tiền cấp (cần bạn xác nhận)</h2>
           <label className="acct-check acct-caption"><input type="checkbox" checked={weak} onChange={(e) => setWeak(e.target.checked)} /> Hiện cả gợi ý yếu (chỉ trùng số tiền và thời gian)</label>

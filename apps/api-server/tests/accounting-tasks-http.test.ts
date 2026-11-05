@@ -148,7 +148,7 @@ async function main() {
     assert.equal(group(r.json, 'SETTLEMENT').items[0].advanceBalance, '1000000');
     assert.equal(group(r.json, 'ENTRY_ADJUSTMENT').total, 1);
     assert.equal(group(r.json, 'ENTRY_ADJUSTMENT').items[0].requesterName, 'Tên acct1');
-    assert.equal(group(r.json, 'BANK_UNMATCHED').total, 3, 'matched rows are excluded');
+    assert.equal(group(r.json, 'BANK_UNCLASSIFIED').total, 3, 'matched rows are excluded; unclassified lines are their own step'); assert.equal(group(r.json, 'BANK_UNMATCHED'), undefined, 'replaced by the per-step bank groups');
     // every group names WHO acts next (as a duty, never an invented person) and entry items carry their update time
     for (const g of r.json.groups) assert.ok(typeof g.owner === 'string' && g.owner.length > 0, `group ${g.id} has an owner label`);
     assert.equal(group(r.json, 'REVIEW').owner, 'Người duyệt (khác người lập)');

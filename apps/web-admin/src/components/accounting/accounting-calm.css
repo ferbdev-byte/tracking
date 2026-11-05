@@ -544,3 +544,29 @@ select.acct-input { padding-right: 28px; }
 .acct-eq--bad { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
 .acct-eq--wait { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
 .acct-subrow td { background: var(--calm-canvas); font-size: 13px; }
+
+/* ── Việc của tôi (spec 34 §3): today's work in order, "Tôi muốn…" and the automatic checks ── */
+.acct-step-no { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--calm-navy-tint); color: var(--calm-navy); font: 600 13px/1 var(--calm-font-sans); }
+.acct-intro { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; border-color: var(--calm-navy); background: var(--calm-navy-tint); }
+.acct-intro-steps { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 8px 0 0; padding: 0; list-style: none; }
+.acct-intro-steps li { display: flex; gap: 8px; align-items: center; }
+.acct-todo { list-style: none; margin: 0; padding: 0; }
+.acct-todo > li { border-top: 1px solid var(--calm-line); }
+.acct-todo > li:first-child { border-top: 0; }
+.acct-todo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; }
+.acct-todo-owner .acct-step-no { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
+.acct-todo-items { margin: 0 0 12px 42px; padding: 0; list-style: none; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.acct-want { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.acct-want > button { min-height: 72px; padding: 12px 14px; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); background: var(--calm-surface); text-align: left; display: flex; flex-direction: column; gap: 2px; color: var(--calm-ink); font: inherit; cursor: pointer; }
+.acct-want > button:hover { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
+.acct-want > button:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-want-t { font-weight: 600; color: var(--calm-navy); }
+.acct-want-d { font-size: 12px; line-height: 16px; color: var(--calm-ink-muted); }
+.acct-checks { list-style: none; margin: 8px 0 0; padding: 0; }
+.acct-check-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; }
+.acct-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font: 600 12px/1 var(--calm-font-sans); }
+.acct-mark--ok { background: var(--calm-success-tint); color: var(--calm-success-text); }
+.acct-mark--bad { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
+.acct-mark--wait { background: var(--calm-surface-sunken); color: var(--calm-ink-muted); }
+.acct-mark--lg { width: 32px; height: 32px; font-size: 16px; }
+.acct-done { display: flex; gap: 12px; align-items: center; padding: 16px 0; }

@@ -96,8 +96,8 @@ export const modules: {
 }[] = [
   {
     id: "overview",
-    label: "Tổng quan",
-    description: "Việc cần xử lý, dòng tiền và nghĩa vụ còn mở.",
+    label: "Việc của tôi",
+    description: "Việc cần làm hôm nay theo đúng thứ tự, và các số tổng hợp.",
     steps: [],
   },
   {

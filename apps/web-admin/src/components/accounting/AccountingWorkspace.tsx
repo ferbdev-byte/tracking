@@ -4,7 +4,7 @@ import Link from "next/link";
 import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
 import VisualGuide from "../guide/VisualGuide";
-import TaskInbox from "./TaskInbox";
+import MyWork from "./MyWork";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned } from "./entryForm";
@@ -662,8 +662,8 @@ export default function AccountingWorkspace() {
     <>
       <header className="acct-head">
         <div>
-          <p className="acct-eyebrow">Kế toán › {module === "overview" ? "Tổng quan" : "Hồ sơ"}</p>
-          <h1 className="acct-title">{module === "overview" ? "Tổng quan" : `Hồ sơ · ${currentModule.label}`}</h1>
+          <p className="acct-eyebrow">Kế toán › {module === "overview" ? "Việc của tôi" : "Hồ sơ thu chi"}</p>
+          <h1 className="acct-title">{module === "overview" ? "Việc của tôi" : `Hồ sơ · ${currentModule.label}`}</h1>
           <p className="acct-lead">{currentModule.description}</p>
         </div>
         <div className="acct-actions" style={{ alignItems: "flex-end" }}>
@@ -720,12 +720,18 @@ export default function AccountingWorkspace() {
       )}
       {module === "overview" ? (
         <>
-          <TaskInbox
+          <MyWork
             request={request}
             onOpenEntry={(id) => void openDetail(id)}
             onSeeAll={(key) => {
               setFilter(key as keyof typeof filters);
               setPage(0);
+            }}
+            onWant={(w) => {
+              // "Tôi muốn…" opens the same 4-step form with the right kind already chosen (spec 34 §5.1).
+              const kind = w === "income" ? "INCOME" : w === "advance" ? "ADVANCE" : w === "purchase-debt" ? "PAYABLE" : "EXPENSE";
+              startForm(kind);
+              if (w === "purchase-now" || w === "purchase-debt") setDraft((d) => (d ? { ...d, category: "Mua hàng" } : d));
             }}
           />
           <section aria-labelledby="summary-title" className="acct-card">

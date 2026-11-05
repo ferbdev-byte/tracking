@@ -20,6 +20,7 @@ import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
 import * as cofounder from "../services/bank/cofounder";
+import * as funding from "../services/bank/funding";
 import * as cashbook from "../services/accounting/cashbook";
 import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
@@ -249,6 +250,12 @@ router.get(
       SETTLEMENT: "Người quyết toán tạm ứng",
       BANK_UNMATCHED: "Người đối soát",
       DRAFT: "Người lập (bạn)",
+      IMPORT_STATEMENT: "Kế toán",
+      FUNDING_CONFIRM: "Kế toán",
+      BANK_UNCLASSIFIED: "Kế toán",
+      BANK_TO_BOOK: "Kế toán",
+      BANK_NOT_ON_STATEMENT: "Người đối soát",
+      MISSING_DOCUMENT: "Người lập hồ sơ",
     };
     const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
       if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
@@ -313,24 +320,70 @@ router.get(
     queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
 
-    queue("BANK_UNMATCHED", "Sao kê chưa khớp", "Dòng sao kê do bạn nhập chưa được ghép với bản ghi tiền. Hệ thống không kết nối ngân hàng.",
-      optionalGroup("BANK_UNMATCHED", async () => {
-        const rows = await prisma.$queryRaw<any[]>`SELECT b."id",b."account",b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE ORDER BY b."date" DESC,b."id" LIMIT ${TASK_LIMIT}`; // private (HELD) and test lines never reach a task list
+    // Bank lines, split by the step that is missing (spec 34 §4): first classify, then book or match. Private (HELD) and test lines never appear.
+    const SHOWN_LINE = Prisma.sql`b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
+    const lineGroup = (name: string, cond: Prisma.Sql, label: string) => optionalGroup(name, async () => {
+      const rows = await prisma.$queryRaw<any[]>(Prisma.sql`SELECT b."id",COALESCE(a."name",b."account") AS account,b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",b."classification",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE ${SHOWN_LINE} AND ${cond} ORDER BY b."date" ASC,b."id" LIMIT ${TASK_LIMIT}`);
+      return {
+        total: rows.length ? Number(rows[0].groupTotal) : 0,
+        items: rows.map((r) => ({
+          id: r.id, title: r.description, party: r.account, amount: String(r.amount), reference: r.reference,
+          date: isoDay(r.date), direction: r.direction, classification: r.classification,
+          action: { label, target: { type: "BANK", id: r.id } },
+        })),
+      };
+    });
+    queue("BANK_UNCLASSIFIED", "Phân loại dòng sao kê", "Chưa biết khoản tiền này là gì nên chưa tính vào đâu. Chọn loại đúng với bản chất của khoản tiền.",
+      lineGroup("BANK_UNCLASSIFIED", Prisma.sql`b."classification"='UNCLASSIFIED'`, "Phân loại"));
+    queue("BANK_TO_BOOK", "Ghi sổ dòng đã phân loại", "Đã biết là thu, chi, mua hàng hoặc tạm ứng nhưng chưa có hồ sơ. Tạo hồ sơ từ dòng này hoặc khớp với hồ sơ có sẵn.",
+      lineGroup("BANK_TO_BOOK", Prisma.sql`b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE')`, "Ghi sổ"));
+
+    // No statement typed in today for an accounting account without a live provider feed.
+    queue("IMPORT_STATEMENT", "Nhập sao kê ACB", "Mỗi sáng nhập sao kê của tài khoản kế toán để các số liệu được cập nhật.",
+      optionalGroup("IMPORT_STATEMENT", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS last4,(SELECT MAX(b."date") FROM "AccountingBankTransaction" b WHERE b."accountId"=a."id" AND b."organizationId"=a."organizationId")::text AS "lastDate",
+            EXISTS (SELECT 1 FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId" AND (i."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=${TODAY}) AS "importedToday"
+          FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."isActive"=TRUE AND a."bookTreatment"='COMPANY'
+            AND NOT EXISTS (SELECT 1 FROM "BankConnection" c WHERE c."accountId"=a."id" AND c."organizationId"=a."organizationId" AND c."status"='ACTIVE') ORDER BY a."name"`;
+        const due = rows.filter((r) => !r.importedToday);
         return {
-          total: rows.length ? Number(rows[0].groupTotal) : 0,
-          items: rows.map((r) => ({
-            id: r.id, title: r.description, party: r.account, amount: String(r.amount), reference: r.reference,
-            date: isoDay(r.date), direction: r.direction,
-            action: { label: "Khớp", target: { type: "BANK", id: r.id } },
-          })),
+          total: due.length,
+          items: due.map((r) => ({ id: r.id, title: r.name, party: r.last4 ? `…${r.last4}` : "", lastDate: r.lastDate, action: { label: "Nhập sao kê", target: { type: "IMPORT", id: r.id } } })),
         };
       }));
+
+    queue("FUNDING_CONFIRM", "Xác nhận tiền sếp chuyển", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
+      optionalGroup("FUNDING_CONFIRM", async () => {
+        const s: any = await funding.suggestions(prisma, org, { includeWeak: false, sandbox: false });
+        const pairs: any[] = s.pairs ?? [];
+        return {
+          total: pairs.length,
+          items: pairs.slice(0, TASK_LIMIT).map((p) => ({ id: p.in.id, title: `${p.out.accountName} → ${p.in.accountName}`, amount: String(p.in.amount), date: isoDay(p.in.date), strength: p.strength, action: { label: "Xác nhận", target: { type: "FUNDING", id: p.in.id } } })),
+        };
+      }));
+
+    // Paid by bank in the books, but no statement line confirms it after 3 days: a missing line or a wrong record.
+    queue("BANK_NOT_ON_STATEMENT", "Khoản đã ghi chưa thấy trên sao kê", "Hồ sơ ghi là đã chuyển khoản hơn 3 ngày nhưng chưa ghép với dòng sao kê nào.",
+      optionalGroup("BANK_NOT_ON_STATEMENT", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."date",e."title",e."party",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
+          WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND m."date"<(${TODAY}-3)
+            AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId") AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")
+          ORDER BY m."date" ASC,m."id" LIMIT ${TASK_LIMIT}`;
+        return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: r.title, party: r.party, amount: String(r.amount), date: isoDay(r.date), direction: r.direction, action: { label: "Xem", target: { type: "ENTRY", id: r.entryId } } })) };
+      }));
+
+    // Spending recorded with "no receipt yet" more than 7 days ago (spec 34 §4 row 6; the owner may change the 7).
+    queue("MISSING_DOCUMENT", "Bổ sung chứng từ", "Khoản chi đã ghi với lý do chưa có chứng từ, quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.",
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND "missingDocumentReason"<>'' AND "createdAt"<NOW()-INTERVAL '7 days' AND "documents"=0`, Prisma.sql`"createdAt" ASC,"id"`, "Bổ sung"));
 
     queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
     const results = await Promise.all(pending.map((p) => p[3]));
     pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
+    // The order a person works in (spec 34 §4): what only the owner decides first, then statement → classify → book → documents → money still to pay.
+    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"];
+    groups.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
     res.setHeader("Cache-Control", "no-store");
     return res.json({
