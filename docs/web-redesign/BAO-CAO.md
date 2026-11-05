@@ -63,9 +63,9 @@ Không đổi gì. Không có API, migration hay quyền nào thay đổi. Mọi
 
 ## 5. Web và mobile đã liên thông chưa
 
-- **Màu:** web giữ màu hiện tại. Phiên [Giai đoạn 3 — Mobile App V1] làm lại app bằng taste-skill với đúng các màu đó, kể cả thẻ có màu nền riêng.
+- **Màu:** web giữ màu hiện tại. Phiên [Giai đoạn 3 — Mobile App V1] làm lại app bằng taste-skill và báo: app chỉ dùng token Calm, navy là màu nhấn duy nhất.
 - **Token dùng chung:** đã cập nhật `designs/fieldpulse-accounting/project/tokens.json`, không đổi màu nào:
-  - cỡ chữ 13 / 14 / 15 / 16 / 18 / 24;
+  - cỡ chữ 13 / 14 / 15 / 16 / 18 / 24 (app dùng chữ đọc 16 px, các bậc còn lại giống web);
   - số dùng font chính, chữ số đều cột;
   - bo góc 6 / 8 / 12 / 16.
 - **Đã báo phiên mobile:** đã gửi quy chuẩn này và lời đính chính "web giữ thẻ có màu nền".
