@@ -106,6 +106,14 @@ async function main() {
     }
   });
 
+  await test('Publishing salary slips to employees is the final approval: SUPER_ADMIN only, never ACCOUNTANT or IT (owner 2026-11-05)', () => {
+    const stack = payrollRoutes.adminPayrollRouter.stack as any[];
+    const r = stack.map((l) => l.route).filter(Boolean).find((x: any) => x.path === '/periods/:id/publish-salary' && x.methods.post);
+    assert.ok(r, 'publish-salary route exists');
+    assert.ok(r.stack.some((s: any) => s.handle === payrollRoutes.requirePayrollAdmin), 'publish-salary requires SUPER_ADMIN');
+    for (const role of ['ACCOUNTANT', 'IT', 'ADMIN']) assert.equal(passesGuard(payrollRoutes.requirePayrollAdmin, role).nexted, false, role);
+  });
+
   await test('Adjustment routes: approve/reject are SUPER_ADMIN-only; request/list/cancel stay behind the accountant guard', () => {
     const stack = payrollRoutes.adminPayrollRouter.stack as any[];
     const route = (method: string, p: string) => stack.map((l) => l.route).filter(Boolean).find((r: any) => r.path === p && r.methods[method]);

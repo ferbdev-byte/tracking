@@ -8,6 +8,7 @@ import { operationalFetch } from '@/lib/operationalCache';
 import { useVisibilityInterval } from '@/hooks/useVisibilityInterval';
 import { useSocket } from '@/components/providers/SocketProvider';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
+import { canSeeOperationalAlerts } from '@/components/calm/usePendingLeaveCount';
 import { findGeofenceForPoint, Geofence } from '@/lib/geoUtils';
 import {
   isAdminRole,
@@ -135,14 +136,16 @@ export default function NotificationCenter() {
 
     try {
       const curUser = userInfo || getUserInfo();
-      const canManageLeaves = ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'IT'].includes(curUser?.role || '');
+      // Dữ liệu vận hành chỉ gọi cho vai trò dùng nó; ACCOUNTANT chỉ nhận thông báo của chính mình (notifications/my).
+      const canManageLeaves = canSeeOperationalAlerts(curUser?.role);
+      const seesOperations = canManageLeaves;
 
       // Fetch song song các nguồn API có sẵn (geofences chỉ fetch nếu chưa có cache)
       const [leavesRes, reportsRes, dashboardRes, geofencesRes, storedRes] = await Promise.all([
         canManageLeaves ? operationalFetch(`${API_URL}/api/v1/leaves`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
-        operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
-        operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null),
+        seesOperations ? operationalFetch(`${API_URL}/api/v1/reports?date=${todayStr}`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        seesOperations ? operationalFetch(`${API_URL}/api/v1/admin/dashboard`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
+        seesOperations ? operationalFetch(`${API_URL}/api/v1/admin/geofences`, { signal: AbortSignal.timeout(20000) }, maxAgeMs).catch(() => null) : Promise.resolve(null),
         authFetch(`${API_URL}/api/v1/notifications/my`, { signal: AbortSignal.timeout(20000) }).catch(() => null),
       ]);
 
@@ -384,7 +387,7 @@ export default function NotificationCenter() {
       const cloudReady = Array.isArray(readPayload?.readKeys);
       setReadSyncReady(cloudReady);
       if (cloudReady) setReadIds(previous => new Set([...previous, ...readPayload.readKeys]));
-      const sources = [reportsRes, dashboardRes, storedRes, geofencesRes, ...(canManageLeaves ? [leavesRes] : [])];
+      const sources = [storedRes, ...(seesOperations ? [reportsRes, dashboardRes, geofencesRes] : []), ...(canManageLeaves ? [leavesRes] : [])];
       const failures = sources.some(response => !response || (!response.ok && response.status !== 403));
       setLoadError(!cloudReady ? 'Chưa đồng bộ được trạng thái đã đọc. Bạn vẫn có thể mở công việc.' : failures || sources.every(response => !response?.ok) ? 'Một số nguồn chưa tải được. Danh sách có thể chưa đầy đủ.' : '');
       setFeedToken(requestToken);

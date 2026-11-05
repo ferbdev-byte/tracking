@@ -113,8 +113,8 @@ adminPayrollRouter.get('/periods/:id', getAdminPeriodDetail);
 adminPayrollRouter.get('/slips/:slipId', getAdminSlipDetail);
 adminPayrollRouter.get('/slips/:slipId/salary-file-url', getAdminSalaryFileUrl);
 
-// Phát hành phiếu lương (ACCOUNTANT + SUPER_ADMIN)
-adminPayrollRouter.post('/periods/:id/publish-salary', publishAdminSalaryPeriod);
+// Phát hành phiếu lương cho nhân viên = duyệt cuối: chỉ SUPER_ADMIN (owner 2026-11-05). Kế toán lập phiếu, không tự phát hành.
+adminPayrollRouter.post('/periods/:id/publish-salary', requirePayrollAdmin, publishAdminSalaryPeriod);
 
 // Hồ sơ lương nhân viên (ACCOUNTANT + SUPER_ADMIN)
 adminPayrollRouter.get('/salary-profiles', getAdminSalaryProfiles);

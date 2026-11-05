@@ -457,8 +457,13 @@ export default function PayrollPeriodDetailPage() {
             </button>
           )}
 
-          {/* Nút Phát hành phiếu lương - ACCOUNTANT + SUPER_ADMIN */}
-          <button
+          {/* Phát hành phiếu lương = duyệt cuối: chỉ SUPER_ADMIN. Kế toán thấy lý do thay cho nút. */}
+          {!isSuperAdmin && (
+            <span className="calm-caption" role="note" style={{ alignSelf: 'center' }}>
+              Kế toán lập phiếu lương; SUPER_ADMIN duyệt và phát hành cho nhân viên.
+            </span>
+          )}
+          {isSuperAdmin && <button
             type="button"
             onClick={() => setIsPublishSalaryModalOpen(true)}
             disabled={isSubmittingAction || (period.slips?.length || 0) === 0 || totals.readySalaryCount === 0}
@@ -467,7 +472,7 @@ export default function PayrollPeriodDetailPage() {
           >
             <Sparkles size={15} aria-hidden="true" />
             Phát hành phiếu lương ({totals.readySalaryCount}/{totals.slipCount})
-          </button>
+          </button>}
 
           {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
           {isSuperAdmin && period.status === 'DRAFT' && (

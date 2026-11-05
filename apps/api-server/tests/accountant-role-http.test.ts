@@ -82,6 +82,13 @@ async function main() {
     const l = await login(u.username); assert.equal(l.status, 200, `login ${k}`); tok[k] = l.token;
   }
   const sharedAccountant = await db.role.count({ where: { name: 'ACCOUNTANT', organizationId: null, isSystem: true } });
+  // every role that exists before the test, with its permission count: none of them may change
+  const roleSnapshot = async (ids?: string[]) =>
+    JSON.stringify((await db.role.findMany({ where: ids ? { id: { in: ids } } : {}, include: { _count: { select: { permissions: true } } }, orderBy: { id: 'asc' } }))
+      .map((r: any) => [r.id, r.name, r.organizationId, r.isSystem, r._count.permissions]));
+  const beforeIds: string[] = (await db.role.findMany({ select: { id: true } })).map((r: any) => r.id);
+  const rolesBefore = await roleSnapshot(beforeIds);
+  let orgC = '';
   let accountantRoleId = '';
   const acc1Name = `ketoan1_${tag}`;
 
@@ -210,6 +217,53 @@ async function main() {
     assert.equal(await db.auditLog.count({ where: { action: 'USER_LOCK', resourceId: acc2.id } }), 1);
     assert.equal((await call(tok.saA, 'PUT', `/admin/accounts/${acc2.id}/status`, { isActive: true })).status, 200);
     assert.equal((await call(l.token, 'GET', '/accounting/tasks')).status, 200, 'switched on again');
+  });
+
+  await test('concurrent first grants in a new organisation create ONE accountant role, inside that organisation, with no permissions', async () => {
+    orgC = (await db.organization.create({ data: { name: `ar-c-${tag}` } })).id as string;
+    const saC = await mk('sac', orgC, 'SUPER_ADMIN', null);
+    const lc = await login(saC.username); assert.equal(lc.status, 200);
+    const created = await Promise.all(Array.from({ length: 8 }, (_, i) =>
+      call(lc.token, 'POST', '/admin/accounts', { username: `kt_c${i}_${tag}`, password: NEW_PASSWORD, fullName: `Kế toán C${i}`, role: 'ACCOUNTANT' })));
+    assert.deepEqual(created.map((r) => r.status), Array(8).fill(201), created.map((r) => r.text).join('\n'));
+    const users = await db.user.findMany({ where: { username: { startsWith: 'kt_c' }, organizationId: orgC } });
+    assert.equal(users.length, 8);
+    assert.equal(new Set(users.map((u: any) => u.roleId)).size, 1, 'all eight share one role');
+    if (!sharedAccountant) {
+      const roles = await db.role.findMany({ where: { name: 'ACCOUNTANT', organizationId: orgC } });
+      assert.equal(roles.length, 1, 'never duplicated under concurrency');
+      assert.equal(roles[0].isSystem, false);
+      assert.equal(await db.rolePermission.count({ where: { roleId: roles[0].id } }), 0, 'inherits nothing from ADMIN or SUPER_ADMIN');
+      assert.equal(await db.auditLog.count({ where: { organizationId: orgC, action: 'ROLE_CREATE' } }), 1);
+    }
+    assert.equal(await db.role.count({ where: { name: 'ACCOUNTANT', organizationId: { in: [orgA, orgB] } } }), sharedAccountant ? 0 : 1, 'no role leaked into other organisations');
+  });
+
+  await test('existing roles and their permissions are exactly as before; the only new rows are accountant roles of the test organisations', async () => {
+    assert.equal(await roleSnapshot(beforeIds), rolesBefore);
+    const added = await db.role.findMany({ where: { id: { notIn: beforeIds } } });
+    for (const r of added) {
+      assert.equal(r.name, 'ACCOUNTANT', `unexpected new role ${r.name}`);
+      assert.ok([orgA, orgB, orgC].includes(r.organizationId), 'created only inside a test organisation');
+    }
+  });
+
+  await test('payroll: the accountant prepares but cannot publish (final approval) or approve adjustments; IT has no payroll access; SUPER_ADMIN publishes', async () => {
+    const acc = await db.user.findUnique({ where: { username: empA.username } }); // promoted to ACCOUNTANT earlier
+    const la = await login(acc.username); assert.equal(la.status, 200);
+    const period = await db.payrollPeriod.create({ data: { organizationId: orgA, name: `Kỳ lương thử ${tag}`, month: 10, year: 2026, createdById: acc.id } });
+    assert.equal((await call(la.token, 'GET', '/admin/payroll/periods?year=2026')).status, 200, 'the accountant opens payroll');
+    const publish = await call(la.token, 'POST', `/admin/payroll/periods/${period.id}/publish-salary`);
+    assert.equal(publish.status, 403, publish.text);
+    assert.equal(publish.json.code, 'PAYROLL_ACCESS_DENIED');
+    for (const p of [`/admin/payroll/periods/${period.id}/publish`, `/admin/payroll/periods/${period.id}/revoke`, `/admin/payroll/adjustments/${randomUUID()}/approve`, `/admin/payroll/adjustments/${randomUUID()}/reject`])
+      assert.equal((await call(la.token, 'POST', p)).status, 403, p);
+    for (const p of [`/admin/payroll/periods/${period.id}/publish-salary`, `/admin/payroll/adjustments/${randomUUID()}/approve`])
+      assert.equal((await call(tok.itA, 'POST', p)).status, 403, `IT ${p}`);
+    assert.equal((await call(tok.itA, 'GET', '/admin/payroll/periods?year=2026')).status, 403, 'IT cannot read payroll');
+    const bySuper = await call(tok.saA, 'POST', `/admin/payroll/periods/${period.id}/publish-salary`);
+    assert.notEqual(bySuper.status, 403, 'SUPER_ADMIN reaches publishing (an empty period is refused for content, not for rights)');
+    assert.equal((await db.payrollPeriod.findUnique({ where: { id: period.id } })).salaryStatus, 'DRAFT', 'nothing was published by the accountant');
   });
 }
 
