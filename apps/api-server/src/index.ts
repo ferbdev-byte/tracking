@@ -89,12 +89,13 @@ app.use(sanitizeInput);
 
 // 3.5. Simple Request Logger & In-Memory Metrics
 import { metricsMiddleware } from './middleware/metrics';
+import { requestLine } from './utils/safeErrorLog';
 
+// Logs the route PATTERN, never req.url: the query string (search text, ids, tokens) must not reach the server log.
 app.use((req, res, next) => {
   const start = Date.now();
   res.on('finish', () => {
-    const duration = Date.now() - start;
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} ${res.statusCode} - ${duration}ms`);
+    console.log(requestLine(req, res.statusCode, Date.now() - start));
   });
   next();
 });

@@ -84,7 +84,7 @@ async function main() {
     assert.match(line, /^\[accounting\] POST \/api\/v1\/accounting\/entries\/:id\/payments failed: name=PrismaClientKnownRequestError code=P2010 db=23505( at=\S+)?$/);
     for (const s of secrets) assert.ok(!line.includes(s), `leaked: ${s}`);
     assert.doesNotMatch(line, /search|Bearer|cookie|Key \(|already exists/);
-    assert.equal(unexpectedErrorLine('bank', { method: 'GET', baseUrl: '/api/v1/bank-integration', route: { path: /x/ as any } }, 'boom'), '[bank] GET /api/v1/bank-integration(route) failed: name=string');
+    assert.equal(unexpectedErrorLine('bank', { method: 'GET', baseUrl: '/api/v1/bank-integration', route: { path: /x/ as any }, originalUrl: `/api/v1/bank-integration/x/${secrets[2]}?q=${secrets[3]}` }, 'boom'), '[bank] GET /api/v1/bank-integration/x/:param failed: name=string');
   });
 
   await test('an unexpected database failure on a money API is logged once, without the request values; the user gets the safe 503', async () => {

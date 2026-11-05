@@ -28,12 +28,27 @@ export function codeLocation(stack: unknown): string | null {
   return null;
 }
 
-type RouteInfo = { method?: string; baseUrl?: string; route?: { path?: unknown } };
+type RouteInfo = { method?: string; baseUrl?: string; route?: { path?: unknown }; originalUrl?: string; url?: string };
+
+/** Lowercase words such as "api", "accounting", "bank-integration", plus version tags such as "v1". */
+const STATIC_SEGMENT = /^(?:[a-z][a-z-]{0,39}|v\d{1,2})$/;
+
+/**
+ * A route label safe to log: the Express route PATTERN (e.g. /api/v1/accounting/entries/:id/payments) when a route
+ * matched. Otherwise the path with the query string dropped and every segment that is not a plain lowercase word
+ * (ids, numbers, names, tokens, file keys) replaced by ":param".
+ */
+export function safeRouteLabel(req: RouteInfo): string {
+  const base = typeof req.baseUrl === "string" && /^[A-Za-z0-9/_-]{0,80}$/.test(req.baseUrl) ? req.baseUrl : "";
+  const pattern = req.route?.path;
+  if (typeof pattern === "string" && /^[A-Za-z0-9/:_*.-]{1,120}$/.test(pattern)) return base + pattern;
+  const segments = String(req.originalUrl ?? req.url ?? "").split(/[?#]/)[0].split("/").filter(Boolean);
+  const shown = segments.slice(0, 12).map((s) => (STATIC_SEGMENT.test(s) ? s : ":param"));
+  return "/" + shown.join("/") + (segments.length > 12 ? "/…" : "");
+}
 
 export function unexpectedErrorLine(scope: string, req: RouteInfo, error: any): string {
   const method = /^[A-Z]{3,7}$/.test(String(req.method)) ? req.method : "?";
-  const base = /^[A-Za-z0-9/_-]{0,80}$/.test(String(req.baseUrl ?? "")) ? req.baseUrl ?? "" : "";
-  const pattern = typeof req.route?.path === "string" && /^[A-Za-z0-9/:_-]{1,120}$/.test(req.route.path) ? req.route.path : "(route)";
   const isObject = typeof error === "object" && error !== null;
   const parts = [`name=${isObject && IDENT.test(String(error.name)) ? error.name : typeof error}`];
   if (isObject && CODE.test(String(error.code))) parts.push(`code=${error.code}`);
@@ -42,7 +57,13 @@ export function unexpectedErrorLine(scope: string, req: RouteInfo, error: any): 
   if (objects.length) parts.push(`objects=${objects.join(",")}`);
   const at = isObject ? codeLocation(error.stack) : null;
   if (at) parts.push(`at=${at}`);
-  return `[${scope}] ${method} ${base}${pattern} failed: ${parts.join(" ")}`;
+  return `[${scope}] ${method} ${safeRouteLabel(req)} failed: ${parts.join(" ")}`;
+}
+
+/** The per-request access line: time, method, safe route label, status, duration. */
+export function requestLine(req: RouteInfo, statusCode: number, durationMs: number, at: Date = new Date()): string {
+  const method = /^[A-Z]{3,7}$/.test(String(req.method)) ? req.method : "?";
+  return `[${at.toISOString()}] ${method} ${safeRouteLabel(req)} ${statusCode} - ${durationMs}ms`;
 }
 
 export function logUnexpected(scope: string, req: RouteInfo, error: any): void {
