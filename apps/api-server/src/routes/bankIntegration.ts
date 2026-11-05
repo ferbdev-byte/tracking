@@ -7,6 +7,7 @@ import * as funding from "../services/bank/funding";
 import { processInbox, syncConnection } from "../services/bank/ingest";
 import { pollConnection, pollSeconds } from "../services/bank/poller";
 import * as cofounder from "../services/bank/cofounder";
+import * as metrics from "../services/bank/metrics";
 
 /**
  * Authenticated management API for provider connections, funding and the cash-flow view.
@@ -75,6 +76,13 @@ router.get("/cofounder/summary", safe(async (req, res) => {
   const to = req.query.to ? date(req.query.to) : today;
   if (from > to) throw new AccountingError("Ngày bắt đầu phải trước ngày kết thúc.", 400);
   res.json(await cofounder.cofounderSummary(prisma, actor(req).organizationId, { from, to }));
+}));
+// The one source of the money figures S1–S11 (spec 34 §2). Read-only.
+router.get("/metrics", safe(async (req, res) => {
+  const from = req.query.from ? date(req.query.from) : null;
+  const to = req.query.to ? date(req.query.to) : null;
+  if (from && to && from > to) throw new AccountingError("Ngày bắt đầu phải trước ngày kết thúc.", 400);
+  res.json(await metrics.moneyMetrics(prisma, actor(req).organizationId, { from, to }));
 }));
 router.get("/funding/suggestions", safe(async (req, res) => res.json(serialize(await funding.suggestions(prisma, actor(req).organizationId, { includeWeak: req.query.includeWeak === "1", sandbox: req.query.sandbox === "1" })))));
 router.get("/funding/transfers", safe(async (req, res) => res.json({ data: serialize(await funding.listTransfers(prisma, actor(req).organizationId, req.query.sandbox === "1")) })));

@@ -9,6 +9,8 @@ import { BookBalance, Discrepancy, Pipeline, SyncEntry, syncRow, overallFreshnes
 import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip, type ChipTone } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
+import { Metrics, figure } from "./moneyLogic";
+import { dateLabel } from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Row = { lines: number; amount: string; booked?: number };
@@ -46,13 +48,16 @@ export default function CofounderDashboard() {
   const uid = useId();
   const [role, setRole] = useState<string | null>(null);
   const [data, setData] = useState<Summary | null>(null);
+  const [figures, setFigures] = useState<Metrics | null>(null);
   const [error, setError] = useState("");
   const [range, setRange] = useState<keyof typeof RANGES>("ALL");
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
   const load = useCallback(async () => {
     try {
-      setData(await call(`/cofounder/summary?from=${RANGES[range].from(today)}&to=${today}`)); setError("");
+      // The headline figures (held, outstanding, final expense) come from the ONE metrics source, the same numbers as "Tiền & đối soát".
+      const [summary, m] = await Promise.all([call(`/cofounder/summary?from=${RANGES[range].from(today)}&to=${today}`), call(`/metrics?from=${RANGES[range].from(today)}&to=${today}`)]);
+      setData(summary); setFigures(m); setError("");
     } catch (e) { setError(errorWithFix(e)); }
   }, [range, today]);
   useEffect(() => { setRole(getUserInfo()?.role ?? ""); }, []);
@@ -60,7 +65,7 @@ export default function CofounderDashboard() {
     const allowed = Boolean(role && ["ACCOUNTANT", "SUPER_ADMIN"].includes(role));
     if (allowed) void load();
     const timer = allowed ? setInterval(() => { if (!document.hidden) void load(); }, 30_000) : null;
-    const reset = () => { setData(null); setRole(""); };
+    const reset = () => { setData(null); setFigures(null); setRole(""); };
     window.addEventListener("auth-logout", reset); window.addEventListener("auth-account-changed", reset);
     return () => { if (timer) clearInterval(timer); window.removeEventListener("auth-logout", reset); window.removeEventListener("auth-account-changed", reset); };
   }, [role, load]);
@@ -75,13 +80,13 @@ export default function CofounderDashboard() {
       <header className="acct-head">
         <div>
           <p className="acct-eyebrow">Kế toán › Báo cáo</p>
-          <h1 id={`${uid}-t`} className="acct-title">Báo cáo: tiền đã cấp, đã chi và chưa quyết toán</h1>
+          <h1 id={`${uid}-t`} className="acct-title">Báo cáo: tiền đã cấp, đã chi và đang quản lý</h1>
           <p className="acct-lead">Chỉ gồm giao dịch thật, đã xác minh và được chủ tài khoản cho phép chia sẻ. Giao dịch giữ kín và dữ liệu thử nghiệm không có trong đây.</p>
         </div>
         <div className="acct-actions">
           <select aria-label="Khoảng thời gian" className={`${inputStyle} !w-auto`} value={range} onChange={(e) => setRange(e.target.value as keyof typeof RANGES)}>{Object.entries(RANGES).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}</select>
           <Link href="/accounting/worklist" className={buttonStyle}>Việc với sao kê</Link>
-          <Link href="/accounting/cashflow" className={buttonStyle}>Dòng tiền trực tiếp</Link>
+          <Link href="/accounting/cashflow" className={buttonStyle}>Tiền &amp; đối soát</Link>
           <Link href="/accounting/bank" className={buttonStyle}>Xuất Excel giao dịch</Link>
           <Chip tone="info">Tự làm mới 30 s khi tab hiện</Chip>
         </div>
@@ -108,18 +113,21 @@ export default function CofounderDashboard() {
                 </ul>
               </>) : <p className="acct-warn text-sm">Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN xác định là tính vào sổ công ty.</p>}
             </Card>
-            <Card title="Tiền cấp còn lại" id={`${uid}-r`}>
-              {data.remaining.amount !== null ? (<>
-                <p className="acct-metric-value" data-testid="remaining">{money(data.remaining.amount)}</p>
-                <p className="acct-caption">{money(data.funded.amount)} đã cấp − {money(data.remaining.totalOut ?? "0")} đã ra khỏi tài khoản. Khác với “chưa quyết toán” bên cạnh.</p>
-              </>) : <p className="acct-warn text-sm">{data.remaining.reason}</p>}
+            <Card title="Tiền công ty đang quản lý (S4)" id={`${uid}-r`}>
+              {figures && (() => { const f = figure(figures.s4.amount, figures.s4.blockers); return f.value !== null ? (<>
+                <p className="acct-metric-value acct-navy" data-testid="held">{f.value}</p>
+                <p className="acct-caption">Tiền công ty đầu kỳ + đã cấp + thu về − đã chi ra. Không lấy từ số dư ngân hàng vì tài khoản có thể có tiền riêng.</p>
+              </>) : (<>
+                <p className="acct-warn text-sm" data-testid="held-reason">{f.reason}</p>
+                {figures.s4.certainThrough && figures.s4.certainAmount && <p className="acct-caption mt-1">Đến hết {dateLabel(figures.s4.certainThrough)} (đủ dữ liệu): {money(figures.s4.certainAmount)}</p>}
+              </>); })()}
             </Card>
-            <Card title="5. Tiền còn chưa quyết toán" id={`${uid}-5`}>
-              {data.unsettled.amount !== null ? (<>
-                <p className="acct-metric-value acct-navy" data-testid="unsettled">{money(data.unsettled.amount)}</p>
-                <p className="acct-caption">{data.unsettled.explanation}</p>
-                <ul className="acct-muted mt-1 text-xs"><li>Chi phí và mua hàng đã tính: {money(data.unsettled.finalSpend ?? "0")}</li><li>Tiền cấp còn lại: {money(data.remaining.amount ?? "0")}</li><li>Tạm ứng chưa quyết toán: {money(data.unsettled.advancesOutstanding ?? "0")}{BigInt(data.unsettled.advancesNotBooked ?? "0") > BigInt(0) ? ` (trong đó ${money(data.unsettled.advancesNotBooked ?? "0")} chưa ghi sổ)` : ""}</li><li>Tiền ra chưa phân loại: {money(data.unsettled.unclassifiedOut ?? "0")}</li>{BigInt(data.unsettled.other ?? "0") !== BigInt(0) && <li>Khác (ví dụ tiền hoàn ứng): {money(data.unsettled.other ?? "0")}</li>}</ul>
-              </>) : <p className="acct-warn text-sm">{data.unsettled.reason}</p>}
+            <Card title="Tạm ứng còn treo (S9) và chi phí cuối cùng (S8)" id={`${uid}-5`}>
+              {figures && (<>
+                <p className="acct-metric-value" data-testid="outstanding">{money(figures.s9.amount)}</p>
+                <p className="acct-caption">Tạm ứng đã đưa, chưa quyết toán hoặc chưa hoàn. Chưa là chi phí.</p>
+                <p className="acct-caption mt-1" data-testid="final-expense">Chi phí cuối cùng trong kỳ: {money(figures.s8.amount)} (chi phí, mua hàng và tạm ứng đã quyết toán; quyết toán không tạo thêm tiền ra).</p>
+              </>)}
             </Card>
           </div>
 

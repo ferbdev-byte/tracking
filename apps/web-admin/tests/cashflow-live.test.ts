@@ -47,7 +47,9 @@ test("relative time", () => {
 
 const src = readFileSync(join(__dirname, "../src/components/accounting/CashflowLive.tsx"), "utf8");
 test("screen: separates bank balance from book balance, never presents a guess, hides nothing behind 'live' wording, and no automatic linking", () => {
-  assert.match(src, /Số dư theo sổ: \{summary\.bookBalance\.reason\}/);
+  // bank balance vs company money now lives in MoneyOverview (spec 34): a missing figure shows its reason, never a guess
+  assert.match(src, /<MoneyOverview \/>/);
+  assert.match(readFileSync(join(__dirname, "../src/components/accounting/MoneyOverview.tsx"), "utf8"), /Chưa tính được/);
   assert.match(src, /Ngân hàng chưa báo số dư/);
   assert.doesNotMatch(src, /Đồng bộ trực tiếp["'`]\s*[:,]/, "the string is produced only by connectionLabel");
   assert.match(src, /Hệ thống không tự ghép/);

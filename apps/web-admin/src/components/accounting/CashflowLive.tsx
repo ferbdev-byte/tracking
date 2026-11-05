@@ -9,6 +9,7 @@ import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip, type ChipTone } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { Drawer } from "../calm/Drawer";
+import MoneyOverview from "./MoneyOverview";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Pair = { strength: "STRONG" | "WEAK"; evidence: { code: string; strong: boolean; detail: string }[]; out: Line; in: Line };
@@ -97,17 +98,13 @@ export default function CashflowLive() {
   if (role === null) return <AccountingChecking />;
   if (!["ACCOUNTANT", "SUPER_ADMIN"].includes(role)) return <AccountingForbidden role={role} sentence="Chỉ Kế toán và SUPER_ADMIN được xem dòng tiền." />;
   const live = anyLive(conns);
-  const tile = (label: string, value: string, hint?: string, href?: string) => {
-    const body = (<><p className="acct-metric-label">{label}</p><p className="acct-metric-value">{value}</p>{hint && <p className="acct-metric-note">{hint}</p>}</>);
-    return href ? <Link href={href} className="acct-metric acct-metric--button" style={{ textDecoration: "none" }}>{body}</Link> : <div className="acct-metric">{body}</div>;
-  };
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="cashflow-title">
       <header className="acct-head">
         <div>
-          <p className="acct-eyebrow">Kế toán › Dòng tiền</p>
-          <h1 id="cashflow-title" className="acct-title">Dòng tiền</h1>
+          <p className="acct-eyebrow">Kế toán › Tiền &amp; đối soát</p>
+          <h1 id="cashflow-title" className="acct-title">Tiền &amp; đối soát</h1>
           <p className="acct-lead">{live ? "Có ít nhất một tài khoản đồng bộ trực tiếp đã được xác minh." : "Chưa có kết nối ngân hàng nào được xác minh. Số liệu bên dưới chỉ gồm giao dịch bạn nhập từ sao kê."}</p>
         </div>
         <div className="acct-actions">
@@ -120,88 +117,9 @@ export default function CashflowLive() {
       {notice && <p role="status" className="acct-notice">{notice}</p>}
       {!loaded && !error && <StateBlock kind="loading" title="Đang tải dòng tiền…" />}
 
-      <section className="acct-card" aria-labelledby="cashflow-sync">
-        <div className="acct-card-head">
-          <h2 id="cashflow-sync" className="acct-h2">Trạng thái đồng bộ ngân hàng</h2>
-          <Link href="/accounting/accounts#ket-noi" className="acct-link">Quản trị kết nối</Link>
-        </div>
-        <p className="acct-caption">Chỉ chủ tài khoản mới cấp được quyền kết nối, tại nhà cung cấp hoặc ngân hàng. Tracking không lưu mật khẩu Internet Banking hay OTP và không chuyển tiền.</p>
-        {loaded && conns.length === 0 && <div className="mt-3"><StateBlock kind="empty" title="Chưa có kết nối nào" message="Chưa có kết nối nào. Giao dịch hiện chỉ đến từ sao kê nhập tay." /></div>}
-        {conns.length > 0 && (
-          <ul className="acct-list mt-2">
-            {conns.map((c) => {
-              const label = connectionLabel(c);
-              const sync = syncSummary(c);
-              return (
-                <li key={c.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <strong className="acct-strong">{c.accountName}</strong>
-                    <Chip tone={chipTone[label.tone]}>{label.text}</Chip>
-                  </div>
-                  <p className="acct-caption mt-1">Nhà cung cấp: {c.provider} · Cập nhật gần nhất: {sync.updated} · Trạng thái đồng bộ: <span className={toneClass[sync.tone]}>{sync.status}</span>{c.shareScope === "HELD" ? " · Giao dịch riêng tư được giữ kín" : ""}</p>
-                  {c.health.alerts.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs acct-warn-text">{c.health.alerts.map((a) => <li key={a.code} className={a.level === "ERROR" ? "acct-danger-text" : ""}>{a.message}</li>)}</ul>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <label className="acct-check mt-3 acct-caption"><input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} /> Xem dữ liệu thử nghiệm / chưa xác minh (không phải dữ liệu thật)</label>
-      </section>
+      <MoneyOverview />
 
       {sandbox && <p role="status" className="acct-warn">Đang xem dữ liệu THỬ NGHIỆM hoặc chưa xác minh. Không dùng các số này để quyết định tiền thật.</p>}
-
-      {summary && (
-        <>
-          <section aria-labelledby="cashflow-stats" className="flex flex-col gap-2">
-            <div className="acct-card-head" style={{ marginBottom: 0 }}>
-              <h2 id="cashflow-stats" className="acct-h2">Số liệu kỳ này</h2>
-              <span className="acct-caption">Kỳ luôn là tháng hiện tại (UTC+7).</span>
-            </div>
-            <div className="acct-metrics">
-              {tile("Tiền vào trong kỳ", money(summary.inflow))}
-              {tile("Tiền ra trong kỳ", money(summary.outflow))}
-              {tile("Tiền đã cấp cho kế toán (đã xác nhận)", money(summary.funding.funded), summary.funding.pendingCount ? `${summary.funding.pendingCount} khoản còn chờ xác minh (${money(summary.funding.pendingVerification)})` : undefined)}
-              {tile("Các khoản chi đã xác minh", summary.spent ? money(summary.spent.amount) : "Chưa tính", summary.spent ? `${summary.spent.lines} giao dịch đã phân loại chi phí hoặc đã đối soát` : "Chưa có tài khoản nào được khai báo tính vào sổ công ty")}
-              {tile("Còn chưa quyết toán", summary.unsettled === null ? "Chưa tính" : money(summary.unsettled), summary.unsettledNote)}
-              {tile("Giao dịch chưa phân loại", String(summary.unclassified), "Mở Cần xử lý để phân loại", "/accounting/worklist")}
-              {tile("Giao dịch chưa khớp", String(summary.unmatched), "Mở Đối soát để khớp", "/accounting/bank")}
-            </div>
-          </section>
-
-          <section className="acct-card" aria-labelledby="cashflow-balances">
-            <h2 id="cashflow-balances" className="acct-h2">Số dư: ngân hàng và sổ là hai việc khác nhau</h2>
-            <p className="acct-caption mt-1">Số dư ngân hàng là số chính ngân hàng báo trên giao dịch đã xác minh. Số dư theo sổ là số Tracking tự tính từ hồ sơ. Hai số này không được gọi lẫn nhau.</p>
-            <p className="acct-warn mt-2">Số dư theo sổ: {summary.bookBalance.reason}</p>
-            {summary.accounts.length > 0 ? (
-              <div className="acct-table-wrap mt-3">
-                <table className="acct-table">
-                  <thead><tr>{["Tài khoản", "Số dư ngân hàng (theo giao dịch mới nhất có báo số dư)", "Tiền vào", "Tiền ra"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {summary.accounts.map((a) => (
-                      <tr key={a.accountId}>
-                        <td className="acct-strong">{a.name}</td>
-                        <td>{!a.balanceShareable ? "Không hiển thị: tài khoản giữ kín giao dịch riêng tư" : a.bankBalance === null ? "Ngân hàng chưa báo số dư" : `${money(a.bankBalance)} · ${a.bankBalanceAt ? ago(a.bankBalanceAt) : ""} · ${a.bankBalanceSource === "MANUAL_STATEMENT" ? "từ sao kê nhập tay" : a.bankBalanceSource === "PROVIDER_LIVE" ? "từ ngân hàng qua nhà cung cấp" : "dữ liệu thử nghiệm"}`}</td>
-                        <td className="acct-td-num">{money(a.inflow)}</td><td className="acct-td-num">{money(a.outflow)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : <div className="mt-3"><StateBlock kind="empty" title="Chưa có giao dịch" message="Chưa có giao dịch nào trong kỳ." /></div>}
-          </section>
-
-          <section className="acct-card" aria-labelledby="cashflow-diff">
-            <h2 id="cashflow-diff" className="acct-h2">Chênh lệch và giao dịch thiếu</h2>
-            <p className="acct-warn mt-2">Chênh lệch số dư: {summary.difference.reason}</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
-              <li>{summary.quality.balanceGaps > 0 ? `${summary.quality.balanceGaps} chỗ số dư không liền mạch với giao dịch trước: có thể thiếu giao dịch.` : "Số dư sau giao dịch liền mạch ở các tài khoản có báo số dư."}</li>
-              <li>{summary.quality.unverifiedProviderLines > 0 ? `${summary.quality.unverifiedProviderLines} giao dịch từ nhà cung cấp chưa được xác minh nên chưa tính vào số liệu.` : "Không có giao dịch nhà cung cấp nào đang chờ xác minh."}</li>
-              {summary.quality.testExcludedProviderLines > 0 && <li>{summary.quality.testExcludedProviderLines} sự kiện bị loại vì nghi là giao dịch gửi thử/mô phỏng.</li>}
-              <li>{summary.unmatched} giao dịch chưa khớp, {summary.unclassified} chưa phân loại: đây là việc duy nhất cần kế toán xử lý, các giao dịch còn lại tự cập nhật.</li>
-            </ul>
-          </section>
-        </>
-      )}
 
       <section className="acct-card" aria-labelledby="cashflow-funding">
         <div className="acct-card-head">
@@ -245,7 +163,7 @@ export default function CashflowLive() {
       )}
 
       <section className="acct-card" aria-labelledby="cashflow-transfers">
-        <h2 id="cashflow-transfers" className="acct-h2">Tiền cấp đã ghi nhận</h2>
+        <h2 id="cashflow-transfers" className="acct-h2">Lịch sử tiền cấp</h2>
         {loaded && transfers.length === 0 && <div className="mt-2"><StateBlock kind="empty" title="Chưa có tiền cấp" message="Chưa có khoản tiền cấp nào." /></div>}
         {transfers.length > 0 && (
           <ul className="acct-list mt-2 text-sm">
@@ -253,6 +171,70 @@ export default function CashflowLive() {
           </ul>
         )}
       </section>
+      {summary && (
+        <>
+          <section className="acct-card" aria-labelledby="cashflow-balances">
+            <h2 id="cashflow-balances" className="acct-h2">Tiền vào, tiền ra theo tài khoản (tháng này)</h2>
+            <p className="acct-caption mt-1">Số dư ngân hàng là số chính ngân hàng báo trên giao dịch đã xác minh. Số dư theo sổ là số Tracking tự tính từ hồ sơ. Hai số này không được gọi lẫn nhau.</p>
+            {summary.accounts.length > 0 ? (
+              <div className="acct-table-wrap mt-3">
+                <table className="acct-table">
+                  <thead><tr>{["Tài khoản", "Số dư ngân hàng (theo giao dịch mới nhất có báo số dư)", "Tiền vào", "Tiền ra"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {summary.accounts.map((a) => (
+                      <tr key={a.accountId}>
+                        <td className="acct-strong">{a.name}</td>
+                        <td>{!a.balanceShareable ? "Không hiển thị: tài khoản giữ kín giao dịch riêng tư" : a.bankBalance === null ? "Ngân hàng chưa báo số dư" : `${money(a.bankBalance)} · ${a.bankBalanceAt ? ago(a.bankBalanceAt) : ""} · ${a.bankBalanceSource === "MANUAL_STATEMENT" ? "từ sao kê nhập tay" : a.bankBalanceSource === "PROVIDER_LIVE" ? "từ ngân hàng qua nhà cung cấp" : "dữ liệu thử nghiệm"}`}</td>
+                        <td className="acct-td-num">{money(a.inflow)}</td><td className="acct-td-num">{money(a.outflow)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : <div className="mt-3"><StateBlock kind="empty" title="Chưa có giao dịch" message="Chưa có giao dịch nào trong kỳ." /></div>}
+          </section>
+
+          <section className="acct-card" aria-labelledby="cashflow-diff">
+            <h2 id="cashflow-diff" className="acct-h2">Giao dịch thiếu hoặc chưa xử lý (tháng này)</h2>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+              <li>{summary.quality.balanceGaps > 0 ? `${summary.quality.balanceGaps} chỗ số dư không liền mạch với giao dịch trước: có thể thiếu giao dịch.` : "Số dư sau giao dịch liền mạch ở các tài khoản có báo số dư."}</li>
+              <li>{summary.quality.unverifiedProviderLines > 0 ? `${summary.quality.unverifiedProviderLines} giao dịch từ nhà cung cấp chưa được xác minh nên chưa tính vào số liệu.` : "Không có giao dịch nhà cung cấp nào đang chờ xác minh."}</li>
+              {summary.quality.testExcludedProviderLines > 0 && <li>{summary.quality.testExcludedProviderLines} sự kiện bị loại vì nghi là giao dịch gửi thử/mô phỏng.</li>}
+              <li>{summary.unmatched} giao dịch chưa khớp, {summary.unclassified} chưa phân loại: đây là việc duy nhất cần kế toán xử lý, các giao dịch còn lại tự cập nhật.</li>
+            </ul>
+          </section>
+        </>
+      )}
+
+
+      <section className="acct-card" aria-labelledby="cashflow-sync">
+        <div className="acct-card-head">
+          <h2 id="cashflow-sync" className="acct-h2">Trạng thái đồng bộ ngân hàng</h2>
+          <Link href="/accounting/accounts#ket-noi" className="acct-link">Quản trị kết nối</Link>
+        </div>
+        <p className="acct-caption">Chỉ chủ tài khoản mới cấp được quyền kết nối, tại nhà cung cấp hoặc ngân hàng. Tracking không lưu mật khẩu Internet Banking hay OTP và không chuyển tiền.</p>
+        {loaded && conns.length === 0 && <div className="mt-3"><StateBlock kind="empty" title="Chưa có kết nối nào" message="Chưa có kết nối nào. Giao dịch hiện chỉ đến từ sao kê nhập tay." /></div>}
+        {conns.length > 0 && (
+          <ul className="acct-list mt-2">
+            {conns.map((c) => {
+              const label = connectionLabel(c);
+              const sync = syncSummary(c);
+              return (
+                <li key={c.id}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="acct-strong">{c.accountName}</strong>
+                    <Chip tone={chipTone[label.tone]}>{label.text}</Chip>
+                  </div>
+                  <p className="acct-caption mt-1">Nhà cung cấp: {c.provider} · Cập nhật gần nhất: {sync.updated} · Trạng thái đồng bộ: <span className={toneClass[sync.tone]}>{sync.status}</span>{c.shareScope === "HELD" ? " · Giao dịch riêng tư được giữ kín" : ""}</p>
+                  {c.health.alerts.length > 0 && <ul className="mt-2 list-disc pl-5 text-xs acct-warn-text">{c.health.alerts.map((a) => <li key={a.code} className={a.level === "ERROR" ? "acct-danger-text" : ""}>{a.message}</li>)}</ul>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <label className="acct-check mt-3 acct-caption"><input type="checkbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} /> Xem dữ liệu thử nghiệm / chưa xác minh (không phải dữ liệu thật)</label>
+      </section>
+
     </section>
   );
 }

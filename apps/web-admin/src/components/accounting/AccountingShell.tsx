@@ -42,7 +42,7 @@ export const ACCOUNTING_SECTIONS: SectionItem[] = [
   { id: "overview", label: "Tổng quan", href: "/accounting", icon: LayoutDashboard, match: ["/accounting"] },
   { id: "worklist", label: "Cần xử lý", href: "/accounting/worklist", icon: ListTodo, match: ["/accounting/worklist"] },
   { id: "cashbook", label: "Sổ quỹ ACB", href: "/accounting/cashbook", icon: Wallet, match: ["/accounting/cashbook"] },
-  { id: "cashflow", label: "Dòng tiền", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
+  { id: "cashflow", label: "Tiền & đối soát", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
   { id: "entries", label: "Hồ sơ", href: "/accounting", icon: FileText, match: [] },
   { id: "bank", label: "Đối soát", href: "/accounting/bank", icon: GitCompareArrows, match: ["/accounting/bank"] },
   { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
