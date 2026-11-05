@@ -1422,7 +1422,7 @@ export default function AccountingWorkspace() {
                           {m.note}
                         </p>
                         {m.reversed && (
-                          <p className="acct-warn" style={{ marginTop: 8, fontSize: 12 }}>
+                          <p className="acct-warn" style={{ marginTop: 8, fontSize: 13 }}>
                             Đã có bút toán đối ứng; giữ dòng gốc để kiểm tra.
                           </p>
                         )}
@@ -1431,7 +1431,7 @@ export default function AccountingWorkspace() {
                             type="button"
                             disabled={busy}
                             className="acct-link"
-                            style={{ marginTop: 8, fontSize: 12 }}
+                            style={{ marginTop: 8, fontSize: 13 }}
                             onClick={() =>
                               startAction(
                                 "adjustment",
@@ -1496,7 +1496,7 @@ export default function AccountingWorkspace() {
                               <button
                                 type="button"
                                 className="acct-link"
-                                style={{ marginTop: 8, fontSize: 12 }}
+                                style={{ marginTop: 8, fontSize: 13 }}
                                 onClick={() =>
                                   startAction(
                                     "adjustment",

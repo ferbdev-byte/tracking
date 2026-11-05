@@ -326,12 +326,12 @@ export function LucianPermissionMatrix() {
                   <tr key={row.name}>
                     <td>
                       <div className="font-semibold text-[var(--fp-text-primary)]">{row.name}</div>
-                      <div className="text-[11.5px] text-[var(--fp-text-muted)] mt-0.5">{row.description}</div>
+                      <div className="text-xs text-[var(--fp-text-muted)] mt-0.5">{row.description}</div>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--fp-bg-card)] border border-[var(--fp-border)] text-[var(--fp-recent)]">
+                        <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--fp-bg-card)] border border-[var(--fp-border)] text-[var(--fp-recent)]">
                           {row.backendGuard}
                         </span>
-                        <span className="text-[9.5px] font-mono text-[var(--fp-text-muted)]">
+                        <span className="text-xs font-mono text-[var(--fp-text-muted)]">
                           {row.backendRef}
                         </span>
                       </div>

@@ -391,7 +391,7 @@ export default function SessionsPage() {
                                 <Clock size={12} aria-hidden="true" className="sys-muted" />
                                 <span>Trong ca từ <span className="sys-mono">{formatSessionDateTime(item.activeShift.startTime).split(' ')[0]}</span></span>
                               </div>
-                              <div className="sys-caption">Heartbeat: <span className="sys-mono" style={{ fontSize: 12 }}>{formatSessionDateTime(item.activeShift.lastHeartbeatAt)}</span></div>
+                              <div className="sys-caption">Heartbeat: <span className="sys-mono" style={{ fontSize: 13 }}>{formatSessionDateTime(item.activeShift.lastHeartbeatAt)}</span></div>
                             </>
                           ) : (
                             <span className="sys-muted">-</span>
@@ -534,7 +534,7 @@ export default function SessionsPage() {
                 disabled={revoking}
               />
               <div className="sys-row sys-row--end sys-caption" style={{ marginTop: 4 }}>
-                <span className="sys-mono" style={{ fontSize: 12 }}>{revokeReason.length} / {REVOKE_REASON_MAX} ký tự</span>
+                <span className="sys-mono" style={{ fontSize: 13 }}>{revokeReason.length} / {REVOKE_REASON_MAX} ký tự</span>
               </div>
             </div>
 

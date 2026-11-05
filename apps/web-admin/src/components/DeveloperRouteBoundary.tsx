@@ -21,7 +21,7 @@ const CARD: React.CSSProperties = {
 };
 const TITLE: React.CSSProperties = { margin: 0, fontSize: 14, lineHeight: '20px', fontWeight: 600 };
 const BODY: React.CSSProperties = { margin: 0, color: 'var(--calm-ink-muted)' };
-const CAPTION: React.CSSProperties = { margin: 0, color: 'var(--calm-ink-subtle)', fontSize: 12, lineHeight: '16px', fontWeight: 500 };
+const CAPTION: React.CSSProperties = { margin: 0, color: 'var(--calm-ink-subtle)', fontSize: 13, lineHeight: '16px', fontWeight: 500 };
 const LINK: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -32,7 +32,7 @@ const LINK: React.CSSProperties = {
   borderRadius: 'var(--calm-radius-sm)',
   background: 'var(--calm-surface)',
   color: 'var(--calm-ink)',
-  fontSize: 12,
+  fontSize: 13,
   fontWeight: 500,
   textDecoration: 'none',
 };

@@ -15,21 +15,21 @@
   background: var(--calm-canvas);
   color: var(--calm-ink);
   font-family: var(--calm-font-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--calm-text-body);
+  line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
 .acct-page {
   box-sizing: border-box;
   max-width: 1360px;
   margin: 0 auto;
-  padding: 24px 32px 40px;
+  padding: 24px 32px 48px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
 }
 @media (max-width: 767.98px) {
-  .acct-page { padding: 12px 16px 32px; gap: 12px; }
+  .acct-page { padding: 16px 16px 32px; gap: 16px; }
 }
 /* Nút "Xem hướng dẫn bằng hình ảnh" chung cho mọi tab Kế toán */
 .acct-guide-row { display: flex; justify-content: flex-end; margin-bottom: -8px; }
@@ -45,27 +45,25 @@
 .acct-head > div:first-child { min-width: 0; flex: 1 1 320px; }
 .acct-eyebrow {
   margin: 0 0 4px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
   color: var(--calm-ink-subtle);
 }
 .acct-title,
 .acct h1.acct-title {
   margin: 0;
-  font-size: 22px;
-  line-height: 28px;
+  font-size: var(--calm-text-h1);
+  line-height: 32px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--calm-ink);
 }
 .acct-lead {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   max-width: 760px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--calm-text-body);
+  line-height: 22px;
   color: var(--calm-ink-muted);
 }
 .acct-actions {
@@ -78,7 +76,7 @@
 /* ── Chữ ── */
 .acct-muted { color: var(--calm-ink-muted); }
 .acct-subtle { color: var(--calm-ink-subtle); }
-.acct-caption { font-size: 12px; line-height: 16px; color: var(--calm-ink-subtle); }
+.acct-caption { font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
 .acct-strong { font-weight: 600; color: var(--calm-ink); }
 .acct-num { font-variant-numeric: tabular-nums; }
 .acct-ok { color: var(--calm-success-text); }
@@ -105,8 +103,8 @@
   padding: 1px 5px;
 }
 .acct h2, .acct h3 { color: var(--calm-ink); }
-.acct-h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
-.acct-h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+.acct-h2 { margin: 0; font-size: var(--calm-text-h3); line-height: 26px; font-weight: 600; }
+.acct-h3 { margin: 0; font-size: var(--calm-text-lead); line-height: 24px; font-weight: 600; }
 
 /* ── Thẻ / khối ── */
 .acct-card {
@@ -114,9 +112,10 @@
   background: var(--calm-surface);
   border: 1px solid var(--calm-line);
   border-radius: var(--calm-radius-md);
-  padding: 16px;
+  padding: 20px;
   min-width: 0;
 }
+@media (max-width: 767.98px) { .acct-card { padding: 16px; } }
 .acct-card--tight { padding: 12px; }
 .acct-card--flat { padding: 0; overflow: hidden; }
 .acct-card-head {
@@ -127,6 +126,8 @@
   margin-bottom: 12px;
 }
 .acct-card-head .acct-h2, .acct-card-head .acct-h3 { flex: 1 1 auto; }
+/* Khối tiêu đề chiếm chỗ trống, nút hành động về mép phải */
+.acct-card-head > div:first-child { flex: 1 1 240px; min-width: 0; }
 .acct-grph {
   display: flex;
   flex-wrap: wrap;
@@ -173,21 +174,21 @@
   background: var(--calm-surface);
   border: 1px solid var(--calm-line);
   border-radius: var(--calm-radius-md);
-  padding: 12px 14px;
+  padding: 16px;
   min-width: 0;
 }
-.acct-metric-label { font-size: 12px; line-height: 16px; color: var(--calm-ink-muted); }
+.acct-metric-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); }
 .acct-metric-value {
-  margin-top: 4px;
-  font-size: 20px;
-  line-height: 26px;
+  margin-top: 6px;
+  font-size: 22px;
+  line-height: 30px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--calm-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.acct-metric-note { margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--calm-ink-subtle); }
+.acct-metric-note { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
 .acct-metric--accent .acct-metric-value { color: var(--calm-navy); }
 .acct-metric--button { cursor: pointer; text-align: left; font: inherit; width: 100%; }
 .acct-metric--button:hover { border-color: var(--calm-border-control); background: var(--calm-surface-sunken); }
@@ -200,7 +201,7 @@
   border-radius: var(--calm-radius-md);
   border: 1px solid transparent;
   font-size: 14px;
-  line-height: 20px;
+  line-height: 21px;
 }
 .acct-alert { background: var(--calm-danger-tint); color: var(--calm-danger-text); border-color: rgba(168, 38, 31, 0.25); }
 .acct-notice { background: var(--calm-success-tint); color: var(--calm-success-text); border-color: rgba(15, 107, 69, 0.25); }
@@ -211,29 +212,30 @@
 /* ── Form ── */
 .acct-label {
   display: block;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
-  color: var(--calm-ink-muted);
+  color: var(--calm-ink);
 }
 .acct-label > .acct-input, .acct-label > .acct-textarea, .acct-label > select, .acct-label > input { margin-top: 4px; }
 .acct-field { margin-bottom: 12px; min-width: 0; }
-.acct-hint { margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--calm-ink-subtle); }
-.acct-error { margin-top: 4px; font-size: 12px; line-height: 16px; color: var(--calm-danger-text); font-weight: 500; }
+.acct-hint { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
+.acct-error { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-danger-text); font-weight: 500; }
 .acct-input, .acct-textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--calm-control-h);
   padding: 0 12px;
   border: 1px solid var(--calm-border-control);
   border-radius: var(--calm-radius-sm);
   background: var(--calm-surface);
   color: var(--calm-ink);
   font: inherit;
-  line-height: 20px;
+  font-size: var(--calm-text-body);
+  line-height: 22px;
 }
-.acct-textarea { min-height: 84px; padding: 8px 12px; resize: vertical; }
+.acct-textarea { min-height: 88px; padding: 10px 12px; resize: vertical; }
 .acct-input::placeholder, .acct-textarea::placeholder { color: var(--calm-ink-subtle); }
 .acct-input:focus-visible, .acct-textarea:focus-visible {
   outline: 2px solid var(--calm-focus);
@@ -283,8 +285,8 @@ select.acct-input { padding-right: 28px; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: var(--calm-control-h);
+  padding: 0 16px;
   box-sizing: border-box;
   border: 1px solid var(--calm-border-control);
   border-radius: var(--calm-radius-sm);
@@ -297,18 +299,19 @@ select.acct-input { padding-right: 28px; }
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 .acct-btn:hover:not(:disabled) { background: var(--calm-surface-sunken); }
 .acct-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.acct-btn--primary { background: var(--calm-navy); border-color: var(--calm-navy); color: var(--calm-on-navy); }
+.acct-btn--primary { background: var(--calm-navy); border-color: var(--calm-navy); color: var(--calm-on-navy); font-weight: 600; }
 .acct-btn--primary:hover:not(:disabled) { background: var(--calm-navy-hover); border-color: var(--calm-navy-hover); }
 .acct-btn--danger { color: var(--calm-danger-text); border-color: rgba(168, 38, 31, 0.45); }
 .acct-btn--danger:hover:not(:disabled) { background: var(--calm-danger-tint); }
 .acct-btn--ghost { border-color: transparent; background: transparent; }
 .acct-btn--ghost:hover:not(:disabled) { background: var(--calm-surface-sunken); }
-.acct-btn--sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
-.acct-btn--icon { width: 36px; padding: 0; }
+.acct-btn--sm { min-height: var(--calm-control-h-sm); padding: 0 12px; font-size: 13px; }
+/* Nút dạng dòng danh sách (gợi ý người nhận…): utility justify-start nằm trong @layer nên phải nêu ở đây */
+.acct-btn.justify-start { justify-content: flex-start; }
+.acct-btn--icon { width: var(--calm-control-h); padding: 0; }
 .acct-btn[aria-pressed="true"] { background: var(--calm-navy-tint); border-color: var(--calm-navy); color: var(--calm-navy); font-weight: 600; }
 .acct-btn:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
 @media (pointer: coarse) {
@@ -326,14 +329,14 @@ select.acct-input { padding-right: 28px; }
   gap: 2px;
   padding: 2px;
   background: var(--calm-surface-sunken);
-  border-radius: 8px;
+  border-radius: var(--calm-radius-sm);
   max-width: 100%;
 }
 .acct-seg > button, .acct-seg > a {
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--calm-radius-xs);
   background: transparent;
   color: var(--calm-ink-muted);
   font: inherit;
@@ -389,23 +392,21 @@ select.acct-input { padding-right: 28px; }
 .acct-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--calm-text-sm);
+  line-height: 20px;
 }
 .acct-table th {
-  padding: 10px 12px;
+  padding: 10px 16px;
   text-align: left;
-  font-size: 11px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--calm-ink-subtle);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--calm-ink-muted);
   background: var(--calm-surface-sunken);
   white-space: nowrap;
 }
 .acct-table td {
-  padding: 12px;
+  padding: 12px 16px;
   border-top: 1px solid var(--calm-line);
   vertical-align: top;
   color: var(--calm-ink);
@@ -431,8 +432,8 @@ select.acct-input { padding-right: 28px; }
   margin: 0;
 }
 .acct-dl > div { min-width: 0; }
-.acct-dl dt { font-size: 12px; line-height: 16px; color: var(--calm-ink-subtle); }
-.acct-dl dd { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--calm-ink); overflow-wrap: anywhere; }
+.acct-dl dt { font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
+.acct-dl dd { margin: 2px 0 0; font-size: var(--calm-text-body); line-height: 22px; color: var(--calm-ink); overflow-wrap: anywhere; }
 @media (max-width: 479.98px) { .acct-dl { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Bước (wizard) ── */
@@ -453,7 +454,7 @@ select.acct-input { padding-right: 28px; }
 /* ── details/summary ── */
 .acct-details > summary { cursor: pointer; font-weight: 600; color: var(--calm-ink); list-style: none; display: flex; align-items: center; gap: 6px; }
 .acct-details > summary::-webkit-details-marker { display: none; }
-.acct-details > summary::before { content: "▸"; font-size: 12px; color: var(--calm-ink-subtle); }
+.acct-details > summary::before { content: "▸"; font-size: 13px; color: var(--calm-ink-subtle); }
 .acct-details[open] > summary::before { content: "▾"; }
 
 /* ── Chân trang khiên ── */
@@ -466,7 +467,7 @@ select.acct-input { padding-right: 28px; }
   border-radius: var(--calm-radius-md);
   background: var(--calm-surface);
   color: var(--calm-ink-subtle);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
 }
 .acct-shield svg { flex: none; color: var(--calm-navy); margin-top: 1px; }
@@ -477,7 +478,7 @@ select.acct-input { padding-right: 28px; }
 @media (max-width: 767.98px) {
   .acct-drawer-wide .calm-drawer { width: auto; max-height: 88vh; }
 }
-.acct-drawer-eyebrow { font-size: 12px; color: var(--calm-ink-subtle); margin-bottom: 2px; }
+.acct-drawer-eyebrow { font-size: 13px; color: var(--calm-ink-subtle); margin-bottom: 2px; }
 
 /* ── Tương thích tạm cho GuidePanel (src/components/guide — ngoài phạm vi mảng Kế toán, vẫn mang class Tailwind tối).
    Chỉ đúng các class GuidePanel.tsx đang dùng; quy tắc không nằm trong @layer nên thắng utility Tailwind v4 trong .acct.
@@ -492,45 +493,40 @@ select.acct-input { padding-right: 28px; }
 .acct .hover\:border-orange-400:hover { border-color: var(--calm-navy); }
 .acct .focus-visible\:outline-orange-400:focus-visible { outline-color: var(--calm-focus); }
 
-/* ── Điểm nhấn (04/11/2026): mỗi loại việc / số liệu có màu + biểu tượng riêng để nhận ra ngay; chỉ là trình bày. ── */
-:is(.acct-task, .acct-metric)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
-:is(.acct-task, .acct-metric)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
-:is(.acct-task, .acct-metric)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
-:is(.acct-task, .acct-metric)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
-:is(.acct-task, .acct-metric)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
-:is(.acct-task, .acct-metric)[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #D7F5EF; }
-:is(.acct-task, .acct-metric)[data-accent="orange"] { --acc: #C2410C; --acc-bg: #FFE7DA; }
-:is(.acct-task, .acct-metric)[data-accent="slate"]  { --acc: #475467; --acc-bg: #EEF1F6; }
+/* ── Điểm nhấn (04/11/2026, gọn lại 06/11/2026): màu chỉ nằm ở ô biểu tượng; thẻ và số giữ nền trắng, chữ mực
+   (taste-skill: giao diện 90–95% trung tính; không tím, không cam). Tên data-accent giữ nguyên để không đổi markup. ── */
+:is(.acct-task, .acct-metric)[data-accent="blue"]   { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
+:is(.acct-task, .acct-metric)[data-accent="violet"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
+:is(.acct-task, .acct-metric)[data-accent="red"]    { --acc: var(--calm-danger-text); --acc-bg: var(--calm-danger-tint); }
+:is(.acct-task, .acct-metric)[data-accent="green"]  { --acc: var(--calm-success-text); --acc-bg: var(--calm-success-tint); }
+:is(.acct-task, .acct-metric)[data-accent="amber"]  { --acc: var(--calm-warning-text); --acc-bg: var(--calm-warning-tint); }
+:is(.acct-task, .acct-metric)[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #E0F2EF; }
+:is(.acct-task, .acct-metric)[data-accent="orange"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
+:is(.acct-task, .acct-metric)[data-accent="slate"]  { --acc: var(--calm-ink-muted); --acc-bg: var(--calm-surface-sunken); }
 
-.acct-task { border-color: color-mix(in srgb, var(--acc) 24%, var(--calm-line)); }
-.acct-task .acct-grph { align-items: center; background: color-mix(in srgb, var(--acc-bg) 60%, var(--calm-surface)); }
+.acct-task .acct-grph { align-items: center; background: var(--calm-surface); }
 .acct-task-icon {
-  flex: none; width: 32px; height: 32px; border-radius: 10px;
+  flex: none; width: 32px; height: 32px; border-radius: var(--calm-radius-sm);
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--acc-bg); color: var(--acc);
 }
 .acct-task .acct-h3 { color: var(--calm-ink); }
 .acct-task-count {
   min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 9999px;
-  background: var(--acc); color: #fff; font: 600 12px/22px var(--calm-font-sans); text-align: center;
+  background: var(--acc); color: #fff; font: 600 13px/22px var(--calm-font-sans); text-align: center;
 }
-.acct-task .acct-rows > li { transition: background-color .15s ease; }
-.acct-task .acct-rows > li:hover { background: color-mix(in srgb, var(--acc-bg) 35%, var(--calm-surface)); }
+.acct-task .acct-rows > li { transition: background-color var(--calm-dur-out) var(--calm-ease); }
+.acct-task .acct-rows > li:hover { background: var(--calm-canvas); }
 
-.acct-metric[data-accent] {
-  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
-  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line));
-}
 .acct-metric-icon {
-  width: 32px; height: 32px; border-radius: 10px; margin-bottom: 8px;
+  width: 32px; height: 32px; border-radius: var(--calm-radius-sm); margin-bottom: 10px;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--acc-bg); color: var(--acc);
 }
-.acct-metric[data-accent] .acct-metric-value { color: var(--acc); }
 @media (prefers-reduced-motion: reduce) { .acct-task .acct-rows > li { transition: none; } }
 
 /* ── Tiền & đối soát (spec 34 §8): flow diagram, figure codes, the bank = company + personal check ── */
-.acct-code { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--calm-surface-sunken); color: var(--calm-ink-muted); font: 600 11px/16px var(--calm-font-sans); vertical-align: middle; }
+.acct-code { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--calm-surface-sunken); color: var(--calm-ink-muted); font: 600 13px/18px var(--calm-font-sans); vertical-align: middle; }
 .acct-flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; }
 .acct-flow-node { flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); background: var(--calm-surface); min-width: 0; }
 .acct-flow-node--mid { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
@@ -561,10 +557,10 @@ select.acct-input { padding-right: 28px; }
 .acct-want > button:hover { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
 .acct-want > button:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
 .acct-want-t { font-weight: 600; color: var(--calm-navy); }
-.acct-want-d { font-size: 12px; line-height: 16px; color: var(--calm-ink-muted); }
+.acct-want-d { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); }
 .acct-checks { list-style: none; margin: 8px 0 0; padding: 0; }
 .acct-check-row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; }
-.acct-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font: 600 12px/1 var(--calm-font-sans); }
+.acct-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; font: 600 13px/1 var(--calm-font-sans); }
 .acct-mark--ok { background: var(--calm-success-tint); color: var(--calm-success-text); }
 .acct-mark--bad { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
 .acct-mark--wait { background: var(--calm-surface-sunken); color: var(--calm-ink-muted); }
@@ -585,13 +581,13 @@ select.acct-input { padding-right: 28px; }
 .acct-recent > li:first-child { border-top: 0; }
 .acct-howto { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .acct-howto > li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
-.acct-howto .acct-step-no { width: 24px; height: 24px; font-size: 12px; }
+.acct-howto .acct-step-no { width: 24px; height: 24px; font-size: 13px; }
 /* One menu with ten entries: below 1440 px the icons go, so every entry stays visible at 1366 × 768 (the labels carry the meaning). */
 @media (max-width: 1439.98px) { .acct .calm-subtab > svg { display: none; } }
 .acct-money-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .acct-money-row > .acct-metric { min-width: 0; }
 .acct-money-none { grid-column: span 4; }
-@media (max-width: 1279.98px) { .acct-money-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acct-money-none { grid-column: span 3; } }
+@media (max-width: 1439.98px) { .acct-money-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acct-money-none { grid-column: span 3; } }
 @media (max-width: 767.98px) { .acct-money-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acct-money-none { grid-column: span 2; } }
 
 /* ── Giai đoạn 1: Ứng lương (one screen) and the one-screen entry form ── */

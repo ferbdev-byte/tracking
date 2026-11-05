@@ -322,7 +322,7 @@ export function LucianScheduleConflictResolver({
             {/* Ca 1: Cố định */}
             <div className="u110c-event u110c-fixed">
               <span className="font-bold truncate">{fixedShift.title}</span>
-              <span className="text-[10px] opacity-80">
+              <span className="text-xs opacity-80">
                 {formatTimeOnly(fixedShift.startTime)} – {formatTimeOnly(fixedShift.endTime)}
               </span>
             </div>
@@ -330,7 +330,7 @@ export function LucianScheduleConflictResolver({
             {/* Ca 2: Di chuyển */}
             <div className={`u110c-event u110c-move ${isResolved ? 'shifted' : ''}`}>
               <span className="font-bold truncate">{movingShift?.title}</span>
-              <span className="text-[10px] opacity-80">
+              <span className="text-xs opacity-80">
                 {isResolved
                   ? displayStr
                   : `${formatTimeOnly(movingShift?.startTime)} – ${formatTimeOnly(movingShift?.endTime)}`}
@@ -382,7 +382,7 @@ export function LucianScheduleConflictResolver({
             <p className="text-xs text-[var(--fp-text-secondary)] leading-relaxed mb-4">
               Bạn có chắc chắn muốn dời ca <strong>&ldquo;{movingShift.title}&rdquo;</strong> sang khung giờ <strong>{displayStr}</strong>?
               <br />
-              <span className="text-[11px] text-[var(--fp-text-muted)] block mt-1.5">
+              <span className="text-xs text-[var(--fp-text-muted)] block mt-1.5">
                 Máy chủ sẽ tự động kiểm tra xung đột với các ca khác và xác thực khung giờ rảnh đã đăng ký trước khi lưu thay đổi vào cơ sở dữ liệu.
               </span>
             </p>

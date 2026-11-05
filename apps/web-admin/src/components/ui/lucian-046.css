@@ -70,6 +70,9 @@
   font-weight: 500;
 }
 
+/* Ô gõ nằm trong hộp tìm kiếm: hộp là vùng focus, ô không vẽ thêm viền/vòng (đè lớp focus chung của .fp-calm). */
+.u046-input:focus-visible { outline: none !important; box-shadow: none !important; }
+
 .u046-input::placeholder {
   color: var(--calm-ink-subtle, #5B6779);
 }
@@ -83,7 +86,7 @@
   border-bottom-width: 2px;
   border-radius: 4px;
   font-family: var(--calm-font-mono);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--calm-ink-muted, #4A5568);
@@ -105,11 +108,9 @@
 
 .u046-group-title {
   padding: 8px 12px 2px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--calm-ink-subtle, #5B6779);
 }
 
@@ -179,8 +180,8 @@
 }
 
 .u046-item-desc {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--calm-ink-subtle, #5B6779);
   white-space: nowrap;
   overflow: hidden;
@@ -211,8 +212,8 @@
   padding: 12px 20px;
   background: var(--calm-canvas, #F6F7F9);
   border-top: 1px solid var(--calm-line, #E1E5EB);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   color: var(--calm-ink-subtle, #5B6779);
 }
@@ -229,7 +230,7 @@
 }
 
 .u046-footer-brand {
-  font-family: var(--calm-font-mono);
+  font-family: var(--calm-font-sans);
 }
 
 @keyframes u046FadeIn {

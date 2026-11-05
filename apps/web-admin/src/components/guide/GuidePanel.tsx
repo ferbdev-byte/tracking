@@ -66,7 +66,7 @@ export default function GuidePanel({ topicId, autoOpen = false }: { topicId: str
       >
         <BookOpen size={15} aria-hidden="true" />
         Hướng dẫn
-        {ready && isNew && <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[11px] text-orange-200">Mới</span>}
+        {ready && isNew && <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-xs text-orange-200">Mới</span>}
       </button>
       {open && (
         <section id={panelId} aria-labelledby={`${panelId}-title`} className="mt-3 rounded-2xl border border-slate-700 bg-[#101925] p-5">
@@ -90,7 +90,7 @@ export default function GuidePanel({ topicId, autoOpen = false }: { topicId: str
           {note && <p className="mt-4 rounded-xl border border-slate-700 bg-slate-800/40 p-3 text-sm text-slate-200">{note}</p>}
           {topic.pitfalls.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Cần nhớ</p>
+              <p className="text-xs font-semibold text-slate-400">Cần nhớ</p>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-slate-300">
                 {topic.pitfalls.map((p) => <li key={p}>{p}</li>)}
               </ul>

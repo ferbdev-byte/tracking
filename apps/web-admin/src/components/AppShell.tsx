@@ -13,9 +13,7 @@ import { CalmRail } from './calm/CalmRail';
 import { CalmHeader } from './calm/CalmHeader';
 import { CalmBottomTabBar } from './calm/CalmBottomTabBar';
 import { LucianCommandPalette } from './navigation/LucianCommandPalette';
-import WelcomeOverlay from './three/WelcomeOverlay';
-import { useGfxQuality } from './three/hooks/useGfxQuality';
-import { useRef, useCallback } from 'react';
+import { useRef } from 'react';
 
 const emptySubscribe = () => () => {};
 
@@ -23,7 +21,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const isPublic = PUBLIC_ROUTES.includes(pathname);
-  const { tier } = useGfxQuality();
   const shellRef = useRef<HTMLDivElement>(null);
 
   const isClient = useSyncExternalStore(
@@ -34,16 +31,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const isAuthed = isClient ? isAuthenticated() : false;
   useControlMotion(shellRef, isAuthed && !isPublic, pathname);
-
-  // Cursor tracking for ambient light
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<HTMLDivElement>) => {
-      if (tier === 'low' || tier === 'off' || !shellRef.current) return;
-      shellRef.current.style.setProperty('--mouse-x', `${e.clientX}px`);
-      shellRef.current.style.setProperty('--mouse-y', `${e.clientY}px`);
-    },
-    [tier]
-  );
 
   useEffect(() => {
     if (!isPublic && isClient && !isAuthed) {
@@ -70,7 +57,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             borderTopColor: 'var(--fp-accent)',
           }}
         />
-        <p style={{ color: 'var(--fp-text-muted)', fontSize: '12px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+        <p style={{ color: 'var(--fp-text-muted)', fontSize: '13px', fontWeight: 600 }}>
           Đang xác thực...
         </p>
       </div>
@@ -81,23 +68,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       ref={shellRef}
-      onMouseMove={handleMouseMove}
       className="fp-calm flex flex-col md:flex-row w-full h-full overflow-hidden relative"
       style={{ background: 'var(--fp-bg-base)' }}
     >
-      {/* Ambient Mouse Follower Light (Disabled on Low/Off tier) */}
-      {tier !== 'low' && tier !== 'off' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-[1] transition-opacity duration-300"
-          style={{
-            background:
-              'radial-gradient(750px circle at var(--mouse-x, 50%) var(--mouse-y, 30%), rgba(27, 47, 91, 0.05), transparent 70%)',
-          }}
-        />
-      )}
-
-      <WelcomeOverlay />
       <CalmRail />
       <main className="flex-1 flex flex-col h-full overflow-hidden relative min-w-0 min-h-0 bg-[var(--fp-bg-base)] z-[2]">
         <CalmHeader />

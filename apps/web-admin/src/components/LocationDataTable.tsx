@@ -137,11 +137,11 @@ export function LocationDataTable({ employeeId, dateStr }: LocationDataTableProp
                       <span className="calm-amt">{deviceTime.toLocaleTimeString('vi-VN')}</span>
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <span className="calm-amt" style={{ fontSize: 12, color: 'var(--calm-ink-muted)' }}>{loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)}</span>
+                      <span className="calm-amt" style={{ fontSize: 13, color: 'var(--calm-ink-muted)' }}>{loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)}</span>
                     </TableCell>
                     <TableCell className="text-right">
                       {loc.accuracy ? (
-                        <span className="calm-amt" style={{ fontSize: 12 }}>±{Math.round(loc.accuracy)}m</span>
+                        <span className="calm-amt" style={{ fontSize: 13 }}>±{Math.round(loc.accuracy)}m</span>
                       ) : (
                         <span className="calm-small" aria-label="Không có">—</span>
                       )}

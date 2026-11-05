@@ -7,6 +7,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Web restyle 06/11/2026 (taste-skill): không có chữ nào dưới 13 px — utility text-xs = 13 px. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+}
+
 /* ═══════════════════════════════════════════════════════════
    FIELDPLUS — COMMAND CENTER  v3.0
    Goal: Professional, readable, usable. Dark but NOT black-on-black.
@@ -294,10 +300,8 @@ body {
   gap: 4px;
   padding: 2px 8px;
   border-radius: 20px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
   user-select: none;
   line-height: 1.4;
@@ -474,10 +478,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 .kpi-label {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--fp-text-muted);
 }
 
@@ -495,10 +497,8 @@ body {
   background: var(--fp-bg-panel);
   border-bottom: 1px solid var(--fp-border);
   z-index: 10;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
   color: var(--fp-text-muted);
 }
 .section-header.attention {
@@ -509,7 +509,7 @@ body {
 
 /* Badge inside section header */
 .section-badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 12px;
@@ -528,10 +528,8 @@ body {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 20px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 .conn-pill.connected    { background: var(--fp-live-bg); color: var(--fp-live); border: 1px solid var(--fp-live-border); }
 .conn-pill.reconnecting { background: var(--fp-stale-bg); color: var(--fp-stale); border: 1px solid var(--fp-stale-border); }
@@ -639,27 +637,26 @@ body {
   border: 1px solid rgba(255,255,255,0.12);
 }
 
-/* ── Leaflet Draw Custom Styling (Liquid Glass Theme) ── */
+/* ── Leaflet Draw: nút sáng cùng hệ Calm (web restyle 06/11/2026) ── */
 .leaflet-draw-toolbar {
-  background-color: rgba(22, 32, 50, 0.95) !important;
-  backdrop-filter: blur(14px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid #E1E5EB !important;
   border-radius: 8px !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 2px 8px rgba(18, 26, 43, 0.16) !important;
   overflow: hidden;
 }
 
 .leaflet-draw-toolbar a {
-  background-color: transparent !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  /* Make the black spritesheet white */
-  filter: brightness(0) invert(1) opacity(0.7) !important;
-  transition: filter 0.15s ease !important;
+  background-color: #FFFFFF !important;
+  border-bottom: 1px solid #E1E5EB !important;
+  /* Sprite gốc màu đen: để nguyên trên nền trắng, chỉ dịu bớt */
+  filter: opacity(0.75) !important;
+  transition: filter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
 }
 
 .leaflet-draw-toolbar a:hover {
-  /* Just increase opacity on hover instead of background color, to avoid inversion issues */
-  filter: brightness(0) invert(1) opacity(1) !important;
+  background-color: #EEF0F4 !important;
+  filter: none !important;
 }
 
 .leaflet-draw-toolbar a:last-child {
@@ -668,10 +665,10 @@ body {
 
 /* Actions (Save, Cancel buttons) */
 .leaflet-draw-actions {
-  background: rgba(22, 32, 50, 0.95) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: #FFFFFF !important;
+  border: 1px solid #E1E5EB !important;
   border-radius: 8px !important;
-  backdrop-filter: blur(14px) !important;
+  box-shadow: 0 2px 8px rgba(18, 26, 43, 0.16) !important;
   padding: 2px !important;
   margin-left: 10px !important;
 }
@@ -681,7 +678,7 @@ body {
 }
 
 .leaflet-draw-actions a {
-  color: #93c5fd !important;
+  color: #1B2F5B !important;
   background-color: transparent !important;
   border: none !important;
   font-weight: 600 !important;
@@ -691,8 +688,8 @@ body {
 }
 
 .leaflet-draw-actions a:hover {
-  color: #ffffff !important;
-  background-color: rgba(59, 130, 246, 0.3) !important;
+  color: #13234A !important;
+  background-color: #E8EDF7 !important;
 }
 
 /* Tooltip dark theme */
@@ -703,25 +700,11 @@ body {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
   border-radius: 6px !important;
   padding: 6px 10px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
 }
 
 .leaflet-draw-tooltip::before {
   border-right-color: rgba(22, 32, 50, 0.95) !important;
-}
-
-/* ── EKG Heartbeat Monitor ────────────────────────────────────────── */
-.ekg-monitor path {
-  stroke-dasharray: 60;
-  stroke-dashoffset: 60;
-  animation: fp-ekg 2s infinite linear;
-}
-
-@keyframes fp-ekg {
-  0% { stroke-dashoffset: 60; }
-  40% { stroke-dashoffset: 0; }
-  80% { stroke-dashoffset: -60; }
-  100% { stroke-dashoffset: -60; }
 }
 
 .dark {
@@ -852,7 +835,7 @@ body {
 }
 
 /* UX pass: accessibility, interaction and data density (ui-ux-pro-max). */
-body :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #fa7d41; outline-offset: 2px; }
+body :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #2F5BD3; outline-offset: 2px; }
 body :is(button:not(:disabled), [role="button"], [role="tab"], summary, select, label[for]) { cursor: pointer; }
 body :is(button, [role="button"]):disabled { cursor: not-allowed; }
 body :is(table, .kpi-number, .fp-mission-summary, time) { font-variant-numeric: tabular-nums; }

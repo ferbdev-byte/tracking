@@ -3,10 +3,10 @@
 /* ── Chip ── */
 .calm-chip {
   display: inline-block;
-  padding: 2px 8px;
-  border-radius: var(--calm-radius-sm);
-  font-size: 12px;
-  line-height: 16px;
+  padding: 1px 8px;
+  border-radius: var(--calm-radius-xs);
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -21,22 +21,26 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
+  justify-content: center;
+  min-height: var(--calm-control-h);
+  padding: 0 16px;
   box-sizing: border-box;
   border: 1px solid var(--calm-border-control);
   border-radius: var(--calm-radius-sm);
   background: var(--calm-surface);
   color: var(--calm-ink);
   font: inherit;
+  font-size: 14px;
+  line-height: 20px;
   font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
 }
 .calm-btn:hover { background: var(--calm-surface-sunken); }
-.calm-btn--sm { min-height: 28px; padding: 0 10px; font-size: 12px; }
-.calm-btn--primary { background: var(--calm-navy); border-color: var(--calm-navy); color: var(--calm-on-navy); }
-.calm-btn--primary:hover { background: var(--calm-navy-hover); }
+.calm-btn--sm { min-height: var(--calm-control-h-sm); padding: 0 12px; font-size: 13px; }
+.calm-btn--primary { background: var(--calm-navy); border-color: var(--calm-navy); color: var(--calm-on-navy); font-weight: 600; }
+.calm-btn--primary:hover { background: var(--calm-navy-hover); border-color: var(--calm-navy-hover); }
 .calm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .calm-btn:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
 @media (pointer: coarse) {
@@ -64,16 +68,18 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: var(--calm-ink-muted);
+  font-size: 14px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+  transition: color var(--calm-dur-out) var(--calm-ease), border-color var(--calm-dur-out) var(--calm-ease);
 }
-.calm-subtab:hover { color: var(--calm-ink); }
+.calm-subtab:hover { color: var(--calm-ink); border-bottom-color: var(--calm-line); }
 .calm-subtab[aria-current="page"] { color: var(--calm-navy); border-bottom-color: var(--calm-navy); font-weight: 600; }
 .calm-subtab:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: -2px; }
 @media (max-width: 767.98px) {
@@ -104,10 +110,10 @@
   color: var(--calm-ink);
 }
 .calm-state--error { border-color: var(--calm-danger-text); }
-.calm-state-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.calm-state-title { font-size: 15px; line-height: 22px; font-weight: 600; }
 .calm-state--error .calm-state-title { color: var(--calm-danger-text); }
-.calm-state-body { color: var(--calm-ink-muted); font-size: 14px; line-height: 20px; }
-.calm-state-caption { color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.calm-state-body { color: var(--calm-ink-muted); font-size: 15px; line-height: 22px; }
+.calm-state-caption { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 .calm-state-skeleton { display: flex; flex-direction: column; gap: 8px; }
 .calm-skeleton { height: 12px; border-radius: var(--calm-radius-sm); background: var(--calm-surface-sunken); }
 
@@ -138,10 +144,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 14px 20px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--calm-line);
 }
-.calm-drawer-title { flex: 1; margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.calm-drawer-title { flex: 1; margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
 .calm-drawer-close {
   display: inline-flex;
   align-items: center;
@@ -156,15 +162,15 @@
 }
 .calm-drawer-close:hover { background: var(--calm-surface-sunken); }
 .calm-drawer-close:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
-.calm-drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
+.calm-drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 24px; }
 .calm-drawer-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px;
+  padding: 12px 24px;
   border-top: 1px solid var(--calm-line);
-  background: var(--calm-canvas);
+  background: var(--calm-surface);
 }
 @media (max-width: 767.98px) {
   .calm-drawer {

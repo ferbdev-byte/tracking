@@ -99,7 +99,7 @@ export default function AuditLogDetailDrawer({ isOpen, onClose, log }: DrawerPro
               </span>
               <div style={{ minWidth: 0 }}>
                 <div className="sys-strong">{log.actor.fullName || log.actor.username}</div>
-                <div className="sys-caption">@{log.actor.username} • <span className="sys-mono" style={{ fontSize: 12 }}>{log.actor.role}</span></div>
+                <div className="sys-caption">@{log.actor.username} • <span className="sys-mono" style={{ fontSize: 13 }}>{log.actor.role}</span></div>
               </div>
             </div>
           ) : (

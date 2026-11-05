@@ -193,7 +193,7 @@ export default function QuickEntryForm({
       {dups.length > 0 && (
         <div role="alert" className="acct-warn">
           <p className="font-semibold" style={{ margin: 0 }}>Có thể đã nhập rồi: {dups.map((d) => `${d.title} (${money(d.amount)}, ${dateLabel(d.date)}, ${d.creatorName})`).join("; ")}.</p>
-          <p style={{ margin: "4px 0 0", fontSize: 12 }}>Chỉ là cảnh báo. Nếu là khoản khác, vẫn ghi được.</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13 }}>Chỉ là cảnh báo. Nếu là khoản khác, vẫn ghi được.</p>
         </div>
       )}
 

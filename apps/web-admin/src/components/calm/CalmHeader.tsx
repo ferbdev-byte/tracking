@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { roleLabel } from './roleLabel';
 import { usePathname, useRouter } from 'next/navigation';
 import { Activity, HelpCircle, Home, LogOut, MonitorSmartphone, Search, Settings } from 'lucide-react';
 import { getUserInfo, logoutCurrentSession } from '@/lib/auth';
@@ -147,7 +148,6 @@ export function CalmHeader() {
           </button>
         )}
         <div className="calm-header-titles">
-          <span className="calm-header-caption">Không gian làm việc</span>
           <h1 className="calm-header-title">{getRouteTitle(pathname)}</h1>
         </div>
       </div>
@@ -178,7 +178,7 @@ export function CalmHeader() {
 
         {/* Chỉ báo real-time: tĩnh như hôm nay (SH-055, chưa gắn isConnected) */}
         <span className="calm-header-live" title="Hệ thống Real-time đang hoạt động" role="img" aria-label="Real-time đang hoạt động">
-          <Activity size={20} className="ekg-monitor" aria-hidden="true" />
+          <Activity size={20} aria-hidden="true" />
         </span>
 
         <NotificationCenter />
@@ -191,12 +191,12 @@ export function CalmHeader() {
             aria-expanded={isProfileOpen}
             aria-label="Menu tài khoản"
             className="calm-header-accountbtn"
-            title={`${username} · ${role}`}
+            title={`${username} · ${roleLabel(role)}`}
           >
             <span className={`calm-avatar calm-avatar--${tone}`} aria-hidden="true">{getMonogram(username)}</span>
             <span className="calm-header-user">
               <span className="calm-header-user-name">{username}</span>
-              <span className="calm-header-user-role">{role}</span>
+              <span className="calm-header-user-role">{roleLabel(role)}</span>
             </span>
           </button>
           <CalmAccountMenu open={isProfileOpen} onSelect={handleMenuSelect} />

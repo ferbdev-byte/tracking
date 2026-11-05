@@ -34,7 +34,9 @@ test('the notification centre gates leaves, reports, dashboard and geofences; ow
 });
 
 test('after sign-in an accountant goes straight to accounting, so the dashboard never mounts and calls its APIs', () => {
-  assert.ok(src('app/login/page.tsx').includes("router.push(data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/')"));
+  // web restyle 06/11/2026: the login page computes the target once (also used for the status text), then pushes it at once
+  const login = src('app/login/page.tsx');
+  assert.ok(login.includes("const target = data.user?.role === 'ACCOUNTANT' ? '/accounting' : '/';") && login.includes('router.push(target);'));
 });
 
 console.log(`\n${passed} passed (accountant shell calls)`);

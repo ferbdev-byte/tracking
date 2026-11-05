@@ -364,7 +364,7 @@ export function FilePicker({ id, files, setFiles, disabled }: { id: string; file
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="flex items-center gap-2">
               <span className="break-all" style={{ flex: 1 }}>{f.name} · {(f.size / 1024).toFixed(0)} KB</span>
-              <button type="button" className="acct-link" style={{ fontSize: 12 }} disabled={disabled} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Bỏ tệp ${f.name}`}>Bỏ</button>
+              <button type="button" className="acct-link" style={{ fontSize: 13 }} disabled={disabled} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={`Bỏ tệp ${f.name}`}>Bỏ</button>
             </li>
           ))}
         </ul>
@@ -433,11 +433,11 @@ export function PartyPicker({ draft, set, request, error, uid }: { draft: Draft;
           <span className="acct-strong">{draft.noParty ? NO_PARTY_LABEL : draft.party}</span>
           {!draft.noParty && !draft.partyId && <span className="acct-caption acct-warn-text">Tên nhập tay, chưa có trong danh mục</span>}
           {!draft.noParty && !draft.partyId && (
-            <button type="button" className="acct-link" style={{ fontSize: 12 }} disabled={creating} onClick={() => void create(draft.party.trim())}>
+            <button type="button" className="acct-link" style={{ fontSize: 13 }} disabled={creating} onClick={() => void create(draft.party.trim())}>
               Thêm vào danh mục
             </button>
           )}
-          <button type="button" className="acct-link ml-auto" style={{ fontSize: 12 }} onClick={() => set({ partyId: "", party: "", noParty: false })}>
+          <button type="button" className="acct-link ml-auto" style={{ fontSize: 13 }} onClick={() => set({ partyId: "", party: "", noParty: false })}>
             Đổi
           </button>
         </div>
@@ -643,7 +643,7 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
         <p className="acct-caption" style={{ margin: 0 }}>{label}</p>
         <p className="acct-strong break-words" style={{ margin: 0 }}>{value || "—"}</p>
       </div>
-      {!progress && <button type="button" className="acct-link" style={{ fontSize: 12 }} onClick={() => onFix(step)} aria-label={`Sửa ${label}`}>Sửa</button>}
+      {!progress && <button type="button" className="acct-link" style={{ fontSize: 13 }} onClick={() => onFix(step)} aria-label={`Sửa ${label}`}>Sửa</button>}
     </div>
   );
   const v = payVerb(draft.kind);
@@ -658,7 +658,7 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
               <li key={d.id}>{d.title}: {money(d.amount)}, {dateLabel(d.date)}, do {d.creatorName} lập</li>
             ))}
           </ul>
-          <p className="mt-1" style={{ fontSize: 12 }}>Đây chỉ là cảnh báo. Nếu là khoản khác, bạn vẫn ghi được.</p>
+          <p className="mt-1" style={{ fontSize: 13 }}>Đây chỉ là cảnh báo. Nếu là khoản khác, bạn vẫn ghi được.</p>
         </div>
       )}
       {row("Loại khoản", kinds[draft.kind], "who")}

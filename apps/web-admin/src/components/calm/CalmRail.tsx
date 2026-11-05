@@ -12,6 +12,7 @@ import { NAV_ITEMS, filterNavItems, groupNavItems, isRailItemActive, type NavIte
 import { getServerSideRailExpanded, readSideRailExpanded, subscribeSideRail, toggleSideRailExpanded } from './railState';
 import { usePendingLeaveCount } from './usePendingLeaveCount';
 import { getMonogram } from './monogram';
+import { roleLabel } from './roleLabel';
 import './calm-rail.css';
 
 const emptySubscribe = () => () => {};
@@ -112,7 +113,7 @@ export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user,
         <span className="calm-rail-avatar" aria-hidden="true">{getMonogram(username)}</span>
         <div className="calm-rail-user">
           <div className="calm-rail-user-name">{username}</div>
-          <div className="calm-rail-user-role">{role}</div>
+          <div className="calm-rail-user-role">{roleLabel(role)}</div>
         </div>
         <button type="button" onClick={onLogout} className="calm-rail-logout" title="Đăng xuất" aria-label="Đăng xuất">
           <LogOut size={16} aria-hidden="true" />

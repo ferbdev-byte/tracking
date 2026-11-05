@@ -921,7 +921,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                       <span className="text-xs font-medium text-[var(--calm-ink)]">
                         {isParsingExcel ? 'Đang đọc file...' : selectedFileName || 'Bấm để chọn file từ máy tính'}
                       </span>
-                      <span className="text-[10px] text-[var(--calm-ink-subtle)]">Kéo thả file vào đây hoặc bấm duyệt</span>
+                      <span className="text-xs text-[var(--calm-ink-subtle)]">Kéo thả file vào đây hoặc bấm duyệt</span>
                     </button>
                   </div>
                 </div>
@@ -1067,7 +1067,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
 
                               <td className="py-r font-mono font-semibold text-[var(--calm-success-text)]">
                                 {formatVNDDisplay(newSum)}đ
-                                <span className="text-[10px] text-[var(--calm-ink-subtle)] block">
+                                <span className="text-xs text-[var(--calm-ink-subtle)] block">
                                   ({formatVNDDisplay(row.newValues.baseSalary)} +{' '}
                                   {formatVNDDisplay(row.newValues.positionBonus)} +{' '}
                                   {formatVNDDisplay(row.newValues.responsibilityBonus)})
@@ -1081,7 +1081,7 @@ export default function SalaryProfileImportModal({ onClose, onSuccess }: Props) 
                                     Hợp lệ
                                   </span>
                                 ) : (
-                                  <span className="inline-flex items-center gap-1 text-[var(--calm-danger-text)] font-medium text-[11px]">
+                                  <span className="inline-flex items-center gap-1 text-[var(--calm-danger-text)] font-medium text-xs">
                                     <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0 text-[var(--calm-danger-text)]" />
                                     {row.reason || 'Lỗi dữ liệu'}
                                   </span>

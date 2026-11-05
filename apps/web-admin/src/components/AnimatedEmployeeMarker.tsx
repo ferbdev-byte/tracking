@@ -183,7 +183,7 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
               width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
               background: marker.trackingStatus === 'LIVE' ? 'linear-gradient(135deg,#1e40af,#3b82f6)' : 'rgba(255,255,255,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: 12, fontWeight: 800, color: 'white',
+              fontSize: 13, fontWeight: 800, color: 'white',
               border: `2.5px solid ${marker.isLocationStale ? '#f59e0b' : marker.trackingStatus === 'LIVE' ? '#22c55e' : '#94a3b8'}`,
               boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
             }}>
@@ -194,7 +194,7 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
                 {marker.userName || marker.userId}
               </div>
               {marker.department && (
-                <div style={{ fontSize: 10, color: 'rgba(240,244,255,0.5)', marginTop: 2 }}>{marker.department}</div>
+                <div style={{ fontSize: 13, color: 'rgba(240,244,255,0.5)', marginTop: 2 }}>{marker.department}</div>
               )}
             </div>
           </div>
@@ -203,7 +203,7 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
           <div style={{
             display: 'inline-flex', alignItems: 'center', gap: 5,
             padding: '3px 9px', borderRadius: 20, marginBottom: 10,
-            fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase',
+            fontSize: 13, fontWeight: 700,
             ...(marker.trackingStatus === 'LIVE'
               ? { background: 'rgba(34,197,94,0.15)', color: '#4ade80', border: '1px solid rgba(34,197,94,0.35)' }
               : marker.trackingStatus === 'BACKGROUND'
@@ -228,19 +228,19 @@ const AnimatedEmployeeMarker = memo(function AnimatedEmployeeMarker({ marker, is
 
           {/* Metadata */}
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'rgba(240,244,255,0.75)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'rgba(240,244,255,0.75)' }}>
               <span>Thời gian</span>
               <span style={{ color: '#ffffff', fontWeight: 700 }}>
                 {formatLastKnownTime(marker.deviceTime)}
               </span>
             </div>
             {marker.accuracy != null && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'rgba(240,244,255,0.75)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'rgba(240,244,255,0.75)' }}>
                 <span>Độ chính xác</span>
                 <span style={{ color: '#ffffff', fontWeight: 700 }}>±{Math.round(marker.accuracy)}m</span>
               </div>
             )}
-            <div style={{ textAlign: 'center', fontSize: 10, color: 'rgba(240,244,255,0.45)', marginTop: 2, fontFamily: 'monospace' }}>
+            <div style={{ textAlign: 'center', fontSize: 13, color: 'rgba(240,244,255,0.45)', marginTop: 2, fontFamily: 'monospace' }}>
               {marker.latitude.toFixed(5)}, {marker.longitude.toFixed(5)}
             </div>
           </div>

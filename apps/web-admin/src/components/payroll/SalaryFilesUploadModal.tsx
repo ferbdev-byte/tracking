@@ -371,7 +371,7 @@ export default function SalaryFilesUploadModal({
                         <span className="font-semibold text-[var(--calm-ink)]">
                           [{m.employeeCode}] {m.fullName}
                         </span>
-                        <span className="py-mono text-[var(--calm-ink-subtle)] text-[11px] truncate max-w-xs">
+                        <span className="py-mono text-[var(--calm-ink-subtle)] text-xs truncate max-w-xs">
                           {m.fileName}
                         </span>
                       </div>

@@ -156,7 +156,7 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="text-[var(--fp-accent)] shrink-0">{currentOption.icon}</span>
           {isWide && (
-            <span className="text-[11px] font-mono truncate font-medium">
+            <span className="text-xs truncate font-medium">
               3D: {currentOption.label}
             </span>
           )}
@@ -184,7 +184,7 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
               : 'left-full ml-3 bottom-0 slide-in-from-left-2'
           }`}
         >
-          <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-[var(--fp-text-muted)] border-b border-[var(--fp-border)] mb-1 flex items-center justify-between select-none">
+          <div className="px-2 py-1 text-xs text-[var(--fp-text-muted)] border-b border-[var(--fp-border)] mb-1 flex items-center justify-between select-none">
             <span>Hiệu ứng 3D</span>
             <span className="text-[var(--fp-accent)] font-bold">{state.tier.toUpperCase()}</span>
           </div>
@@ -219,10 +219,10 @@ export default function GfxQualitySwitch({ compact = false, isWide = true }: Gfx
                     {opt.icon}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[11px] font-semibold leading-tight truncate">
+                    <div className="text-xs font-semibold leading-tight truncate">
                       {opt.label}
                     </div>
-                    <div className="text-[9px] text-[var(--fp-text-muted)] leading-tight truncate">
+                    <div className="text-xs text-[var(--fp-text-muted)] leading-tight truncate">
                       {opt.desc}
                     </div>
                   </div>

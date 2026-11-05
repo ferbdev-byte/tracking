@@ -31,25 +31,49 @@
   --calm-danger-tint: #FDE9E7;
   --calm-overlay: rgba(18, 26, 43, 0.35);
 
-  /* ── Bo góc ── */
-  --calm-radius-sm: 6px;
-  --calm-radius-md: 10px;
-  --calm-radius-lg: 16px;
+  /* ── Bo góc: một thang (06/11/2026, taste-skill "soft") ── */
+  --calm-radius-xs: 6px;   /* chip, dấu nhỏ */
+  --calm-radius-sm: 8px;   /* nút, ô nhập, mục menu */
+  --calm-radius-md: 12px;  /* thẻ, khối, bảng */
+  --calm-radius-lg: 16px;  /* hộp thoại, drawer, sheet */
 
-  /* ── Bóng: chỉ drawer / sheet / menu tài khoản ── */
+  /* ── Bóng: drawer / sheet / menu; thẻ có liên kết chỉ khi rê chuột ── */
   --calm-shadow-drawer: 0 8px 32px rgba(18, 26, 43, 0.16);
+  --calm-shadow-hover: 0 8px 24px rgba(18, 26, 43, 0.08);
 
-  /* ── Khoảng cách ── */
+  /* ── Khoảng cách: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 ── */
   --calm-space-1: 4px;
   --calm-space-2: 8px;
   --calm-space-3: 12px;
   --calm-space-4: 16px;
   --calm-space-6: 24px;
   --calm-space-8: 32px;
+  --calm-space-12: 48px;
+  --calm-space-16: 64px;
 
-  /* ── Chữ ── */
+  /* ── Chữ: không có chữ nào dưới 13 px; chữ thường, không in hoa giãn cách; số dùng chữ số đều cột ── */
   --calm-font-sans: var(--font-geist-sans, 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif);
   --calm-font-mono: var(--font-geist-mono, 'Geist Mono', ui-monospace, 'Cascadia Mono', monospace);
+  --calm-text-label: 13px;   /* nhãn, chú thích, tiêu đề cột */
+  --calm-text-sm: 14px;      /* ô bảng, danh sách dày */
+  --calm-text-body: 15px;    /* chữ đọc */
+  --calm-text-lead: 16px;    /* tiêu đề thẻ */
+  --calm-text-h3: 18px;      /* tiêu đề khối */
+  --calm-text-h1: 24px;      /* tiêu đề trang */
+  --calm-text-figure: 26px;  /* số liệu lớn */
+
+  /* ── Nút & ô nhập: một chiều cao (44 px khi chạm) ── */
+  --calm-control-h: 40px;
+  --calm-control-h-sm: 32px;
+
+  /* ── Chuyển động (taste-skill motion.md): vào 140 ms, ra 200 ms, nhấn 90 ms, không nảy ── */
+  --calm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --calm-dur-in: 140ms;
+  --calm-dur-out: 200ms;
+  --calm-dur-press: 90ms;
+}
+@media (pointer: coarse) {
+  :root { --calm-control-h: 44px; --calm-control-h-sm: 44px; }
 }
 
 /* ── Khung Calm: component cũ đọc var(--fp-*) / var(--ux-*) sẽ nhận giá trị sáng ── */
@@ -128,14 +152,77 @@
 
   background: var(--calm-canvas);
   color: var(--calm-ink);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--calm-text-body);
+  line-height: 1.55;
 }
 
 /* Vòng focus theo hệ Calm (đè quy tắc màu cam toàn cục của globals.css) */
 .fp-calm :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--calm-focus);
   outline-offset: 2px;
+}
+.fp-calm :is(table, time, output, [data-figure]) { font-variant-numeric: tabular-nums; }
+
+/* ── Lớp tương tác chung (taste-skill motion.md), chỉ CSS: nút nhích 1 px khi rê, lún khi nhấn;
+   thẻ có liên kết nhấc 2 px; không xoay, không phát sáng, không chuyển động theo cuộn. ── */
+.fp-calm :is(.calm-btn, .acct-btn, .calm-dlg-btn, .hr-btn, .sys-btn, .calm-org-btn, .py-btn, .calm-login-submit) {
+  transition: background-color var(--calm-dur-out) var(--calm-ease), border-color var(--calm-dur-out) var(--calm-ease),
+    color var(--calm-dur-out) var(--calm-ease), box-shadow var(--calm-dur-out) var(--calm-ease), transform var(--calm-dur-out) var(--calm-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fp-calm :is(.calm-btn, .acct-btn, .calm-dlg-btn, .hr-btn, .sys-btn, .calm-org-btn, .py-btn, .calm-login-submit):hover:not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(-1px);
+    transition-duration: var(--calm-dur-in);
+  }
+}
+.fp-calm :is(.calm-btn, .acct-btn, .calm-dlg-btn, .hr-btn, .sys-btn, .calm-org-btn, .py-btn, .calm-login-submit):active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--calm-dur-press);
+}
+.fp-calm :is(a.acct-card, button.acct-card, .acct-want > button, .acct-metric--button, .calm-card-link) {
+  transition: transform 180ms var(--calm-ease), border-color var(--calm-dur-out) var(--calm-ease), box-shadow 180ms var(--calm-ease), background-color var(--calm-dur-out) var(--calm-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fp-calm :is(a.acct-card, button.acct-card, .acct-want > button, .acct-metric--button, .calm-card-link):hover {
+    transform: translateY(-2px);
+    border-color: var(--calm-border-control);
+    box-shadow: var(--calm-shadow-hover);
+  }
+}
+/* Ô nhập: viền hành động + vòng mềm 3 px khi focus */
+.fp-calm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+  transition: border-color var(--calm-dur-in) var(--calm-ease), box-shadow var(--calm-dur-in) var(--calm-ease);
+}
+.fp-calm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea):focus-visible {
+  border-color: var(--calm-focus);
+  box-shadow: 0 0 0 3px rgba(47, 91, 211, 0.18);
+}
+/* Ô chọn tệp: nút "Chọn tệp" như nút phụ, căn giữa trong ô cao 40 px */
+.fp-calm input[type="file"] { font-size: 14px; color: var(--calm-ink-muted); }
+.fp-calm input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--calm-border-control);
+  border-radius: var(--calm-radius-xs);
+  background: var(--calm-surface);
+  color: var(--calm-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--calm-dur-out) var(--calm-ease);
+}
+.fp-calm input[type="file"]::file-selector-button:hover { background: var(--calm-surface-sunken); }
+.fp-calm .acct-input[type="file"] { padding: 3px 4px; line-height: 32px; }
+/* Điện thoại: chữ trong ô nhập 16 px để trình duyệt không tự phóng to khi chạm */
+@media (max-width: 767.98px) {
+  .fp-calm :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-calm :is(.calm-btn, .acct-btn, .calm-dlg-btn, .hr-btn, .sys-btn, .calm-org-btn, .py-btn, .calm-login-submit, a.acct-card, button.acct-card, .acct-want > button, .acct-metric--button, .calm-card-link) {
+    transition-property: background-color, border-color, color;
+    transform: none !important;
+  }
 }
 .fp-calm ::selection { background: var(--calm-navy-tint); }
 .fp-calm ::-webkit-scrollbar-thumb { background: var(--calm-border-control); }

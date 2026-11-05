@@ -122,7 +122,7 @@
   background: var(--calm-navy-tint);
   text-decoration: line-through;
   text-decoration-color: var(--calm-danger-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--calm-navy);
   flex: none;

@@ -314,7 +314,7 @@ export function OrganizationManagersTab({ managerAssignments, onAssign, onRevoke
                     </td>
                     <td>
                       <div style={{ fontWeight: 500 }}>{targetName}</div>
-                      <div className="calm-org-cap calm-org-mono" style={{ fontSize: 11 }}>ID: {targetId}</div>
+                      <div className="calm-org-cap calm-org-mono" style={{ fontSize: 13 }}>ID: {targetId}</div>
                     </td>
                     <td className="calm-org-note">{formatViDate(assignment.createdAt)}</td>
                     <td>

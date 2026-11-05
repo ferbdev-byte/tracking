@@ -29,7 +29,7 @@ export default function SystemHealthCharts({ loading, totalRequests, routeChartD
           <span className="sys-leg"><i style={{ background: 'var(--calm-border-control)' }} aria-hidden="true" />p95 (95th%)</span>
         </div>
         <div className="sys-caption">
-          So sánh thời gian phản hồi trung vị và phân vị thứ 95 của các route phổ biến · Tổng requests: <span className="sys-mono" style={{ fontSize: 12 }}>{totalRequests || 0}</span>
+          So sánh thời gian phản hồi trung vị và phân vị thứ 95 của các route phổ biến · Tổng requests: <span className="sys-mono" style={{ fontSize: 13 }}>{totalRequests || 0}</span>
         </div>
         {loading ? (
           <div className="sys-sk-stack" aria-hidden="true">
@@ -46,7 +46,7 @@ export default function SystemHealthCharts({ loading, totalRequests, routeChartD
                   <div className="sys-bar" aria-hidden="true"><span style={{ width: barWidth(r.p50, maxLatency), background: 'var(--calm-navy)' }} /></div>
                   <div className="sys-bar" aria-hidden="true"><span style={{ width: barWidth(r.p95, maxLatency), background: 'var(--calm-border-control)' }} /></div>
                 </div>
-                <span className="sys-mono sys-nowrap" style={{ fontSize: 12, textAlign: 'right' }} aria-label={`p50 ${r.p50} ms, p95 ${r.p95} ms`}>{r.p50} / {r.p95}</span>
+                <span className="sys-mono sys-nowrap" style={{ fontSize: 13, textAlign: 'right' }} aria-label={`p50 ${r.p50} ms, p95 ${r.p95} ms`}>{r.p50} / {r.p95}</span>
               </div>
             ))}
           </div>
@@ -78,7 +78,7 @@ export default function SystemHealthCharts({ loading, totalRequests, routeChartD
                     <span style={{ width: total ? `${(c.hits / total) * 100}%` : '0%', background: 'var(--calm-success-text)' }} />
                     <span style={{ width: total ? `${(c.misses / total) * 100}%` : '0%', background: 'var(--calm-danger-text)' }} />
                   </div>
-                  <span className="sys-mono sys-nowrap" style={{ fontSize: 12, textAlign: 'right' }} aria-label={`${c.hits} trúng, ${c.misses} trượt`}>{c.hits} / {c.misses}</span>
+                  <span className="sys-mono sys-nowrap" style={{ fontSize: 13, textAlign: 'right' }} aria-label={`${c.hits} trúng, ${c.misses} trượt`}>{c.hits} / {c.misses}</span>
                 </div>
               );
             })}

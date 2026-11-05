@@ -189,7 +189,7 @@ export default function SlipSalaryItemsModal({
                         <td>
                           <div className="font-medium text-[var(--calm-ink)]">{it.name}</div>
                           {it.overrideNote && (
-                            <div className="text-[11px] text-[var(--calm-warning-text)] italic mt-0.5">
+                            <div className="text-xs text-[var(--calm-warning-text)] italic mt-0.5">
                               Ghi chú sửa: {it.overrideNote}
                             </div>
                           )}
@@ -307,7 +307,7 @@ export default function SlipSalaryItemsModal({
                   />
                 </div>
 
-                <div className="py-alert py-alert--info text-[11px]">
+                <div className="py-alert py-alert--info text-xs">
                   Khoản này sẽ được đánh dấu <strong>&quot;Đã chỉnh tay&quot;</strong>. Khi nhập lại bảng chấm công, hệ thống sẽ giữ nguyên giá trị này mà không ghi đè.
                 </div>
 

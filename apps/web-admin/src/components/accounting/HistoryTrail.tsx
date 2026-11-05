@@ -66,7 +66,7 @@ export default function HistoryTrail({
                 </time>
               </div>
               <p className="acct-caption" style={{ marginTop: 4 }}>{h.actorName}</p>
-              <div className="acct-muted" style={{ marginTop: 8, fontSize: 12, lineHeight: "18px", display: "flex", flexDirection: "column", gap: 4 }}>
+              <div className="acct-muted" style={{ marginTop: 8, fontSize: 13, lineHeight: "18px", display: "flex", flexDirection: "column", gap: 4 }}>
                 {Object.entries(h.detail)
                   .filter(([key]) => labels[key])
                   .map(([key, value]) => (

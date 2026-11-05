@@ -42,8 +42,8 @@
   background: transparent;
   color: var(--fp-text-secondary);
   font: inherit;
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px; /* nhãn thanh tab điện thoại: ngoại lệ duy nhất dưới 13 px (5 tab trên 390 px) */
+  line-height: 16px;
   font-weight: 500;
   text-align: center;
   text-decoration: none;
@@ -63,9 +63,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
+  width: 48px;
   height: 28px;
-  border-radius: var(--calm-radius-sm);
+  border-radius: 999px;
+  transition: background-color var(--calm-dur-out) var(--calm-ease);
 }
 .calm-tab.active .calm-tab-icon { background: var(--calm-navy-tint); }
 .calm-tab-label {
@@ -80,11 +81,11 @@
   top: 4px;
   right: 8px;
   padding: 0 5px;
-  border-radius: var(--calm-radius-sm);
+  border-radius: 999px;
   background: var(--calm-danger-tint);
   color: var(--calm-danger-text);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -159,8 +160,8 @@
   border: 1px solid var(--fp-border);
   border-radius: var(--calm-radius-md);
   color: var(--fp-text-primary);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   text-align: center;
   text-decoration: none;

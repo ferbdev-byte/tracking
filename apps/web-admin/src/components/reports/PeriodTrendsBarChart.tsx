@@ -69,13 +69,13 @@ export default function PeriodTrendsBarChart({ dailyTrends }: PeriodTrendsBarCha
             dataKey="date"
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: 'var(--calm-ink-subtle)' }}
+            tick={{ fontSize: 13, fill: 'var(--calm-ink-subtle)' }}
             tickFormatter={formatDateVN}
           />
           <YAxis
             axisLine={false}
             tickLine={false}
-            tick={{ fontSize: 11, fill: 'var(--calm-ink-subtle)' }}
+            tick={{ fontSize: 13, fill: 'var(--calm-ink-subtle)' }}
             unit="h"
           />
           <Tooltip

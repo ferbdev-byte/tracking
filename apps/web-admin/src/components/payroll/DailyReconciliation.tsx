@@ -118,7 +118,7 @@ export default function DailyReconciliation({ initialDate }: { initialDate: stri
       <header className="py-row py-row--between" style={{ alignItems: 'flex-end' }}>
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
           <h2 className="py-h2">Đối soát &amp; Chấm công</h2>
-          <p className="py-note" style={{ margin: '2px 0 0', textTransform: 'uppercase', letterSpacing: '0.06em' }}>Reconciliation Report</p>
+          <p className="py-note" style={{ margin: '2px 0 0' }}>Reconciliation Report</p>
         </div>
 
         {/* Date Navigator & Actions */}
@@ -145,7 +145,7 @@ export default function DailyReconciliation({ initialDate }: { initialDate: stri
       </header>
 
       {/* ── Error State ── */}
-      {error && <StateBlock kind="error" title="Lỗi tải dữ liệu" message={<pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--calm-font-mono)', fontSize: 12 }}>{error}</pre>} actionLabel="Thử lại" onAction={() => fetchReconciliation(date)} />}
+      {error && <StateBlock kind="error" title="Lỗi tải dữ liệu" message={<pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--calm-font-mono)', fontSize: 13 }}>{error}</pre>} actionLabel="Thử lại" onAction={() => fetchReconciliation(date)} />}
 
       {/* ── KPI (tính trên cả ngày, không theo bộ lọc) ── */}
       <div className="py-kpis">

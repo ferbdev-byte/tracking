@@ -32,11 +32,11 @@ export default function GlobalError({ error, reset }: ErrorProps) {
 
         {error?.message && (
           <div className="mt-4 p-3 rounded-xl bg-black/40 border border-[var(--fp-border)] text-left w-full overflow-hidden">
-            <span className="text-[11px] font-mono text-zinc-400 block truncate">
+            <span className="text-xs font-mono text-zinc-400 block truncate">
               {error.message}
             </span>
             {error.digest && (
-              <span className="text-[10px] font-mono text-zinc-500 block mt-1">
+              <span className="text-xs font-mono text-zinc-500 block mt-1">
                 Digest: {error.digest}
               </span>
             )}

@@ -216,9 +216,11 @@ console.log('✓ 9. /gallery: trạng thái tải roster; modal chứng thực: 
 
 // 10. Login (SH-031…SH-035, SH-043, SH-044): form noValidate, ô nhập, nút mắt, ghi nhớ mặc định bật, nút, footer, pill
 html = render(LoginPage);
-for (const s of ["class=\"fp-calm calm-login\"", 'noValidate=""', 'id="username"', 'autoComplete="username"', 'placeholder="username"', 'id="password"', 'type="password"', 'autoComplete="current-password"', 'aria-label="Hiện mật khẩu"', 'aria-pressed="false"', 'id="login-remember-me"', 'type="checkbox"', 'checked=""', 'Ghi nhớ đăng nhập', 'id="login-submit"', '>Đăng nhập</span>', 'FieldPulse Admin · Chỉ dành cho Quản trị viên', 'VỆ TINH ĐỊA CẦU HOẠT ĐỘNG', 'Hệ thống giám sát nhân sự &amp; ca làm việc thời gian thực.', '>FieldPulse<', 'ADMIN COMMAND CENTER', 'data-stub="globe"']) assert.ok(html.includes(s), `login thiếu ${s}`);
+for (const s of ["class=\"fp-calm calm-login\"", 'noValidate=""', 'id="username"', 'autoComplete="username"', 'placeholder="username"', 'id="password"', 'type="password"', 'autoComplete="current-password"', 'aria-label="Hiện mật khẩu"', 'aria-pressed="false"', 'id="login-remember-me"', 'type="checkbox"', 'checked=""', 'Ghi nhớ đăng nhập', 'id="login-submit"', '>Đăng nhập</span>', 'FieldPulse Admin · Chỉ dành cho Quản trị viên', 'Hệ thống giám sát nhân sự &amp; ca làm việc thời gian thực.', '>FieldPulse<', 'for="username"', 'for="password"', 'Chấm công theo ca, vị trí GPS và ảnh hiện trường']) assert.ok(html.includes(s), `login thiếu ${s}`);
+// Web restyle 06/11/2026: trang đăng nhập sáng, không còn địa cầu 3D / chữ chạy / ADMIN COMMAND CENTER
+for (const s of ['data-stub="globe"', 'ADMIN COMMAND CENTER', 'VỆ TINH ĐỊA CẦU HOẠT ĐỘNG']) assert.ok(!html.includes(s), `login còn ${s}`);
 assert.ok(!html.includes('role="alert"'), 'không có banner lỗi ban đầu');
 assert.ok(!html.includes('fp-legacy'));
-console.log('✓ 10. /login: form noValidate, username/password + autocomplete, nút mắt aria, ghi nhớ mặc định bật, nút Đăng nhập, footer, panel phải, địa cầu');
+console.log('✓ 10. /login: form noValidate, username/password + autocomplete + nhãn, nút mắt aria, ghi nhớ mặc định bật, nút Đăng nhập, footer, phần giới thiệu; không còn địa cầu 3D');
 
 console.log('\n=== CALM SYS PASS ===');

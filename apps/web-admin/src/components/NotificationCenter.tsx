@@ -511,7 +511,7 @@ export default function NotificationCenter() {
         type="button"
         ref={bellRef}
         onClick={() => { setIsOpen(!isOpen); if (!isOpen) void fetchOperationalNotifications(false, 0); }}
-        className={`u074-bell ${isBadgeVisible ? 'ring' : ''}`}
+        className={`u074-bell ${isBadgeVisible ? 'has-unread' : ''}`}
         aria-expanded={isOpen}
         aria-label={`Trung tâm thông báo, ${effectiveUnreadCount} chưa đọc`}
         title="Trung tâm thông báo"

@@ -220,7 +220,7 @@ export default function SystemHealthPage() {
                   <span style={{ width: `${Math.min(100, Math.max(0, memPct))}%`, background: highRam ? 'var(--calm-danger-text)' : 'var(--calm-navy)' }} />
                 </div>
                 <div className="sys-muted">({memoryUsedMB(data)} / {data?.memory?.systemTotalMB ?? 0} MB)</div>
-                <div className="sys-caption">Heap: <span className="sys-mono" style={{ fontSize: 12 }}>{data?.memory?.heapUsedMB ?? 0} MB</span> · RSS: <span className="sys-mono" style={{ fontSize: 12 }}>{data?.memory?.rssMB ?? 0} MB</span></div>
+                <div className="sys-caption">Heap: <span className="sys-mono" style={{ fontSize: 13 }}>{data?.memory?.heapUsedMB ?? 0} MB</span> · RSS: <span className="sys-mono" style={{ fontSize: 13 }}>{data?.memory?.rssMB ?? 0} MB</span></div>
               </>
             )}
           </div>
@@ -362,7 +362,7 @@ export default function SystemHealthPage() {
                       <td><Chip tone="mute">{err.method}</Chip></td>
                       <td className="sys-code" style={{ background: 'transparent' }}>{err.routePattern}</td>
                       <td><Chip tone="danger">{err.status}</Chip></td>
-                      <td className="sys-muted" style={{ fontFamily: 'var(--calm-font-mono)', fontSize: 12, overflowWrap: 'anywhere' }}>{err.message}</td>
+                      <td className="sys-muted" style={{ fontFamily: 'var(--calm-font-mono)', fontSize: 13, overflowWrap: 'anywhere' }}>{err.message}</td>
                     </tr>
                   ))
                 )}

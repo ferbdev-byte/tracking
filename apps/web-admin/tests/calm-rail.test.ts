@@ -125,11 +125,11 @@ console.log('✓ 5. aria-expanded / aria-label nút Thu gọn, tooltip khi thu g
 html = render({});
 const idx = (s: string) => { const i = html.indexOf(s); assert.ok(i >= 0, `thiếu ${s}`); return i; };
 assert.ok(idx('class="calm-rail-nav"') < idx('data-stub="gfx"') && idx('data-stub="gfx"') < idx('class="calm-rail-toggle-section"') && idx('class="calm-rail-toggle-section"') < idx('class="calm-rail-footer"'), 'thứ tự nav → 3D → Thu gọn → footer');
-assert.ok(html.includes('>cuong<') && html.includes('>SUPER_ADMIN<'));
+assert.ok(html.includes('>cuong<') && html.includes('>Quản trị cấp cao<'), 'vai trò hiển thị bằng tiếng Việt (web restyle 06/11/2026)');
 assert.ok(/<button[^>]*class="calm-rail-logout"[^>]*title="Đăng xuất"[^>]*aria-label="Đăng xuất"/.test(html) || /<button[^>]*aria-label="Đăng xuất"[^>]*class="calm-rail-logout"/.test(html), 'nút Đăng xuất');
 assert.ok(html.includes('>CU<'), 'monogram từ username');
 html = render({ user: null });
-assert.ok(html.includes('>Admin<') && html.includes('>ADMIN<'), 'fallback Admin/ADMIN như hôm nay');
+assert.ok(html.includes('>Admin<') && html.includes('>Quản trị viên<'), 'fallback Admin / vai trò ADMIN (hiển thị tiếng Việt)');
 const headEnd = html.indexOf('class="calm-rail-nav"');
 assert.ok(!html.slice(0, headEnd).includes('<button'), 'khối logo không có nút');
 console.log('✓ 6. Footer avatar/username/role/Đăng xuất, fallback Admin, khối logo sạch');

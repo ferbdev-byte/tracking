@@ -13,7 +13,7 @@ export function useControlMotion(scope: RefObject<HTMLElement | null>, enabled: 
       const touched = new Set<HTMLButtonElement>();
       const release = contextSafe(() => {
         if (!pressed) return;
-        gsap.to(pressed, { scale: 1, duration: 0.16, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform' });
+        gsap.to(pressed, { scale: 1, duration: 0.2, ease: 'power2.out', overwrite: 'auto', clearProps: 'transform' });
         pressed = null;
       });
       const press = contextSafe((event: Event) => {
@@ -22,7 +22,7 @@ export function useControlMotion(scope: RefObject<HTMLElement | null>, enabled: 
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         if (!button || !root.contains(button) || button.disabled || button.getAttribute('aria-disabled') === 'true' || button.matches('[role="tab"], [role="radio"]') || button.closest('.leaflet-container, .maplibregl-map, [data-fp-motion-skip]') || getComputedStyle(button).transform !== 'none') return;
         release(); pressed = button; touched.add(button);
-        gsap.to(button, { scale: 0.975, duration: 0.09, ease: 'power1.out', overwrite: 'auto' });
+        gsap.to(button, { scale: 0.985, duration: 0.09, ease: 'power1.out', overwrite: 'auto' });
       });
       root.addEventListener('pointerdown', press);
       root.addEventListener('keydown', press);

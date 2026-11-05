@@ -423,7 +423,7 @@ export default function TimesheetImportModal({
                 </p>
               </div>
 
-              <div className="py-card py-card--pad text-[11px] text-[var(--fp-text-muted)] max-w-md text-left space-y-1">
+              <div className="py-card py-card--pad text-xs text-[var(--fp-text-muted)] max-w-md text-left space-y-1">
                 <div className="font-semibold text-[var(--calm-ink)] flex items-center gap-1.5">
                   <HelpCircle size={13} className="text-[var(--calm-navy)]" /> Cấu trúc file hỗ trợ:
                 </div>
@@ -526,7 +526,7 @@ export default function TimesheetImportModal({
                   <div className="py-alert text-xs flex items-center gap-2.5">
                     <AlertCircle size={16} className="shrink-0 text-[var(--calm-danger-text)]" />
                     <div>
-                      Kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(targetPeriod.name)}</strong> hiện đang ở trạng thái <strong className="uppercase">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
+                      Kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(targetPeriod.name)}</strong> hiện đang ở trạng thái <strong className="">{targetPeriod.status}</strong>. Hệ thống không cho phép nhập chấm công vào kỳ đã phát hành hoặc thu hồi.
                     </div>
                   </div>
                 )}
@@ -652,13 +652,13 @@ export default function TimesheetImportModal({
                             <td className="whitespace-nowrap">
                               <div className="font-medium text-[var(--calm-ink)]">{row.fullName || '-'}</div>
                               {row.department && (
-                                <div className="text-[10px] text-[var(--fp-text-muted)]">{row.department}</div>
+                                <div className="text-xs text-[var(--fp-text-muted)]">{row.department}</div>
                               )}
                             </td>
                             <td className="py-c py-amt text-[var(--calm-ink)]">
                               {row.standardWorkDays}
                               {!row.hasStandardWorkDaysInFile && (
-                                <span className="text-[10px] text-[var(--calm-ink-subtle)] ml-1" title={`Công chuẩn = ${STANDARD_WORK_DAYS_RULE}`}>*</span>
+                                <span className="text-xs text-[var(--calm-ink-subtle)] ml-1" title={`Công chuẩn = ${STANDARD_WORK_DAYS_RULE}`}>*</span>
                               )}
                             </td>
                             <td className="py-c py-mono font-semibold text-[var(--calm-ink)]">
@@ -694,15 +694,15 @@ export default function TimesheetImportModal({
                                 </span>
                               )}
                             </td>
-                            <td className="text-[11px] leading-tight">
+                            <td className="text-xs leading-tight">
                               {row.warnings.length === 0 ? (
-                                <span className="text-[var(--calm-ink-subtle)] text-[10px]">—</span>
+                                <span className="text-[var(--calm-ink-subtle)] text-xs">—</span>
                               ) : (
                                 <div className="space-y-1">
                                   {row.warnings.map((w, wIdx) => (
                                     <div
                                       key={wIdx}
-                                      className="flex items-center gap-1 text-[10px] text-[var(--calm-navy)]"
+                                      className="flex items-center gap-1 text-xs text-[var(--calm-navy)]"
                                     >
                                       <Info size={11} className="shrink-0 text-[var(--calm-navy)]" />
                                       <span>{w}</span>
@@ -750,7 +750,7 @@ export default function TimesheetImportModal({
               </span>
 
               {parsedData.duplicateCodesInFile.length > 0 && !ackDuplicateOverwrite && (
-                <span className="text-[11px] text-[var(--calm-warning-text)] hidden sm:inline-block">
+                <span className="text-xs text-[var(--calm-warning-text)] hidden sm:inline-block">
                   ⚠️ Cần tích xác nhận ghi đè mã trùng
                 </span>
               )}

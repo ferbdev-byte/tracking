@@ -42,19 +42,6 @@
 }
 /* Titles keep a floor so a crowded header truncates the search box, not the page title. */
 .calm-header-titles { display: flex; flex-direction: column; min-width: 120px; }
-.calm-header-caption {
-  display: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--fp-text-muted);
-}
-@media (min-width: 640px) {
-  .calm-header-caption { display: block; }
-}
 .calm-header-title {
   margin: 0;
   font-size: 18px;
@@ -85,18 +72,19 @@
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--calm-radius-sm);
   background: transparent;
   color: var(--fp-text-primary);
   cursor: pointer;
+  transition: background-color var(--calm-dur-out) var(--calm-ease);
 }
 .calm-header-iconbtn:hover { background: var(--fp-bg-hover); }
 
 .calm-header-search {
   align-items: center;
   gap: 8px;
-  min-height: 36px;
-  width: 240px;
+  min-height: var(--calm-control-h);
+  width: 260px;
   max-width: 320px;
   padding: 0 12px;
   border: 1px solid var(--fp-border-strong);
@@ -116,9 +104,9 @@
   border-radius: var(--calm-radius-sm);
   background: var(--calm-surface-sunken);
   color: var(--fp-text-secondary);
-  font-family: var(--calm-font-mono);
-  font-size: 12px;
-  line-height: 16px;
+  font-family: var(--calm-font-sans);
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
 }
 
@@ -154,19 +142,19 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   background: var(--calm-navy-tint);
   color: var(--calm-navy);
 }
 .calm-avatar--super { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
-.calm-avatar--it { background: #EDE9FE; color: #5B21B6; }
+.calm-avatar--it { background: var(--calm-surface-sunken); color: var(--calm-ink); }
 .calm-header-user { display: none; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 @media (min-width: 768px) {
   .calm-header-user { display: flex; }
 }
 .calm-header-user-name { font-size: 14px; font-weight: 600; }
-.calm-header-user-role { font-size: 12px; font-weight: 500; color: var(--fp-text-muted); }
+.calm-header-user-role { font-size: 13px; font-weight: 500; color: var(--fp-text-muted); }
 
 .calm-account-menu {
   position: absolute;

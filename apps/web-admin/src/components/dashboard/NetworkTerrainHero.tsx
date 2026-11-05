@@ -6,7 +6,6 @@ import { useFrame } from '@react-three/fiber';
 import SceneCanvas from '../three/SceneCanvas';
 import { useGfxQuality } from '../three/hooks/useGfxQuality';
 import { useReducedMotion } from '../three/hooks/useReducedMotion';
-import ScrambleText from '../fx/ScrambleText';
 import { ChevronUp, ChevronDown } from 'lucide-react';
 import '../calm/dashboard/calm-dashboard.css';
 import VisualGuide from '../guide/VisualGuide';
@@ -93,7 +92,7 @@ function StaticHorizonSvg() {
           <linearGradient id="atmoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#00f5ff" stopOpacity="0.9" />
             <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#fa5d19" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#6E95F0" stopOpacity="0.9" />
           </linearGradient>
           <linearGradient id="planetFill" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#0369a1" stopOpacity="0.25" />
@@ -101,7 +100,7 @@ function StaticHorizonSvg() {
           </linearGradient>
           <linearGradient id="haloGlow" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#00f5ff" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#fa5d19" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="#6E95F0" stopOpacity="0.3" />
           </linearGradient>
         </defs>
 
@@ -128,7 +127,7 @@ function StaticHorizonSvg() {
 
         {/* Sample Static Nodes */}
         <circle cx="280" cy="42" r="3" fill="#10b981" />
-        <circle cx="420" cy="27" r="3.5" fill="#fa5d19" />
+        <circle cx="420" cy="27" r="3.5" fill="#6E95F0" />
         <circle cx="600" cy="18" r="3.5" fill="#38bdf8" />
         <circle cx="780" cy="28" r="3" fill="#f59e0b" />
         <circle cx="920" cy="44" r="3" fill="#ef4444" />
@@ -137,7 +136,7 @@ function StaticHorizonSvg() {
         <path
           d="M 420 27 Q 510 6 600 18"
           fill="none"
-          stroke="#fa5d19"
+          stroke="#6E95F0"
           strokeWidth="1.2"
           strokeDasharray="4 2"
           opacity="0.7"
@@ -471,7 +470,7 @@ function PlanetHorizonScene({
       const points = curve.getPoints(24);
       const geom = new THREE.BufferGeometry().setFromPoints(points);
       const mat = new THREE.LineBasicMaterial({
-        color: i % 2 === 0 ? '#fa5d19' : '#38bdf8',
+        color: i % 2 === 0 ? '#6E95F0' : '#38bdf8',
         transparent: true,
         opacity: 0.55,
       });
@@ -593,7 +592,7 @@ function PlanetHorizonScene({
     <group ref={horizonGroupRef}>
       <ambientLight intensity={0.9} />
       <directionalLight position={[0, 4, 3]} intensity={1.8} color="#ffffff" />
-      <pointLight position={[0, 0.6, 2.0]} intensity={1.5} color="#fa5d19" />
+      <pointLight position={[0, 0.6, 2.0]} intensity={1.5} color="#6E95F0" />
 
       {/* 1. Stardust Particles in Space */}
       {circleTex && (
@@ -737,7 +736,7 @@ function PlanetHorizonScene({
               <sphereGeometry args={[0.04, 8, 8]} />
               <meshBasicMaterial color="#fde047" />
             </mesh>
-            <pointLight intensity={1.0} distance={0.8} color="#fa5d19" />
+            <pointLight intensity={1.0} distance={0.8} color="#6E95F0" />
           </group>
         </>
       )}
@@ -884,15 +883,8 @@ export default function NetworkTerrainHero({
     >
       {/* DB-030 · hàng tiêu đề 32 px, luôn hiện (mặc định gọn) */}
       <div className="calm-db-hero-row">
-        <span className="calm-db-hero-dot animate-pulse" aria-hidden="true" />
-        {/* ScrambleText decoding once on mount */}
-        <ScrambleText
-          text="NHỊP GPS HÔM NAY"
-          duration={1200}
-          loop={false}
-          monospace={false}
-          className="calm-db-hero-title truncate"
-        />
+        <span className="calm-db-hero-dot" aria-hidden="true" />
+        <h2 className="calm-db-hero-title truncate">Nhịp GPS hôm nay</h2>
         <span style={{ flex: 1 }} />
         <VisualGuide area="dashboard" />
         {/* DB-031 · nút mở / thu gọn, lưu fp_hero_collapsed, phát resize */}

@@ -284,7 +284,7 @@ export function LucianWeeklyAvailability({
       {/* Footer controls & Save button */}
       {!readOnly && (
         <div className="mt-3 pt-3 border-t border-[var(--fp-border)] flex items-center justify-between">
-          <span className="text-[11px] text-[var(--fp-text-muted)] flex items-center gap-1">
+          <span className="text-xs text-[var(--fp-text-muted)] flex items-center gap-1">
             {hasChanges ? (
               <span className="u109-dirty">● Có thay đổi chưa lưu</span>
             ) : (

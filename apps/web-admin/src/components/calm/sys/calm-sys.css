@@ -44,8 +44,8 @@
 .sys-card--dashed { border-style: dashed; }
 .sys-card-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--calm-line); }
 .sys-card-title { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; flex: 1 1 auto; min-width: 0; }
-.sys-card-note { padding: 8px 16px; color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
-.sys-card-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--calm-line); color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.sys-card-note { padding: 8px 16px; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
+.sys-card-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--calm-line); color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 
 /* ── Ghi chú / cảnh báo ── */
 .sys-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; background: var(--calm-canvas); border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); color: var(--calm-ink-muted); }
@@ -63,8 +63,8 @@
 @media (pointer: coarse) { .sys-seg button { min-height: 40px; } }
 
 /* ── Ô nhập ── */
-.sys-lbl { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-muted); margin-bottom: 4px; }
-.sys-inp { box-sizing: border-box; width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--calm-border-control); border-radius: var(--calm-radius-sm); background: var(--calm-surface); color: var(--calm-ink); font: inherit; }
+.sys-lbl { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); margin-bottom: 4px; }
+.sys-inp { box-sizing: border-box; width: 100%; min-height: var(--calm-control-h); padding: 0 12px; border: 1px solid var(--calm-border-control); border-radius: var(--calm-radius-sm); background: var(--calm-surface); color: var(--calm-ink); font: inherit; }
 textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-inp:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 1px; }
 .sys-inp::placeholder { color: var(--calm-ink-subtle); }
@@ -85,9 +85,9 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 
 /* ── Bảng ── */
 .sys-table-wrap { overflow-x: auto; }
-.sys-table { width: 100%; border-collapse: collapse; }
-.sys-table th { padding: 8px 16px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-muted); text-align: left; background: var(--calm-surface-sunken); white-space: nowrap; }
-.sys-table td { padding: 10px 16px; border-top: 1px solid var(--calm-line); vertical-align: middle; }
+.sys-table { width: 100%; border-collapse: collapse; font-size: var(--calm-text-sm); line-height: 20px; }
+.sys-table th { padding: 8px 16px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); text-align: left; background: var(--calm-surface-sunken); white-space: nowrap; }
+.sys-table td { padding: 12px 16px; border-top: 1px solid var(--calm-line); vertical-align: middle; }
 .sys-table th.num, .sys-table td.num { text-align: right; }
 .sys-table tbody tr.is-clickable { cursor: pointer; }
 .sys-table tbody tr:hover td { background: var(--calm-surface-sunken); }
@@ -99,14 +99,14 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── Chữ số / mã ── */
-.sys-mono { font-family: var(--calm-font-mono); font-variant-numeric: tabular-nums; font-weight: 500; font-size: 13px; }
-.sys-code { font-family: var(--calm-font-mono); font-size: 12px; background: var(--calm-surface-sunken); padding: 1px 6px; border-radius: 4px; }
-.sys-pre { margin: 0; padding: 12px; background: var(--calm-ink); color: #e6eaf2; border-radius: 8px; font: 500 12px/18px var(--calm-font-mono); overflow: auto; white-space: pre; }
+.sys-mono { font-family: var(--calm-font-sans); font-variant-numeric: tabular-nums; font-weight: 500; font-size: 13px; }
+.sys-code { font-family: var(--calm-font-mono); font-size: 13px; background: var(--calm-surface-sunken); padding: 1px 6px; border-radius: 4px; }
+.sys-pre { margin: 0; padding: 12px; background: var(--calm-ink); color: #e6eaf2; border-radius: 8px; font: 500 13px/20px var(--calm-font-mono); overflow: auto; white-space: pre; }
 
 /* ── Avatar ── */
 .sys-av-wrap { position: relative; display: inline-block; flex: none; }
-.sys-av { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--calm-navy-tint); color: var(--calm-navy); font-size: 11px; font-weight: 600; flex: none; overflow: hidden; }
-.sys-av--md { width: 32px; height: 32px; font-size: 12px; }
+.sys-av { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--calm-navy-tint); color: var(--calm-navy); font-size: 13px; font-weight: 600; flex: none; overflow: hidden; }
+.sys-av--md { width: 32px; height: 32px; font-size: 13px; }
 .sys-av--lg { width: 40px; height: 40px; font-size: 13px; }
 .sys-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sys-av-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--calm-success-text); border: 2px solid var(--calm-surface); }
@@ -115,12 +115,12 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-kpis { display: flex; flex-wrap: wrap; gap: 12px; }
 .sys-kpi { flex: 1 1 220px; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .sys-kpi-head { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-.sys-kpi-n { font-family: var(--calm-font-mono); font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sys-kpi-n { font-family: var(--calm-font-sans); font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sys-kpi-n--sm { font-size: 18px; line-height: 28px; }
 .sys-kpi--warn { border-color: var(--calm-warning-text); }
 .sys-kpi--danger { border-color: var(--calm-danger-text); }
 .sys-kv { padding: 10px 12px; border: 1px solid var(--calm-line); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.sys-kv-k { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-subtle); }
+.sys-kv-k { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-subtle); }
 .sys-kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 479.98px) { .sys-kv-grid { grid-template-columns: 1fr; } }
 
@@ -132,7 +132,7 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-bar--stack span:last-child { border-radius: 0 5px 5px 0; }
 .sys-brow { display: grid; grid-template-columns: minmax(120px, 180px) 1fr 96px; gap: 10px; align-items: center; }
 @media (max-width: 479.98px) { .sys-brow { grid-template-columns: 1fr; gap: 4px; } }
-.sys-leg { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-muted); }
+.sys-leg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); }
 .sys-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
 
 /* ── Chấm trạng thái / quay ── */
@@ -156,7 +156,7 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-btn-danger--solid { background: var(--calm-danger-text); border-color: var(--calm-danger-text); color: #fff; }
 .sys-btn-danger--solid:hover { background: #8f1f19; }
 .sys-btn-block { width: 100%; justify-content: center; }
-.sys-btn-icon { width: 36px; padding: 0; justify-content: center; }
+.sys-btn-icon { width: var(--calm-control-h); padding: 0; justify-content: center; }
 .calm-btn[aria-pressed="true"] { border-color: var(--calm-navy); color: var(--calm-navy); background: var(--calm-navy-tint); }
 
 /* ── Tiện ích ── */
@@ -166,7 +166,7 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-row--end { justify-content: flex-end; }
 .sys-row--between { justify-content: space-between; }
 .sys-spacer { flex: 1 1 auto; }
-.sys-caption { color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.sys-caption { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 .sys-muted { color: var(--calm-ink-muted); }
 .sys-strong { font-weight: 600; }
 .sys-italic { font-style: italic; }
@@ -245,9 +245,9 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-chapter-icon { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: var(--calm-navy-tint); color: var(--calm-navy); flex: none; }
 .sys-section { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 24px; }
 .sys-section + .sys-section { padding-top: 12px; border-top: 1px dashed var(--calm-line); }
-.sys-steps-label { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--calm-ink-subtle); text-transform: uppercase; letter-spacing: 0.04em; }
+.sys-steps-label { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--calm-ink-subtle);}
 .sys-step { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--calm-line); border-radius: 8px; background: var(--calm-canvas); }
-.sys-step-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--calm-navy); color: #fff; font-size: 12px; line-height: 24px; font-weight: 600; text-align: center; }
+.sys-step-num { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--calm-navy); color: #fff; font-size: 13px; line-height: 24px; font-weight: 600; text-align: center; }
 .sys-callout { padding: 10px 12px; border-radius: 8px; display: flex; gap: 8px; align-items: flex-start; }
 .sys-callout--note { background: var(--calm-navy-tint); color: var(--calm-navy); }
 .sys-callout--warn { background: var(--calm-warning-tint); color: var(--calm-warning-text); }

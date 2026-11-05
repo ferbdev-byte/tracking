@@ -182,7 +182,7 @@ export function AccountsTable({
                       </td>
                     )}
 
-                    <td>{acc.isActive ? <Chip tone="ok">ACTIVE</Chip> : <Chip tone="danger">DISABLED</Chip>}</td>
+                    <td>{acc.isActive ? <Chip tone="ok">Đang hoạt động</Chip> : <Chip tone="danger">Đã vô hiệu hóa</Chip>}</td>
 
                     <td className="calm-org-note calm-org-mono" style={{ whiteSpace: 'nowrap' }}>{formatViDate(acc.createdAt)}</td>
 
@@ -509,7 +509,7 @@ export function AccountsPageView({
         <div className="calm-org-head">
           <div className="calm-org-head-text">
             <h1 className="calm-org-h1">Tài khoản &amp; Phân quyền</h1>
-            <div className="calm-org-sub">Account Management</div>
+            <div className="calm-org-sub">Tài khoản nhân sự, vai trò và quyền truy cập</div>
           </div>
           <div className="calm-org-actions">
             <VisualGuide area="accounts" section={activeTab.toLowerCase()} />

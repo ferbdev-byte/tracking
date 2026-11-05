@@ -146,7 +146,7 @@ function AnimatedCurrentMarker({ location }: { location: Location }) {
       <Popup>
         <div style={{ textAlign: 'center', fontSize: 13, padding: '8px 4px', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
           <b style={{ color: '#f0f4ff', fontSize: 13, display: 'block', marginBottom: 4 }}>Vị trí hiện tại</b>
-          <span style={{ color: 'rgba(240,244,255,0.75)', fontSize: 11 }}>Cập nhật: {new Date(location.deviceTime).toLocaleTimeString('vi-VN')}</span>
+          <span style={{ color: 'rgba(240,244,255,0.75)', fontSize: 13 }}>Cập nhật: {new Date(location.deviceTime).toLocaleTimeString('vi-VN')}</span>
         </div>
       </Popup>
     </Marker>
@@ -400,7 +400,7 @@ export default function HistoryMap(props: HistoryMapProps) {
                       <span className="font-mono text-slate-800 font-bold block mb-1">
                         {new Date(currentPoint[2]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </span>
-                      <div className="text-[11px] text-slate-500 space-y-0.5">
+                      <div className="text-xs text-slate-500 space-y-0.5">
                         <p>Vận tốc: {currentPoint[3] != null ? `${Math.round(currentPoint[3] * 3.6)} km/h` : '0 km/h'}</p>
                         <p className={isLowAccuracy ? 'text-amber-600 font-bold' : ''}>
                           Sai số: ±{currentPoint[4] != null ? Math.round(currentPoint[4]) : '—'}m {isLowAccuracy && '(Kém)'}
@@ -443,7 +443,7 @@ export default function HistoryMap(props: HistoryMapProps) {
         )}
 
         {/* Legend inside map (Top Right corner) */}
-        <div className="absolute top-4 left-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-[1000] border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
+        <div className="absolute top-4 left-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-[1000] border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white"></div>
             <span>BẮT ĐẦU</span>

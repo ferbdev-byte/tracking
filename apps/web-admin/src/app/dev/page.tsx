@@ -169,10 +169,10 @@ export default function DevPage() {
                 {devices.map((row) => (
                   <tr key={row.deviceId}>
                     <td className="sys-code" style={{ background: 'transparent' }}>{row.deviceId.slice(0, 8)}</td>
-                    <td className="sys-mono sys-nowrap" style={{ fontSize: 12 }}>{new Date(row.receivedAt).toLocaleString('vi-VN')}</td>
+                    <td className="sys-mono sys-nowrap" style={{ fontSize: 13 }}>{new Date(row.receivedAt).toLocaleString('vi-VN')}</td>
                     <td className="sys-mono">{row.payload.pending} / {row.payload.quarantined}</td>
                     <td>{row.payload.appVersion} / <span className="sys-code">{row.payload.runtimeVersion || '—'}</span></td>
-                    <td className="sys-mono sys-nowrap" style={{ fontSize: 12 }}>{row.payload.lastSyncAt || '—'}</td>
+                    <td className="sys-mono sys-nowrap" style={{ fontSize: 13 }}>{row.payload.lastSyncAt || '—'}</td>
                     <td><Chip tone={row.payload.backgroundRunning ? 'ok' : 'mute'}>{row.payload.backgroundRunning ? 'Đang chạy' : 'Đã dừng'}</Chip></td>
                     <td>{row.payload.lastErrorStatus ? <Chip tone="danger">{row.payload.lastErrorStatus}</Chip> : <span className="sys-muted">—</span>}</td>
                     <td>
@@ -218,7 +218,7 @@ export default function DevPage() {
                 const drops = dropEntries(row);
                 return (
                   <li className="sys-kv" key={row.receivedAt}>
-                    <span className="sys-mono" style={{ fontSize: 12 }}>{snapshotLine(row)}</span>
+                    <span className="sys-mono" style={{ fontSize: 13 }}>{snapshotLine(row)}</span>
                     {drops.length ? (
                       <div className="sys-row" style={{ gap: 6 }}>
                         {drops.map((d) => (

@@ -76,7 +76,7 @@ const count = (html: string, needle: string) => html.split(needle).length - 1;
 
 // 1. Header + 4 tab (tablist, aria-selected, roving tabindex)
 let html = render();
-assert.ok(html.includes('Tài khoản &amp; Phân quyền') && html.includes('Account Management'));
+assert.ok(html.includes('Tài khoản &amp; Phân quyền') && html.includes('Tài khoản nhân sự, vai trò và quyền truy cập') && !html.includes('Account Management'), 'phụ đề tiếng Việt (web restyle 06/11/2026)');
 assert.ok(html.includes('role="tablist"') && html.includes('aria-label="Điều hướng danh mục tài khoản và ca trực"'));
 assert.equal(count(html, 'role="tab"'), 4);
 assert.ok(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"[^>]*>[^]*?Tài khoản \(3\)/.test(html));
@@ -109,8 +109,8 @@ assert.ok(html.includes('aria-label="Sao chép #NV001"') && html.includes('title
 assert.ok(html.includes('Kinh doanh') && html.includes('>Miền Bắc</span>') && html.includes('Phòng Kinh doanh (cũ)'), 'phòng theo id + chip đội + dự phòng legacy');
 assert.ok(html.includes('<span class="calm-org-cap">—</span>'), 'không phòng/đội → —');
 assert.ok(html.includes('SUPER ADMIN</span>') && html.includes('ADMIN</span>') && html.includes('class="calm-org-shield calm-org-shield--plain calm-acc calm-acc-chip"') && html.includes('USER</span>') && !html.includes('EMPLOYEE'));
-assert.equal(count(html, '>ACTIVE</span>'), 2);
-assert.equal(count(html, '>DISABLED</span>'), 1);
+assert.equal(count(html, 'calm-chip--ok">Đang hoạt động</span>'), 2, 'trạng thái hiển thị tiếng Việt (web restyle 06/11/2026)');
+assert.equal(count(html, 'calm-chip--danger">Đã vô hiệu hóa</span>'), 1);
 assert.ok(/<a href="\/employees\/u-sa"[^>]*title="Hồ sơ nhân viên"/.test(html));
 assert.ok(html.includes('aria-label="Vô hiệu hóa vongoccuong"') && html.includes('aria-label="Kích hoạt hoange"'));
 assert.ok(html.includes('>3 Tài khoản</span>') && html.includes('Hiển thị 3 / 3 tài khoản'));

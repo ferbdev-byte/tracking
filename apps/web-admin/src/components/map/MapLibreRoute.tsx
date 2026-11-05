@@ -289,7 +289,7 @@ const StaticMarkersLayer = memo(function StaticMarkersLayer({
                   {new Date(chk.deviceTime).toLocaleTimeString('vi-VN')}
                 </span>
                 {chk.address && (
-                  <span className="text-slate-500 text-[11px] block mt-0.5">
+                  <span className="text-slate-500 text-xs block mt-0.5">
                     {chk.address}
                   </span>
                 )}
@@ -315,7 +315,7 @@ const StaticMarkersLayer = memo(function StaticMarkersLayer({
               <b className="text-green-700 dark:text-green-400 font-bold block mb-0.5">
                 Vị trí mới nhất
               </b>
-              <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+              <span className="text-slate-500 dark:text-slate-400 text-xs">
                 Tín hiệu GPS trực tiếp
               </span>
             </div>
@@ -603,7 +603,7 @@ export default function MapLibreRoute({
       </Map>
 
       {/* Legend inside map (Top Right corner) */}
-      <div className="absolute top-4 left-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-10 border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
+      <div className="absolute top-4 left-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur p-2.5 rounded-xl shadow-lg z-10 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 flex flex-col gap-1.5 select-none pointer-events-auto">
         <div className="flex items-center gap-2">
           <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white" />
           <span>BẮT ĐẦU</span>

@@ -17,24 +17,22 @@
 }
 .py-ws--narrow { max-width: 1200px; }
 .py-eyebrow {
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--calm-ink-subtle);
 }
 .py-h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
 .py-h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .py-h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 .py-intro, .py-muted { color: var(--calm-ink-muted); }
-.py-note { color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.py-note { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 .py-amt {
-  font-family: var(--calm-font-mono);
+  font-family: var(--calm-font-sans);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
-.py-mono { font-family: var(--calm-font-mono); font-variant-numeric: tabular-nums; }
+.py-mono { font-family: var(--calm-font-sans); font-variant-numeric: tabular-nums; }
 
 .py-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
 .py-head-text { flex: 1 1 360px; min-width: 0; }
@@ -47,12 +45,12 @@
 
 /* ── Field / input ── */
 .py-field { display: flex; flex-direction: column; min-width: 0; }
-.py-lbl { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-muted); margin-bottom: 4px; }
+.py-lbl { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); margin-bottom: 4px; }
 .py-inp {
   box-sizing: border-box;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: var(--calm-control-h);
+  padding: 8px 12px;
   border: 1px solid var(--calm-border-control);
   border-radius: var(--calm-radius-sm);
   background: var(--calm-surface);
@@ -105,25 +103,25 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* ── Bảng ── */
 .py-table-wrap { overflow-x: auto; }
-.py-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.py-table { width: 100%; border-collapse: collapse; font-size: var(--calm-text-sm); line-height: 20px; }
 .py-table th {
   padding: 8px 16px;
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 13px;
+  line-height: 18px;
   font-weight: 500;
   color: var(--calm-ink-muted);
   text-align: left;
   background: var(--calm-surface-sunken);
   white-space: nowrap;
 }
-.py-table td { padding: 10px 16px; border-top: 1px solid var(--calm-line); vertical-align: middle; }
+.py-table td { padding: 12px 16px; border-top: 1px solid var(--calm-line); vertical-align: middle; }
 .py-table tbody tr:hover > td { background: var(--calm-canvas); }
 .py-table .py-r, .py-table th.py-r { text-align: right; }
 .py-table .py-c, .py-table th.py-c { text-align: center; }
 .py-table caption { text-align: left; padding: 12px 16px; font-weight: 600; font-size: 16px; line-height: 24px; color: var(--calm-ink); }
 .py-table caption .py-note { font-weight: 500; }
 .py-table--sticky thead th { position: sticky; top: 0; z-index: 2; }
-.py-sub { display: block; color: var(--calm-ink-subtle); font-size: 12px; line-height: 16px; font-weight: 500; }
+.py-sub { display: block; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 .py-strong { font-weight: 600; }
 .py-rowclick { cursor: pointer; }
 
@@ -156,15 +154,16 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
   border-radius: var(--calm-radius-sm);
   background: transparent;
   color: var(--calm-ink);
-  font-family: var(--calm-font-mono);
-  font-size: 12px;
+  font-family: var(--calm-font-sans);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   box-sizing: border-box;
 }
 .py-cell:hover { background: var(--calm-surface-sunken); }
 .py-cell--flag { background: var(--calm-warning-tint); color: var(--calm-warning-text); font-weight: 600; }
-.py-cell small { font-size: 12px; line-height: 1; color: inherit; }
+.py-cell small { font-size: 13px; line-height: 1; color: inherit; }
 .py-none { display: inline-block; min-width: 36px; color: var(--calm-border-control); }
 
 /* Dòng bấm được (PY-029) */
@@ -189,15 +188,15 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* Danh sách khóa-giá trị (drawer) */
 .py-kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 0; }
-.py-kv dt { color: var(--calm-ink-muted); font-size: 12px; line-height: 20px; font-weight: 500; }
+.py-kv dt { color: var(--calm-ink-muted); font-size: 13px; line-height: 20px; font-weight: 500; }
 .py-kv dd { margin: 0; overflow-wrap: anywhere; }
 
 /* KPI tile (PY-048, PY-115…119) */
 .py-kpis { display: flex; flex-wrap: wrap; gap: 12px; }
 .py-kpi { flex: 1 1 140px; padding: 10px 12px; border: 1px solid var(--calm-line); border-radius: 8px; background: var(--calm-surface); box-sizing: border-box; min-width: 0; }
-.py-kpi-k { display: block; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--calm-ink-subtle); }
-.py-kpi-v { font-family: var(--calm-font-mono); font-size: 18px; line-height: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.py-kpi-v small { font-family: var(--calm-font-sans); font-size: 12px; font-weight: 400; color: var(--calm-ink-subtle); margin-left: 4px; }
+.py-kpi-k { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-subtle); }
+.py-kpi-v { font-family: var(--calm-font-sans); font-size: 22px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.py-kpi-v small { font-family: var(--calm-font-sans); font-size: 13px; font-weight: 400; color: var(--calm-ink-subtle); margin-left: 4px; }
 .py-kpi--ok .py-kpi-v { color: var(--calm-success-text); }
 .py-kpi--danger .py-kpi-v { color: var(--calm-danger-text); }
 .py-kpi--navy .py-kpi-v { color: var(--calm-navy); }
@@ -297,7 +296,7 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
   border-radius: 6px;
   background: var(--calm-surface-sunken);
   color: var(--calm-ink-muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   flex: none;
 }
@@ -373,17 +372,17 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* ── Điểm nhấn (04/11/2026), cùng bảng màu với Kế toán: biểu tượng + màu riêng cho từng số liệu; chỉ là trình bày. ── */
 :is(.py-kpi, .py-pill)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
-:is(.py-kpi, .py-pill)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
-:is(.py-kpi, .py-pill)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
-:is(.py-kpi, .py-pill)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
-:is(.py-kpi, .py-pill)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
+:is(.py-kpi, .py-pill)[data-accent="violet"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
+:is(.py-kpi, .py-pill)[data-accent="red"]    { --acc: var(--calm-danger-text); --acc-bg: var(--calm-danger-tint); }
+:is(.py-kpi, .py-pill)[data-accent="green"]  { --acc: var(--calm-success-text); --acc-bg: var(--calm-success-tint); }
+:is(.py-kpi, .py-pill)[data-accent="amber"]  { --acc: var(--calm-warning-text); --acc-bg: var(--calm-warning-tint); }
+/* 06/11/2026: thẻ nền trắng, số màu mực; màu chỉ ở ô biểu tượng (giống Kế toán) */
 .py-kpi[data-accent] {
-  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
-  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line)); border-radius: 10px; padding: 12px 14px;
+  background: var(--calm-surface);
+  border-color: var(--calm-line); border-radius: var(--calm-radius-md); padding: 16px;
 }
-.py-kpi[data-accent] .py-kpi-v { color: var(--acc); }
 .py-kpi-icon {
-  width: 32px; height: 32px; border-radius: 10px; margin-bottom: 8px;
+  width: 32px; height: 32px; border-radius: var(--calm-radius-sm); margin-bottom: 10px;
   display: inline-flex; align-items: center; justify-content: center; background: var(--acc-bg); color: var(--acc);
 }
 .py-pill {

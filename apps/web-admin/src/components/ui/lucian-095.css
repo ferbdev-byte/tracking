@@ -30,15 +30,13 @@
 }
 
 .u095-lab {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--fp-text-muted);
 }
 
 .u095-dl {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: #10b981;
 }
@@ -67,7 +65,7 @@
 
 .u095-seg button {
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   border-radius: 8px;
   border: none;
@@ -116,7 +114,7 @@
   position: absolute;
   right: 0;
   top: -8px;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fp-text-muted);
   font-family: monospace;
@@ -138,7 +136,7 @@
   position: absolute;
   left: 0;
   top: -8px;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--fp-accent);
 }
@@ -190,7 +188,7 @@
 .u095-b em {
   position: absolute;
   bottom: 4px;
-  font-size: 9px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--fp-text-muted);
   font-style: normal;
@@ -212,7 +210,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   z-index: 10;
@@ -223,7 +221,7 @@
 }
 
 .u095-tip small {
-  font-size: 10px;
+  font-size: 13px;
   color: #10b981;
 }
 

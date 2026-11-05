@@ -21,7 +21,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 9999px;
@@ -46,7 +46,7 @@
   margin-bottom: 12px;
   padding: 10px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -66,9 +66,9 @@
   border: 1px solid var(--fp-border);
 }
 .u110c-state.clear { background: var(--fp-live-bg); border-color: var(--fp-live-border); }
-.u110c-state .u110c-state-title { font-size: 12px; font-weight: 700; color: var(--fp-text-primary); }
+.u110c-state .u110c-state-title { font-size: 13px; font-weight: 700; color: var(--fp-text-primary); }
 .u110c-state.clear .u110c-state-title { color: var(--fp-live); }
-.u110c-state .u110c-state-sub { font-size: 11px; margin-top: 4px; color: var(--fp-text-muted); }
+.u110c-state .u110c-state-sub { font-size: 13px; margin-top: 4px; color: var(--fp-text-muted); }
 
 .u110c-timeline-box {
   position: relative;
@@ -88,7 +88,7 @@
 .u110c-ticks {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--fp-text-muted);
   font-family: monospace;
 }
@@ -120,7 +120,7 @@
   height: 42px;
   border-radius: 8px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 13px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -159,7 +159,7 @@
   gap: 6px;
   padding: 7px 14px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   transition: all 0.2s;
   cursor: pointer;

@@ -142,7 +142,7 @@
   border-radius: var(--calm-radius-sm, 6px);
   background: var(--calm-surface, #fff);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--calm-ink, #121A2B);
   transition: background-color 0.15s;

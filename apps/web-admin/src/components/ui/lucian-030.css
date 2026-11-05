@@ -69,16 +69,14 @@
 
 .u030-pill small {
   display: block;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--calm-ink-subtle, #5B6779);
 }
 
 .u030-pill b {
   display: block;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--calm-ink, #121A2B);
   white-space: nowrap;
@@ -136,7 +134,7 @@
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--calm-ink-subtle, #5B6779);
   margin-bottom: 4px;
@@ -219,7 +217,7 @@
 }
 
 .u030-sum {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--calm-ink-muted, #4A5568);
 }
 
@@ -231,7 +229,7 @@
   background: var(--calm-navy, #1B2F5B);
   color: var(--calm-on-navy, #fff);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: opacity 0.2s, background-color 0.2s;
