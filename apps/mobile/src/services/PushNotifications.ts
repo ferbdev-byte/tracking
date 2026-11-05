@@ -73,6 +73,10 @@ export function notificationDestination(data: Record<string, unknown>, userId: s
   if (data.type === 'PRIVACY_RESUME') return { screen: 'MainTabs', params: { screen: 'TrackingTab' } };
   const detail = typeof data.slipId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.slipId);
   if (data.type === 'SALARY_SLIP') return detail ? { screen: 'SalaryDetail', params: { slipId: data.slipId as string } } : { screen: 'SalaryList' };
+  if (data.type === 'SALARY_ADVANCE') {
+    const id = typeof data.salaryAdvanceId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.salaryAdvanceId) ? data.salaryAdvanceId : null;
+    return { screen: 'SalaryList', params: { tab: 'advance', ...(id ? { advanceId: id } : {}) } };
+  }
   if (data.type === 'PAYROLL') return detail ? { screen: 'PayrollDetail', params: { slipId: data.slipId as string } } : { screen: 'PayrollList' };
   if (data.type === 'TASK_ASSIGNED') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } };
   if (data.type === 'TASK_DONE') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } };

@@ -19,6 +19,7 @@ import {
 } from "./rules";
 import { resolveParty } from "./parties";
 import { bankBalance } from "./cashbook";
+import { salaryAdvancePaid } from "./salaryAdvanceHook";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
   id: string;
@@ -379,6 +380,8 @@ export async function pay(tx: DB, actor: Actor, id: string, input: any) {
   }
   await tx.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","bankBalanceAfter","accountId") VALUES (${requestId},${id},${actor.organizationId},${actor.id},'PAYMENT',${direction(e.kind)},${value},${via},${reference},${paidDate}::date,${note},${requestHash},${bankAfter},${accountId})`;
   await touch(tx, actor, id);
+  // A salary advance becomes "đã ghi chuyển khoản" (and its employee is told) in the same transaction, whichever screen paid it.
+  await salaryAdvancePaid(tx, actor, id, requestId, reference);
   await history(tx, actor, id, "PAYMENT", {
     id: requestId,
     amount: String(value),

@@ -26,6 +26,9 @@ import * as cashbook from "../services/accounting/cashbook";
 import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import { logUnexpected } from "../utils/safeErrorLog";
+import * as salaryAdvance from "../services/accounting/salaryAdvance";
+import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
+import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
   req: AuthorizedRequest,
   res: Response,
@@ -115,7 +118,8 @@ const overview = (
   org: string,
 ) => Prisma.sql`SELECT e.*,u."fullName" AS "creatorName",COALESCE(p.paid,0) AS paid,COALESCE(p.returned,0) AS returned,COALESCE(s.expensed,0) AS expensed,
   (SELECT COUNT(*)::int FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId") AS documents,
-  (SELECT COUNT(*)::int FROM "AccountingAdjustment" a WHERE a."entryId"=e."id" AND a."organizationId"=e."organizationId" AND a."status"='SUBMITTED') AS "pendingAdjustments"
+  (SELECT COUNT(*)::int FROM "AccountingAdjustment" a WHERE a."entryId"=e."id" AND a."organizationId"=e."organizationId" AND a."status"='SUBMITTED') AS "pendingAdjustments",
+  (SELECT COUNT(*)::int FROM "AccountingBankTransaction" bt JOIN "AccountingMovement" bm ON bm."id"=bt."movementId" AND bm."organizationId"=bt."organizationId" WHERE bm."entryId"=e."id" AND bt."organizationId"=e."organizationId") AS "bankMatched"
   FROM "AccountingEntry" e JOIN "User" u ON u."id"=e."createdBy"
   LEFT JOIN (SELECT m."entryId",m."organizationId",SUM(CASE WHEN m."kind"='PAYMENT' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='PAYMENT' THEN -m."amount" ELSE 0 END) AS paid,SUM(CASE WHEN m."kind"='ADVANCE_RETURN' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='ADVANCE_RETURN' THEN -m."amount" ELSE 0 END) AS returned FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId" WHERE m."organizationId"=${org} GROUP BY m."entryId",m."organizationId") p ON p."entryId"=e."id" AND p."organizationId"=e."organizationId"
   LEFT JOIN (SELECT "entryId","organizationId",SUM("amount") AS expensed FROM "AccountingSettlement" WHERE "organizationId"=${org} AND "kind"='EXPENSE' AND "status"='RECORDED' GROUP BY "entryId","organizationId") s ON s."entryId"=e."id" AND s."organizationId"=e."organizationId" WHERE e."organizationId"=${org}`;
@@ -378,7 +382,8 @@ router.get(
 
     // Spending recorded with "no receipt yet" more than 7 days ago (spec 34 §4 row 6; the owner may change the 7).
     queue("MISSING_DOCUMENT", "Bổ sung chứng từ", "Khoản chi đã ghi với lý do chưa có chứng từ, quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.",
-      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND "missingDocumentReason"<>'' AND "createdAt"<NOW()-INTERVAL '7 days' AND "documents"=0`, Prisma.sql`"createdAt" ASC,"id"`, "Bổ sung"));
+      // a salary advance has no invoice by nature (its basis is the confirmed advance list): never asked for one
+      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND "missingDocumentReason"<>'' AND "createdAt"<NOW()-INTERVAL '7 days' AND "documents"=0${(await hasSalaryAdvances(prisma)) ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "SalaryAdvance" sa WHERE sa."entryId"=rows."id")` : Prisma.empty}`, Prisma.sql`"createdAt" ASC,"id"`, "Bổ sung"));
 
     queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
@@ -568,15 +573,46 @@ for (const [path, handler] of Object.entries({
   router.post(
     `/entries/:id/${path}`,
     safe(async (req, res) => {
+      // database clock before the write: a payment of a salary advance tells its employee once (push only for what this request created)
+      const since = path === "payments" ? await dbNow() : null;
       await prisma.$transaction((tx) =>
         handler(tx, actor(req), uuid(req.params.id), req.body),
       );
       // Báo SUPER_ADMIN sau khi đã commit (gửi duyệt, điều chỉnh, biến động số dư); không làm hỏng phản hồi.
       void afterAction(prisma, actor(req), path, req.params.id, req.body);
+      if (since) void pushSalaryAdvanceForEntry(actor(req).organizationId, req.params.id, since);
       return res.json({ success: true });
     }),
   );
 }
+
+// ── Ứng lương nhân viên: chọn nhiều người, nhập tiền từng người, xác nhận một lần; đánh dấu đã chuyển khoản ──
+const dbNow = async () => (await prisma.$queryRaw<{ now: Date }[]>`SELECT NOW() AS now`)[0].now;
+/** Push (after commit) only the in-app notifications this request created; a retry creates none, so it pushes none. */
+async function pushSalaryAdvance(rows: { userId: string; title: string; body: string; resourceId: string }[]) {
+  for (const n of rows) await deliverPushNotification(n.userId, n.title, n.body, { type: "SALARY_ADVANCE", salaryAdvanceId: n.resourceId });
+}
+async function pushSalaryAdvanceForEntry(org: string, entryId: string, since: Date) {
+  try {
+    const ids = await prisma.$queryRaw<{ id: string }[]>`SELECT "id" FROM "SalaryAdvance" WHERE "organizationId"=${org} AND "entryId"=${entryId}`;
+    await pushSalaryAdvance(await salaryAdvance.freshNotifications(prisma, org, ids.map((r) => r.id), since));
+  } catch { /* no salary-advance table, or push failed: the in-app notification is already saved */ }
+}
+router.get("/salary-advances/employees", safe(async (req, res) => res.json({ data: serialize(await salaryAdvance.employees(prisma, actor(req))) })));
+router.get("/salary-advances", safe(async (req, res) => res.json({ data: serialize(await salaryAdvance.list(prisma, actor(req), typeof req.query.month === "string" ? req.query.month : undefined)) })));
+router.post("/salary-advances/batch", safe(async (req, res) => {
+  const since = await dbNow();
+  const result = await prisma.$transaction((tx) => salaryAdvance.confirmBatch(tx, actor(req), req.body), { timeout: 30000 });
+  void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, result.notified, since).then(pushSalaryAdvance).catch(() => undefined);
+  return res.status(result.created.length ? 201 : 200).json(result);
+}));
+router.post("/salary-advances/apply-payroll", safe(async (req, res) => res.json(await prisma.$transaction((tx) => salaryAdvance.applyToPeriod(tx, actor(req), req.body?.periodId), { timeout: 30000 }))));
+router.post("/salary-advances/:id/transfer", safe(async (req, res) => {
+  const since = await dbNow();
+  const result = await prisma.$transaction((tx) => salaryAdvance.markTransferred(tx, actor(req), req.params.id, req.body));
+  if (!result.already) void salaryAdvance.freshNotifications(prisma, actor(req).organizationId, [result.id], since).then(pushSalaryAdvance).catch(() => undefined);
+  return res.json(result);
+}));
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1 },

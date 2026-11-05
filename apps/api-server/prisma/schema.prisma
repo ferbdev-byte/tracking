@@ -399,6 +399,9 @@ model Notification {
   body           String
   isRead         Boolean      @default(false)
   timestamp      DateTime     @default(now())
+  /// What the notification is about (e.g. "SalaryAdvance"), so the app can open that record. Null for older notifications.
+  resourceType   String?
+  resourceId     String?
 
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id])

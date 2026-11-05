@@ -10,6 +10,7 @@ import {
 } from '../utils/storage';
 import { writePayrollAuditInTx, PayrollAuditActor } from '../utils/payrollAudit';
 import { standardWorkDays as periodStandardWorkDays } from '../utils/payrollRun';
+import { applySalaryAdvancesToSlip } from './accounting/salaryAdvanceHook';
 
 /** Raised when a write targets payroll data that was already published to employees. */
 export class PayrollLockedError extends Error {
@@ -1473,7 +1474,9 @@ export class PayrollService {
           return { totalIncome: inc, totalOther: oth, totalDeduction: ded, netSalary: inc + oth - ded };
         };
 
+        let writtenSlipId: string;
         if (existingSlip) {
+          writtenSlipId = existingSlip.id;
           // Bảo vệ khoản đã chỉnh tay: chỉ xóa items KHÔNG phải manual override
           const manualItems = (existingSlip.items as any[]).filter((it) => it.isManualOverride);
           const autoItemIds = (existingSlip.items as any[]).filter((it) => !it.isManualOverride).map((it) => it.id);
@@ -1536,6 +1539,7 @@ export class PayrollService {
               autoCalculatedAt: hasProfile ? new Date() : null
             }
           });
+          writtenSlipId = newSlip.id;
           if (autoItems.length > 0) {
             await tx.payrollItem.createMany({
               data: autoItems.map((it, idx) => ({
@@ -1549,6 +1553,9 @@ export class PayrollService {
           }
         }
 
+        // Ứng lương: the employee's transferred salary advances become one "Ứng lương" line on this draft slip, tied to it so that
+        // no other slip deducts them again (only for slips the system calculated; a slip without salary profile stays manual).
+        if (hasProfile) await applySalaryAdvancesToSlip(tx, organizationId, writtenSlipId);
         if (hasProfile) autoCalculatedCount++;
         matchedCount++;
       }

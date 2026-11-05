@@ -53,7 +53,7 @@ export default function NotificationsScreen({ navigation }: any) {
   const open = (n: AppNotification) => {
     hapticFeedback.touch();
     if (!n.isRead) { setList(l => l?.map(x => (x.id === n.id ? { ...x, isRead: true } : x)) || l); markNotificationRead(n.id).then(changed, () => {}); }
-    const d = inboxDestination(n.type);
+    const d = inboxDestination(n.type, (n as any).resourceId);
     if (d) navigation.navigate(d.screen, d.params);
   };
   const readAll = () => {

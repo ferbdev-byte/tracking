@@ -148,6 +148,21 @@ router.post('/notifications/web/read', webReadLimiter, markWebNotificationsRead)
 router.put('/notifications/:id/read', markNotificationAsRead);
 router.post('/notifications/read-all', markAllNotificationsAsRead);
 
+// Ứng lương: an employee reads only their own salary advances (the app opens these from the notification)
+import { mine as mySalaryAdvances } from '../services/accounting/salaryAdvance';
+import { prisma as salaryDb } from '../db';
+router.get('/salary-advances/mine', async (req, res) => {
+  const user = (req as any).authUser;
+  if (!user) return res.status(401).json({ error: 'Unauthorized' });
+  try {
+    const rows = await mySalaryAdvances(salaryDb, user);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json({ data: rows.map((r) => ({ ...r, transferredAt: r.transferredAt ? new Date(r.transferredAt).toISOString() : null })) });
+  } catch {
+    return res.status(500).json({ error: 'Chưa tải được ứng lương. Thử lại sau.' });
+  }
+});
+
 // Hỗ trợ & báo lỗi từ mobile: không thêm bảng — ghi AuditLog + thông báo SUPER_ADMIN/IT.
 const supportReportLimiter = rateLimit({ windowMs: 10 * 60000, limit: 5, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}`, message: { error: 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau ít phút.', code: 'SUPPORT_RATE_LIMITED' } });
 router.post('/support/report', supportReportLimiter, createSupportReport);

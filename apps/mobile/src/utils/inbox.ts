@@ -2,19 +2,22 @@
  * Hộp thông báo (owner 04/11/2026): kinds, where a notice opens, and Hôm nay / Hôm qua / Trước đó groups.
  * Input is GET /notifications/my (the newest 50 for the signed-in user).
  */
-export interface InboxItem { id: string; type: string; title: string; body: string; isRead: boolean; timestamp: string }
+export interface InboxItem { id: string; type: string; title: string; body: string; isRead: boolean; timestamp: string; resourceType?: string | null; resourceId?: string | null }
 export type InboxKind = 'pay' | 'task' | 'leave' | 'sys';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface Destination { screen: string; params?: Record<string, unknown> }
 
 export function inboxKind(type: string): InboxKind {
-  if (/^(SALARY_SLIP|PAYROLL)/.test(type)) return 'pay';
+  if (/^(SALARY_SLIP|PAYROLL|SALARY_ADVANCE)/.test(type)) return 'pay';
   if (/^TASK_/.test(type)) return 'task';
   if (/^LEAVE_/.test(type)) return 'leave';
   return 'sys';
 }
 
 /** Where tapping a notice goes; null = nothing to open on the phone (it is read in place). */
-export function inboxDestination(type: string): Destination | null {
+export function inboxDestination(type: string, resourceId?: string | null): Destination | null {
+  // a salary advance opens "Lương › Ứng lương" with that very advance highlighted
+  if (type === 'SALARY_ADVANCE') return { screen: 'SalaryList', params: { tab: 'advance', ...(resourceId && UUID.test(resourceId) ? { advanceId: resourceId } : {}) } };
   if (type === 'SALARY_SLIP') return { screen: 'SalaryList' };
   if (type === 'PAYROLL') return { screen: 'PayrollList' };
   if (type === 'TASK_ASSIGNED') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } };

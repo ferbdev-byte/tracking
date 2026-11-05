@@ -1,5 +1,6 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import SalaryAdvanceList from '../components/SalaryAdvanceList';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FileImage, FileText, Receipt } from 'lucide-react-native';
@@ -64,8 +65,9 @@ const SALARY_COPY: SlipListCopy = {
   refreshLabel: 'Làm mới danh sách phiếu lương',
 };
 
-type PayTabKey = 'salary' | 'payroll';
-export type SalaryListParams = SlipTarget & { tab?: PayTabKey };
+type PayTabKey = 'salary' | 'payroll' | 'advance';
+/** `advanceId`: the salary advance a notification is about (highlighted on the "Ứng lương" tab). */
+export type SalaryListParams = SlipTarget & { tab?: PayTabKey; advanceId?: string };
 
 /**
  * M-PAY "Lương": tab `PayTab` (staff) and route `SalaryList` (Tôi › Phiếu lương, Hôm nay, push).
@@ -75,13 +77,15 @@ export type SalaryListParams = SlipTarget & { tab?: PayTabKey };
 export default function SalaryListScreen({ navigation, route }: any) {
   const params: SalaryListParams = route?.params || {};
   const isTabRoot = route?.name === 'PayTab';
-  const [tab, setTab] = useState<PayTabKey>(params.tab === 'payroll' ? 'payroll' : 'salary');
-  const [unread, setUnread] = useState<Record<PayTabKey, boolean>>({ salary: false, payroll: false });
+  const [tab, setTab] = useState<PayTabKey>(params.tab === 'payroll' ? 'payroll' : params.tab === 'advance' ? 'advance' : 'salary');
+  // a notification opened while this screen is already mounted brings its tab forward
+  useEffect(() => { if (params.tab) setTab(params.tab); }, [params.tab, params.advanceId]);
+  const [unread, setUnread] = useState<Record<PayTabKey, boolean>>({ salary: false, payroll: false, advance: false });
   const onSalaryNew = useCallback((v: boolean) => setUnread(u => (u.salary === v ? u : { ...u, salary: v })), []);
   const onPayrollNew = useCallback((v: boolean) => setUnread(u => (u.payroll === v ? u : { ...u, payroll: v })), []);
   const target = params.tab === 'payroll' ? 'payroll' : 'salary';
 
-  const tabs: { key: PayTabKey; label: string }[] = [{ key: 'salary', label: 'Phiếu lương' }, { key: 'payroll', label: 'Bảng công' }];
+  const tabs: { key: PayTabKey; label: string }[] = [{ key: 'salary', label: 'Phiếu lương' }, { key: 'payroll', label: 'Bảng công' }, { key: 'advance', label: 'Ứng lương' }];
 
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
@@ -123,6 +127,9 @@ export default function SalaryListScreen({ navigation, route }: any) {
       </View>
       <View style={[styles.pane, tab !== 'payroll' && styles.hidden]}>
         <PayrollSection navigation={navigation} params={target === 'payroll' ? params : null} title="Bảng công của tôi" onNewChange={onPayrollNew} />
+      </View>
+      <View style={[styles.pane, tab !== 'advance' && styles.hidden]}>
+        {tab === 'advance' ? <SalaryAdvanceList focusId={params.advanceId ?? null} /> : null}
       </View>
     </SafeAreaView></ScreenReveal>
   );

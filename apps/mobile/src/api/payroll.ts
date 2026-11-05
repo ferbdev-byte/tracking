@@ -52,6 +52,9 @@ export interface AppNotification {
   body: string;
   isRead: boolean;
   timestamp: string;
+  /** What the notice is about (e.g. "SalaryAdvance" + its id), so tapping opens that record. Null for older notices. */
+  resourceType?: string | null;
+  resourceId?: string | null;
 }
 
 export function formatVND(amount: number | null | undefined): string {
