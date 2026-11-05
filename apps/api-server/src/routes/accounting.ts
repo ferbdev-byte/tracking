@@ -353,7 +353,7 @@ router.get(
         };
       }));
 
-    queue("FUNDING_CONFIRM", "Xác nhận tiền sếp chuyển", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
+    queue("FUNDING_CONFIRM", "Xác nhận tiền nhận từ người cấp tiền", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
       optionalGroup("FUNDING_CONFIRM", async () => {
         const s: any = await funding.suggestions(prisma, org, { includeWeak: false, sandbox: false });
         const pairs: any[] = s.pairs ?? [];

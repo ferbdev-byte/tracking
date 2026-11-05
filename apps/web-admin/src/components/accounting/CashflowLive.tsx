@@ -9,6 +9,7 @@ import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip, type ChipTone } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { Drawer } from "../calm/Drawer";
+import { useFunder, funderInText, funderLabel } from "./funderName";
 import MoneyOverview from "./MoneyOverview";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -54,6 +55,7 @@ export default function CashflowLive() {
   const [note, setNote] = useState("");
   const [sure, setSure] = useState(false);
   const [ack, setAck] = useState(false);
+  const giver = useFunder();
 
   const load = useCallback(async () => {
     try {
@@ -155,8 +157,8 @@ export default function CashflowLive() {
         }>
           <div className="flex flex-col gap-3 text-sm">
             <p className="acct-strong">{money(picked.out.amount)}: {picked.out.accountName} → {picked.in.accountName}</p>
-            {picked.strength === "WEAK" && <label className="acct-check acct-warn-text"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Tôi hiểu đây chỉ là trùng số tiền và thời gian, và tôi đã tự kiểm chứng (ví dụ hỏi co-founder).</label>}
-            <label className="acct-label">Ghi căn cứ<input aria-label="Căn cứ" className={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: co-founder xác nhận đã chuyển cấp quỹ" /></label>
+            {picked.strength === "WEAK" && <label className="acct-check acct-warn-text"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Tôi hiểu đây chỉ là trùng số tiền và thời gian, và tôi đã tự kiểm chứng (ví dụ hỏi {funderInText(giver)}).</label>}
+            <label className="acct-label">Ghi căn cứ<input aria-label="Căn cứ" className={inputStyle} value={note} onChange={(e) => setNote(e.target.value)} placeholder={`Ví dụ: ${funderLabel(giver)} xác nhận đã chuyển cấp quỹ`} /></label>
             <label className="acct-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Tôi đã kiểm tra hai giao dịch là cùng một lần chuyển. Tiền cấp không phải doanh thu hay chi phí.</label>
           </div>
         </Drawer>

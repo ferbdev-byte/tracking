@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, inputStyle, buttonStyle, primaryStyle } from "./types";
-import { classLabels } from "./statementImport";
+import { useFunder, classLabelFor, receivedFrom } from "./funderName";
 import { errorWithFix } from "../guide/errorCatalog";
 import { PostForm, blankPost, validatePost, postBody, labelsFor, labelMeaning, actionFor, reasonLabels, explainPostError, lineStages, matchOnly, classifyHelp } from "./worklistLogic";
 import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
@@ -41,7 +41,7 @@ const LineRow = ({ l, children }: { l: Line; children?: React.ReactNode }) => (
       </div>
       <p className="acct-muted mt-1">{l.description || "(không có nội dung)"}</p>
       <Stage l={l} />
-      {l.bookTreatment && l.bookTreatment !== "COMPANY" && <p className="acct-warn mt-2 text-xs">Tài khoản này chưa được SUPER_ADMIN xác định là tính vào sổ công ty: chưa tạo được hồ sơ thu/chi từ giao dịch này và không tính vào số liệu của co-founder.</p>}
+      {l.bookTreatment && l.bookTreatment !== "COMPANY" && <p className="acct-warn mt-2 text-xs">Tài khoản này chưa được SUPER_ADMIN xác định là tính vào sổ công ty: chưa tạo được hồ sơ thu/chi từ giao dịch này và không tính vào số liệu tiền công ty.</p>}
     </div>
     {children && <div className="w-full">{children}</div>}
   </li>
@@ -67,6 +67,7 @@ export default function BankWorklist() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Record<string, string>>({});
+  const giver = useFunder();
   // Đợt 1: a personal label needs an explicit tick, and a reason when it looks like a recorded company payment
   const [personal, setPersonal] = useState<Record<string, { sure: boolean; note: string; needReason: boolean }>>({});
   const [post, setPost] = useState<{ line: Line; id: string; f: PostForm; err: Record<string, string> } | null>(null);
@@ -120,7 +121,7 @@ export default function BankWorklist() {
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <select aria-label="Loại giao dịch" className={`${inputStyle} !w-auto`} value={pick[l.id] ?? ""} onChange={(e) => setPick({ ...pick, [l.id]: e.target.value })}>
                       <option value="">Chọn loại…</option>
-                      {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabels[k]}</option>)}
+                      {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabelFor(k, giver)}</option>)}
                     </select>
                     <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim())))} onClick={() => void run(async () => {
                       const p = personal[l.id];
@@ -130,7 +131,7 @@ export default function BankWorklist() {
                         if ((e as { code?: string }).code === "PERSONAL_NEEDS_REASON") setPersonal((cur) => ({ ...cur, [l.id]: { sure: cur[l.id]?.sure ?? false, note: cur[l.id]?.note ?? "", needReason: true } }));
                         throw e;
                       }
-                      setNotice(`Đã phân loại “${classLabels[pick[l.id]]}”.`);
+                      setNotice(`Đã phân loại “${classLabelFor(pick[l.id], giver)}”.`);
                     })}>Phân loại</button>
                     {pick[l.id] && <span className="acct-caption">{labelMeaning[pick[l.id]]}</span>}
                     {pick[l.id] === "PERSONAL" && (
@@ -163,7 +164,7 @@ export default function BankWorklist() {
           </Group>
 
           {post && (
-            <Drawer open onClose={() => { if (!busy) setPost(null); }} title={`Tạo hồ sơ ${classLabels[post.line.classification]}: ${post.line.direction === "IN" ? "+" : "−"}${money(post.line.amount)} (${post.line.reference})`} width={520}>
+            <Drawer open onClose={() => { if (!busy) setPost(null); }} title={`Tạo hồ sơ ${classLabelFor(post.line.classification, giver)}: ${post.line.direction === "IN" ? "+" : "−"}${money(post.line.amount)} (${post.line.reference})`} width={520}>
               <form noValidate aria-label="Tạo hồ sơ từ giao dịch" className="flex flex-col gap-3 text-sm" onSubmit={(e) => {
                 e.preventDefault();
                 const err = validatePost(post.line.classification, post.f); setPost({ ...post, err });
@@ -213,7 +214,7 @@ export default function BankWorklist() {
           )}
 
           <div className="acct-grid-2">
-            <Group id={`${uid}-g4`} title={`Tiền co-founder cấp (${work.funding.count})`}>
+            <Group id={`${uid}-g4`} title={`${receivedFrom(giver)} (${work.funding.count})`}>
               <p className="acct-row acct-caption">Không phải thu, không phải chi phí. Tổng đã cấp: <strong className="acct-strong">{money(work.funding.in)}</strong>.</p>
               {work.funding.items.length > 0 && <ul className="acct-rows text-sm">{work.funding.items.map((l) => <li key={l.id}><span className="acct-ok acct-num">+{money(l.amount)}</span> · {day(l.date)} · {l.accountName}</li>)}</ul>}
             </Group>
@@ -227,7 +228,7 @@ export default function BankWorklist() {
             {work.recordsMissingOnBank.items.length > 0 && <ul className="acct-rows text-sm">{work.recordsMissingOnBank.items.map((m) => <li key={m.id}><strong className="acct-strong">{m.title}</strong> · {m.party} · <span className={`acct-num ${m.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{m.direction === "IN" ? "+" : "−"}{money(m.amount)}</span> · {day(m.date)}</li>)}</ul>}
             {work.recordsMissingOnBank.count === 0 && <EmptyRow text="Không có." />}
           </Group>
-          <p className="acct-caption"><Chip tone="mute">Chỉ đọc</Chip> Tiền co-founder cấp và chuyển nội bộ không tạo hồ sơ thu/chi.</p>
+          <p className="acct-caption"><Chip tone="mute">Chỉ đọc</Chip> {receivedFrom(giver)} và chuyển nội bộ không tạo hồ sơ thu/chi.</p>
         </>
       )}
     </section>

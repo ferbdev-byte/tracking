@@ -275,7 +275,7 @@ export const mappingFromHeaders = (saved: Record<string, string>, header: string
 
 export const classLabels: Record<string, string> = {
   UNCLASSIFIED: "Chưa phân loại",
-  FUNDING: "Tiền co-founder cấp",
+  FUNDING: "Tiền nhận từ người cấp tiền",
   REVENUE: "Doanh thu kinh doanh",
   EXPENSE: "Chi phí kinh doanh",
   PURCHASE: "Mua hàng",

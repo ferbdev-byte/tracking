@@ -9,6 +9,7 @@ import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
+import { useFunder, fundingArrived, funderInText } from "./funderName";
 import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, WANTS, Want, Check } from "./myWorkLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -37,6 +38,9 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant }: {
   const router = useRouter();
   const [tasks, setTasks] = useState<Tasks | null>(null);
   const [figures, setFigures] = useState<Metrics | null>(null);
+  const giver = useFunder();
+  // the funding queue and the "money arrived" button name the configured funder (never a nickname)
+  const groupTitle = (g: TaskGroup) => (g.id === "FUNDING_CONFIRM" ? `Xác nhận tiền nhận từ ${funderInText(giver)}` : g.title);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [intro, setIntro] = useState(false);
@@ -118,7 +122,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant }: {
 
       <div className="acct-metrics" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         <Link href="/accounting/cashflow" className="acct-metric acct-metric--button acct-metric--accent" style={{ textDecoration: "none" }}>
-          <p className="acct-metric-label">Tiền công ty đang quản lý</p>
+          <p className="acct-metric-label">Tiền công ty còn lại</p>
           {figures?.s4.amount != null
             ? (<><p className="acct-metric-value acct-num">{money(figures.s4.amount)}</p><p className="acct-metric-note">{latest ? `Tính đến sao kê ${dateLabel(latest)}` : ""}</p></>)
             : (<><p className="acct-metric-value acct-warn-text" style={{ fontSize: 18 }}>Chưa tính được</p>
@@ -154,7 +158,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant }: {
                   <div className="acct-todo-row">
                     <span className="acct-step-no" aria-hidden="true">{i + 1}</span>
                     <div style={{ flex: "1 1 280px", minWidth: 0 }}>
-                      <strong>{g.title}</strong> <Chip tone={g.items.some((x) => x.overdue) ? "danger" : "warn"}>{g.total}</Chip>
+                      <strong>{groupTitle(g)}</strong> <Chip tone={g.items.some((x) => x.overdue) ? "danger" : "warn"}>{g.total}</Chip>
                       {ownerRow && <> <Chip tone="info">Việc của chủ</Chip></>}
                       <p className="acct-caption">{detailFor(g)}</p>
                     </div>
@@ -179,13 +183,13 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant }: {
             })}
           </ol>
         )}
-        {info.map((g) => <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {g.title.toLowerCase()} ({g.total}). <Link href={goFor(g).kind === "href" ? (goFor(g) as { href: string }).href : "/payroll"} className="acct-link">Xem</Link></p>)}
+        {info.map((g) => <p key={g.id} className="acct-caption mt-2">Đang chờ chủ: {groupTitle(g).toLowerCase()} ({g.total}). <Link href={goFor(g).kind === "href" ? (goFor(g) as { href: string }).href : "/payroll"} className="acct-link">Xem</Link></p>)}
       </section>
 
       <section aria-labelledby="want-h" className="flex flex-col gap-2">
         <h2 id="want-h" className="acct-h2">Tôi muốn…</h2>
         <div className="acct-want">
-          {WANTS.map((w) => <button key={w.key} type="button" onClick={() => want(w.key)}><span className="acct-want-t">{w.title}</span><span className="acct-want-d">{w.desc}</span></button>)}
+          {WANTS.map((w) => <button key={w.key} type="button" onClick={() => want(w.key)}><span className="acct-want-t">{w.key === "funding" ? fundingArrived(giver) : w.title}</span><span className="acct-want-d">{w.desc}</span></button>)}
         </div>
         {buying && (
           <div className="acct-card acct-card--tight" role="group" aria-label="Mua hàng: trả tiền ngay hay mua nợ?">

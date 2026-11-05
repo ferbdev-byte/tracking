@@ -119,7 +119,7 @@ test("A/B/C: a match on an uploaded file is never called bank-verified; continui
   assert.equal(checkView(broken).tone, "bad", "a zero difference with a broken chain is not shown as green");
   assert.match(checkView(broken).detail, /không liền mạch ở 2 chỗ/);
   const s = src("MoneyOverview.tsx");
-  assert.match(s, /Tính đến giao dịch cuối cùng đã nhập \(ngày \$\{dateLabel\(m\.s4\.asOf\)\}\) · nguồn/); assert.match(s, /Tiền riêng \(S6\) tính đến giao dịch cuối cùng đã nhập/); assert.match(s, /Chênh lệch \(S7\) so tại giao dịch cuối cùng có số dư/);
+  assert.match(s, /Tính đến giao dịch cuối cùng đã nhập \(ngày \$\{dateLabel\(m\.s4\.asOf\)\}\) · nguồn/); assert.match(s, /Tiền riêng tính đến giao dịch cuối cùng đã nhập/); assert.match(s, /Chênh lệch so tại giao dịch cuối cùng có số dư/);
   assert.match(s, /\$\{sourceText\(m\)\} Gồm cả tiền riêng/);
 });
 

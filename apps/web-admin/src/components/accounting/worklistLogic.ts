@@ -8,7 +8,7 @@ export const canPost = (label: string) => (POSTABLE_LABELS as readonly string[])
 /** One plain sentence per label, shown next to the choice so nobody has to guess what it does to the books. */
 export const labelMeaning: Record<string, string> = {
   UNCLASSIFIED: "Chưa biết khoản này là gì. Chưa tính vào đâu.",
-  FUNDING: "Tiền co-founder cấp cho kế toán. Không phải doanh thu, không phải chi phí.",
+  FUNDING: "Tiền người cấp tiền chuyển cho kế toán để chi cho công ty. Không phải doanh thu, không phải chi phí.",
   REVENUE: "Tiền khách trả. Có thể tạo hồ sơ thu.",
   EXPENSE: "Chi phí hoạt động. Có thể tạo hồ sơ chi.",
   PURCHASE: "Mua hàng, vật tư. Có thể tạo hồ sơ chi (mục đích Mua hàng).",

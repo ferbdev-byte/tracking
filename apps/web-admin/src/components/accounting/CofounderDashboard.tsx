@@ -10,6 +10,7 @@ import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip, type ChipTone } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { Metrics, figure } from "./moneyLogic";
+import { useFunder, funderInText, funderHint } from "./funderName";
 import { dateLabel } from "./types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -49,6 +50,7 @@ export default function CofounderDashboard() {
   const [role, setRole] = useState<string | null>(null);
   const [data, setData] = useState<Summary | null>(null);
   const [figures, setFigures] = useState<Metrics | null>(null);
+  const giver = useFunder();
   const [error, setError] = useState("");
   const [range, setRange] = useState<keyof typeof RANGES>("ALL");
   const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
@@ -97,9 +99,10 @@ export default function CofounderDashboard() {
       {data && fresh && (
         <>
           <div className="acct-grid-4">
-            <Card title="1. Tổng tiền đã cấp cho kế toán" id={`${uid}-1`}>
+            <Card title={giver.name ? `1. Tiền ${giver.name} đã cấp cho kế toán` : "1. Tổng tiền đã cấp cho kế toán"} id={`${uid}-1`}>
               <p className="acct-metric-value" data-testid="funded">{money(data.funded.amount)}</p>
-              <p className="acct-caption">{data.funded.lines} khoản tiền vào được xác nhận là tiền co-founder cấp. Không phải doanh thu.</p>
+              <p className="acct-caption">{data.funded.lines} khoản tiền vào được xác nhận là tiền nhận từ {funderInText(giver)}. Không phải doanh thu.</p>
+              {funderHint(giver) && <p className="acct-warn-text text-xs">{funderHint(giver)}</p>}
               {BigInt(data.funded.pendingVerification) > BigInt(0) && <p className="acct-warn-text text-xs">Đang chờ xác minh thêm: {money(data.funded.pendingVerification)}</p>}
             </Card>
             <Card title="2. Tiền kế toán đã chi" id={`${uid}-2`}>
@@ -113,7 +116,7 @@ export default function CofounderDashboard() {
                 </ul>
               </>) : <p className="acct-warn text-sm">Chưa tính được: chưa có tài khoản nào được SUPER_ADMIN xác định là tính vào sổ công ty.</p>}
             </Card>
-            <Card title="Tiền công ty đang quản lý (S4)" id={`${uid}-r`}>
+            <Card title="Tiền công ty còn lại" id={`${uid}-r`}>
               {figures && (() => { const f = figure(figures.s4.amount, figures.s4.blockers); return f.value !== null ? (<>
                 <p className="acct-metric-value acct-navy" data-testid="held">{f.value}</p>
                 <p className="acct-caption">Tiền công ty đầu kỳ + đã cấp + thu về − đã chi ra. Không lấy từ số dư ngân hàng vì tài khoản có thể có tiền riêng.</p>
@@ -122,7 +125,7 @@ export default function CofounderDashboard() {
                 {figures.s4.certainThrough && figures.s4.certainAmount && <p className="acct-caption mt-1">Đến hết {dateLabel(figures.s4.certainThrough)} (đủ dữ liệu): {money(figures.s4.certainAmount)}</p>}
               </>); })()}
             </Card>
-            <Card title="Tạm ứng còn treo (S9) và chi phí cuối cùng (S8)" id={`${uid}-5`}>
+            <Card title="Tiền tạm ứng chưa quyết toán và chi phí cuối cùng" id={`${uid}-5`}>
               {figures && (<>
                 <p className="acct-metric-value" data-testid="outstanding">{money(figures.s9.amount)}</p>
                 <p className="acct-caption">Tạm ứng đã đưa, chưa quyết toán hoặc chưa hoàn. Chưa là chi phí.</p>

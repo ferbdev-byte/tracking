@@ -41,7 +41,7 @@ test("end-of-month checks include outstanding advances and debts; there is no 'c
   assert.ok(!/Chốt tháng|khoá sổ"|onClick=\{[^}]*close/i.test(ui) && ui.includes("Chưa có nút khóa sổ"));
 });
 test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' first", () => {
-  assert.deepEqual(WANTS.map((w) => w.title), ["Ghi khoản chi", "Ghi khoản thu", "Sếp vừa chuyển tiền", "Đưa tạm ứng", "Mua hàng", "Nhập sao kê"]);
+  assert.deepEqual(WANTS.map((w) => w.title), ["Ghi khoản chi", "Ghi khoản thu", "Người cấp tiền vừa chuyển tiền", "Đưa tạm ứng", "Mua hàng", "Nhập sao kê"]);
   const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
   assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");

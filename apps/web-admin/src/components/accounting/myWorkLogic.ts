@@ -96,7 +96,7 @@ export function monthChecks(t: Tasks, m: Metrics | null): Check[] {
 export const WANTS = [
   { key: "expense", title: "Ghi khoản chi", desc: "Chi phí vận hành, có chứng từ" },
   { key: "income", title: "Ghi khoản thu", desc: "Khách trả tiền, khách trả nợ" },
-  { key: "funding", title: "Sếp vừa chuyển tiền", desc: "Xác nhận tiền cấp, không phải doanh thu" },
+  { key: "funding", title: "Người cấp tiền vừa chuyển tiền", desc: "Xác nhận tiền cấp, không phải doanh thu" },
   { key: "advance", title: "Đưa tạm ứng", desc: "Đưa trước cho người đi mua, quyết toán sau" },
   { key: "purchase", title: "Mua hàng", desc: "Trả ngay hoặc ghi nợ nhà cung cấp" },
   { key: "import", title: "Nhập sao kê", desc: "Tải file Excel sao kê ACB" },

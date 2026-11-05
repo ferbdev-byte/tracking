@@ -111,7 +111,7 @@ test("date ranges: all time, this month, last 30 days", () => {
 const dash = readFileSync(join(__dirname, "../src/components/accounting/CofounderDashboard.tsx"), "utf8");
 const wl = readFileSync(join(__dirname, "../src/components/accounting/BankWorklist.tsx"), "utf8");
 test("the co-founder screen shows all seven required items and never calls the book balance the bank balance", () => {
-  for (const s of ["1. Tổng tiền đã cấp cho kế toán", "2. Tiền kế toán đã chi", "Tiền công ty đang quản lý (S4)", "Chi phí và mua hàng đã giải trình", "Tạm ứng, chưa là chi phí", "3a. Chi theo đối tượng", "3b. Chi theo mục đích", "4. Khoản chưa phân loại", "Tạm ứng còn treo (S9) và chi phí cuối cùng (S8)", "6. Sai lệch cần xử lý", "7. Trạng thái đồng bộ ngân hàng", "Số dư theo sổ", "Số dư ngân hàng báo"]) assert.ok(dash.includes(s), s);
+  for (const s of ["1. Tổng tiền đã cấp cho kế toán", "2. Tiền kế toán đã chi", "Tiền công ty còn lại", "Chi phí và mua hàng đã giải trình", "Tạm ứng, chưa là chi phí", "3a. Chi theo đối tượng", "3b. Chi theo mục đích", "4. Khoản chưa phân loại", "Tiền tạm ứng chưa quyết toán và chi phí cuối cùng", "6. Sai lệch cần xử lý", "7. Trạng thái đồng bộ ngân hàng", "Số dư theo sổ", "Số dư ngân hàng báo"]) assert.ok(dash.includes(s), s);
   assert.ok(!/Số dư ACB/i.test(dash), "no claim that the book balance is the ACB balance");
   assert.match(dash, /setInterval\(\(\) => \{ if \(!document\.hidden\) void load\(\); \}, 30_000\)/);
 });
