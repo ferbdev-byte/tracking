@@ -13,8 +13,8 @@ import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
 import { getAdvanceEmployees, AdvanceEmployee } from '../api/salaryAdvance';
 import {
-  BankChoice, bankChoice, canPayNow, digitsOf, getCompanyBankAccounts, getEntry, groupDigits, QUICK_TEXT, QuickForm, QuickKind, quickProblems,
-  QuickStep, quickSteps, recordQuick, STEP_TEXT, vnToday,
+  BankChoice, bankChoice, canPayNow, digitsOf, dropUnsent, getCompanyBankAccounts, getEntry, groupDigits, isConnectionError, keepUnsent, loadUnsent,
+  photoStillThere, QUICK_TEXT, QuickForm, QuickKind, quickProblems, QuickStep, quickSteps, recordQuick, STEP_TEXT, vnToday,
 } from '../api/accountingEntry';
 
 const c = theme.colors, b = theme.brand, t = theme.typography, sp = theme.spacing;
@@ -44,7 +44,9 @@ export function Choice<T extends string>({ value, options, onChange, label }: { 
  */
 export default function QuickEntryScreen({ navigation, route }: any) {
   const start: QuickKind = ['EXPENSE', 'INCOME', 'ADVANCE'].includes(route?.params?.kind) ? route.params.kind : 'EXPENSE';
+  const resume: string | undefined = route?.params?.resume;
   const [role, setRole] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [form, setForm] = useState<QuickForm>(() => blank(start));
   const [ids, setIds] = useState(newIds);
   const [bank, setBank] = useState<BankChoice | null>(null);
@@ -63,9 +65,21 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   const set = (patch: Partial<QuickForm>) => setForm(f => ({ ...f, ...patch }));
 
   useEffect(() => {
-    AsyncStorage.getItem('user').then(raw => setRole(String(JSON.parse(raw || 'null')?.role || '').toUpperCase())).catch(() => setRole(''));
+    AsyncStorage.getItem('user').then(async raw => {
+      const u = JSON.parse(raw || 'null');
+      setRole(String(u?.role || '').toUpperCase());
+      setUserId(u?.id || null);
+      // "Gửi tiếp": the entry kept on this phone when the connection dropped, with the same ids, so nothing is written twice
+      const kept = resume ? (await loadUnsent(u?.id || null)).find(x => x.ids.entryId === resume) : undefined;
+      if (kept) {
+        const photoOk = !kept.form.photoUri || (await photoStillThere(kept.form.photoUri));
+        setForm(photoOk ? kept.form : { ...kept.form, photoUri: '' });
+        if (!photoOk) setPhotoError('Ảnh chụp lúc trước không còn trên máy: khoản này được ghi là thiếu chứng từ, chụp bổ sung sau.');
+        setIds(kept.ids); setSaved(true);
+      }
+    }).catch(() => setRole(''));
     getCompanyBankAccounts().then(list => setBank(bankChoice(list))).catch(() => setBankError(true));
-  }, []);
+  }, [resume]);
   useEffect(() => {
     if (form.kind === 'ADVANCE' && people === null) getAdvanceEmployees().then(setPeople).catch(() => setPeople([]));
   }, [form.kind, people]);
@@ -90,14 +104,22 @@ export default function QuickEntryScreen({ navigation, route }: any) {
     try {
       const out = await recordQuick(form, ids, bank, step => setDoneSteps(prev => [...prev.filter(x => x !== step), step]));
       hapticFeedback.success();
+      await dropUnsent(ids.entryId).catch(() => undefined);
       setResult({ ...out, form });
     } catch (e: any) {
+      if (isConnectionError(e) && userId) {
+        // no answer at all: keep it on this phone (same ids), finished later from Kế toán › Chưa gửi xong
+        await keepUnsent({ userId, form, ids, savedAt: Date.now() }).catch(() => undefined);
+        setSaved(true);
+        setError('Mất kết nối nên chưa ghi xong. Khoản này đã được giữ trên điện thoại: bấm lại khi có sóng, hoặc mở Kế toán › Chưa gửi xong. Gửi lại không bị ghi trùng.');
+        return;
+      }
       // Something was written before the failure: the fields stay as sent, so pressing again finishes the same record.
       const now = await getEntry(ids.entryId).catch(() => null);
       if (now) setSaved(true);
       setError(sendError(e, 'Chưa ghi xong'));
     } finally { setBusy(false); }
-  }, [form, ids, bank, problems.length, busy]);
+  }, [form, ids, bank, problems.length, busy, userId]);
 
   const again = () => { setForm(f => blank(f.kind)); setIds(newIds()); setResult(null); setSaved(false); setTried(false); setDoneSteps([]); setError(null); setSearch(''); };
 
@@ -212,7 +234,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
         {!form.photoUri && form.kind === 'EXPENSE' ? <Text style={s.hint}>Chưa có chứng từ vẫn lưu được; hồ sơ hiện ở “Chứng từ còn thiếu” để chụp bổ sung.</Text> : null}
 
         {tried && problems.length ? <View style={s.problems} accessibilityRole="alert">{problems.map(p => <Text key={p} style={s.error}>• {p}</Text>)}</View> : null}
-        {saved ? <Text style={s.warn}>Hồ sơ đã được lưu. Bấm lại để hoàn tất phần còn lại; muốn sửa nội dung thì mở hồ sơ trên web.</Text> : null}
+        {saved ? <Text style={s.warn}>Nội dung được giữ nguyên như lúc gửi để không ghi trùng. Bấm nút để hoàn tất phần còn lại; muốn sửa thì sửa trên web sau khi ghi xong.</Text> : null}
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         {busy || doneSteps.length ? (
           <View style={s.gap} accessibilityLiveRegion="polite">

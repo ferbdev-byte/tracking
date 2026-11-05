@@ -248,5 +248,51 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.doesNotMatch(render(h(Dash, base)), /Kế toán hôm nay/, 'staff never see the card');
   ok('navigation: new stack routes; Hôm nay card for accountant and owner (counts, owner-only adjustments), hidden for staff');
 
+  // ---------- Giai đoạn 4: document inbox and "chưa gửi xong" ----------
+  http.calls = [];
+  http.handler = async (method, url) => {
+    if (method === 'get' && url.endsWith(`/accounting/entries/${ENTRY}`)) return { data: { entry: { id: ENTRY, status: 'APPROVED', version: 4, documents: 0, paid: '0' }, documents: [] } };
+    if (method === 'get' && url.endsWith('/accounting/files')) return { data: { data: [{ id: 'f1', name: 'chung-tu.jpg', mime: 'image/jpeg', size: 1, source: 'MOBILE', createdAt: '2026-11-06T02:00:00Z', uploadedByName: 'Lê Kế Toán' }] } };
+    if (method === 'post' && url.endsWith('/accounting/files')) return { data: { id: 'f1', name: 'chung-tu.jpg', already: false } };
+    if (method === 'post' && url.endsWith('/link')) return { data: { already: false, documentId: 'd9' } };
+    throw new Error(`unexpected ${method} ${url}`);
+  };
+  const kept = await E.saveToInbox('file:///r.jpg');
+  assert.equal(kept.id, 'f1');
+  const save = http.calls.find(c => c.method === 'post');
+  assert.match(save.url, /\/api\/v1\/accounting\/files$/);
+  assert.ok(save.body instanceof FormData && save.body.get('source') === 'MOBILE', 'the inbox knows the photo came from the phone');
+  assert.equal((await E.getInboxFiles())[0].name, 'chung-tu.jpg');
+  await E.linkInboxFile('f1', ENTRY);
+  const link = http.calls.filter(c => c.method === 'post').at(-1);
+  assert.match(link.url, /\/accounting\/files\/f1\/link$/);
+  assert.deepEqual(link.body, { entryId: ENTRY, version: 4 }, 'linked at the version the server has now');
+  ok('inbox: "Lưu chờ gắn sau" stores the photo for the company; linking reads the record version first');
+
+  store.clear();
+  const item = (user, id) => ({ userId: user, form: form({ title: `Khoản ${id}` }), ids: { entryId: id, payId: PAY }, savedAt: 1 });
+  await E.keepUnsent(item('kt', 'e-1'));
+  await E.keepUnsent(item('kt', 'e-2'));
+  await E.keepUnsent(item('other', 'e-3'));
+  await E.keepUnsent(item('kt', 'e-1'));
+  assert.deepEqual((await E.loadUnsent('kt')).map(u => u.ids.entryId), ['e-1', 'e-2'], 'kept once, newest first, only my own');
+  assert.deepEqual(await E.loadUnsent(null), [], 'nobody signed in: nothing shown');
+  await E.dropUnsent('e-1');
+  assert.deepEqual((await E.loadUnsent('kt')).map(u => u.ids.entryId), ['e-2']);
+  assert.equal(await E.photoStillThere(''), false);
+  assert.equal(await E.photoStillThere('file:///gone.jpg'), false, 'cannot tell → treat the photo as gone, never retry it forever');
+  assert.equal(E.isConnectionError({ message: 'Network Error' }), true);
+  assert.equal(E.isConnectionError({ response: { status: 400 } }), false, 'a refusal is not kept for later');
+  ok('chưa gửi xong: kept on the phone with the same ids, per person, removed once sent');
+
+  const qeSrc = fs.readFileSync(src('screens/QuickEntryScreen.tsx'), 'utf8');
+  assert.match(qeSrc, /isConnectionError\(e\) && userId\) \{[\s\S]*keepUnsent\(\{ userId, form, ids/);
+  assert.match(qeSrc, /await dropUnsent\(ids\.entryId\)/);
+  assert.match(fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8'), /go\('QuickEntry', \{ kind: u\.form\.kind, resume: u\.ids\.entryId \}\)/);
+  const docSrc = fs.readFileSync(src('screens/DocumentsScreen.tsx'), 'utf8');
+  for (const s of ['Lưu chờ gắn sau', 'Hoặc chọn chứng từ đã lưu chờ gắn', 'Gắn vào hồ sơ', 'chưa sao lưu offline']) assert.ok(docSrc.includes(s), s);
+  assert.match(render(h(Detail.DocRow, { doc: { id: 'x', name: 'bang-ke.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', createdAt: '2026-11-06T02:00:00Z' } })), /Excel · mở trên web/);
+  ok('screens: lost connection keeps the entry and "Gửi tiếp" resumes it; inbox files can be chosen and linked; Excel/Word named');
+
   console.log(`\n${passed} passed (accounting on mobile)`);
 })().catch(e => { console.error(e); process.exit(1); });

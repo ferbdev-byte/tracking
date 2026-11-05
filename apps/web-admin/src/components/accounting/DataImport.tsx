@@ -11,6 +11,7 @@ import {
 } from "./entryImport";
 import { AccountingChecking, AccountingForbidden, requestAccountingEntry, useClientRole } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
+import DocumentInbox from "./DocumentInbox";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Preview = {
@@ -425,11 +426,8 @@ export default function DataImport() {
         )}
       </section>
 
-      <section className="acct-card space-y-2" aria-labelledby="imp-docs">
-        <h2 id="imp-docs" className="acct-h3">Chứng từ gốc</h2>
-        <p className="acct-muted text-sm leading-6">Ảnh, PDF hóa đơn được đính kèm trong từng hồ sơ: mở hồ sơ › Chứng từ › tải lên. Chỉ Kế toán và SUPER_ADMIN của công ty xem được. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Hôm nay.</p>
-        <p className="acct-caption">Google Docs, Google Drive: chưa kết nối. Hệ thống không lưu bản sao nào lên Google.</p>
-      </section>
+      <DocumentInbox />
+      <p className="acct-caption">Gắn chứng từ ngay trong hồ sơ: mở hồ sơ › Chứng từ › tải lên. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Hôm nay.</p>
     </div>
   );
 }

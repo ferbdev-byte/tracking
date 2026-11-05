@@ -4,6 +4,7 @@
  * shows. The server keeps every rule (roles, organisation, versions, duplicates); this file only sends what the person chose.
  */
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthToken } from '../services/TokenStorage';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
@@ -45,6 +46,60 @@ export async function attachPhoto(id: string, uri: string) {
   if (!view) throw new Error('Không tìm thấy hồ sơ. Tải lại danh sách.');
   await uploadEntryPhoto(id, uri, view.entry.version);
 }
+
+// ---------- hộp chứng từ chờ gắn (Giai đoạn 4) ----------
+export interface InboxFile { id: string; name: string; mime: string; size: number; source: string; createdAt: string; uploadedByName: string }
+/** A receipt photo kept for later: stored once in the company's database, attached to a record afterwards (here or on the web). */
+export async function saveToInbox(uri: string): Promise<{ id: string; name: string; already: boolean }> {
+  const form = new FormData();
+  form.append('source', 'MOBILE');
+  form.append('file', { uri, name: 'chung-tu.jpg', type: 'image/jpeg' } as any);
+  const r = await axios.post(`${BASE}/files`, form, { headers: { ...(await auth()), 'Content-Type': 'multipart/form-data' }, timeout: 120000 });
+  return r.data;
+}
+/** Files still waiting for a record, newest first. */
+export async function getInboxFiles(): Promise<InboxFile[]> {
+  const r = await axios.get(`${BASE}/files`, { headers: await auth(), timeout: 30000 });
+  return r.data?.data || [];
+}
+/** Attach a waiting file to a record at the version the server has now; the same file twice on one record changes nothing. */
+export async function linkInboxFile(fileId: string, entryId: string): Promise<{ already: boolean }> {
+  const view = await getEntry(entryId);
+  if (!view) throw new Error('Không tìm thấy hồ sơ. Tải lại danh sách.');
+  const r = await axios.post(`${BASE}/files/${encodeURIComponent(fileId)}/link`, { entryId, version: view.entry.version }, { headers: await auth(), timeout: 30000 });
+  return r.data;
+}
+
+// ---------- chưa gửi xong: a quick entry that lost the connection is kept on this phone to finish later ----------
+const UNSENT_KEY = 'acct_unsent_v1';
+export interface Unsent { userId: string; form: QuickForm; ids: { entryId: string; payId: string }; savedAt: number }
+async function readUnsent(): Promise<Unsent[]> {
+  try { const list = JSON.parse((await AsyncStorage.getItem(UNSENT_KEY)) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
+}
+async function writeUnsent(list: Unsent[]) {
+  await AsyncStorage.setItem(UNSENT_KEY, JSON.stringify(list.slice(0, 20)));
+}
+/** Only the signed-in person's own unfinished entries (another account on the same phone never sees them). */
+export async function loadUnsent(userId: string | null): Promise<Unsent[]> {
+  return userId ? (await readUnsent()).filter(u => u.userId === userId) : [];
+}
+export async function keepUnsent(item: Unsent) {
+  const list = (await readUnsent()).filter(u => u.ids.entryId !== item.ids.entryId);
+  await writeUnsent([item, ...list]);
+}
+export async function dropUnsent(entryId: string) {
+  await writeUnsent((await readUnsent()).filter(u => u.ids.entryId !== entryId));
+}
+/** A kept photo can be cleared from the phone's cache meanwhile: then the entry goes on without it (saved as "bổ sung sau"). */
+export async function photoStillThere(uri: string): Promise<boolean> {
+  if (!uri) return false;
+  try {
+    const FileSystem = require('expo-file-system/legacy');
+    return !!(await FileSystem.getInfoAsync(uri))?.exists;
+  } catch { return false; }
+}
+/** No answer from the server at all (no network, timeout): worth keeping to finish later. A refusal is not. */
+export const isConnectionError = (e: any) => !e?.response;
 
 /** Active bank accounts the owner declared as company books: the only accounts a transfer can be recorded through. */
 export async function getCompanyBankAccounts(): Promise<BankAccount[]> {

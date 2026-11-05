@@ -861,8 +861,10 @@ model AccountingDocument {
  organizationId String
  name String
  mime String
- content Bytes
+ /// null when the document points to a stored AccountingFile (fileId) instead of holding its own copy (migration 20261115090000)
+ content Bytes?
  sha256 String
+ fileId String?
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)

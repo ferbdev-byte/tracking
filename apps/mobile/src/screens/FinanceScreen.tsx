@@ -14,6 +14,7 @@ import {
   MissingDoc, monthKey, OpenFigures, rejectError, signedVnd, TaskGroup, vnd,
 } from '../api/finance';
 import { dayLabel } from '../api/salaryAdvance';
+import { getInboxFiles, groupDigits, InboxFile, loadUnsent, QUICK_TEXT, Unsent } from '../api/accountingEntry';
 
 const c = theme.colors, b = theme.brand;
 type Me = { id: string | null; role: string | null };
@@ -152,14 +153,18 @@ export default function FinanceScreen({ navigation, route }: any) {
   const [tasks, setTasks] = useState<Load<TaskGroup[]>>(null);
   const [adj, setAdj] = useState<Load<Adjustment[]>>(null);
   const [missing, setMissing] = useState<Load<MissingDoc[]>>(null);
+  const [inbox, setInbox] = useState<InboxFile[]>([]);
+  const [unsent, setUnsent] = useState<Unsent[]>([]);
   const [done, setDone] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [updated, setUpdated] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    try { const raw = await AsyncStorage.getItem('user'); const u = raw ? JSON.parse(raw) : null; setMe({ id: u?.id || null, role: u?.role ? String(u.role).toUpperCase() : null }); } catch {}
-    const [bl, sm, tk, ad, ms] = await Promise.all([settle(getCashBalance()), settle(getMonthSummary(monthKey())), settle(getAccountingTasks()), settle(getPendingAdjustments()), settle(getMissingDocuments())]);
-    setBalance(bl); setSummary(sm); setTasks(tk); setAdj(ad); setMissing(ms); setUpdated(Date.now()); setRefreshing(false);
+    let userId: string | null = null;
+    try { const raw = await AsyncStorage.getItem('user'); const u = raw ? JSON.parse(raw) : null; userId = u?.id || null; setMe({ id: userId, role: u?.role ? String(u.role).toUpperCase() : null }); } catch {}
+    setUnsent(await loadUnsent(userId).catch(() => []));
+    const [bl, sm, tk, ad, ms, ib] = await Promise.all([settle(getCashBalance()), settle(getMonthSummary(monthKey())), settle(getAccountingTasks()), settle(getPendingAdjustments()), settle(getMissingDocuments()), settle(getInboxFiles())]);
+    setBalance(bl); setSummary(sm); setTasks(tk); setAdj(ad); setMissing(ms); setInbox(ib?.ok ? ib.value : []); setUpdated(Date.now()); setRefreshing(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -176,6 +181,23 @@ export default function FinanceScreen({ navigation, route }: any) {
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
           <QuickActions onGo={go} />
 
+          {unsent.length ? <>
+            <Text style={s.section} accessibilityRole="header">Chưa gửi xong ({unsent.length})</Text>
+            <Card padding="xs">
+              {unsent.map((u, i) => (
+                <Pressable key={u.ids.entryId} onPress={() => go('QuickEntry', { kind: u.form.kind, resume: u.ids.entryId })} accessibilityRole="button"
+                  accessibilityLabel={`${QUICK_TEXT[u.form.kind].title}: ${u.form.title}, ${groupDigits(u.form.amount)} đồng, gửi tiếp`} style={({ pressed }) => [s.task, i > 0 && s.taskLine, pressed && { backgroundColor: c.surfaceSunken }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.strong} numberOfLines={1}>{u.form.title}</Text>
+                    <Text style={s.hint}>{QUICK_TEXT[u.form.kind].title} · {formatVnTime(u.savedAt)} · mất kết nối khi gửi</Text>
+                  </View>
+                  <Text style={s.money}>{groupDigits(u.form.amount)}</Text>
+                  <Text style={[s.strong, { color: c.navy }]}>Gửi tiếp</Text>
+                </Pressable>
+              ))}
+            </Card>
+          </> : null}
+
           <View style={s.rowBetween}>
             <Text style={[s.section, { flex: 1 }]} accessibilityRole="header">Chứng từ còn thiếu{missing?.ok ? ` (${missing.value.length})` : ''}</Text>
             <Button title="Chụp và gắn" variant="ghost" size="sm" onPress={() => go('Documents')} accessibilityLabel="Chụp và gắn chứng từ vào hồ sơ" />
@@ -183,6 +205,7 @@ export default function FinanceScreen({ navigation, route }: any) {
           {missing === null ? <Skeleton height={96} borderRadius={theme.radius.card} />
             : !missing.ok ? <StateView kind="error" error={missing.error} title="Chưa tải được danh sách thiếu chứng từ" onRetry={load} />
             : <MissingDocs list={missing.value} onOpen={id => go('EntryDetail', { id })} />}
+          {inbox.length ? <Text style={s.hint}>Có {inbox.length} chứng từ đã lưu chờ gắn hồ sơ: mở “Chụp chứng từ” để gắn.</Text> : null}
 
           <Card style={{ gap: 4 }}>
             <Text style={s.hint}>Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)</Text>

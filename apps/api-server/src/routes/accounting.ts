@@ -28,6 +28,7 @@ import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
 import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
 import * as entryImport from "../services/accounting/entryImport";
+import * as files from "../services/accounting/files";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
@@ -647,6 +648,30 @@ const documentLimiter = rateLimit({
     `${(req as AuthorizedRequest).authUser?.organizationId}:${(req as AuthorizedRequest).authUser?.id}`,
   message: { error: "Tối đa 10 lần tải chứng từ mỗi phút. Vui lòng đợi." },
 });
+// Chứng từ › hộp chứng từ chờ gắn (Giai đoạn 4): upload a file without a record, list, open, link it to one or more records.
+const fileUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: files.FILE_MAX, files: 1 } });
+router.post(
+  "/files",
+  documentLimiter,
+  (req, res, next) =>
+    fileUpload.single("file")(req, res, (error) =>
+      error ? res.status(400).json({ error: `Một tệp tối đa 5 MB: ${files.FILE_TYPES_TEXT}.` }) : next(),
+    ),
+  safe(async (req, res) => {
+    if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
+    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, req.body?.source === "MOBILE" ? "MOBILE" : "WEB"));
+    return res.status(result.already ? 200 : 201).json(result);
+  }),
+);
+router.get("/files", safe(async (req, res) => res.json({ data: serialize(await files.list(prisma, actor(req), req.query.status === "all" ? "all" : "waiting")) })));
+router.get("/files/:id", safe(async (req, res) => {
+  const f = await files.read(prisma, actor(req), req.params.id);
+  res.setHeader("Content-Type", f.mime);
+  res.setHeader("Content-Disposition", 'attachment; filename="chung-tu"');
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  return res.send(f.content);
+}));
+router.post("/files/:id/link", safe(async (req, res) => res.json(await prisma.$transaction((tx) => files.link(tx, actor(req), req.params.id, req.body)))));
 router.post(
   "/entries/:id/documents",
   documentLimiter,
@@ -683,7 +708,8 @@ router.post(
       if (count[0].count >= 5)
         throw new AccountingError("Mỗi hồ sơ tối đa 5 chứng từ.");
       const baseName =
-        (f.originalname.split(/[\\/]/).pop() || "chung-tu")
+        // multer gives the name as latin1: read it back as UTF-8 so Vietnamese names stay readable
+        (files.utf8Name(f.originalname).split(/[\\/]/).pop() || "chung-tu")
           .replace(/[^\p{L}\p{N} ._-]/gu, "")
           .replace(/\.[^.]*$/, "")
           .slice(0, 100) || "chung-tu";
@@ -716,7 +742,7 @@ router.post(
       user = actor(req);
     const rows = await prisma.$queryRaw<
       any[]
-    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+    >`SELECT d."entryId",COALESCE(d."content",f."content") AS content,d."mime" FROM "AccountingDocument" d LEFT JOIN "AccountingFile" f ON f."id"=d."fileId" AND f."organizationId"=d."organizationId" WHERE d."id"=${id} AND d."organizationId"=${user.organizationId}`;
     if (!rows.length)
       throw new AccountingError("Không tìm thấy chứng từ.", 404);
     if (!scanEnabled())
@@ -775,7 +801,7 @@ router.get(
       user = actor(req);
     const rows = await prisma.$queryRaw<
       any[]
-    >`SELECT "entryId","content","mime" FROM "AccountingDocument" WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+    >`SELECT d."entryId",COALESCE(d."content",f."content") AS content,d."mime" FROM "AccountingDocument" d LEFT JOIN "AccountingFile" f ON f."id"=d."fileId" AND f."organizationId"=d."organizationId" WHERE d."id"=${id} AND d."organizationId"=${user.organizationId}`;
     if (!rows.length)
       throw new AccountingError("Không tìm thấy chứng từ.", 404);
     await prisma.$transaction((tx) =>

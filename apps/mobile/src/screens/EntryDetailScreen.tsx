@@ -15,6 +15,12 @@ import { attachPhoto, downloadDocument, EntryDoc, entryStateText, EntryView, get
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const MAX_DOCS = 5;
+// files the phone does not open itself (Giai đoạn 4: an Excel or Word file from the document inbox can be a record's document)
+const OTHER_KIND: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+};
 
 /** One receipt: images open in place after an authenticated download (never a public link); PDFs are named, opened on the web. */
 export function DocRow({ doc }: { doc: EntryDoc }) {
@@ -35,7 +41,7 @@ export function DocRow({ doc }: { doc: EntryDoc }) {
           <Text style={s.strong} numberOfLines={1}>{doc.name}</Text>
           <Text style={s.hint}>Tải lên {formatVnTime(doc.createdAt)}</Text>
         </View>
-        {image ? <Button title={uri ? 'Ẩn' : 'Xem'} variant="ghost" size="sm" onPress={open} loading={busy} accessibilityLabel={`${uri ? 'Ẩn' : 'Xem'} chứng từ ${doc.name}`} /> : <Text style={s.hint}>PDF · mở trên web</Text>}
+        {image ? <Button title={uri ? 'Ẩn' : 'Xem'} variant="ghost" size="sm" onPress={open} loading={busy} accessibilityLabel={`${uri ? 'Ẩn' : 'Xem'} chứng từ ${doc.name}`} /> : <Text style={s.hint}>{OTHER_KIND[doc.mime] || 'Tệp'} · mở trên web</Text>}
       </View>
       {uri ? <Image source={{ uri }} style={s.preview} resizeMode="contain" accessibilityLabel={`Ảnh chứng từ ${doc.name}`} /> : null}
       {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}

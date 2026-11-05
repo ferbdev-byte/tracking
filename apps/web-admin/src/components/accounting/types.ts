@@ -199,6 +199,7 @@ export const actions: Record<string, string> = {
   SETTLEMENT: "Quyết toán / hoàn ứng",
   RECONCILE: "Đối chiếu",
   DOCUMENT_ADD: "Thêm chứng từ",
+  DOCUMENT_LINK: "Gắn chứng từ từ hộp chứng từ",
   DOCUMENT_VIEW: "Tải chứng từ",
   ADJUSTMENT_REQUEST: "Đề nghị điều chỉnh",
   ADJUSTMENT_APPROVE: "Duyệt điều chỉnh",
