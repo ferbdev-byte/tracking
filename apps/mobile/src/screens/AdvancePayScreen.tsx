@@ -153,7 +153,7 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
-  amount: { width: 140, textAlign: 'right', fontWeight: '700', fontVariant: ['tabular-nums'] },
+  amount: { width: 140, textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 64, paddingHorizontal: sp.s3, paddingVertical: sp.sm },
   picked: { backgroundColor: c.navyTint },
   line: { borderTopWidth: 1, borderTopColor: c.line },

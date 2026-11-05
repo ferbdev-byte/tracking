@@ -494,6 +494,6 @@ const styles = StyleSheet.create({
   aNote: { ...theme.typography.caption, color: c.ink },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   photo: { width: 96, height: 96, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
-  fab: { position: 'absolute', right: theme.spacing.md, bottom: TAB_BAR_HEIGHT + theme.spacing.md, minHeight: 52, paddingHorizontal: theme.spacing.lg, borderRadius: 16, backgroundColor: theme.brand.coral, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  fab: { position: 'absolute', right: theme.spacing.md, bottom: TAB_BAR_HEIGHT + theme.spacing.md, minHeight: 52, paddingHorizontal: theme.spacing.lg, borderRadius: theme.radius.control, backgroundColor: theme.colors.navy, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   fabText: { ...theme.typography.bodyStrong, fontSize: 16, color: theme.colors.onNavy },
 });

@@ -1788,7 +1788,7 @@ export default function TrackingScreen({ navigation, route }: any) {
           {/* Chạm 5 lần trong 2 giây để mở bảng chẩn đoán (chỉ developer). */}
           {isDeveloper && <Button title="DIAGNOSTIC ACTIVE" variant="secondary" size="sm" haptic={false} onPress={handleDiagBadgePress} accessibilityLabel="Chẩn đoán đang bật, chạm 5 lần để mở" />}
           <AnimatedButton onPress={openHistory} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Lịch sử check-in và ca">
-            <History size={22} color={c.onNavy} />
+            <History size={22} color={c.ink} />
           </AnimatedButton>
         </View>
         <ScrollView
@@ -1912,9 +1912,9 @@ export default function TrackingScreen({ navigation, route }: any) {
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  // Direction A: navy band under the status bar, rounded bottom, white title.
-  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, paddingBottom: sp.s3, backgroundColor: c.navy, borderBottomLeftRadius: theme.radius.sheet, borderBottomRightRadius: theme.radius.sheet },
-  headerTitle: { ...t.pageTitle, color: c.onNavy, flex: 1 },
+  // Calm (owner 06/11/2026): the same white header as every screen, a hairline underneath, ink title.
+  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, paddingBottom: sp.s3, backgroundColor: c.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  headerTitle: { ...t.pageTitle, color: c.ink, flex: 1 },
   scrollContent: { flexGrow: 1, paddingTop: sp.s4, gap: sp.s4 },
   pad: { paddingHorizontal: sp.s4 },
   activeShiftView: { paddingHorizontal: sp.s4, gap: sp.s4 },

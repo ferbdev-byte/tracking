@@ -1,17 +1,17 @@
-// Direction A radii (owner, 04/11/2026): sm 6 (small marks), control 12 (buttons, inputs), card 18 (cards,
-// panels), sheet 24 (bottom sheets). Legacy keys map onto those steps so existing screens keep compiling.
+// Same radius family as the web (owner 06/11/2026, taste-skill redesign): chip 6, control 8 (buttons, inputs),
+// card 12 (cards, panels), sheet 16 (bottom sheets). Legacy keys map onto those steps so every screen follows.
 
 export const radius = {
   xs: 4,
   sm: 6,
-  md: 12,
-  lg: 18,
-  xl: 18,
-  xxl: 24,
+  md: 8,
+  lg: 12,
+  xl: 12,
+  xxl: 16,
   full: 9999,
-  control: 12,
-  card: 18,
-  sheet: 24,
+  control: 8,
+  card: 12,
+  sheet: 16,
 } as const;
 
 export type Radius = typeof radius;

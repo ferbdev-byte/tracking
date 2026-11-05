@@ -28,16 +28,18 @@ export const palette = {
   ...calm,
 } as const;
 
-// Direction A "Xanh thương hiệu" (owner, 04/11/2026; canvas row 7): mobile-only accents on top of the shared
-// Calm palette, which stays equal to designs/fieldpulse-accounting tokens.json. Coral = primary action,
-// navy = hero/header, tints = one colour per feature. Every text pair here meets 4.5:1 (tests/mobile-design.test.ts).
+// Owner 06/11/2026 ("ko dùng màu cam, màu của web hiện tại khá ổn"; taste-skill redesign): the app takes the web's Calm
+// palette. The Direction A keys stay because screens use them, but every one now resolves to a Calm value: navy is the ONE
+// accent (primary action, active tab, links), no orange, no violet, no tint per feature; status colours only show a state.
+// Every text pair here meets 4.5:1 and every value is a Calm token (tests/mobile-design.test.ts).
 export const brand = {
-  coral: '#C2410C', coralHover: '#9A3412', coralTint: '#FFE7DA', onCoral: '#FFFFFF',
-  sky: '#B9D1FF', heroGlass: 'rgba(255, 255, 255, 0.14)', heroTrack: 'rgba(255, 255, 255, 0.22)',
-  blue: '#1D4ED8', blueTint: '#E2EBFF', teal: '#0F766E', tealTint: '#D7F5EF', violet: '#6D28D9', violetTint: '#EEE5FF',
-  dotActive: '#4ADE9E', dotBreak: '#FFD27A', dotOvertime: '#C4B1FF', dotIdle: '#CBD5E1', badge: '#DC2626',
+  coral: calm.navy, coralHover: calm.navyHover, coralTint: calm.navyTint, onCoral: calm.onNavy,
+  sky: calm.inkMuted, heroGlass: calm.surfaceSunken, heroTrack: calm.line,
+  blue: calm.navy, blueTint: calm.surfaceSunken, teal: calm.navy, tealTint: calm.surfaceSunken, violet: calm.navy, violetTint: calm.surfaceSunken,
+  dotActive: calm.successText, dotBreak: calm.warningText, dotOvertime: calm.navy, dotIdle: calm.borderControl, badge: calm.dangerText,
 } as const;
 
-export const layout ={ screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 10, controlRadius: 6, sheetRadius: 16 } as const;
-// Motion is unchanged by the Calm redesign (parity MS-028, MS-151, MS-152); Calm defines no motion values.
-export const motionSpec = { pressScale: 0.96, revealOffset: 10, revealDuration: 380, tabDuration: 260 } as const;
+// Same radius family as the web (chip 6 / control 8 / card 12 / sheet 16).
+export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 12, controlRadius: 8, sheetRadius: 16 } as const;
+// taste-skill motion: a press settles to .985 in 90 ms; state changes 150–300 ms on one ease, no bounce.
+export const motionSpec = { pressScale: 0.985, pressDuration: 90, revealOffset: 8, revealDuration: 220, tabDuration: 220 } as const;

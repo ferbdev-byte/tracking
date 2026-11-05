@@ -1,5 +1,6 @@
 import HomeDashboard, { FinanceToday, TeamToday, Todo } from '../components/home/HomeDashboard';
-import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, openTaskCount } from '../api/finance';
+import { FINANCE_ROLES, getAccountingTasks, getMissingDocuments, getPendingAdjustments, hubKey, openTaskCount, prefetchHub } from '../api/finance';
+import { share } from '../api/cacheFirst';
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ScrollView, RefreshControl, Animated, DeviceEventEmitter } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -309,13 +310,15 @@ export default function HomeScreen({ navigation }: any) {
       const role = String(user?.role || '').toUpperCase();
       if (!FINANCE_ROLES.includes(role)) { if (isMounted.current) { setFinance(undefined); setFinanceError(false); } return; }
       if (isMounted.current) setFinance(prev => prev ?? null);
+      // Same requests (and kept answers) as the Kế toán hub, so opening it right after shows these at once.
       const [groups, missing, adjustments] = await Promise.all([
-        getAccountingTasks(), getMissingDocuments(),
-        role === 'SUPER_ADMIN' ? getPendingAdjustments().then(list => list.length) : Promise.resolve(null),
+        share(hubKey(user?.id, 'tasks'), getAccountingTasks), share(hubKey(user?.id, 'missing'), getMissingDocuments),
+        role === 'SUPER_ADMIN' ? share(hubKey(user?.id, 'adjustments'), getPendingAdjustments).then(list => list.length) : Promise.resolve(null),
       ]);
       if (!isMounted.current) return;
       setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: role === 'ACCOUNTANT' ? 'FinanceTab' : 'Finance' });
       setFinanceError(false);
+      prefetchHub(user?.id);
     } catch (e: any) {
       if (!isMounted.current) return;
       if (e?.response?.status === 403) { setFinance(undefined); setFinanceError(false); } else setFinanceError(true);
@@ -379,8 +382,8 @@ export default function HomeScreen({ navigation }: any) {
     ...(salaryNotification ? [{ id: salaryNotification.id, kind: 'Phiếu lương', title: salaryNotification.title, body: salaryNotification.body, onPress: () => openNotice('salary') }] : []),
     ...(payrollNotification ? [{ id: payrollNotification.id, kind: 'Bảng công', title: payrollNotification.title, body: payrollNotification.body, onPress: () => openNotice('payroll') }] : []),
   ];
-  // Direction A: navy behind the status bar (hero header); the scroll area keeps the canvas.
-  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.navy }} edges={['top', 'left', 'right']}>
+  // Calm: white behind the status bar (joins the white header row); the scroll area keeps the canvas.
+  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.surface }} edges={['top', 'left', 'right']}>
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}

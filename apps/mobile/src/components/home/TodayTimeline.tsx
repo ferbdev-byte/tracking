@@ -33,17 +33,18 @@ export default function TodayTimeline({ items, onHistory }: { items: TimelineIte
     </Card>
   </View>;
 }
-const c = theme.colors, b = theme.brand, t = theme.typography, sp = theme.spacing;
-const DOT: Record<TimelineKind, string> = { start: c.successText, resume: c.successText, checkin: b.blue, break: b.dotBreak, overtime: b.violet, end: c.inkSubtle };
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
+// Status colours only where the row is a state (in shift, on a break); everything else navy or grey.
+const DOT: Record<TimelineKind, string> = { start: c.successText, resume: c.successText, checkin: c.navy, break: c.warningText, overtime: c.navy, end: c.inkSubtle };
 const s = StyleSheet.create({
   section: { gap: sp.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
-  h2: { ...t.sectionTitle, fontWeight: '700', color: c.ink },
-  sub: { ...t.body, color: c.inkMuted }, note: { ...t.caption, color: c.inkSubtle }, bodyStrong: { ...t.bodyStrong, color: c.ink },
+  h2: { ...t.sectionTitle, color: c.ink },
+  sub: { ...t.dense, color: c.inkMuted }, note: { ...t.caption, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
   item: { flexDirection: 'row', alignItems: 'stretch', minHeight: 44 },
   time: { width: 48, ...t.captionBold, color: c.inkMuted, paddingTop: 1, fontVariant: ['tabular-nums'] },
   rail: { width: 20, alignItems: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
-  line: { flex: 1, width: 2, marginVertical: 2, backgroundColor: c.surfaceSunken },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  line: { flex: 1, width: 1, marginVertical: 2, backgroundColor: c.line },
   body: { flex: 1, minWidth: 0, paddingBottom: sp.s3 },
 });

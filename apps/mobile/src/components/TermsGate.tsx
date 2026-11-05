@@ -76,7 +76,7 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
     <ScrollView contentContainerStyle={s.content}>
       <View style={s.card}>
         <View style={s.head}>
-          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>FIELDPULSE / QUYỀN RIÊNG TƯ</Text></View>
+          <View style={s.brand}><ShieldCheck color={theme.colors.navy} size={20} /><Text style={s.eyebrow}>FieldPulse · Quyền riêng tư</Text></View>
           <Text accessibilityRole="header" style={s.title}>Minh bạch trước.{'\n'}Đồng hành sau.</Text>
           <Text style={s.intro}>Điều khoản sử dụng & thông báo xử lý dữ liệu cá nhân. Vui lòng đọc trước khi tiếp tục.</Text>
         </View>
@@ -106,12 +106,12 @@ export default function TermsGate({ children }: { children: React.ReactNode }) {
 const c = theme.colors;
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: c.canvas }, content: { padding: 16, paddingBottom: 32, maxWidth: 680, width: '100%', alignSelf: 'center' },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 10, overflow: 'hidden' },
+  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: 12, overflow: 'hidden' },
   head: { padding: 16, gap: 6, borderBottomWidth: 1, borderBottomColor: c.line }, brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  eyebrow: { color: c.navy, fontSize: 12, lineHeight: 16, fontWeight: '500', letterSpacing: 0.7 }, title: { color: c.ink, fontSize: 22, lineHeight: 28, fontWeight: '600' },
+  eyebrow: { color: c.navy, fontSize: 13, lineHeight: 18, fontWeight: '500' }, title: { color: c.ink, fontSize: 22, lineHeight: 28, fontWeight: '600' },
   intro: { color: c.inkMuted, fontSize: 14, lineHeight: 20 }, block: { padding: 16, gap: 10, borderTopWidth: 1, borderTopColor: c.line },
   section: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, gap: 2 }, heading: { color: c.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }, body: { color: c.inkMuted, fontSize: 14, lineHeight: 20 },
-  footer: { padding: 16, gap: 10, backgroundColor: c.canvas }, note: { color: c.inkMuted, fontSize: 12, lineHeight: 16 },
+  footer: { padding: 16, gap: 10, backgroundColor: c.canvas }, note: { color: c.inkMuted, fontSize: 13, lineHeight: 18 },
   skeleton: { height: 12, borderRadius: 6, backgroundColor: c.surfaceSunken },
   alert: { color: c.dangerText, backgroundColor: c.dangerTint, fontSize: 14, lineHeight: 20, padding: 12, borderRadius: 6 },
   checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44, paddingVertical: 6 }, check: { width: 22, height: 22, borderWidth: 1.5, borderColor: c.borderControl, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface }, selected: { backgroundColor: c.navy, borderColor: c.navy }, checkText: { fontSize: 14, fontWeight: '700', color: c.onNavy }, checkLabel: { flex: 1, color: c.ink, fontSize: 14, lineHeight: 20 },

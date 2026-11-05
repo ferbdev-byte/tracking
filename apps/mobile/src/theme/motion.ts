@@ -5,14 +5,19 @@ import { useSyncExternalStore } from 'react';
 export const motion = {
   durations: {
     instant: 0,
+    press: 90,
     fast: 150,
-    normal: 250,
-    smooth: 350,
+    normal: 220,
+    smooth: 300,
     slow: 500,
     pulse: 1800,
+    // a live sign (open shift, GPS on): one ring grows and fades, never faster, never longer than 4 s
+    livePulse: 2400,
     shimmer: 1200,
   },
   easing: {
+    // taste-skill's one ease: quick start, soft landing, no bounce
+    taste: Easing.bezier(0.2, 0.8, 0.2, 1),
     standard: Easing.bezier(0.4, 0.0, 0.2, 1),
     decelerate: Easing.out(Easing.cubic),
     accelerate: Easing.in(Easing.cubic),

@@ -17,7 +17,7 @@ import {
   photoStillThere, QUICK_TEXT, QuickForm, QuickKind, quickProblems, QuickStep, quickSteps, recordQuick, STEP_TEXT, vnToday,
 } from '../api/accountingEntry';
 
-const c = theme.colors, b = theme.brand, t = theme.typography, sp = theme.spacing;
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const newIds = () => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
 const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '' });
 
@@ -270,13 +270,13 @@ const s = StyleSheet.create({
   warn: { ...t.body, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
   input: { ...t.body, color: c.ink, minHeight: 48, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, paddingHorizontal: sp.s3, backgroundColor: c.surface },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
-  amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '700', fontVariant: ['tabular-nums'], minHeight: 56 },
+  amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: { ...t.sectionTitle, color: c.inkMuted },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
   choiceOn: { backgroundColor: c.navy, borderColor: c.navy },
   choiceText: { ...t.bodyStrong, color: c.ink },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: b.violetTint },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, padding: sp.s3, borderRadius: theme.radius.control, backgroundColor: c.navyTint },
   person: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, minHeight: 48, paddingHorizontal: sp.s3 },
   line: { borderTopWidth: 1, borderTopColor: c.line },
   preview: { width: '100%', height: 220, borderRadius: theme.radius.card, backgroundColor: c.surfaceSunken },

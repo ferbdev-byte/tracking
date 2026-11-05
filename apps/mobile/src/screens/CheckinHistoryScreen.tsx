@@ -91,7 +91,7 @@ export default function CheckinHistoryScreen({ navigation, route }: any) {
                 {group.checkins.map((item: Row) => {
                   const timeStr = timeOf(item.deviceTime);
                   const [syncLabel, syncTone] = syncState(item.synced);
-                  const kind = item.type === 'OVERTIME' ? 'CHECK-IN TĂNG CA' : 'CHECK-IN';
+                  const kind = item.type === 'OVERTIME' ? 'Check-in tăng ca' : 'Check-in';
                   return (
                     <Pressable key={item.id} onPress={() => setDetail(item)} style={({ pressed }) => [styles.item, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={`${kind} ${timeStr}, ${positionLabel(item)}, ${syncLabel}. Mở chi tiết`}>
                       {item.imageUri && !failedImages[item.id] ? (

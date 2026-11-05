@@ -478,7 +478,7 @@ export default function LeaveScreen({ navigation, route }: any) {
   } else {
     const data = tab === 'approve' ? queue : mine;
     content = (
-      <FlatList
+      <FlatList initialNumToRender={12} maxToRenderPerBatch={12} windowSize={7}
         data={data}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (

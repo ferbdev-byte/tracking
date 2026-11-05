@@ -70,10 +70,10 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
       {children}
       {locked ? (
         <View style={s.cover} accessibilityViewIsModal>
-          <Fingerprint size={56} color={theme.colors.onNavy} />
+          <View style={s.mark}><Fingerprint size={44} color={theme.colors.navy} strokeWidth={1.6} /></View>
           <Text style={s.title} accessibilityRole="header">FieldPulse đang khóa</Text>
           <Text style={s.sub}>Ca làm và GPS vẫn chạy bình thường.</Text>
-          <Button title="Mở khóa" size="lg" variant="accent" onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
+          <Button title="Mở khóa" size="lg" variant="primary" onPress={ask} style={{ alignSelf: 'stretch' }} accessibilityLabel="Mở khóa bằng vân tay, khuôn mặt hoặc mật khẩu máy" />
         </View>
       ) : null}
     </View>
@@ -109,9 +109,11 @@ export function AppLockSetting() {
 }
 
 const s = StyleSheet.create({
-  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md, padding: theme.spacing.xl, zIndex: 1000, elevation: 1000 },
-  title: { fontSize: 22, lineHeight: 30, fontWeight: '800', color: theme.colors.onNavy },
-  sub: { ...theme.typography.body, color: theme.brand.sky, textAlign: 'center' },
+  // Calm lock cover: the light canvas, a navy line mark in a hairline square, ink title, one navy button.
+  cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.canvas, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.md, padding: theme.spacing.xl, zIndex: 1000, elevation: 1000 },
+  mark: { width: 88, height: 88, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.colors.line, backgroundColor: theme.colors.surface, alignItems: 'center', justifyContent: 'center' },
+  title: { ...theme.typography.pageTitle, color: theme.colors.ink },
+  sub: { ...theme.typography.body, color: theme.colors.inkMuted, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   rowTitle: { ...theme.typography.bodyStrong, color: theme.colors.ink },
   rowSub: { ...theme.typography.caption, color: theme.colors.inkMuted },

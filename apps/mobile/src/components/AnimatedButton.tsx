@@ -1,5 +1,6 @@
 import { useReduceMotion } from '../theme/motion';
 import { motionSpec } from '../theme/designTokens';
+import { theme } from '../theme';
 import React, { useRef, useEffect } from 'react';
 import {
   TouchableWithoutFeedback,
@@ -38,25 +39,13 @@ export default function AnimatedButton({
 
   useEffect(() => { if (reduceMotion || disabled) scale.setValue(1); }, [reduceMotion, disabled, scale]);
 
-  const handlePressIn = () => {
+  // taste-skill press: .985 in 90 ms on the one ease, back the same way; no bounce
+  const settle = (toValue: number) => {
     if (disabled || reduceMotion) return;
-    Animated.spring(scale, {
-      toValue: motionSpec.pressScale,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 0,
-    }).start();
+    Animated.timing(scale, { toValue, duration: motionSpec.pressDuration, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
   };
-
-  const handlePressOut = () => {
-    if (disabled || reduceMotion) return;
-    Animated.spring(scale, {
-      toValue: 1,
-      useNativeDriver: true,
-      speed: 20,
-      bounciness: 0,
-    }).start();
-  };
+  const handlePressIn = () => settle(motionSpec.pressScale);
+  const handlePressOut = () => settle(1);
 
   return (
     <TouchableWithoutFeedback

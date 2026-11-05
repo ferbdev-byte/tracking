@@ -18,10 +18,10 @@ module.exports = ({ config }) => ({
   },
   android: {
     package: "com.tracking.mobile",
-    versionCode: 10,
+    versionCode: 11,
     googleServicesFile: "./google-services.json",
     adaptiveIcon: {
-      backgroundColor: "#0E1119",
+      backgroundColor: "#1B2F5B",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png"
@@ -44,7 +44,7 @@ module.exports = ({ config }) => ({
   plugins: [
       '@react-native-google-signin/google-signin',
     "./plugins/withGpsPrivacyDeadline",
-    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#FF986A", defaultChannel: "default" }],
+    ["expo-notifications", { icon: "./assets/notification-icon.png", color: "#1B2F5B", defaultChannel: "default" }],
     [
       "expo-location",
       {

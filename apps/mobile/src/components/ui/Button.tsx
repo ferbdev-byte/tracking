@@ -61,9 +61,10 @@ export default function Button({
   const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = disabled || loading;
 
+  // taste-skill press: settle to .985 in 90 ms on the one ease, no spring bounce; nothing moves under reduced motion
   const springTo = (toValue: number) => {
     if (isDisabled || isReduceMotionEnabled()) return;
-    Animated.spring(scale, { toValue, useNativeDriver: true, friction: 8, tension: 60 }).start();
+    Animated.timing(scale, { toValue, duration: motionSpec.pressDuration, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
   };
 
   const handlePressIn = () => {
@@ -110,11 +111,11 @@ const styles = StyleSheet.create({
   iconLeft: { marginRight: theme.spacing.sm },
   iconRight: { marginLeft: theme.spacing.sm },
   disabled: { opacity: 0.5 },
-  // Sizes: every size keeps the 44 px mobile touch target.
+  // Sizes: every size keeps the 44 px mobile touch target; the main action is 48 px like the web's touch buttons.
   size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.xs },
   size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
-  // Variants
+  // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral },
   accent: { backgroundColor: b.coral, borderColor: b.coral },
   secondary: { backgroundColor: c.surface, borderColor: c.borderControl },
@@ -124,8 +125,8 @@ const styles = StyleSheet.create({
   // Text
   textBase: { fontWeight: '600', textAlign: 'center' },
   textSize_sm: { fontSize: 14, lineHeight: 20 },
-  textSize_md: { fontSize: 14, lineHeight: 20 },
-  textSize_lg: { fontSize: 16, lineHeight: 24 },
+  textSize_md: { fontSize: 16, lineHeight: 22 },
+  textSize_lg: { fontSize: 16, lineHeight: 22 },
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },

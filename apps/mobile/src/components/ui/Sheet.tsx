@@ -19,7 +19,7 @@ import { X } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Calm bottom sheet: surface, radius 16 on the top corners, shadow-drawer, ink scrim.
+// Calm bottom sheet: surface, radius 16 on the top corners, shadow-drawer, ink scrim; slides up in 220 ms on the one ease.
 export interface SheetProps {
   visible: boolean;
   onClose: () => void;
@@ -46,7 +46,7 @@ export default function Sheet({
     if (visible) {
       const duration = isReduceMotionEnabled() ? 0 : theme.motion.durations.normal;
       Animated.parallel([
-        Animated.timing(translateY, { toValue: 0, duration, easing: theme.motion.easing.decelerate, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 0, duration, easing: theme.motion.easing.taste, useNativeDriver: true }),
         Animated.timing(backdropOpacity, { toValue: 1, duration, useNativeDriver: true }),
       ]).start();
     } else {
@@ -78,7 +78,8 @@ export default function Sheet({
         } else if (isReduceMotionEnabled()) {
           translateY.setValue(0);
         } else {
-          Animated.spring(translateY, { toValue: 0, useNativeDriver: true, friction: 8, tension: 50 }).start();
+          // settle back without a bounce
+          Animated.timing(translateY, { toValue: 0, duration: theme.motion.durations.fast, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
         }
       },
     })

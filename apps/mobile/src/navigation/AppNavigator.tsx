@@ -100,33 +100,34 @@ function isNewer(slips: unknown, lastSeenId: string | null) {
   return Array.isArray(slips) && slips.length > 0 && slips[0]?.id !== lastSeenId;
 }
 
-// The current tab's icon pill settles 2 px upward; static under Reduce Motion (MS-028).
+// The current tab's navy-tint pill grows in from 60 % width and fades up (220 ms, one ease); static under Reduce Motion (MS-028).
 export function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
-    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, useNativeDriver: true, isInteraction: false });
+    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, easing: theme.motion.easing.taste, useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [focused, progress, reduceMotion]);
   return (
-    <Animated.View style={[styles.tabIcon, focused && styles.tabIconActive, { transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -2] }) }] }]}>
+    <View style={styles.tabIcon}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.tabIconActive, { opacity: progress, transform: [{ scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
       {children}
-    </Animated.View>
+    </View>
   );
 }
 
 export function BottomTabBar({ state, descriptors, navigation }: any) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.tabDock, { paddingBottom: insets.bottom + 12 }]}>
+    <View style={[styles.tabDock, { paddingBottom: insets.bottom + 6 }]}>
     <View style={styles.tabBar} accessibilityRole="tablist">
       {state.routes.map((route: any, index: number) => {
         const { options } = descriptors[route.key];
         const isFocused = state.index === index;
         const badge = options.tabBarBadge != null;
         const Icon = TAB_ICONS[route.name] || Home;
-        const color = isFocused ? theme.colors.onNavy : theme.colors.inkMuted;
+        const color = isFocused ? theme.colors.navy : theme.colors.inkMuted;
 
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -140,7 +141,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
           <TouchableOpacity
             key={route.key}
             onPress={onPress}
-            style={[styles.tabItem, isFocused && styles.tabItemActive]}
+            style={styles.tabItem}
             activeOpacity={0.7}
             accessibilityRole="tab"
             accessibilityLabel={options.title + (badge ? PAY_BADGE_SUFFIX : '')}
@@ -319,15 +320,14 @@ export default function AppNavigator({
 const c = theme.colors;
 const styles = StyleSheet.create({
   appRoot: { flex: 1, backgroundColor: c.canvas },
-  // Direction A bottom bar: a floating surface pill (radius 22, soft shadow) over the canvas; the current tab
-  // is a navy pill with white icon and label. 56 px tabs keep the 44 px touch target.
-  tabDock: { paddingHorizontal: 12, paddingTop: 8, backgroundColor: c.canvas },
-  tabBar: { flexDirection: 'row', gap: 4, padding: 6, backgroundColor: c.surface, borderRadius: 22, shadowColor: c.ink, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2, gap: 2, borderRadius: 16 },
-  tabItemActive: { backgroundColor: c.navy },
-  tabIcon: { width: 44, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tabIconActive: {},
-  tabDot: { position: 'absolute', top: 0, right: 6, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
-  tabText: { fontSize: 11, lineHeight: 14, fontWeight: '500', textAlign: 'center' },
+  // Calm bottom bar (owner 06/11/2026, taste-skill redesign): a white bar with one hairline on top, no shadow; the current
+  // tab is navy with a navy-tint pill behind its icon (the web's selected tab). 56 px tabs keep the 44 px touch target.
+  tabDock: { paddingHorizontal: 8, paddingTop: 6, backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  tabBar: { flexDirection: 'row', gap: 2, backgroundColor: c.surface },
+  tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 2, gap: 4 },
+  tabIcon: { width: 56, height: 30, alignItems: 'center', justifyContent: 'center' },
+  tabIconActive: { backgroundColor: c.navyTint, borderRadius: 15 },
+  tabDot: { position: 'absolute', top: 1, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
+  tabText: { fontSize: 13, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
   tabTextActive: { fontWeight: '600' },
 });

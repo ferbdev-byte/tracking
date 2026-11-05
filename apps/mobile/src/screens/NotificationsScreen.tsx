@@ -10,12 +10,13 @@ import { hapticFeedback } from '../utils/haptics';
 import { AppNotification, getMyNotifications, markAllNotificationsRead, markNotificationRead } from '../api/payroll';
 import { groupInbox, inboxDestination, inboxKind, InboxKind, inboxWhen } from '../utils/inbox';
 
-const c = theme.colors, b = theme.brand;
+const c = theme.colors;
+// Calm: one icon look for every kind (navy line icon in a hairline square); the icon shape tells the kinds apart.
 const KIND: Record<InboxKind, { Icon: any; bg: string; fg: string }> = {
-  pay: { Icon: Receipt, bg: b.blueTint, fg: b.blue },
-  task: { Icon: ClipboardCheck, bg: b.coralTint, fg: b.coral },
-  leave: { Icon: CalendarCheck, bg: b.tealTint, fg: b.teal },
-  sys: { Icon: Bell, bg: c.surfaceSunken, fg: c.inkMuted },
+  pay: { Icon: Receipt, bg: c.surface, fg: c.navy },
+  task: { Icon: ClipboardCheck, bg: c.surface, fg: c.navy },
+  leave: { Icon: CalendarCheck, bg: c.surface, fg: c.navy },
+  sys: { Icon: Bell, bg: c.surface, fg: c.inkMuted },
 };
 export const INBOX_CHANGED = 'inbox-changed';
 
@@ -116,11 +117,11 @@ const s = StyleSheet.create({
   group: { ...theme.typography.captionBold, color: c.inkMuted },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 64 },
   itemLine: { borderTopWidth: 1, borderTopColor: c.line },
-  ic: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  ic: { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
   title: { ...theme.typography.body, color: c.ink },
-  titleUnread: { fontWeight: '700' },
+  titleUnread: { fontWeight: '600' },
   body: { ...theme.typography.caption, color: c.ink },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: b.coral, marginTop: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.navy, marginTop: 8 },
   empty: { alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.lg, backgroundColor: c.surface, borderRadius: theme.radius.card },
   emptyTitle: { ...theme.typography.sectionTitle, color: c.ink },
 });

@@ -13,28 +13,31 @@ import {
 } from '../utils/myTimesheet';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
-const c = theme.colors, b = theme.brand;
+const c = theme.colors;
+// Day states are real states, so they keep status colours (small calendar cells). "Quên kết ca" is the only light cell
+// with danger text so it never reads like an ordinary day off.
 export const DAY_COLOR: Record<DayState, { bg: string; fg: string }> = {
-  ok: { bg: c.successText, fg: c.onNavy }, late: { bg: c.warningTint, fg: c.warningText }, leave: { bg: b.blue, fg: c.onNavy },
-  absent: { bg: c.dangerText, fg: c.onNavy }, forgot: { bg: b.violetTint, fg: b.violet }, off: { bg: c.surfaceSunken, fg: c.inkMuted }, future: { bg: c.surface, fg: c.inkSubtle },
+  ok: { bg: c.successText, fg: c.onNavy }, late: { bg: c.warningTint, fg: c.warningText }, leave: { bg: c.navy, fg: c.onNavy },
+  absent: { bg: c.dangerText, fg: c.onNavy }, forgot: { bg: c.dangerTint, fg: c.dangerText }, off: { bg: c.surfaceSunken, fg: c.inkMuted }, future: { bg: c.surface, fg: c.inkSubtle },
 };
 
 interface Data { summary: TimesheetSummary | null; details: TimesheetDay[] }
 
+/** The month in figures: a hairline 3 × 2 grid (no tinted boxes); a small dot in the day colour links each figure to the calendar. */
 export function SummaryTiles({ s }: { s: TimesheetSummary | null }) {
-  const t: [string, string, string, string][] = [
-    ['Ngày công', String(s?.totalWorkDays ?? 0), c.successTint, c.successText],
-    ['Đi trễ', String(s?.lateCount ?? 0), c.warningTint, c.warningText],
-    ['Tăng ca', s?.totalOvertimeHours ? `${(Math.round(s.totalOvertimeHours * 10) / 10).toLocaleString('vi-VN')}h` : '0h', b.violetTint, b.violet],
-    ['Nghỉ phép', String(s?.approvedLeaveDays ?? 0), b.blueTint, b.blue],
-    ['Vắng', String(s?.unauthorizedLeaveDays ?? 0), c.dangerTint, c.dangerText],
-    ['Quên kết ca', String(s?.forgotEndShiftDays ?? 0), c.surfaceSunken, c.inkMuted],
+  const t: [string, string, string][] = [
+    ['Ngày công', String(s?.totalWorkDays ?? 0), DAY_COLOR.ok.bg],
+    ['Đi trễ', String(s?.lateCount ?? 0), c.warningText],
+    ['Tăng ca', s?.totalOvertimeHours ? `${(Math.round(s.totalOvertimeHours * 10) / 10).toLocaleString('vi-VN')}h` : '0h', c.inkSubtle],
+    ['Nghỉ phép', String(s?.approvedLeaveDays ?? 0), DAY_COLOR.leave.bg],
+    ['Vắng', String(s?.unauthorizedLeaveDays ?? 0), DAY_COLOR.absent.bg],
+    ['Quên kết ca', String(s?.forgotEndShiftDays ?? 0), DAY_COLOR.forgot.fg],
   ];
   return (
     <View style={st.tiles}>
-      {t.map(([k, v, bg, fg]) => (
-        <View key={k} style={[st.tile, { backgroundColor: bg }]} accessible accessibilityLabel={`${k}: ${v}`}>
-          <Text style={[st.tileKey, { color: fg }]}>{k}</Text>
+      {t.map(([k, v, dot], i) => (
+        <View key={k} style={[st.tile, i % 3 > 0 && st.tileLeft, i > 2 && st.tileTop]} accessible accessibilityLabel={`${k}: ${v}`}>
+          <View style={st.tileHead}><View style={[st.tileDot, { backgroundColor: dot }]} /><Text style={st.tileKey} numberOfLines={1}>{k}</Text></View>
           <Text style={st.tileVal}>{v}</Text>
         </View>
       ))}
@@ -133,10 +136,14 @@ const st = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   monthBtn: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   month: { flex: 1, textAlign: 'center', ...theme.typography.sectionTitle, color: c.ink },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
-  tile: { flexBasis: '31%', flexGrow: 1, borderRadius: theme.radius.control, padding: theme.spacing.s3, gap: 2 },
-  tileKey: { ...theme.typography.captionBold },
-  tileVal: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: c.ink, fontVariant: ['tabular-nums'] },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
+  tile: { width: '33.333%', padding: theme.spacing.s3, gap: 2 },
+  tileLeft: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line },
+  tileTop: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tileDot: { width: 8, height: 8, borderRadius: 4 },
+  tileKey: { ...theme.typography.caption, color: c.inkMuted, flexShrink: 1 },
+  tileVal: { fontSize: 22, lineHeight: 28, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   dow: { width: `${100 / 7}%`, textAlign: 'center', ...theme.typography.captionBold, color: c.inkMuted, paddingBottom: 4 },
   cellWrap: { width: `${100 / 7}%`, padding: 3 },

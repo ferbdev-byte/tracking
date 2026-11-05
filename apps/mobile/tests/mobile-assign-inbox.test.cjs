@@ -330,7 +330,9 @@ const Push = require(src('services/PushNotifications.ts'));
   for (const r of ['TeamMap', 'MapPick']) assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), new RegExp(`<Stack.Screen name="${r}"`));
   const cfg = fs.readFileSync(path.join(__dirname, '../app.config.js'), 'utf8');
   assert.match(cfg, /version: "1\.0\.6"/);
-  assert.match(cfg, /versionCode: 10/);
+  assert.match(cfg, /versionCode: 11/, "new launcher icon ships in a new APK (same 1.0.6 runtime for OTA)");
+  assert.match(cfg, /color: "#1B2F5B"/, "notification accent is the web navy");
+  assert.doesNotMatch(cfg, /FF986A|0E1119/, "no orange or old dark brand colours left in the app config");
   assert.match(cfg, /expo-local-authentication/);
 
   console.log('PASS mobile-assign-inbox: giao việc, báo xong, ngày công, hộp thông báo');

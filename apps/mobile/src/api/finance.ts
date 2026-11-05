@@ -6,6 +6,7 @@
  */
 import axios from 'axios';
 import { getAuthToken } from '../services/TokenStorage';
+import { share } from './cacheFirst';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const auth = async () => ({ Authorization: `Bearer ${await getAuthToken()}` });
@@ -63,4 +64,13 @@ export interface MissingDoc { id: string; kind: string; title: string; party: st
 export async function getMissingDocuments(): Promise<MissingDoc[]> {
   const r = await axios.get(`${API_URL}/api/v1/accounting/documents/missing`, { headers: await auth(), timeout: 30000 });
   return r.data?.data || [];
+}
+
+/** Cache keys shared by Hôm nay and the Kế toán hub (api/cacheFirst), one set per signed-in user. */
+export const hubKey = (userId: string | null | undefined, part: string) => `acct:${userId || '-'}:${part}`;
+/** Warms the Kế toán hub (balance, this month's figures) in the background once Hôm nay has its own data. */
+export function prefetchHub(userId: string | null | undefined) {
+  const month = monthKey();
+  share(hubKey(userId, 'balance'), getCashBalance).catch(() => {});
+  share(hubKey(userId, `summary:${month}`), () => getMonthSummary(month)).catch(() => {});
 }

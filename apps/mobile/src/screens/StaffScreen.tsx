@@ -204,7 +204,7 @@ export function StaffDirectory({ header, onLeave, leaveLabel = 'Quay lại' }: {
   const showList = !loading && !loadError;
   return (
     <View style={{ flex: 1 }}>
-      <FlatList
+      <FlatList initialNumToRender={12} maxToRenderPerBatch={12} windowSize={7}
         data={showList ? filtered : []}
         keyExtractor={(item) => item.id}
         renderItem={({ item, index }) => (

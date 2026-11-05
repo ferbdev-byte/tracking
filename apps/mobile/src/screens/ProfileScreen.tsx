@@ -229,7 +229,7 @@ export default function ProfileScreen({ navigation }: any) {
               </View>
               <View style={st.rt}>
                 <Text style={st.name}>{name}</Text>
-                <Text style={st.code}>MÃ: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
+                <Text style={st.code}>Mã nhân viên: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
                 <View style={st.chips}>
                   <Chip tone="info" label={label} accessibilityLabel={`Vai trò: ${label}`} />
                   {isDeveloper ? <Chip tone="mute" label="developer" /> : null}
@@ -372,8 +372,8 @@ export default function ProfileScreen({ navigation }: any) {
 
 const c = theme.colors;
 const st = StyleSheet.create({
-  // Navy behind the status bar (direction A header); the scroll area keeps the canvas.
-  container: { flex: 1, backgroundColor: c.navy },
+  // Calm: white behind the status bar (joins the white header); the scroll area keeps the canvas.
+  container: { flex: 1, backgroundColor: c.surface },
   scroll: { flex: 1, backgroundColor: c.canvas },
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl, gap: theme.spacing.s3 },
   header: { marginHorizontal: -theme.spacing.md },
@@ -383,19 +383,19 @@ const st = StyleSheet.create({
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 22, fontWeight: '600', color: c.navy },
-  name: { fontSize: 17, lineHeight: 22, fontWeight: '600', color: c.ink },
-  code: { ...theme.typography.amount, fontSize: 12, color: c.inkSubtle },
+  name: { ...theme.typography.sectionTitle, color: c.ink },
+  code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   section: { gap: theme.spacing.sm },
   sec: { ...theme.typography.overline, color: c.inkMuted, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.sm },
   secNote: { paddingHorizontal: theme.spacing.xs },
   grp: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
-  sep: { borderTopWidth: 1, borderTopColor: c.line },
-  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingVertical: 10, paddingHorizontal: 14 },
-  rowAction: { paddingHorizontal: 14, paddingBottom: theme.spacing.s3 },
-  ri: { width: 36, height: 36, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
+  rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
+  ri: { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
-  rowTitle: { ...theme.typography.body, fontWeight: '500', color: c.ink },
+  rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
   value: { ...theme.typography.body, color: c.ink },
   cap: { ...theme.typography.caption, color: c.inkMuted },
   body: { ...theme.typography.body, color: c.inkMuted },

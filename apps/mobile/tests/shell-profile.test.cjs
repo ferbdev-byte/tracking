@@ -83,7 +83,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   {
     const { h, calls, storage } = await profileScenario({ stored: { id: "u1", role: "USER" }, server: { id: "u1", role: "USER", fullName: 'Nguyễn Văn A', employeeCode: 'nv0001', attendanceMode: 'NORMAL' }, push: 'off' });
     const t = h.text();
-    for (const s of ['Tôi', 'Nguyễn Văn A', 'MÃ: NV0001', 'Nhân viên', 'Nghỉ phép', 'Báo cáo ngày', 'Lịch sử check-in', 'Phiếu lương của tôi', 'Bảng công của tôi', 'Đã tắt', 'Mở cài đặt thông báo của máy', 'Giờ tiêu chuẩn', 'Hỗ trợ & báo lỗi', 'Quyền riêng tư', 'Đăng xuất khỏi thiết bị']) assert.ok(t.includes(s), s);
+    for (const s of ['Tôi', 'Nguyễn Văn A', 'Mã nhân viên: NV0001', 'Nhân viên', 'Nghỉ phép', 'Báo cáo ngày', 'Lịch sử check-in', 'Phiếu lương của tôi', 'Bảng công của tôi', 'Đã tắt', 'Mở cài đặt thông báo của máy', 'Giờ tiêu chuẩn', 'Hỗ trợ & báo lỗi', 'Quyền riêng tư', 'Đăng xuất khỏi thiết bị']) assert.ok(t.includes(s), s);
     for (const s of ['Danh bạ nhân sự', 'không có tab Lương', 'Phòng kỹ thuật', 'developer', 'Ngày nghỉ']) assert.ok(!t.includes(s), 'staff must not see ' + s);
     for (const [label, route] of [['Nghỉ phép', 'LeaveScreen'], ['Báo cáo ngày', 'ReportScreen'], ['Lịch sử check-in', 'CheckinHistory'], ['Phiếu lương của tôi', 'SalaryList'], ['Bảng công của tôi, có mục mới', 'PayrollList']]) { h.byLabel(label).props.onPress(); assert.equal(calls.navigate.at(-1), route, label); }
     assert.ok(t.includes('MỚI'), 'unread timesheet badge');

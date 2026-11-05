@@ -6,6 +6,7 @@ import { Eye, EyeOff, Check } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { theme } from '../../theme';
 import Button from '../ui/Button';
+import AnimatedCheck from '../ui/AnimatedCheck';
 
 export interface LoginNotice { tone: 'danger' | 'warn' | 'ok' | 'info'; title?: string; message: string }
 
@@ -35,8 +36,11 @@ export function NoticeBox({ notice }: { notice: LoginNotice }) {
   const tone = noticeTone[notice.tone];
   return (
     <View style={[form.notice, { backgroundColor: tone.bg }]} accessibilityRole={notice.tone === 'danger' ? 'alert' : undefined} accessibilityLiveRegion={notice.tone === 'danger' ? 'assertive' : 'polite'}>
-      {notice.title ? <Text style={[form.noticeTitle, { color: tone.fg }]}>{notice.title}</Text> : null}
-      <Text style={[form.noticeText, { color: tone.fg }]}>{notice.message}</Text>
+      {notice.tone === 'ok' ? <AnimatedCheck size={22} color={tone.fg} /> : null}
+      <View style={form.grow}>
+        {notice.title ? <Text style={[form.noticeTitle, { color: tone.fg }]}>{notice.title}</Text> : null}
+        <Text style={[form.noticeText, { color: tone.fg }]}>{notice.message}</Text>
+      </View>
     </View>
   );
 }
@@ -139,13 +143,13 @@ const LoginCard = forwardRef<LoginCardRef, LoginCardProps>(function LoginCard(
       </View>
 
       {isSuccess ? (
-        <NoticeBox notice={{ tone: 'ok', message: 'ĐĂNG NHẬP THÀNH CÔNG' }} />
+        <NoticeBox notice={{ tone: 'ok', message: 'Đăng nhập thành công' }} />
       ) : (
         <Button onPress={handlePressLogin} disabled={loading} variant="primary" size="lg" accessibilityLabel="Đăng nhập" haptic={false}>
           {loading ? (
             <View style={form.inline}>
               <ActivityIndicator color={theme.colors.onNavy} size="small" />
-              <Text style={form.buttonText}>ĐANG XÁC THỰC...</Text>
+              <Text style={form.buttonText}>Đang xác thực…</Text>
             </View>
           ) : <Text style={form.buttonText}>Đăng nhập</Text>}
         </Button>
@@ -184,7 +188,7 @@ export const form = StyleSheet.create({
   checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
   checkLabel: { ...theme.typography.body, color: c.ink, flex: 1 },
   buttonText: { ...theme.typography.bodyStrong, fontSize: 16, color: c.onNavy, marginLeft: theme.spacing.xs },
-  notice: { borderRadius: theme.radius.control, paddingVertical: 10, paddingHorizontal: theme.spacing.s3, gap: 2 },
+  notice: { flexDirection: 'row', alignItems: 'center', borderRadius: theme.radius.control, paddingVertical: 10, paddingHorizontal: theme.spacing.s3, gap: theme.spacing.sm },
   noticeTitle: { ...theme.typography.bodyStrong },
   noticeText: { ...theme.typography.body },
   divider: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },

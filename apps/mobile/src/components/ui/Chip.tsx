@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { theme } from '../../theme';
 
-// Calm status chip: tinted fill + text in the matching *-text colour. Never the only signal:
+// Calm status chip (radius 6, like the web): tinted fill + text in the matching *-text colour. Never the only signal:
 // the label always says the state in words.
 export type ChipTone = 'ok' | 'warn' | 'danger' | 'info' | 'mute';
 
@@ -35,7 +35,7 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.full },
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.sm },
   icon: { marginRight: theme.spacing.xs },
   label: { ...theme.typography.caption },
 });

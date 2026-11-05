@@ -15,10 +15,10 @@ export default function RouteWeek({ route, checkins, week }: { route: RouteModel
       <Text style={s.key}>Lộ trình hôm nay</Text>
       <View style={s.canvas}>
         {hasRoute ? <Svg width="100%" height={ROUTE_H} viewBox={`0 0 ${ROUTE_W} ${ROUTE_H}`}>
-          <Path d={route!.path} fill="none" stroke={b.blue} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
-          {route!.marks.map((m, i) => <Circle key={i} cx={m.x} cy={m.y} r={3.5} fill={c.surface} stroke={b.blue} strokeWidth={2} />)}
+          <Path d={route!.path} fill="none" stroke={c.navy} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          {route!.marks.map((m, i) => <Circle key={i} cx={m.x} cy={m.y} r={3.5} fill={c.surface} stroke={c.navy} strokeWidth={2} />)}
           {route!.start && <Circle cx={route!.start.x} cy={route!.start.y} r={4.5} fill={c.successText} />}
-          {route!.end && <Circle cx={route!.end.x} cy={route!.end.y} r={4.5} fill={b.coral} />}
+          {route!.end && <Circle cx={route!.end.x} cy={route!.end.y} r={4.5} fill={c.navy} />}
         </Svg> : <Text style={s.empty}>Lộ trình hiện khi GPS ghi trong ca</Text>}
       </View>
       <Text style={s.val}>{hasRoute ? km(route!.km) : '—'}</Text>
@@ -28,17 +28,17 @@ export default function RouteWeek({ route, checkins, week }: { route: RouteModel
       <Text style={s.key}>Tuần này</Text>
       <View style={s.days}>{week.days.map(d => <View key={d.label} style={s.day}>
         <View style={[s.cell, CELL[d.state]]} />
-        <Text style={[s.dayLabel, (d.state === 'live' || d.state === 'today') && { color: c.ink, fontWeight: '700' }]}>{d.label}</Text>
+        <Text style={[s.dayLabel, (d.state === 'live' || d.state === 'today') && { color: c.ink, fontWeight: '600' }]}>{d.label}</Text>
       </View>)}</View>
       <Text style={s.val}>{week.worked}/{week.elapsed} ngày</Text>
       <Text style={s.note}>đã vào ca trên máy này</Text>
     </View>
   </View>;
 }
-const c = theme.colors, b = theme.brand, t = theme.typography, sp = theme.spacing;
+const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const CELL = {
   worked: { backgroundColor: c.successText },
-  live: { backgroundColor: b.dotActive, borderWidth: 2, borderColor: c.successText },
+  live: { backgroundColor: c.successTint, borderWidth: 2, borderColor: c.successText },
   today: { backgroundColor: 'transparent', borderWidth: 1.5, borderStyle: 'dashed' as const, borderColor: c.inkSubtle },
   missed: { backgroundColor: c.warningTint },
   future: { backgroundColor: c.surfaceSunken },
@@ -46,13 +46,13 @@ const CELL = {
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: sp.s3 },
   tile: { flex: 1, minWidth: 0, padding: sp.s3, borderRadius: theme.radius.card, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, gap: 4 },
-  key: { ...t.captionBold, color: c.inkMuted },
+  key: { ...t.caption, color: c.inkMuted },
   canvas: { height: ROUTE_H, justifyContent: 'center' },
-  empty: { ...t.caption, color: c.inkSubtle },
-  val: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: c.ink, fontVariant: ['tabular-nums'] },
-  note: { ...t.caption, color: c.inkSubtle },
+  empty: { ...t.caption, color: c.inkMuted },
+  val: { fontSize: 18, lineHeight: 24, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
+  note: { ...t.caption, color: c.inkMuted },
   days: { height: ROUTE_H, flexDirection: 'row', alignItems: 'center', gap: 4 },
   day: { flex: 1, alignItems: 'center', gap: 4 },
-  cell: { width: '100%', height: 26, borderRadius: 6 },
-  dayLabel: { fontSize: 11, lineHeight: 14, color: c.inkSubtle },
+  cell: { width: '100%', height: 26, borderRadius: theme.radius.sm },
+  dayLabel: { fontSize: 13, lineHeight: 16, color: c.inkMuted },
 });

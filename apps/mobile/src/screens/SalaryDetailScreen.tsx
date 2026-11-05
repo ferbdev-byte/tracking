@@ -473,7 +473,7 @@ const styles = StyleSheet.create({
   section: { ...theme.typography.sectionTitle, color: c.ink },
   net: { ...theme.typography.mono, fontSize: 32, lineHeight: 40, fontWeight: '600', color: c.ink },
   money: { ...theme.typography.mono, color: c.ink },
-  moneyStrong: { ...theme.typography.mono, fontWeight: '700', color: c.ink },
+  moneyStrong: { ...theme.typography.mono, fontWeight: '600', color: c.ink },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },

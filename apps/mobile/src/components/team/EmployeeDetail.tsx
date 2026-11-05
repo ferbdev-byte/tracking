@@ -140,5 +140,5 @@ const s = StyleSheet.create({
   days: { flexDirection: 'row', gap: 4 },
   day: { flex: 1, alignItems: 'center', gap: 4 },
   cell: { width: '100%', height: 12, borderRadius: 6 },
-  dayLabel: { fontSize: 11, lineHeight: 14, color: c.inkSubtle },
+  dayLabel: { fontSize: 13, lineHeight: 16, color: c.inkMuted },
 });

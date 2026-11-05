@@ -5,7 +5,7 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Calm panel: surface + `line` hairline, radius 18 (direction A), no shadow. `outlined` marks a selected card
+// Calm panel: surface + `line` hairline, radius 12 (the web's card), no shadow. `outlined` marks a selected card
 // (navy border); `subtle` sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;
@@ -31,7 +31,7 @@ export default function Card({
   const scale = useRef(new Animated.Value(1)).current;
   const springTo = (toValue: number) => {
     if (!onPress || isReduceMotionEnabled()) return;
-    Animated.spring(scale, { toValue, useNativeDriver: true, friction: 8, tension: 60 }).start();
+    Animated.timing(scale, { toValue, duration: motionSpec.pressDuration, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
   };
 
   const inner = <View style={[styles.innerContainer, { padding: theme.spacing[padding] ?? theme.spacing.md }]}>{children}</View>;

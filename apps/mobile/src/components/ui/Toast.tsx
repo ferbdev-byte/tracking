@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Animated, TouchableOpacity, Platform } from 're
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from 'lucide-react-native';
 import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
+import AnimatedCheck from './AnimatedCheck';
 
 // Calm toast: surface + hairline + shadow-drawer; status shown by a tinted icon and words,
 // never by a coloured left border. Danger toasts are announced as alerts.
@@ -43,7 +44,7 @@ export default function Toast({ visible, message, type = 'info', duration = 3000
     if (visible) {
       const animDuration = isReduceMotionEnabled() ? 0 : theme.motion.durations.normal;
       Animated.parallel([
-        Animated.timing(translateY, { toValue: 0, duration: animDuration, easing: theme.motion.easing.decelerate, useNativeDriver: true }),
+        Animated.timing(translateY, { toValue: 0, duration: animDuration, easing: theme.motion.easing.taste, useNativeDriver: true }),
         Animated.timing(opacity, { toValue: 1, duration: animDuration, useNativeDriver: true }),
       ]).start();
       if (duration > 0) timer = setTimeout(handleDismiss, duration);
@@ -67,7 +68,7 @@ export default function Toast({ visible, message, type = 'info', duration = 3000
     >
       <View style={styles.container}>
         <View style={[styles.iconBox, { backgroundColor: tone.bg }]}>
-          <IconComponent size={18} color={tone.fg} strokeWidth={2} />
+          {type === 'success' ? <AnimatedCheck size={20} color={tone.fg} delay={theme.motion.durations.fast} /> : <IconComponent size={18} color={tone.fg} strokeWidth={2} />}
         </View>
         <Text style={styles.message} numberOfLines={3}>{message}</Text>
         <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Đóng thông báo">

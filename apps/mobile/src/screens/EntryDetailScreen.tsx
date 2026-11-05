@@ -130,7 +130,7 @@ const s = StyleSheet.create({
   gap: { gap: sp.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   section: { ...t.sectionTitle, color: c.ink, marginTop: sp.sm },
-  amount: { fontSize: 28, lineHeight: 36, fontWeight: '700', color: c.navy, fontVariant: ['tabular-nums'] },
+  amount: { fontSize: 28, lineHeight: 36, fontWeight: '600', color: c.ink, fontVariant: ['tabular-nums'] },
   body: { ...t.body, color: c.ink },
   strong: { ...t.bodyStrong, color: c.ink },
   hint: { ...t.caption, color: c.inkMuted },
