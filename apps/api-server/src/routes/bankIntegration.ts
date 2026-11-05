@@ -82,9 +82,9 @@ router.get("/metrics", safe(async (req, res) => {
   const from = req.query.from ? date(req.query.from) : null;
   const to = req.query.to ? date(req.query.to) : null;
   if (from && to && from > to) throw new AccountingError("Ngày bắt đầu phải trước ngày kết thúc.", 400);
-  res.json(await metrics.moneyMetrics(prisma, actor(req).organizationId, { from, to }));
+  res.json(await metrics.moneyMetrics(prisma, actor(req).organizationId, { from, to, role: actor(req).role }));
 }));
-router.get("/funding/suggestions", safe(async (req, res) => res.json(serialize(await funding.suggestions(prisma, actor(req).organizationId, { includeWeak: req.query.includeWeak === "1", sandbox: req.query.sandbox === "1" })))));
+router.get("/funding/suggestions", safe(async (req, res) => res.json(serialize(await funding.suggestions(prisma, actor(req).organizationId, { role: actor(req).role, includeWeak: req.query.includeWeak === "1", sandbox: req.query.sandbox === "1" })))));
 router.get("/funding/transfers", safe(async (req, res) => res.json({ data: serialize(await funding.listTransfers(prisma, actor(req).organizationId, req.query.sandbox === "1")) })));
 router.post("/funding/confirm", safe(async (req, res) => res.status(201).json(await prisma.$transaction((tx) => funding.confirm(tx, actor(req), req.body)))));
 router.post("/funding/:id/complete", safe(async (req, res) => res.json(await prisma.$transaction((tx) => funding.complete(tx, actor(req), req.params.id, req.body)))));

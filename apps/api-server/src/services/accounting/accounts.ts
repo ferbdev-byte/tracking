@@ -150,6 +150,12 @@ export async function update(tx: DB, actor: Actor, id: string, input: any) {
     throw new AccountingError("Tài khoản vừa được người khác cập nhật. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất.", 409, { code: "STALE_VERSION", currentVersion: before.version });
   const a = clean(input, before);
   requireAdminForTreatment(actor, a.bookTreatment, before.bookTreatment);
+  // privacy-compat: re-declaring a personal account as company-held would unmask its held lines. Once such lines exist, the holder stays PERSONAL.
+  if (before.holderType === "PERSONAL" && a.holderType !== "PERSONAL") {
+    const held = await tx.$queryRaw<any[]>`SELECT 1 FROM "AccountingBankTransaction" WHERE "accountId"=${before.id} AND "organizationId"=${actor.organizationId} AND "classification" IN ('UNCLASSIFIED','PERSONAL') LIMIT 1`;
+    if (held.length)
+      throw new AccountingError("Tài khoản cá nhân đã có giao dịch đang được giữ kín (chưa phân loại hoặc khoản riêng) nên không đổi chủ tài khoản được.", 409, { code: "HOLDER_LOCKED" });
+  }
   // Re-asking about a shared bank + last-4 on every edit would be noise: only ask when those two fields change.
   const identityUnchanged = (a.bankName ?? null) === (before.bankName ?? null) && (a.accountLast4 ?? null) === (before.accountLast4 ?? null);
   await guard(tx, actor.organizationId, a, input?.confirmDistinct === true || identityUnchanged, id);

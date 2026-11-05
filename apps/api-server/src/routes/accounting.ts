@@ -21,6 +21,7 @@ import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
 import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
+import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
 import * as cashbook from "../services/accounting/cashbook";
 import { afterAction } from "../services/accounting/notify";
 import { scanEnabled, scanReceipt } from "../services/accounting/receiptScan";
@@ -323,11 +324,11 @@ router.get(
     // Bank lines, split by the step that is missing (spec 34 §4): first classify, then book or match. Private (HELD) and test lines never appear.
     const SHOWN_LINE = Prisma.sql`b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
     const lineGroup = (name: string, cond: Prisma.Sql, label: string) => optionalGroup(name, async () => {
-      const rows = await prisma.$queryRaw<any[]>(Prisma.sql`SELECT b."id",COALESCE(a."name",b."account") AS account,b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",b."classification",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE ${SHOWN_LINE} AND ${cond} ORDER BY b."date" ASC,b."id" LIMIT ${TASK_LIMIT}`);
+      const rows = await prisma.$queryRaw<any[]>(Prisma.sql`SELECT b."id",COALESCE(a."name",b."account") AS account,a."holderType",b."reference",b."date",b."direction",b."amount"::text AS amount,b."description",b."classification",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE ${SHOWN_LINE} AND ${cond} ORDER BY b."date" ASC,b."id" LIMIT ${TASK_LIMIT}`);
       return {
         total: rows.length ? Number(rows[0].groupTotal) : 0,
-        items: rows.map((r) => ({
-          id: r.id, title: r.description, party: r.account, amount: String(r.amount), reference: r.reference,
+        items: rows.map((raw) => maskBankRow(raw, role)).map((r) => ({
+          id: r.id, title: r.description, party: r.account, amount: String(r.amount), reference: r.reference, masked: r.masked,
           date: isoDay(r.date), direction: r.direction, classification: r.classification,
           action: { label, target: { type: "BANK", id: r.id } },
         })),
@@ -336,7 +337,7 @@ router.get(
     queue("BANK_UNCLASSIFIED", "Phân loại dòng sao kê", "Chưa biết khoản tiền này là gì nên chưa tính vào đâu. Chọn loại đúng với bản chất của khoản tiền.",
       lineGroup("BANK_UNCLASSIFIED", Prisma.sql`b."classification"='UNCLASSIFIED'`, "Phân loại"));
     queue("BANK_TO_BOOK", "Ghi sổ dòng đã phân loại", "Đã biết là thu, chi, mua hàng hoặc tạm ứng nhưng chưa có hồ sơ. Tạo hồ sơ từ dòng này hoặc khớp với hồ sơ có sẵn.",
-      lineGroup("BANK_TO_BOOK", Prisma.sql`b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE')`, "Ghi sổ"));
+      lineGroup("BANK_TO_BOOK", Prisma.sql`b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`, "Ghi sổ"));
 
     // No statement typed in today for an accounting account without a live provider feed.
     queue("IMPORT_STATEMENT", "Nhập sao kê ACB", "Mỗi sáng nhập sao kê của tài khoản kế toán để các số liệu được cập nhật.",
@@ -739,14 +740,15 @@ router.get("/bank", safe(async(req,res)=>{
  const direction=String(req.query.direction||"ALL");if(!["ALL","IN","OUT"].includes(direction))throw new AccountingError("Chiều giao dịch không hợp lệ.",400);
  const label=String(req.query.classification||"ALL");if(label!=="ALL"&&!statements.CLASSIFICATIONS.includes(label))throw new AccountingError("Loại giao dịch không hợp lệ.",400);
  const reversed=Prisma.sql`EXISTS(SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=b."movementId" AND rev."organizationId"=b."organizationId")`;
- const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND (${account}='' OR b.account=${account}) AND (${accountId}='' OR b."accountId"=${accountId}) AND (${direction}='ALL' OR b.direction=${direction}) AND (${label}='ALL' OR b.classification=${label}) AND (${search}='' OR STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0 OR b.amount::text=${search})`;
+ const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND (${account}='' OR b.account=${account}) AND (${accountId}='' OR b."accountId"=${accountId}) AND (${direction}='ALL' OR b.direction=${direction}) AND (${label}='ALL' OR b.classification=${label}) AND (${search}='' OR ((${seesPrivateDetail(user.role)} OR NOT (COALESCE(acc."holderType",'')='PERSONAL' AND b.classification IN ('UNCLASSIFIED','PERSONAL'))) AND STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0) OR b.amount::text=${search})`;
  const status=state==='UNMATCHED'?Prisma.sql`b."movementId" IS NULL`:state==='MATCHED'?Prisma.sql`b."movementId" IS NOT NULL AND NOT (${reversed})`:state==='REVERSED'?reversed:Prisma.sql`TRUE`;
  const joins=Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId" LEFT JOIN "AccountingAccount" acc ON acc.id=b."accountId" AND acc."organizationId"=b."organizationId"`;
  const result=await prisma.$transaction(async tx=>{
  const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COUNT(*) FILTER(WHERE b.classification='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS unclassified,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing ${joins} WHERE ${base}`);
  const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status}`);
  const exporting=req.query.export==='1';if(exporting&&count[0].total>10000)throw new AccountingError("Xuất tối đa 10.000 giao dịch/lần. Thu hẹp khoảng ngày.",400);
- const rows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,acc.name AS "accountName",m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
+ const rawRows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,acc.name AS "accountName",acc."holderType",m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
+ const rows=rawRows.map(r=>maskBankRow(r,user.role));
  return {rows,summary:summary[0],total:count[0].total,hasMore:!exporting&&(page+1)*50<count[0].total,page};
  },{isolationLevel:'RepeatableRead'});
  const candidatePage=Number(req.query.candidatePage||0);if(!Number.isSafeInteger(candidatePage)||candidatePage<0||candidatePage>100000)throw new AccountingError("Trang khoản chi không hợp lệ.",400);
@@ -764,9 +766,9 @@ router.post("/bank/import",safe(async(req,res)=>{
 }));
 router.get("/bank/imports",safe(async(req,res)=>res.json({data:await statements.listImports(prisma,actor(req).organizationId,typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:undefined)})));
 router.post("/bank/classify",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.classify(tx,actor(req),req.body)))));
-router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.worklist(prisma,actor(req).organizationId,{accountId:req.query.accountId?uuid(req.query.accountId):null}))));
+router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.worklist(prisma,actor(req).organizationId,{accountId:req.query.accountId?uuid(req.query.accountId):null,role:actor(req).role}))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
-router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id)))));
+router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
 router.post("/bank/:id/unmatch",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.unmatchMovement(tx,actor(req),req.params.id,req.body)))));
 export default router;

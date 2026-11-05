@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
+import { maskBankRow, isProtectedLine, seesPrivateDetail, PRIVATE_LINE_MESSAGE } from "../accounting/privacy";
 import { AccountingError, date, text, uuid } from "../accounting/rules";
 import type { Actor } from "../accounting/workflow";
 
@@ -34,13 +35,13 @@ async function audit(tx: DB, actor: Actor, action: string, id: string, detail: u
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},${action},'AccountingFundingTransfer',${id},${JSON.stringify({ role: actor.role, result: "SUCCESS", ...(detail as object) })})`;
 }
 
-const LINE = `b."id",b."accountId",a."name" AS "accountName",b."direction",b."amount"::text AS amount,b."date"::text AS date,b."occurredAt",b."reference",b."referenceSource",b."description",b."visibility",b."classification",b."isSandbox"`;
+const LINE = `b."id",b."accountId",a."name" AS "accountName",a."holderType",b."direction",b."amount"::text AS amount,b."date"::text AS date,b."occurredAt",b."reference",b."referenceSource",b."description",b."visibility",b."classification",b."isSandbox"`;
 
 /**
  * Candidate pairs. Only lines that are still free (no movement, no transfer) are considered. A hidden (HELD) OUT leg of a
  * private account is revealed only through a STRONG match and with its description withheld.
  */
-export async function suggestions(db: DB, org: string, opts: { includeWeak?: boolean; sandbox?: boolean } = {}) {
+export async function suggestions(db: DB, org: string, opts: { includeWeak?: boolean; sandbox?: boolean; role?: string | null } = {}) {
   const sandbox = opts.sandbox === true;
   const lines = await db.$queryRaw<any[]>(
     Prisma.sql`SELECT ${Prisma.raw(LINE)} FROM "AccountingBankTransaction" b JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId"
@@ -61,7 +62,8 @@ export async function suggestions(db: DB, org: string, opts: { includeWeak?: boo
       if (!strong && (hidden(o) || hidden(i))) continue; // never reveal a private line on a weak guess
       if (!strong && !opts.includeWeak) continue;
       if (!(ev.some((e) => ["CLOSE_IN_TIME", "SAME_DAY", "SAME_BANK_REFERENCE"].includes(e.code)))) continue;
-      const mask = (l: any) => (hidden(l) ? { ...l, description: null, masked: true } : { ...l, masked: false });
+      // HELD lines stay hidden for everyone; an unclassified line of a personal account is readable only by the accountant (Đợt 1, T6)
+      const mask = (l: any) => (hidden(l) ? { ...l, description: null, masked: true } : maskBankRow(l, opts.role));
       pairs.push({ strength: strong ? "STRONG" : "WEAK", evidence: ev, out: mask(o), in: mask(i) });
     }
   }
@@ -72,7 +74,7 @@ export async function suggestions(db: DB, org: string, opts: { includeWeak?: boo
 }
 
 async function lockLine(tx: DB, org: string, id: string) {
-  const rows = await tx.$queryRaw<any[]>`SELECT b.*,a."bookTreatment" FROM "AccountingBankTransaction" b JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE b."id"=${uuid(id)} AND b."organizationId"=${org} FOR UPDATE OF b`;
+  const rows = await tx.$queryRaw<any[]>`SELECT b.*,a."bookTreatment",a."holderType" FROM "AccountingBankTransaction" b JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" WHERE b."id"=${uuid(id)} AND b."organizationId"=${org} FOR UPDATE OF b`;
   if (!rows.length) throw new AccountingError("Không tìm thấy dòng giao dịch.", 404);
   return rows[0];
 }
@@ -82,6 +84,13 @@ const free = async (tx: DB, line: any) => {
   const used = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingFundingTransfer" WHERE "outTxId"=${line.id} OR "inTxId"=${line.id}`;
   if (used.length) throw new AccountingError(`Giao dịch ${line.reference} đã thuộc một khoản tiền cấp khác.`, 409);
 };
+/** Linking a held line as funding re-labels it (and so reveals it): without proof that it is the funder's own transfer, only the accountant may do it. */
+function guardPrivate(actor: Actor, lines: any[], strong: boolean) {
+  if (strong || seesPrivateDetail(actor.role)) return;
+  if (lines.some((l) => l && isProtectedLine(l)))
+    throw new AccountingError(`${PRIVATE_LINE_MESSAGE} Chỉ ghép làm tiền cấp khi hai chân có cùng mã tham chiếu ngân hàng; nếu không, để kế toán xác nhận.`, 403, { code: "PRIVATE_LINE_ACCOUNTANT_ONLY" });
+}
+
 async function markFunding(tx: DB, actor: Actor, line: any, transferId: string) {
   if (line.classification !== "FUNDING")
     await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "classification"='FUNDING',"classifiedBy"=${actor.id},"classifiedAt"=NOW() WHERE "id"=${line.id}`;
@@ -118,6 +127,7 @@ export async function confirm(tx: DB, actor: Actor, input: any) {
     status = "CONFIRMED";
     amount = BigInt(out.amount);
   } else amount = BigInt((out ?? inn).amount);
+  guardPrivate(actor, [out, inn], !!(out && inn && isStrong(evidence)));
   const id = randomUUID();
   try {
     await tx.$executeRaw`INSERT INTO "AccountingFundingTransfer" ("id","organizationId","outTxId","inTxId","amount","status","evidence","note","createdBy","confirmedBy","confirmedAt") VALUES (${id},${actor.organizationId},${outId},${inId},${amount},${status},${JSON.stringify(evidence)}::jsonb,${note},${actor.id},${status === "CONFIRMED" ? actor.id : null},${status === "CONFIRMED" ? new Date() : null})`;
@@ -148,6 +158,7 @@ export async function complete(tx: DB, actor: Actor, id: string, input: any) {
   const ev = evidenceFor(out, inn);
   if (!prerequisite(ev)) throw new AccountingError("Hai giao dịch không cùng số tiền.", 409, { code: "AMOUNT_DIFFERS" });
   if (!isStrong(ev) && input?.acknowledgeWeak !== true) throw new AccountingError("Chưa có bằng chứng chắc chắn. Cần xác nhận rõ nếu đã tự kiểm chứng.", 409, { code: "WEAK_EVIDENCE", evidence: ev });
+  guardPrivate(actor, [newLeg], isStrong(ev));
   await tx.$executeRaw`UPDATE "AccountingFundingTransfer" SET "outTxId"=${outId},"inTxId"=${inId},"status"='CONFIRMED',"evidence"=${JSON.stringify(ev)}::jsonb,"confirmedBy"=${actor.id},"confirmedAt"=NOW() WHERE "id"=${t.id}`;
   await markFunding(tx, actor, newLeg, t.id);
   await audit(tx, actor, "BANK_FUNDING_CONFIRM", t.id, { status: "CONFIRMED", completedLeg: t.outTxId ? "IN" : "OUT", evidence: ev.map((e) => e.code), weakAcknowledged: input?.acknowledgeWeak === true });

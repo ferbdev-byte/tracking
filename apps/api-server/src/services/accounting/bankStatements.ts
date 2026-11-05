@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError, actualDate, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
+import { isProtectedLine, seesPrivateDetail } from "./privacy";
 
 /**
  * M1: manual bank-statement import per PHYSICAL account (AccountingAccount), preview, classification.
@@ -76,8 +77,11 @@ function withReference(p: ReturnType<typeof parseRow>, accountId: string, ordina
 
 async function loadAccount(db: DB, actor: Actor, accountId: unknown) {
   const id = uuid(accountId);
-  const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
+  const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive","holderType" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
+  // privacy-compat: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
+  if (rows[0].holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
+    throw new AccountingError("Sao kê tài khoản cá nhân của kế toán do kế toán nhập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_ACCOUNTANT_ONLY" });
   if (!rows[0].isActive) throw new AccountingError("Tài khoản này đã ngừng dùng. Bật lại trước khi nhập sao kê.", 409);
   if (rows[0].type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);
   return rows[0] as { id: string; name: string };
@@ -195,9 +199,12 @@ export async function classify(tx: DB, actor: Actor, input: any) {
   if (!CLASSIFICATIONS.includes(label)) throw new AccountingError("Loại giao dịch không hợp lệ.", 400);
   if (!Array.isArray(input?.ids) || !input.ids.length || input.ids.length > 100) throw new AccountingError("Chọn từ 1 đến 100 giao dịch.", 400);
   const ids = Array.from(new Set(input.ids.map((i: unknown) => uuid(i)))) as string[];
-  const rows = await tx.$queryRaw<any[]>`SELECT "id","direction","classification","movementId","reference" FROM "AccountingBankTransaction" WHERE "organizationId"=${actor.organizationId} AND "visibility"='SHARED' AND "isSandbox"=FALSE AND "id" = ANY(${ids}::text[]) ORDER BY "id" FOR UPDATE`;
+  const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
   if (rows.length !== ids.length) throw new AccountingError("Có giao dịch không tồn tại hoặc không thuộc tổ chức của bạn.", 404);
   for (const r of rows) {
+    // privacy-compat: only the accountant decides what a held line on a personal account is; anyone else re-labelling it would unmask its content.
+    if (!seesPrivateDetail(actor.role) && isProtectedLine(r))
+      throw new AccountingError("Giao dịch trên tài khoản cá nhân đang được giữ kín: chỉ kế toán phân loại.", 403, { code: "PRIVATE_LINE_ACCOUNTANT_ONLY" });
     if (r.movementId) throw new AccountingError(`Giao dịch ${r.reference} đã đối soát với một hồ sơ thu/chi nên không đổi loại ở đây.`, 409);
     if (ONLY_IN.includes(label) && r.direction !== "IN") throw new AccountingError(`Giao dịch ${r.reference} là tiền ra, không thể là “${label === "FUNDING" ? "tiền cấp" : "doanh thu"}”.`, 400);
     if (ONLY_OUT.includes(label) && r.direction !== "OUT") throw new AccountingError(`Giao dịch ${r.reference} là tiền vào, không thể là ${label === "PURCHASE" ? "mua hàng" : label === "ADVANCE" ? "tạm ứng" : "chi phí"}.`, 400);

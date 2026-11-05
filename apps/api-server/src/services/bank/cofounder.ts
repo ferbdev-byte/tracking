@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { date, serialize } from "../accounting/rules";
 import { flowSummary } from "./funding";
 import { listConnections } from "./connections";
+import { maskBankRow } from "../accounting/privacy";
 
 /**
  * Read-only views for the accountant and the co-founder (SUPER_ADMIN): what still needs work, the book balance, and who got how much money.
@@ -14,11 +15,11 @@ const POSTABLE = ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE"];
 /** A line the screens may show: real, proven (provider API or typed from a statement), shared. */
 const SHOWN = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
 
-const LINE_COLS = Prisma.sql`b."id",b."date",b."direction",b."amount"::text AS amount,b."reference",b."description",b."classification",b."verification",b."accountId",a."name" AS "accountName",a."bookTreatment"`;
+const LINE_COLS = Prisma.sql`b."id",b."date",b."direction",b."amount"::text AS amount,b."reference",b."description",b."classification",b."verification",b."accountId",a."name" AS "accountName",a."holderType",a."bookTreatment"`;
 const lineFrom = Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId"`;
 
 /** Work still to do, in the order a person would do it. Counts are exact; each list shows the 20 oldest. */
-export async function worklist(db: DB, org: string, opts: { accountId?: string | null } = {}) {
+export async function worklist(db: DB, org: string, opts: { accountId?: string | null; role?: string | null } = {}) {
   const acct = opts.accountId ?? null;
   const scope = Prisma.sql`b."organizationId"=${org} AND ${SHOWN} AND (${acct}::text IS NULL OR b."accountId"=${acct})`;
   // All reads below are independent: they are sent together (one wave of database round trips instead of ten).
@@ -27,12 +28,12 @@ export async function worklist(db: DB, org: string, opts: { accountId?: string |
       db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='IN'),0)::text AS "in",COALESCE(SUM(b."amount") FILTER (WHERE b."direction"='OUT'),0)::text AS "out" ${lineFrom} WHERE ${scope} AND ${where}`),
       db.$queryRaw<any[]>(Prisma.sql`SELECT ${LINE_COLS} ${lineFrom} WHERE ${scope} AND ${where} ORDER BY b."date" ASC,b."id" LIMIT 20`),
     ]);
-    return { count: t.n, in: t.in, out: t.out, items };
+    return { count: t.n, in: t.in, out: t.out, items: items.map((l: any) => maskBankRow(l, opts.role)) };
   };
   // Records the accountant booked as bank payments that never showed up on a statement/feed (older than STALE_DAYS): possible missing line or wrong record.
   const [unclassified, classifiedNotBooked, funding, internal, missingOnBank, [missingCount]] = await Promise.all([
   bucket(Prisma.sql`b."movementId" IS NULL AND b."classification"='UNCLASSIFIED'`),
-  bucket(Prisma.sql`b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE')`),
+  bucket(Prisma.sql`b."movementId" IS NULL AND b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`),
   bucket(Prisma.sql`b."classification"='FUNDING'`),
   bucket(Prisma.sql`b."classification"='INTERNAL_TRANSFER'`),
   db.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."reference",m."date",e."title",e."party"

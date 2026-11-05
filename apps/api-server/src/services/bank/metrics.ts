@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { date, serialize } from "../accounting/rules";
+import { isProtectedLine, seesPrivateDetail, MASKED_TEXT } from "../accounting/privacy";
 
 /**
  * ONE place that computes the money figures (spec 34, section 2). Web, mobile and notifications read these numbers and nothing else.
@@ -94,7 +95,7 @@ export function chainOrder(lines: Line[], opening: bigint | null): Line[] {
   return out;
 }
 
-export async function moneyMetrics(db: DB, org: string, opts: { from?: string | null; to?: string | null } = {}) {
+export async function moneyMetrics(db: DB, org: string, opts: { from?: string | null; to?: string | null; role?: string | null } = {}) {
   const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS "last4",a."holderType",a."bookTreatment",a."openingBalance"::text AS opening,a."openingDate"::text AS "openingDate",
       (SELECT c."shareScope" FROM "BankConnection" c WHERE c."accountId"=a."id" AND c."organizationId"=a."organizationId" AND c."status"<>'REVOKED' LIMIT 1) AS "shareScope",
       (SELECT MAX(i."createdAt") FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId") AS "lastImportAt"
@@ -211,7 +212,11 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
         items: ls.slice(0, 50).map((l) => ({
           id: l.id, direction: l.direction, amount: l.amount.toString(), classification: l.classification, label: LINE_LABELS[l.classification] ?? l.classification,
           // personal lines keep their privacy: amount and label only
-          description: l.classification === PERSONAL ? null : l.description, reference: l.classification === PERSONAL ? null : l.reference, matched: !!l.movementId,
+          // privacy-compat: a held line (personal account, unclassified or personal) shows no text to anyone but the accountant
+          ...(isProtectedLine({ holderType: a.holderType, classification: l.classification }) && !seesPrivateDetail(opts.role)
+            ? { description: MASKED_TEXT[l.classification] ?? MASKED_TEXT.UNCLASSIFIED, reference: null, masked: true }
+            : { description: l.classification === PERSONAL ? null : l.description, reference: l.classification === PERSONAL ? null : l.reference, masked: false }),
+          matched: !!l.movementId,
         })),
       });
     }

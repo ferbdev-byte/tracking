@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { AccountingError, text, uuid } from "./rules";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
+import { requirePrivateAccess } from "./privacy";
 
 /**
  * M2: the accountant turns ONE verified bank line into ONE income/expense record, in ONE database transaction, with no separate approver
@@ -41,6 +42,8 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   if (!plan) {
     const why = line.classification === "UNCLASSIFIED" ? "Phân loại giao dịch trước (doanh thu, chi phí, mua hàng hoặc tạm ứng)."
       : line.classification === "FUNDING" ? "Tiền cấp không phải thu/chi: ghi nhận ở phần tiền cấp, không tạo hồ sơ thu/chi."
+      : line.classification === "ADVANCE_RETURN" ? "Tiền hoàn ứng không phải doanh thu: hãy khớp với khoản hoàn ứng đã ghi (Quyết toán → Đã nhận hoàn tiền), không tạo khoản thu mới."
+      : line.classification === "PERSONAL" ? "Khoản riêng của chủ tài khoản không tạo hồ sơ công ty."
       : "Chuyển nội bộ không phải thu/chi: không tạo hồ sơ thu/chi.";
     throw new AccountingError(`Loại hiện tại của giao dịch không tạo hồ sơ thu/chi. ${why}`, 409, { code: "NOT_POSTABLE" });
   }
@@ -84,13 +87,18 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
 
 const dayMs = 86400000;
 /** Existing records that could be the same money, with the REASON for each suggestion. Nothing is matched automatically. */
-export async function candidatesFor(db: DB, org: string, lineId: string) {
-  const line = (await db.$queryRaw<any[]>(Prisma.sql`SELECT "id","direction","amount","date","reference","description","accountId","movementId" FROM "AccountingBankTransaction" WHERE "id"=${uuid(lineId)} AND "organizationId"=${org} AND ${POSTABLE_LINE}`))[0];
+export async function candidatesFor(db: DB, org: string, lineId: string, role?: string | null) {
+  const line = (await db.$queryRaw<any[]>(Prisma.sql`SELECT "id","direction","amount","date","reference","description","accountId","movementId","classification",(SELECT a."holderType" FROM "AccountingAccount" a WHERE a."id"="AccountingBankTransaction"."accountId") AS "holderType" FROM "AccountingBankTransaction" WHERE "id"=${uuid(lineId)} AND "organizationId"=${org} AND ${POSTABLE_LINE}`))[0];
   if (!line) throw new AccountingError("Không tìm thấy giao dịch hoặc giao dịch chưa được xác minh / đang giữ kín.", 404);
+  requirePrivateAccess(role, { holderType: line.holderType, classification: line.classification }, AccountingError);
   if (line.movementId) return { line: { id: line.id }, reconciled: true, candidates: [] as any[] };
-  const rows = await db.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."reference",m."date",m."accountId",e."title",e."party",e."kind"
+  // Đợt 1: a personal line is never matched to company records; a refund line only to recorded refunds; other labels never to refunds.
+  if (line.classification === "PERSONAL") return { line: { id: line.id }, reconciled: false, candidates: [] as any[], personal: true };
+  const kindRule = line.classification === "ADVANCE_RETURN" ? Prisma.sql`m."kind"='ADVANCE_RETURN'`
+    : line.classification === "UNCLASSIFIED" ? Prisma.sql`TRUE` : Prisma.sql`m."kind"<>'ADVANCE_RETURN'`;
+  const rows = await db.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."reference",m."date",m."accountId",e."title",e."party",e."kind",m."kind" AS "movementKind"
     FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
-    WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND m."direction"=${line.direction} AND m."amount"=${line.amount}
+    WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND ${kindRule} AND e."status"='APPROVED' AND m."direction"=${line.direction} AND m."amount"=${line.amount}
       AND (m."accountId" IS NULL OR m."accountId"=${line.accountId}) AND m."date" BETWEEN (${new Date(line.date).toISOString().slice(0, 10)}::date-10) AND (${new Date(line.date).toISOString().slice(0, 10)}::date+10)
       AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" rev WHERE rev."originalMovementId"=m."id")
       AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")
