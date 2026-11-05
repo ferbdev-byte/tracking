@@ -637,26 +637,27 @@ body {
   border: 1px solid rgba(255,255,255,0.12);
 }
 
-/* ── Leaflet Draw: nút sáng cùng hệ Calm (web restyle 06/11/2026) ── */
+/* ── Leaflet Draw Custom Styling (Liquid Glass Theme) ── */
 .leaflet-draw-toolbar {
-  background-color: #FFFFFF !important;
-  border: 1px solid #E1E5EB !important;
+  background-color: rgba(22, 32, 50, 0.95) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 8px !important;
-  box-shadow: 0 2px 8px rgba(18, 26, 43, 0.16) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
   overflow: hidden;
 }
 
 .leaflet-draw-toolbar a {
-  background-color: #FFFFFF !important;
-  border-bottom: 1px solid #E1E5EB !important;
-  /* Sprite gốc màu đen: để nguyên trên nền trắng, chỉ dịu bớt */
-  filter: opacity(0.75) !important;
-  transition: filter 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+  background-color: transparent !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+  /* Make the black spritesheet white */
+  filter: brightness(0) invert(1) opacity(0.7) !important;
+  transition: filter 0.15s ease !important;
 }
 
 .leaflet-draw-toolbar a:hover {
-  background-color: #EEF0F4 !important;
-  filter: none !important;
+  /* Just increase opacity on hover instead of background color, to avoid inversion issues */
+  filter: brightness(0) invert(1) opacity(1) !important;
 }
 
 .leaflet-draw-toolbar a:last-child {
@@ -665,10 +666,10 @@ body {
 
 /* Actions (Save, Cancel buttons) */
 .leaflet-draw-actions {
-  background: #FFFFFF !important;
-  border: 1px solid #E1E5EB !important;
+  background: rgba(22, 32, 50, 0.95) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 8px !important;
-  box-shadow: 0 2px 8px rgba(18, 26, 43, 0.16) !important;
+  backdrop-filter: blur(14px) !important;
   padding: 2px !important;
   margin-left: 10px !important;
 }
@@ -678,7 +679,7 @@ body {
 }
 
 .leaflet-draw-actions a {
-  color: #1B2F5B !important;
+  color: #93c5fd !important;
   background-color: transparent !important;
   border: none !important;
   font-weight: 600 !important;
@@ -688,8 +689,8 @@ body {
 }
 
 .leaflet-draw-actions a:hover {
-  color: #13234A !important;
-  background-color: #E8EDF7 !important;
+  color: #ffffff !important;
+  background-color: rgba(59, 130, 246, 0.3) !important;
 }
 
 /* Tooltip dark theme */
@@ -705,6 +706,20 @@ body {
 
 .leaflet-draw-tooltip::before {
   border-right-color: rgba(22, 32, 50, 0.95) !important;
+}
+
+/* ── EKG Heartbeat Monitor ────────────────────────────────────────── */
+.ekg-monitor path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: fp-ekg 2s infinite linear;
+}
+
+@keyframes fp-ekg {
+  0% { stroke-dashoffset: 60; }
+  40% { stroke-dashoffset: 0; }
+  80% { stroke-dashoffset: -60; }
+  100% { stroke-dashoffset: -60; }
 }
 
 .dark {
@@ -835,7 +850,7 @@ body {
 }
 
 /* UX pass: accessibility, interaction and data density (ui-ux-pro-max). */
-body :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #2F5BD3; outline-offset: 2px; }
+body :is(a, button, [role="button"], [role="tab"], summary, select, input, textarea, [tabindex]:not([tabindex="-1"])):focus-visible { outline: 2px solid #fa7d41; outline-offset: 2px; }
 body :is(button:not(:disabled), [role="button"], [role="tab"], summary, select, label[for]) { cursor: pointer; }
 body :is(button, [role="button"]):disabled { cursor: not-allowed; }
 body :is(table, .kpi-number, .fp-mission-summary, time) { font-variant-numeric: tabular-nums; }

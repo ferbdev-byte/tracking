@@ -51,11 +51,11 @@ assert.equal(getRouteTitle('/unknown/x'), 'Bảng điều khiển');
 assert.equal(getRouteTitle('/'), 'Bảng điều khiển');
 console.log('✓ 1. ROUTE_TITLES + getRouteTitle giữ nguyên như Header.tsx');
 
-// 2. Render: h1 route (web restyle 06/11/2026: bỏ nhãn thừa "Không gian làm việc"), vai trò tiếng Việt, nút Về Trang chủ (mobile, ≠ /)
+// 2. Render: h1 route, nhãn "Không gian làm việc", vai trò tiếng Việt (web restyle 06/11/2026), nút Về Trang chủ (mobile, ≠ /)
 let html = render();
 assert.ok(/<h1[^>]*>Đơn nghỉ phép<\/h1>/.test(html), 'h1 = tiêu đề route');
 assert.equal(count(html, '<h1'), 1);
-assert.ok(!html.includes('Không gian làm việc'), 'không còn nhãn thừa trên tiêu đề');
+assert.ok(html.includes('Không gian làm việc'));
 // SSR chưa chạy useEffect đọc tài khoản → vai trò mặc định ADMIN, hiển thị bằng tiếng Việt
 assert.ok(html.includes('>Quản trị viên<') && !html.includes('>ADMIN<'), 'vai trò hiển thị bằng tiếng Việt');
 assert.ok(/<button[^>]*title="Về Trang chủ"[^>]*aria-label="Về Trang chủ"/.test(html), 'nút Về Trang chủ');
@@ -64,7 +64,7 @@ html = render();
 assert.ok(/<h1[^>]*>Bảng điều khiển<\/h1>/.test(html));
 assert.ok(!html.includes('Về Trang chủ'), 'ở / không có nút Về Trang chủ');
 pathname = '/leaves';
-console.log('✓ 2. h1 theo route, không nhãn thừa, vai trò tiếng Việt, nút Về Trang chủ chỉ khi ≠ /');
+console.log('✓ 2. h1 theo route, nhãn Không gian làm việc, vai trò tiếng Việt, nút Về Trang chủ chỉ khi ≠ /');
 
 // 3. Tìm kiếm desktop + mobile (SH-053/054), chỉ báo real-time tĩnh (SH-055), chuông (SH-056/130)
 html = render();
@@ -73,7 +73,7 @@ assert.ok(html.includes('title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"'))
 assert.ok(html.includes('title="Tìm kiếm &amp; Điều hướng (Ctrl+K)"'));
 assert.ok(html.includes('Tìm kiếm nhanh...') && html.includes('Ctrl K'));
 assert.ok(html.includes('title="Hệ thống Real-time đang hoạt động"'));
-assert.ok(!html.includes('ekg-monitor'), 'icon real-time đứng yên (web restyle 06/11/2026: không chuyển động lặp không có nút dừng)');
+assert.ok(html.includes('class="ekg-monitor"') || html.includes('ekg-monitor'), 'icon EKG giữ animation hôm nay');
 assert.ok(html.includes('data-stub="notification-center"'), 'NotificationCenter giữ nguyên component');
 console.log('✓ 3. Hai nút tìm kiếm, chỉ báo real-time tĩnh, NotificationCenter được mount');
 

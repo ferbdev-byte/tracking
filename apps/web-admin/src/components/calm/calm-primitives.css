@@ -170,7 +170,7 @@
   gap: 8px;
   padding: 12px 24px;
   border-top: 1px solid var(--calm-line);
-  background: var(--calm-surface);
+  background: var(--calm-canvas);
 }
 @media (max-width: 767.98px) {
   .calm-drawer {

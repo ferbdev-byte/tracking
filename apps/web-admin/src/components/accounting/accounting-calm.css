@@ -215,7 +215,7 @@
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--calm-ink);
+  color: var(--calm-ink-muted);
 }
 .acct-label > .acct-input, .acct-label > .acct-textarea, .acct-label > select, .acct-label > input { margin-top: 4px; }
 .acct-field { margin-bottom: 12px; min-width: 0; }
@@ -401,7 +401,7 @@ select.acct-input { padding-right: 28px; }
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
-  color: var(--calm-ink-muted);
+  color: var(--calm-ink-subtle);
   background: var(--calm-surface-sunken);
   white-space: nowrap;
 }
@@ -493,18 +493,18 @@ select.acct-input { padding-right: 28px; }
 .acct .hover\:border-orange-400:hover { border-color: var(--calm-navy); }
 .acct .focus-visible\:outline-orange-400:focus-visible { outline-color: var(--calm-focus); }
 
-/* ── Điểm nhấn (04/11/2026, gọn lại 06/11/2026): màu chỉ nằm ở ô biểu tượng; thẻ và số giữ nền trắng, chữ mực
-   (taste-skill: giao diện 90–95% trung tính; không tím, không cam). Tên data-accent giữ nguyên để không đổi markup. ── */
-:is(.acct-task, .acct-metric)[data-accent="blue"]   { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
-:is(.acct-task, .acct-metric)[data-accent="violet"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
-:is(.acct-task, .acct-metric)[data-accent="red"]    { --acc: var(--calm-danger-text); --acc-bg: var(--calm-danger-tint); }
-:is(.acct-task, .acct-metric)[data-accent="green"]  { --acc: var(--calm-success-text); --acc-bg: var(--calm-success-tint); }
-:is(.acct-task, .acct-metric)[data-accent="amber"]  { --acc: var(--calm-warning-text); --acc-bg: var(--calm-warning-tint); }
-:is(.acct-task, .acct-metric)[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #E0F2EF; }
-:is(.acct-task, .acct-metric)[data-accent="orange"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
-:is(.acct-task, .acct-metric)[data-accent="slate"]  { --acc: var(--calm-ink-muted); --acc-bg: var(--calm-surface-sunken); }
+/* ── Điểm nhấn (04/11/2026): mỗi loại việc / số liệu có màu + biểu tượng riêng để nhận ra ngay; chỉ là trình bày. ── */
+:is(.acct-task, .acct-metric)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
+:is(.acct-task, .acct-metric)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
+:is(.acct-task, .acct-metric)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
+:is(.acct-task, .acct-metric)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
+:is(.acct-task, .acct-metric)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
+:is(.acct-task, .acct-metric)[data-accent="teal"]   { --acc: #0F766E; --acc-bg: #D7F5EF; }
+:is(.acct-task, .acct-metric)[data-accent="orange"] { --acc: #C2410C; --acc-bg: #FFE7DA; }
+:is(.acct-task, .acct-metric)[data-accent="slate"]  { --acc: #475467; --acc-bg: #EEF1F6; }
 
-.acct-task .acct-grph { align-items: center; background: var(--calm-surface); }
+.acct-task { border-color: color-mix(in srgb, var(--acc) 24%, var(--calm-line)); }
+.acct-task .acct-grph { align-items: center; background: color-mix(in srgb, var(--acc-bg) 60%, var(--calm-surface)); }
 .acct-task-icon {
   flex: none; width: 32px; height: 32px; border-radius: var(--calm-radius-sm);
   display: inline-flex; align-items: center; justify-content: center;
@@ -515,14 +515,19 @@ select.acct-input { padding-right: 28px; }
   min-width: 24px; height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 9999px;
   background: var(--acc); color: #fff; font: 600 13px/22px var(--calm-font-sans); text-align: center;
 }
-.acct-task .acct-rows > li { transition: background-color var(--calm-dur-out) var(--calm-ease); }
-.acct-task .acct-rows > li:hover { background: var(--calm-canvas); }
+.acct-task .acct-rows > li { transition: background-color .15s ease; }
+.acct-task .acct-rows > li:hover { background: color-mix(in srgb, var(--acc-bg) 35%, var(--calm-surface)); }
 
+.acct-metric[data-accent] {
+  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
+  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line));
+}
 .acct-metric-icon {
   width: 32px; height: 32px; border-radius: var(--calm-radius-sm); margin-bottom: 10px;
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--acc-bg); color: var(--acc);
 }
+.acct-metric[data-accent] .acct-metric-value { color: var(--acc); }
 @media (prefers-reduced-motion: reduce) { .acct-task .acct-rows > li { transition: none; } }
 
 /* ── Tiền & đối soát (spec 34 §8): flow diagram, figure codes, the bank = company + personal check ── */

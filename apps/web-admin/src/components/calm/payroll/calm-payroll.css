@@ -372,15 +372,15 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* ── Điểm nhấn (04/11/2026), cùng bảng màu với Kế toán: biểu tượng + màu riêng cho từng số liệu; chỉ là trình bày. ── */
 :is(.py-kpi, .py-pill)[data-accent="blue"]   { --acc: #1D4ED8; --acc-bg: #E2EBFF; }
-:is(.py-kpi, .py-pill)[data-accent="violet"] { --acc: var(--calm-navy); --acc-bg: var(--calm-navy-tint); }
-:is(.py-kpi, .py-pill)[data-accent="red"]    { --acc: var(--calm-danger-text); --acc-bg: var(--calm-danger-tint); }
-:is(.py-kpi, .py-pill)[data-accent="green"]  { --acc: var(--calm-success-text); --acc-bg: var(--calm-success-tint); }
-:is(.py-kpi, .py-pill)[data-accent="amber"]  { --acc: var(--calm-warning-text); --acc-bg: var(--calm-warning-tint); }
-/* 06/11/2026: thẻ nền trắng, số màu mực; màu chỉ ở ô biểu tượng (giống Kế toán) */
+:is(.py-kpi, .py-pill)[data-accent="violet"] { --acc: #6D28D9; --acc-bg: #EEE5FF; }
+:is(.py-kpi, .py-pill)[data-accent="red"]    { --acc: #B42318; --acc-bg: #FEE4E2; }
+:is(.py-kpi, .py-pill)[data-accent="green"]  { --acc: #0F6B45; --acc-bg: #DDF5E8; }
+:is(.py-kpi, .py-pill)[data-accent="amber"]  { --acc: #92400E; --acc-bg: #FFF0D6; }
 .py-kpi[data-accent] {
-  background: var(--calm-surface);
-  border-color: var(--calm-line); border-radius: var(--calm-radius-md); padding: 16px;
+  background: color-mix(in srgb, var(--acc-bg) 40%, var(--calm-surface));
+  border-color: color-mix(in srgb, var(--acc) 22%, var(--calm-line)); border-radius: var(--calm-radius-md); padding: 16px;
 }
+.py-kpi[data-accent] .py-kpi-v { color: var(--acc); }
 .py-kpi-icon {
   width: 32px; height: 32px; border-radius: var(--calm-radius-sm); margin-bottom: 10px;
   display: inline-flex; align-items: center; justify-content: center; background: var(--acc-bg); color: var(--acc);

@@ -125,7 +125,7 @@
 .calm-db-hero { flex: none; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; user-select: none; }
 .calm-db-hero-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-height: 32px; }
 .calm-db-hero-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--calm-success-text); flex: none; }
-.calm-db-hero-title { margin: 0; font-size: var(--calm-text-lead); line-height: 24px; font-weight: 600; color: var(--calm-ink); }
+.calm-db-hero-title { margin: 0; font-size: var(--calm-text-lead); line-height: 24px; font-weight: 600; color: var(--calm-ink-muted); }
 .calm-db-hero-band { position: relative; height: 72px; border-radius: 8px; overflow: hidden; background: var(--calm-navy); }
 
 /* ── DB-KPI: 4 thẻ lọc giảm nhấn ── */
@@ -486,7 +486,7 @@
 .calm-db-pulse-item--btn { cursor: pointer; }
 .calm-db-pulse-item--btn:hover { border-color: var(--p); }
 .calm-db-pulse-item--btn:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
-.calm-db-pulse-k { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); }
+.calm-db-pulse-k { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-subtle); }
 .calm-db-pulse-v { font-size: 15px; line-height: 20px; font-weight: 600; color: var(--p); min-width: 0; }
 .calm-db-pulse-n { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); min-width: 0; }
 .calm-db-pulse-bar { display: block; height: 6px; margin-top: 4px; border-radius: 9999px; background: var(--calm-surface-sunken); overflow: hidden; }

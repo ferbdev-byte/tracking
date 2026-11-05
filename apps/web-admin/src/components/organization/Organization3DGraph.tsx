@@ -47,7 +47,7 @@ function GraphScene({
       name: organizationName,
       type: 'org',
       pos: rootPos,
-      color: '#6E95F0',
+      color: '#fa5d19',
     });
 
     // Departments in orbit around root
@@ -69,7 +69,7 @@ function GraphScene({
       });
 
       // Link Root -> Dept
-      linkList.push([rootPos, deptPos, '#6E95F0']);
+      linkList.push([rootPos, deptPos, '#fa5d19']);
 
       // Teams under this department
       const deptTeams = teams.filter((t) => t.departmentId === dept.id);
@@ -110,7 +110,7 @@ function GraphScene({
 
       <ambientLight intensity={0.6} />
       <pointLight position={[0, 8, 4]} intensity={1.5} color="#ffffff" />
-      <pointLight position={[0, -6, 2]} intensity={0.8} color="#6E95F0" />
+      <pointLight position={[0, -6, 2]} intensity={0.8} color="#fa5d19" />
 
       {/* Connection Links */}
       {links.map((link, idx) => {

@@ -430,6 +430,50 @@ a.calm-dlg-card:focus-visible { outline: 2px solid var(--calm-focus); outline-of
 .calm-cfm-icon--danger { color: var(--calm-danger-text); }
 .calm-cfm-message { color: var(--calm-ink-muted); white-space: pre-wrap; line-height: 1.6; }
 
+/* ── WelcomeOverlay (tối theo artboard: nền ink, chữ trắng, Geist Mono) ── */
+.calm-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(18, 26, 43, 0.96);
+  color: #fff;
+  transition: opacity 0.35s;
+}
+.calm-welcome.is-fading { opacity: 0; pointer-events: none; }
+.calm-welcome-canvas { position: absolute; inset: 0; pointer-events: none; opacity: 0.5; }
+.calm-welcome-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 16px; gap: 8px; }
+.calm-welcome-logo {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--calm-navy);
+  color: #fff;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.08);
+}
+.calm-welcome-title {
+  margin: 0;
+  font-family: var(--calm-font-mono);
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.calm-welcome-caret { display: inline-block; width: 8px; height: 18px; background: rgba(255, 255, 255, 0.85); animation: calm-blink 1s steps(2) infinite; }
+.calm-welcome-sub { margin: 0; color: rgba(255, 255, 255, 0.75); }
+.calm-welcome-hint { margin-top: 12px; color: rgba(255, 255, 255, 0.55); font-size: 12px; line-height: 16px; font-weight: 500; }
+
 /* ── Trung tâm thông báo: nội dung ngăn (NotificationPanel) ── */
 .calm-noti {
   display: flex;
@@ -578,7 +622,9 @@ a.calm-dlg-card:focus-visible { outline: 2px solid var(--calm-focus); outline-of
 /* ── Chuyển động ── */
 @keyframes calm-dlg-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes calm-dlg-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes calm-blink { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .calm-dlg-root, .calm-dlg, .calm-ses-dialog[open] { animation: none; }
-  .calm-dlg-switch::after, .calm-set-bar > span { transition: none; }
+  .calm-welcome-caret { animation: none; }
+  .calm-dlg-switch::after, .calm-set-bar > span, .calm-welcome { transition: none; }
 }

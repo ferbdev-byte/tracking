@@ -85,7 +85,7 @@ export const LucianActivityRings = React.memo(function LucianActivityRings({
     },
     {
       name: 'Tín hiệu GPS',
-      color: '#0F766E', // Teal (no violet: taste-skill)
+      color: '#8b5cf6', // Violet
       actualRate: liveRate,
       targetRate: DEFAULT_LIVE_SIGNAL_TARGET_PERCENT,
       radius: 28,

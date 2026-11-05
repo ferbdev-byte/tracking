@@ -148,6 +148,7 @@ export function CalmHeader() {
           </button>
         )}
         <div className="calm-header-titles">
+          <span className="calm-header-caption">Không gian làm việc</span>
           <h1 className="calm-header-title">{getRouteTitle(pathname)}</h1>
         </div>
       </div>
@@ -178,7 +179,7 @@ export function CalmHeader() {
 
         {/* Chỉ báo real-time: tĩnh như hôm nay (SH-055, chưa gắn isConnected) */}
         <span className="calm-header-live" title="Hệ thống Real-time đang hoạt động" role="img" aria-label="Real-time đang hoạt động">
-          <Activity size={20} aria-hidden="true" />
+          <Activity size={20} className="ekg-monitor" aria-hidden="true" />
         </span>
 
         <NotificationCenter />

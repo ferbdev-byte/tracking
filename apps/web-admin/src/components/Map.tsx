@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useState, useCallback, memo } from 'react';
 import { getCompanyLocation } from '../config/mapConfig';
-import { Building2, Layers, Map as MapIcon, Maximize2, MapPin, Satellite } from 'lucide-react';
+import { Building2, Maximize2, MapPin, Layers, Satellite, Map as MapIcon } from 'lucide-react';
 import AnimatedEmployeeMarker from './AnimatedEmployeeMarker';
 import GeofenceLayer from './GeofenceLayer';
 
@@ -181,19 +181,21 @@ function LayerSegmentedToggle({
 }) {
   const MODES: { key: MapMode; icon: React.ElementType; label: string }[] = [
     { key: 'satellite', icon: Satellite, label: 'Vệ tinh' },
-    { key: 'hybrid',    icon: Layers,    label: 'Hybrid'  },
-    { key: 'streets',   icon: MapIcon,   label: 'Phố'     },
+    { key: 'hybrid', icon: Layers, label: 'Hybrid' },
+    { key: 'streets', icon: MapIcon, label: 'Phố' },
   ];
 
   return (
     <div
       style={{
         display: 'flex',
-        background: '#FFFFFF',
-        border: '1px solid #E1E5EB',
-        borderRadius: 8,
+        background: 'rgba(8,15,32,0.88)',
+        border: '1px solid rgba(255,255,255,0.14)',
+        borderRadius: 10,
         overflow: 'hidden',
-        boxShadow: '0 2px 8px rgba(18,26,43,0.16)',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
         userSelect: 'none',
         WebkitUserSelect: 'none',
       }}
@@ -208,26 +210,25 @@ function LayerSegmentedToggle({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 6,
-              minHeight: 36,
-              padding: '0 12px',
+              gap: 5,
+              padding: '8px 13px',
               fontSize: 13,
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: 'pointer',
               border: 'none',
-              borderLeft: idx > 0 ? '1px solid #E1E5EB' : 'none',
+              borderLeft: idx > 0 ? '1px solid rgba(255,255,255,0.1)' : 'none',
               outline: 'none',
               userSelect: 'none',
               WebkitUserSelect: 'none',
-              color: isActive ? '#FFFFFF' : '#4A5568',
-              background: isActive ? '#1B2F5B' : 'transparent',
-              transition: 'background-color 0.2s cubic-bezier(.2,.8,.2,1), color 0.2s cubic-bezier(.2,.8,.2,1)',
+              color: isActive ? '#ffffff' : 'rgba(240,244,255,0.55)',
+              background: isActive ? 'rgba(37,99,235,0.85)' : 'transparent',
+              transition: 'background 0.15s, color 0.15s',
               whiteSpace: 'nowrap',
               fontFamily: 'inherit',
               WebkitTapHighlightColor: 'transparent',
             }}
             onMouseEnter={(e) => {
-              if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = '#EEF0F4';
+              if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'rgba(255,255,255,0.07)';
             }}
             onMouseLeave={(e) => {
               if (!isActive) (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
@@ -278,14 +279,14 @@ function MapOverlayControls({
   // Shared button style
   const btnBase: React.CSSProperties = {
     display: 'flex', alignItems: 'center', gap: 7,
-    border: '1px solid #E1E5EB',
-    borderRadius: 8,
+    border: '1px solid rgba(255,255,255,0.14)',
+    borderRadius: 9,
     cursor: 'pointer',
     userSelect: 'none', WebkitUserSelect: 'none',
-    transition: 'background-color 0.2s cubic-bezier(.2,.8,.2,1), border-color 0.2s cubic-bezier(.2,.8,.2,1)',
-    boxShadow: '0 2px 8px rgba(18,26,43,0.16)',
+    backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+    transition: 'background 0.15s, border-color 0.15s, box-shadow 0.15s',
     outline: 'none',
-    color: '#121A2B',
+    color: '#f0f4ff',
     whiteSpace: 'nowrap', fontFamily: 'inherit',
     WebkitTapHighlightColor: 'transparent',
   };
@@ -306,13 +307,13 @@ function MapOverlayControls({
           <button
             style={{
               ...btnBase,
-              minHeight: 40,
-              padding: '0 16px',
-              fontSize: 14,
-              fontWeight: 600,
-              color: '#FFFFFF',
-              background: homeHover ? '#13234A' : '#1B2F5B',
-              borderColor: homeHover ? '#13234A' : '#1B2F5B',
+              padding: '10px 18px',
+              fontSize: 13,
+              fontWeight: 800,
+              letterSpacing: '0.02em',
+              background: homeHover ? 'rgba(30,64,130,0.95)' : 'rgba(10,18,38,0.90)',
+              borderColor: homeHover ? 'rgba(96,165,250,0.55)' : 'rgba(255,255,255,0.14)',
+              boxShadow: homeHover ? '0 4px 20px rgba(59,130,246,0.3)' : '0 2px 12px rgba(0,0,0,0.45)',
             }}
             onClick={goHome}
             onMouseEnter={() => setHomeHover(true)}
@@ -328,12 +329,11 @@ function MapOverlayControls({
             <button
               style={{
                 ...btnBase,
-                minHeight: 36,
-                padding: '0 14px',
+                padding: '8px 14px',
                 fontSize: 13,
-                fontWeight: 600,
-                background: fitHover ? '#EEF0F4' : '#FFFFFF',
-                borderColor: fitHover ? '#8A94A3' : '#E1E5EB',
+                fontWeight: 700,
+                background: fitHover ? 'rgba(20,40,80,0.90)' : 'rgba(10,18,38,0.78)',
+                borderColor: fitHover ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.10)',
               }}
               onClick={fitAll}
               onMouseEnter={() => setFitHover(true)}
@@ -353,16 +353,16 @@ function MapOverlayControls({
         <div
           className="pointer-events-auto calm-map-legend"
           style={{
-            background: '#FFFFFF',
-            border: '1px solid #E1E5EB',
-            borderRadius: 8,
-            boxShadow: '0 2px 8px rgba(18,26,43,0.16)',
-            padding: '10px 14px',
+            background: 'rgba(8,15,32,0.86)',
+            border: '1px solid rgba(255,255,255,0.09)',
+            borderRadius: 10,
+            backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+            padding: '9px 13px',
             display: 'flex', flexDirection: 'column', gap: 5,
             userSelect: 'none', WebkitUserSelect: 'none',
           }}
         >
-          <p style={{ fontSize: 13, fontWeight: 600, color: '#121A2B', margin: 0 }}>
+          <p style={{ fontSize: 13, fontWeight: 800, color: 'rgba(255,255,255,0.38)', margin: 0 }}>
             Trạng thái
           </p>
           {[
@@ -372,32 +372,32 @@ function MapOverlayControls({
             { color: '#94a3b8', label: 'Chưa có cập nhật' },
           ].map(({ color, label }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: color }} />
-              <span style={{ fontSize: 13, fontWeight: 500, color: '#4A5568' }}>{label}</span>
+              <div style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, background: color, boxShadow: `0 0 6px ${color}99` }} />
+              <span style={{ fontSize: 13, fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>{label}</span>
             </div>
           ))}
           {markerCount > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 7, borderTop: '1px solid #E1E5EB', paddingTop: 6, marginTop: 2 }}>
-              <MapPin size={12} style={{ color: '#1B2F5B', flexShrink: 0 }} aria-hidden="true" />
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#1B2F5B' }}>{markerCount} nhân viên</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 5, marginTop: 2 }}>
+              <MapPin size={10} style={{ color: '#60a5fa', flexShrink: 0 }} aria-hidden="true" />
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#93c5fd' }}>{markerCount} nhân viên</span>
             </div>
           )}
         </div>
         
         {/* BOTTOM-RIGHT: Custom Zoom Controls */}
-        <div className="pointer-events-auto flex flex-col shadow-[0_2px_8px_rgba(18,26,43,0.16)] rounded-lg overflow-hidden border border-[#E1E5EB] bg-white">
+        <div className="pointer-events-auto flex flex-col gap-1 shadow-[0_4px_20px_rgba(0,0,0,0.4)] rounded-lg overflow-hidden border border-white/10">
           <button
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); map.zoomIn(); }}
-            className="w-10 h-10 flex items-center justify-center bg-white hover:bg-[#EEF0F4] active:bg-[#E1E5EB] text-[#121A2B] transition-colors"
+            className="w-10 h-10 flex items-center justify-center bg-[#162032]/95 hover:bg-blue-600/20 active:bg-blue-600/40 text-slate-200 hover:text-white backdrop-blur-md transition-colors"
             title="Phóng to"
             aria-label="Phóng to"
           >
             <span className="text-xl font-medium leading-none">+</span>
           </button>
-          <div className="w-10 h-[1px] bg-[#E1E5EB]" />
+          <div className="w-10 h-[1px] bg-white/10" />
           <button
             onClick={(e) => { e.preventDefault(); e.stopPropagation(); map.zoomOut(); }}
-            className="w-10 h-10 flex items-center justify-center bg-white hover:bg-[#EEF0F4] active:bg-[#E1E5EB] text-[#121A2B] transition-colors"
+            className="w-10 h-10 flex items-center justify-center bg-[#162032]/95 hover:bg-blue-600/20 active:bg-blue-600/40 text-slate-200 hover:text-white backdrop-blur-md transition-colors"
             title="Thu nhỏ"
             aria-label="Thu nhỏ"
           >

@@ -37,7 +37,24 @@
   transform-origin: 50% 15%;
 }
 
-/* Có thông báo chưa đọc: chỉ hiện số đếm; chuông không lắc (taste-skill: không xoay). Tên class không trùng utility "ring" của Tailwind. */
+/* Có thông báo chưa đọc: chuông lắc một lần như trước. Tên class đổi từ "ring" sang "has-unread" vì "ring" trùng utility
+   của Tailwind và vẽ thêm một viền vuông quanh chuông (lỗi cũ). */
+.u074-bell.has-unread svg {
+  animation: u074-ring 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes u074-ring {
+  10% { transform: rotate(18deg); }
+  25% { transform: rotate(-16deg); }
+  40% { transform: rotate(12deg); }
+  55% { transform: rotate(-8deg); }
+  70% { transform: rotate(4deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u074-bell.has-unread svg { animation: none; }
+}
 
 .u074-badge {
   position: absolute;

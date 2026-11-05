@@ -545,7 +545,7 @@ function LayerSegmentedToggle({
   ];
 
   return (
-    <div className="flex bg-white border border-[#E1E5EB] rounded-lg overflow-hidden shadow-[0_2px_8px_rgba(18,26,43,0.16)] select-none">
+    <div className="flex bg-[rgba(8,15,32,0.88)] border border-white/15 rounded-xl overflow-hidden backdrop-blur-md shadow-lg select-none">
       {MODES.map(({ key, icon: Icon, label }, idx) => {
         const isActive = mode === key;
         return (
@@ -558,12 +558,12 @@ function LayerSegmentedToggle({
               onModeChange(key);
             }}
             title={`Chế độ ${label}`}
-            className={`flex items-center gap-1.5 px-3 min-h-9 text-xs font-semibold transition-colors border-none outline-none cursor-pointer ${
-              idx > 0 ? 'border-l border-[#E1E5EB]' : ''
+            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold transition-all border-none outline-none cursor-pointer ${
+              idx > 0 ? 'border-l border-white/10' : ''
             } ${
               isActive
-                ? 'bg-[#1B2F5B] text-white'
-                : 'bg-transparent text-[#4A5568] hover:bg-[#EEF0F4]'
+                ? 'bg-blue-600/85 text-white'
+                : 'bg-transparent text-slate-300 hover:bg-white/10'
             }`}
           >
             <Icon size={15} aria-hidden="true" />
@@ -650,7 +650,7 @@ function DashboardMapOverlayControls({
             type="button"
             onClick={goHome}
             title="Đưa bản đồ về vị trí công ty"
-            className="flex items-center gap-2 px-4 min-h-10 rounded-lg bg-[#1B2F5B] hover:bg-[#13234A] border border-[#1B2F5B] text-white text-sm font-semibold shadow-[0_2px_8px_rgba(18,26,43,0.16)] transition-colors active:scale-[.985]"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0a1226]/90 hover:bg-[#1e40af]/90 border border-white/15 text-white text-xs font-bold shadow-lg backdrop-blur-md transition-all active:scale-95"
           >
             <Building2 size={15} strokeWidth={2.5} />
             <span className="hidden sm:inline">Về Công ty</span>
@@ -662,7 +662,7 @@ function DashboardMapOverlayControls({
               type="button"
               onClick={fitAll}
               title="Hiển thị tất cả nhân viên"
-              className="flex items-center gap-1.5 px-3 min-h-9 rounded-lg bg-white hover:bg-[#EEF0F4] border border-[#E1E5EB] text-[#121A2B] text-xs font-semibold shadow-[0_2px_8px_rgba(18,26,43,0.16)] transition-colors active:scale-[.985]"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0a1226]/80 hover:bg-[#1e293b]/90 border border-white/10 text-slate-200 text-xs font-medium shadow-md backdrop-blur-md transition-all active:scale-95"
             >
               <Maximize2 size={13} />
               <span className="hidden sm:inline">Fit tất cả</span>
@@ -674,8 +674,8 @@ function DashboardMapOverlayControls({
       {/* ── BOTTOM SECTION ── */}
       <div className="flex justify-between items-end gap-4 pb-2">
         {/* Bottom-Left: Legend */}
-        <div className="pointer-events-auto bg-white border border-[#E1E5EB] rounded-lg p-3 flex flex-col gap-1.5 shadow-[0_2px_8px_rgba(18,26,43,0.16)] select-none calm-map-legend">
-          <p className="text-xs font-semibold text-[#121A2B] mb-0.5">
+        <div className="pointer-events-auto bg-[rgba(8,15,32,0.88)] border border-white/10 rounded-xl backdrop-blur-md p-3 flex flex-col gap-1.5 shadow-lg select-none calm-map-legend">
+          <p className="text-xs font-extrabold text-slate-400 mb-0.5">
             Trạng thái
           </p>
           {[
@@ -687,15 +687,15 @@ function DashboardMapOverlayControls({
             <div key={label} className="flex items-center gap-2">
               <div
                 className="w-2 h-2 rounded-full flex-shrink-0"
-                style={{ background: color }}
+                style={{ background: color, boxShadow: `0 0 6px ${color}99` }}
               />
-              <span className="text-xs font-medium text-[#4A5568]">{label}</span>
+              <span className="text-xs font-medium text-slate-200">{label}</span>
             </div>
           ))}
           {markerCount > 0 && (
-            <div className="flex items-center gap-1.5 border-t border-[#E1E5EB] pt-1.5 mt-0.5">
-              <MapPin size={12} className="text-[#1B2F5B] flex-shrink-0" />
-              <span className="text-xs font-semibold text-[#1B2F5B]">
+            <div className="flex items-center gap-1.5 border-t border-white/10 pt-1.5 mt-0.5">
+              <MapPin size={11} className="text-blue-400 flex-shrink-0" />
+              <span className="text-xs font-bold text-blue-300">
                 {markerCount} nhân viên
               </span>
             </div>
@@ -703,7 +703,7 @@ function DashboardMapOverlayControls({
         </div>
 
         {/* Bottom-Right: Zoom Controls */}
-        <div className="pointer-events-auto flex flex-col rounded-lg overflow-hidden border border-[#E1E5EB] shadow-[0_2px_8px_rgba(18,26,43,0.16)] bg-white">
+        <div className="pointer-events-auto flex flex-col gap-1 rounded-xl overflow-hidden border border-white/10 shadow-xl bg-[#162032]/95 backdrop-blur-md">
           <button
             type="button"
             onClick={(e) => {
@@ -711,13 +711,13 @@ function DashboardMapOverlayControls({
               e.stopPropagation();
               map?.zoomIn();
             }}
-            className="w-10 h-10 flex items-center justify-center text-[#121A2B] hover:bg-[#EEF0F4] active:bg-[#E1E5EB] text-lg font-semibold transition-colors"
+            className="w-9 h-9 flex items-center justify-center text-slate-200 hover:text-white hover:bg-blue-600/20 active:bg-blue-600/40 text-lg font-bold transition-colors"
             title="Phóng to"
             aria-label="Phóng to"
           >
             +
           </button>
-          <div className="w-full h-[1px] bg-[#E1E5EB]" />
+          <div className="w-full h-[1px] bg-white/10" />
           <button
             type="button"
             onClick={(e) => {
@@ -725,7 +725,7 @@ function DashboardMapOverlayControls({
               e.stopPropagation();
               map?.zoomOut();
             }}
-            className="w-10 h-10 flex items-center justify-center text-[#121A2B] hover:bg-[#EEF0F4] active:bg-[#E1E5EB] text-lg font-semibold transition-colors"
+            className="w-9 h-9 flex items-center justify-center text-slate-200 hover:text-white hover:bg-blue-600/20 active:bg-blue-600/40 text-lg font-bold transition-colors"
             title="Thu nhỏ"
             aria-label="Thu nhỏ"
           >

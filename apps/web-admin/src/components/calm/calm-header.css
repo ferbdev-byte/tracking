@@ -42,6 +42,19 @@
 }
 /* Titles keep a floor so a crowded header truncates the search box, not the page title. */
 .calm-header-titles { display: flex; flex-direction: column; min-width: 120px; }
+.calm-header-caption {
+  display: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--fp-text-muted);
+}
+@media (min-width: 640px) {
+  .calm-header-caption { display: block; }
+}
 .calm-header-title {
   margin: 0;
   font-size: 18px;
@@ -148,7 +161,7 @@
   color: var(--calm-navy);
 }
 .calm-avatar--super { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
-.calm-avatar--it { background: var(--calm-surface-sunken); color: var(--calm-ink); }
+.calm-avatar--it { background: #EDE9FE; color: #5B21B6; }
 .calm-header-user { display: none; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 @media (min-width: 768px) {
   .calm-header-user { display: flex; }
