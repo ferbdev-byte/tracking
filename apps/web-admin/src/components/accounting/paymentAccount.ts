@@ -9,6 +9,11 @@ export type AccountChoice =
   | { state: "one"; account: CatalogAccount }
   | { state: "many"; options: CatalogAccount[] };
 
+/** Said the same way wherever a bank account is still missing (statement import, bank transfer, overview, my work). */
+export const NO_BANK_ACCOUNT = "Chưa thiết lập tài khoản ngân hàng để nhập sao kê hoặc ghi nhận chuyển khoản.";
+export const NO_BANK_ACCOUNT_HELP =
+  "SUPER_ADMIN khai báo tài khoản ở Thiết lập › Tài khoản & quỹ. Trong lúc chờ, thu chi bằng tiền mặt, tạm ứng và công nợ vẫn dùng bình thường.";
+
 export const isCompanyBankAccount = (a: CatalogAccount) => a.type === "BANK" && a.isActive && a.bookTreatment === "COMPANY";
 
 export function accountChoice(list: CatalogAccount[] | null): AccountChoice {
@@ -28,7 +33,7 @@ export const defaultAccountId = (c: AccountChoice) => (c.state === "one" ? c.acc
 export function accountBlocker(method: string, accountId: string, c: AccountChoice): string | null {
   if (method !== "BANK") return null;
   if (c.state === "loading") return "Đang tải danh sách tài khoản…";
-  if (c.state === "none") return "Chưa có tài khoản kế toán nên chưa ghi được chuyển khoản.";
+  if (c.state === "none") return NO_BANK_ACCOUNT;
   if (c.state === "many" && !c.options.some((o) => o.id === accountId)) return "Chọn tài khoản đã chuyển hoặc nhận tiền.";
   return null;
 }

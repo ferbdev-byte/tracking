@@ -5,7 +5,7 @@ import HistoryTrail from "./HistoryTrail";
 import ReceiptScan from "./ReceiptScan";
 import VisualGuide from "../guide/VisualGuide";
 import MyWork from "./MyWork";
-import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount } from "./paymentAccount";
+import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
 import EntryWizard from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned } from "./entryForm";
@@ -1843,8 +1843,8 @@ export default function AccountingWorkspace() {
                       return (
                         <Field label={label}>
                           <p className="acct-alert" role="alert">
-                            Chưa có tài khoản kế toán nên chưa ghi được chuyển khoản. Nhờ chủ khai báo tài khoản ACB của kế toán ở{" "}
-                            <Link href="/accounting/accounts" className="acct-link">Thiết lập › Tài khoản</Link> (chọn “tính vào sổ công ty”). Nếu trả bằng tiền mặt, chọn Tiền mặt ở trên.
+                            {NO_BANK_ACCOUNT} SUPER_ADMIN khai báo tài khoản ở{" "}
+                            <Link href="/accounting/accounts" className="acct-link">Thiết lập › Tài khoản & quỹ</Link>. Nếu trả bằng tiền mặt, chọn Tiền mặt ở trên.
                           </p>
                         </Field>
                       );

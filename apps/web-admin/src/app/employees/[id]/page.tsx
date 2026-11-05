@@ -38,6 +38,7 @@ const MapLibreRoute = dynamic(() => import('../../../components/map/MapLibreRout
 
 import { calculateGpsDistance } from '../../../lib/distance';
 import { getDepartments, getTeams, Department, Team } from '../../../lib/organizationApi';
+import { ASSIGNABLE_ROLE_OPTIONS, assignableRoleValue, roleHint } from '../../../components/calm/org/accountsLogic';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 import { getTodayDateStringGMT7, addDaysToDateString } from '../../../lib/dateUtils';
@@ -120,13 +121,12 @@ export default function EmployeeDetailPage() {
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [roles, setRoles] = useState<any[]>([]);
   const [selectedCheckinId, setSelectedCheckinId] = useState<string | null>(null);
 
   // Profile Edit State
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({
-    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: '', roleId: ''
+    fullName: '', employeeCode: '', phone: '', email: '', position: '', departmentId: '', teamId: '', role: ''
   });
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -142,7 +142,7 @@ export default function EmployeeDetailPage() {
         position: employeeInfo.position || '',
         departmentId: employeeInfo.departmentId || '',
         teamId: employeeInfo.teamId || '',
-        roleId: employeeInfo.roleId || '',
+        role: assignableRoleValue(employeeInfo.role),
       });
     }
     setAvatarFile(null);
@@ -167,7 +167,7 @@ export default function EmployeeDetailPage() {
           position: editForm.position,
           departmentId: editForm.departmentId || null,
           teamId: editForm.teamId || null,
-          ...(canAssignRole && editForm.roleId && editForm.roleId !== employeeInfo?.roleId ? { roleId: editForm.roleId } : {}),
+          ...(canAssignRole && editForm.role && editForm.role !== assignableRoleValue(employeeInfo?.role) ? { role: editForm.role } : {}),
         })
       });
       if (!res.ok) {
@@ -249,11 +249,10 @@ export default function EmployeeDetailPage() {
       setFitRouteRequest(prev => prev + 1);
 
       if (!employeeInfo || employeeInfo.id !== employeeId) {
-        const [accRes, depts, allTeams, rolesRes] = await Promise.all([
+        const [accRes, depts, allTeams] = await Promise.all([
           authFetch(`${API_URL}/api/v1/admin/accounts`),
           getDepartments().catch(() => []),
           getTeams().catch(() => []),
-          authFetch(`${API_URL}/api/v1/admin/roles`).catch(() => ({ ok: false, json: () => [] }))
         ]);
         if (request !== historyRequest.current) return;
         if (accRes.ok) {
@@ -265,10 +264,6 @@ export default function EmployeeDetailPage() {
         }
         setDepartments(depts);
         setTeams(allTeams);
-        if (rolesRes.ok) {
-          const r = await rolesRes.json();
-          if (Array.isArray(r)) setRoles(r);
-        }
       }
     } catch (err: any) {
       if (request === historyRequest.current) setError(err.message);
@@ -852,19 +847,26 @@ export default function EmployeeDetailPage() {
             </div>
 
             {canAssignRole && !['IT', 'SUPER_ADMIN'].includes(employeeInfo?.role) && (
-              <div>
+              <div style={{ gridColumn: '1 / -1' }}>
                 <label className="calm-label" htmlFor="calm-pf-role">Phân quyền</label>
                 <select
                   id="calm-pf-role"
-                  value={editForm.roleId}
-                  onChange={e => setEditForm({...editForm, roleId: e.target.value})}
+                  value={editForm.role}
+                  onChange={e => setEditForm({...editForm, role: e.target.value})}
                   className="calm-input"
+                  aria-describedby="calm-pf-role-hint"
                 >
                   <option value="" disabled>-- Chọn vai trò --</option>
-                  {roles.filter(r => ['USER', 'MANAGER', 'ADMIN'].includes(r.name)).map(r => (
-                    <option key={r.id} value={r.id}>{r.name} {r.isSystem ? '(Hệ thống)' : ''}</option>
+                  {ASSIGNABLE_ROLE_OPTIONS.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
+                <p id="calm-pf-role-hint" className="calm-caption" style={{ marginTop: 4 }}>
+                  {editForm.role ? roleHint(editForm.role) : ''}
+                  {editForm.role && editForm.role !== assignableRoleValue(employeeInfo?.role)
+                    ? ' Khi lưu, người này bị đăng xuất khỏi mọi thiết bị và đăng nhập lại để dùng vai trò mới.'
+                    : ''}
+                </p>
               </div>
             )}
           </div>

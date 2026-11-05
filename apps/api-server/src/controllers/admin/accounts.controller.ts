@@ -10,14 +10,44 @@ import { authService } from './_shared';
 import { canManageAccountRole } from '../../utils/accountAuthority';
 import { sanitizeUserForViewer, sanitizeUsersForViewer } from '../../utils/sanitizeUser';
 
-const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN'];
+// Roles a SUPER_ADMIN may give through the account forms. SUPER_ADMIN and IT are never assignable here.
+const ASSIGNABLE_ROLES = ['USER', 'MANAGER', 'ADMIN', 'ACCOUNTANT'];
+const ROLE_NOT_ASSIGNABLE = 'Chỉ được cấp vai trò Nhân viên (USER), Quản lý (MANAGER), Quản trị (ADMIN) hoặc Kế toán (ACCOUNTANT).';
 const displayRole = (name: string) => name === 'EMPLOYEE' ? 'USER' : name;
+
+/**
+ * The organisation's ACCOUNTANT role. A database may have none yet: then the organisation's own role is created once
+ * (serialised by an advisory lock), WITHOUT extra RBAC permissions — accounting and payroll screens are opened by the
+ * role name itself (ACCOUNTING_ROLES), so the accountant gets nothing else by default.
+ */
+async function accountantRole(organizationId: string): Promise<{ id: string; created: boolean }> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`role:ACCOUNTANT:${organizationId}`}))`;
+    const found = await tx.role.findFirst({
+      where: { name: 'ACCOUNTANT', OR: [{ organizationId }, { organizationId: null, isSystem: true }] },
+      orderBy: { organizationId: { sort: 'asc', nulls: 'last' } },
+    });
+    if (found) return { id: found.id, created: false };
+    const role = await tx.role.create({ data: { name: 'ACCOUNTANT', organizationId, isSystem: false, description: 'Kế toán' } });
+    return { id: role.id, created: true };
+  });
+}
+
 async function resolveAssignableRole(organizationId: string, role: unknown, roleId?: unknown) {
   if (role !== undefined && (typeof role !== 'string' || !ASSIGNABLE_ROLES.includes(role))) return null;
   if (roleId !== undefined && (typeof roleId !== 'string' || !roleId)) return null;
+  if (role === 'ACCOUNTANT' && roleId === undefined) {
+    const r = await accountantRole(organizationId);
+    return { role: 'ACCOUNTANT', roleId: r.id, roleCreated: r.created };
+  }
   const resolved = await prisma.role.findFirst({ where: { ...(roleId ? { id: roleId as string } : { name: role === 'USER' ? 'EMPLOYEE' : role as string }), OR: [{ organizationId }, { organizationId: null, isSystem: true }] } });
   if (!resolved || !ASSIGNABLE_ROLES.includes(displayRole(resolved.name)) || (role !== undefined && displayRole(resolved.name) !== role)) return null;
-  return { role: displayRole(resolved.name), roleId: resolved.id };
+  return { role: displayRole(resolved.name), roleId: resolved.id, roleCreated: false };
+}
+
+function auditRoleCreated(req: AuthorizedRequest, assigned: { role: string; roleId: string; roleCreated: boolean }) {
+  if (!assigned.roleCreated) return;
+  logAuditEvent({ req, action: 'ROLE_CREATE', resourceType: 'Role', resourceId: assigned.roleId, metadata: { name: assigned.role, permissions: 0 } });
 }
 
 export const getRoles = async (req: AuthorizedRequest, res: Response) => {
@@ -84,7 +114,8 @@ export const createAccount = async (req: AuthorizedRequest, res: Response) => {
     const authUser = req.authUser!;
     if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được tạo tài khoản và cấp vai trò.' });
     const assignedRole = await resolveAssignableRole(authUser.organizationId, req.body.role ?? 'USER', req.body.roleId);
-    if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
+    if (!assignedRole) return res.status(400).json({ error: ROLE_NOT_ASSIGNABLE });
+    auditRoleCreated(req, assignedRole);
     const { username, password, fullName, employeeCode, phone, email, position, department, departmentId, teamId, attendanceMode, attendanceExemptNote } = req.body;
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
@@ -367,12 +398,15 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
     }
 
     const roleChanging = (role !== undefined && role !== existing.role) || (roleId !== undefined && roleId !== existing.roleId);
-    let assignedRole: { role: string; roleId: string } | null = null;
+    let assignedRole: { role: string; roleId: string; roleCreated: boolean } | null = null;
     if (roleChanging) {
       if (authUser.role !== 'SUPER_ADMIN') return res.status(403).json({ error: 'Chỉ SUPER_ADMIN được thay đổi vai trò.' });
       if (['IT', 'SUPER_ADMIN'].includes(existing.role)) return res.status(403).json({ error: 'Không thay đổi tài khoản đặc biệt qua form nhân viên.' });
       assignedRole = await resolveAssignableRole(authUser.organizationId, role, roleId);
-      if (!assignedRole) return res.status(400).json({ error: 'Chỉ được cấp USER, MANAGER hoặc ADMIN.' });
+      if (!assignedRole) return res.status(400).json({ error: ROLE_NOT_ASSIGNABLE });
+      auditRoleCreated(req, assignedRole);
+      // the same role again (e.g. the form re-sends it) is not a change
+      if (assignedRole.roleId === existing.roleId && assignedRole.role === existing.role) assignedRole = null;
     }
 
     // Chỉ SUPER_ADMIN mới được đổi cờ theo dõi ngoài ca
@@ -435,7 +469,9 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
         department,
         ...(departmentId !== undefined && { departmentId: departmentId || null }),
         ...(teamId !== undefined && { teamId: teamId || null }),
-        ...(assignedRole || {}),
+        // A new role ends every open session: the old token can no longer act with the old role, and the person signs in
+        // again to see the screens of the new one.
+        ...(assignedRole ? { role: assignedRole.role, roleId: assignedRole.roleId, sessionsRevokedAt: new Date() } : {}),
         ...(attendanceMode !== undefined && { attendanceMode }),
         ...(attendanceExemptNote !== undefined && { attendanceExemptNote: attendanceExemptNote || null }),
         ...(allowTrackingWithoutShift !== undefined && { allowTrackingWithoutShift: Boolean(allowTrackingWithoutShift) })
@@ -471,13 +507,13 @@ export const updateProfile = async (req: AuthorizedRequest, res: Response) => {
       });
     }
 
-    if (roleId !== undefined && roleId !== existing.roleId) {
+    if (assignedRole) {
       logAuditEvent({
         req,
         action: 'USER_ROLE_CHANGE',
         resourceType: 'User',
         resourceId: id,
-        metadata: { oldRoleId: existing.roleId, newRoleId: roleId, username: existing.username }
+        metadata: { oldRole: existing.role, newRole: assignedRole.role, oldRoleId: existing.roleId, newRoleId: assignedRole.roleId, username: existing.username, sessionsRevoked: true }
       });
       sendPushNotification(
         id, 

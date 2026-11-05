@@ -21,7 +21,7 @@ test('SUPER_ADMIN resolves roleId and legacy role together', async () => {
   const res = response(); await updateProfile(request('SUPER_ADMIN', { roleId: 'manager-role' }), res);
   expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'MANAGER', roleId: 'manager-role' }) }));
 });
-test.each(['IT', 'SUPER_ADMIN', 'ACCOUNTANT'])('even SUPER_ADMIN cannot grant %s through this form', async role => {
+test.each(['IT', 'SUPER_ADMIN'])('even SUPER_ADMIN cannot grant %s through this form', async role => {
   db.role.findFirst.mockResolvedValue({ id: 'special', name: role });
   const res = response(); await updateProfile(request('SUPER_ADMIN', { roleId: 'special' }), res);
   expect(res.status).toHaveBeenCalledWith(400); expect(db.user.update).not.toHaveBeenCalled();
@@ -36,8 +36,15 @@ test('existing special accounts cannot be downgraded through employee form', asy
   const res = response(); await updateProfile(request('SUPER_ADMIN', { role: 'USER' }), res);
   expect(res.status).toHaveBeenCalledWith(403); expect(db.user.update).not.toHaveBeenCalled();
 });
-test('role picker lists only the three assignable roles', async () => {
+// Owner decision 2026-11-05: a SUPER_ADMIN grants and revokes the accountant role on the web (no IT, no SQL).
+test('SUPER_ADMIN can grant ACCOUNTANT; the old sessions end so the old token cannot act with the old role', async () => {
+  db.role.findFirst.mockResolvedValue({ id: 'accountant-role', name: 'ACCOUNTANT' });
+  const res = response(); await updateProfile(request('SUPER_ADMIN', { roleId: 'accountant-role' }), res);
+  expect(res.status).not.toHaveBeenCalledWith(400);
+  expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'ACCOUNTANT', roleId: 'accountant-role', sessionsRevokedAt: expect.any(Date) }) }));
+});
+test('role picker lists only the four assignable roles', async () => {
   db.role.findMany.mockResolvedValue(['EMPLOYEE','MANAGER','ADMIN','IT','SUPER_ADMIN','ACCOUNTANT'].map(name => ({ id: name, name })));
   const res = response(); await getRoles(request('SUPER_ADMIN', {}), res);
-  expect(res.json.mock.calls[0][0].map((role: any) => role.name)).toEqual(['USER','MANAGER','ADMIN']);
+  expect(res.json.mock.calls[0][0].map((role: any) => role.name)).toEqual(['USER','MANAGER','ADMIN','ACCOUNTANT']);
 });

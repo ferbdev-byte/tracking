@@ -3,7 +3,7 @@
 import React, { type RefObject } from 'react';
 import Link from 'next/link';
 import { Building2, Check, Database, KeyRound, Lock, Power, Search, ShieldAlert, Trash2, UserPlus, Users } from 'lucide-react';
-import { ROLE_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, accountDepartmentTeam, accountInitials, formatViDate, isAdminLikeRole, resolveAvatarUrl, roleDisplayText, type Account, type AccountsTab } from './accountsLogic';
+import { ASSIGNABLE_ROLE_OPTIONS, ROLE_FILTER_OPTIONS, STATUS_FILTER_OPTIONS, accountDepartmentTeam, accountInitials, formatViDate, isAdminLikeRole, resolveAvatarUrl, roleDisplayText, roleHint, type Account, type AccountsTab } from './accountsLogic';
 import { ButtonTabs, tabPanelProps } from './ButtonTabs';
 import { FormDrawer } from './FormDrawer';
 import './org.css';
@@ -306,12 +306,10 @@ export function CreateAccountDrawer({
       </label>
       <div className="calm-org-field">
         <label htmlFor="new-account-role" className="calm-org-label">Vai trò</label>
-        <select id="new-account-role" className="calm-org-input" value={role} onChange={(e) => onRoleChange(e.target.value)}>
-          <option value="USER">USER - Nhân viên</option>
-          <option value="MANAGER">MANAGER - Quản lý</option>
-          <option value="ADMIN">ADMIN - Quản trị</option>
+        <select id="new-account-role" className="calm-org-input" value={role} onChange={(e) => onRoleChange(e.target.value)} aria-describedby="new-account-role-hint">
+          {ASSIGNABLE_ROLE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <span className="calm-org-cap">Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.</span>
+        <span id="new-account-role-hint" className="calm-org-cap">{roleHint(role)} Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.</span>
       </div>
       <div className="calm-org-grid-2">
         <label className="calm-org-field">

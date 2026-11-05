@@ -7,6 +7,7 @@ import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { useFunder, fundedTitle, funderLabel, funderHint } from "./funderName";
+import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
 import { Metrics, figure, checkView, asOfText, groupRows, dayView, rangeFrom, statusView, transactionRows, sourceText, basisOf } from "./moneyLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -71,7 +72,8 @@ export default function MoneyOverview() {
   if (!m) return <StateBlock kind="loading" title="Đang tính số liệu tiền…" lines={4} />;
   if (!m.hasCompanyAccount) return (
     <section className="acct-card" aria-labelledby="money-none">
-      <h2 id="money-none" className="acct-h2">Chưa có tài khoản kế toán</h2>
+      <h2 id="money-none" className="acct-h2">{NO_BANK_ACCOUNT}</h2>
+      <p className="acct-caption mt-1">{NO_BANK_ACCOUNT_HELP}</p>
       <p className="acct-caption mt-1">Chủ khai báo tài khoản ACB của kế toán là “Tài khoản cá nhân kế toán · dùng thu/chi hộ công ty”, kèm số dư đầu ngày D, phần tiền công ty trong số dư đó và ngày D. Sau đó các số tiền đã cấp, đã chi và đang quản lý mới tính được.</p>
       <Link href="/accounting/accounts" className="acct-btn mt-2">Mở Thiết lập › Tài khoản</Link>
     </section>

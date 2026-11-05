@@ -141,6 +141,14 @@ assert.deepEqual(f({ filterStatus: 'DISABLED' }), ['u-emp']);
 assert.deepEqual(f({ filterStatus: 'ACTIVE', filterDept: 'd1' }), ['u-sa']);
 assert.equal(logic.roleDisplayText('SUPER_ADMIN'), 'SUPER ADMIN');
 assert.equal(logic.roleDisplayText('EMPLOYEE'), 'USER');
+// Kế toán (owner decision 2026-11-05): SUPER_ADMIN cấp được qua form; SUPER_ADMIN/IT không bao giờ có trong danh sách
+assert.equal(logic.roleDisplayText('ACCOUNTANT'), 'KẾ TOÁN');
+assert.deepEqual(logic.ASSIGNABLE_ROLE_OPTIONS.map((o: { value: string }) => o.value), ['USER', 'MANAGER', 'ADMIN', 'ACCOUNTANT']);
+assert.equal(logic.assignableRoleValue('EMPLOYEE'), 'USER');
+assert.equal(logic.assignableRoleValue('ACCOUNTANT'), 'ACCOUNTANT');
+assert.equal(logic.assignableRoleValue('IT'), '');
+assert.equal(logic.assignableRoleValue('SUPER_ADMIN'), '');
+assert.match(logic.roleHint('ACCOUNTANT'), /Không gian Kế toán/);
 assert.equal(logic.isAdminLikeRole('IT'), true);
 assert.equal(logic.isAdminLikeRole('MANAGER'), false);
 assert.equal(logic.resolveTeamOnDepartmentChange(teams, 't1', 'd1'), 't1');
@@ -198,7 +206,7 @@ assert.ok(/role="dialog"[^>]*aria-modal="true"/.test(html) && html.includes('>Th
 assert.ok(html.includes('Username *') && html.includes('placeholder="nv_nguyenvan_a"') && /<input[^>]*placeholder="nv_nguyenvan_a"[^>]*required/.test(html));
 assert.ok(html.includes('Họ và Tên') && html.includes('Mật khẩu khởi tạo *') && /autocomplete="new-password"/i.test(html) &&html.includes('aria-label="Hiện mật khẩu"') && html.includes('Từ 6 ký tự trở lên'));
 assert.ok(html.includes('Mã NV') && html.includes('text-transform:uppercase'));
-assert.ok(html.includes('>USER - Nhân viên</option>') && html.includes('>MANAGER - Quản lý</option>') && html.includes('>ADMIN - Quản trị</option>') && html.includes('Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.'));
+assert.ok(html.includes('>USER - Nhân viên</option>') && html.includes('>MANAGER - Quản lý</option>') && html.includes('>ADMIN - Quản trị</option>') && html.includes('>ACCOUNTANT - Kế toán</option>') && html.includes('Chỉ SUPER_ADMIN được cấp hoặc đổi vai trò.'));
 assert.ok(html.includes('>-- Chưa gán phòng ban --</option>') && /<select[^>]*disabled[^>]*>[^]*?-- Chọn phòng ban trước --/.test(html));
 assert.ok(html.includes('>Tạo Tài Khoản</button>') && html.includes('>Đóng</button>'));
 html = render((p) => { p.createDrawer.open = true; p.createDrawer.departmentId = 'd1'; p.createDrawer.error = 'Vui lòng nhập đầy đủ Username và Password'; });

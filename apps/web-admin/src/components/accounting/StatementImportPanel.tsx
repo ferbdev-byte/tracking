@@ -8,6 +8,7 @@ import {
 } from "./statementImport";
 import type { Account } from "./accountCatalogLogic";
 import { StateBlock } from "../calm/StateBlock";
+import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Item = { line: number; status: "NEW" | "DUPLICATE" | "CONFLICT" | "INVALID"; message: string; referenceSource?: string };
@@ -182,8 +183,8 @@ export default function StatementImportPanel({ onImported }: { onImported: () =>
     return (
       <StateBlock
         kind="empty"
-        title="Chưa có tài khoản ngân hàng nào được khai báo."
-        message="Khai báo tài khoản thực tế trước để nhập sao kê theo từng tài khoản."
+        title={NO_BANK_ACCOUNT}
+        message={NO_BANK_ACCOUNT_HELP}
         actionLabel="Mở “Tài khoản & quỹ”"
         actionHref="/accounting/accounts"
       />

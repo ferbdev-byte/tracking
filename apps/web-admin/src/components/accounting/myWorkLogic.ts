@@ -1,6 +1,7 @@
 /** Pure rules for "Việc của tôi" (spec 34 §3–§5): which row leads where, and the end-of-day / end-of-month checks. No fetching. */
 import { money, dateLabel } from "./types";
 import type { Metrics } from "./moneyLogic";
+import { NO_BANK_ACCOUNT } from "./paymentAccount";
 
 export type TaskItem = { id: string; kind?: string; title: string; party?: string; amount?: string; remaining?: string; advanceBalance?: string; dueDate?: string | null; overdue?: boolean; date?: string | null; direction?: string; lastDate?: string | null; strength?: string; action: { label: string; target: { type: string; id: string; periodId?: string | null } } };
 export type TaskGroup = { id: string; title: string; hint: string; owner?: string; total: number; items: TaskItem[] };
@@ -64,7 +65,7 @@ export function dayChecks(t: Tasks, m: Metrics | null): Check[] {
   const imp = has(t, "IMPORT_STATEMENT"), un = has(t, "BANK_UNCLASSIFIED"), book = has(t, "BANK_TO_BOOK"), doc = has(t, "MISSING_DOCUMENT");
   const diff = m?.s7.amount ?? null;
   return [
-    { ok: m?.hasCompanyAccount === false ? null : !imp, text: imp ? "Chưa nhập sao kê hôm nay" : m?.hasCompanyAccount === false ? "Chưa có tài khoản kế toán để nhập sao kê" : "Sao kê đã nhập hôm nay", href: imp ? "/accounting/bank#nhap-sao-ke" : undefined },
+    { ok: m?.hasCompanyAccount === false ? null : !imp, text: imp ? "Chưa nhập sao kê hôm nay" : m?.hasCompanyAccount === false ? NO_BANK_ACCOUNT : "Sao kê đã nhập hôm nay", href: imp ? "/accounting/bank#nhap-sao-ke" : undefined },
     { ok: !un, text: un ? `Còn ${un.total} dòng sao kê chưa phân loại` : "Mọi dòng sao kê đã phân loại", href: un ? "/accounting/worklist" : undefined },
     { ok: !book, text: book ? `Còn ${book.total} dòng đã phân loại chưa ghi sổ` : "Mọi dòng thu chi đã ghi sổ hoặc ghép", href: book ? "/accounting/worklist" : undefined },
     m?.balanceCheck?.state === "UNVERIFIED"

@@ -81,7 +81,31 @@ export function isAdminLikeRole(role: string): boolean {
 export function roleDisplayText(role: string): string {
   if (role === 'SUPER_ADMIN') return 'SUPER ADMIN';
   if (role === 'EMPLOYEE') return 'USER';
+  if (role === 'ACCOUNTANT') return 'KẾ TOÁN';
   return role;
+}
+
+/** Vai trò SUPER_ADMIN được cấp qua form tạo/sửa tài khoản (khớp ASSIGNABLE_ROLES của API). SUPER_ADMIN và IT không bao giờ có ở đây. */
+export const ASSIGNABLE_ROLE_OPTIONS = [
+  { value: 'USER', label: 'USER - Nhân viên' },
+  { value: 'MANAGER', label: 'MANAGER - Quản lý' },
+  { value: 'ADMIN', label: 'ADMIN - Quản trị' },
+  { value: 'ACCOUNTANT', label: 'ACCOUNTANT - Kế toán' },
+] as const;
+
+/** Vai trò hiện tại → giá trị trong danh sách trên (`EMPLOYEE` cũ = `USER`); vai trò khác trả '' (không đổi qua form). */
+export function assignableRoleValue(role: string | null | undefined): string {
+  const v = role === 'EMPLOYEE' ? 'USER' : role ?? '';
+  return ASSIGNABLE_ROLE_OPTIONS.some((o) => o.value === v) ? v : '';
+}
+
+/** Một câu nói vai trò được mở những gì — hiện ngay dưới ô chọn. */
+export function roleHint(role: string): string {
+  if (role === 'ACCOUNTANT')
+    return 'Kế toán mở được Không gian Kế toán: Việc của tôi, hồ sơ thu chi, sao kê & đối soát, tạm ứng, công nợ. Không quản trị được tài khoản hay hệ thống.';
+  if (role === 'ADMIN') return 'Quản trị nhân sự, phòng ban và tài khoản nhân viên; không vào được Kế toán.';
+  if (role === 'MANAGER') return 'Quản lý nhân viên trong phòng/đội được giao.';
+  return 'Nhân viên: chấm công, nghỉ phép, báo cáo của chính mình.';
 }
 
 export function accountInitials(acc: Pick<Account, 'fullName' | 'username'>): string {

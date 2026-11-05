@@ -25,7 +25,7 @@ test("preselect only when there is exactly one; never guess among several", () =
   assert.equal(defaultAccountId(accountChoice([])), "");
 });
 test("save is blocked for a bank payment without a valid account, never for cash", () => {
-  assert.match(accountBlocker("BANK", "", accountChoice([]))!, /Chưa có tài khoản kế toán/);
+  assert.match(accountBlocker("BANK", "", accountChoice([]))!, /Chưa thiết lập tài khoản ngân hàng để nhập sao kê hoặc ghi nhận chuyển khoản/);
   assert.match(accountBlocker("BANK", "", accountChoice([acc({ id: "a" }), acc({ id: "b" })]))!, /Chọn tài khoản/);
   assert.match(accountBlocker("BANK", "zzz", accountChoice([acc({ id: "a" }), acc({ id: "b" })]))!, /Chọn tài khoản/, "an id that is not in the list does not count");
   assert.equal(accountBlocker("BANK", "b", accountChoice([acc({ id: "a" }), acc({ id: "b" })])), null);
