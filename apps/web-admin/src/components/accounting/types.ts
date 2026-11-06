@@ -107,7 +107,7 @@ export const modules: {
   },
   {
     id: "cash",
-    label: "Thu & Chi",
+    label: "Thu chi",
     description:
       "Mỗi khoản thu hoặc chi là một hồ sơ: số tiền, người nhận hoặc trả, chứng từ và từng lần tiền đi hoặc về.",
     steps: [
@@ -115,7 +115,7 @@ export const modules: {
       "Chọn người nhận hoặc trả tiền, nhập số tiền và nội dung, chọn đã trả chưa.",
       "Có chứng từ thì đính kèm; chưa có vẫn lưu được, bổ sung sau.",
       "Bấm Ghi. Không cần người khác duyệt.",
-      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Ngân hàng”.",
+      "Khoản chuyển khoản qua tài khoản ACB đã nối tự động thì không ghi tay ở đây: xác nhận ở “Biến động ACB” để không ghi hai lần.",
     ],
   },
   {
@@ -145,7 +145,7 @@ export const modules: {
   },
   {
     id: "payroll",
-    label: "Lương",
+    label: "Trả lương",
     description:
       "Bảng lương làm ở Công & Lương. Ở đây lập hồ sơ trả lương cho từng phiếu đã phát hành, gửi chủ duyệt, rồi ghi tiền đã trả.",
     steps: [

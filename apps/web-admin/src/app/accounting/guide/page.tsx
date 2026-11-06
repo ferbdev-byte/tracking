@@ -16,7 +16,7 @@ const SUPERSEDED = ["overview", "entries"];
 const OWNER_CHAPTERS = ["worklist", "bank", "cashbook", "cashflow", "reports", "settings", "bank-connections"];
 
 /**
- * Hướng dẫn Kế toán: phần "Bắt đầu nhanh" bằng chữ (đúng giao diện hiện tại của Việc hôm nay, Thu & Chi, Tạm ứng, Công nợ, Lương),
+ * Hướng dẫn Kế toán: phần "Bắt đầu nhanh" bằng chữ (đúng giao diện hiện tại của Hôm nay, Biến động ACB, Thu chi, Ứng và công nợ, Giấy tờ),
  * rồi các chương có ảnh của những tab khác (cùng nội dung với nút "Xem hướng dẫn bằng hình ảnh" ở từng tab), có mục lục và bản tải về.
  */
 export default function AccountingGuide() {
@@ -27,11 +27,11 @@ export default function AccountingGuide() {
   const chapters = guidesForRole(set.guides, role).filter((c) => !SUPERSEDED.includes(c.id) && (owner || !OWNER_CHAPTERS.includes(c.id)));
   return (
     // the picture guides are about the SUPER_ADMIN's pages (statements, reports, settings): the accountant gets the written guide only
-    <AccountingShell section="settings" guide={owner ? undefined : false}>
+    <AccountingShell section="guide" guide={owner ? "settings" : false}>
       <div className="mx-auto w-full max-w-5xl">
         <header className="acct-head mb-4">
           <div>
-            <p className="acct-eyebrow">Kế toán › Thiết lập › Hướng dẫn</p>
+            <p className="acct-eyebrow">Kế toán › Hướng dẫn</p>
             <h1 className="acct-title">Hướng dẫn Kế toán</h1>
             <p className="acct-lead">Phần đầu: các việc hằng ngày, viết theo đúng nút trên màn hình.{owner ? " Phần sau: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền, báo cáo và thiết lập." : ""}</p>
           </div>

@@ -47,13 +47,16 @@ test("periods and signs", () => {
 const ui = readFileSync(join(__dirname, "../src/components/accounting/MoneyOverview.tsx"), "utf8");
 const page = readFileSync(join(__dirname, "../src/components/accounting/CashflowLive.tsx"), "utf8");
 const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
+const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
 test("the money screen reads ONLY the shared metrics source and writes nothing", () => {
   assert.ok(ui.includes("/api/v1/bank-integration/metrics"));
   assert.ok(!/method:\s*"POST"/.test(ui), "no write from the overview");
   assert.ok(ui.includes("tiền riêng") && ui.includes("Chưa tính được"));
 });
 test("'Dòng tiền' is renamed, not hidden: same URL, and the old funding / sync / per-account blocks are still on the page", () => {
-  assert.ok(shell.includes('label: "Tiền công ty", href: "/accounting/cashflow"'));
+  // the colour-coded menu (07/11/2026): the area is "Tiền công ty"; this page is its "Chi tiết tiền & tiền cấp" sub-tab and hub card
+  assert.ok(tabs.includes('{ id: "money", label: "Tiền công ty", href: "/accounting/money"') && tabs.includes('{ id: "cashflow", label: "Chi tiết tiền & tiền cấp", href: "/accounting/cashflow", ownerOnly: true }'));
+  assert.ok(shell.includes("pagesFor(tab, owner)"));
   for (const s of ["<MoneyOverview />", "Đề xuất ghép tiền cấp", "Lịch sử tiền cấp", "Trạng thái đồng bộ ngân hàng", "Tiền vào, tiền ra theo tài khoản"]) assert.ok(page.includes(s), s);
   assert.ok(!page.includes("Còn chưa quyết toán"), "the old conflicting 'unsettled' tile is gone");
 });

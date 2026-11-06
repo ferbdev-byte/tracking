@@ -153,14 +153,15 @@ test("4. việc “Công nợ đến hạn hoặc quá hạn” mở đúng danh
 });
 
 // ── 5. Help text names what is really on the screens ──
-const menu = [...src("AccountingShell.tsx").matchAll(/label: "([^"]+)", href:/g)].map((m) => m[1]);
+// the menu's words (tabs and the pages inside them) live in accountingTabs.ts since the colour-coded menu (07/11/2026)
+const menu = [...src("accountingTabs.ts").matchAll(/label: "([^"]+)", href:/g)].map((m) => m[1]);
 test("5. hướng dẫn nhanh tả màn hình một trang, không còn 5 bước cũ", () => {
   const chi = JSON.stringify(QUICK_GUIDE.find((s) => s.id === "ghi-khoan-chi"));
   assert.doesNotMatch(chi, /Bước \d|Chỉ lưu nháp|Ghi nhận khoản chi/);
   for (const s of ["“Ghi khoản chi”", "“Lưu nháp”", "“Thêm chi tiết”", "thiếu chứng từ"]) assert.ok(chi.includes(s), s);
 });
 test("5. hướng dẫn và thông báo chỉ gọi tên mục có thật trong menu Kế toán (“Ứng tiền”, không còn “Tạm ứng”)", () => {
-  assert.ok(menu.includes("Ứng tiền") && !menu.includes("Tạm ứng"), `menu read from AccountingShell: ${menu.join(", ")}`);
+  assert.ok(menu.includes("Ứng tiền") && !menu.includes("Tạm ứng"), `menu read from accountingTabs: ${menu.join(", ")}`);
   const all = JSON.stringify(QUICK_GUIDE);
   assert.doesNotMatch(all, /Đưa tạm ứng/, "no screen has that button");
   assert.doesNotMatch(all, /“Tạm ứng”/, "no menu item has that name");

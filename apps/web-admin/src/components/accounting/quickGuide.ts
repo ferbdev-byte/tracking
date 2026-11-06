@@ -11,7 +11,8 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "moi-ngay",
     title: "Mỗi ngày bắt đầu ở “Hôm nay”",
     steps: [
-      "Mở Kế toán. Trang đầu tiên là “Hôm nay”.",
+      "Mở Kế toán. Trang đầu tiên là “Hôm nay”. Cột bên trái (trên điện thoại: hàng trên cùng) là các mục, mỗi mục một màu và một dòng nói mục đó dùng để làm gì.",
+      "Các ô lớn ở đầu trang cho biết việc chính: biến động chờ xác nhận, khoản thiếu hóa đơn, ứng chưa quyết toán, công nợ đến hạn, lương chờ ghi chi. Bấm ô để đến đúng chỗ làm.",
       "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). SUPER_ADMIN thấy thêm “Tiền công ty” theo ngân hàng: tiền đã cấp, đã chi, còn lại, việc chưa đối soát.",
       "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
@@ -32,10 +33,22 @@ export const QUICK_GUIDE: GuideSection[] = [
     note: "Chưa chắc thông tin? Bấm “Lưu nháp”; sau đó mở hồ sơ và bấm “Ghi nhận” khi đã đúng. Hệ thống không chuyển tiền ngân hàng: chỉ ghi lại việc đã làm bên ngoài.",
   },
   {
+    id: "bien-dong",
+    title: "Biến động ACB: tiền ra vào tự về",
+    steps: [
+      "Vào “Biến động ACB”. Giao dịch của tài khoản bạn giữ tự về từ ngân hàng: không cần chụp màn hình, không cần gõ lại.",
+      "Nhóm “Chờ xác nhận”: bấm nút cho biết đây là khoản gì (Mua hàng, Chi phí, Ứng tiền, Tiền thu, Tiền cấp, Chuyển giữa tài khoản), xem lại người nhận hoặc người trả, rồi bấm “Xác nhận”.",
+      "Để nguyên dấu “Lần sau tự nhận khoản giống thế này”: lần sau máy tự nhận khoản giống vậy và đưa vào nhóm “Máy đã nhận”.",
+      "Nhóm “Máy đã nhận”: xem lại rồi bấm “Xác nhận tất cả”, hoặc bấm “Đổi” ở dòng máy nhận chưa đúng.",
+      "Có hóa đơn thì bấm “Gắn hóa đơn”. Chưa có vẫn ghi được: hồ sơ ghi “thiếu chứng từ”, gắn sau.",
+    ],
+    note: "Máy không tự ghi sổ khi chưa có người bấm. Bấm hai lần, hoặc mất mạng rồi bấm lại, vẫn chỉ có một hồ sơ. Khoản đã xác nhận ở đây thì không ghi tay lại ở “Thu chi”.",
+  },
+  {
     id: "tam-ung",
     title: "Ứng tiền",
     steps: [
-      "Vào “Sổ thu chi” › “Ứng tiền”. “Ứng lương” là trả trước một phần lương, tự trừ vào phiếu lương. “Ứng tiền công việc” là đưa trước để mua vật tư, đi công tác, sau đó quyết toán.",
+      "Vào “Ứng và công nợ” › “Ứng tiền”. “Ứng lương” là trả trước một phần lương, tự trừ vào phiếu lương. “Ứng tiền công việc” là đưa trước để mua vật tư, đi công tác, sau đó quyết toán.",
       "Ứng lương: ở tab “Ứng lương”, chọn nhân viên, nhập số tiền ứng, bấm “Xác nhận ứng lương”. Khi đã chuyển tiền: bấm “Đã chuyển khoản” ở dòng đó.",
       "Ứng tiền công việc: ở tab “Ứng tiền công việc”, bấm “Ứng tiền công việc”, chọn nhân viên, nhập số tiền và mục đích, chọn đã đưa tiền chưa, rồi bấm “Ghi ứng tiền”.",
       "Khi người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng”, chọn “Quyết toán chi phí đã sử dụng”.",
@@ -47,7 +60,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "cong-no",
     title: "Công nợ",
     steps: [
-      "Vào “Sổ thu chi” › “Công nợ”: bấm “Ghi khoản phải trả” (công ty còn nợ nhà cung cấp) hoặc “Ghi khoản phải thu” (khách còn nợ công ty), nhớ ghi hạn thanh toán.",
+      "Vào “Ứng và công nợ” › “Công nợ”: bấm “Ghi khoản phải trả” (công ty còn nợ nhà cung cấp) hoặc “Ghi khoản phải thu” (khách còn nợ công ty), nhớ ghi hạn thanh toán.",
       "Khi trả hoặc thu tiền: mở khoản nợ, bấm “Ghi đã trả” hoặc “Ghi đã thu”. Trả nhiều lần được; số còn lại hệ thống tự tính.",
       "Bộ lọc “Đến hạn hoặc quá hạn” cho biết khoản nào đến hạn trong 7 ngày tới hoặc đã qua hạn; “Quá hạn” chỉ hiện khoản đã qua hạn.",
     ],
@@ -57,7 +70,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     title: "Lương",
     steps: [
       "Hoàn tất và phát hành bảng lương ở Công & Lương.",
-      "Vào mục “Lương” trong Kế toán, bấm “Lập hồ sơ thanh toán” ở từng phiếu lương.",
+      "Vào “Ứng và công nợ” › “Trả lương”, bấm “Lập hồ sơ thanh toán” ở từng phiếu lương.",
       "Mở hồ sơ, kiểm tra rồi bấm “Kiểm tra & gửi duyệt”. Lương luôn cần chủ duyệt; kế toán không tự phát hành phiếu lương.",
       "Sau khi chủ duyệt và tiền đã chuyển bên ngoài: mở hồ sơ, bấm “Ghi đã chi”.",
     ],
@@ -66,16 +79,16 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "sao-ke",
     title: "Sao kê và đối soát (SUPER_ADMIN)",
     steps: [
-      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do SUPER_ADMIN làm. Kế toán xem được giao dịch công ty ở “Ngân hàng” (chỉ xem); giao dịch cá nhân không hiện.",
+      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do SUPER_ADMIN làm. Kế toán xem được giao dịch công ty ở “Biến động ACB” › “Sao kê công ty (chỉ xem)”; giao dịch cá nhân không hiện. Tài khoản bạn được giao giữ thì xác nhận ngay ở “Biến động ACB”.",
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
-      "Khi đã có: vào “Ngân hàng”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
+      "Khi đã có: vào “Tiền công ty” › “Nhập sao kê & đối soát”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],
   },
   {
     id: "nhap-excel",
     title: "Nhập thu chi, công nợ từ Excel",
     steps: [
-      "Vào “Sổ thu chi” › “Chứng từ & dữ liệu”, chọn tệp Excel (.xlsx) hoặc CSV. Chưa có mẫu thì bấm “Tải tệp mẫu”.",
+      "Vào “Giấy tờ” › “Chứng từ & dữ liệu”, chọn tệp Excel (.xlsx) hoặc CSV. Chưa có mẫu thì bấm “Tải tệp mẫu”.",
       "Kiểm tra cột hệ thống đã nhận; sai thì chọn lại. Tệp không có cột Loại thì chọn loại cho mọi dòng.",
       "Đọc bảng xem trước: “Sẽ nhập”, “Có thể trùng” (tích “Vẫn nhập” nếu đúng là khoản khác), “Đã nhập trước”, “Lỗi”. Chưa có gì được lưu ở bước này.",
       "Bấm “Nhập dữ liệu”. Dòng lỗi: bấm “Tải danh sách lỗi”, sửa trong Excel rồi nhập lại; dòng đã nhập sẽ tự bỏ qua.",
@@ -106,7 +119,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "tim-lai",
     title: "Tìm lại hồ sơ, chứng từ, lịch sử",
     steps: [
-      "Vào “Sổ thu chi”, chọn “Thu & Chi”, “Ứng tiền” hoặc “Công nợ”, chọn tháng và gõ tên người hoặc nội dung vào ô tìm.",
+      "Vào “Thu chi”, hoặc “Ứng và công nợ” rồi chọn “Ứng tiền” hay “Công nợ”; chọn tháng và gõ tên người hoặc nội dung vào ô tìm.",
       "Mở hồ sơ: tab “Chứng từ” để tải tệp, tab “Lịch sử” để xem ai đã làm gì, lúc nào.",
     ],
   },

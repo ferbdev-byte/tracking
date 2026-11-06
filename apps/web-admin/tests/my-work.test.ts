@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { goFor, detailFor, dayChecks, monthChecks, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
+import { goFor, detailFor, dayChecks, monthChecks, todayCards, ACTION, WANTS, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -46,22 +46,46 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
   assert.ok(ui.includes("Trả tiền ngay hay mua nợ?"));
   assert.ok(!/method:\s*"POST"/.test(ui), "Việc của tôi never writes; every action happens on the screen it opens");
 });
-test("one menu that follows the day (UX redesign); old URLs keep working; the count sits on Việc hôm nay", () => {
+test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab; the count sits on Hôm nay", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
-  const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  // làm lại Kế toán, đợt 2: five areas + the gear, then the pages that now sit inside "Sổ thu chi" and "Báo cáo" (nothing removed)
-  assert.deepEqual(labels, ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Báo cáo", "Thiết lập", "Thu & Chi", "Ứng tiền", "Công nợ", "Chứng từ & dữ liệu", "Hợp đồng", "Tổng quan", "Tiền công ty", "Minh bạch thu chi"]);
-  assert.ok(shell.includes("<AreaSubNav area={area} active={section} onSelect={onSelectSection} />") && shell.includes('advances: "cash", debts: "cash", data: "cash"') && shell.includes('cashflow: "reports"'), "the old menu items open inside their area");
-  assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
-  assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));
+  const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
+  const labels = [...tabs.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
+  // seven tabs, then the pages that sit inside them (nothing removed)
+  assert.deepEqual(labels, [
+    "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
+    "Biến động", "Sao kê công ty (chỉ xem)", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
+    "Theo tài khoản", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & tiền cấp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Hướng dẫn",
+  ]);
+  assert.ok(shell.includes("<AreaSubNav section={section} onSelect={onSelect} />") && tabs.includes('advances: "owed", debts: "owed", payroll: "owed"') && tabs.includes('cashflow: "money"'), "the old menu items open inside their tab");
+  assert.ok(shell.includes('const hasCount = tab.id === "today" && typeof count === "number";'));
   const wl = readFileSync(join(__dirname, "../src/app/accounting/worklist/page.tsx"), "utf8");
-  assert.ok(wl.includes('section="bank"') && wl.includes("BankSubNav"));
+  assert.ok(wl.includes('section="worklist"') && !wl.includes("BankSubNav"), "the work list is its own sub-tab now");
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes("<MyWork"));
   assert.ok(!ws.includes('aria-label="Nghiệp vụ kế toán"'), "no second menu inside the page");
   const types = readFileSync(join(__dirname, "../src/components/accounting/types.ts"), "utf8");
   assert.ok(types.includes('label: "Hôm nay"'));
-  // the old ACB cash book left the menu but is still reachable from Thiết lập
-  assert.ok(shell.includes('"/accounting/cashbook"]'));
+  // the old ACB cash book is still reachable, now under Tiền công ty
+  assert.ok(tabs.includes('{ id: "cashbook", label: "Sổ quỹ ACB (cũ)", href: "/accounting/cashbook", ownerOnly: true }'));
+});
+
+test("Hôm nay's big cards: counts from existing reads only, a missing source shows no card, each opens where the work is", () => {
+  const t = tasks([g("SETTLEMENT", 2, [item({ party: "An", advanceBalance: "2000000" }), item({ id: "i2" })]), g("DEBT_DUE", 1, [item({ party: "UBND xã A", remaining: "5000000", dueDate: "2026-11-09" })])]);
+  const cards = todayCards(t, { feed: { accounts: [{}], counts: { waiting: 2, machine: 3 } }, missing: Array.from({ length: 50 }, () => ({})), payroll: [{ entryId: null }, { entryId: "e" }, { entryId: null }], month: "2026-11" });
+  assert.deepEqual(cards.map((c) => [c.key, c.count, c.more, c.tab]), [["feed", 5, false, "feed"], ["papers", 50, true, "papers"], ["advances", 2, false, "owed"], ["debts", 1, false, "owed"], ["payroll", 2, false, "owed"]]);
+  assert.deepEqual(cards.map((c) => c.title), ["Biến động chờ xác nhận", "Khoản thiếu hóa đơn", "Ứng chưa quyết toán", "Công nợ đến hạn", "Lương chờ ghi chi"]);
+  assert.deepEqual(cards.map((c) => c.go), [
+    { kind: "href", href: "/accounting/feed" }, { kind: "href", href: "/accounting/data" }, { kind: "filter", filter: "SETTLEMENT" }, { kind: "filter", filter: "DUE_SOON" }, { kind: "module", module: "payroll" },
+  ]);
+  assert.equal(cards[0].note, "2 cần chọn loại · 3 máy đã nhận");
+  assert.match(cards[2].note, /^An · còn treo 2\.000\.000 đ · và 1 khoản khác$/);
+  assert.match(cards[4].note, /tháng 11\/2026/);
+  // an accountant who keeps no account, a source that did not answer: no card (never a made-up zero)
+  const few = todayCards(tasks([]), { feed: { accounts: [], counts: { waiting: 0, machine: 0 } }, missing: null, payroll: null, month: "2026-11" });
+  assert.deepEqual(few.map((c) => [c.key, c.count]), [["advances", 0], ["debts", 0]]);
+  const ui = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
+  for (const p of ['optional("/bank/feed")', 'optional("/documents/missing")', "optional(`/payroll-sources?month=${month}`)"]) assert.ok(ui.includes(p), p);
+  const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
+  assert.ok(ws.includes('if (key === "SETTLEMENT") setAdvanceTab("work");'), "open advances open on the work-advance list");
 });
 console.log(`\n${passed} passed`);

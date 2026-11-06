@@ -33,8 +33,9 @@ test("counts and the request", () => {
 test("page contract: SUPER_ADMIN only, in Báo cáo; counts filter, records open their details", () => {
   const page = readFileSync(join(__dirname, "../src/app/accounting/transparency/page.tsx"), "utf8");
   assert.ok(page.includes('<AccountingShell section="transparency" ownerOnly guide={false}>'));
-  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
-  assert.ok(shell.includes('{ id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency"') && shell.includes('transparency: "reports"'));
+  // Kế toán, giao diện mới (07/11/2026): the menu lives in accountingTabs.ts; the page sits in "Tiền công ty" with the other owner reports
+  const shell = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
+  assert.ok(shell.includes('{ id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency", ownerOnly: true }') && shell.includes('transparency: "money"'));
   const ui = readFileSync(join(__dirname, "../src/components/accounting/Transparency.tsx"), "utf8");
   assert.ok(ui.includes("call(`/transparency${transparencyQuery({ month, contractId, issue })}`)"));
   assert.ok(ui.includes('onClick={() => pick("BANK_UNMATCHED")}'), "a count shows the records it counts");

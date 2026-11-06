@@ -140,8 +140,9 @@ test("page contract: nothing is sent on upload except the preview; Google Sheets
   assert.ok(ui.includes("Tệp › Tải xuống › Microsoft Excel (.xlsx)"));
   assert.ok(ui.includes("chưa kết nối thẳng với Google Sheets"));
   assert.ok(!/đã đồng bộ|tự đồng bộ với Google|đã sao lưu lên Google/i.test(ui.replace("không tự đồng bộ", "")));
-  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
-  assert.ok(shell.includes('{ id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data"'));
+  // the colour-coded menu (07/11/2026): "Giấy tờ" opens this page first
+  const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
+  assert.ok(tabs.includes('{ id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data" }') && tabs.includes('{ id: "papers", label: "Giấy tờ", href: "/accounting/data"'));
 });
 
 console.log(`\n${passed} passed`);

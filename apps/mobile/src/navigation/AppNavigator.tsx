@@ -48,6 +48,7 @@ import QuickEntryScreen from '../screens/QuickEntryScreen';
 import AdvancePayScreen from '../screens/AdvancePayScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
 import EntryDetailScreen from '../screens/EntryDetailScreen';
+import BankFeedScreen from '../screens/BankFeedScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -240,6 +241,8 @@ export default function AppNavigator({
         <Stack.Screen name="AdvancePay" component={AdvancePayScreen} />
         <Stack.Screen name="Documents" component={DocumentsScreen} />
         <Stack.Screen name="EntryDetail" component={EntryDetailScreen} />
+        {/* Biến động ACB (07/11/2026): the keeper's own account movements; the server answers only what the keeper may see. */}
+        <Stack.Screen name="BankFeed" component={BankFeedScreen} />
       </Stack.Navigator>
     </View>
   );

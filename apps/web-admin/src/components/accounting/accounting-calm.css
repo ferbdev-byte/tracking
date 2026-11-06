@@ -613,8 +613,6 @@ select.acct-input { padding-right: 28px; }
 .acct-howto { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .acct-howto > li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
 .acct-howto .acct-step-no { width: 24px; height: 24px; font-size: 13px; }
-/* One menu with ten entries: below 1440 px the icons go, so every entry stays visible at 1366 × 768 (the labels carry the meaning). */
-@media (max-width: 1439.98px) { .acct .calm-subtab > svg { display: none; } }
 .acct-money-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .acct-money-row > .acct-metric { min-width: 0; }
 .acct-money-none { grid-column: span 4; }
@@ -646,17 +644,347 @@ select.acct-input { padding-right: 28px; }
 @media (max-width: 560px) { .acct-quickline-row { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .acct-quickline-card { animation: none; } }
 
-/* ── Làm lại Kế toán, đợt 2: five areas; Thiết lập is the gear at the end; pages of an area sit in one row below ── */
-.acct .acct-subtab-gear { margin-left: auto; }
-.acct-area-nav { margin-bottom: 12px; }
-/* the gear is an icon only, so it stays visible where the other tab icons are hidden (narrow screens) */
-.acct .acct-subtab-gear .calm-subtab > svg { display: inline-block; width: 18px; height: 18px; }
-/* the area row mixes in-page buttons and links: same height, and the open page looks selected either way */
-.acct-area-nav > a { display: inline-flex; align-items: center; }
-.acct-area-nav > button[aria-current] { background: var(--calm-surface); color: var(--calm-navy); font-weight: 600; box-shadow: 0 1px 2px rgba(18, 26, 43, 0.08); }
-
 /* ── Làm lại Kế toán, đợt 3: "Ghép chắc chắn" pairs (statement line → recorded payment) ── */
 .acct-sure-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .acct-sure-row { display: grid; grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--calm-line); border-radius: 12px; background: var(--calm-surface); }
 .acct-sure-arrow { color: var(--calm-ink-subtle); text-align: center; }
 @media (max-width: 640px) { .acct-sure-row { grid-template-columns: 1fr; } .acct-sure-arrow { display: none; } }
+
+/* ── Giao diện mới (07/11/2026): one column of colour-coded tabs, the page beside it; a scrolling row on a phone ── */
+.acct-frame {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  align-items: start;
+  max-width: 1640px;
+  min-height: 100%;
+  margin: 0 auto;
+}
+.acct-frame > .acct-page { max-width: none; width: 100%; margin: 0; padding: 28px 36px 56px; }
+.acct-nav {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 24px 12px 24px 20px;
+}
+.acct-nav-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.acct-nav-li { margin: 0; }
+.acct-nav-tab {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--calm-ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.acct-nav-tab:hover { background: color-mix(in srgb, var(--tab-tint) 60%, var(--calm-surface)); }
+.acct-nav-tab:active { transform: scale(.985); }
+.acct-nav-tab:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-nav-tab[aria-current="page"] {
+  background: var(--tab-tint);
+  border-color: color-mix(in srgb, var(--tab-color) 28%, transparent);
+  box-shadow: 0 1px 2px rgba(18, 26, 43, 0.06);
+}
+.acct-nav-tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--tab-color);
+}
+.acct-nav-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--tab-tint);
+  color: var(--tab-color);
+  transition: background-color .18s ease, color .18s ease;
+}
+.acct-nav-tab[aria-current="page"] .acct-nav-icon { background: var(--tab-color); color: #fff; }
+.acct-nav-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acct-nav-label { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--calm-ink); }
+.acct-nav-tab[aria-current="page"] .acct-nav-label { color: var(--tab-color); }
+.acct-nav-hint { font-size: 12.5px; line-height: 17px; color: var(--calm-ink-muted); }
+.acct-nav-li--guide { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--calm-line); }
+.acct-nav-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--calm-ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.acct-nav-guide:hover { color: var(--calm-navy); background: var(--calm-surface-sunken); }
+.acct-nav-guide[aria-current="page"] { color: var(--calm-navy); background: var(--calm-navy-tint); font-weight: 600; }
+.acct-nav-guide:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-nav-now { display: none; }
+@media (max-width: 1439.98px) { .acct-frame { grid-template-columns: 244px minmax(0, 1fr); } .acct-frame > .acct-page { padding: 28px 28px 56px; } }
+@media (max-width: 1099.98px) {
+  .acct-frame { grid-template-columns: 232px minmax(0, 1fr); }
+  .acct-frame > .acct-page { padding: 24px 24px 48px; }
+  .acct-nav { padding: 20px 8px 20px 12px; }
+}
+@media (max-width: 767.98px) {
+  .acct-frame { display: block; }
+  .acct-nav { z-index: 3; gap: 0; padding: 8px 0 0; background: var(--calm-canvas); border-bottom: 1px solid var(--calm-line); }
+  .acct-nav-list { flex-direction: row; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 0 16px 8px; scroll-snap-type: x proximity; }
+  .acct-nav-list::-webkit-scrollbar { display: none; }
+  .acct-nav-li { flex: none; scroll-snap-align: start; }
+  .acct-nav-tab { align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px 6px 6px; border-color: var(--calm-line); border-radius: 999px; background: var(--calm-surface); }
+  .acct-nav-tab[aria-current="page"]::before { display: none; }
+  .acct-nav-icon { width: 30px; height: 30px; border-radius: 999px; }
+  .acct-nav-hint { display: none; }
+  .acct-nav-label { font-size: 14px; white-space: nowrap; }
+  .acct-nav-li--guide { display: flex; align-items: center; margin: 0; padding: 0; border: 0; }
+  .acct-nav-guide { min-height: 44px; border: 1px solid var(--calm-line); border-radius: 999px; background: var(--calm-surface); white-space: nowrap; }
+  .acct-nav-now { display: block; margin: 0; padding: 0 16px 8px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--tab-color); }
+  .acct-frame > .acct-page { padding: 16px 16px 32px; }
+}
+
+/* The pages inside a tab: one row of sub-tabs in the tab's colour (in-page buttons and links look the same) */
+.acct-area-nav {
+  align-self: flex-start;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tab-color) 16%, var(--calm-line));
+  background: color-mix(in srgb, var(--tab-tint) 60%, var(--calm-surface));
+}
+.acct-area-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--calm-ink-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.acct-area-tab:hover { color: var(--calm-ink); background: color-mix(in srgb, var(--calm-surface) 70%, transparent); }
+.acct-area-tab[aria-current="page"] { background: var(--calm-surface); color: var(--tab-color); font-weight: 600; box-shadow: 0 1px 2px rgba(18, 26, 43, 0.1); }
+.acct-area-tab:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+@media (pointer: coarse) { .acct-area-tab { min-height: 44px; } }
+@media (max-width: 767.98px) {
+  .acct-area-nav { align-self: stretch; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .acct-area-nav::-webkit-scrollbar { display: none; }
+  .acct-area-tab { flex: none; white-space: nowrap; }
+}
+
+/* Switching tabs: the page comes in with a short rise (the drawers, fixed to the window, are left alone) */
+@keyframes acct-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.acct-page > :not(.calm-drawer-root) { animation: acct-enter .3s cubic-bezier(.2, .8, .2, 1) both; }
+.acct-page > :nth-child(2):not(.calm-drawer-root) { animation-delay: 40ms; }
+.acct-page > :nth-child(n+3):not(.calm-drawer-root) { animation-delay: 80ms; }
+
+/* Hôm nay beside the tab column: its two columns follow the page's own width, not the window's (same rules as the window query above) */
+.acct-today-root { container-type: inline-size; }
+@container (max-width: 879.98px) {
+  .acct-today { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .acct-today-side { display: contents; }
+  .acct-today-side > .acct-start { order: -1; }
+  .acct-today-side > .acct-money-side { order: 1; }
+  .acct-want--list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+}
+
+/* Hôm nay: the big cards, each in the colour of the tab it opens */
+.acct-today-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.acct-today-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tab-color) 22%, var(--calm-line));
+  background: linear-gradient(180deg, var(--tab-tint), color-mix(in srgb, var(--tab-tint) 35%, var(--calm-surface)));
+  color: var(--calm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.acct-today-card:active { transform: scale(.985); }
+.acct-today-card:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-today-card-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.acct-today-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tab-color); color: #fff; }
+.acct-today-card-count { font-size: 32px; line-height: 38px; font-weight: 700; letter-spacing: -0.02em; color: var(--tab-color); }
+.acct-today-card-title { font-size: 15px; line-height: 20px; font-weight: 600; }
+.acct-today-card-note { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); }
+.acct-today-card[data-empty] { background: var(--calm-surface); }
+.acct-today-card[data-empty] .acct-today-card-icon { background: var(--tab-tint); color: var(--tab-color); }
+.acct-today-card[data-empty] .acct-today-card-count { color: var(--calm-ink-subtle); }
+@media (max-width: 767.98px) {
+  .acct-today-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .acct-today-card { padding: 12px; }
+  .acct-today-card-count { font-size: 26px; line-height: 32px; }
+}
+
+/* Biến động ACB: one block per account, three groups, big purpose buttons */
+.acct-feed-account { display: flex; flex-direction: column; gap: 16px; border-top: 4px solid var(--tab-color); }
+.acct-feed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.acct-feed-bank {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tab-tint, var(--calm-navy-tint));
+  color: var(--tab-color, var(--calm-navy));
+}
+.acct-feed-conn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+.acct-feed-conn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.acct-feed-conn[data-tone="ok"] { background: var(--calm-success-tint); color: var(--calm-success-text); }
+.acct-feed-conn[data-tone="ok"]::before { animation: acct-pulse 2s ease-in-out infinite; }
+.acct-feed-conn[data-tone="warn"] { background: var(--calm-warning-tint); color: var(--calm-warning-text); }
+.acct-feed-conn[data-tone="off"] { background: var(--calm-surface-sunken); color: var(--calm-ink-muted); }
+@keyframes acct-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.acct-feed-group { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--calm-line); background: var(--calm-canvas); }
+.acct-feed-group[data-tone="wait"] { border-color: color-mix(in srgb, var(--calm-warning-text) 28%, var(--calm-line)); background: color-mix(in srgb, var(--calm-warning-tint) 45%, var(--calm-surface)); }
+.acct-feed-group[data-tone="machine"] { border-color: color-mix(in srgb, var(--tab-color) 26%, var(--calm-line)); background: color-mix(in srgb, var(--tab-tint) 50%, var(--calm-surface)); }
+.acct-feed-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.acct-feed-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--calm-line);
+  background: var(--calm-surface);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: 2px;
+}
+.acct-feed-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.acct-feed-line {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--calm-line);
+  background: var(--calm-surface);
+  transition: border-color .18s ease, box-shadow .18s ease;
+  animation: acct-rise .24s cubic-bezier(.2, .8, .2, 1);
+}
+.acct-feed-line:hover { border-color: var(--calm-border-control); box-shadow: var(--calm-shadow-hover); }
+.acct-feed-lines--done .acct-feed-line { gap: 6px; padding: 10px 14px; }
+.acct-feed-line-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; }
+.acct-feed-desc { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.acct-feed-amount { margin: 0; font-size: 20px; line-height: 28px; font-weight: 700; white-space: nowrap; color: var(--calm-ink); }
+.acct-feed-amount--in { color: var(--calm-success-text); }
+.acct-feed-ask { margin: 0; font-weight: 600; }
+.acct-feed-pick { display: flex; flex-direction: column; gap: 10px; }
+.acct-feed-purposes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.acct-feed-purpose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--calm-line);
+  border-radius: 12px;
+  background: var(--calm-surface);
+  color: var(--calm-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease;
+}
+.acct-feed-purpose:hover:not(:disabled) { border-color: var(--p-color); background: var(--p-tint); }
+.acct-feed-purpose[aria-pressed="true"] { border-color: var(--p-color); background: var(--p-tint); color: var(--p-color); box-shadow: inset 0 0 0 1px var(--p-color); }
+.acct-feed-purpose:disabled { opacity: .55; cursor: not-allowed; }
+.acct-feed-purpose:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-feed-purpose-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--p-tint); color: var(--p-color); }
+.acct-feed-purpose[aria-pressed="true"] .acct-feed-purpose-icon { background: var(--p-color); color: #fff; }
+/* each purpose its own colour, taken from the tab where that kind of record lives */
+.acct-feed-purpose[data-purpose="PURCHASE"] { --p-color: #854F0B; --p-tint: #FAEEDA; }
+.acct-feed-purpose[data-purpose="EXPENSE"] { --p-color: #993C1D; --p-tint: #FAECE7; }
+.acct-feed-purpose[data-purpose="ADVANCE"] { --p-color: #534AB7; --p-tint: #EEEDFE; }
+.acct-feed-purpose[data-purpose="REVENUE"] { --p-color: #0F6E56; --p-tint: #E1F5EE; }
+.acct-feed-purpose[data-purpose="FUNDING"] { --p-color: #185FA5; --p-tint: #E6F1FB; }
+.acct-feed-purpose[data-purpose="ADVANCE_RETURN"] { --p-color: #3B6D11; --p-tint: #EAF3DE; }
+.acct-feed-purpose[data-purpose="INTERNAL_TRANSFER"] { --p-color: #5F5E5A; --p-tint: #F1EFE8; }
+.acct-feed-party { display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
+.acct-feed-machine { display: flex; flex-direction: column; gap: 8px; }
+.acct-feed-machine svg { vertical-align: -2px; color: var(--tab-color); }
+.acct-feed-done { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--calm-ink-muted); }
+.acct-feed-empty { margin: 0; }
+.acct-feed-paper { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acct-feed-paper label { cursor: pointer; }
+.acct-feed-file:focus-visible + label { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-feed-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+@media (max-width: 767.98px) {
+  .acct-feed-purposes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .acct-feed-group { padding: 10px; }
+  .acct-feed-line { padding: 12px; }
+}
+
+/* Tiền công ty: one card per company account, then the owner's money pages */
+.acct-money-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.acct-money-card { display: flex; flex-direction: column; gap: 14px; border-top: 4px solid var(--tab-color); }
+.acct-money-card[data-tone="bad"] { border-top-color: var(--calm-danger-text); }
+.acct-money-card-head { display: flex; align-items: center; gap: 12px; }
+.acct-money-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin: 0; }
+.acct-money-figures dt { font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
+.acct-money-figures dd { margin: 2px 0 0; }
+.acct-money-big { font-size: 26px; line-height: 34px; font-weight: 700; color: var(--tab-color); }
+.acct-money-mid { font-size: 20px; line-height: 28px; font-weight: 600; }
+.acct-money-match { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.acct-hub { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.acct-hub-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; color: var(--calm-ink); text-decoration: none; }
+.acct-hub-card svg { flex: none; color: var(--tab-color); }
+@media (max-width: 479.98px) { .acct-money-cards { grid-template-columns: minmax(0, 1fr); } .acct-money-figures { grid-template-columns: minmax(0, 1fr); } }
+
+/* Thiết lập: who keeps each company account, and the one-form SePay connection */
+.acct-keeper-card { display: flex; flex-direction: column; gap: 12px; }
+.acct-keeper-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--calm-line); }
+.acct-keeper-row > svg { flex: none; color: var(--calm-ink-subtle); }
+.acct-keeper-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--calm-line); background: var(--calm-canvas); }
+
+@media (prefers-reduced-motion: reduce) {
+  .acct-page > *, .acct-feed-line, .acct-feed-conn[data-tone="ok"]::before { animation: none !important; }
+  .acct-nav-tab, .acct-nav-icon, .acct-area-tab, .acct-today-card, .acct-feed-purpose, .acct-feed-line { transition: none; }
+  .acct-nav-tab:active, .acct-today-card:active { transform: none; }
+}
