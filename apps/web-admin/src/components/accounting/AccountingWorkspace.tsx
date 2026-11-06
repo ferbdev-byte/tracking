@@ -1247,7 +1247,7 @@ export default function AccountingWorkspace() {
                 </p>
                 <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
                   <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>
-                  <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} disabled={busy} onClick={() => { closeDialog(); switchModule("overview"); }}>Về Việc hôm nay</button>
+                  <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} disabled={busy} onClick={() => { closeDialog(); switchModule("overview"); }}>Về Hôm nay</button>
                 </div>
               </div>
             )}
