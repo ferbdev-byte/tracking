@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
-import AccountingShell from "@/components/accounting/AccountingShell";
+import AccountingShell, { isAccountingOwner } from "@/components/accounting/AccountingShell";
 import { getUserInfo } from "@/lib/auth";
 import { VISUAL_GUIDES, guidesForRole } from "@/components/guide/visualGuides";
 import { QUICK_GUIDE } from "@/components/accounting/quickGuide";
@@ -12,6 +12,8 @@ const emptySubscribe = () => () => {};
  * They are replaced by the written quick-start guide above them, which names the buttons exactly as they are now.
  */
 const SUPERSEDED = ["overview", "entries"];
+/** Chapters about SUPER_ADMIN-only pages (statements, reports, balances, account setup): not shown to the accountant. */
+const OWNER_CHAPTERS = ["worklist", "bank", "cashbook", "cashflow", "reports", "settings", "bank-connections"];
 
 /**
  * Hướng dẫn Kế toán: phần "Bắt đầu nhanh" bằng chữ (đúng giao diện hiện tại của Việc hôm nay, Thu & Chi, Tạm ứng, Công nợ, Lương),
@@ -20,19 +22,22 @@ const SUPERSEDED = ["overview", "entries"];
 export default function AccountingGuide() {
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const set = VISUAL_GUIDES.accounting;
-  const chapters = guidesForRole(set.guides, hydrated ? getUserInfo()?.role : undefined).filter((c) => !SUPERSEDED.includes(c.id));
+  const role = hydrated ? getUserInfo()?.role : undefined;
+  const owner = isAccountingOwner(role);
+  const chapters = guidesForRole(set.guides, role).filter((c) => !SUPERSEDED.includes(c.id) && (owner || !OWNER_CHAPTERS.includes(c.id)));
   return (
-    <AccountingShell section="settings">
+    // the picture guides are about the SUPER_ADMIN's pages (statements, reports, settings): the accountant gets the written guide only
+    <AccountingShell section="settings" guide={owner ? undefined : false}>
       <div className="mx-auto w-full max-w-5xl">
         <header className="acct-head mb-4">
           <div>
             <p className="acct-eyebrow">Kế toán › Thiết lập › Hướng dẫn</p>
             <h1 className="acct-title">Hướng dẫn Kế toán</h1>
-            <p className="acct-lead">Phần đầu: các việc hằng ngày, viết theo đúng nút trên màn hình. Phần sau: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền, báo cáo và thiết lập.</p>
+            <p className="acct-lead">Phần đầu: các việc hằng ngày, viết theo đúng nút trên màn hình.{owner ? " Phần sau: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền, báo cáo và thiết lập." : ""}</p>
           </div>
           <div className="acct-actions">
             <Link href="/accounting" className="acct-btn">← Về Hôm nay</Link>
-            <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn hình ảnh (.html)</a>
+            {owner && <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn hình ảnh (.html)</a>}
           </div>
         </header>
         <nav id="muc-luc" aria-label="Mục lục hướng dẫn kế toán" className="acct-card mb-4 grid gap-1 md:grid-cols-2" style={{ scrollMarginTop: 16 }}>
@@ -42,7 +47,7 @@ export default function AccountingGuide() {
               {i + 1}. {g.title}
             </a>
           ))}
-          <p className="acct-strong md:col-span-2" style={{ margin: "8px 0 0" }}>Hướng dẫn bằng hình ảnh</p>
+          {chapters.length > 0 && <p className="acct-strong md:col-span-2" style={{ margin: "8px 0 0" }}>Hướng dẫn bằng hình ảnh</p>}
           {chapters.map((c, i) => (
             <a key={c.id} href={`#${c.id}`} className="acct-link rounded-md px-2 py-2 no-underline hover:underline" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>
               {QUICK_GUIDE.length + i + 1}. {c.title.replace(/^Kế toán · /, "")}

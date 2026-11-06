@@ -102,7 +102,7 @@ export function assignableRoleValue(role: string | null | undefined): string {
 /** Một câu nói vai trò được mở những gì — hiện ngay dưới ô chọn. */
 export function roleHint(role: string): string {
   if (role === 'ACCOUNTANT')
-    return 'Kế toán mở được Không gian Kế toán: Việc của tôi, hồ sơ thu chi, sao kê & đối soát, tạm ứng, công nợ. Không quản trị được tài khoản hay hệ thống.';
+    return 'Kế toán mở được Không gian Kế toán: Hôm nay, hồ sơ thu chi, ứng tiền, công nợ, chứng từ và lương. Sao kê, số dư và báo cáo tiền chỉ SUPER_ADMIN xem. Không quản trị được tài khoản hay hệ thống.';
   if (role === 'ADMIN') return 'Quản trị nhân sự, phòng ban và tài khoản nhân viên; không vào được Kế toán.';
   if (role === 'MANAGER') return 'Quản lý nhân viên trong phòng/đội được giao.';
   return 'Nhân viên: chấm công, nghỉ phép, báo cáo của chính mình.';

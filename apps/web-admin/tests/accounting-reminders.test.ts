@@ -1,6 +1,7 @@
 /**
- * Làm lại Kế toán, đợt 5 — nhắc việc kế toán on the web: a reminder in the bell opens Ngân hàng (statement lines waiting) or
- * Hôm nay (debts due, missing documents); the server's reminder text carries counts only, never an amount or a name.
+ * Làm lại Kế toán, đợt 5 — nhắc việc kế toán on the web: a reminder in the bell opens Hôm nay (debts due, missing documents);
+ * there is no statement reminder (statements are the SUPER_ADMIN's since 06/11/2026). The server's reminder text carries counts only,
+ * never an amount or a name.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,15 +12,17 @@ const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PA
 const bell = readFileSync(join(__dirname, "../src/components/NotificationCenter.tsx"), "utf8");
 const server = readFileSync(join(__dirname, "../../api-server/src/services/accounting/reminders.ts"), "utf8");
 
-test("the bell opens the right Kế toán page for each reminder", () => {
-  assert.ok(bell.includes("row.type === 'ACCOUNTING_REMINDER' ? (row.resourceId === 'BANK_WAITING' ? '/accounting/worklist' : '/accounting') : ''"));
+test("the bell opens Hôm nay for every accounting reminder; no reminder leads the accountant to the statements", () => {
+  assert.ok(bell.includes("row.type === 'ACCOUNTING_REMINDER' ? '/accounting' : ''"));
+  assert.ok(!bell.includes("BANK_WAITING"), "no statement reminder any more");
 });
 
-test("the reminder texts are counts only (no amount, no partner, no line detail)", () => {
+test("the reminder texts are counts only (no amount, no partner, no line detail); none is about statements", () => {
   const texts = server.slice(server.indexOf("export const REMINDER_TEXT"), server.indexOf("const TODAY"));
-  assert.equal((texts.match(/\(n\) => \(\{ title:/g) || []).length, 3, "three kinds");
+  assert.equal((texts.match(/\(n\) => \(\{ title:/g) || []).length, 2, "two kinds: debts due, missing documents");
   assert.ok(!/amount|party|description|title: `/.test(texts.replace(/title: "[^"]*"/g, "")), "only the count is interpolated");
-  assert.equal((texts.match(/\$\{n\}/g) || []).length, 3);
+  assert.equal((texts.match(/\$\{n\}/g) || []).length, 2);
+  assert.ok(!/sao kê/i.test(texts), "no statement reminder");
 });
 
 console.log(`\n${passed} passed`);

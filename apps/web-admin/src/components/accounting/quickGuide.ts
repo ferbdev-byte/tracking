@@ -1,7 +1,8 @@
 /**
  * "Bắt đầu nhanh cho kế toán mới": the written guide shown at the top of /accounting/guide (accounting UX redesign).
  * Text only, so it stays true to the screens: every button named here exists with exactly this label.
- * The picture chapters below it on that page still cover the other tabs (Sao kê, Tiền công ty, Báo cáo, Thiết lập, Sổ quỹ).
+ * The picture chapters below it on that page still cover the other tabs (Sao kê, Tiền công ty, Báo cáo, Thiết lập, Sổ quỹ),
+ * shown to the SUPER_ADMIN only since 06/11/2026 (those pages are the owner's).
  */
 export type GuideSection = { id: string; title: string; steps: string[]; note?: string };
 
@@ -11,7 +12,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     title: "Mỗi ngày bắt đầu ở “Hôm nay”",
     steps: [
       "Mở Kế toán. Trang đầu tiên là “Hôm nay”.",
-      "Xem hàng “Tiền công ty”: tiền đã cấp, đã chi, còn lại theo sổ, việc chưa đối soát, tạm ứng chưa quyết toán, cảnh báo.",
+      "Xem cột bên phải: “Số theo sổ” (tạm ứng chưa quyết toán, cảnh báo). SUPER_ADMIN thấy thêm “Tiền công ty” theo ngân hàng: tiền đã cấp, đã chi, còn lại, việc chưa đối soát.",
       "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
     ],
@@ -63,8 +64,9 @@ export const QUICK_GUIDE: GuideSection[] = [
   },
   {
     id: "sao-ke",
-    title: "Sao kê và đối soát",
+    title: "Sao kê và đối soát (SUPER_ADMIN)",
     steps: [
+      "Sao kê ngân hàng, đối soát, số dư và báo cáo tiền chỉ SUPER_ADMIN xem và làm; kế toán không thấy các mục này.",
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
       "Khi đã có: vào “Ngân hàng”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],
