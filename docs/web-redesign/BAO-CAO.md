@@ -191,7 +191,8 @@ Chủ dự án thấy đợt 1 "vẫn như cũ" và chọn "Làm mạnh tay hơn
 
 ## 6. Test
 
-- Từng file test web chạy riêng: xem kết quả cuối ở phần cuối đợt này.
+- **Từng file test web, chạy riêng:** 74/75 đạt, trên bản đã gộp `main` có bản "Kế toán làm lại". Lỗi còn lại là `calm-payroll.test.ts`, cùng thông báo "app/payroll/[id]/page.tsx không còn class tối"; lỗi này có từ trước, không do lần sửa này.
+- **Kiểm tra kiểu và build:** `npx tsc --noEmit -p .` đạt; `npm run build` đạt (Next 16.3.6, 28 route).
 - Test được sửa có chủ đích:
   - `calm-rail`: ô tìm kiếm ở menu trái, độ rộng 240 px;
   - `calm-header`: không còn nhãn phụ, có biểu tượng mục, header chỉ còn nút tìm kiếm của điện thoại;
@@ -202,6 +203,13 @@ Chủ dự án thấy đợt 1 "vẫn như cũ" và chọn "Làm mạnh tay hơn
 
 - Chưa thử trên điện thoại thật hay Safari; chỉ kiểm bằng Chrome không giao diện, cỡ 1366×768 và 390×844.
 - Ảnh trong "Xem hướng dẫn bằng hình ảnh" vẫn chụp bố cục cũ.
+
+## 8–9. Commit, triển khai, nghiệm thu
+
+- **Commit:** `68857d33` (mẫu), `bc68d812` (mọi khu), `b7ac748c` (gộp `main` có bản "Kế toán làm lại"), `5859b844` (báo cáo).
+- **Đã đẩy lên `main`** (`164cbd52..5859b844`); Vercel tự triển khai. Không đổi API nên không cần deploy Render.
+- **Đã kiểm trên production** (`fieldpulse-baolong.vercel.app`): CSS đang phục vụ có đủ quy tắc mới, gồm ô tìm kiếm ở menu trái, cỡ tiêu đề 28 px, bố cục hai cột của Hôm nay, lề tab của Công & Lương.
+- Không đăng nhập vào production để chụp ảnh; ảnh trong báo cáo chụp từ môi trường thử nghiệm ở máy.
 
 ## Ảnh
 
