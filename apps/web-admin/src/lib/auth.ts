@@ -25,6 +25,11 @@ export function removeToken(): void {
   window.dispatchEvent(new Event('auth-logout'));
 }
 
+/** Roles that may open the web admin. MANAGER and EMPLOYEE use the mobile app only. */
+export function canUseWebAdmin(role?: string | null): boolean {
+  return !!role && ['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(role);
+}
+
 export function isAuthenticated(): boolean {
   const token = getToken();
   if (!token) return false;
@@ -32,7 +37,7 @@ export function isAuthenticated(): boolean {
     const payloadBase64 = token.split('.')[1];
     const decodedJson = atob(payloadBase64);
     const decoded = JSON.parse(decodedJson);
-    if (!['ADMIN', 'IT', 'SUPER_ADMIN', 'ACCOUNTANT'].includes(decoded.role)) return false;
+    if (!canUseWebAdmin(decoded.role)) return false;
     
     // Check expiration
     if (decoded.exp && decoded.exp * 1000 < Date.now()) return false;
