@@ -1,6 +1,22 @@
 # Biến động ACB tự về và làm lại Kế toán: báo cáo (07/11/2026)
 
-**Trạng thái: chưa push, chưa deploy. Chờ chủ xem ảnh và đồng ý phát hành.**
+**Trạng thái: ĐÃ PHÁT HÀNH ngày 07/11/2026, sau khi chủ bấm "Phát hành". Làm theo thứ tự API trước, web sau:**
+
+1. **API:** push `ee8941f5` (chỉ phần API) lên `main`.
+   - Render deploy `dep-dbn3bipsrm7s73d8lrbg`, bấm Manual Deploy lúc 03:17.
+   - Log build ghi `Applying migration 20261120090000_accounting_account_keeper` rồi "All migrations have been successfully applied", sau đó "Your service is live 🎉", trạng thái Deploy succeeded · Live.
+2. **Web và app:** push commit gộp `dae360f7` lên `main` (cây file giống hệt nhánh đã test).
+   - Vercel production `tracking-g34ewcolq…` Ready.
+   - Đã kiểm trên `fieldpulse-baolong.vercel.app`: JavaScript của trang `/accounting/feed` có đủ các câu chỉ có ở bản mới ("Tiền ra vào tài khoản, tự về", "Xác nhận tất cả", "Lần sau tự nhận khoản giống thế này", "Tiền công ty đang ở tài khoản nào").
+3. **App:** OTA nhóm `d6be597b-41b5-44dc-bd32-2838ad4fb7e0`, kênh `production`, runtime 1.0.6, từ commit `dae360f7`. Gói JavaScript trỏ `tracking-ih70.onrender.com`.
+   - Máy đang chạy APK 1.0.6 nhận OTA ở lần mở app tiếp theo.
+   - Chưa thử trên điện thoại.
+
+**Quay lại khi cần:**
+- API: deploy lại `df38f0b` trên Render.
+- Web: `npx vercel@latest promote https://tracking-843eyorhn-cuongvongocfes-projects.vercel.app --yes`.
+- App: `eas update:republish` nhóm OTA trước đó.
+- Migration chỉ thêm cột, nên code cũ vẫn chạy được.
 
 - Nhánh `feat/accountant-bank-feed`, đã gộp `main` mới nhất (5c9c6dcb).
 - Thiết kế và hợp đồng API: [THIET-KE.md](THIET-KE.md).
@@ -123,12 +139,7 @@
 
 ## Việc cần chủ làm để chạy thật
 
-1. **Đồng ý phát hành.** Mình sẽ:
-   1. push `main`;
-   2. Render Manual Deploy (bước build chạy migration chỉ thêm);
-   3. kiểm API;
-   4. để Vercel tự lên web;
-   5. phát OTA cho app.
+1. ~~Đồng ý phát hành~~: đã xong (xem đầu báo cáo).
 2. **Trên Render:** vào Environment, thêm `BANK_LIVE_ENABLED` = `true` và `BANK_SECRETS_KEY` (bấm Generate), lưu và deploy. Mình không tự thêm được vì đó là thiết lập bí mật trên dashboard của chủ.
 3. **Kế toán:** tạo tài khoản SePay bằng chính tên mình, tự liên kết ACB của mình (có OTP), tạo mã API (Live). Bước này không ai làm thay được, vì là quyền của chủ tài khoản.
 4. **Chủ, trên web:** vào Kế toán › Thiết lập.
