@@ -90,4 +90,14 @@ test("kho tài liệu page contract: list from /library, description saved with 
   assert.ok(ui.includes('{f.origin === "FILE" && <>'));
 });
 
+test("tải bộ hồ sơ (bước 3): the bundle uses the same filters as the list, a whole year, and the contract's papers", () => {
+  const ui = readFileSync(join(__dirname, "../src/components/accounting/DocumentInbox.tsx"), "utf8");
+  assert.ok(ui.includes("authFetch(`${API}/api/v1/accounting/library/bundle${query}`)"));
+  assert.ok(ui.includes("void takeBundle(libraryQuery(filters))"), "the bundle is exactly what the list shows");
+  assert.ok(ui.includes("void takeBundle(`?year=${bundleYear}`)"));
+  assert.ok(ui.includes("Mỗi lần tải đều được ghi lại."));
+  const contracts = readFileSync(join(__dirname, "../src/components/accounting/Contracts.tsx"), "utf8");
+  assert.ok(contracts.includes("downloadBundle(`?contractId=${c.id}`)"));
+});
+
 console.log(`\n${passed} passed (document inbox)`);

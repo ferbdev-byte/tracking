@@ -6,7 +6,7 @@ import { money, dateLabel, today, inputStyle, buttonStyle, primaryStyle, smallSt
 import { requestAccountingEntry } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
-import { PartySelect } from "./DocumentInbox";
+import { PartySelect, downloadBundle } from "./DocumentInbox";
 import { groupDigits, digitsOnly } from "./entryForm";
 import { ACCEPT, docKindLabel, guessKind, opensInBrowser, precheck, type LibraryItem } from "./documentInboxLogic";
 import { type Contract, type ContractDraft, contractBody, contractProblem, contractState, draftOf, emptyContract, stillToCollect, tonnes } from "./contractLogic";
@@ -210,7 +210,13 @@ function ContractDetail({ id, onChanged, onClose }: { id: string; onChanged: () 
       )}
       <EntryLinker contract={c} onLinked={(msg) => { setNotice(msg); void load(); onChanged(); }} />
 
-      <h3 className="acct-strong">Giấy tờ của hợp đồng ({papers?.length ?? 0})</h3>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="acct-strong flex-1">Giấy tờ của hợp đồng ({papers?.length ?? 0})</h3>
+        <button type="button" className={buttonStyle} disabled={busy || !papers?.length}
+          onClick={() => { setError(""); void downloadBundle(`?contractId=${c.id}`).then(() => setNotice("Đã tải bộ hồ sơ hợp đồng. Mục lục nằm trong tệp 00-MUC-LUC.csv.")).catch((e) => setError(e instanceof Error ? e.message : "Chưa tải được bộ hồ sơ.")); }}>
+          Tải bộ hồ sơ hợp đồng
+        </button>
+      </div>
       <label className="acct-label">Thêm giấy tờ vào hợp đồng (hợp đồng, nghiệm thu, chứng từ chất thải nguy hại, phiếu cân…)
         <input aria-label={`Thêm giấy tờ vào hợp đồng ${c.code}`} type="file" multiple accept={ACCEPT} disabled={busy} className={`${inputStyle} py-2`} onChange={(e) => { if (e.target.files?.length) void addPapers(e.target.files); e.target.value = ""; }} />
       </label>

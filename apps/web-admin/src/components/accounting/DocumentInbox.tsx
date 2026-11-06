@@ -76,6 +76,20 @@ function LinkPicker({ file, onClose, onLinked }: { file: { id: string; name: str
   );
 }
 
+/**
+ * Tải bộ hồ sơ (bước 3): the papers of a filter as one ZIP with a table of contents (00-MUC-LUC.csv). The server checks the
+ * size first (at most 200 files, 80 MB) and logs who took which bundle; this only saves the file it sends.
+ */
+export async function downloadBundle(query: string) {
+  const res = await authFetch(`${API}/api/v1/accounting/library/bundle${query}`);
+  if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || "Chưa tải được bộ hồ sơ.");
+  const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || "bo-ho-so.zip";
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 /** Pick one of the company's partners (UBND xã, nơi xử lý…) by typing part of its name; "Bỏ chọn" clears it. */
 export function PartySelect({ value, onChange, label }: { value: Party | null; onChange: (p: Party | null) => void; label: string }) {
   const [q, setQ] = useState("");
@@ -180,6 +194,12 @@ export default function DocumentInbox() {
   const [error, setError] = useState("");
   const [linking, setLinking] = useState<LibraryItem | null>(null);
   const [editing, setEditing] = useState<LibraryItem | null>(null);
+  const [bundleYear, setBundleYear] = useState(new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 4));
+  async function takeBundle(query: string) {
+    setBusy(true); setError(""); setNotice("");
+    try { await downloadBundle(query); setNotice("Đã tải bộ hồ sơ. Mục lục nằm trong tệp 00-MUC-LUC.csv."); }
+    catch (e) { setError(e instanceof Error ? e.message : "Chưa tải được bộ hồ sơ."); } finally { setBusy(false); }
+  }
   const load = useCallback(async (f: LibraryFilters, p: number) => {
     try {
       const d = await call(`/library${libraryQuery(f, p)}`);
@@ -278,6 +298,15 @@ export default function DocumentInbox() {
         <label className="acct-label">Tìm
           <input className={inputStyle} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Tên tệp, ghi chú, số tiền" aria-label="Tìm tài liệu" />
         </label>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2" aria-label="Tải bộ hồ sơ">
+        <button type="button" className={buttonStyle} disabled={busy || !items?.length} onClick={() => void takeBundle(libraryQuery(filters))}>Tải bộ hồ sơ đang lọc</button>
+        <label className="acct-label">Năm
+          <input type="number" min={2000} max={2100} className={inputStyle} style={{ width: 96 }} value={bundleYear} onChange={(e) => setBundleYear(e.target.value)} />
+        </label>
+        <button type="button" className={buttonStyle} disabled={busy || !/^\d{4}$/.test(bundleYear)} onClick={() => void takeBundle(`?year=${bundleYear}`)}>Tải cả năm</button>
+        <span className="acct-caption">Một tệp nén có mục lục; tối đa 200 tệp, 80 MB mỗi lần. Mỗi lần tải đều được ghi lại.</span>
       </div>
 
       {linking && <LinkPicker file={linking} onClose={() => setLinking(null)} onLinked={(msg) => { setNotice(msg); setLinking(null); reload(); }} />}
