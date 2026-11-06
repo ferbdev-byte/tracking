@@ -518,8 +518,8 @@ async function main() {
     assert.equal((await lineByRef('FT-F1', accPersonal)).visibility, 'HELD'); assert.equal((await lineByRef('FT-F1', accAccountant)).visibility, 'SHARED');
     for (const who of ['sa', 'acct']) {
       const res = await acc(who, 'GET', `/bank?month=${new Date().toISOString().slice(0, 7)}&from=${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`);
-      // owner decision 06/11/2026: the statement list is the SUPER_ADMIN's; the accountant is refused outright
-      if (who === 'acct') assert.equal(res.status, 403, who); else assert.ok(res.json.rows.every((r: any) => r.reference !== 'FT-PRIVATE'), who);
+      // owner decision 06/11/2026: the accountant reads the statement list too (company lines only, read-only)
+      assert.equal(res.status, 200, who); assert.ok(res.json.rows.every((r: any) => r.reference !== 'FT-PRIVATE'), who);
       assert.ok(!JSON.stringify(res.json).includes('RIENG TU'), `${who} never sees private content`);
     }
     const flow = (await bi('sa', 'GET', '/flow/summary')).json;

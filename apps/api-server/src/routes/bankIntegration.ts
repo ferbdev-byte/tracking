@@ -20,7 +20,7 @@ const router = Router();
 const actor = (req: AuthorizedRequest) => req.authUser!;
 router.use((req: AuthorizedRequest, res: Response, next: NextFunction) => {
   if (!req.authUser || !isAccountingOwner(req.authUser.role))
-    return res.status(403).json({ error: "Chỉ SUPER_ADMIN xem sao kê, số dư và báo cáo tiền.", code: "OWNER_ONLY" });
+    return res.status(403).json({ error: "Chỉ SUPER_ADMIN xem kết nối ngân hàng, số dư, tiền cấp và báo cáo tiền.", code: "OWNER_ONLY" });
   res.setHeader("Cache-Control", "no-store");
   next();
 });

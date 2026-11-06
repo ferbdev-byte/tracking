@@ -91,11 +91,12 @@ async function main() {
     assert.equal(await bankCount(), 0);
   });
 
-  await test('Owner decision 06/11/2026: statements belong to the SUPER_ADMIN; the accountant gets 403 OWNER_ONLY on every statement endpoint and nothing is stored', async () => {
+  await test('Owner decision 06/11/2026: statement work belongs to the SUPER_ADMIN; the accountant gets 403 OWNER_ONLY on import, preview, labelling and the import log (the list itself is read-only for them) and nothing is stored', async () => {
     for (const who of ['acct', 'acctB']) for (const [m, p, b] of calls) {
       const r = await api(who, m, p, b);
       assert.equal(r.status, 403, `${who} ${m} ${p}`); assert.equal(r.json.code, 'OWNER_ONLY', `${who} ${m} ${p}`);
     }
+    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}`)).status, 200, 'reading the list is allowed');
     assert.equal((await api('acct', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('ACCT-1', 'IN', '1000')] })).status, 403);
     assert.equal(await bankCount(), 0);
   });
