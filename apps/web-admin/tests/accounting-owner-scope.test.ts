@@ -24,20 +24,22 @@ test("only the SUPER_ADMIN is the accounting owner", () => {
   assert.ok(shellSrc.includes('export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";'));
 });
 
-test("the menu marks Ngân hàng and Báo cáo as SUPER_ADMIN-only; the accountant keeps Hôm nay, Sổ thu chi, Lương and the gear (guide)", () => {
+test("the menu marks Báo cáo as SUPER_ADMIN-only; the accountant keeps Hôm nay, Sổ thu chi, Ngân hàng (read-only list), Lương and the gear (guide)", () => {
   assert.equal(menu.length, 6, JSON.stringify(menu));
-  assert.deepEqual(menu.filter((s) => s.ownerOnly).map((s) => s.id), ["bank", "reports"]);
-  assert.deepEqual(menu.filter((s) => !s.ownerOnly).map((s) => s.label), ["Hôm nay", "Sổ thu chi", "Lương", "Thiết lập"]);
+  assert.deepEqual(menu.filter((s) => s.ownerOnly).map((s) => s.id), ["reports"]);
+  assert.deepEqual(menu.filter((s) => !s.ownerOnly).map((s) => s.label), ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Thiết lập"]);
   const shell = shellSrc;
   assert.ok(shell.includes('ACCOUNTING_SECTIONS.filter((s) => owner || !s.ownerOnly)'), "the menu filters by role");
   assert.ok(shell.includes('section.id === "settings" ? { ...section, href: "/accounting/guide" }'), "the accountant's gear opens the guide");
+  assert.ok(shell.includes('section.id === "bank" ? { ...section, href: "/accounting/bank" }'), "the accountant's Ngân hàng opens the read-only list, not the work list");
 });
 
-test("every statement, report, balance and account-setup page is gated (the accountant sees a short explanation, never the page)", () => {
-  for (const p of ["bank", "worklist", "cofounder", "cashflow", "cashbook", "accounts"]) {
+test("every statement-work, report, balance and account-setup page is gated (the accountant sees a short explanation, never the page)", () => {
+  for (const p of ["worklist", "cofounder", "cashflow", "cashbook", "accounts"]) {
     assert.match(src(`app/accounting/${p}/page.tsx`), /<AccountingShell [^>]*\bownerOnly\b/, p);
   }
-  for (const p of ["data", "guide"]) assert.doesNotMatch(src(`app/accounting/${p}/page.tsx`), /\bownerOnly\b/, `${p} stays open to the accountant`);
+  for (const p of ["bank", "data", "guide"]) assert.doesNotMatch(src(`app/accounting/${p}/page.tsx`), /\bownerOnly\b/, `${p} stays open to the accountant`);
+  assert.match(src("app/accounting/bank/page.tsx"), /<AccountingShell section="bank" ownerGuide>/, "the import/match picture guide is the SUPER_ADMIN's");
   const shell = src("components/accounting/AccountingShell.tsx");
   assert.ok(shell.includes("Mục này chỉ SUPER_ADMIN xem"));
   assert.ok(/blocked \? \(\s*role === null \? <AccountingChecking \/> : <AccountingOwnerOnly role=\{role\} \/>/.test(shell), "children never mount for the accountant");
@@ -77,6 +79,21 @@ test("recording a payment or a refund: the accountant's form never asks for the 
   assert.ok(/if \(!isAccountingOwner\(role\)\)\s*return \(\s*<p className="acct-caption"[^>]*>\s*Không bắt buộc\. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ\./.test(w), "the accountant sees a neutral hint, not 'chưa tải được số dư'");
 });
 
+test("the statement list is read-only for the accountant: no import, no label change, no match, no selection, no balance column (owner 06/11/2026)", () => {
+  const b = src("components/accounting/BankReconciliation.tsx");
+  assert.ok(b.includes("const readOnly=!isAccountingOwner(useClientRole());"), "read-only until the role is known to be SUPER_ADMIN");
+  assert.ok(b.includes('{!readOnly&&<><button type="button" className={primaryStyle} onClick={openImport}>Nhập sao kê</button>'), "no import button");
+  assert.ok(b.includes("<Drawer open={importOpen&&!readOnly}"), "the import drawer never opens (not even from #nhap-sao-ke)");
+  assert.ok(b.includes("{!readOnly&&picked.length>0&&"), "no bulk labelling");
+  assert.ok(b.includes('readOnly?<span>{labelOf(r.classification||"UNCLASSIFIED")}</span>:<select'), "the label is text, not a select");
+  assert.ok(b.includes("{!readOnly&&<td className=\"acct-td-num\">{r.balanceAfter!=null?money(r.balanceAfter):\"\"}</td>}"), "no balance column");
+  assert.ok(b.includes("{!readOnly&&<td><button type=\"button\" disabled={busy}"), "no match / unmatch button");
+  assert.ok(b.includes('{!readOnly&&<Link href="/accounting/worklist"'), "no link to the work list");
+  assert.ok(b.includes("Giao dịch cá nhân không có trong danh sách và các tổng này."));
+  const shell = shellSrc;
+  assert.ok(/export function BankSubNav[\s\S]{0,200}if \(!isAccountingOwner\(useClientRole\(\)\)\) return null;/.test(shell), "no Cần xử lý / Nhập sao kê tabs for the accountant");
+});
+
 test("first steps for the accountant say who does the statements", () => {
   const steps = firstSteps(null, false).join(" ");
   assert.match(steps, /Sao kê và đối soát ngân hàng do SUPER_ADMIN làm/);
@@ -92,7 +109,7 @@ test("the guide hides the SUPER_ADMIN chapters, the picture guide and the downlo
 
 test("the role hint in account management says what the accountant no longer sees", () => {
   const hint = src("components/calm/org/accountsLogic.ts");
-  assert.ok(hint.includes("Sao kê, số dư và báo cáo tiền chỉ SUPER_ADMIN xem."));
+  assert.ok(hint.includes("xem sao kê công ty (chỉ xem). Nhập và ghép sao kê, số dư, báo cáo tiền chỉ SUPER_ADMIN."));
   assert.ok(!hint.includes("sao kê & đối soát, tạm ứng"));
 });
 

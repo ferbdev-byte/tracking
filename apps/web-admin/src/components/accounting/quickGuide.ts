@@ -66,7 +66,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "sao-ke",
     title: "Sao kê và đối soát (SUPER_ADMIN)",
     steps: [
-      "Sao kê ngân hàng, đối soát, số dư và báo cáo tiền chỉ SUPER_ADMIN xem và làm; kế toán không thấy các mục này.",
+      "Nhập sao kê, phân loại, ghép, số dư và báo cáo tiền do SUPER_ADMIN làm. Kế toán xem được giao dịch công ty ở “Ngân hàng” (chỉ xem); giao dịch cá nhân không hiện.",
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
       "Khi đã có: vào “Ngân hàng”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],
