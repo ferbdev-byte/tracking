@@ -156,7 +156,7 @@ test("'Việc hôm nay' never writes; the old second menu is gone; job screens c
 
 test("written quick guide: covers the daily jobs, names the real buttons, never claims the system moves money", () => {
   const all = JSON.stringify(QUICK_GUIDE);
-  for (const s of ["Việc hôm nay", "Ghi khoản chi", "Ứng tiền công việc", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
+  for (const s of ["“Hôm nay”", "“Sổ thu chi” › “Ứng tiền”", "Ghi khoản chi", "Ứng tiền công việc", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
   assert.match(all, /không chuyển tiền ngân hàng/);
   assert.ok(!/sếp|co-founder|S\d{1,2}\b/i.test(all));
 });
