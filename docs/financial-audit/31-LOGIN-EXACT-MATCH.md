@@ -123,10 +123,16 @@ Chạy trên commit `b89fb53c` (`origin/main` + bản sửa), database `p0test_l
 
 ## Rủi ro còn lại
 
-1. **Định danh trùng trên production: chưa kiểm.** Một tài khoản có tên hoặc mã trùng (không phân biệt hoa thường) với tài khoản khác sẽ không đăng nhập bằng định danh đó được nữa. Họ vẫn đăng nhập được bằng định danh riêng còn lại.
-   - Chưa chạy được câu 1–2 dưới đây: Supabase chưa đăng nhập trong trình duyệt tích hợp, và `.env` không có quyền vào production. Chủ đã cho deploy.
-   - Nên chạy câu 1–2 sớm trong Supabase SQL Editor (chỉ đọc).
-   - Nếu có dòng nào: sửa mã trùng trong Quản lý nhân viên, hoặc báo để quay lại bản cũ.
+1. **Định danh trùng trên production: đã kiểm, không có.**
+   - Một tài khoản có tên hoặc mã trùng (không phân biệt hoa thường) với tài khoản khác sẽ không đăng nhập bằng định danh đó được nữa. Hiện chưa có trường hợp nào như vậy.
+   - Đã chạy câu 1–3 (gộp thành một câu chỉ đọc) ngày 07/11 lúc khoảng 00:30, trong Supabase SQL Editor. Dự án là `xeetniywuqndwmuprvck` ở Tokyo, dự án duy nhất đang chạy; DB có 41 migration, mới nhất `20261117090000_accounting_file_library`.
+   - Kết quả:
+     - **0** định danh dùng chung giữa hai tài khoản;
+     - **0** mã nhân viên trùng giữa hai nhân viên đang làm trong cùng tổ chức;
+     - 3 tên đăng nhập, 0 mã, 0 email có `_`, `%` hoặc `\`;
+     - tổng 5 tài khoản, cả 5 đang hoạt động.
+   - Thêm một câu chỉ đọc để đếm, không lấy tên: với dữ liệu hiện có, **code cũ chưa từng có thể khớp nhầm người thật** (0/0/0). Nghĩa là không có tên đăng nhập, mã đăng nhập hay mã trên phiếu lương nào của người này khớp mẫu của người khác.
+   - Supabase SQL Editor còn giữ 2 truy vấn nháp "Untitled query" (mục PRIVATE) do tôi tạo. Có thể xóa.
 2. Người từng gõ nhầm ký tự mà vẫn vào được nhờ lỗi (ví dụ gõ `_` thay cho `-` trong mã) sẽ phải gõ đúng. Câu 3 đếm số tên, mã, email có `_`, `%`, `\`.
 3. Đăng nhập thêm một truy vấn, khoảng một vòng gọi database.
 4. Không có index theo `LOWER(...)`, nên câu truy vấn quét cả bảng User, giống `ILIKE` cũ. Bảng nhỏ nên không đáng kể.
@@ -158,7 +164,7 @@ FROM "User";
 
 Chỉ deploy API (Render). Không có migration, không đổi web và mobile; app 1.0.6 không cần cập nhật.
 
-1. **Câu SQL kiểm trùng 1–2:** chưa chạy (xem "Rủi ro còn lại", mục 1).
+1. **Câu SQL kiểm trùng:** chạy sau khi deploy (07/11 lúc khoảng 00:30), không có định danh trùng. Xem "Rủi ro còn lại", mục 1.
 2. **Đẩy `main`:** fast-forward `6d6542dc..a816b265`. Đã kiểm `ls-remote` ngay trước khi đẩy.
 3. **Render:** Manual Deploy → "Deploy latest commit".
    - Deploy `dep-dbn076nf3r2c73bq2350` bắt đầu 23:43, "Deploy live for a816b26" lúc 23:46.
@@ -171,7 +177,13 @@ Chỉ deploy API (Render). Không có migration, không đổi web và mobile; a
 5. **Vercel:** tự deploy web từ cùng lần đẩy (`tracking-o3s5fyit3…`, Ready, Production). Code web không đổi; `https://fieldpulse-baolong.vercel.app/` và `/login` trả 200.
 6. **Chưa làm:** đăng nhập thật trên web và app. Tôi không dùng tài khoản của ai. Chủ nên thử bằng tên đăng nhập và bằng mã nhân viên.
 
-**Quay lại nếu cần:** Render → Rollback về deploy `dep-dbmva9uc6qcc73clfua0` (commit `bf3d522`). Không có migration nên dữ liệu không đổi. Web không cần quay lại.
+**Sau đó:** phiên khác đẩy và deploy `8d3a918` (kho tài liệu, migration `20261117090000_accounting_file_library`), live lúc 00:08 ngày 07/11.
+- `8d3a918` chứa bản sửa: `a816b265` là tổ tiên của nó, và 3 file sửa không đổi từ đó.
+- Thử lại `v\` lúc 00:36: 401.
+
+**Quay lại nếu cần:** Render → Rollback về deploy `dep-dbmva9uc6qcc73clfua0` (commit `bf3d522`).
+- Nay việc quay lại cũng gỡ luôn bản kho tài liệu của phiên khác.
+- Nếu chỉ muốn bỏ bản sửa đăng nhập, revert `055bd865` trên `main` rồi deploy lại. Không có migration nên dữ liệu không đổi. Web không cần quay lại.
 
 ## Trả lời 9 câu (CLAUDE.md §7)
 
@@ -184,9 +196,7 @@ Chỉ deploy API (Render). Không có migration, không đổi web và mobile; a
    - không có migration.
 5. **Web và mobile liên thông:** hợp đồng API không đổi. Chưa thử đăng nhập thật trên trình duyệt hay thiết bị.
 6. **Test đạt:** xem bảng trên.
-7. **Phần chưa chạy:**
-   - SQL kiểm trùng trên production;
-   - đăng nhập thật trên web và điện thoại.
+7. **Phần chưa chạy:** đăng nhập thật trên web và điện thoại.
 8. **Commit trên `main`:**
    - `055bd865`: sửa và test;
    - `61f93e2b`: báo cáo;
