@@ -124,9 +124,21 @@ async function main() {
     }
   });
 
-  await test('The accountant reads none of it: every statement and bank-feed path is refused (403) and no private text reaches any accountant read path', async () => {
+  await test('The accountant reads the company lines only (read-only list, owner 06/11/2026): no personal line, count or total, no balance; every other statement and bank-feed path is refused (403)', async () => {
+    for (const q of [`/bank?${range}`, `/bank?${range}&export=1`, `/bank?${range}&search=${encodeURIComponent('ZQ1')}`, `/bank?${range}&search=777000`, `/bank?${range}&classification=PERSONAL`]) {
+      const r = await api('ac', 'GET', q);
+      assert.equal(r.status, 200, `${q}: ${r.text.slice(0, 200)}`);
+      for (const s of [...secrets, '777000', '350000']) assert.ok(!r.text.includes(s), `${q} leaked ${s}`);
+      assert.ok(r.json.rows.every((x: any) => x.balanceAfter === null && x.id !== ids.un && x.id !== ids.pe), `${q}: no private row, no balance`);
+      assert.equal(r.json.summary.personalIn, '0'); assert.equal(r.json.summary.personalOut, '0');
+      assert.equal(r.json.summary.total, r.json.total, `${q}: the count is what is listed`);
+    }
+    const all = (await api('ac', 'GET', `/bank?${range}`)).json;
+    // the refund is company business once labelled (rollback state); before the Đợt 1 labels it is still an unclassified personal-account line
+    if (migrated) assert.deepEqual(all.rows.map((x: any) => x.id), [ids.re], 'only the company line'); else assert.deepEqual(all.rows, []);
+    assert.equal(all.summary.total, all.rows.length, 'the counts never include a hidden personal line');
     const refused = [
-      await api('ac', 'GET', `/bank?${range}`), await api('ac', 'GET', `/bank?${range}&export=1`), await api('ac', 'GET', '/bank/worklist'),
+      await api('ac', 'GET', '/bank/worklist'),
       await api('ac', 'GET', `/bank/${ids.un}/candidates`), await api('ac', 'GET', '/bank/imports'), await api('ac', 'GET', '/bank/rules'),
       await api('ac', 'GET', '/bank/sure-matches'), await api('ac', 'GET', '/cashbook/balance'),
       await call('ac', 'GET', '/bank-integration/metrics'), await call('ac', 'GET', '/bank-integration/funding/suggestions?includeWeak=1'),
