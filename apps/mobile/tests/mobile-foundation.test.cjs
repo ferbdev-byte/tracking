@@ -101,8 +101,8 @@ const teamMarkup = renderToStaticMarkup(h(nav.BottomTabBar, tabProps(TEAM, 0, nu
 assert.match(teamMarkup, />Đội</);
 assert.doesNotMatch(teamMarkup, /Lương|chưa xem/);
 // Press: a different tab emits tabPress then navigates by route name; the focused tab does not navigate.
-const tree = nav.BottomTabBar(staffBar.props).props.children; // dock › pill (direction A)
-const items = React.Children.toArray(tree.props.children).flat();
+const tree = nav.BottomTabBar(staffBar.props).props.children; // dock › bar (App v2: the sliding pill is the bar's first child)
+const items = React.Children.toArray(tree.props.children).flat().filter(item => item.props && item.props.accessibilityRole === 'tab');
 items[0].props.onPress();
 items[3].props.onPress();
 assert.deepEqual(staffBar.calls, [['emit', 'tabPress', 'HomeTab-k'], ['navigate', 'HomeTab'], ['emit', 'tabPress', 'PayTab-k']]);

@@ -250,7 +250,7 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.ok(amountEl && amountEl.props.numberOfLines === 1 && amountEl.props.adjustsFontSizeToFit === true && amountEl.props.minimumFontScale >= 0.72,
     'a long amount shrinks to fit its one line (never below 13 px on an 18 px figure), never cut');
   assert.match(fs.readFileSync(src('components/ui/CountUp.tsx'), 'utf8'), /adjustsFontSizeToFit=\{adjustsFontSizeToFit\} minimumFontScale=\{minimumFontScale\}/, 'CountUp passes the fit props to its Text');
-  assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /styles\.tabTextActive\]\} numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.75\}/, 'tab labels shrink instead of being cut');
+  assert.match(fs.readFileSync(src('navigation/TabBar.tsx'), 'utf8'), /styles\.tabTextActive\]\} numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.75\}/, 'tab labels shrink instead of being cut');
   const sheetSrc = fs.readFileSync(src('screens/MyTimesheetScreen.tsx'), 'utf8');
   assert.doesNotMatch(sheetSrc, /100 \/ 7/, 'seven 100/7 % cells overflow one row on Android: CN wrapped and dates sat under the wrong weekday');
   assert.equal((sheetSrc.match(/width: '14\.28%'/g) || []).length, 2, 'weekday heads and day cells use 14.28 %, like DatePickerModal, so a week fits one row');

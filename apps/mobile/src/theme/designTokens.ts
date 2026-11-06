@@ -39,10 +39,19 @@ export const brand = {
   dotActive: calm.successText, dotBreak: calm.warningText, dotOvertime: calm.navy, dotIdle: calm.borderControl, badge: calm.dangerText,
 } as const;
 
-// Same radius family as the web (chip 6 / control 8 / card 12 / sheet 16).
-export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 12, controlRadius: 8, sheetRadius: 16 } as const;
-// taste-skill motion: a press settles to .985 in 90 ms; state changes 150–300 ms on one ease, no bounce.
-export const motionSpec = { pressScale: 0.985, pressDuration: 90, revealOffset: 8, revealDuration: 220, tabDuration: 220 } as const;
+// App v2 (owner 06/11/2026: "làm lại hoàn toàn giao diện app … khá đi nhưng thân thiện, có animation, dễ dùng"):
+// soft, friendly radii (tasteskill pastel-consumer: one large card radius stepping down inside, pill controls).
+export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 52, minTouch: 44, cardRadius: 20, controlRadius: 14, sheetRadius: 28 } as const;
+// Motion v2: a press sinks to .96 and springs back; blocks rise 14 px in a 50 ms stagger when a screen opens; the tab pill
+// slides between tabs. Everything rests under the OS "reduce motion" setting.
+export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 14, revealDuration: 320, revealStagger: 50, tabDuration: 260 } as const;
+
+// The navy hero band (Hôm nay, Ca làm, Đăng nhập): the web's navy as a flat ground, white type, and light status hues
+// that hold 4.5:1 on it (tests/mobile-design.test.ts). Navy stays the one accent; these exist only on the navy band.
+export const hero = {
+  ground: calm.navy, groundDeep: calm.navyHover, ink: '#FFFFFF', inkMuted: '#C3CCE0', line: '#33497A', track: '#2B4070', chip: '#24396B',
+  live: '#6EE7A8', pause: '#FCD34D', overtime: '#9CC3FF', idle: '#93A3C4',
+} as const;
 
 // Figure tiles take the web's accent tints by meaning (owner 06/11/2026, option 3), copied from the web's
 // apps/web-admin/src/components/calm/calm-accent.css. Never orange or peach in the app; red only for real problems.

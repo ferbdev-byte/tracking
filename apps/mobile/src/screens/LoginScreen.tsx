@@ -26,6 +26,7 @@ import ParticleNetwork from '../components/login/ParticleNetwork';
 import LoginHeader from '../components/login/LoginHeader';
 import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
 import Button from '../components/ui/Button';
+import ScreenReveal from '../components/ui/ScreenReveal';
 import { theme } from '../theme';
 
 const API_URL =
@@ -171,15 +172,16 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={styles.container}>
-      {/* Light canvas: dark status-bar content while Login is mounted (the app default is light for navy headers). */}
-      <StatusBar style="dark" />
+      {/* App v2: a navy band behind the status bar and the greeting (white status-bar content); the card overlaps its edge. */}
+      <StatusBar style="light" />
+      <View style={styles.band} pointerEvents="none" />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
       <SafeAreaView style={styles.safeArea}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <ScrollView contentContainerStyle={styles.scrollContent} bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <LoginHeader />
-              <LoginCard
+              <ScreenReveal fill={false}><LoginHeader /></ScreenReveal>
+              <ScreenReveal fill={false} delay={90}><LoginCard
                 ref={cardRef}
                 username={username}
                 setUsername={value => { setUsername(value); setNotice(null); }}
@@ -203,7 +205,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
                     <Text style={form.linkText}>Gửi lại email xác minh</Text>
                   </TouchableOpacity>}
                 </View>
-              </LoginCard>
+              </LoginCard></ScreenReveal>
               <Text style={[form.note, styles.footnote]}>Đăng nhập bằng tên đăng nhập hoặc mã nhân viên (không phân biệt hoa thường) hoặc email.</Text>
               <RegistrationPanel visible={registerOpen} onClose={() => setRegisterOpen(false)}
                 onRegistered={(email: string) => { setUsername(email); setRegisterOpen(false); }} />
@@ -217,6 +219,7 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.canvas },
+  band: { position: 'absolute', top: 0, left: 0, right: 0, height: 340, backgroundColor: theme.hero.ground, borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
   safeArea: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.xxl },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },

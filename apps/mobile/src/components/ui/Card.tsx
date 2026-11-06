@@ -1,12 +1,12 @@
 import React, { useRef } from 'react';
 import { View, StyleSheet, ViewStyle, StyleProp, TouchableWithoutFeedback, Animated } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { theme, motionSpec } from '../../theme';
+import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Calm panel: surface + `line` hairline, radius 12 (the web's card), no shadow. `outlined` marks a selected card
-// (navy border); `subtle` sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
+// App v2 panel: white, one 1 px line, radius 20, no shadow. `outlined` marks a selected card (navy border); `subtle`
+// sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -29,9 +29,10 @@ export default function Card({
   useBlur = false,
 }: CardProps) {
   const scale = useRef(new Animated.Value(1)).current;
+  // App v2 press: a tapped card sinks a little less than a button (.98) and springs back.
   const springTo = (toValue: number) => {
     if (!onPress || isReduceMotionEnabled()) return;
-    Animated.timing(scale, { toValue, duration: motionSpec.pressDuration, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
+    Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: true }).start();
   };
 
   const inner = <View style={[styles.innerContainer, { padding: theme.spacing[padding] ?? theme.spacing.md }]}>{children}</View>;
@@ -45,7 +46,7 @@ export default function Card({
   return (
     <TouchableWithoutFeedback
       onPress={onPress}
-      onPressIn={() => { hapticFeedback.touch(); springTo(motionSpec.pressScale); }}
+      onPressIn={() => { hapticFeedback.touch(); springTo(0.98); }}
       onPressOut={() => springTo(1)}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

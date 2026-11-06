@@ -209,6 +209,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
       '../services/TokenStorage': { getAuthToken: async () => 'token-new', setAuthToken: async () => true, removeAuthToken: async () => { removed++; return true; } },
       '../components/login/ParticleNetwork': 'ParticleNetwork', '../components/login/LoginHeader': 'LoginHeader',
       '../components/login/LoginCard': { __esModule: true, default: 'LoginCard', form: deep() }, '../components/ui/Button': 'Button', '../theme': { theme: deep() },
+      '../components/ui/ScreenReveal': 'ScreenReveal',
     }, { navigation: { replace() {} } });
     await h.flush(); assert.equal(removed, 1, 'remember off: the login screen drops a leftover session');
     const card = () => h.find(n => n.type === 'LoginCard');

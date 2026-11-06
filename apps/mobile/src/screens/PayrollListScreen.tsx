@@ -15,7 +15,7 @@ import {
 } from '../api/payroll';
 import { Card, Chip, StateView, ScreenHeader, errorStatus } from '../components/ui';
 import type { StateKind } from '../components/ui';
-import { theme } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { hapticFeedback } from '../utils/haptics';
 
 // M-PAY building blocks shared by the four pay screens (Bảng công here; Lương shell, slip and
@@ -301,7 +301,8 @@ export default function PayrollListScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
-  listContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xxl, flexGrow: 1 },
+  // Room for the floating tab bar when this list is the Lương tab.
+  listContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, flexGrow: 1 },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.sm },
   listHeadText: { flex: 1, minWidth: 0, gap: 2 },
   sectionTitle: { ...theme.typography.sectionTitle, color: c.ink },

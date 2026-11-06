@@ -1,5 +1,5 @@
-// Calm Enterprise: structure over decoration. Only the bottom sheet (and toast, which floats) casts
-// shadow-drawer; every legacy shadow key resolves to no shadow so panels rely on the `line` hairline.
+// Surfaces at rest are flat (a 1 px line); only what floats casts a shadow: the tab bar, the bottom sheet, the toast and
+// the main button on the navy band.
 
 const none = {
   shadowColor: 'transparent',
@@ -18,12 +18,21 @@ const drawer = {
   elevation: 8,
 };
 
+// The floating tab bar: a soft lift off the page.
+const float = {
+  shadowColor: '#121A2B',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.12,
+  shadowRadius: 18,
+  elevation: 12,
+};
+
 export const shadows = {
   none,
   soft: none,
   card: none,
   elevated: drawer,
-  float: none,
+  float,
   accent: none,
   danger: none,
   drawer,

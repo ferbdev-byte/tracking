@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Card, Chip, StateView } from './ui';
-import { theme } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { getMySalaryAdvances, advanceStateText, formatDong, dayLabel, MySalaryAdvance } from '../api/salaryAdvance';
 
 const c = theme.colors;
@@ -46,7 +46,7 @@ export default function SalaryAdvanceList({ focusId }: { focusId?: string | null
 }
 
 const styles = StyleSheet.create({
-  list: { padding: theme.spacing.md, gap: theme.spacing.s3 },
+  list: { padding: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, gap: theme.spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
   text: { flex: 1, minWidth: 0 },
   amount: { ...theme.typography.sectionTitle, color: c.ink },

@@ -20,7 +20,7 @@ import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
 import EditProfileModal from './EditProfileModal';
 import ExemptDaysModal from './ExemptDaysModal';
 import SupportModal from './SupportModal';
-import { theme } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Button, Chip, Sheet, ScreenHeader, StateView, errorStateKind, errorStatus } from '../components/ui';
 import { tabsForRole } from '../navigation/AppNavigator';
 import { hapticFeedback } from '../utils/haptics';
@@ -372,35 +372,36 @@ export default function ProfileScreen({ navigation }: any) {
 
 const c = theme.colors;
 const st = StyleSheet.create({
-  // Calm: white behind the status bar (joins the white header); the scroll area keeps the canvas.
-  container: { flex: 1, backgroundColor: c.surface },
+  // App v2: the page ground behind the status bar too (the large title sits on it); room at the bottom for the floating tab bar.
+  container: { flex: 1, backgroundColor: c.canvas },
   scroll: { flex: 1, backgroundColor: c.canvas },
-  scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl, gap: theme.spacing.s3 },
+  scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   header: { marginHorizontal: -theme.spacing.md },
   block: { marginBottom: 0 },
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: theme.spacing.md },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // App v2: the person as a navy card, like the band on Hôm nay; a white ring around the avatar.
+  card: { backgroundColor: theme.hero.ground, borderRadius: 28 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 20 },
+  avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: c.navyTint, borderWidth: 3, borderColor: theme.hero.ink, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
-  avatarText: { fontSize: 22, fontWeight: '600', color: c.navy },
-  name: { ...theme.typography.sectionTitle, color: c.ink },
-  code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
+  avatarText: { fontSize: 24, fontWeight: '700', color: c.navy },
+  name: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: theme.hero.ink },
+  code: { ...theme.typography.caption, color: theme.hero.inkMuted, fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   section: { gap: theme.spacing.sm },
-  sec: { ...theme.typography.overline, color: c.inkMuted, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.sm },
+  sec: { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
   secNote: { paddingHorizontal: theme.spacing.xs },
   grp: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, overflow: 'hidden' },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 56, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingVertical: theme.spacing.s3, paddingHorizontal: theme.spacing.md },
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
-  ri: { width: 40, height: 40, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  ri: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
   rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
   value: { ...theme.typography.body, color: c.ink },
   cap: { ...theme.typography.caption, color: c.inkMuted },
   body: { ...theme.typography.body, color: c.inkMuted },
   error: { ...theme.typography.body, color: c.dangerText },
-  logout: { minHeight: 56, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
+  logout: { minHeight: 56, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: c.dangerText, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.sm },
   logoutTitle: { ...theme.typography.bodyStrong, color: c.dangerText },
   logoutSub: { ...theme.typography.caption, color: c.dangerText },
   sheetBody: { gap: theme.spacing.s3, paddingBottom: theme.spacing.md },
