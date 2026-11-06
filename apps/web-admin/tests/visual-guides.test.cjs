@@ -59,7 +59,7 @@ for (const p of accountingPages) {
   pictureTabs.add(named ? named[1] : tag.match(/section="([a-z]+)"/)[1]);
 }
 assert.deepEqual([...pictureTabs].sort(), ['bank', 'cashbook', 'cashflow', 'reports', 'settings', 'worklist']);
-for (const p of ['contracts', 'data', 'feed', 'money']) assert.ok(read(`src/app/accounting/${p}/page.tsx`).includes('guide={false}'), `the ${p} page has no picture chapter`);
+for (const p of ['contracts', 'data', 'feed', 'money', 'transparency']) assert.ok(read(`src/app/accounting/${p}/page.tsx`).includes('guide={false}'), `the ${p} page has no picture chapter`);
 assert.ok(read('src/components/accounting/DataImport.tsx').includes('className="acct-howto"'), 'the import page shows its written steps');
 assert.ok(read('src/components/accounting/AccountingWorkspace.tsx').includes('<ModuleGuide module={module}'), 'job screens show their written steps');
 for (const id of [...pictureTabs, 'worklist', 'cashbook', 'bank-connections']) assert.ok(accounting.some((g) => g.id === id), `accounting guide for ${id}`);

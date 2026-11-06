@@ -47,7 +47,7 @@ test("sub-tabs per role: the accountant never gets an owner page, the owner gets
   assert.deepEqual(pagesFor("papers", false).map((p) => p.label), ["Chứng từ & dữ liệu", "Hợp đồng"]);
   assert.deepEqual(pagesFor("money", false), []);
   assert.deepEqual(pagesFor("money", true).map((p) => [p.label, p.href]), [
-    ["Theo tài khoản", "/accounting/money"], ["Tổng quan", "/accounting/cofounder"], ["Chi tiết tiền & tiền cấp", "/accounting/cashflow"],
+    ["Theo tài khoản", "/accounting/money"], ["Tổng quan", "/accounting/cofounder"], ["Minh bạch thu chi", "/accounting/transparency"], ["Chi tiết tiền & tiền cấp", "/accounting/cashflow"],
     ["Sao kê cần xử lý", "/accounting/worklist"], ["Nhập sao kê & đối soát", "/accounting/bank"], ["Sổ quỹ ACB (cũ)", "/accounting/cashbook"],
   ]);
   assert.deepEqual(pagesFor("settings", true).map((p) => p.label), ["Tài khoản & người giữ", "Hướng dẫn"]);
@@ -62,10 +62,10 @@ test("sub-tabs per role: the accountant never gets an owner page, the owner gets
 test("parity: every accounting route still opens, inside a tab, and the owner-only gates are unchanged", () => {
   const dir = join(__dirname, "../src/app/accounting");
   const routes = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(dir, d.name, "page.tsx"))).map((d) => d.name).sort();
-  assert.deepEqual(routes, ["accounts", "bank", "cashbook", "cashflow", "cofounder", "contracts", "data", "feed", "guide", "money", "worklist"]);
+  assert.deepEqual(routes, ["accounts", "bank", "cashbook", "cashflow", "cofounder", "contracts", "data", "feed", "guide", "money", "transparency", "worklist"]);
   const hrefs = new Set([...ACCOUNTING_TABS.map((t) => t.href), ...Object.values(TAB_PAGES).flat().map((p) => p.href)]);
   for (const r of routes) assert.ok(hrefs.has(`/accounting/${r}`), `/accounting/${r} is reachable from the menu`);
-  for (const p of ["worklist", "cofounder", "cashflow", "cashbook", "accounts", "money"]) assert.match(src(`app/accounting/${p}/page.tsx`), /<AccountingShell [^>]*\bownerOnly\b/, p);
+  for (const p of ["worklist", "cofounder", "cashflow", "cashbook", "accounts", "money", "transparency"]) assert.match(src(`app/accounting/${p}/page.tsx`), /<AccountingShell [^>]*\bownerOnly\b/, p);
   for (const p of ["bank", "data", "guide", "feed", "contracts"]) assert.doesNotMatch(src(`app/accounting/${p}/page.tsx`), /\bownerOnly\b/, `${p} stays open to the accountant`);
   // the five job screens on /accounting are still switched in place
   for (const m of ["overview", "cash", "advances", "debts", "payroll"]) assert.ok(ACCOUNTING_TABS.some((t) => t.module === m) || Object.values(TAB_PAGES).flat().some((p) => p.id === m), m);

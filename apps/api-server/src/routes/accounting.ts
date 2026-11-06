@@ -303,6 +303,8 @@ router.get(
       BANK_TO_BOOK: "SUPER_ADMIN",
       BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
       MISSING_DOCUMENT: "Người lập hồ sơ",
+      PAPER_EXPIRING: "Người giữ giấy tờ",
+      CONTRACT_ENDING: "Người theo dõi hợp đồng",
     };
     const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
       if (g && g.total > 0) groups.push({ id, title, hint, owner: OWNER[id] ?? "", total: g.total, items: g.items });
@@ -426,13 +428,30 @@ router.get(
       // a salary advance has no invoice by nature (its basis is the confirmed advance list): never asked for one
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND "missingDocumentReason"<>'' AND "createdAt"<NOW()-INTERVAL '7 days' AND "documents"=0${(await hasSalaryAdvances(prisma)) ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "SalaryAdvance" sa WHERE sa."entryId"=rows."id")` : Prisma.empty}`, Prisma.sql`"createdAt" ASC,"id"`, "Bổ sung"));
 
+    // Bước 5 (DAC-TA-WEB-CAP-CAO.md): papers and contracts whose validity ends within 30 days (papers: or already ended).
+    queue("PAPER_EXPIRING", "Giấy tờ sắp hết hạn", "Giấy phép, bảo lãnh… hết hạn trong 30 ngày tới hoặc đã hết hạn. Gia hạn rồi tải bản mới vào kho tài liệu.",
+      optionalGroup("PAPER_EXPIRING", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT f."id",f."name",to_char(f."expiresAt",'YYYY-MM-DD') AS "date",(f."expiresAt"<${TODAY}) AS "overdue",COUNT(*) OVER()::int AS "groupTotal"
+          FROM "AccountingFile" f WHERE f."organizationId"=${org} AND f."expiresAt" IS NOT NULL AND f."expiresAt"<=(${TODAY}+30)
+          ORDER BY f."expiresAt" ASC,f."id" LIMIT ${TASK_LIMIT}`;
+        return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: r.name, party: "", amount: "", date: r.date, overdue: r.overdue, action: { label: "Xem", target: { type: "PAPER", id: r.id } } })) };
+      }));
+    queue("CONTRACT_ENDING", "Hợp đồng sắp hết hạn", "Hợp đồng hết hạn trong 30 ngày tới: nghiệm thu, đòi tiền và thanh lý trước ngày hết hạn.",
+      optionalGroup("CONTRACT_ENDING", async () => {
+        const rows = await prisma.$queryRaw<any[]>`SELECT c."id",c."code",p."name" AS "party",to_char(c."endDate",'YYYY-MM-DD') AS "date",COUNT(*) OVER()::int AS "groupTotal"
+          FROM "AccountingContract" c JOIN "AccountingParty" p ON p."id"=c."partyId" AND p."organizationId"=c."organizationId"
+          WHERE c."organizationId"=${org} AND c."endDate" BETWEEN ${TODAY} AND (${TODAY}+30)
+          ORDER BY c."endDate" ASC,c."id" LIMIT ${TASK_LIMIT}`;
+        return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: `Hợp đồng ${r.code}`, party: r.party, amount: "", date: r.date, action: { label: "Xem", target: { type: "CONTRACT", id: r.id } } })) };
+      }));
+
     queue("DRAFT", "Bản nháp chưa gửi", "Hồ sơ bạn đã lưu nhưng chưa gửi đi.",
       entryGroup(org, Prisma.sql`"status"='DRAFT' AND "createdBy"=${me}`, Prisma.sql`"updatedAt" DESC,"id"`, "Tiếp tục"));
 
     const results = await Promise.all(pending.map((p) => p[3]));
     pending.forEach(([id, title, hint], i) => add(id, title, hint, results[i]));
     // The order a person works in (spec 34 §4): what only the owner decides first, then statement → classify → book → documents → money still to pay.
-    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"];
+    const ORDER = ["PAYROLL_ADJUSTMENT_REVIEW", "REVIEW", "ENTRY_ADJUSTMENT", "IMPORT_STATEMENT", "FUNDING_CONFIRM", "BANK_UNCLASSIFIED", "BANK_TO_BOOK", "BANK_NOT_ON_STATEMENT", "MISSING_DOCUMENT", "PAPER_EXPIRING", "CONTRACT_ENDING", "PAYMENT", "SETTLEMENT", "DEBT_DUE", "RETURNED", "DRAFT", "PAYROLL_ADJUSTMENT_WAITING"];
     groups.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
     res.setHeader("Cache-Control", "no-store");
@@ -710,7 +729,7 @@ router.post(
   safe(async (req, res) => {
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
     const b = req.body || {};
-    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId }; // optional description (kho tài liệu)
+    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId, expiresAt: b.expiresAt }; // optional description (kho tài liệu)
     const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta));
     return res.status(result.already ? 200 : 201).json(result);
   }),

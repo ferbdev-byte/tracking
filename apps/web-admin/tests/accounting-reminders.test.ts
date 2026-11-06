@@ -19,9 +19,9 @@ test("the bell opens Hôm nay for every accounting reminder; no reminder leads t
 
 test("the reminder texts are counts only (no amount, no partner, no line detail); none is about statements", () => {
   const texts = server.slice(server.indexOf("export const REMINDER_TEXT"), server.indexOf("const TODAY"));
-  assert.equal((texts.match(/\(n\) => \(\{ title:/g) || []).length, 2, "two kinds: debts due, missing documents");
+  assert.equal((texts.match(/\(n\) => \(\{ title:/g) || []).length, 3, "three kinds: debts due, missing documents, papers/contracts ending (bước 5)");
   assert.ok(!/amount|party|description|title: `/.test(texts.replace(/title: "[^"]*"/g, "")), "only the count is interpolated");
-  assert.equal((texts.match(/\$\{n\}/g) || []).length, 2);
+  assert.equal((texts.match(/\$\{n\}/g) || []).length, 3);
   assert.ok(!/sao kê/i.test(texts), "no statement reminder");
 });
 

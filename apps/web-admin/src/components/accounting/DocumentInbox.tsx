@@ -7,7 +7,7 @@ import { requestAccountingEntry } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
 import {
-  ACCEPT, DOC_KINDS, NO_FILTERS, docKindLabel, fileStates, guessKind, kindLabel, libraryQuery, opensInBrowser, precheck, sizeLabel, uploadSummary,
+  ACCEPT, DOC_KINDS, NO_FILTERS, docKindLabel, expiryWord, fileStates, guessKind, kindLabel, libraryQuery, opensInBrowser, precheck, sizeLabel, uploadSummary,
   type DocKind, type LibraryFilters, type LibraryItem,
 } from "./documentInboxLogic";
 
@@ -129,6 +129,7 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
   const [docDate, setDocDate] = useState(item.docDate ?? "");
   const [note, setNote] = useState(item.note ?? "");
   const [contractId, setContractId] = useState(item.contractId ?? "");
+  const [expiresAt, setExpiresAt] = useState(item.expiresAt ?? "");
   const [contracts, setContracts] = useState<{ id: string; code: string; partyId: string; partyName: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -137,7 +138,7 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
   async function save() {
     setBusy(true); setError("");
     try {
-      const out = await call(`/files/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, partyId: party?.id ?? "", docDate, note, contractId }) });
+      const out = await call(`/files/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, partyId: party?.id ?? "", docDate, note, contractId, expiresAt }) });
       onSaved(out.already ? `“${item.name}”: không có gì thay đổi.` : `Đã lưu thông tin “${item.name}”.`);
     } catch (e) { setError(e instanceof Error ? e.message : "Chưa lưu được."); } finally { setBusy(false); }
   }
@@ -161,6 +162,9 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
             {choices.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.partyName}</option>)}
           </select>
         </label>
+        <label className="acct-label">Ngày hết hạn (giấy phép, bảo lãnh…)
+          <input type="date" className={inputStyle} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} />
+        </label>
       </div>
       {error && <p role="alert" className="acct-alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
@@ -183,12 +187,15 @@ export default function DocumentInbox() {
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(0);
   const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
+  // "Giấy tờ sắp hết hạn" on Hôm nay opens this page with ?expiring=1 (read after mounting: the server render has no URL)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("expiring") === "1") setFilters((f) => ({ ...f, expiring: true })); }, []);
   const [words, setWords] = useState("");
   const [filterParty, setFilterParty] = useState<Party | null>(null);
   const [upKind, setUpKind] = useState<"" | DocKind>("");
   const [upParty, setUpParty] = useState<Party | null>(null);
   const [upDate, setUpDate] = useState("");
   const [upNote, setUpNote] = useState("");
+  const [upExpires, setUpExpires] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -223,6 +230,7 @@ export default function DocumentInbox() {
         if (upParty) body.append("partyId", upParty.id);
         if (upDate) body.append("docDate", upDate);
         if (upNote.trim()) body.append("note", upNote.trim());
+        if (upExpires) body.append("expiresAt", upExpires);
         body.append("file", f);
         const r = await call("/files", { method: "POST", body });
         results.push({ name: f.name, ok: true, already: r.already });
@@ -247,7 +255,8 @@ export default function DocumentInbox() {
     } catch (e) { tab?.close(); setError(e instanceof Error ? e.message : "Chưa mở được tệp."); }
   }
   const set = (patch: Partial<LibraryFilters>) => setFilters((f) => ({ ...f, ...patch }));
-  const filtered = filters.status !== "all" || !!filters.kind || !!filters.partyId || !!filters.month || !!filters.q;
+  const filtered = filters.status !== "all" || !!filters.kind || !!filters.partyId || !!filters.month || !!filters.q || !!filters.expiring;
+  const todayVN = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
 
   return (
     <section className="acct-card space-y-3" aria-labelledby="inbox-title">
@@ -273,6 +282,9 @@ export default function DocumentInbox() {
             <div className="acct-label">Đối tác<PartySelect value={upParty} onChange={setUpParty} label="Đối tác cho tệp sắp tải" /></div>
             <label className="acct-label">Ghi chú
               <input className={inputStyle} value={upNote} maxLength={500} onChange={(e) => setUpNote(e.target.value)} placeholder="Ví dụ: HĐ số 12, đợt 1" />
+            </label>
+            <label className="acct-label">Ngày hết hạn (giấy phép, bảo lãnh…)
+              <input type="date" className={inputStyle} value={upExpires} onChange={(e) => setUpExpires(e.target.value)} />
             </label>
           </div>
         </details>
@@ -300,6 +312,7 @@ export default function DocumentInbox() {
         </label>
       </div>
 
+      <label className="acct-check"><input type="checkbox" checked={!!filters.expiring} onChange={(e) => set({ expiring: e.target.checked })} /> Chỉ giấy tờ sắp hết hạn (30 ngày) hoặc đã hết hạn</label>
       <div className="flex flex-wrap items-end gap-2" aria-label="Tải bộ hồ sơ">
         <button type="button" className={buttonStyle} disabled={busy || !items?.length} onClick={() => void takeBundle(libraryQuery(filters))}>Tải bộ hồ sơ đang lọc</button>
         <label className="acct-label">Năm
@@ -322,7 +335,7 @@ export default function DocumentInbox() {
                   <tr key={`${f.origin}-${f.id}`}>
                     <td>{f.name}<div className="acct-caption">{kindLabel(f.mime)} · {sizeLabel(f.size)}{f.source === "MOBILE" ? " · từ điện thoại" : ""}</div>{f.note && <div className="acct-caption">{f.note}</div>}</td>
                     <td>{docKindLabel(f.kind)}</td>
-                    <td>{f.partyName || "—"}<div className="acct-caption">{f.docDate ? dateLabel(f.docDate) : ""}</div>{f.contractCode && <div className="acct-caption">HĐ {f.contractCode}</div>}</td>
+                    <td>{f.partyName || "—"}<div className="acct-caption">{f.docDate ? dateLabel(f.docDate) : ""}</div>{f.contractCode && <div className="acct-caption">HĐ {f.contractCode}</div>}{expiryWord(f.expiresAt, todayVN) && <div><Chip tone={expiryWord(f.expiresAt, todayVN)!.tone}>{expiryWord(f.expiresAt, todayVN)!.label}</Chip></div>}</td>
                     <td className="whitespace-nowrap">{f.uploadedByName || "—"}<div className="acct-caption">{new Date(f.createdAt).toLocaleString("vi-VN")}</div></td>
                     <td>
                       <div className="flex flex-wrap gap-1">{fileStates(f).map((st) => <Chip key={st.label} tone={st.done ? "ok" : "mute"}>{st.label}</Chip>)}</div>

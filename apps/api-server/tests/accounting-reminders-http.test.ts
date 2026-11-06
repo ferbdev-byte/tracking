@@ -121,7 +121,7 @@ async function main() {
 
   await test('Counts equal the matching groups of the accountant\'s /accounting/tasks (debts due, documents missing > 7 days); statement lines are never counted', async () => {
     const counts = await reminderCounts(db, org.id);
-    assert.deepEqual(counts, { DEBT_DUE: 2, MISSING_DOCUMENT: 1 });
+    assert.deepEqual(counts, { DEBT_DUE: 2, MISSING_DOCUMENT: 1, PAPER_EXPIRING: 0 });
     const t = await api('acct', 'GET', '/tasks');
     assert.equal(t.status, 200);
     const total = (id: string) => t.json.groups.find((g: any) => g.id === id)?.total ?? 0;
@@ -130,7 +130,7 @@ async function main() {
     assert.equal(total('BANK_UNCLASSIFIED') + total('BANK_TO_BOOK'), 0, 'statement lines are the SUPER_ADMIN\'s work, not the accountant\'s');
     const owner = await api('sa', 'GET', '/tasks');
     assert.equal(owner.json.groups.find((g: any) => g.id === 'BANK_UNCLASSIFIED')?.total, 2, 'the SUPER_ADMIN sees them on Hôm nay instead');
-    assert.deepEqual(await reminderCounts(db, orgB.id), { DEBT_DUE: 0, MISSING_DOCUMENT: 0 });
+    assert.deepEqual(await reminderCounts(db, orgB.id), { DEBT_DUE: 0, MISSING_DOCUMENT: 0, PAPER_EXPIRING: 0 });
   });
 
   await test('Right people only: each active accountant gets one reminder per kind; SUPER_ADMIN, IT, EMPLOYEE and an inactive accountant get none', async () => {

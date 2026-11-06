@@ -54,7 +54,7 @@ test("one colour-coded menu (07/11/2026); old URLs keep working inside their tab
   assert.deepEqual(labels, [
     "Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ", "Tiền công ty", "Thiết lập",
     "Biến động", "Sao kê công ty (chỉ xem)", "Ứng tiền", "Công nợ", "Trả lương", "Chứng từ & dữ liệu", "Hợp đồng",
-    "Theo tài khoản", "Tổng quan", "Chi tiết tiền & tiền cấp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Hướng dẫn",
+    "Theo tài khoản", "Tổng quan", "Minh bạch thu chi", "Chi tiết tiền & tiền cấp", "Sao kê cần xử lý", "Nhập sao kê & đối soát", "Sổ quỹ ACB (cũ)", "Tài khoản & người giữ", "Hướng dẫn",
   ]);
   assert.ok(shell.includes("<AreaSubNav section={section} onSelect={onSelect} />") && tabs.includes('advances: "owed", debts: "owed", payroll: "owed"') && tabs.includes('cashflow: "money"'), "the old menu items open inside their tab");
   assert.ok(shell.includes('const hasCount = tab.id === "today" && typeof count === "number";'));

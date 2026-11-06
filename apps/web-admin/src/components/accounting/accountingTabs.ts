@@ -8,7 +8,7 @@
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
 export type AccountingSection =
   | AccountingModuleSection
-  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts";
+  | "feed" | "money" | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "guide" | "data" | "contracts" | "transparency";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -64,6 +64,7 @@ export const TAB_PAGES: Record<AccountingTabId, AreaPage[]> = {
   money: [
     { id: "money", label: "Theo tài khoản", href: "/accounting/money", ownerOnly: true },
     { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", ownerOnly: true },
+    { id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency", ownerOnly: true },
     { id: "cashflow", label: "Chi tiết tiền & tiền cấp", href: "/accounting/cashflow", ownerOnly: true },
     { id: "worklist", label: "Sao kê cần xử lý", href: "/accounting/worklist", ownerOnly: true },
     { id: "bank", label: "Nhập sao kê & đối soát", href: "/accounting/bank", ownerOnly: true },
@@ -83,7 +84,7 @@ const TAB_OF: Record<AccountingSection, AccountingTabId> = {
   cash: "cash", entries: "cash",
   advances: "owed", debts: "owed", payroll: "owed",
   data: "papers", contracts: "papers",
-  money: "money", reports: "money", cashflow: "money", worklist: "money", cashbook: "money", bank: "money",
+  money: "money", reports: "money", transparency: "money", cashflow: "money", worklist: "money", cashbook: "money", bank: "money",
   settings: "settings", guide: "settings",
 };
 /**

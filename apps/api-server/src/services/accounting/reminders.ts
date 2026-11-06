@@ -16,12 +16,13 @@ import { hasSalaryAdvances, stableId } from "./salaryAdvanceHook";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (userId: string, title: string, body: string, data: Record<string, unknown>) => Promise<void>;
 
-export const REMINDER_KINDS = ["DEBT_DUE", "MISSING_DOCUMENT"] as const;
+export const REMINDER_KINDS = ["DEBT_DUE", "MISSING_DOCUMENT", "PAPER_EXPIRING"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 /** Counts only: no amount, no partner, no line or record detail ever goes into a push. */
 export const REMINDER_TEXT: Record<ReminderKind, (n: number) => { title: string; body: string }> = {
   DEBT_DUE: (n) => ({ title: "Nhắc công nợ", body: `Có ${n} khoản công nợ đến hạn trong 7 ngày tới hoặc đã quá hạn. Mở Kế toán để xem.` }),
   MISSING_DOCUMENT: (n) => ({ title: "Nhắc chứng từ", body: `Có ${n} khoản chi chưa có chứng từ quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.` }),
+  PAPER_EXPIRING: (n) => ({ title: "Nhắc giấy tờ hết hạn", body: `Có ${n} giấy tờ hoặc hợp đồng hết hạn trong 30 ngày tới. Mở Kế toán để xem.` }),
 };
 
 const TODAY = Prisma.sql`(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
@@ -42,7 +43,14 @@ export async function reminderCounts(db: DB, org: string): Promise<Record<Remind
         AND e."createdAt"<NOW()-INTERVAL '7 days'
         AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId")${noAdvance}`),
   ]);
-  return { DEBT_DUE: debts[0].n, MISSING_DOCUMENT: documents[0].n };
+  // Bước 5 (DAC-TA-WEB-CAP-CAO.md): papers ending within 30 days (or already ended) and contracts ending within 30 days — the
+  // "Giấy tờ / Hợp đồng sắp hết hạn" tasks. Tables of older releases may be missing: then there is nothing to count.
+  const [has] = await db.$queryRaw<{ papers: boolean; contracts: boolean }[]>`SELECT
+      EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='AccountingFile' AND column_name='expiresAt') AS "papers",
+      to_regclass('public."AccountingContract"') IS NOT NULL AS "contracts"`;
+  const papers = has?.papers ? (await db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingFile" WHERE "organizationId"=${org} AND "expiresAt" IS NOT NULL AND "expiresAt"<=(${TODAY}+30)`)[0].n : 0;
+  const contracts = has?.contracts ? (await db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingContract" WHERE "organizationId"=${org} AND "endDate" BETWEEN ${TODAY} AND (${TODAY}+30)`)[0].n : 0;
+  return { DEBT_DUE: debts[0].n, MISSING_DOCUMENT: documents[0].n, PAPER_EXPIRING: papers + contracts };
 }
 
 /** Active ACCOUNTANT users per organisation (role column or role record, as everywhere else). */

@@ -12,6 +12,7 @@ import {
 import { AccountingChecking, AccountingForbidden, requestAccountingEntry, useClientRole } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
 import DocumentInbox from "./DocumentInbox";
+import LedgerExportCard from "./LedgerExportCard";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Preview = {
@@ -428,6 +429,7 @@ export default function DataImport() {
         )}
       </section>
 
+      <LedgerExportCard />
       <p className="acct-caption">Gắn chứng từ ngay trong hồ sơ: mở hồ sơ › Chứng từ › tải lên. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Hôm nay.</p>
     </div>
   );
