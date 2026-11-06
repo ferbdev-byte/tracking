@@ -82,6 +82,8 @@ export type LibraryLink = { entryId: string; title: string; amount: string; date
 export type LibraryItem = Omit<InboxFile, "links" | "source" | "uploadedByName"> & {
   origin: "FILE" | "ENTRY"; kind: DocKind | null; partyId: string | null; partyName: string | null; docDate: string | null; note: string;
   source: "WEB" | "MOBILE" | null; uploadedByName: string | null; links: LibraryLink[];
+  /** Hợp đồng (bước 2): the contract the paper belongs to, and its number. */
+  contractId?: string | null; contractCode?: string | null;
 };
 export type LibraryFilters = { status: "all" | "waiting" | "linked"; kind: string; partyId: string; month: string; q: string };
 export const NO_FILTERS: LibraryFilters = { status: "all", kind: "", partyId: "", month: "", q: "" };

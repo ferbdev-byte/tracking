@@ -27,6 +27,9 @@ export interface Entry {
   payrollSlipId: string | null;
   /** Money lines of this record matched to a bank statement line (đối soát ngân hàng). Older servers do not send it. */
   bankMatched?: number;
+  /** The contract this record belongs to (a label; hợp đồng, bước 2). Older servers do not send it. */
+  contractId?: string | null;
+  partyId?: string | null;
 }
 export interface Detail {
   historyHasMore: boolean;
@@ -200,6 +203,7 @@ export const actions: Record<string, string> = {
   RECONCILE: "Đối chiếu",
   DOCUMENT_ADD: "Thêm chứng từ",
   DOCUMENT_LINK: "Gắn chứng từ từ hộp chứng từ",
+  CONTRACT_LINK: "Đổi hợp đồng của khoản",
   DOCUMENT_VIEW: "Tải chứng từ",
   ADJUSTMENT_REQUEST: "Đề nghị điều chỉnh",
   ADJUSTMENT_APPROVE: "Duyệt điều chỉnh",

@@ -50,7 +50,7 @@ test("one menu that follows the day (UX redesign); old URLs keep working; the co
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
   // làm lại Kế toán, đợt 2: five areas + the gear, then the pages that now sit inside "Sổ thu chi" and "Báo cáo" (nothing removed)
-  assert.deepEqual(labels, ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Báo cáo", "Thiết lập", "Thu & Chi", "Ứng tiền", "Công nợ", "Chứng từ & dữ liệu", "Tổng quan", "Tiền công ty"]);
+  assert.deepEqual(labels, ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Báo cáo", "Thiết lập", "Thu & Chi", "Ứng tiền", "Công nợ", "Chứng từ & dữ liệu", "Hợp đồng", "Tổng quan", "Tiền công ty"]);
   assert.ok(shell.includes("<AreaSubNav area={area} active={section} onSelect={onSelectSection} />") && shell.includes('advances: "cash", debts: "cash", data: "cash"') && shell.includes('cashflow: "reports"'), "the old menu items open inside their area");
   assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
   assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));

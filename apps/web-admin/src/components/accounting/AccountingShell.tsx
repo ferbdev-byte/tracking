@@ -6,6 +6,7 @@ import {
   ArrowLeftRight,
   Banknote,
   BarChart3,
+  FilePen,
   FileSpreadsheet,
   FileText,
   GitCompareArrows,
@@ -42,7 +43,7 @@ export const isAccountingOwner = (role: string | null | undefined) => role === "
  * "entries" and "worklist" stay as section ids for older callers and visual guides.
  */
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
-export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "data";
+export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "data" | "contracts";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -75,6 +76,7 @@ export const AREA_PAGES: Record<"cash" | "reports", SectionItem[]> = {
     { id: "advances", label: "Ứng tiền", href: "/accounting", icon: HandCoins, match: [] },
     { id: "debts", label: "Công nợ", href: "/accounting", icon: Receipt, match: [] },
     { id: "data", label: "Chứng từ & dữ liệu", href: "/accounting/data", icon: FileSpreadsheet, match: ["/accounting/data"] },
+    { id: "contracts", label: "Hợp đồng", href: "/accounting/contracts", icon: FilePen, match: ["/accounting/contracts"] },
   ],
   reports: [
     { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
@@ -83,7 +85,7 @@ export const AREA_PAGES: Record<"cash" | "reports", SectionItem[]> = {
 };
 /** The menu area a page belongs to. */
 const AREA_OF: Partial<Record<AccountingSection, AccountingSection>> = {
-  advances: "cash", debts: "cash", data: "cash", entries: "cash", worklist: "bank", cashflow: "reports", cashbook: "settings",
+  advances: "cash", debts: "cash", data: "cash", contracts: "cash", entries: "cash", worklist: "bank", cashflow: "reports", cashbook: "settings",
 };
 export const areaOf = (s: AccountingSection): AccountingSection => AREA_OF[s] ?? s;
 

@@ -34,6 +34,7 @@ import {
   isAccountingOwner,
 } from "./AccountingShell";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
+import ContractLine from "./ContractLine";
 import {
   Entry,
   Detail,
@@ -1322,6 +1323,7 @@ export default function AccountingWorkspace() {
                       label="Kho / công trình"
                       value={e.workplace || "Chưa gắn"}
                     />
+                    <ContractLine entry={e} onChanged={() => void openDetail(e.id, "INFO")} />
                     <Info label="Ngày lập" value={dateLabel(e.date)} />
                     <Info
                       label="Hạn thanh toán"

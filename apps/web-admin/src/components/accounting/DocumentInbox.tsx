@@ -77,7 +77,7 @@ function LinkPicker({ file, onClose, onLinked }: { file: { id: string; name: str
 }
 
 /** Pick one of the company's partners (UBND xã, nơi xử lý…) by typing part of its name; "Bỏ chọn" clears it. */
-function PartySelect({ value, onChange, label }: { value: Party | null; onChange: (p: Party | null) => void; label: string }) {
+export function PartySelect({ value, onChange, label }: { value: Party | null; onChange: (p: Party | null) => void; label: string }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Party[]>([]);
@@ -114,12 +114,16 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
   const [party, setParty] = useState<Party | null>(item.partyId ? { id: item.partyId, name: item.partyName || "Đối tác" } : null);
   const [docDate, setDocDate] = useState(item.docDate ?? "");
   const [note, setNote] = useState(item.note ?? "");
+  const [contractId, setContractId] = useState(item.contractId ?? "");
+  const [contracts, setContracts] = useState<{ id: string; code: string; partyId: string; partyName: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => { call("/contracts").then((d) => setContracts(d.data || [])).catch(() => setContracts([])); }, []);
+  const choices = contracts.filter((c) => !party || c.partyId === party.id || c.id === contractId);
   async function save() {
     setBusy(true); setError("");
     try {
-      const out = await call(`/files/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, partyId: party?.id ?? "", docDate, note }) });
+      const out = await call(`/files/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, partyId: party?.id ?? "", docDate, note, contractId }) });
       onSaved(out.already ? `“${item.name}”: không có gì thay đổi.` : `Đã lưu thông tin “${item.name}”.`);
     } catch (e) { setError(e instanceof Error ? e.message : "Chưa lưu được."); } finally { setBusy(false); }
   }
@@ -136,6 +140,12 @@ function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: 
         <div className="acct-label">Đối tác<PartySelect value={party} onChange={setParty} label="Đối tác của tài liệu" /></div>
         <label className="acct-label">Ghi chú
           <input className={inputStyle} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: HĐ số 12, đợt 1" />
+        </label>
+        <label className="acct-label">Hợp đồng
+          <select className={inputStyle} value={contractId} onChange={(e) => setContractId(e.target.value)}>
+            <option value="">Không thuộc hợp đồng nào</option>
+            {choices.map((c) => <option key={c.id} value={c.id}>{c.code} · {c.partyName}</option>)}
+          </select>
         </label>
       </div>
       {error && <p role="alert" className="acct-alert">{error}</p>}
@@ -283,7 +293,7 @@ export default function DocumentInbox() {
                   <tr key={`${f.origin}-${f.id}`}>
                     <td>{f.name}<div className="acct-caption">{kindLabel(f.mime)} · {sizeLabel(f.size)}{f.source === "MOBILE" ? " · từ điện thoại" : ""}</div>{f.note && <div className="acct-caption">{f.note}</div>}</td>
                     <td>{docKindLabel(f.kind)}</td>
-                    <td>{f.partyName || "—"}<div className="acct-caption">{f.docDate ? dateLabel(f.docDate) : ""}</div></td>
+                    <td>{f.partyName || "—"}<div className="acct-caption">{f.docDate ? dateLabel(f.docDate) : ""}</div>{f.contractCode && <div className="acct-caption">HĐ {f.contractCode}</div>}</td>
                     <td className="whitespace-nowrap">{f.uploadedByName || "—"}<div className="acct-caption">{new Date(f.createdAt).toLocaleString("vi-VN")}</div></td>
                     <td>
                       <div className="flex flex-wrap gap-1">{fileStates(f).map((st) => <Chip key={st.label} tone={st.done ? "ok" : "mute"}>{st.label}</Chip>)}</div>

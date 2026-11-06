@@ -48,10 +48,12 @@ const accounting = JSON.parse(read('src/components/guide/visual/accounting.json'
 const shell = read('src/components/accounting/AccountingShell.tsx');
 const sections = [...shell.matchAll(/\{ id: "([a-z]+)", label: "([^"]+)"/g)].map((m) => m[1]);
 // làm lại Kế toán, đợt 2: the five areas + Thiết lập, then the pages inside Sổ thu chi and Báo cáo
-assert.deepEqual(sections, ['overview', 'cash', 'bank', 'payroll', 'reports', 'settings', 'cash', 'advances', 'debts', 'data', 'reports', 'cashflow']);
+assert.deepEqual(sections, ['overview', 'cash', 'bank', 'payroll', 'reports', 'settings', 'cash', 'advances', 'debts', 'data', 'contracts', 'reports', 'cashflow']);
 // the five daily job screens (accounting UX redesign) explain themselves on the page ("Cách làm"); the other tabs open a picture guide
 // "Chứng từ & dữ liệu" (Giai đoạn 2) explains itself too: numbered steps on the page, no picture chapter (guide={false})
-const pictureTabs = sections.filter((id) => !['overview', 'cash', 'advances', 'debts', 'payroll', 'data'].includes(id));
+// "Hợp đồng" (DAC-TA-WEB-CAP-CAO.md, bước 2) explains itself in one line on the page, no picture chapter (guide={false})
+const pictureTabs = sections.filter((id) => !['overview', 'cash', 'advances', 'debts', 'payroll', 'data', 'contracts'].includes(id));
+assert.ok(read('src/app/accounting/contracts/page.tsx').includes('guide={false}'), 'the contracts page has no picture chapter');
 assert.ok(read('src/app/accounting/data/page.tsx').includes('guide={false}') && read('src/components/accounting/DataImport.tsx').includes('className="acct-howto"'), 'the import page shows its written steps');
 assert.ok(read('src/components/accounting/AccountingWorkspace.tsx').includes('<ModuleGuide module={module}'), 'job screens show their written steps');
 for (const id of [...pictureTabs, 'worklist', 'cashbook', 'bank-connections']) assert.ok(accounting.some((g) => g.id === id), `accounting guide for ${id}`);
