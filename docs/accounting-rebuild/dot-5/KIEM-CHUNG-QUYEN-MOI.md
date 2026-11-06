@@ -14,7 +14,7 @@ Ngày 06/11/2026. Người kiểm: phiên “Làm lại Kế toán, đợt 5”.
 >
 > Các câu ở mục 1, 4 và 5 về việc kế toán không thấy sao kê và về “chưa lên `main`” giờ đã cũ. Trạng thái hiện hành xem `docs/accounting-ux/quyen-chi-super-admin/BAO-CAO.md`, mục “Vòng 2”.
 >
-> Phiên kia đang hỏi lại chủ: có hiện riêng một dòng tổng “Khoản riêng: vào/ra” (không chi tiết) cho kế toán hay không.
+> Tổng tiền khoản riêng: chủ chọn “Giữ ẩn hoàn toàn” (tối 06/11). Kế toán không thấy cả tổng vào/ra của khoản riêng, không có dòng “Khoản riêng: vào/ra”. Bản đang chạy đã làm đúng như vậy.
 
 ## 1. Trạng thái hiện tại (đã kiểm git và production, không suy đoán)
 
