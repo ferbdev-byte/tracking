@@ -2,8 +2,9 @@ import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError, actualDate, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
-import { isProtectedLine, seesPrivateDetail } from "./privacy";
+import { seesPrivateDetail } from "./privacy";
 import { classifyNewLines } from "./bankRules";
+import { isKeptBy, keeperError } from "./keeper";
 
 /**
  * M1: manual bank-statement import per PHYSICAL account (AccountingAccount), preview, classification.
@@ -210,12 +211,16 @@ export async function classify(tx: DB, actor: Actor, input: any) {
     throw new AccountingError("Xác nhận khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.", 400, { code: "CONFIRM_PERSONAL" });
   if (!Array.isArray(input?.ids) || !input.ids.length || input.ids.length > 100) throw new AccountingError("Chọn từ 1 đến 100 giao dịch.", 400);
   const ids = Array.from(new Set(input.ids.map((i: unknown) => uuid(i)))) as string[];
-  const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."classifiedByRuleId",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
+  const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."classifiedByRuleId",t."movementId",t."reference",a."holderType",a."type",a."bookTreatment",a."isActive",a."keeperUserId" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
   if (rows.length !== ids.length) throw new AccountingError("Có giao dịch không tồn tại hoặc không thuộc tổ chức của bạn.", 404);
   for (const r of rows) {
-    // Privacy: only the SUPER_ADMIN decides what a protected line on a personal account is; anyone else re-labelling it would unmask its content.
-    if (!seesPrivateDetail(actor.role) && isProtectedLine(r))
-      throw new AccountingError("Giao dịch trên tài khoản cá nhân đang được giữ kín: chỉ SUPER_ADMIN phân loại.", 403, { code: "PRIVATE_LINE_OWNER_ONLY" });
+    if (!seesPrivateDetail(actor.role)) {
+      // Người giữ tài khoản (07/11/2026): outside the SUPER_ADMIN only the keeper labels, and only lines of the account they keep
+      // (their own account, so its content is no secret to them). Personal money stays the SUPER_ADMIN's call, line by line.
+      if (!isKeptBy(r, actor.id)) throw keeperError();
+      if (label === "PERSONAL" || r.classification === "PERSONAL")
+        throw new AccountingError("Chỉ SUPER_ADMIN ghi hoặc đổi khoản riêng.", 403, { code: "PERSONAL_OWNER_ONLY" });
+    }
     if (r.movementId) throw new AccountingError(`Giao dịch ${r.reference} đã đối soát với một hồ sơ thu/chi nên không đổi loại ở đây.`, 409);
     if (ONLY_IN.includes(label) && r.direction !== "IN") throw new AccountingError(`Giao dịch ${r.reference} là tiền ra, không thể là “${LABEL_VI[label]}”.`, 400);
     if (ONLY_OUT.includes(label) && r.direction !== "OUT") throw new AccountingError(`Giao dịch ${r.reference} là tiền vào, không thể là ${LABEL_VI[label]}.`, 400);

@@ -42,7 +42,7 @@ function balance(value: unknown): bigint | null {
   return n;
 }
 
-const COLUMNS = `"id","name","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance"::text AS "openingBalance","companyOpeningBalance"::text AS "companyOpeningBalance","openingDate"::text AS "openingDate","isActive","version","updatedAt"`;
+const COLUMNS = `"id","name","type","bankName","accountLast4","statementKey","holderType","holderNote","bookTreatment","openingBalance"::text AS "openingBalance","companyOpeningBalance"::text AS "companyOpeningBalance","openingDate"::text AS "openingDate","isActive","keeperUserId",(SELECT k."fullName" FROM "User" k WHERE k."id"="AccountingAccount"."keeperUserId") AS "keeperName","version","updatedAt"`;
 const shape = (r: any) => ({ ...r, openingBalance: r.openingBalance ?? null, companyOpeningBalance: r.companyOpeningBalance ?? null, openingDate: r.openingDate ?? null });
 
 async function audit(tx: DB, actor: Actor, action: string, id: string, detail: unknown) {
@@ -176,6 +176,9 @@ export async function update(tx: DB, actor: Actor, id: string, input: any) {
       throw new AccountingError("Tài khoản cá nhân đã có giao dịch đang được giữ kín (chưa phân loại hoặc khoản riêng) nên không đổi chủ tài khoản được.", 409, { code: "HOLDER_LOCKED" });
   }
   requireAdminForOpening(actor, a, before);
+  // Người giữ tài khoản: only a company-book bank account has a keeper (also a CHECK). Hand the account over first.
+  if (before.keeperUserId && (a.type !== "BANK" || a.bookTreatment !== "COMPANY"))
+    throw new AccountingError(`Tài khoản đang giao cho ${before.keeperName || "một người giữ"}. Thôi giao tài khoản trước khi đổi loại hoặc cách tính vào sổ.`, 409, { code: "KEEPER_SET" });
   // Re-asking about a shared bank + last-4 on every edit would be noise: only ask when those two fields change.
   const identityUnchanged = (a.bankName ?? null) === (before.bankName ?? null) && (a.accountLast4 ?? null) === (before.accountLast4 ?? null);
   await guard(tx, actor.organizationId, a, input?.confirmDistinct === true || identityUnchanged, id);
@@ -186,4 +189,43 @@ export async function update(tx: DB, actor: Actor, id: string, input: any) {
     after: { name: a.name, openingBalance: a.openingBalance?.toString() ?? null, companyOpeningBalance: a.companyOpeningBalance?.toString() ?? null, openingDate: a.openingDate, bookTreatment: a.bookTreatment, holderType: a.holderType, isActive },
   });
   return (await list(tx, actor.organizationId, true)).find((r) => r.id === id);
+}
+
+/**
+ * Người giữ tài khoản (07/11/2026), SUPER_ADMIN only. Giao: name the ACCOUNTANT who keeps this company-book bank account in
+ * their own name. Thôi giao (userId null, e.g. the accountant leaves): their access to its lines ends at once; nothing is
+ * deleted — records, papers, bank lines and history stay with the company. The page shows, before confirming, how much company
+ * money the account still holds (from the money metrics) so the SUPER_ADMIN can ask for it back.
+ */
+export async function setKeeper(tx: DB, actor: Actor, id: string, input: any) {
+  if (actor.role !== "SUPER_ADMIN") throw new AccountingError("Chỉ SUPER_ADMIN giao hoặc thôi giao tài khoản.", 403, { code: "OWNER_ONLY" });
+  const rows = await tx.$queryRaw<any[]>(
+    Prisma.sql`SELECT ${Prisma.raw(COLUMNS)} FROM "AccountingAccount" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`,
+  );
+  if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản.", 404);
+  const before = rows[0];
+  if (input?.version === undefined || input?.version === null)
+    throw new AccountingError("Thiếu số phiên bản của tài khoản. Tải lại danh mục rồi thao tác lại.", 400, { code: "VERSION_REQUIRED" });
+  if (before.version !== version(input.version))
+    throw new AccountingError("Tài khoản vừa được người khác cập nhật. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất.", 409, { code: "STALE_VERSION", currentVersion: before.version });
+  // a user id is checked against the organisation below (and by the foreign key); ids are not always UUIDs (seeded users)
+  const userId = input?.userId ? text(String(input.userId), 64) : null;
+  if (userId === (before.keeperUserId ?? null)) return (await list(tx, actor.organizationId, true)).find((r) => r.id === before.id);
+  const reason = text(input?.reason || "", 300, false);
+  // Changing or ending a keeper takes company money out of one person's hands: say why (kept in the audit log).
+  if (before.keeperUserId && reason.length < 5)
+    throw new AccountingError("Ghi lý do thôi giao (ví dụ: kế toán nghỉ việc, đã bàn giao tiền).", 400, { code: "REASON_REQUIRED" });
+  if (userId) {
+    if (before.type !== "BANK" || before.bookTreatment !== "COMPANY" || !before.isActive)
+      throw new AccountingError("Chỉ giao được tài khoản ngân hàng đang dùng và tính vào sổ công ty.", 409, { code: "KEEPER_ACCOUNT" });
+    const users = await tx.$queryRaw<any[]>`SELECT "id","role","isActive" FROM "User" WHERE "id"=${userId} AND "organizationId"=${actor.organizationId}`;
+    if (!users.length) throw new AccountingError("Không tìm thấy người được giao trong tổ chức.", 404);
+    if (users[0].role !== "ACCOUNTANT" || users[0].isActive === false)
+      throw new AccountingError("Chỉ giao tài khoản cho kế toán đang làm việc.", 400, { code: "KEEPER_ROLE" });
+  }
+  await tx.$executeRaw`UPDATE "AccountingAccount" SET "keeperUserId"=${userId},"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${before.id} AND "organizationId"=${actor.organizationId}`;
+  await audit(tx, actor, userId ? "ACCOUNTING_ACCOUNT_KEEPER_SET" : "ACCOUNTING_ACCOUNT_KEEPER_CLEAR", before.id, {
+    before: { keeperUserId: before.keeperUserId ?? null }, after: { keeperUserId: userId }, ...(reason ? { reason } : {}),
+  });
+  return (await list(tx, actor.organizationId, true)).find((r) => r.id === before.id);
 }

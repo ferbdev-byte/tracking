@@ -1006,6 +1006,9 @@ model AccountingAccount {
   companyOpeningBalance BigInt?
   openingDate    DateTime? @db.Date
   isActive       Boolean  @default(true)
+  /// Người giữ tài khoản (07/11/2026): the ACCOUNTANT who keeps this company-book bank account in their own name.
+  /// FK and CHECK (BANK + COMPANY only) live in migration 20261120090000_accounting_account_keeper.
+  keeperUserId   String?
   version        Int      @default(1)
   createdBy      String
   createdAt      DateTime @default(now()) @db.Timestamptz(6)

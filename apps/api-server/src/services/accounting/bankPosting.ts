@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError, text, uuid } from "./rules";
+import { requireKeeperOrOwner } from "./keeper";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
@@ -32,6 +33,9 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   const lines = await tx.$queryRaw<any[]>(Prisma.sql`SELECT * FROM "AccountingBankTransaction" WHERE "id"=${uuid(lineId)} AND "organizationId"=${actor.organizationId} AND ${POSTABLE_LINE} FOR UPDATE`);
   if (!lines.length) throw new AccountingError("Không tìm thấy giao dịch, hoặc giao dịch chưa được xác minh / đang giữ kín / là dữ liệu thử nghiệm nên chưa thể ghi sổ.", 404);
   const line = lines[0];
+  // Người giữ tài khoản (07/11/2026): outside the SUPER_ADMIN, only the keeper records from the lines of the account they keep
+  // (checked before anything else, so nobody else learns anything about the line from the answer).
+  await requireKeeperOrOwner(tx, actor, line.accountId);
   // Retry of the same request: the record already exists for this line and this request id
   if (line.movementId) {
     const same = await tx.$queryRaw<any[]>`SELECT e."id" FROM "AccountingEntry" e JOIN "AccountingMovement" m ON m."entryId"=e."id" AND m."organizationId"=e."organizationId" WHERE m."id"=${line.movementId} AND e."id"=${entryId} AND e."createdFromBankTxId"=${line.id}`;
