@@ -20,6 +20,7 @@ import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
 import * as sureMatch from "../services/accounting/bankSureMatch";
+import * as bankRules from "../services/accounting/bankRules";
 import { quickContext } from "../services/accounting/quickContext";
 import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
@@ -873,6 +874,10 @@ router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.workli
 /* Làm lại Kế toán, đợt 3: "Ghép chắc chắn" — the sure pairs (read only), and matching only the pairs the person confirms. */
 router.get("/bank/sure-matches",safe(async(req,res)=>res.json({data:serialize(await sureMatch.surePairs(prisma,actor(req).organizationId))})));
 router.post("/bank/sure-matches",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>sureMatch.matchSurePairs(tx,actor(req),req.body),{timeout:60000}))));
+/* Làm lại Kế toán, đợt 5: rules for recurring statement lines — they only classify (undo = /bank/classify back to UNCLASSIFIED). */
+router.get("/bank/rules",safe(async(req,res)=>res.json({data:serialize(await bankRules.list(prisma,actor(req)))})));
+router.post("/bank/rules",safe(async(req,res)=>{const r=await prisma.$transaction(tx=>bankRules.create(tx,actor(req),req.body),{timeout:30000});return res.status(r.already?200:201).json(serialize(r));}));
+router.post("/bank/rules/:id/disable",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bankRules.disable(tx,actor(req),req.params.id)))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
 router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));

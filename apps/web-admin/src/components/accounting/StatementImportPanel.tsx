@@ -161,12 +161,12 @@ export default function StatementImportPanel({ onImported }: { onImported: () =>
     if (!parsed || !accountId || localProblems || !server || server.summary.conflict || server.summary.invalid) return;
     setBusy(true); setError(""); setMessage("");
     try {
-      let imported = 0, duplicate = 0;
+      let imported = 0, duplicate = 0, auto = 0;
       for (const part of chunk(toServerRows(parsed.rows))) {
         const r = await call("/bank/import", { accountId, rows: part, fileName, fileHash });
-        imported += r.imported; duplicate += r.duplicate;
+        imported += r.imported; duplicate += r.duplicate; auto += Number(r.autoClassified || 0);
       }
-      setMessage(`Đã nhập ${imported} dòng mới, bỏ qua ${duplicate} dòng đã có. Chưa tạo khoản thu/chi nào và chưa đối soát dòng nào.`);
+      setMessage(`Đã nhập ${imported} dòng mới, bỏ qua ${duplicate} dòng đã có.${auto ? ` Tự phân loại ${auto} dòng theo quy tắc (xem ở Cần xử lý, có nút Hoàn tác).` : ""} Chưa tạo khoản thu/chi nào và chưa đối soát dòng nào.`);
       setGrid(null); setServer(null); setFileName("");
       await loadHistory(accountId);
       onImported();

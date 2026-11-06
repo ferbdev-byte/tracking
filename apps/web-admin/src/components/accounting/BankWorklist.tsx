@@ -8,13 +8,16 @@ import { money, inputStyle, buttonStyle, primaryStyle } from "./types";
 import { useFunder, classLabelFor, receivedFrom } from "./funderName";
 import { errorWithFix } from "../guide/errorCatalog";
 import { PostForm, blankPost, validatePost, postBody, labelsFor, labelMeaning, actionFor, reasonLabels, explainPostError, lineStages, matchOnly, classifyHelp } from "./worklistLogic";
+import { canRule, suggestPattern, ruleProblem, ruleCaption, directionText } from "./bankRuleLogic";
 import { AccountingChecking, AccountingForbidden } from "./AccountingShell";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import { Drawer } from "../calm/Drawer";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-type Line = { id: string; date: string; direction: "IN" | "OUT"; amount: string; reference: string; description: string; classification: string; verification: string; accountName: string | null; bookTreatment?: string | null };
+type Line = { id: string; date: string; direction: "IN" | "OUT"; amount: string; reference: string; description: string; classification: string; verification: string; accountName: string | null; bookTreatment?: string | null; accountId?: string | null; ruleId?: string | null; rulePattern?: string | null };
+/** Đợt 5: a saved "lines like this are always X" rule (it only classifies). */
+type Rule = { id: string; accountName: string; direction: string; pattern: string; classification: string; lines: number; createdByName: string };
 type Bucket = { count: number; in: string; out: string; items: Line[] };
 type Missing = { id: string; entryId: string; amount: string; direction: string; reference: string; date: string; title: string; party: string };
 type Work = { unclassified: Bucket; classifiedNotBooked: Bucket; funding: Bucket; internalTransfers: Bucket; recordsMissingOnBank: { count: number; items: Missing[]; staleAfterDays: number } };
@@ -58,6 +61,9 @@ const Group = ({ id, title, hint, children }: { id: string; title: string; hint?
   </section>
 );
 const EmptyRow = ({ text }: { text: string }) => <p className="acct-row acct-muted text-sm">{text}</p>;
+/** Đợt 5: on a compact line, which rule labelled it and the one-press undo. */
+const RuleUndo = ({ l, busy, onUndo }: { l: Line; busy: boolean; onUndo: (l: Line) => void }) =>
+  l.ruleId ? <> · <span className="acct-caption">{ruleCaption(l.rulePattern)}</span> <button type="button" className="acct-btn acct-btn--sm" disabled={busy} onClick={() => onUndo(l)}>Hoàn tác</button></> : null;
 
 export default function BankWorklist() {
   const uid = useId();
@@ -73,13 +79,18 @@ export default function BankWorklist() {
   const [personal, setPersonal] = useState<Record<string, { sure: boolean; note: string; needReason: boolean }>>({});
   const [post, setPost] = useState<{ line: Line; id: string; f: PostForm; err: Record<string, string> } | null>(null);
   const [match, setMatch] = useState<{ line: Line; candidates: Candidate[]; note: string; sure: boolean } | null>(null);
+  // Đợt 5: "save as a rule" next to the label (the id is made once, so a second press returns the same rule)
+  const [rules, setRules] = useState<Rule[]>([]);
+  const [asRule, setAsRule] = useState<Record<string, { on: boolean; pattern: string; id: string }>>({});
+  const ruleOn = (l: Line) => !!(asRule[l.id]?.on && pick[l.id] && canRule(pick[l.id]) && l.accountId);
 
   const load = useCallback(async () => {
     try {
-      const [w, p] = await Promise.all([call("/bank/worklist"), call("/parties?limit=50")]);
-      setWork(w); setParties(Array.isArray(p.data) ? p.data : []); setError("");
+      const [w, p, r] = await Promise.all([call("/bank/worklist"), call("/parties?limit=50"), call("/bank/rules").catch(() => ({ data: [] }))]);
+      setWork(w); setParties(Array.isArray(p.data) ? p.data : []); setRules(Array.isArray(r.data) ? r.data : []); setError("");
     } catch (e) { setError(errorWithFix(e)); }
   }, []);
+  const undoRule = (l: Line) => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: "UNCLASSIFIED" }); setNotice("Đã hoàn tác: giao dịch về lại “Chưa phân loại”. Quy tắc vẫn bật cho dòng mới."); });
   useEffect(() => { setRole(getUserInfo()?.role ?? ""); }, []);
   useEffect(() => {
     if (role && ["ACCOUNTANT", "SUPER_ADMIN"].includes(role)) void load();
@@ -122,11 +133,18 @@ export default function BankWorklist() {
               {work.unclassified.items.map((l) => (
                 <LineRow key={l.id} l={l}>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <select aria-label="Loại giao dịch" className={`${inputStyle} !w-auto`} value={pick[l.id] ?? ""} onChange={(e) => setPick({ ...pick, [l.id]: e.target.value })}>
+                    <select aria-label="Loại giao dịch" className={`${inputStyle} !w-auto`} value={pick[l.id] ?? ""} onChange={(e) => { setPick({ ...pick, [l.id]: e.target.value }); setAsRule((cur) => (cur[l.id] ? { ...cur, [l.id]: { ...cur[l.id], id: crypto.randomUUID() } } : cur)); }}>
                       <option value="">Chọn loại…</option>
                       {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabelFor(k, giver)}</option>)}
                     </select>
-                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim())))} onClick={() => void run(async () => {
+                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim()))) || (ruleOn(l) && !!ruleProblem(asRule[l.id].pattern, l.description))} onClick={() => void run(async () => {
+                      if (ruleOn(l)) {
+                        // đợt 5: save the rule; the server labels this line and the waiting lines it fits (only classifies)
+                        const r = await call("/bank/rules", { id: asRule[l.id].id, accountId: l.accountId, direction: l.direction, pattern: asRule[l.id].pattern, classification: pick[l.id], fromLineId: l.id });
+                        setAsRule((cur) => { const next = { ...cur }; delete next[l.id]; return next; });
+                        setNotice(`${r.already ? `Quy tắc “${r.rule?.pattern}” đã có` : `Đã lưu quy tắc “${r.rule?.pattern}”`}: đã phân loại ${r.classified} giao dịch “${classLabelFor(pick[l.id], giver)}”. Lần sau nhập sao kê, giao dịch giống vậy sẽ tự phân loại.`);
+                        return;
+                      }
                       const p = personal[l.id];
                       try {
                         await call("/bank/classify", { ids: [l.id], classification: pick[l.id], ...(pick[l.id] === "PERSONAL" ? { confirmPersonal: !!p?.sure, ...(p?.note.trim() ? { note: p.note.trim() } : {}) } : {}) });
@@ -137,6 +155,19 @@ export default function BankWorklist() {
                       setNotice(`Đã phân loại “${classLabelFor(pick[l.id], giver)}”.`);
                     })}>Phân loại</button>
                     {pick[l.id] && <span className="acct-caption">{labelMeaning[pick[l.id]]}</span>}
+                    {pick[l.id] && canRule(pick[l.id]) && l.accountId && (
+                      <div className="flex w-full flex-col gap-1">
+                        <label className="acct-check"><input type="checkbox" checked={!!asRule[l.id]?.on} onChange={(e) => { const on = e.target.checked; setAsRule((cur) => ({ ...cur, [l.id]: { on, pattern: cur[l.id]?.pattern ?? suggestPattern(l.description), id: cur[l.id]?.id ?? crypto.randomUUID() } })); }} /> Lưu thành quy tắc: lần sau tự phân loại như vậy các giao dịch {directionText(l.direction).toLowerCase()} của tài khoản này có cụm chữ</label>
+                        {asRule[l.id]?.on && (
+                          <>
+                            <input aria-label="Cụm chữ của quy tắc" className={inputStyle} maxLength={120} value={asRule[l.id].pattern} onChange={(e) => setAsRule((cur) => ({ ...cur, [l.id]: { ...cur[l.id], pattern: e.target.value, id: crypto.randomUUID() } }))} />
+                            {ruleProblem(asRule[l.id].pattern, l.description)
+                              ? <span className="acct-error">{ruleProblem(asRule[l.id].pattern, l.description)}</span>
+                              : <span className="acct-caption">Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép. Giao dịch tự phân loại có nút Hoàn tác.</span>}
+                          </>
+                        )}
+                      </div>
+                    )}
                     {pick[l.id] === "PERSONAL" && (
                       <div className="flex w-full flex-col gap-1">
                         <label className="acct-check"><input type="checkbox" checked={!!personal[l.id]?.sure} onChange={(e) => setPersonal((cur) => ({ ...cur, [l.id]: { sure: e.target.checked, note: cur[l.id]?.note ?? "", needReason: cur[l.id]?.needReason ?? false } }))} /> Khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.</label>
@@ -156,10 +187,13 @@ export default function BankWorklist() {
               {work.classifiedNotBooked.items.map((l) => (
                 <LineRow key={l.id} l={l}>
                   <p className="acct-caption mt-1">{actionFor(l).text}</p>
+                  {l.ruleId && <p className="acct-caption mt-1">{ruleCaption(l.rulePattern)}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
                     {!matchOnly(l.classification) && <button type="button" className={primaryStyle} disabled={busy || (l.bookTreatment ?? "COMPANY") !== "COMPANY"} onClick={() => { setMatch(null); setPost({ line: l, id: crypto.randomUUID(), f: blankPost(l.description), err: {} }); }}>Tạo hồ sơ từ giao dịch</button>}
                     <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { const c = await call(`/bank/${l.id}/candidates`); setPost(null); setMatch({ line: l, candidates: c.candidates, note: "", sure: false }); })}>Khớp với hồ sơ có sẵn</button>
-                    <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: "UNCLASSIFIED" }); setNotice("Đã đưa về chưa phân loại."); })}>Phân loại lại</button>
+                    {l.ruleId
+                      ? <button type="button" className={buttonStyle} disabled={busy} onClick={() => undoRule(l)}>Hoàn tác</button>
+                      : <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call("/bank/classify", { ids: [l.id], classification: "UNCLASSIFIED" }); setNotice("Đã đưa về chưa phân loại."); })}>Phân loại lại</button>}
                   </div>
                 </LineRow>
               ))}
@@ -219,17 +253,33 @@ export default function BankWorklist() {
           <div className="acct-grid-2">
             <Group id={`${uid}-g4`} title={`${receivedFrom(giver)} (${work.funding.count})`}>
               <p className="acct-row acct-caption">Không phải thu, không phải chi phí. Tổng đã cấp: <strong className="acct-strong">{money(work.funding.in)}</strong>.</p>
-              {work.funding.items.length > 0 && <ul className="acct-rows text-sm">{work.funding.items.map((l) => <li key={l.id}><span className="acct-ok acct-num">+{money(l.amount)}</span> · {day(l.date)} · {l.accountName}</li>)}</ul>}
+              {work.funding.items.length > 0 && <ul className="acct-rows text-sm">{work.funding.items.map((l) => <li key={l.id}><span className="acct-ok acct-num">+{money(l.amount)}</span> · {day(l.date)} · {l.accountName}<RuleUndo l={l} busy={busy} onUndo={undoRule} /></li>)}</ul>}
             </Group>
             <Group id={`${uid}-g5`} title={`Chuyển nội bộ (${work.internalTransfers.count})`}>
               <p className="acct-row acct-caption">Giữa các nơi giữ tiền của công ty, không vào thu/chi.</p>
-              {work.internalTransfers.items.length > 0 && <ul className="acct-rows text-sm">{work.internalTransfers.items.map((l) => <li key={l.id}><span className={`acct-num ${l.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{l.direction === "IN" ? "+" : "−"}{money(l.amount)}</span> · {day(l.date)} · {l.accountName}</li>)}</ul>}
+              {work.internalTransfers.items.length > 0 && <ul className="acct-rows text-sm">{work.internalTransfers.items.map((l) => <li key={l.id}><span className={`acct-num ${l.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{l.direction === "IN" ? "+" : "−"}{money(l.amount)}</span> · {day(l.date)} · {l.accountName}<RuleUndo l={l} busy={busy} onUndo={undoRule} /></li>)}</ul>}
             </Group>
           </div>
 
           <Group id={`${uid}-g6`} title={`Hồ sơ chuyển khoản chưa thấy trên ngân hàng (${work.recordsMissingOnBank.count})`} hint={`Hồ sơ ghi là đã chuyển khoản nhưng quá ${work.recordsMissingOnBank.staleAfterDays} ngày chưa có giao dịch ngân hàng tương ứng: có thể sai hồ sơ hoặc giao dịch chưa về.`}>
             {work.recordsMissingOnBank.items.length > 0 && <ul className="acct-rows text-sm">{work.recordsMissingOnBank.items.map((m) => <li key={m.id}><strong className="acct-strong">{m.title}</strong> · {m.party} · <span className={`acct-num ${m.direction === "IN" ? "acct-ok" : "acct-danger-text"}`}>{m.direction === "IN" ? "+" : "−"}{money(m.amount)}</span> · {day(m.date)}</li>)}</ul>}
             {work.recordsMissingOnBank.count === 0 && <EmptyRow text="Không có." />}
+          </Group>
+          <Group id={`${uid}-g7`} title={`Quy tắc tự phân loại (${rules.length})`} hint="Giao dịch mới khớp quy tắc được tự phân loại khi nhập sao kê. Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép, không bao giờ là khoản riêng.">
+            {rules.length === 0 && <EmptyRow text="Chưa có quy tắc. Khi phân loại một giao dịch, tích “Lưu thành quy tắc” để lần sau hệ thống tự làm." />}
+            {rules.length > 0 && (
+              <ul className="acct-rows text-sm">
+                {rules.map((r) => (
+                  <li key={r.id} className="acct-row">
+                    <div className="acct-row-main">
+                      <strong className="acct-strong">“{r.pattern}”</strong> → {classLabelFor(r.classification, giver)}
+                      <p className="acct-caption">{r.accountName} · {directionText(r.direction)} · đã phân loại {r.lines} giao dịch · {r.createdByName}</p>
+                    </div>
+                    <button type="button" className={buttonStyle} disabled={busy} onClick={() => void run(async () => { await call(`/bank/rules/${r.id}/disable`, {}); setNotice(`Đã tắt quy tắc “${r.pattern}”. Giao dịch đã phân loại giữ nguyên.`); })}>Tắt</button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Group>
           <p className="acct-caption"><Chip tone="mute">Chỉ đọc</Chip> {receivedFrom(giver)} và chuyển nội bộ không tạo hồ sơ thu/chi.</p>
         </>

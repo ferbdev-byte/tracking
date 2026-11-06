@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { AccountingError, actualDate, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
 import { isProtectedLine, seesPrivateDetail } from "./privacy";
+import { classifyNewLines } from "./bankRules";
 
 /**
  * M1: manual bank-statement import per PHYSICAL account (AccountingAccount), preview, classification.
@@ -178,14 +179,18 @@ export async function importForAccount(tx: DB, actor: Actor, input: any) {
   const importId = randomUUID();
   const fresh = items.filter((i) => i.status === "NEW");
   await tx.$executeRaw`INSERT INTO "AccountingBankImport" ("id","organizationId","accountId","fileName","fileHash","rowCount","imported","duplicate","importedBy") VALUES (${importId},${actor.organizationId},${account.id},${fileName},${fileHash},${items.length},${fresh.length},${items.length - fresh.length},${actor.id})`;
+  const stored: string[] = [];
   for (const item of fresh) {
     const r = item.row!;
     const id = randomUUID();
     await tx.$executeRaw`INSERT INTO "AccountingBankTransaction" ("id","organizationId","account","reference","date","direction","amount","description","importedBy","accountId","balanceAfter","referenceSource","importId") VALUES (${id},${actor.organizationId},${accountKey(account.id)},${r.reference},${r.date}::date,${r.direction},${r.amount},${r.description},${actor.id},${account.id},${r.balanceAfter},${r.referenceSource},${importId})`;
     await tx.$executeRaw`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail") VALUES (${randomUUID()},${actor.organizationId},${id},${actor.id},'IMPORT',${JSON.stringify({ source: "manual statement import", importId, accountId: account.id })}::jsonb)`;
+    stored.push(id);
   }
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_IMPORT','AccountingBankImport',${importId},${JSON.stringify({ role: actor.role, result: "SUCCESS", accountId: account.id, fileName, fileHash, rows: items.length, imported: fresh.length, duplicate: items.length - fresh.length })})`;
-  return { importId, imported: fresh.length, duplicate: items.length - fresh.length };
+  // đợt 5: the account's rules label the new lines they fit ("lines like this are always X"); nothing else is written
+  const autoClassified = await classifyNewLines(tx, actor, account.id, stored);
+  return { importId, imported: fresh.length, duplicate: items.length - fresh.length, autoClassified };
 }
 
 export async function listImports(db: DB, org: string, accountId?: string) {
@@ -205,7 +210,7 @@ export async function classify(tx: DB, actor: Actor, input: any) {
     throw new AccountingError("Xác nhận khoản này không liên quan công ty và sẽ không tính vào thu chi công ty.", 400, { code: "CONFIRM_PERSONAL" });
   if (!Array.isArray(input?.ids) || !input.ids.length || input.ids.length > 100) throw new AccountingError("Chọn từ 1 đến 100 giao dịch.", 400);
   const ids = Array.from(new Set(input.ids.map((i: unknown) => uuid(i)))) as string[];
-  const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
+  const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."classifiedByRuleId",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
   if (rows.length !== ids.length) throw new AccountingError("Có giao dịch không tồn tại hoặc không thuộc tổ chức của bạn.", 404);
   for (const r of rows) {
     // Privacy (Đợt 1, B): only the accountant decides what a protected line on the personal account is; anyone else re-labelling it would unmask its content.
@@ -231,9 +236,11 @@ export async function classify(tx: DB, actor: Actor, input: any) {
   }
   let updated = 0;
   for (const r of rows) {
-    if (r.classification === label && !classNote) continue;
-    await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "classification"=${label},"classificationNote"=${classNote},"classifiedBy"=${actor.id},"classifiedAt"=NOW() WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
-    await tx.$executeRaw`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail") VALUES (${randomUUID()},${actor.organizationId},${r.id},${actor.id},'CLASSIFY',${JSON.stringify({ before: r.classification, after: label, ...(classNote ? { note: classNote } : {}) })}::jsonb)`;
+    // a label a rule gave and the person now confirms becomes the person's (the rule id is cleared below)
+    if (r.classification === label && !classNote && !r.classifiedByRuleId) continue;
+    // a person's label replaces a rule's in the same statement (đợt 5: "Hoàn tác" sends UNCLASSIFIED)
+    await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "classification"=${label},"classificationNote"=${classNote},"classifiedByRuleId"=NULL,"classifiedBy"=${actor.id},"classifiedAt"=NOW() WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
+    await tx.$executeRaw`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail") VALUES (${randomUUID()},${actor.organizationId},${r.id},${actor.id},'CLASSIFY',${JSON.stringify({ before: r.classification, after: label, ...(classNote ? { note: classNote } : {}), ...(r.classifiedByRuleId ? { replacesRuleId: r.classifiedByRuleId } : {}) })}::jsonb)`;
     updated++;
   }
   if (updated)

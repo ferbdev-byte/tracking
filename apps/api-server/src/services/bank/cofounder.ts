@@ -15,8 +15,9 @@ const POSTABLE = ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE"];
 /** A line the screens may show: real, proven (provider API or typed from a statement), shared. */
 const SHOWN = Prisma.sql`b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
 
-const LINE_COLS = Prisma.sql`b."id",b."date",b."direction",b."amount"::text AS amount,b."reference",b."description",b."classification",b."verification",b."accountId",a."name" AS "accountName",a."holderType",a."bookTreatment"`;
-const lineFrom = Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId"`;
+// ruleId / rulePattern (đợt 5): which saved rule labelled the line, so the screen can say so and offer the one-press undo
+const LINE_COLS = Prisma.sql`b."id",b."date",b."direction",b."amount"::text AS amount,b."reference",b."description",b."classification",b."verification",b."accountId",a."name" AS "accountName",a."holderType",a."bookTreatment",b."classifiedByRuleId" AS "ruleId",r."pattern" AS "rulePattern"`;
+const lineFrom = Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId" LEFT JOIN "AccountingBankRule" r ON r."id"=b."classifiedByRuleId" AND r."organizationId"=b."organizationId"`;
 
 /** Work still to do, in the order a person would do it. Counts are exact; each list shows the 20 oldest. */
 export async function worklist(db: DB, org: string, opts: { accountId?: string | null; role?: string | null } = {}) {
