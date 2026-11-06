@@ -134,7 +134,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
       </div>
     </header>
 
-    <div onClickCapture={onTabClick} style={{ margin: '0 -32px' }} className="py-subtabs-host">
+    <div onClickCapture={onTabClick} style={{ margin: '0 calc(-1 * var(--py-pad-x, 32px))' }} className="py-subtabs-host">
       <SubTabs label="Khu vực Công và Lương" items={subTabItems} pathname={tabHref(activeTabId)} isActive={(href, current) => href === current} />
     </div>
 

@@ -16,16 +16,16 @@
 .calm-org-main {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   width: 100%;
   max-width: 1480px;
   box-sizing: border-box;
-  padding: 24px 32px 48px;
+  padding: 32px 40px 56px;
 }
 .calm-org-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
 .calm-org-head-text { flex: 1 1 320px; min-width: 0; }
 .calm-org-h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
-.calm-org-h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+.calm-org-h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
 .calm-org-h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 .calm-org-sub { color: var(--calm-ink-muted); }
 .calm-org-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -121,7 +121,7 @@
 .calm-org-summary { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 16px; }
 .calm-org-summary-text { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .calm-org-stat { flex: 1 1 140px; padding: 10px 14px; border: 1px solid var(--calm-line); border-radius: 8px; background: var(--calm-surface); }
-.calm-org-num { font-family: var(--calm-font-sans); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 24px; line-height: 32px; }
+.calm-org-num { font-family: var(--calm-font-sans); font-variant-numeric: tabular-nums; font-weight: 600; font-size: 28px; line-height: 36px; letter-spacing: -0.02em; }
 .calm-org-sync { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
 
 /* ── Form ── */
