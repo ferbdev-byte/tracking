@@ -33,6 +33,7 @@ import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
 import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
+import * as contracts from "../services/accounting/contracts";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
@@ -686,7 +687,7 @@ router.post(
   safe(async (req, res) => {
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
     const b = req.body || {};
-    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note }; // optional description (kho tài liệu)
+    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId }; // optional description (kho tài liệu)
     const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta));
     return res.status(result.already ? 200 : 201).json(result);
   }),
@@ -695,6 +696,15 @@ router.get("/files", safe(async (req, res) => res.json({ data: serialize(await f
 // Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): every paper with filters, and the description of one stored file.
 router.get("/library", safe(async (req, res) => res.json(serialize(await files.library(prisma, actor(req), req.query)))));
 router.patch("/files/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => files.describe(tx, actor(req), req.params.id, req.body)))));
+// Hợp đồng (DAC-TA-WEB-CAP-CAO.md, bước 2): contracts per partner, and which contract a money record belongs to (a label).
+router.get("/contracts", safe(async (req, res) => res.json({ data: serialize(await contracts.list(prisma, actor(req), req.query)) })));
+router.post("/contracts", safe(async (req, res) => {
+  const result = await prisma.$transaction((tx) => contracts.create(tx, actor(req), req.body));
+  return res.status(result.already ? 200 : 201).json(result);
+}));
+router.get("/contracts/:id", safe(async (req, res) => res.json(serialize(await contracts.detail(prisma, actor(req), req.params.id)))));
+router.put("/contracts/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => contracts.update(tx, actor(req), req.params.id, req.body)))));
+router.post("/entries/:id/contract", safe(async (req, res) => res.json(await prisma.$transaction((tx) => contracts.linkEntry(tx, actor(req), req.params.id, req.body)))));
 router.get("/files/:id", safe(async (req, res) => {
   const f = await files.read(prisma, actor(req), req.params.id);
   res.setHeader("Content-Type", f.mime);

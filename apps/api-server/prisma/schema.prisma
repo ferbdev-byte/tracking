@@ -787,6 +787,8 @@ model AccountingEntry {
  createdFromBankTxId String? @unique
  /// recorded by the accountant without a separate approver (ordinary income/expense; never payroll)
  postedDirectly Boolean @default(false)
+ /// the contract this record belongs to (a label only; migration 20261118090000_accounting_contract, raw-SQL table AccountingContract)
+ contractId String?
  version Int @default(1)
  reconciledVersion Int?
  createdAt DateTime @default(now()) @db.Timestamptz(6)

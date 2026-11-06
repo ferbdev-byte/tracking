@@ -31,8 +31,8 @@ export const FILE_TYPES_TEXT = "ảnh JPG/PNG, PDF, Excel (.xlsx) hoặc Word (.
 /** What a paper in the store is (the same list as the database CHECK of 20261117090000_accounting_file_library). */
 export const KINDS = ["CONTRACT", "ACCEPTANCE", "HAZARD_MANIFEST", "WEIGH_TICKET", "HANDOVER", "INVOICE", "PERMIT", "GUARANTEE", "BANK_RECEIPT", "OTHER"] as const;
 export type Kind = (typeof KINDS)[number];
-type Meta = { kind: Kind; partyId: string | null; docDate: string | null; note: string };
-const NO_META: Meta = { kind: "OTHER", partyId: null, docDate: null, note: "" };
+type Meta = { kind: Kind; partyId: string | null; docDate: string | null; note: string; contractId: string | null };
+const NO_META: Meta = { kind: "OTHER", partyId: null, docDate: null, note: "", contractId: null };
 
 /** What the bytes really are — never the file name or what the browser claims. Office files are zip packages named inside. */
 export function sniff(b: Buffer): string | null {
@@ -104,7 +104,19 @@ async function cleanMeta(db: Reader, actor: Actor, input: any, base: Meta): Prom
     note = String(input.note ?? "").trim();
     if (note.length > 500) throw new AccountingError("Ghi chú tối đa 500 ký tự.", 400);
   }
-  return { kind, partyId, docDate, note };
+  // Hợp đồng (bước 2): the paper may belong to one of the organisation's contracts; with no partner chosen it takes the
+  // contract's partner, and a partner other than the contract's is refused (a contract paper is that partner's paper).
+  let contractId = base.contractId;
+  if (input?.contractId !== undefined) {
+    contractId = blank(input.contractId) ? null : uuid(input.contractId);
+    if (contractId) {
+      const c = await db.$queryRaw<any[]>`SELECT "partyId" FROM "AccountingContract" WHERE "id"=${contractId} AND "organizationId"=${actor.organizationId}`;
+      if (!c.length) throw new AccountingError("Không tìm thấy hợp đồng.", 404);
+      if (!partyId) partyId = c[0].partyId;
+      else if (partyId !== c[0].partyId) throw new AccountingError("Hợp đồng này thuộc đối tác khác: chọn lại đối tác hoặc hợp đồng.", 400);
+    }
+  }
+  return { kind, partyId, docDate, note, contractId };
 }
 
 /**
@@ -122,13 +134,13 @@ export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; origin
   const sha256 = createHash("sha256").update(b).digest("hex");
   const name = safeName(file.originalname, mime);
   const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note")
-    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note})
+  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId")
+    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId})
     ON CONFLICT ("organizationId","sha256") DO NOTHING`;
   if (!count) {
-    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
+    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
     const o = old[0];
-    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, already: true };
+    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, already: true };
   }
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
     VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, ...meta })},NOW())`;
@@ -142,13 +154,13 @@ export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; origin
  */
 export async function describe(tx: DB, actor: Actor, id: string, input: any) {
   await requireTable(tx);
-  const rows = await tx.$queryRaw<any[]>`SELECT "id","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note" FROM "AccountingFile"
+  const rows = await tx.$queryRaw<any[]>`SELECT "id","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId" FROM "AccountingFile"
     WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tệp.", 404);
-  const before: Meta = { kind: rows[0].kind, partyId: rows[0].partyId, docDate: rows[0].docDate, note: rows[0].note };
+  const before: Meta = { kind: rows[0].kind, partyId: rows[0].partyId, docDate: rows[0].docDate, note: rows[0].note, contractId: rows[0].contractId };
   const after = await cleanMeta(tx, actor, input, before);
   if (JSON.stringify(after) === JSON.stringify(before)) return { id: rows[0].id as string, ...after, already: true };
-  await tx.$executeRaw`UPDATE "AccountingFile" SET "kind"=${after.kind},"partyId"=${after.partyId},"docDate"=${after.docDate}::date,"note"=${after.note}
+  await tx.$executeRaw`UPDATE "AccountingFile" SET "kind"=${after.kind},"partyId"=${after.partyId},"docDate"=${after.docDate}::date,"note"=${after.note},"contractId"=${after.contractId}
     WHERE "id"=${rows[0].id} AND "organizationId"=${actor.organizationId}`;
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
     VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_DESCRIBE','AccountingFile',${rows[0].id},${JSON.stringify({ before, after })},NOW())`;
@@ -174,6 +186,7 @@ export async function library(db: Reader, actor: Actor, query: any) {
   if (query?.kind && !KINDS.includes(query.kind)) throw new AccountingError("Loại tài liệu không hợp lệ.", 400);
   const kind: string = query?.kind || "";
   const partyId = query?.partyId ? uuid(query.partyId) : "";
+  const contractId = query?.contractId ? uuid(query.contractId) : "";
   const month = String(query?.month || "");
   if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AccountingError("Tháng không hợp lệ.", 400);
   const page = Number(query?.page || 0);
@@ -185,6 +198,7 @@ export async function library(db: Reader, actor: Actor, query: any) {
   if (status === "linked") where.push(Prisma.sql`json_array_length(i."links")>0`);
   if (kind) where.push(Prisma.sql`i."kind"=${kind}`);
   if (partyId) where.push(Prisma.sql`(i."partyId"=${partyId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'partyId'=${partyId}))`);
+  if (contractId) where.push(Prisma.sql`(i."contractId"=${contractId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'contractId'=${contractId}))`);
   if (month) where.push(Prisma.sql`to_char(i."day",'YYYY-MM')=${month}`);
   if (words) {
     const digits = words.replace(/[.,\s]/g, "");
@@ -197,17 +211,19 @@ export async function library(db: Reader, actor: Actor, query: any) {
     }
   }
   const filter = where.length ? Prisma.sql` WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty;
-  const link = (e: Prisma.Sql) => Prisma.sql`json_build_object('entryId',${e}."id",'title',${e}."title",'amount',${e}."amount"::text,'date',to_char(${e}."date",'YYYY-MM-DD'),'partyId',${e}."partyId")`;
+  const link = (e: Prisma.Sql) => Prisma.sql`json_build_object('entryId',${e}."id",'title',${e}."title",'amount',${e}."amount"::text,'date',to_char(${e}."date",'YYYY-MM-DD'),'partyId',${e}."partyId",'contractId',${e}."contractId")`;
   const name = (u: Prisma.Sql) => Prisma.sql`COALESCE(NULLIF(TRIM(${u}."fullName"),''),${u}."username")`;
   const rows = await db.$queryRaw<any[]>`WITH items AS (
       SELECT 'FILE'::text AS "origin",f."id",f."name",f."mime",octet_length(f."content")::int AS "size",f."kind",f."partyId",p."name" AS "partyName",
         to_char(f."docDate",'YYYY-MM-DD') AS "docDate",f."note",f."source",f."createdAt",${name(Prisma.sql`u`)} AS "uploadedByName",
+        f."contractId",k."code" AS "contractCode",
         COALESCE((SELECT json_agg(${link(Prisma.sql`e`)} ORDER BY d."createdAt")
           FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
           WHERE d."fileId"=f."id" AND d."organizationId"=f."organizationId"),'[]'::json) AS "links",
         COALESCE(f."docDate",(f."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS "day"
       FROM "AccountingFile" f JOIN "User" u ON u."id"=f."uploadedBy"
         LEFT JOIN "AccountingParty" p ON p."id"=f."partyId" AND p."organizationId"=f."organizationId"
+        LEFT JOIN "AccountingContract" k ON k."id"=f."contractId" AND k."organizationId"=f."organizationId"
       WHERE f."organizationId"=${org}
       UNION ALL
       SELECT 'ENTRY'::text,d."id",d."name",d."mime",octet_length(d."content")::int,NULL,e."partyId",COALESCE(p."name",NULLIF(e."party",'')),
@@ -215,12 +231,15 @@ export async function library(db: Reader, actor: Actor, query: any) {
         (SELECT ${name(Prisma.sql`hu`)} FROM "AccountingHistory" h JOIN "User" hu ON hu."id"=h."actorId"
           WHERE h."entryId"=d."entryId" AND h."organizationId"=d."organizationId" AND h."action"='DOCUMENT_ADD' AND h."detail"->>'sha256'=d."sha256"
           ORDER BY h."createdAt" LIMIT 1),
+        e."contractId",k."code",
         json_build_array(${link(Prisma.sql`e`)}),e."date"
       FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
         LEFT JOIN "AccountingParty" p ON p."id"=e."partyId" AND p."organizationId"=e."organizationId"
+        LEFT JOIN "AccountingContract" k ON k."id"=e."contractId" AND k."organizationId"=e."organizationId"
       WHERE d."organizationId"=${org} AND d."fileId" IS NULL
     )
-    SELECT i."origin",i."id",i."name",i."mime",i."size",i."kind",i."partyId",i."partyName",i."docDate",i."note",i."source",i."createdAt",i."uploadedByName",i."links"
+    SELECT i."origin",i."id",i."name",i."mime",i."size",i."kind",i."partyId",i."partyName",i."docDate",i."note",i."source",i."createdAt",i."uploadedByName",
+      i."contractId",i."contractCode",i."links"
     FROM items i${filter}
     ORDER BY i."createdAt" DESC,i."id" LIMIT ${LIBRARY_PAGE + 1} OFFSET ${page * LIBRARY_PAGE}`;
   return { data: rows.slice(0, LIBRARY_PAGE), hasMore: rows.length > LIBRARY_PAGE };
