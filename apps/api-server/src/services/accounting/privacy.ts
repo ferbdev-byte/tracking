@@ -29,6 +29,6 @@ export function requirePrivateAccess(role: string | null | undefined, line: { ho
 export function maskBankRow<T extends Record<string, any>>(row: T, role: string | null | undefined): T & { masked: boolean } {
   if (seesPrivateDetail(role) || !isProtectedLine(row)) return { ...row, masked: false };
   const out: Record<string, any> = { ...row, masked: true, description: MASKED_TEXT[String(row.classification)] ?? MASKED_TEXT.UNCLASSIFIED };
-  for (const k of ["reference", "classificationNote", "title", "party"]) if (k in out) out[k] = k === "reference" ? "" : null;
+  for (const k of ["reference", "classificationNote", "title", "party", "rulePattern"]) if (k in out) out[k] = k === "reference" ? "" : null;
   return out as T & { masked: boolean };
 }
