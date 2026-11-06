@@ -156,7 +156,7 @@ test("workspace: logout and account switch purge local drafts", () => {
 
 test("workspace: uses the wizard, sends the version on edit, clears the local draft only after the server accepted", () => {
   assert.match(workspace, /<EntryWizard/);
-  assert.match(workspace, /toRequestBody\(draft, editing \? detail!\.entry\.version : undefined\)/);
+  assert.match(workspace, /toRequestBody\(!editing && quickModeOf\(draft\.kind\) \? withMissingDocumentReason\(draft, pendingFiles\.length\) : draft, editing \? detail!\.entry\.version : undefined\)/);
   const save = workspace.match(/async function saveDraft\(\)[\s\S]*?finally/)![0];
   assert.ok(save.indexOf("await request(") < save.indexOf("clearLocalDraft"), "cleared after the response");
   assert.doesNotMatch(save, /setNotice\([^)]*\);\s*\n\s*await request/, "no success message before the response");

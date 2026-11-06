@@ -238,6 +238,22 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.match(homeSrc, /<FigureTile tint="violet" label="Ngày nghỉ"/);
   assert.match(homeSrc, /<FigureTile label=\{salaryLabel\}/, 'the salary has no web tile: white');
   assert.match(homeSrc, /<FigureTile key=\{k\} label=\{k\} value=\{n\} format=\{String\} onPress/, 'Kế toán hôm nay counts stay white, as on the web');
+  // Emulator acceptance 06/11/2026: on 320 dp (and 360 dp with a 130% system font) "11.116.461.111" showed as "11.116.461…",
+  // "Điều chỉnh lương chờ duyệt" as "Điều chỉnh lương ch…" and the tab "Công việc" as "Công vi…".
+  const CountUpType = require(src('components/ui/CountUp.tsx')).default;
+  const parts = [];
+  const collect = n => { if (Array.isArray(n)) return n.forEach(collect); if (!n || typeof n !== 'object' || !n.props) return; parts.push(n); collect(n.props.children); };
+  collect(FigureTile({ label: 'Điều chỉnh lương chờ duyệt', value: 11116461111, format: String }));
+  const labelEl = parts.find(n => n.props.children === 'Điều chỉnh lương chờ duyệt');
+  assert.ok(labelEl && labelEl.props.numberOfLines === undefined, 'a long tile label wraps instead of being cut');
+  const amountEl = parts.find(n => n.type === CountUpType);
+  assert.ok(amountEl && amountEl.props.numberOfLines === 1 && amountEl.props.adjustsFontSizeToFit === true && amountEl.props.minimumFontScale >= 0.72,
+    'a long amount shrinks to fit its one line (never below 13 px on an 18 px figure), never cut');
+  assert.match(fs.readFileSync(src('components/ui/CountUp.tsx'), 'utf8'), /adjustsFontSizeToFit=\{adjustsFontSizeToFit\} minimumFontScale=\{minimumFontScale\}/, 'CountUp passes the fit props to its Text');
+  assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /styles\.tabTextActive\]\} numberOfLines=\{1\} adjustsFontSizeToFit minimumFontScale=\{0\.75\}/, 'tab labels shrink instead of being cut');
+  const sheetSrc = fs.readFileSync(src('screens/MyTimesheetScreen.tsx'), 'utf8');
+  assert.doesNotMatch(sheetSrc, /100 \/ 7/, 'seven 100/7 % cells overflow one row on Android: CN wrapped and dates sat under the wrong weekday');
+  assert.equal((sheetSrc.match(/width: '14\.28%'/g) || []).length, 2, 'weekday heads and day cells use 14.28 %, like DatePickerModal, so a week fits one row');
   ok('figure tiles: web tints by meaning (blue/green/amber/violet/slate), counts white, no orange');
 
   const qe = render(h(Quick.default, { navigation: nav(), route: { params: { kind: 'EXPENSE' } } }));

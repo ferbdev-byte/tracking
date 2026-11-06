@@ -156,6 +156,7 @@ router.get(
       PAYMENT: Prisma.sql`"status"='APPROVED' AND "amount">paid`,
       SETTLEMENT: Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`,
       OVERDUE: Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`,
+      DUE_SOON: DEBT_DUE_SOON,
       RECONCILE: Prisma.sql`"status"='APPROVED' AND ("reconciledVersion" IS NULL OR "reconciledVersion"<>"version")`,
     };
     if (
@@ -201,6 +202,8 @@ router.get(
 const canApproveNow = (_role: string) => true; // hiện trạng: ACCOUNTANT & SUPER_ADMIN (D-02 sẽ thay)
 const canReviewPayrollAdjustment = (role: string) => role === "SUPER_ADMIN"; // đã áp dụng ở P0
 const TODAY = Prisma.sql`(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
+/** Debts due within 7 days or already past due: the "Công nợ đến hạn" task and the list its button opens (filter DUE_SOON). */
+const DEBT_DUE_SOON = Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`;
 const TASK_LIMIT = 5;
 const isoDay = (value: unknown) =>
   value ? (value instanceof Date ? value.toISOString() : String(value)).slice(0, 10) : null;
@@ -327,7 +330,7 @@ router.get(
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "amount">paid AND "kind" NOT IN ('RECEIVABLE','PAYABLE')`, Prisma.sql`"dueDate" ASC NULLS LAST,"updatedAt" ASC,"id"`, "Ghi nhận"));
 
     queue("DEBT_DUE", "Công nợ đến hạn hoặc quá hạn", "Khoản phải thu/phải trả đã duyệt, còn lại > 0 và hạn trong 7 ngày tới hoặc đã qua.",
-      entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind" IN ('RECEIVABLE','PAYABLE') AND "amount">paid AND "dueDate"<=(${TODAY}+7)`, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
+      entryGroup(org, DEBT_DUE_SOON, Prisma.sql`"dueDate" ASC,"id"`, "Mở khoản nợ"));
 
     queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
@@ -703,9 +706,17 @@ router.post(
     const id = uuid(req.params.id),
       user = actor(req),
       digest = createHash("sha256").update(b).digest("hex");
+    let already = false;
     await prisma.$transaction(async (tx) => {
       const e = await workflow.entry(tx, user, id, Number(req.body.version));
       if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
+      // The same content is already on this record (sent again after a lost answer): nothing to add, as when a stored
+      // file is linked twice. The unique index ("entryId","sha256") still refuses any second copy.
+      const same = await tx.$queryRaw<any[]>`SELECT 1 FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId} AND "sha256"=${digest} LIMIT 1`;
+      if (same.length) {
+        already = true;
+        return;
+      }
       const count = await tx.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId}`;
@@ -733,7 +744,7 @@ router.post(
         sha256: digest,
       });
     });
-    return res.status(201).json({ success: true });
+    return res.status(already ? 200 : 201).json({ success: true, already });
   }),
 );
 // Sổ quỹ ACB + đọc ảnh chứng từ (giữ nguyên hành vi bản 02/11).

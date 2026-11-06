@@ -9,8 +9,9 @@ const dots = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d
  * A whole-number money figure or count that rolls once to its value (300 ms on the one ease) when it first shows or changes.
  * Presentation only: the spoken label is always the final value, and under reduced motion the value simply shows.
  */
-export default function CountUp({ value, format = dots, style, accessibilityLabel, numberOfLines, testID }: {
-  value: number; format?: (n: number) => string; style?: StyleProp<TextStyle>; accessibilityLabel?: string; numberOfLines?: number; testID?: string;
+export default function CountUp({ value, format = dots, style, accessibilityLabel, numberOfLines, adjustsFontSizeToFit, minimumFontScale, testID }: {
+  value: number; format?: (n: number) => string; style?: StyleProp<TextStyle>; accessibilityLabel?: string; numberOfLines?: number;
+  adjustsFontSizeToFit?: boolean; minimumFontScale?: number; testID?: string;
 }) {
   const reduceMotion = useReduceMotion();
   const [shown, setShown] = useState(value);
@@ -27,5 +28,5 @@ export default function CountUp({ value, format = dots, style, accessibilityLabe
     return () => { run.stop(); progress.removeListener(id); };
   }, [value, reduceMotion]);
   // Whole numbers only (đồng, counts): a frame caught mid-roll never shows a long decimal.
-  return <Text style={style} numberOfLines={numberOfLines} accessibilityLabel={accessibilityLabel ?? format(value)} testID={testID}>{format(Math.round(shown))}</Text>;
+  return <Text style={style} numberOfLines={numberOfLines} adjustsFontSizeToFit={adjustsFontSizeToFit} minimumFontScale={minimumFontScale} accessibilityLabel={accessibilityLabel ?? format(value)} testID={testID}>{format(Math.round(shown))}</Text>;
 }

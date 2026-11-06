@@ -153,7 +153,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
               <Icon color={color} size={22} strokeWidth={isFocused ? 2 : 1.75} />
               {badge ? <View style={styles.tabDot} /> : null}
             </TabIcon>
-            <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1}>
+            <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {options.title}
             </Text>
           </TouchableOpacity>

@@ -9,9 +9,10 @@ import FourStatusBar from "./FourStatusBar";
 import ListStateChip from "./ListStateChip";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
-import { PAY_DEFAULTS, recordSteps, payVerb, needsDocumentToPost, paidLaterByDefault, type RecordStepId } from "./recordPlan";
+import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
 import QuickEntryForm from "./QuickEntryForm";
-import { quickModeOf, MISSING_DOCUMENT_LATER, autoPaymentReference } from "./quickEntry";
+import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
+import { attachFiles } from "./attachFiles";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
 import { recordState, rowAction, verbOf } from "./overviewLogic";
 import GuidePanel from "../guide/GuidePanel";
@@ -136,6 +137,9 @@ export default function AccountingWorkspace() {
   const [advanceTab, setAdvanceTab] = useState<"salary" | "work">("salary"),
     [people, setPeople] = useState<{ id: string; name: string; employeeCode: string | null; position: string | null }[] | null>(null);
   const uploadedCount = useRef(0);
+  // A changed file list starts the count again: the next send goes through the whole list and the server answers "already
+  // there" for files it has, so removing or adding a file after a half-finished "Lưu nháp" never skips one.
+  const pickFiles = (files: File[]) => { uploadedCount.current = 0; setPendingFiles(files); };
   const listSequence = useRef(0),
     detailSequence = useRef(0),
     authGeneration = useRef(0);
@@ -430,16 +434,27 @@ export default function AccountingWorkspace() {
     setBusy(true);
     setError("");
     try {
-      const body = toRequestBody(draft, editing ? detail!.entry.version : undefined);
+      // One-screen form: a new expense with no file and no typed reason says "thiếu chứng từ", as with "Ghi" ("Ghi nhận" is not
+      // refused later). The step form keeps its own "lý do chưa có chứng từ" field.
+      const body = toRequestBody(!editing && quickModeOf(draft.kind) ? withMissingDocumentReason(draft, pendingFiles.length) : draft, editing ? detail!.entry.version : undefined);
       const res = await request(editing ? `/entries/${draft.id}` : "/entries", {
         method: editing ? "PUT" : "POST",
         body: JSON.stringify(body),
       });
       const result = await res.json();
+      // A new draft takes the picked files along, like "Ghi": one by one; pressing "Lưu nháp" again continues, never twice.
+      if (!editing) {
+        try {
+          await attachFiles(request, draft.id, pendingFiles, uploadedCount.current, (n) => { uploadedCount.current = n; });
+        } catch (e) {
+          throw Error(`Đã lưu bản nháp nhưng mới gửi được ${uploadedCount.current}/${pendingFiles.length} tệp: ${errorText(e)} Bấm “Lưu nháp” lần nữa để gửi tiếp; tệp đã gửi không bị gửi lại.`);
+        }
+      }
+      const attached = !editing && pendingFiles.length ? ` Đã đính kèm ${pendingFiles.length} chứng từ.` : "";
       setNotice(
-        draft.kind === "PAYROLL"
+        (draft.kind === "PAYROLL"
           ? "Đã lưu bản nháp hồ sơ lương. Kiểm tra rồi bấm “Kiểm tra & gửi duyệt” để chủ duyệt."
-          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.",
+          : "Đã lưu bản nháp, chưa ghi nhận vào sổ. Khi thông tin đã đúng, bấm “Ghi nhận” ở hồ sơ.") + attached,
       );
       clearLocalDraft(actor, draft.id);
       await load();
@@ -462,7 +477,7 @@ export default function AccountingWorkspace() {
     const files = input ? [] : pendingFiles;
     const pay = payOf(rec);
     // saved without a file: the record says "thiếu chứng từ" (owner: save now, add the document later); no typed reference: a slip number
-    const body = needsDocumentToPost(rec.kind) && !files.length && !rec.missingDocumentReason.trim() ? { ...rec, missingDocumentReason: MISSING_DOCUMENT_LATER } : rec;
+    const body = withMissingDocumentReason(rec, files.length);
     const reference = pay.payReference.trim() || autoPaymentReference(rec.kind, rec.id, pay.payDate || rec.date);
     const steps = recordSteps(rec.kind, files.length, pay).map((s) => s.id);
     const done: RecordStepId[] = !input && progress?.done ? [...progress.done] : [];
@@ -479,14 +494,7 @@ export default function AccountingWorkspace() {
           await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(body)) });
           clearLocalDraft(actor, id);
         } else if (step === "documents") {
-          for (let i = uploadedCount.current; i < files.length; i++) {
-            const d = await current();
-            const body = new FormData();
-            body.append("file", files[i]);
-            body.append("version", String(d.entry.version));
-            await request(`/entries/${id}/documents`, { method: "POST", body });
-            uploadedCount.current = i + 1;
-          }
+          await attachFiles(request, id, files, uploadedCount.current, (n) => { uploadedCount.current = n; });
         } else if (step === "post") {
           const d = await current();
           if (d.entry.status !== "APPROVED")
@@ -670,7 +678,7 @@ export default function AccountingWorkspace() {
       (key !== "SETTLEMENT" ||
         module === "overview" ||
         module === "advances") &&
-      (key !== "OVERDUE" || module === "overview" || module === "debts"),
+      (!["OVERDUE", "DUE_SOON"].includes(key) || module === "overview" || module === "debts"),
   );
   // ── Hành động quy trình (AC-152…166): mỗi nút một closure, dùng chung cho tab "Thao tác tiếp theo" và nút ghim chân drawer ──
   const act = e
@@ -848,7 +856,7 @@ export default function AccountingWorkspace() {
           recent={loading && !rows.length ? null : rows.slice(0, 6)}
           summary={summary}
           onOpenEntry={(id) => void openDetail(id)}
-          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : key === "OVERDUE" ? "debts" : "cash", key as keyof typeof filters)}
+          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters)}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
           onQuick={(d) => startQuick(d, true)}
@@ -1201,7 +1209,7 @@ export default function AccountingWorkspace() {
               busy={busy}
               request={request}
               files={pendingFiles}
-              setFiles={setPendingFiles}
+              setFiles={pickFiles}
               bankAccounts={bankAccounts}
               people={people}
               progress={progress}
@@ -1219,7 +1227,7 @@ export default function AccountingWorkspace() {
               busy={busy}
               request={request}
               files={pendingFiles}
-              setFiles={setPendingFiles}
+              setFiles={pickFiles}
               bankAccounts={bankAccounts}
               progress={progress}
               onRecord={() => void recordEntry()}
@@ -1235,7 +1243,7 @@ export default function AccountingWorkspace() {
               <div role="status" className="acct-notice" style={{ marginBottom: 12 }}>
                 <p className="acct-strong" style={{ margin: 0 }}>✓ {recorded.text}</p>
                 <p className="acct-caption" style={{ margin: "4px 0 0" }}>
-                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Tạm ứng" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
+                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Ứng tiền › Ứng tiền công việc" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
                 </p>
                 <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
                   <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>
