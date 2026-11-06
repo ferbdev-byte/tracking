@@ -2,6 +2,20 @@
 
 Ngày 06/11/2026. Người kiểm: phiên “Làm lại Kế toán, đợt 5”. Kiểm độc lập việc phiên “Làm lại giao diện web theo taste-skill” đã làm và phát hành.
 
+> **Cập nhật khoảng 20:00 ngày 06/11: tài liệu này mô tả trạng thái TRƯỚC vòng 2.**
+>
+> Vòng 2 đã lên production, theo trả lời “Cho xem chỉ đọc” của chủ:
+> - API `61a69ee9` (Render “Deploy live” lúc 19:57) và web `dca447e3` (Vercel); `main` là `08276698`;
+> - kế toán **xem được dòng sao kê của công ty, chỉ đọc**: `GET /accounting/bank`;
+> - dòng riêng, dòng chưa phân loại trên tài khoản cá nhân và số dư sau giao dịch **không được gửi về cho kế toán**, kể cả trong các con số tổng;
+> - mọi thao tác khác trên sao kê (nhập, phân loại, ghép, gỡ ghép, quy tắc, worklist) vẫn chỉ SUPER_ADMIN.
+>
+> Hai bản sửa ở mục 2 (`145cee85`, `569c1335`) đã lên production cùng lượt. Đã kiểm: JS đang chạy trên `fieldpulse-baolong.vercel.app` có câu “SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ”.
+>
+> Các câu ở mục 1, 4 và 5 về việc kế toán không thấy sao kê và về “chưa lên `main`” giờ đã cũ. Trạng thái hiện hành xem `docs/accounting-ux/quyen-chi-super-admin/BAO-CAO.md`, mục “Vòng 2”.
+>
+> Phiên kia đang hỏi lại chủ: có hiện riêng một dòng tổng “Khoản riêng: vào/ra” (không chi tiết) cho kế toán hay không.
+
 ## 1. Trạng thái hiện tại (đã kiểm git và production, không suy đoán)
 
 - **Production đang chạy quyền mới:**
