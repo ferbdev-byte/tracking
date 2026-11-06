@@ -31,6 +31,7 @@ import {
   useWorklistCount,
   takeRequestedModule,
   takeRequestedEntry,
+  isAccountingOwner,
 } from "./AccountingShell";
 import { ArrowLeft, Check, FileText, Plus, RefreshCw, ShieldCheck, ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, Wallet } from "lucide-react";
 import {
@@ -407,7 +408,8 @@ export default function AccountingWorkspace() {
     setCashbookBalance(null);
     setBankAccounts(null);
     if (type === "payment" || type === "settlement") {
-      request("/cashbook/balance")
+      // The ACB cash-book balance is the SUPER_ADMIN's (owner decision 06/11/2026): the accountant's form never asks the server for it.
+      if (isAccountingOwner(role)) request("/cashbook/balance")
         .then((res) => res.json())
         .then((data) => setCashbookBalance(data.balance ?? null))
         .catch(() => setCashbookBalance(null));
@@ -2031,6 +2033,12 @@ export default function AccountingWorkspace() {
                       {(() => {
                         const typed = String(action.payload.bankBalanceAfter ?? ""),
                           value = String(action.payload.amount);
+                        if (!isAccountingOwner(role))
+                          return (
+                            <p className="acct-caption" style={{ marginTop: 6 }}>
+                              Không bắt buộc. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ.
+                            </p>
+                          );
                         if (cashbookBalance === null)
                           return (
                             <p className="acct-caption" style={{ marginTop: 6 }}>

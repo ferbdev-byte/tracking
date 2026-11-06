@@ -70,6 +70,13 @@ test("end-of-month checks for the accountant come from the books (open advances,
   assert.deepEqual(monthChecks(tasks([]), null, false).map((c) => c.ok), [true, true]);
 });
 
+test("recording a payment or a refund: the accountant's form never asks for the ACB cash-book balance (found on review)", () => {
+  const w = src("components/accounting/AccountingWorkspace.tsx");
+  assert.ok(w.includes('if (isAccountingOwner(role)) request("/cashbook/balance")'), "only the SUPER_ADMIN asks for the balance");
+  assert.equal((w.match(/request\("\/cashbook/g) || []).length, 1, "no other cash-book call in the workspace");
+  assert.ok(/if \(!isAccountingOwner\(role\)\)\s*return \(\s*<p className="acct-caption"[^>]*>\s*Không bắt buộc\. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ\./.test(w), "the accountant sees a neutral hint, not 'chưa tải được số dư'");
+});
+
 test("first steps for the accountant say who does the statements", () => {
   const steps = firstSteps(null, false).join(" ");
   assert.match(steps, /Sao kê và đối soát ngân hàng do SUPER_ADMIN làm/);
