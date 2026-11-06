@@ -130,8 +130,14 @@ assert.ok(/<button[^>]*class="calm-rail-logout"[^>]*title="Đăng xuất"[^>]*ar
 assert.ok(html.includes('>CU<'), 'monogram từ username');
 html = render({ user: null });
 assert.ok(html.includes('>Admin<') && html.includes('>Quản trị viên<'), 'fallback Admin / vai trò ADMIN (hiển thị tiếng Việt)');
-const headEnd = html.indexOf('class="calm-rail-nav"');
-assert.ok(!html.slice(0, headEnd).includes('<button'), 'khối logo không có nút');
+// Bố cục làm mới (06/11/2026): khối logo vẫn không có nút; ô tìm kiếm nhanh nằm ngay sau logo, trước menu.
+const searchAt = html.indexOf('class="calm-rail-search"');
+const headEnd = html.lastIndexOf('<button', searchAt);
+assert.ok(searchAt > 0 && headEnd > 0 && !html.slice(0, headEnd).includes('<button'), 'khối logo không có nút');
+assert.ok(searchAt < html.indexOf('class="calm-rail-nav"'), 'tìm kiếm nằm trước menu');
+assert.ok(/<button[^>]*class="calm-rail-search"[^>]*aria-label="Mở tìm kiếm nhanh"[^>]*title="Tìm kiếm nhanh hoặc gõ lệnh \(Ctrl\+K\)"/.test(html) && html.includes('Ctrl K'), 'tìm kiếm nhanh của máy tính ở menu trái');
+const railSearchSrc = fs.readFileSync(path.resolve(__dirname, '../src/components/calm/CalmRail.tsx'), 'utf-8');
+assert.equal(railSearchSrc.split("new CustomEvent('open-command-palette')").length - 1, 1, 'ô tìm kiếm ở menu trái phát open-command-palette');
 console.log('✓ 6. Footer avatar/username/role/Đăng xuất, fallback Admin, khối logo sạch');
 
 // 7. Hợp đồng runtime của container (localStorage + sự kiện + poll) — chuỗi khoá là API công khai
@@ -165,11 +171,11 @@ console.log('✓ 7. Container: fp_siderail_expanded + storage/fp-siderail-toggle
 }
 console.log('✓ 8. railState: mặc định mở, toggle ghi localStorage và phát fp-siderail-toggle');
 
-// 9. CSS: z-index 3000, 232/76 px, focus ring, icon xoay khi thu gọn, ẩn dưới md
+// 9. CSS: z-index 3000, 240/76 px (bố cục làm mới 06/11/2026; trước là 232), focus ring, icon xoay khi thu gọn, ẩn dưới md
 const css = fs.readFileSync(path.resolve(__dirname, '../src/components/calm/calm-rail.css'), 'utf-8');
 const z = css.match(/\.calm-rail\s*\{[^}]*z-index:\s*(\d+);/);
 assert.ok(z && parseInt(z[1], 10) === 3000, 'z-index rail = 3000');
-assert.ok(css.includes('--calm-rail-expanded: 232px') && css.includes('--calm-rail-collapsed: 76px'));
+assert.ok(css.includes('--calm-rail-expanded: 240px') && css.includes('--calm-rail-collapsed: 76px'));
 assert.ok(css.includes('.calm-rail-toggle:focus-visible') && css.includes('outline: 2px solid var(--calm-focus);'));
 assert.ok(css.includes('.calm-rail.collapsed .calm-rail-toggle-icon') && css.includes('transform: rotate(180deg);'));
 assert.ok(/max-width:\s*767\.98px\)\s*\{\s*\.calm-rail\s*\{\s*display:\s*none !important/.test(css), 'ẩn rail dưới 768px');

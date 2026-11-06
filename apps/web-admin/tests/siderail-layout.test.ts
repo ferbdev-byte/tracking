@@ -45,8 +45,9 @@ console.log('✓ 2. Nút Toggle nằm bên trong rail, đặt ở hàng riêng n
 
 // 3. Khối Logo ở đầu: Không có nút nào cùng hàng với Logo
 const headStartIndex = tsxContent.indexOf('className="calm-rail-head"');
-const navListIndex = tsxContent.indexOf('className="calm-rail-nav"');
-assert(headStartIndex !== -1 && navListIndex !== -1, 'FAIL: Không tìm thấy calm-rail-head hoặc calm-rail-nav');
+// Bố cục làm mới (06/11/2026): ô tìm kiếm nhanh là khối riêng ngay sau logo, nên khối logo kết thúc ở chú thích của nó.
+const navListIndex = tsxContent.indexOf('{/* Tìm kiếm nhanh');
+assert(headStartIndex !== -1 && navListIndex !== -1, 'FAIL: Không tìm thấy calm-rail-head hoặc khối tìm kiếm');
 const headContent = tsxContent.slice(headStartIndex, navListIndex);
 assert(
   !headContent.includes('<button'),
@@ -61,15 +62,15 @@ assert(
 );
 console.log('✓ 4. Header giữ padding tiêu chuẩn (không còn md:pl-8);');
 
-// 5. Hình học khi Thu gọn (Collapsed: 76px, padding ngang 12px)
+// 5. Hình học khi Thu gọn (Collapsed: 76px, padding ngang 14px)
 const collapsedMatch = cssContent.match(/--calm-rail-collapsed:\s*(\d+)px/);
 const expandedMatch = cssContent.match(/--calm-rail-expanded:\s*(\d+)px/);
 assert(collapsedMatch && expandedMatch, 'FAIL: Thiếu biến chiều rộng rail');
 const collapsedWidth = parseInt(collapsedMatch![1], 10);
 const expandedWidth = parseInt(expandedMatch![1], 10);
 assert.strictEqual(collapsedWidth, 76, 'FAIL: Rail thu gọn phải 76px (AppRail)');
-assert.strictEqual(expandedWidth, 232, 'FAIL: Rail mở rộng phải 232px (AppRail)');
-const paddingX = 12;
+assert.strictEqual(expandedWidth, 240, 'FAIL: Rail mở rộng phải 240px (AppRail, bố cục làm mới 06/11/2026)');
+const paddingX = 14;
 const toggleItemWidthCollapsed = collapsedWidth - paddingX * 2; // 52px
 const toggleIconWidth = 20;
 const iconXLeft = (collapsedWidth - toggleIconWidth) / 2; // 28px
@@ -87,7 +88,7 @@ assert(
 );
 console.log(`✓ 5. Collapsed: Nút toggle nằm trọn vẹn bên trong ${collapsedWidth}px, icon căn giữa thẳng hàng nav items;`);
 
-// 6. Hình học khi Mở rộng (Expanded: 232px)
+// 6. Hình học khi Mở rộng (Expanded: 240px)
 const toggleItemWidthExpanded = expandedWidth - paddingX * 2; // 208px
 
 console.log(`\n[Geometric Analysis Expanded (${expandedWidth}px)]`);

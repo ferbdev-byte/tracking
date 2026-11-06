@@ -3,7 +3,7 @@
 import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronLeft, LogOut } from 'lucide-react';
+import { ChevronLeft, LogOut, Search } from 'lucide-react';
 import { useDeveloperAccess } from '@/components/providers/DeveloperAccessProvider';
 import { getUserInfo, removeToken } from '@/lib/auth';
 import { BRANDING } from '@/config/branding';
@@ -36,7 +36,8 @@ export interface CalmRailViewProps {
 
 /**
  * Phần hiển thị thuần của rail desktop (Calm Enterprise · AppRail).
- * 232 px mở rộng / 76 px thu gọn; nhóm Hiện trường · Tài chính · Nhân sự · Tổ chức · Hệ thống · Nhà phát triển.
+ * 240 px mở rộng / 76 px thu gọn; ô tìm kiếm nhanh (Ctrl K) ngay dưới logo; nhóm Hiện trường · Tài chính · Nhân sự · Tổ chức ·
+ * Hệ thống · Nhà phát triển; thẻ tài khoản ở chân.
  */
 export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user, onToggle, onLogout, gfxSlot }: CalmRailViewProps) {
   const groups = groupNavItems(items);
@@ -54,6 +55,19 @@ export function CalmRailView({ items, pathname, isWide, pendingLeaveCount, user,
           <span className="calm-rail-brand-title">{BRANDING.name}</span>
         </Link>
       </div>
+
+      {/* Tìm kiếm nhanh (cùng sự kiện với Ctrl K và nút tìm kiếm của header điện thoại) */}
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
+        className="calm-rail-search"
+        aria-label="Mở tìm kiếm nhanh"
+        title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"
+      >
+        <Search size={16} aria-hidden="true" />
+        <span className="calm-rail-label">Tìm kiếm</span>
+        <kbd className="calm-rail-kbd">Ctrl K</kbd>
+      </button>
 
       {/* Danh sách điều hướng theo nhóm */}
       <nav className="calm-rail-nav" aria-label="Menu chính">

@@ -23,10 +23,10 @@
   box-sizing: border-box;
   max-width: 1360px;
   margin: 0 auto;
-  padding: 24px 32px 48px;
+  padding: 32px 40px 56px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 28px;
 }
 @media (max-width: 767.98px) {
   .acct-page { padding: 16px 16px 32px; gap: 16px; }
@@ -53,10 +53,10 @@
 .acct-title,
 .acct h1.acct-title {
   margin: 0;
-  font-size: var(--calm-text-h1);
-  line-height: 32px;
+  font-size: var(--calm-text-display);
+  line-height: 1.28;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--calm-ink);
 }
 .acct-lead {
@@ -112,7 +112,7 @@
   background: var(--calm-surface);
   border: 1px solid var(--calm-line);
   border-radius: var(--calm-radius-md);
-  padding: 20px;
+  padding: 24px;
   min-width: 0;
 }
 @media (max-width: 767.98px) { .acct-card { padding: 16px; } }
@@ -174,20 +174,21 @@
   background: var(--calm-surface);
   border: 1px solid var(--calm-line);
   border-radius: var(--calm-radius-md);
-  padding: 16px;
+  padding: 20px;
   min-width: 0;
 }
 .acct-metric-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-muted); }
 .acct-metric-value {
-  margin-top: 6px;
-  font-size: 22px;
-  line-height: 30px;
+  margin-top: 8px;
+  font-size: 28px;
+  line-height: 36px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--calm-ink);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+@media (max-width: 767.98px) { .acct-metric-value { font-size: 20px; line-height: 28px; } }
 .acct-metric-note { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
 .acct-metric--accent .acct-metric-value { color: var(--calm-navy); }
 .acct-metric--button { cursor: pointer; text-align: left; font: inherit; width: 100%; }
@@ -396,7 +397,7 @@ select.acct-input { padding-right: 28px; }
   line-height: 20px;
 }
 .acct-table th {
-  padding: 10px 16px;
+  padding: 12px 16px;
   text-align: left;
   font-size: 13px;
   line-height: 18px;
@@ -406,7 +407,7 @@ select.acct-input { padding-right: 28px; }
   white-space: nowrap;
 }
 .acct-table td {
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-top: 1px solid var(--calm-line);
   vertical-align: top;
   color: var(--calm-ink);
@@ -573,10 +574,35 @@ select.acct-input { padding-right: 28px; }
 .acct-done { display: flex; gap: 12px; align-items: center; padding: 16px 0; }
 
 /* ── Accounting UX redesign (2026-11-05): "Việc hôm nay" layout, start list, recent records, per-screen "Cách làm" ── */
-.acct-today { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-@media (max-width: 1099.98px) { .acct-today { grid-template-columns: minmax(0, 1fr); } .acct-today > .acct-start { order: -1; } }
-.acct-start { position: sticky; top: 0; }
-@media (max-width: 1099.98px) { .acct-start { position: static; } }
+/* Bố cục làm mới (06/11/2026): cột chính = việc cần làm + hồ sơ gần đây; cột phải = bắt đầu một việc + tiền công ty (mỗi số một dòng). */
+.acct-today { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.acct-today-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (max-width: 1099.98px) {
+  .acct-today { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .acct-today-side { display: contents; }
+  .acct-today-side > .acct-start { order: -1; }
+  .acct-today-side > .acct-money-side { order: 1; }
+}
+.acct-start { position: static; }
+.acct-money-side .acct-money-row { display: flex; flex-direction: column; gap: 0; }
+.acct-money-side .acct-metric {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: baseline;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--calm-line);
+  border-radius: 0;
+  background: transparent;
+}
+.acct-money-side .acct-metric:first-child { border-top: 0; padding-top: 4px; }
+.acct-money-side .acct-metric-label { grid-column: 1; grid-row: 1; font-size: 14px; line-height: 20px; }
+.acct-money-side .acct-metric-value { grid-column: 2; grid-row: 1; margin: 0; font-size: 18px !important; line-height: 26px; text-align: right; white-space: nowrap; }
+.acct-money-side .acct-metric-note { grid-column: 1 / -1; margin-top: 2px; }
+.acct-money-side .acct-money-none { display: block; }
+.fp-calm .acct-money-side .acct-metric--button:hover { transform: none; box-shadow: none; background: var(--calm-canvas); }
+.acct-money-more { display: inline-block; margin-top: 12px; }
 .acct-want--list { grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
 .acct-want--list > button { min-height: 56px; padding: 10px 12px; }
 .acct-want--list .acct-want-t { display: inline-flex; align-items: center; gap: 8px; }
@@ -589,7 +615,7 @@ select.acct-input { padding-right: 28px; }
 .acct-howto .acct-step-no { width: 24px; height: 24px; font-size: 13px; }
 /* One menu with ten entries: below 1440 px the icons go, so every entry stays visible at 1366 × 768 (the labels carry the meaning). */
 @media (max-width: 1439.98px) { .acct .calm-subtab > svg { display: none; } }
-.acct-money-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.acct-money-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
 .acct-money-row > .acct-metric { min-width: 0; }
 .acct-money-none { grid-column: span 4; }
 @media (max-width: 1439.98px) { .acct-money-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } .acct-money-none { grid-column: span 3; } }

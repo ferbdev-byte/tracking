@@ -165,31 +165,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         </section>
       )}
 
-      {/* A — company money */}
-      <section aria-labelledby="money-h" className="flex flex-col gap-2">
-        <div className="acct-card-head" style={{ marginBottom: 0 }}>
-          <h2 id="money-h" className="acct-h2">Tiền công ty</h2>
-          {hasBank && <Link href="/accounting/cashflow" className="acct-link">Xem chi tiết tiền &amp; đối soát →</Link>}
-        </div>
-        <div className="acct-money-row">
-          {company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
-            <div className="acct-metric acct-money-none" role="status">
-              <p className="acct-metric-label">Tiền đã cấp · đã chi · còn lại · chưa đối soát</p>
-              <p className="acct-strong" style={{ margin: "4px 0 0" }}>{NO_BANK_ACCOUNT}</p>
-              <p className="acct-metric-note">Các số này cần tài khoản ngân hàng. {NO_BANK_ACCOUNT_HELP}</p>
-              {isOwner && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--sm mt-2`}>Mở Thiết lập › Tài khoản</Link>}
-            </div>
-          ) : (
-            <div className="acct-metric acct-money-none">
-              <p className="acct-metric-label">Tiền theo ngân hàng</p>
-              <p className="acct-metric-note">{figuresFailed ? "Chưa tải được. Bấm Tải lại để thử lại." : "Đang tải…"}</p>
-            </div>
-          )}
-          {book.map((f) => <FigureTile key={f.key} f={f} />)}
-        </div>
-        <p className="acct-caption" style={{ margin: 0 }}>Số theo sổ là số kế toán đã ghi; không phải số dư ngân hàng đã xác minh, không phải lợi nhuận hay số thuế.</p>
-      </section>
-
+      {/* Bố cục làm mới (06/11/2026): việc cần làm ở cột chính, ngay dưới lời chào; tiền công ty ở cột phải. */}
       <div className="acct-today">
         <div className="flex min-w-0 flex-col gap-4">
           {/* C — what is waiting */}
@@ -267,6 +243,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
           </section>
         </div>
 
+        <div className="acct-today-side">
         {/* B — start a job */}
         <section aria-labelledby="start-h" className="acct-card acct-start">
           <h2 id="start-h" className="acct-h2">Bắt đầu một việc</h2>
@@ -298,6 +275,32 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
             </div>
           )}
         </section>
+
+        {/* A — company money: one figure per row in the side column */}
+        <section aria-labelledby="money-h" className="acct-card acct-money-side">
+          <div className="acct-card-head" style={{ marginBottom: 4 }}>
+            <h2 id="money-h" className="acct-h2">Tiền công ty</h2>
+          </div>
+          <div className="acct-money-row">
+            {company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
+              <div className="acct-metric acct-money-none" role="status">
+                <p className="acct-metric-label">Tiền đã cấp · đã chi · còn lại · chưa đối soát</p>
+                <p className="acct-strong" style={{ margin: "4px 0 0" }}>{NO_BANK_ACCOUNT}</p>
+                <p className="acct-metric-note">Các số này cần tài khoản ngân hàng. {NO_BANK_ACCOUNT_HELP}</p>
+                {isOwner && <Link href="/accounting/accounts" className={`${buttonStyle} acct-btn--sm mt-2`}>Mở Thiết lập › Tài khoản</Link>}
+              </div>
+            ) : (
+              <div className="acct-metric acct-money-none">
+                <p className="acct-metric-label">Tiền theo ngân hàng</p>
+                <p className="acct-metric-note">{figuresFailed ? "Chưa tải được. Bấm Tải lại để thử lại." : "Đang tải…"}</p>
+              </div>
+            )}
+            {book.map((f) => <FigureTile key={f.key} f={f} />)}
+          </div>
+          {hasBank && <Link href="/accounting/cashflow" className="acct-link acct-money-more">Xem chi tiết tiền &amp; đối soát →</Link>}
+          <p className="acct-caption" style={{ margin: "8px 0 0" }}>Số theo sổ là số kế toán đã ghi; không phải số dư ngân hàng đã xác minh, không phải lợi nhuận hay số thuế.</p>
+        </section>
+        </div>
       </div>
 
       <details className="acct-details acct-card acct-card--tight">

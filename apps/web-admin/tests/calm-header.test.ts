@@ -51,11 +51,12 @@ assert.equal(getRouteTitle('/unknown/x'), 'Bảng điều khiển');
 assert.equal(getRouteTitle('/'), 'Bảng điều khiển');
 console.log('✓ 1. ROUTE_TITLES + getRouteTitle giữ nguyên như Header.tsx');
 
-// 2. Render: h1 route, nhãn "Không gian làm việc", vai trò tiếng Việt (web restyle 06/11/2026), nút Về Trang chủ (mobile, ≠ /)
+// 2. Render: h1 route với biểu tượng mục (bố cục làm mới 06/11/2026: bỏ nhãn "Không gian làm việc"), vai trò tiếng Việt, nút Về Trang chủ (mobile, ≠ /)
 let html = render();
 assert.ok(/<h1[^>]*>Đơn nghỉ phép<\/h1>/.test(html), 'h1 = tiêu đề route');
 assert.equal(count(html, '<h1'), 1);
-assert.ok(html.includes('Không gian làm việc'));
+assert.ok(!html.includes('Không gian làm việc'), 'không còn nhãn phụ trên tiêu đề');
+assert.ok(html.includes('class="calm-header-section-icon calm-only-desktop"'), 'biểu tượng của mục đang mở cạnh tiêu đề');
 // SSR chưa chạy useEffect đọc tài khoản → vai trò mặc định ADMIN, hiển thị bằng tiếng Việt
 assert.ok(html.includes('>Quản trị viên<') && !html.includes('>ADMIN<'), 'vai trò hiển thị bằng tiếng Việt');
 assert.ok(/<button[^>]*title="Về Trang chủ"[^>]*aria-label="Về Trang chủ"/.test(html), 'nút Về Trang chủ');
@@ -64,18 +65,17 @@ html = render();
 assert.ok(/<h1[^>]*>Bảng điều khiển<\/h1>/.test(html));
 assert.ok(!html.includes('Về Trang chủ'), 'ở / không có nút Về Trang chủ');
 pathname = '/leaves';
-console.log('✓ 2. h1 theo route, nhãn Không gian làm việc, vai trò tiếng Việt, nút Về Trang chủ chỉ khi ≠ /');
+console.log('✓ 2. h1 theo route + biểu tượng mục, không nhãn phụ, vai trò tiếng Việt, nút Về Trang chủ chỉ khi ≠ /');
 
-// 3. Tìm kiếm desktop + mobile (SH-053/054), chỉ báo real-time tĩnh (SH-055), chuông (SH-056/130)
+// 3. Tìm kiếm (SH-053/054): trên máy tính ở menu trái (calm-rail.test), header giữ nút của điện thoại; real-time tĩnh (SH-055), chuông (SH-056/130)
 html = render();
-assert.equal(count(html, 'aria-label="Mở tìm kiếm nhanh"'), 2, 'hai nút tìm kiếm (desktop + mobile)');
-assert.ok(html.includes('title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"'));
+assert.equal(count(html, 'aria-label="Mở tìm kiếm nhanh"'), 1, 'header còn một nút tìm kiếm (điện thoại)');
 assert.ok(html.includes('title="Tìm kiếm &amp; Điều hướng (Ctrl+K)"'));
-assert.ok(html.includes('Tìm kiếm nhanh...') && html.includes('Ctrl K'));
+assert.ok(!html.includes('Tìm kiếm nhanh...'), 'ô tìm kiếm máy tính đã chuyển sang menu trái');
 assert.ok(html.includes('title="Hệ thống Real-time đang hoạt động"'));
 assert.ok(html.includes('class="ekg-monitor"') || html.includes('ekg-monitor'), 'icon EKG giữ animation hôm nay');
 assert.ok(html.includes('data-stub="notification-center"'), 'NotificationCenter giữ nguyên component');
-console.log('✓ 3. Hai nút tìm kiếm, chỉ báo real-time tĩnh, NotificationCenter được mount');
+console.log('✓ 3. Nút tìm kiếm của điện thoại, chỉ báo real-time tĩnh, NotificationCenter được mount');
 
 // 4. Nút tài khoản (SH-057)
 assert.ok(/<button[^>]*aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*aria-label="Menu tài khoản"/.test(html) || /<button[^>]*aria-label="Menu tài khoản"/.test(html));
@@ -100,7 +100,7 @@ console.log('✓ 5. Menu tài khoản 4 mục đúng nhãn/thứ tự, không re
 // 6. Hợp đồng hành vi (chuỗi là hành vi được ma trận khoá): logout thu hồi phiên server, sự kiện mở palette, Esc + click ngoài
 const src = fs.readFileSync(path.resolve(__dirname, '../src/components/calm/CalmHeader.tsx'), 'utf-8');
 assert.ok(src.includes('logoutCurrentSession().finally(') && src.includes("window.location.href = '/login'"), 'Đăng xuất header = logoutCurrentSession().finally(location.href=/login)');
-assert.equal(src.split("new CustomEvent('open-command-palette')").length - 1, 2, 'cả hai nút tìm kiếm phát open-command-palette');
+assert.equal(src.split("new CustomEvent('open-command-palette')").length - 1, 1, 'nút tìm kiếm của header phát open-command-palette');
 assert.ok(src.includes("'Escape'") && src.includes("'mousedown'"), 'đóng menu bằng Esc + click ngoài');
 assert.ok(src.includes('setShowSettings(true)') && src.includes('setShowSupport(true)') && src.includes('setShowSessions(true)'));
 assert.ok(src.includes('<SettingsModal') && src.includes('<SupportModal') && src.includes('<MySessionsDialog'), 'ba modal được mount từ header');

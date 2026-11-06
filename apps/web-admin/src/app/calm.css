@@ -59,7 +59,8 @@
   --calm-text-body: 15px;    /* chữ đọc */
   --calm-text-lead: 16px;    /* tiêu đề thẻ */
   --calm-text-h3: 18px;      /* tiêu đề khối */
-  --calm-text-h1: 24px;      /* tiêu đề trang */
+  --calm-text-h1: 24px;      /* tiêu đề khung, hộp thoại */
+  --calm-text-display: 28px; /* tiêu đề trang (bố cục làm mới 06/11/2026) */
   --calm-text-figure: 26px;  /* số liệu lớn */
 
   /* ── Nút & ô nhập: một chiều cao (44 px khi chạm) ── */
@@ -74,6 +75,16 @@
 }
 @media (pointer: coarse) {
   :root { --calm-control-h: 44px; --calm-control-h-sm: 44px; }
+}
+@media (max-width: 767.98px) {
+  :root { --calm-text-display: 22px; }
+}
+/* Tiêu đề trang của mọi khu: cùng cỡ, cùng nhịp */
+.fp-calm :is(.acct-title, .py-h1, .hr-title, .calm-org-h1, .sys-title) {
+  font-size: var(--calm-text-display);
+  line-height: 1.28;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 /* ── Khung Calm: component cũ đọc var(--fp-*) / var(--ux-*) sẽ nhận giá trị sáng ── */

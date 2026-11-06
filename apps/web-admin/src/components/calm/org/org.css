@@ -63,6 +63,7 @@
 .calm-btn--danger-solid:hover { background: #8f1f19; }
 .calm-btn--ghost { border-color: transparent; background: transparent; }
 .calm-btn--icon { min-width: var(--calm-control-h); padding: 0 8px; justify-content: center; }
+.calm-btn--sm.calm-btn--icon { min-width: var(--calm-control-h-sm); padding: 0; }
 .calm-btn--sm.calm-btn--icon { min-width: 28px; }
 .calm-btn--link {
   display: inline;
@@ -245,7 +246,7 @@ textarea.calm-org-input { padding: 8px 10px; min-height: 72px; resize: vertical;
 .calm-org-table-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--calm-line); }
 .calm-org-mono { font-family: var(--calm-font-sans); font-variant-numeric: tabular-nums; }
 .calm-org-cell-user { display: flex; align-items: center; gap: 10px; }
-.calm-org-row-actions { display: flex; gap: 4px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.calm-org-row-actions { display: flex; gap: 4px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; }
 .calm-org-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 .calm-org-shield {
   display: inline-flex;
