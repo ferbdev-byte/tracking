@@ -92,10 +92,17 @@ Mã: `main` `01861043` cộng hai commit ở mục 2.
   - `mobile-assign-inbox` (app);
   - ba test PGlite `accounting*.test.cjs` lỗi khi dựng dữ liệu (phiên kia đã ghi).
 - **Lần `m2` 2/14 không tái hiện được** (mục 3). Không có dấu hiệu liên quan đến quyền mới; nếu gặp lại thì cần điều tra tiếp.
-- **Quyết định của chủ đang không thống nhất:**
-  - Yêu cầu giao cho phiên này ghi “kế toán không được thấy nội dung sao kê”.
-  - Ở phiên kia, chủ lại trả lời “Cho xem chỉ đọc” cho câu hỏi kế toán có được xem các dòng sao kê của công ty không.
-  - Phiên kia đã dừng phần “xem chỉ đọc” (chưa commit, chưa push) và đang hỏi lại chủ. **Production vẫn là: kế toán không thấy sao kê.**
+- **Quyết định của chủ đã thống nhất (tối 06/11).** Hai yêu cầu từng mâu thuẫn:
+  - yêu cầu giao cho phiên này ghi “kế toán không được thấy nội dung sao kê”;
+  - ở phiên kia, chủ trả lời “Cho xem chỉ đọc”.
+
+  Chủ đã xác nhận ở **cả hai phiên**, nguyên văn: **“Cho xem chỉ đọc”**. Phiên “Làm lại giao diện web theo taste-skill” đang làm phần này:
+  - kế toán chỉ được đọc danh sách sao kê (`GET /accounting/bank`);
+  - chỉ thấy dòng của công ty. Dòng riêng và dòng chưa phân loại trên tài khoản cá nhân bị loại khỏi danh sách, số đếm và tổng;
+  - không thấy số dư sau giao dịch;
+  - nhập, phân loại, ghép, gỡ ghép, quy tắc sao kê và worklist vẫn chỉ SUPER_ADMIN.
+
+  Đến lúc viết dòng này, **production vẫn là kế toán không thấy sao kê**.
 - Lịch sử của một hồ sơ đã ghép ngân hàng vẫn ghi mã tham chiếu của dòng sao kê và căn cứ ghép, như trước. Đây là hồ sơ của công ty, phù hợp ý “được xem các giao dịch cần thiết để đối soát nghiệp vụ công ty”. Không có dòng nào trên tài khoản cá nhân hiện ra theo đường này.
 - Không kiểm dữ liệu production: không có quyền vào database, và không thao tác trên dữ liệu tài chính thật. Nếu trước 18:32 kế toán đã lập quy tắc nào, quy tắc vẫn còn, giao dịch giữ nguyên. SUPER_ADMIN xem và tắt được ở Ngân hàng › Cần xử lý.
 
@@ -104,7 +111,8 @@ Mã: `main` `01861043` cộng hai commit ở mục 2.
 - Quyền mới **đã ở production** (mục 1). Phiên này không deploy gì.
 - Hai commit `145cee85` (web) và `569c1335` (test) **sẵn sàng**, đang ở `origin/feat/accounting-rebuild`, chưa lên `main`.
   - Không có migration và không đổi API.
-  - Phiên kia đã xem diff và sẽ đưa chúng vào lần phát hành web kế tiếp, sau khi chủ chốt câu “xem chỉ đọc”.
+  - Phiên kia đã xem diff và sẽ phát hành chúng cùng lượt với phần “xem chỉ đọc”.
+  - **Không deploy thẳng một commit của nhánh `feat/accounting-rebuild`.** Ví dụ: Render “Deploy a specific commit”, hay Vercel promote một bản build từ nhánh này. Cây của nhánh còn quyền cũ (kế toán không xem sao kê) nên sẽ ngược với lượt phát hành đó. Hai commit sửa chỉ lên production qua `main`.
 - **Thứ tự khi phát hành** (cần chủ cho phép):
   1. `git ls-remote origin refs/heads/main` để chắc `main` chưa đổi.
   2. Gộp hai commit vào `main` và push. Lần này chỉ đổi web và test, nên **không cần Render deploy**.
