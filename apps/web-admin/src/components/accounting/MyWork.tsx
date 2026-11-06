@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Receipt, FileUp, Banknote, RefreshCw, Wallet, ArrowLeftRight, FileWarning, CalendarClock } from "lucide-react";
 import { authFetch, getToken, getUserInfo } from "@/lib/auth";
 import { money, dateLabel, today, buttonStyle, primaryStyle, kinds, type Entry, type Summary, type Module } from "./types";
 import { errorWithFix } from "../guide/errorCatalog";
@@ -11,7 +11,8 @@ import { StateBlock } from "../calm/StateBlock";
 import type { Metrics } from "./moneyLogic";
 import { useFunder, fundingArrived, funderInText, fundedTitle } from "./funderName";
 import { NO_BANK_ACCOUNT, NO_BANK_ACCOUNT_HELP } from "./paymentAccount";
-import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check } from "./myWorkLogic";
+import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayChecks, monthChecks, Check, todayCards, type TodayCard, type TodayExtras } from "./myWorkLogic";
+import { tabById } from "./accountingTabs";
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
 import QuickLineBox from "./QuickLineBox";
 import { SureMatchHint } from "./SureMatchCard";
@@ -41,6 +42,23 @@ const FigureTile = ({ f }: { f: Figure }) => {
   );
   const cls = `acct-metric${f.accent ? " acct-metric--accent" : ""}`;
   return f.href ? <Link href={f.href} className={`${cls} acct-metric--button`} style={{ textDecoration: "none" }}>{body}</Link> : <div className={cls}>{body}</div>;
+};
+
+const CARD_ICON: Record<TodayCard["key"], React.ElementType> = { feed: ArrowLeftRight, papers: FileWarning, advances: HandCoins, debts: CalendarClock, payroll: Banknote };
+/** One big card on "Hôm nay": a count that leads to the work, in the colour of the tab it opens. */
+const TodayTile = ({ c, onGo }: { c: TodayCard; onGo: (c: TodayCard) => void }) => {
+  const Icon = CARD_ICON[c.key];
+  const tab = tabById(c.tab);
+  return (
+    <button type="button" className="acct-card acct-today-card" data-empty={c.count === 0 || undefined} style={{ "--tab-color": tab.color, "--tab-tint": tab.tint } as React.CSSProperties} onClick={() => onGo(c)}>
+      <span className="acct-today-card-top">
+        <span className="acct-today-card-icon" aria-hidden="true"><Icon size={20} strokeWidth={2} /></span>
+        <span className="acct-today-card-count acct-num">{c.count}{c.more ? "+" : ""}</span>
+      </span>
+      <span className="acct-today-card-title">{c.title}</span>
+      <span className="acct-today-card-note">{c.note}</span>
+    </button>
+  );
 };
 
 export type Start = "expense" | "income" | "advance" | "purchase-now" | "purchase-debt" | "receivable";
@@ -81,18 +99,31 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const [intro, setIntro] = useState(false);
   const [buying, setBuying] = useState(false);
   const [who, setWho] = useState<{ name: string; role: string } | null>(null);
+  const [extras, setExtras] = useState<TodayExtras | null>(null);
 
   const load = useCallback(async () => {
     try {
       const token = getToken();
       // bank figures are the SUPER_ADMIN's (owner decision 06/11/2026): the accountant's page never asks for them
       const owner = isAccountingOwner(getUserInfo()?.role);
-      const [t, m] = await Promise.all([
+      // the big cards: reads only; a source that does not answer shows no card (never a made-up zero)
+      const optional = (path: string) => request(path).then((r) => r.json()).catch(() => null);
+      const month = today().slice(0, 7);
+      const [t, m, feed, missing, payroll] = await Promise.all([
         request("/tasks").then((r) => r.json()),
         owner ? authFetch(`${API}/api/v1/bank-integration/metrics`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
+        optional("/bank/feed"),
+        optional("/documents/missing"),
+        optional(`/payroll-sources?month=${month}`),
       ]);
       if (token !== getToken()) return;
       setTasks(t as Tasks); setFigures(m as Metrics | null); setFiguresFailed(owner && m === null); setError("");
+      setExtras({
+        feed: feed && Array.isArray(feed.accounts) ? feed : null,
+        missing: missing && Array.isArray(missing.data) ? missing.data : null,
+        payroll: payroll && Array.isArray(payroll.data) ? payroll.data : null,
+        month,
+      });
     } catch (e) { setError(errorWithFix(e)); }
   }, [request]);
 
@@ -146,7 +177,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   ].filter((s) => isOwner || s.key !== "import"); // statements are the SUPER_ADMIN's
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 acct-today-root">
       <div className="acct-card-head" style={{ marginBottom: 0, flexWrap: "wrap", gap: 8 }}>
         <div>
           <p className="acct-eyebrow">Kế toán › Hôm nay</p>
@@ -160,6 +191,19 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void load()} aria-label="Tải lại trang Hôm nay"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
       </div>
       {error && <p role="alert" className="acct-alert">{error}</p>}
+
+      {/* Giao diện mới (07/11/2026): the main work of the day as a few big cards, each opening the place where it is done */}
+      {extras && (
+        <section className="acct-today-cards" aria-label="Việc chính hôm nay">
+          {todayCards(tasks, extras).map((c) => (
+            <TodayTile key={c.key} c={c} onGo={(card) => {
+              if (card.go.kind === "href") router.push(card.go.href);
+              else if (card.go.kind === "filter") onSeeAll(card.go.filter);
+              else if (card.go.kind === "module") onOpenModule(card.go.module);
+            }} />
+          ))}
+        </section>
+      )}
 
       <QuickLineBox request={request} onRecord={onQuick} onOpenForm={onQuickForm} onSalaryAdvance={onSalaryAdvance} />
       {isOwner && <SureMatchHint />}

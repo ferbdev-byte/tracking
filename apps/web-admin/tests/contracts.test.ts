@@ -46,8 +46,9 @@ test("page contract: id made once, PUT with the version, record label read at it
   assert.ok(ui.includes("JSON.stringify(contractBody(draft!, c.version))"));
   assert.ok(/const view = await call\(`\/entries\/\$\{e\.id\}`\);\s*await call\(`\/entries\/\$\{e\.id\}\/contract`/.test(ui), "version read just before labelling");
   assert.ok(ui.includes("call(`/library?contractId=${id}`)"), "papers come from the document store");
-  const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
-  assert.ok(shell.includes('{ id: "contracts", label: "Hợp đồng", href: "/accounting/contracts"') && shell.includes('contracts: "cash"'));
+  // since the colour-coded menu (07/11/2026) the contracts page sits under "Giấy tờ"
+  const tabs = readFileSync(join(__dirname, "../src/components/accounting/accountingTabs.ts"), "utf8");
+  assert.ok(tabs.includes('{ id: "contracts", label: "Hợp đồng", href: "/accounting/contracts" }') && tabs.includes('data: "papers", contracts: "papers"'));
   const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
   assert.ok(ws.includes('<ContractLine entry={e} onChanged={() => void openDetail(e.id, "INFO")} />'));
   const line = readFileSync(join(__dirname, "../src/components/accounting/ContractLine.tsx"), "utf8");

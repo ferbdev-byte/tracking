@@ -11,6 +11,7 @@ import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
 import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
 import QuickEntryForm from "./QuickEntryForm";
+import QuickLineBox from "./QuickLineBox";
 import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
 import { attachFiles } from "./attachFiles";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
@@ -23,11 +24,9 @@ import { Drawer } from "../calm/Drawer";
 import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
 import {
-  AccountingSubTabs,
+  AccountingFrame,
   AccountingForbidden,
   AccountingChecking,
-  AreaSubNav,
-  areaOf,
   useWorklistCount,
   takeRequestedModule,
   takeRequestedEntry,
@@ -651,20 +650,18 @@ export default function AccountingWorkspace() {
   const section = module;
   const shell = (children: React.ReactNode) => (
     <div role="region" aria-label="Không gian Kế toán" className="acct" data-accounting-section={section}>
-      <AccountingSubTabs
-        active={section}
+      {/* the colour-coded tabs (07/11/2026): Hôm nay, Thu chi and Ứng và công nợ switch in place here; the area's sub-tabs come with the frame */}
+      <AccountingFrame
+        section={section}
         count={worklistCount}
         onSelect={(target) => {
           if (busy) return;
           switchModule(target);
         }}
-      />
-      <div className="acct-page">
-        {/* "Sổ thu chi" (đợt 2): Thu & Chi, Ứng tiền, Công nợ and Chứng từ & dữ liệu sit in one row inside the area */}
-        {areaOf(section) === "cash" && <AreaSubNav area="cash" active={section} onSelect={(target) => { if (!busy) switchModule(target); }} />}
+      >
         {/* The picture guides still show the previous layout of these five screens: they stay on the other tabs, here the help is on the page itself. */}
         {children}
-      </div>
+      </AccountingFrame>
     </div>
   );
   if (allowed === null) return shell(<AccountingChecking />);
@@ -859,7 +856,11 @@ export default function AccountingWorkspace() {
           recent={loading && !rows.length ? null : rows.slice(0, 6)}
           summary={summary}
           onOpenEntry={(id) => void openDetail(id)}
-          onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters)}
+          onSeeAll={(key) => {
+            // open advances are work advances: the list sits on the "Ứng tiền công việc" side, not on "Ứng lương"
+            if (key === "SETTLEMENT") setAdvanceTab("work");
+            switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters);
+          }}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
           onQuick={(d) => startQuick(d, true)}
@@ -874,6 +875,10 @@ export default function AccountingWorkspace() {
         />
       ) : (
         <>
+          {/* "Thu chi": the same "Ghi nhanh" box as on Hôm nay, for cash typed by hand (it never writes by itself) */}
+          {module === "cash" && (
+            <QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)} onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }} />
+          )}
           {module === "advances" && (
             <nav className="acct-seg" aria-label="Ứng tiền">
               <button type="button" aria-pressed={advanceTab === "salary"} onClick={() => setAdvanceTab("salary")}>Ứng lương</button>
@@ -1246,7 +1251,7 @@ export default function AccountingWorkspace() {
               <div role="status" className="acct-notice" style={{ marginBottom: 12 }}>
                 <p className="acct-strong" style={{ margin: 0 }}>✓ {recorded.text}</p>
                 <p className="acct-caption" style={{ margin: "4px 0 0" }}>
-                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Ứng tiền › Ứng tiền công việc" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Công nợ" : "Thu & Chi"}, tìm theo nội dung “{e.title}”.
+                  Xem lại sau: mục {e.kind === "ADVANCE" ? "Ứng và công nợ › Ứng tiền › Ứng tiền công việc" : ["RECEIVABLE", "PAYABLE"].includes(e.kind) ? "Ứng và công nợ › Công nợ" : e.kind === "PAYROLL" ? "Ứng và công nợ › Trả lương" : "Thu chi"}, tìm theo nội dung “{e.title}”.
                 </p>
                 <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
                   <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>
@@ -1440,7 +1445,7 @@ export default function AccountingWorkspace() {
                   </div>
                   <p className="acct-caption" style={{ marginBottom: 12 }}>
                     Mỗi dòng là một lần đã thực hiện. Đối chiếu mã giao
-                    dịch/số phiếu trước khi thêm; không ghi lại ở Thu & Chi.
+                    dịch/số phiếu trước khi thêm; không ghi lại ở Thu chi.
                   </p>
                   <div className="flex flex-col gap-2">
                     {detail.movements.map((m) => (

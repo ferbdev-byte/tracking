@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dayChecks, monthChecks, type Tasks, type TaskGroup } from "../src/components/accounting/myWorkLogic";
 import { firstSteps } from "../src/components/accounting/overviewLogic";
+import { ACCOUNTING_TABS, tabsFor, pagesFor, tabOf } from "../src/components/accounting/accountingTabs";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -15,27 +16,26 @@ const src = (p: string) => readFileSync(join(__dirname, "../src", p), "utf8");
 const g = (id: string, total = 1): TaskGroup => ({ id, title: id, hint: "h", total, items: [{ id: "i", title: "x", action: { label: "x", target: { type: "ENTRY", id: "e" } } } as any] });
 const tasks = (groups: TaskGroup[]): Tasks => ({ generatedAt: "", groups, total: groups.reduce((n, x) => n + x.total, 0) });
 
-// AccountingShell pulls in CSS and React components (not loadable under tsx): its menu is read from the source.
+// AccountingShell pulls in CSS and React components (not loadable under tsx): its wiring is read from the source, the menu from accountingTabs.
 const shellSrc = src("components/accounting/AccountingShell.tsx");
-const menu = shellSrc.slice(shellSrc.indexOf("export const ACCOUNTING_SECTIONS"), shellSrc.indexOf("export const AREA_PAGES"))
-  .split("\n").filter((l) => l.includes('{ id: "')).map((l) => ({ id: /id: "([^"]+)"/.exec(l)![1], label: /label: "([^"]+)"/.exec(l)![1], ownerOnly: /ownerOnly: true/.test(l) }));
 
 test("only the SUPER_ADMIN is the accounting owner", () => {
   assert.ok(shellSrc.includes('export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";'));
 });
 
-test("the menu marks Báo cáo as SUPER_ADMIN-only; the accountant keeps Hôm nay, Sổ thu chi, Ngân hàng (read-only list), Lương and the gear (guide)", () => {
-  assert.equal(menu.length, 6, JSON.stringify(menu));
-  assert.deepEqual(menu.filter((s) => s.ownerOnly).map((s) => s.id), ["reports"]);
-  assert.deepEqual(menu.filter((s) => !s.ownerOnly).map((s) => s.label), ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Thiết lập"]);
-  const shell = shellSrc;
-  assert.ok(shell.includes('ACCOUNTING_SECTIONS.filter((s) => owner || !s.ownerOnly)'), "the menu filters by role");
-  assert.ok(shell.includes('section.id === "settings" ? { ...section, href: "/accounting/guide" }'), "the accountant's gear opens the guide");
-  assert.ok(shell.includes('section.id === "bank" ? { ...section, href: "/accounting/bank" }'), "the accountant's Ngân hàng opens the read-only list, not the work list");
+test("the menu (07/11/2026): Tiền công ty and Thiết lập are SUPER_ADMIN-only; the accountant keeps five tabs and the Hướng dẫn link; the statement list stays read only", () => {
+  assert.deepEqual(ACCOUNTING_TABS.filter((t) => t.ownerOnly).map((t) => t.id), ["money", "settings"]);
+  assert.deepEqual(tabsFor(false).map((t) => t.label), ["Hôm nay", "Biến động ACB", "Thu chi", "Ứng và công nợ", "Giấy tờ"]);
+  assert.ok(shellSrc.includes("const tabs = tabsFor(owner);") && shellSrc.includes("const owner = isAccountingOwner(useClientRole());"), "the menu filters by role");
+  assert.ok(shellSrc.includes('<Link href="/accounting/guide" className="acct-nav-guide"'), "the accountant opens the guide from the menu");
+  // the accountant's statement list is the read-only one (/accounting/bank), under Biến động ACB; the work list is not offered
+  assert.deepEqual(pagesFor("feed", false).map((p) => p.href), ["/accounting/feed", "/accounting/bank"]);
+  assert.equal(tabOf("bank", false), "feed");
+  assert.ok(!pagesFor("feed", false).some((p) => p.href === "/accounting/worklist"));
 });
 
 test("every statement-work, report, balance and account-setup page is gated (the accountant sees a short explanation, never the page)", () => {
-  for (const p of ["worklist", "cofounder", "cashflow", "cashbook", "accounts"]) {
+  for (const p of ["worklist", "cofounder", "cashflow", "cashbook", "accounts", "money"]) {
     assert.match(src(`app/accounting/${p}/page.tsx`), /<AccountingShell [^>]*\bownerOnly\b/, p);
   }
   for (const p of ["bank", "data", "guide"]) assert.doesNotMatch(src(`app/accounting/${p}/page.tsx`), /\bownerOnly\b/, `${p} stays open to the accountant`);
@@ -90,8 +90,10 @@ test("the statement list is read-only for the accountant: no import, no label ch
   assert.ok(b.includes("{!readOnly&&<td><button type=\"button\" disabled={busy}"), "no match / unmatch button");
   assert.ok(b.includes('{!readOnly&&<Link href="/accounting/worklist"'), "no link to the work list");
   assert.ok(b.includes("Giao dịch cá nhân không có trong danh sách và các tổng này."));
-  const shell = shellSrc;
-  assert.ok(/export function BankSubNav[\s\S]{0,200}if \(!isAccountingOwner\(useClientRole\(\)\)\) return null;/.test(shell), "no Cần xử lý / Nhập sao kê tabs for the accountant");
+  // no "Sao kê cần xử lý" / "Nhập sao kê & đối soát" sub-tabs for the accountant: they live under the owner-only Tiền công ty
+  assert.deepEqual(pagesFor("money", false), []);
+  assert.ok(pagesFor("money", true).some((p) => p.href === "/accounting/worklist") && pagesFor("money", true).some((p) => p.href === "/accounting/bank"));
+  assert.ok(shellSrc.includes("const pages = pagesFor(tab, owner);"));
 });
 
 test("first steps for the accountant say who does the statements", () => {
@@ -103,7 +105,7 @@ test("first steps for the accountant say who does the statements", () => {
 test("the guide hides the SUPER_ADMIN chapters, the picture guide and the download from the accountant", () => {
   const guide = src("app/accounting/guide/page.tsx");
   assert.ok(guide.includes('const OWNER_CHAPTERS = ["worklist", "bank", "cashbook", "cashflow", "reports", "settings", "bank-connections"]'));
-  assert.ok(guide.includes("guide={owner ? undefined : false}"));
+  assert.ok(guide.includes('<AccountingShell section="guide" guide={owner ? "settings" : false}>'));
   assert.ok(guide.includes("{owner && <a href={set.downloadHref} download"));
 });
 

@@ -106,6 +106,47 @@ export function monthChecks(t: Tasks, m: Metrics | null, owner = true): Check[] 
   ];
 }
 
+/**
+ * "Hôm nay" (07/11/2026): the 3–5 big cards at the top, each a count that leads to the work. Every number comes from a read the
+ * page already makes or an existing endpoint (tasks, GET /bank/feed, GET /documents/missing, GET /payroll-sources); a source that
+ * did not answer (null) shows no card rather than a wrong zero. The colour is the tab the card opens.
+ */
+export type CardGo = Go | { kind: "module"; module: "payroll" };
+export type TodayCard = { key: "feed" | "papers" | "advances" | "debts" | "payroll"; title: string; count: number; more: boolean; note: string; tab: "feed" | "papers" | "owed"; go: CardGo };
+export type TodayExtras = {
+  feed: { accounts: unknown[]; counts: { waiting: number; machine: number } } | null;
+  missing: unknown[] | null;
+  payroll: { entryId: string | null }[] | null;
+  month: string;
+};
+/** GET /documents/missing answers at most this many records. */
+export const MISSING_LIMIT = 50;
+export function todayCards(t: Tasks, x: TodayExtras): TodayCard[] {
+  const cards: TodayCard[] = [];
+  if (x.feed && x.feed.accounts.length > 0) {
+    const { waiting, machine } = x.feed.counts;
+    cards.push({ key: "feed", title: "Biến động chờ xác nhận", count: waiting + machine, more: false, tab: "feed", go: { kind: "href", href: "/accounting/feed" },
+      note: waiting + machine ? `${waiting} cần chọn loại · ${machine} máy đã nhận` : "Không có giao dịch nào đang chờ" });
+  }
+  if (x.missing) {
+    const n = x.missing.length;
+    cards.push({ key: "papers", title: "Khoản thiếu hóa đơn", count: n, more: n >= MISSING_LIMIT, tab: "papers", go: { kind: "href", href: "/accounting/data" },
+      note: n ? "Khoản chi chưa có hóa đơn hay chứng từ. Gắn ở Giấy tờ." : "Khoản chi nào cũng đã có chứng từ" });
+  }
+  const settle = has(t, "SETTLEMENT"), due = has(t, "DEBT_DUE");
+  cards.push({ key: "advances", title: "Ứng chưa quyết toán", count: settle?.total ?? 0, more: false, tab: "owed", go: { kind: "filter", filter: "SETTLEMENT" },
+    note: settle ? detailFor(settle) : "Không còn khoản ứng tiền công việc nào treo" });
+  cards.push({ key: "debts", title: "Công nợ đến hạn", count: due?.total ?? 0, more: false, tab: "owed", go: { kind: "filter", filter: "DUE_SOON" },
+    note: due ? detailFor(due) : "Không có khoản nào đến hạn trong 7 ngày tới" });
+  if (x.payroll) {
+    const n = x.payroll.filter((s) => !s.entryId).length;
+    const m = x.month.split("-").reverse().join("/");
+    cards.push({ key: "payroll", title: "Lương chờ ghi chi", count: n, more: false, tab: "owed", go: { kind: "module", module: "payroll" },
+      note: n ? `Phiếu lương tháng ${m} đã phát hành, chưa lập hồ sơ trả lương` : `Phiếu lương tháng ${m} đã có hồ sơ trả lương (hoặc chưa phát hành)` });
+  }
+  return cards;
+}
+
 /** The six "Tôi muốn…" buttons (spec 34 §5.1). */
 export const WANTS = [
   { key: "expense", title: "Ghi khoản chi", desc: "Chi phí vận hành, có chứng từ" },
