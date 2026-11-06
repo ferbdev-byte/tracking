@@ -81,5 +81,7 @@ export function notificationDestination(data: Record<string, unknown>, userId: s
   if (data.type === 'TASK_ASSIGNED') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } };
   if (data.type === 'TASK_DONE') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } };
   if (data.type === 'LEAVE_DECISION') return { screen: 'LeaveScreen', params: { tab: 'mine' } };
+  // Kế toán, đợt 5: a reminder opens the missing receipts, or the accountant's Kế toán hub (debts, statement lines)
+  if (data.type === 'ACCOUNTING_REMINDER') return data.kind === 'MISSING_DOCUMENT' ? { screen: 'Documents' } : { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
   return null;
 }

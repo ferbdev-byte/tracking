@@ -5,6 +5,7 @@ import { closeExpiredShift } from '../utils/shiftExpiry';
 import { pauseForLunch } from '../utils/shiftPrivacy';
 import { processInbox, syncConnection, verifyAllPending } from '../services/bank/ingest';
 import { pollSeconds, startBankPoller } from '../services/bank/poller';
+import { runAccountingReminders } from '../services/accounting/reminders';
 
 export interface AutoCheckoutRunInfo {
   timestamp: string;
@@ -202,6 +203,13 @@ export const setupCronJobs = () => {
       console.log(`[CRON] Bank polling every ${pollSeconds()} s for ACTIVE polling connections (GET only, owner-granted API token, per-connection lease).`);
     }
   }
+
+  // Accounting reminders (làm lại Kế toán, đợt 5): hourly in the working day. The database lets each accountant get each kind at
+  // most once a day, so an instance that slept through 08:05 still reminds once when it is up later that day.
+  cron.schedule('5 8-17 * * *', () => {
+    void runAccountingReminders(prisma).catch((err) => console.error('[CRON] Accounting reminders failed:', (err as Error)?.message));
+  }, { timezone: 'Asia/Ho_Chi_Minh' });
+  console.log('[CRON] Accounting reminders hourly 08:05–17:05 (Asia/Ho_Chi_Minh), at most once a day per accountant and kind.');
 
   // Location retention: 03:00 daily (Asia/Ho_Chi_Minh)
   cron.schedule('0 3 * * *', runLocationRetentionJob, {
