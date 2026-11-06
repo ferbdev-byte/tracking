@@ -2,6 +2,8 @@ import { createHash, randomUUID } from "crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import { adapterFor, bankHttp, NormalizedTxn, sameBank } from "./providers";
 import { decryptSecret, accountHash } from "./secrets";
+import { classifyNewLines } from "../accounting/bankRules";
+import type { Actor } from "../accounting/workflow";
 
 /**
  * Realtime ingestion: webhook -> authenticate -> store raw -> answer fast -> process asynchronously.
@@ -107,6 +109,11 @@ async function processOne(tx: Tx, row: InboxRow): Promise<{ status: "PROCESSED" 
   const sandbox = verification !== "VERIFIED";
   await tx.$executeRaw`INSERT INTO "AccountingBankTransaction" ("id","organizationId","account","reference","date","direction","amount","description","importedBy","accountId","balanceAfter","referenceSource","source","connectionId","webhookTxnId","apiTxnId","occurredAt","isSandbox","visibility","verification","scope") VALUES (${id},${org},${(live ? "ID:" : "TEST:") + c.accountId},${reference},${date}::date,${t.direction},${t.amount},${t.description},${c.grantedBy ?? c.createdBy},${c.accountId},${t.balanceAfter},'PROVIDER','PROVIDER',${c.id},${t.idKind === "WEBHOOK_NUMERIC" ? t.providerTxnId : null},${t.idKind === "API_UUID" ? t.providerTxnId : null},${t.occurredAt},${sandbox},${c.shareScope === "ALL" ? "SHARED" : "HELD"},${verification},${scope})`;
   await tx.$executeRaw`INSERT INTO "AccountingBankHistory" ("id","organizationId","transactionId","actorId","action","detail") VALUES (${randomUUID()},${org},${id},${c.grantedBy ?? c.createdBy},'PROVIDER_RECEIVED',${JSON.stringify({ provider: c.provider, environment: c.environment, source: row.source, connectionId: c.id, idKind: t.idKind })}::jsonb)`;
+  // Biến động tự về (07/11/2026): a proven line the company can see is labelled by the account's rules right away, exactly as a
+  // statement import does (label only: no record, no money, no match — a person still confirms). The actor is whoever granted
+  // the connection, as for the line's own history row.
+  if (verification === "VERIFIED" && c.shareScope === "ALL")
+    await classifyNewLines(tx, { id: c.grantedBy ?? c.createdBy, organizationId: org, role: "SUPER_ADMIN" } as Actor, c.accountId, [id], "provider");
   return { status: "PROCESSED", transactionId: id };
 }
 

@@ -13,9 +13,10 @@
  */
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
-import { AccountingError, uuid } from "./rules";
+import { AccountingError, text, uuid } from "./rules";
 import type { Actor } from "./workflow";
 import { seesPrivateDetail } from "./privacy";
+import { isKeptBy, keeperError } from "./keeper";
 
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Rule = { id: string; accountId: string; direction: string; pattern: string; classification: string; createdAt: Date | string };
@@ -71,17 +72,17 @@ async function apply(tx: DB, actor: Actor, ids: string[], rules: Rule[], only: R
 }
 
 /** Statement import: the lines it has just stored are labelled by the account's rules (inside the import's transaction). */
-export async function classifyNewLines(tx: DB, actor: Actor, accountId: string, ids: string[]) {
+export async function classifyNewLines(tx: DB, actor: Actor, accountId: string, ids: string[], source: "import" | "provider" = "import") {
   if (!ids.length) return 0;
   const rules = await activeRules(tx, actor.organizationId, accountId);
   const classified = await apply(tx, actor, ids, rules, null);
   if (classified)
-    await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_RULE_APPLY','AccountingAccount',${accountId},${JSON.stringify({ role: actor.role, result: "SUCCESS", source: "import", classified })})`;
+    await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_RULE_APPLY','AccountingAccount',${accountId},${JSON.stringify({ role: actor.role, result: "SUCCESS", source, classified })})`;
   return classified;
 }
 
-const RULE_COLS = Prisma.sql`r."id",r."accountId",a."name" AS "accountName",r."direction",r."pattern",r."classification",r."createdAt",u."fullName" AS "createdByName"`;
-const RULE_FROM = Prisma.sql`FROM "AccountingBankRule" r JOIN "AccountingAccount" a ON a."id"=r."accountId" AND a."organizationId"=r."organizationId" JOIN "User" u ON u."id"=r."createdBy"`;
+const RULE_COLS = Prisma.sql`r."id",r."accountId",a."name" AS "accountName",r."direction",r."pattern",r."classification",r."category",r."partyId",p."name" AS "partyName",r."createdAt",u."fullName" AS "createdByName"`;
+const RULE_FROM = Prisma.sql`FROM "AccountingBankRule" r JOIN "AccountingAccount" a ON a."id"=r."accountId" AND a."organizationId"=r."organizationId" JOIN "User" u ON u."id"=r."createdBy" LEFT JOIN "AccountingParty" p ON p."id"=r."partyId" AND p."organizationId"=r."organizationId"`;
 
 /** The rules that are on, with how many lines each one labelled. */
 export async function list(db: DB, actor: Actor) {
@@ -111,13 +112,20 @@ export async function create(tx: DB, actor: Actor, input: any) {
   const pattern = fold(input?.pattern);
   if (pattern.length < 4 || pattern.length > 120)
     throw new AccountingError("Ghi cụm chữ có trong nội dung giao dịch, từ 4 đến 120 ký tự (ví dụ: phi sms).", 400, { code: "RULE_PATTERN" });
-  const accounts = await tx.$queryRaw<any[]>`SELECT "id","type","holderType","name","bankName","accountLast4","statementKey","holderNote" FROM "AccountingAccount" WHERE "id"=${uuid(input?.accountId)} AND "organizationId"=${actor.organizationId}`;
+  const accounts = await tx.$queryRaw<any[]>`SELECT "id","type","holderType","name","bankName","accountLast4","statementKey","holderNote","bookTreatment","isActive","keeperUserId" FROM "AccountingAccount" WHERE "id"=${uuid(input?.accountId)} AND "organizationId"=${actor.organizationId}`;
   const account = accounts[0];
   if (!account) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
   if (account.type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);
-  // the same privacy as labelling by hand: only the SUPER_ADMIN decides what lines on a personal account are
-  if (account.holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
-    throw new AccountingError("Quy tắc cho tài khoản cá nhân do SUPER_ADMIN lập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_OWNER_ONLY" });
+  // the same privacy as labelling by hand: outside the SUPER_ADMIN, only the keeper of this account (người giữ tài khoản) makes its rules
+  if (!seesPrivateDetail(actor.role) && !isKeptBy(account, actor.id)) throw keeperError();
+  // optional defaults for the record a person confirms from a line this rule labelled (07/11/2026): purpose group and party
+  const category = text(input?.category || "", 100, false) || null;
+  let partyId: string | null = null;
+  if (input?.partyId) {
+    const party = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingParty" WHERE "id"=${uuid(input.partyId)} AND "organizationId"=${actor.organizationId} AND "isActive"=TRUE`;
+    if (!party.length) throw new AccountingError("Đối tượng đã chọn không còn trong danh mục. Hãy chọn lại.", 400);
+    partyId = party[0].id;
+  }
   // A rule says what a line IS from its content. The account's own name, bank, number or holder sit on almost every line of
   // that account, so words made only of those would label all its lines alike: an account in a person's name carries company
   // business and the holder's own money side by side, and only its content (or the SUPER_ADMIN, line by line) tells them apart.
@@ -146,11 +154,11 @@ export async function create(tx: DB, actor: Actor, input: any) {
     const classified = fromLineId ? await apply(tx, actor, [fromLineId], await activeRules(tx, actor.organizationId, account.id), active) : 0;
     return { rule: active, already: true, classified };
   }
-  await tx.$executeRaw`INSERT INTO "AccountingBankRule" ("id","organizationId","accountId","direction","pattern","classification","fromLineId","createdBy") VALUES (${id},${actor.organizationId},${account.id},${direction},${pattern},${label},${fromLineId},${actor.id})`;
+  await tx.$executeRaw`INSERT INTO "AccountingBankRule" ("id","organizationId","accountId","direction","pattern","classification","category","partyId","fromLineId","createdBy") VALUES (${id},${actor.organizationId},${account.id},${direction},${pattern},${label},${category},${partyId},${fromLineId},${actor.id})`;
   const rule: Rule = { id, accountId: account.id, direction, pattern, classification: label, createdAt: new Date() };
   const waiting = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${actor.organizationId} AND "accountId"=${account.id} AND "direction"=${direction} AND ${WAITING} ORDER BY "date","id" LIMIT ${MAX_APPLY}`;
   const classified = await apply(tx, actor, waiting.map((w) => w.id), await activeRules(tx, actor.organizationId, account.id), rule);
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_RULE_CREATE','AccountingBankRule',${id},${JSON.stringify({ role: actor.role, result: "SUCCESS", accountId: account.id, direction, pattern, classification: label, fromLineId, classified })})`;
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_BANK_RULE_CREATE','AccountingBankRule',${id},${JSON.stringify({ role: actor.role, result: "SUCCESS", accountId: account.id, direction, pattern, classification: label, category, partyId, fromLineId, classified })})`;
   return { rule: await one(tx, actor.organizationId, Prisma.sql`r."id"=${id}`), already: false, classified };
 }
 

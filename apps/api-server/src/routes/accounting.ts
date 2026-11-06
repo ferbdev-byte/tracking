@@ -19,6 +19,7 @@ import * as statements from "../services/accounting/bankStatements";
 import * as workflow from "../services/accounting/workflow";
 import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
+import * as bankFeed from "../services/accounting/bankFeed";
 import * as posting from "../services/accounting/bankPosting";
 import * as sureMatch from "../services/accounting/bankSureMatch";
 import * as bankRules from "../services/accounting/bankRules";
@@ -77,7 +78,22 @@ export function requireAccountingOwner(req: AuthorizedRequest, res: Response, ne
     return res.status(403).json({ error: "Chỉ SUPER_ADMIN nhập, phân loại và ghép sao kê, xem số dư, báo cáo tiền và thiết lập tài khoản. Kế toán ghi và xử lý hồ sơ thu chi, ứng tiền, công nợ, chứng từ và xem sao kê công ty (chỉ đọc).", code: "OWNER_ONLY" });
   next();
 }
-router.use("/bank", (req, res, next) => (req.method === "GET" && req.path === "/" ? next() : requireAccountingOwner(req as AuthorizedRequest, res, next)));
+/**
+ * Người giữ tài khoản (07/11/2026): besides reading (GET /bank), an ACCOUNTANT may work the movements of the bank account they
+ * keep — the feed, one-press confirm, labelling, a rule, a record from a line. Each service checks the keeper on every line.
+ */
+const KEEPER_ROUTES: Array<[string, RegExp]> = [["POST", /^\/classify$/], ["POST", /^\/rules$/], ["POST", /^\/[^/]+\/create-entry$/], ["POST", /^\/[^/]+\/confirm$/]];
+router.use("/bank", (req, res, next) => {
+  // the read-only list, and the feed (empty for an accountant who keeps no account)
+  if (req.method === "GET" && (req.path === "/" || req.path === "/feed")) return next();
+  const user = (req as AuthorizedRequest).authUser;
+  if (user?.role !== "ACCOUNTANT" || !KEEPER_ROUTES.some(([m, p]) => m === req.method && p.test(req.path)))
+    return requireAccountingOwner(req as AuthorizedRequest, res, next);
+  // An accountant who keeps no account is answered exactly as before (OWNER_ONLY); a keeper goes on, and each service then
+  // checks that every line is on the account they keep.
+  void prisma.$queryRaw<any[]>`SELECT 1 AS kept FROM "AccountingAccount" WHERE "organizationId"=${user.organizationId} AND "keeperUserId"=${user.id} AND "type"='BANK' AND "bookTreatment"='COMPANY' AND "isActive"=TRUE LIMIT 1`
+    .then((rows) => (rows.length ? next() : requireAccountingOwner(req as AuthorizedRequest, res, next)), next);
+});
 router.use("/cashbook", requireAccountingOwner);
 const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
@@ -444,6 +460,11 @@ router.post(
     const data = await prisma.$transaction((tx) => accounts.create(tx, actor(req), req.body));
     return res.status(201).json({ data });
   }),
+);
+router.post(
+  "/accounts/:id/keeper",
+  requireAccountingOwner,
+  safe(async (req, res) => res.json({ data: await prisma.$transaction((tx) => accounts.setKeeper(tx, actor(req), req.params.id, req.body)) })),
 );
 router.put(
   "/accounts/:id",
@@ -936,6 +957,8 @@ router.post("/bank/sure-matches",safe(async(req,res)=>res.json(await prisma.$tra
 router.get("/bank/rules",safe(async(req,res)=>res.json({data:serialize(await bankRules.list(prisma,actor(req)))})));
 router.post("/bank/rules",safe(async(req,res)=>{const r=await prisma.$transaction(tx=>bankRules.create(tx,actor(req),req.body),{timeout:30000});return res.status(r.already?200:201).json(serialize(r));}));
 router.post("/bank/rules/:id/disable",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bankRules.disable(tx,actor(req),req.params.id)))));
+router.get("/bank/feed",safe(async(req,res)=>res.json(serialize(await bankFeed.feed(prisma,actor(req),{accountId:typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:null})))));
+router.post("/bank/:id/confirm",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bankFeed.confirm(tx,actor(req),req.params.id,req.body),{timeout:30000}))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
 router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));
