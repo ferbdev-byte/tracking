@@ -74,6 +74,7 @@ async function main() {
   const users: Record<string, any> = {
     acct: await mk('acct', 'ACCOUNTANT', org.id), acct2: await mk('acct2', 'ACCOUNTANT', org.id), sa: await mk('sa', 'SUPER_ADMIN', org.id),
     it: await mk('it', 'IT', org.id), emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id),
+    saB: await mk('sab', 'SUPER_ADMIN', orgB.id),
   };
   const off = await mk('acctoff', 'ACCOUNTANT', org.id, false);
   for (const [key, u] of Object.entries(users)) {
@@ -101,15 +102,16 @@ async function main() {
   await record('acct', { kind: 'EXPENSE', title: 'Mua dầu', amount: '350000', date: day(0), missingDocumentReason: 'Chưa có chứng từ khi ghi; bổ sung sau.' }); // fresh: not yet
   const acc = await api('sa', 'POST', '/accounts', { name: 'ACB doanh nghiệp', bankName: 'ACB', accountLast4: '5678', bookTreatment: 'COMPANY' });
   assert.equal(acc.status, 201, JSON.stringify(acc.json));
-  const imp = await api('acct', 'POST', '/bank/import', { accountId: acc.json.data.id, fileHash: sha(), rows: [
+  // statements are imported by the SUPER_ADMIN (owner decision 06/11/2026): they never become an accountant reminder
+  const imp = await api('sa', 'POST', '/bank/import', { accountId: acc.json.data.id, fileHash: sha(), rows: [
     { date: day(-2), reference: 'R1', direction: 'OUT', amount: '11000', description: 'PHI SMS BANKING' },
     { date: day(-1), reference: 'R2', direction: 'IN', amount: '2000000', description: 'KHACH HANG HOA BINH CK' },
   ] });
   assert.ok([200, 201].includes(imp.status), JSON.stringify(imp.json));
   // org B: one statement line
-  const accB = await api('acctB', 'POST', '/accounts', { name: 'ACB B', bankName: 'ACB', accountLast4: '9999' });
+  const accB = await api('saB', 'POST', '/accounts', { name: 'ACB B', bankName: 'ACB', accountLast4: '9999' });
   assert.equal(accB.status, 201, JSON.stringify(accB.json));
-  assert.ok([200, 201].includes((await api('acctB', 'POST', '/bank/import', { accountId: accB.json.data.id, fileHash: sha(), rows: [{ date: day(-1), reference: 'B1', direction: 'OUT', amount: '77000', description: 'PHI B' }] })).status));
+  assert.ok([200, 201].includes((await api('saB', 'POST', '/bank/import', { accountId: accB.json.data.id, fileHash: sha(), rows: [{ date: day(-1), reference: 'B1', direction: 'OUT', amount: '77000', description: 'PHI B' }] })).status));
 
   const mine = async (userId: string) => (await db.$queryRaw`SELECT "id","type","title","body","resourceType","resourceId","organizationId" FROM "Notification" WHERE "userId"=${userId} AND "type"='ACCOUNTING_REMINDER' ORDER BY "resourceId","timestamp"`) as any[];
   const pushes: any[] = [];
@@ -117,30 +119,33 @@ async function main() {
   const moneyRows = async () => ((await db.$queryRaw`SELECT (SELECT COUNT(*) FROM "AccountingMovement" WHERE "organizationId"=${org.id})::int AS m, (SELECT COUNT(*) FROM "AccountingEntry" WHERE "organizationId"=${org.id})::int AS e`) as any[])[0];
   const before = await moneyRows();
 
-  await test('Counts equal the matching groups of /accounting/tasks (debts due, statement lines waiting, documents missing > 7 days)', async () => {
+  await test('Counts equal the matching groups of the accountant\'s /accounting/tasks (debts due, documents missing > 7 days); statement lines are never counted', async () => {
     const counts = await reminderCounts(db, org.id);
-    assert.deepEqual(counts, { DEBT_DUE: 2, BANK_WAITING: 2, MISSING_DOCUMENT: 1 });
+    assert.deepEqual(counts, { DEBT_DUE: 2, MISSING_DOCUMENT: 1 });
     const t = await api('acct', 'GET', '/tasks');
     assert.equal(t.status, 200);
     const total = (id: string) => t.json.groups.find((g: any) => g.id === id)?.total ?? 0;
     assert.equal(counts.DEBT_DUE, total('DEBT_DUE'));
-    assert.equal(counts.BANK_WAITING, total('BANK_UNCLASSIFIED') + total('BANK_TO_BOOK'));
     assert.equal(counts.MISSING_DOCUMENT, total('MISSING_DOCUMENT'));
-    assert.deepEqual(await reminderCounts(db, orgB.id), { DEBT_DUE: 0, BANK_WAITING: 1, MISSING_DOCUMENT: 0 });
+    assert.equal(total('BANK_UNCLASSIFIED') + total('BANK_TO_BOOK'), 0, 'statement lines are the SUPER_ADMIN\'s work, not the accountant\'s');
+    const owner = await api('sa', 'GET', '/tasks');
+    assert.equal(owner.json.groups.find((g: any) => g.id === 'BANK_UNCLASSIFIED')?.total, 2, 'the SUPER_ADMIN sees them on Hôm nay instead');
+    assert.deepEqual(await reminderCounts(db, orgB.id), { DEBT_DUE: 0, MISSING_DOCUMENT: 0 });
   });
 
   await test('Right people only: each active accountant gets one reminder per kind; SUPER_ADMIN, IT, EMPLOYEE and an inactive accountant get none', async () => {
     const r = await runAccountingReminders(db, { day: '2031-01-05', push });
     for (const who of ['acct', 'acct2']) {
       const n = await mine(users[who].id);
-      assert.deepEqual(n.map((x) => x.resourceId), ['BANK_WAITING', 'DEBT_DUE', 'MISSING_DOCUMENT'], who);
+      assert.deepEqual(n.map((x) => x.resourceId), ['DEBT_DUE', 'MISSING_DOCUMENT'], who);
       assert.ok(n.every((x) => x.organizationId === org.id && x.resourceType === 'AccountingReminder'));
     }
     for (const who of ['sa', 'it', 'emp']) assert.equal((await mine(users[who].id)).length, 0, who);
     assert.equal((await mine(off.id)).length, 0, 'inactive accountant');
     const ours = r.created.filter((c: any) => c.organizationId === org.id);
-    assert.equal(ours.length, 6);
-    assert.equal(pushes.filter((p) => [users.acct.id, users.acct2.id].includes(p.userId)).length, 6, 'one push per reminder created');
+    assert.equal(ours.length, 4);
+    assert.equal(pushes.filter((p) => [users.acct.id, users.acct2.id].includes(p.userId)).length, 4, 'one push per reminder created');
+    assert.ok(!pushes.some((p) => /sao kê/i.test(`${p.title} ${p.body}`)), 'no statement reminder at all');
     assert.ok(pushes.every((p) => p.data.type === 'ACCOUNTING_REMINDER'));
   });
 
@@ -154,9 +159,9 @@ async function main() {
     assert.equal(debt.body, 'Có 2 khoản công nợ đến hạn trong 7 ngày tới hoặc đã quá hạn. Mở Kế toán để xem.');
   });
 
-  await test('Another organisation: its accountant is told about its own line only and never reads ours (404)', async () => {
+  await test('Another organisation: its accountant is not reminded of its statement line (not the accountant\'s work) and never reads ours (404)', async () => {
     const b = await mine(users.acctB.id);
-    assert.deepEqual(b.map((x) => [x.resourceId, x.body]), [['BANK_WAITING', 'Có 1 dòng sao kê đang chờ phân loại hoặc ghi sổ.']]);
+    assert.deepEqual(b, [], 'org B has a statement line but no debt or missing document: nothing to remind');
     const ours = (await mine(users.acct.id))[0];
     assert.equal((await call('acctB', 'PUT', `/notifications/${ours.id}/read`)).status, 404);
     assert.ok(!(await call('acctB', 'GET', '/notifications/my')).json.data.some((x: any) => x.id === ours.id));
@@ -170,18 +175,18 @@ async function main() {
     const r = await runAccountingReminders(db, { day: '2031-01-05', push });
     assert.equal(r.created.length, 0);
     assert.equal(pushes.length, pushed);
-    assert.equal((await mine(users.acct.id)).length, 3);
+    assert.equal((await mine(users.acct.id)).length, 2);
   });
 
   await test('Five passes at once on a new day: still one reminder per person and kind, one push each', async () => {
     const pushed = pushes.length;
     const all = await Promise.all(Array.from({ length: 5 }, () => runAccountingReminders(db, { day: '2031-01-06', push })));
     const created = all.flatMap((r) => r.created).filter((c: any) => [org.id, orgB.id].includes(c.organizationId));
-    assert.equal(created.length, 7, 'acct 3 + acct2 3 + acctB 1');
+    assert.equal(created.length, 4, 'acct 2 + acct2 2 + acctB 0');
     assert.equal(pushes.length - pushed, all.flatMap((r) => r.created).length);
     for (const who of ['acct', 'acct2']) {
       const n = await mine(users[who].id);
-      assert.equal(n.length, 6, `${who}: 3 kinds × 2 days`);
+      assert.equal(n.length, 4, `${who}: 2 kinds × 2 days`);
     }
   });
 

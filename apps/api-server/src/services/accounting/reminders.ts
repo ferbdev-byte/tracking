@@ -3,8 +3,8 @@
  * day per person and per kind, an in-app notification (the existing Notification table) and a push (deliverPushNotification)
  * saying HOW MANY items wait:
  *   - DEBT_DUE: debts due within 7 days or already overdue (the same rule as the "Công nợ đến hạn" task);
- *   - BANK_WAITING: statement lines still to classify or to book (the "Phân loại" and "Ghi sổ" tasks);
  *   - MISSING_DOCUMENT: spending recorded "without a document yet" more than 7 days ago (the "Bổ sung chứng từ" task).
+ * No statement reminder: statements are the SUPER_ADMIN's alone (owner decision 06/11/2026), the accountant never sees them.
  * The text never carries an amount, a name or any detail of a line or record. Recipients: the ACCOUNTANT users only (the
  * owner has not chosen others yet). "At most once a day" is enforced by the database: the notification id is derived from
  * (person, kind, Vietnam day), so a second run, a second server or two runs at once hit the primary key and write — and push —
@@ -16,12 +16,11 @@ import { hasSalaryAdvances, stableId } from "./salaryAdvanceHook";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (userId: string, title: string, body: string, data: Record<string, unknown>) => Promise<void>;
 
-export const REMINDER_KINDS = ["DEBT_DUE", "BANK_WAITING", "MISSING_DOCUMENT"] as const;
+export const REMINDER_KINDS = ["DEBT_DUE", "MISSING_DOCUMENT"] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 /** Counts only: no amount, no partner, no line or record detail ever goes into a push. */
 export const REMINDER_TEXT: Record<ReminderKind, (n: number) => { title: string; body: string }> = {
   DEBT_DUE: (n) => ({ title: "Nhắc công nợ", body: `Có ${n} khoản công nợ đến hạn trong 7 ngày tới hoặc đã quá hạn. Mở Kế toán để xem.` }),
-  BANK_WAITING: (n) => ({ title: "Nhắc sao kê", body: `Có ${n} dòng sao kê đang chờ phân loại hoặc ghi sổ.` }),
   MISSING_DOCUMENT: (n) => ({ title: "Nhắc chứng từ", body: `Có ${n} khoản chi chưa có chứng từ quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.` }),
 };
 
@@ -32,21 +31,18 @@ export async function reminderCounts(db: DB, org: string): Promise<Record<Remind
   const noAdvance = (await hasSalaryAdvances(db))
     ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "SalaryAdvance" sa WHERE sa."entryId"=e."id" AND sa."organizationId"=e."organizationId")`
     : Prisma.empty;
-  const [debts, lines, documents] = await Promise.all([
+  const [debts, documents] = await Promise.all([
     db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingEntry" e
       WHERE e."organizationId"=${org} AND e."status"='APPROVED' AND e."kind" IN ('RECEIVABLE','PAYABLE') AND e."dueDate"<=(${TODAY}+7)
         AND e."amount" > COALESCE((SELECT SUM(CASE WHEN m."kind"='PAYMENT' THEN m."amount" WHEN m."kind"='REVERSAL' AND o."kind"='PAYMENT' THEN -m."amount" ELSE 0 END)
           FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId"
           WHERE m."entryId"=e."id" AND m."organizationId"=e."organizationId"),0)`,
-    db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b
-      WHERE b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')
-        AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`,
     db.$queryRaw<{ n: number }[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingEntry" e
       WHERE e."organizationId"=${org} AND e."status"='APPROVED' AND e."kind" IN ('EXPENSE','PAYABLE','TRANSFER_OUT') AND e."missingDocumentReason"<>''
         AND e."createdAt"<NOW()-INTERVAL '7 days'
         AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."entryId"=e."id" AND d."organizationId"=e."organizationId")${noAdvance}`),
   ]);
-  return { DEBT_DUE: debts[0].n, BANK_WAITING: lines[0].n, MISSING_DOCUMENT: documents[0].n };
+  return { DEBT_DUE: debts[0].n, MISSING_DOCUMENT: documents[0].n };
 }
 
 /** Active ACCOUNTANT users per organisation (role column or role record, as everywhere else). */

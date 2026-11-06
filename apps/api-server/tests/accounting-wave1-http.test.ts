@@ -6,6 +6,9 @@
  * funding +50, purchase −3, operating −6, advance −4, refund +1, personal in +2, personal out −0,35
  *   → S4 = 58tr, S6 = 2,85tr, S5 = 60,85tr (bank-reported), S7 = 0.
  *
+ * Owner decision 06/11/2026: statements, balances and money figures are the SUPER_ADMIN's. The accountant records (entries,
+ * payments, settlements); the SUPER_ADMIN imports, labels and matches, and alone reads a personal account's private lines in full.
+ *
  * SAFETY: only runs against a LOCAL database whose name contains "p0test".
  *   P0_REALDB_URL=postgresql://postgres:<pw>@127.0.0.1:<port>/p0test npx tsx tests/accounting-wave1-http.test.ts
  */
@@ -57,7 +60,7 @@ const roleRow = async (name: string) => (await db.role.findFirst({ where: { name
 const day = (o = 0) => new Date(Date.now() + 7 * 3600000 + o * 86400000).toISOString().slice(0, 10);
 const tr = (n: number) => String(Math.round(n * 1_000_000));
 
-// Text that only the accountant may ever read (private transfer content).
+// Private transfer content: only the SUPER_ADMIN reads it (since 06/11/2026); the accountant reaches no statement path.
 const SECRET_IN = 'CHUYEN-TIEN-RIENG-ME-GUI-ZQX';
 const SECRET_OUT = 'THANH-TOAN-RIENG-SPA-ZQY';
 const SECRET_UN = 'CHUA-PHAN-LOAI-BI-MAT-ZQW';
@@ -109,7 +112,7 @@ async function main() {
     assert.equal(accA.holderType, 'PERSONAL'); assert.equal(accA.bookTreatment, 'COMPANY');
     assert.equal(accA.openingBalance, tr(21.2)); assert.equal(accA.companyOpeningBalance, tr(20)); assert.equal(accA.openingDate, D);
     const r = await api('aac', 'PUT', `/accounts/${accA.id}`, { ...accA, companyOpeningBalance: tr(21) });
-    assert.equal(r.status, 403); assert.equal(r.json.code, 'OPENING_OWNER_ONLY');
+    assert.equal(r.status, 403); assert.equal(r.json.code, 'OWNER_ONLY', 'account setup is the SUPER_ADMIN\u2019s (06/11/2026)');
     const r2 = await api('aac', 'PUT', `/accounts/${accA.id}`, { ...accA, openingBalance: tr(30) });
     assert.equal(r2.status, 403, 'once split, the opening itself is the owner\'s');
     const back = (await api('asa', 'GET', '/accounts')).json.data.find((x: any) => x.id === accA.id);
@@ -130,17 +133,17 @@ async function main() {
   });
 
   await test('Standard scenario: S4 = 58tr, S6 = 2,85tr, S5 = 60,85tr bank-reported, S7 = 0 → balance "MATCH"; a line before D is not added again', async () => {
-    ids.pre = await line('aac', A, accA.id, day(-13), 'IN', '100000', tr(21.2));          // before D: already inside the opening balance
-    ids.fund = await line('aac', A, accA.id, D, 'IN', tr(50), tr(71.2));                  // the first line OF day D counts
-    ids.buy = await line('aac', A, accA.id, day(-11), 'OUT', tr(3), tr(68.2));
-    ids.ops = await line('aac', A, accA.id, day(-11), 'OUT', tr(6), tr(62.2));
-    ids.adv = await line('aac', A, accA.id, day(-10), 'OUT', tr(4), tr(58.2));
-    ids.ret = await line('aac', A, accA.id, day(-9), 'IN', tr(1), tr(59.2));
-    ids.pin = await line('aac', A, accA.id, day(-9), 'IN', tr(2), tr(61.2), SECRET_IN);
-    ids.pout = await line('aac', A, accA.id, day(-8), 'OUT', tr(0.35), tr(60.85), SECRET_OUT);
-    await ok(classify('aac', ids.fund, 'FUNDING')); await ok(classify('aac', ids.buy, 'PURCHASE')); await ok(classify('aac', ids.ops, 'EXPENSE'));
-    await ok(classify('aac', ids.adv, 'ADVANCE')); await ok(classify('aac', ids.ret, 'ADVANCE_RETURN'));
-    await ok(classify('aac', ids.pin, 'PERSONAL')); await ok(classify('aac', ids.pout, 'PERSONAL'));
+    ids.pre = await line('asa', A, accA.id, day(-13), 'IN', '100000', tr(21.2));          // before D: already inside the opening balance
+    ids.fund = await line('asa', A, accA.id, D, 'IN', tr(50), tr(71.2));                  // the first line OF day D counts
+    ids.buy = await line('asa', A, accA.id, day(-11), 'OUT', tr(3), tr(68.2));
+    ids.ops = await line('asa', A, accA.id, day(-11), 'OUT', tr(6), tr(62.2));
+    ids.adv = await line('asa', A, accA.id, day(-10), 'OUT', tr(4), tr(58.2));
+    ids.ret = await line('asa', A, accA.id, day(-9), 'IN', tr(1), tr(59.2));
+    ids.pin = await line('asa', A, accA.id, day(-9), 'IN', tr(2), tr(61.2), SECRET_IN);
+    ids.pout = await line('asa', A, accA.id, day(-8), 'OUT', tr(0.35), tr(60.85), SECRET_OUT);
+    await ok(classify('asa', ids.fund, 'FUNDING')); await ok(classify('asa', ids.buy, 'PURCHASE')); await ok(classify('asa', ids.ops, 'EXPENSE'));
+    await ok(classify('asa', ids.adv, 'ADVANCE')); await ok(classify('asa', ids.ret, 'ADVANCE_RETURN'));
+    await ok(classify('asa', ids.pin, 'PERSONAL')); await ok(classify('asa', ids.pout, 'PERSONAL'));
     const m = await metrics('asa');
     assert.equal(m.s4.amount, tr(58)); assert.equal(m.s6.amount, tr(2.85)); assert.equal(m.s5.amount, tr(60.85)); assert.equal(m.s7.amount, '0');
     assert.equal(m.s5.source, 'STATEMENT');
@@ -155,7 +158,8 @@ async function main() {
   });
 
   await test('Statement totals: whole-account movement is kept apart from company business; personal lines never enter the company totals', async () => {
-    for (const who of ['asa', 'aac']) {
+    assert.equal((await api('aac', 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${accA.id}`)).status, 403, 'the accountant never sees the statement (06/11/2026)');
+    for (const who of ['asa']) {
       const r = await api(who, 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${accA.id}`);
       assert.equal(r.status, 200, r.text);
       const s = r.json.summary;
@@ -171,21 +175,21 @@ async function main() {
   await test('Two reconciliations are separate: personal lines need no record; the refund is matched ONLY to the recorded refund — no revenue, no second receipt', async () => {
     const sup = (await ok(api('aac', 'POST', '/parties', { name: `NCC ${tag}`, kind: 'SUPPLIER' }))).json; const supId = sup.data?.id ?? sup.id;
     const emp = (await ok(api('aac', 'POST', '/parties', { name: `Nhân viên ${tag}`, kind: 'EMPLOYEE' }))).json; const empId = emp.data?.id ?? emp.id;
-    await ok(api('aac', 'POST', `/bank/${ids.buy}/create-entry`, { id: randomUUID(), partyId: supId }));
-    await ok(api('aac', 'POST', `/bank/${ids.ops}/create-entry`, { id: randomUUID(), partyId: supId, category: 'Vận hành' }));
-    const adv = (await ok(api('aac', 'POST', `/bank/${ids.adv}/create-entry`, { id: randomUUID(), partyId: empId }))).json;
+    await ok(api('asa', 'POST', `/bank/${ids.buy}/create-entry`, { id: randomUUID(), partyId: supId }));
+    await ok(api('asa', 'POST', `/bank/${ids.ops}/create-entry`, { id: randomUUID(), partyId: supId, category: 'Vận hành' }));
+    const adv = (await ok(api('asa', 'POST', `/bank/${ids.adv}/create-entry`, { id: randomUUID(), partyId: empId }))).json;
     ids.advEntry = adv.entryId;
     // the refund line cannot become a new record
-    const post = await api('aac', 'POST', `/bank/${ids.ret}/create-entry`, { id: randomUUID(), partyId: empId });
+    const post = await api('asa', 'POST', `/bank/${ids.ret}/create-entry`, { id: randomUUID(), partyId: empId });
     assert.equal(post.status, 409); assert.equal(post.json.code, 'NOT_POSTABLE');
     // a personal line cannot be matched to anything; its candidates are empty
-    const pc = (await ok(api('aac', 'GET', `/bank/${ids.pin}/candidates`))).json; assert.equal(pc.personal, true); assert.deepEqual(pc.candidates, []);
+    const pc = (await ok(api('asa', 'GET', `/bank/${ids.pin}/candidates`))).json; assert.equal(pc.personal, true); assert.deepEqual(pc.candidates, []);
     // record the refund on the advance (Quyết toán → Đã nhận hoàn tiền), then match
     let ver = ((await db.$queryRaw`SELECT "version" FROM "AccountingEntry" WHERE "id"=${ids.advEntry}`) as any)[0].version;
     await ok(api('aac', 'POST', `/entries/${ids.advEntry}/settlements`, { id: randomUUID(), version: ver, kind: 'CASH_RETURN', amount: tr(1), date: day(-9), method: 'BANK', reference: `HU-${tag}`, accountId: accA.id, note: 'Nhân viên trả lại' }));
-    const cand = (await ok(api('aac', 'GET', `/bank/${ids.ret}/candidates`))).json.candidates;
+    const cand = (await ok(api('asa', 'GET', `/bank/${ids.ret}/candidates`))).json.candidates;
     assert.equal(cand.length, 1); assert.equal(cand[0].movementKind, 'ADVANCE_RETURN');
-    await ok(api('aac', 'POST', `/bank/${ids.ret}/match`, { movementId: cand[0].id, confirm: true, note: 'Khớp hoàn ứng' }));
+    await ok(api('asa', 'POST', `/bank/${ids.ret}/match`, { movementId: cand[0].id, confirm: true, note: 'Khớp hoàn ứng' }));
     const m = await metrics('asa');
     assert.equal(m.s4.amount, tr(58), 'unchanged: S4 comes from bank lines only');
     assert.equal(await count(`SELECT COUNT(*)::int AS n FROM "AccountingEntry" WHERE "organizationId"=$1 AND "kind"='INCOME'`, A), 0, 'no revenue record was created');
@@ -197,11 +201,11 @@ async function main() {
     const ver = ((await db.$queryRaw`SELECT "version" FROM "AccountingEntry" WHERE "id"=${ids.advEntry}`) as any)[0].version;
     await ok(api('aac', 'POST', `/entries/${ids.advEntry}/settlements`, { id: randomUUID(), version: ver, kind: 'CASH_RETURN', amount: tr(1), date: day(-9), method: 'BANK', reference: `HU2-${tag}`, accountId: accA.id, note: 'Ghi nhầm lần hai' }));
     const second = ((await db.$queryRaw`SELECT "id" FROM "AccountingMovement" WHERE "organizationId"=${A} AND "reference"=${`HU2-${tag}`}`) as any)[0].id;
-    const again = await api('aac', 'POST', `/bank/${ids.ret}/match`, { movementId: second, confirm: true, note: 'thử lần hai' });
+    const again = await api('asa', 'POST', `/bank/${ids.ret}/match`, { movementId: second, confirm: true, note: 'thử lần hai' });
     assert.ok([400, 409].includes(again.status), again.text); assert.match(again.json.error, /đã được đối soát/);
     // and a refund movement is never matched to an ordinary revenue / personal line
-    const stray = await line('aac', A, accA.id, day(-7), 'IN', tr(1), tr(61.85)); await ok(classify('aac', stray, 'REVENUE'));
-    const wrong = await api('aac', 'POST', `/bank/${stray}/match`, { movementId: second, confirm: true, note: 'sai' });
+    const stray = await line('asa', A, accA.id, day(-7), 'IN', tr(1), tr(61.85)); await ok(classify('asa', stray, 'REVENUE'));
+    const wrong = await api('asa', 'POST', `/bank/${stray}/match`, { movementId: second, confirm: true, note: 'sai' });
     assert.equal(wrong.status, 409); assert.equal(wrong.json.code, 'ADVANCE_RETURN_ONLY');
     const m = await metrics('asa');
     assert.equal(m.s10.count, 1); assert.equal(m.transactionCheck.recordedNotOnStatement, 1);
@@ -214,14 +218,14 @@ async function main() {
     const lines = await count(`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "organizationId"=$1`, A);
     const rows = ((await db.$queryRaw`SELECT "reference","date"::text AS d,"direction","amount"::text AS a,"description","balanceAfter"::text AS b FROM "AccountingBankTransaction" WHERE "organizationId"=${A} ORDER BY "reference"`) as any[])
       .map((r) => ({ date: r.d, reference: r.reference, direction: r.direction, amount: r.a, description: r.description, ...(r.b ? { balanceAfter: r.b } : {}) }));
-    for (let i = 0; i < 2; i++) { const r = await api('aac', 'POST', '/bank/import', { accountId: accA.id, rows }); assert.equal(r.status, 201, r.text); }
+    for (let i = 0; i < 2; i++) { const r = await api('asa', 'POST', '/bank/import', { accountId: accA.id, rows }); assert.equal(r.status, 201, r.text); }
     assert.equal(await count(`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "organizationId"=$1`, A), lines);
     const after = await metrics('asa');
     for (const k of ['s1', 's4', 's5', 's6', 's7']) assert.deepEqual(after[k].amount, before[k].amount, k);
   });
 
-  await test('Privacy (server side): the owner never reads private or unclassified content — list, search, export, worklist, tasks, metrics, funding; amounts, dates and counts stay visible', async () => {
-    ids.un = await line('aac', A, accA.id, day(-6), 'OUT', '777000', String(61850000 - 777000), SECRET_UN);
+  await test('Privacy (owner decision 06/11/2026): the SUPER_ADMIN reads every line in full — list, search, export, worklist, tasks, metrics, funding; the accountant reads none of it (403) and no private text reaches the accountant’s own pages', async () => {
+    ids.un = await line('asa', A, accA.id, day(-6), 'OUT', '777000', String(61850000 - 777000), SECRET_UN);
     const range = `month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}`;
     const reads = {
       list: await api('asa', 'GET', `/bank?${range}`),
@@ -233,42 +237,43 @@ async function main() {
       metrics: await call('asa', 'GET', '/bank-integration/metrics'),
       funding: await call('asa', 'GET', '/bank-integration/funding/suggestions?includeWeak=1'),
     };
-    for (const [k, r] of Object.entries(reads)) {
-      assert.equal(r.status, 200, `${k}: ${r.text.slice(0, 200)}`);
-      for (const s of [SECRET_IN, SECRET_OUT, SECRET_UN, 'BI-MAT', 'RIENG-SPA']) assert.ok(!r.text.includes(s), `${k} leaked ${s}`);
-    }
-    assert.equal(reads.searchText.json.total, 0, 'searching private text finds nothing'); assert.equal(reads.searchText2.json.total, 0);
+    for (const [k, r] of Object.entries(reads)) assert.equal(r.status, 200, `${k}: ${r.text.slice(0, 200)}`);
+    for (const s of [SECRET_IN, SECRET_OUT, SECRET_UN]) assert.ok(reads.list.text.includes(s) && reads.exportAll.text.includes(s), `the SUPER_ADMIN sees ${s}`);
+    assert.equal(reads.searchText.json.total, 1, 'searching the text finds it for the SUPER_ADMIN'); assert.equal(reads.searchText2.json.total, 1);
     const byAmount = await api('asa', 'GET', `/bank?${range}&search=777000`);
-    assert.ok(byAmount.json.rows.some((r: any) => r.id === ids.un && r.masked === true && String(r.amount) === '777000'), 'amount search still works, content masked');
+    assert.ok(byAmount.json.rows.some((r: any) => r.id === ids.un && r.masked === false && r.description === SECRET_UN), 'amount search finds the full line');
     const mine = reads.list.json.rows.find((r: any) => r.id === ids.pin);
-    assert.equal(mine.masked, true); assert.equal(mine.reference, ''); assert.equal(String(mine.amount), tr(2)); assert.ok(mine.date);
-    assert.equal(reads.metrics.json.personal.lines, 2, 'the owner sees count and totals of personal lines');
-    // the accountant reads everything
-    const acct = await api('aac', 'GET', `/bank?${range}`);
-    for (const s of [SECRET_IN, SECRET_OUT, SECRET_UN]) assert.ok(acct.text.includes(s), `accountant sees ${s}`);
-    assert.equal((await api('aac', 'GET', `/bank?${range}&search=BI-MAT`)).json.total, 1);
+    assert.equal(mine.masked, false); assert.ok(mine.reference); assert.equal(mine.description, SECRET_IN); assert.equal(String(mine.amount), tr(2));
+    assert.equal(reads.metrics.json.personal.lines, 2, 'count and totals of personal lines');
+    // the accountant: every statement and money-figure path is refused; the pages left to the accountant carry no private text
+    for (const r of [await api('aac', 'GET', `/bank?${range}`), await api('aac', 'GET', `/bank?${range}&search=BI-MAT`), await api('aac', 'GET', '/bank/worklist'), await call('aac', 'GET', '/bank-integration/metrics'), await call('aac', 'GET', '/bank-integration/funding/suggestions?includeWeak=1')]) {
+      assert.equal(r.status, 403, r.text.slice(0, 200)); assert.equal(r.json.code, 'OWNER_ONLY');
+    }
+    for (const p of ['/tasks', `/entries?month=${day(0).slice(0, 7)}`, `/summary?month=${day(0).slice(0, 7)}`]) {
+      const r = await api('aac', 'GET', p); assert.equal(r.status, 200, p);
+      for (const s of [SECRET_IN, SECRET_OUT, SECRET_UN]) assert.ok(!r.text.includes(s), `${p} leaked ${s}`);
+    }
   });
 
-  await test('Privacy: the owner cannot unmask a line by re-labelling it; the accountant can, and every change is logged', async () => {
-    const r = await classify('asa', ids.un, 'EXPENSE');
-    assert.equal(r.status, 403); assert.equal(r.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
-    const r2 = await classify('asa', ids.pin, 'REVENUE');
-    assert.equal(r2.status, 403, 'nor a personal line');
-    const still = ((await db.$queryRaw`SELECT "classification" FROM "AccountingBankTransaction" WHERE "id"=${ids.un}`) as any)[0];
-    assert.equal(still.classification, 'UNCLASSIFIED');
+  await test('Privacy: the accountant cannot re-label any statement line (403, nothing logged); the SUPER_ADMIN can, and every change is logged', async () => {
     const logged = () => count(`SELECT COUNT(*)::int AS n FROM "AccountingBankHistory" WHERE "organizationId"=$1 AND "action"='CLASSIFY'`, A);
     const before = await logged();
-    await ok(classify('aac', ids.un, 'EXPENSE'));
-    assert.equal(await logged(), before + 1, 'the change by the accountant is logged; the refused attempts wrote nothing');
+    const r = await classify('aac', ids.un, 'EXPENSE');
+    assert.equal(r.status, 403); assert.equal(r.json.code, 'OWNER_ONLY');
+    assert.equal((await classify('aac', ids.pin, 'REVENUE')).status, 403, 'nor a personal line');
+    const still = ((await db.$queryRaw`SELECT "classification" FROM "AccountingBankTransaction" WHERE "id"=${ids.un}`) as any)[0];
+    assert.equal(still.classification, 'UNCLASSIFIED');
+    assert.equal(await logged(), before, 'the refused attempts wrote nothing');
+    await ok(classify('asa', ids.un, 'EXPENSE'));
+    assert.equal(await logged(), before + 1, 'the change by the SUPER_ADMIN is logged');
   });
-
   await test('A matched line cannot be re-labelled; correcting it means unmatching first, and both steps are logged', async () => {
-    const r = await classify('aac', ids.ret, 'REVENUE');
+    const r = await classify('asa', ids.ret, 'REVENUE');
     assert.equal(r.status, 409); assert.match(r.json.error, /đã đối soát/);
     const lbl = ((await db.$queryRaw`SELECT "classification","movementId" FROM "AccountingBankTransaction" WHERE "id"=${ids.ret}`) as any)[0];
     assert.equal(lbl.classification, 'ADVANCE_RETURN'); assert.ok(lbl.movementId);
-    await ok(api('aac', 'POST', `/bank/${ids.ret}/unmatch`, { confirm: true, reason: 'Ghép nhầm, sửa lại' }));
-    await ok(classify('aac', ids.ret, 'ADVANCE_RETURN', { note: 'Giữ nguyên loại hoàn ứng' }));
+    await ok(api('asa', 'POST', `/bank/${ids.ret}/unmatch`, { confirm: true, reason: 'Ghép nhầm, sửa lại' }));
+    await ok(classify('asa', ids.ret, 'ADVANCE_RETURN', { note: 'Giữ nguyên loại hoàn ứng' }));
     const acts = ((await db.$queryRaw`SELECT "action" FROM "AccountingBankHistory" WHERE "transactionId"=${ids.ret} ORDER BY "createdAt"`) as any[]).map((x) => x.action);
     assert.ok(acts.includes('MATCH') && acts.includes('UNMATCH'), JSON.stringify(acts));
   });
@@ -287,9 +292,9 @@ async function main() {
   await test('No balance column (and every line classified): S4/S6 computed, but S5/S7 are NOT shown and the state is "Chưa xác minh số dư ngân hàng" — never "Khớp"', async () => {
     const B = await mkOrg('b');
     const acc = await personalAccount('bsa', '2222', tr(21.2), tr(20), D);
-    const f = await line('bac', B, acc.id, D, 'IN', tr(50)); await ok(classify('bac', f, 'FUNDING'));
-    const o = await line('bac', B, acc.id, day(-11), 'OUT', tr(3)); await ok(classify('bac', o, 'PURCHASE'));
-    const p = await line('bac', B, acc.id, day(-10), 'OUT', tr(0.35)); await ok(classify('bac', p, 'PERSONAL'));
+    const f = await line('bsa', B, acc.id, D, 'IN', tr(50)); await ok(classify('bsa', f, 'FUNDING'));
+    const o = await line('bsa', B, acc.id, day(-11), 'OUT', tr(3)); await ok(classify('bsa', o, 'PURCHASE'));
+    const p = await line('bsa', B, acc.id, day(-10), 'OUT', tr(0.35)); await ok(classify('bsa', p, 'PERSONAL'));
     const m = await metrics('bsa');
     assert.equal(m.s4.amount, tr(67)); assert.equal(m.s6.amount, tr(0.85));
     assert.equal(m.s5.amount, null); assert.equal(m.s7.amount, null);
@@ -304,9 +309,9 @@ async function main() {
   await test('A missing transaction: the balance chain breaks, S7 ≠ 0, state MISMATCH, warning BALANCE_GAP', async () => {
     const C = await mkOrg('c');
     const acc = await personalAccount('csa', '3333', tr(21.2), tr(20), D);
-    const f = await line('cac', C, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('cac', f, 'FUNDING'));
+    const f = await line('csa', C, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('csa', f, 'FUNDING'));
     // the −3 purchase is missing from the file; the next line still shows the bank's balance after it
-    const o = await line('cac', C, acc.id, day(-10), 'OUT', tr(6), tr(62.2)); await ok(classify('cac', o, 'EXPENSE'));
+    const o = await line('csa', C, acc.id, day(-10), 'OUT', tr(6), tr(62.2)); await ok(classify('csa', o, 'EXPENSE'));
     const m = await metrics('csa');
     assert.equal(m.s5.amount, tr(62.2)); assert.equal(m.s4.amount, tr(64)); assert.equal(m.s7.amount, tr(-3));
     assert.equal(m.balanceCheck.state, 'MISMATCH'); assert.equal(m.status, 'MISMATCH'); assert.equal(m.balanceCheck.gaps, 1);
@@ -317,7 +322,7 @@ async function main() {
   await test('No valid opening balance: nothing is computed and nothing "matches"', async () => {
     const Dg = await mkOrg('d');
     const acc = await personalAccount('dsa', '4444', null, null, null);
-    const f = await line('dac', Dg, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('dac', f, 'FUNDING'));
+    const f = await line('dsa', Dg, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('dsa', f, 'FUNDING'));
     const m = await metrics('dsa');
     assert.equal(m.s4.amount, null); assert.ok(m.s4.blockers.some((b: any) => b.code === 'NO_OPENING'));
     assert.equal(m.s7.amount, null); assert.equal(m.balanceCheck.state, 'INSUFFICIENT'); assert.equal(m.status, 'INSUFFICIENT');
@@ -331,8 +336,8 @@ async function main() {
   await test('End-of-day balance typed as the opening: flagged OPENING_MISMATCH against the first line of D and the last balance before D', async () => {
     const E = await mkOrg('e');
     const acc = await personalAccount('esa', '5555', tr(71.2), tr(70), D); // wrong: 71,2 is the balance AFTER the first line of D
-    await line('eac', E, acc.id, day(-13), 'IN', '100000', tr(21.2));
-    const f = await line('eac', E, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('eac', f, 'FUNDING'));
+    await line('esa', E, acc.id, day(-13), 'IN', '100000', tr(21.2));
+    const f = await line('esa', E, acc.id, D, 'IN', tr(50), tr(71.2)); await ok(classify('esa', f, 'FUNDING'));
     const m = await metrics('esa');
     const codes = m.anomalies.map((a: any) => a.code);
     assert.equal(codes.filter((c: string) => c === 'OPENING_MISMATCH').length, 2, JSON.stringify(m.anomalies));
@@ -347,7 +352,7 @@ async function main() {
     ids.fAcc = acc.id; ids.F = F;
     const before = await count(`SELECT COUNT(*)::int AS n FROM "AccountingEntry" WHERE "organizationId"=$1`, F);
     const parties = await count(`SELECT COUNT(*)::int AS n FROM "AccountingParty" WHERE "organizationId"=$1`, F);
-    const p = await line('fac', F, acc.id, day(-9), 'OUT', tr(2), tr(19.2)); await ok(classify('fac', p, 'PERSONAL'));
+    const p = await line('fsa', F, acc.id, day(-9), 'OUT', tr(2), tr(19.2)); await ok(classify('fsa', p, 'PERSONAL'));
     const m = await metrics('fsa');
     const neg = m.anomalies.find((a: any) => a.code === 'PERSONAL_NEGATIVE');
     assert.ok(neg, JSON.stringify(m.anomalies)); assert.equal(neg.amount, tr(0.8)); assert.equal(neg.since, day(-9));
@@ -356,8 +361,8 @@ async function main() {
     assert.equal(m.status, 'ANOMALY');
     assert.equal(await count(`SELECT COUNT(*)::int AS n FROM "AccountingEntry" WHERE "organizationId"=$1`, F), before, 'no record created');
     assert.equal(await count(`SELECT COUNT(*)::int AS n FROM "AccountingParty" WHERE "organizationId"=$1`, F), parties, 'no debtor created');
-    // correction is allowed (with a log): the accountant fixes the label, the warning goes away
-    await ok(classify('fac', p, 'EXPENSE', { note: 'Thực ra là chi công ty' }));
+    // correction is allowed (with a log): the SUPER_ADMIN fixes the label, the warning goes away
+    await ok(classify('fsa', p, 'EXPENSE', { note: 'Thực ra là chi công ty' }));
     const m2 = await metrics('fsa'); assert.ok(!m2.anomalies.some((a: any) => a.code === 'PERSONAL_NEGATIVE'));
   });
 
@@ -370,16 +375,16 @@ async function main() {
     e = ((await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${entryId}`) as any)[0];
     if (e.status !== 'APPROVED') { await ok(api('fsa', 'POST', `/entries/${entryId}/transition`, { version: e.version, action: 'APPROVE' })); e = ((await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${entryId}`) as any)[0]; }
     await ok(api('fac', 'POST', `/entries/${entryId}/payments`, { id: randomUUID(), version: e.version, amount: tr(1.5), date: day(-5), method: 'BANK', reference: `DAU-${tag}`, accountId: ids.fAcc, note: '' }));
-    const l = await line('fac', F, ids.fAcc, day(-4), 'OUT', tr(1.5), tr(17.7));
-    const r = await classify('fac', l, 'PERSONAL');
+    const l = await line('fsa', F, ids.fAcc, day(-4), 'OUT', tr(1.5), tr(17.7));
+    const r = await classify('fsa', l, 'PERSONAL');
     assert.equal(r.status, 400); assert.equal(r.json.code, 'PERSONAL_NEEDS_REASON');
-    const noTick = await api('fac', 'POST', '/bank/classify', { ids: [l], classification: 'PERSONAL', note: 'x' });
+    const noTick = await api('fsa', 'POST', '/bank/classify', { ids: [l], classification: 'PERSONAL', note: 'x' });
     assert.equal(noTick.status, 400); assert.equal(noTick.json.code, 'CONFIRM_PERSONAL');
-    await ok(classify('fac', l, 'PERSONAL', { note: 'Đổ xăng xe riêng, trùng số tiền' }));
+    await ok(classify('fsa', l, 'PERSONAL', { note: 'Đổ xăng xe riêng, trùng số tiền' }));
     const m = await metrics('fsa');
     const s = m.anomalies.find((a: any) => a.code === 'PERSONAL_LOOKS_COMPANY');
     assert.ok(s, JSON.stringify(m.anomalies)); assert.equal(s.count, 1); assert.equal(s.amount, tr(1.5));
-    const match = await api('fac', 'POST', `/bank/${l}/match`, { movementId: ((await db.$queryRaw`SELECT "id" FROM "AccountingMovement" WHERE "reference"=${`DAU-${tag}`}`) as any)[0].id, confirm: true, note: 'x' });
+    const match = await api('fsa', 'POST', `/bank/${l}/match`, { movementId: ((await db.$queryRaw`SELECT "id" FROM "AccountingMovement" WHERE "reference"=${`DAU-${tag}`}`) as any)[0].id, confirm: true, note: 'x' });
     assert.equal(match.status, 409); assert.equal(match.json.code, 'PERSONAL_NOT_MATCHABLE');
   });
 
@@ -389,26 +394,28 @@ async function main() {
   const accG = await personalAccount('gsa', '7777', tr(10), tr(8), D);
   const SECRET_G = 'NOI-DUNG-RIENG-GIU-KIN-ZQG';
   const NOTE_G = 'GHI-CHU-RIENG-ZQN';
-  const gHeld = await line('gac', G, accG.id, day(-5), 'IN', '4440000', undefined, SECRET_G);
-  const gPersonal = await line('gac', G, accG.id, day(-5), 'OUT', '2220000', undefined, SECRET_G);
-  await ok(classify('gac', gPersonal, 'PERSONAL', { note: NOTE_G }));
+  const gHeld = await line('gsa', G, accG.id, day(-5), 'IN', '4440000', undefined, SECRET_G);
+  const gPersonal = await line('gsa', G, accG.id, day(-5), 'OUT', '2220000', undefined, SECRET_G);
+  await ok(classify('gsa', gPersonal, 'PERSONAL', { note: NOTE_G }));
 
-  await test('Bypass: the owner cannot preview or import into the personal account (a duplicate/conflict answer would confirm guessed content)', async () => {
+  await test('Statements of a personal account: the accountant cannot preview or import (403); the SUPER_ADMIN previews it', async () => {
     const row = { date: day(-5), reference: 'GUESS-1', direction: 'IN', amount: '4440000', description: SECRET_G };
     for (const p of ['/bank/import/preview', '/bank/import']) {
-      const r = await api('gsa', 'POST', p, { accountId: accG.id, rows: [row] });
-      assert.equal(r.status, 403, `${p} ${r.text}`); assert.equal(r.json.code, 'PRIVATE_ACCOUNT_ACCOUNTANT_ONLY');
+      const r = await api('gac', 'POST', p, { accountId: accG.id, rows: [row] });
+      assert.equal(r.status, 403, `${p} ${r.text}`); assert.equal(r.json.code, 'OWNER_ONLY');
+      assert.ok(!r.text.includes(SECRET_G), 'a refused call confirms nothing');
     }
-    const ok2 = await api('gac', 'POST', '/bank/import/preview', { accountId: accG.id, rows: [row] });
-    assert.equal(ok2.status, 200, 'the accountant still previews');
+    const ok2 = await api('gsa', 'POST', '/bank/import/preview', { accountId: accG.id, rows: [row] });
+    assert.equal(ok2.status, 200, 'the SUPER_ADMIN previews');
   });
 
-  await test('Bypass: the owner cannot read suggestions for, match or unmatch a held line', async () => {
+  await test('Held lines: the accountant cannot read suggestions for, match or unmatch them (403); the SUPER_ADMIN can', async () => {
     for (const id of [gHeld, gPersonal]) {
-      const c = await api('gsa', 'GET', `/bank/${id}/candidates`);
-      assert.equal(c.status, 403, c.text); assert.equal(c.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
+      const c = await api('gac', 'GET', `/bank/${id}/candidates`);
+      assert.equal(c.status, 403, c.text); assert.equal(c.json.code, 'OWNER_ONLY');
+      assert.equal((await api('gsa', 'GET', `/bank/${id}/candidates`)).status, 200);
     }
-    // a company payment the accountant matches to an unclassified held line
+    // a company payment the accountant records; the SUPER_ADMIN matches it to an unclassified held line
     const entryId = randomUUID();
     await ok(api('gac', 'POST', '/entries', { id: entryId, kind: 'EXPENSE', title: 'Mua vật tư G', noParty: false, party: 'NCC G', category: 'Vận hành', amount: '3330000', date: day(-4), missingDocumentReason: 'Chờ hóa đơn' }));
     let e = ((await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${entryId}`) as any)[0];
@@ -417,71 +424,68 @@ async function main() {
     if (e.status !== 'APPROVED') { await ok(api('gsa', 'POST', `/entries/${entryId}/transition`, { version: e.version, action: 'APPROVE' })); e = ((await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${entryId}`) as any)[0]; }
     await ok(api('gac', 'POST', `/entries/${entryId}/payments`, { id: randomUUID(), version: e.version, amount: '3330000', date: day(-4), method: 'BANK', reference: `VT-${tag}`, accountId: accG.id, note: '' }));
     const mv = ((await db.$queryRaw`SELECT "id" FROM "AccountingMovement" WHERE "reference"=${`VT-${tag}`}`) as any)[0].id;
-    const held2 = await line('gac', G, accG.id, day(-4), 'OUT', '3330000', undefined, SECRET_G);
-    const bySa = await api('gsa', 'POST', `/bank/${held2}/match`, { movementId: mv, confirm: true, note: 'thử' });
-    assert.equal(bySa.status, 403); assert.equal(bySa.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
-    await ok(api('gac', 'POST', `/bank/${held2}/match`, { movementId: mv, confirm: true, note: 'Khớp chi vật tư' }));
-    const un = await api('gsa', 'POST', `/bank/${held2}/unmatch`, { confirm: true, reason: 'thử gỡ' });
-    assert.equal(un.status, 403); assert.equal(un.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
+    const held2 = await line('gsa', G, accG.id, day(-4), 'OUT', '3330000', undefined, SECRET_G);
+    const byAcct = await api('gac', 'POST', `/bank/${held2}/match`, { movementId: mv, confirm: true, note: 'thử' });
+    assert.equal(byAcct.status, 403); assert.equal(byAcct.json.code, 'OWNER_ONLY');
+    await ok(api('gsa', 'POST', `/bank/${held2}/match`, { movementId: mv, confirm: true, note: 'Khớp chi vật tư' }));
+    const un = await api('gac', 'POST', `/bank/${held2}/unmatch`, { confirm: true, reason: 'thử gỡ' });
+    assert.equal(un.status, 403); assert.equal(un.json.code, 'OWNER_ONLY');
     const still = ((await db.$queryRaw`SELECT "movementId" FROM "AccountingBankTransaction" WHERE "id"=${held2}`) as any)[0];
-    assert.equal(still.movementId, mv, 'nothing changed');
+    assert.equal(still.movementId, mv, 'nothing changed by the refused call');
+    await ok(api('gsa', 'POST', `/bank/${held2}/unmatch`, { confirm: true, reason: 'Gỡ để kiểm tra' }));
+    assert.equal(((await db.$queryRaw`SELECT "movementId" FROM "AccountingBankTransaction" WHERE "id"=${held2}`) as any)[0].movementId, null, 'the SUPER_ADMIN may undo a match');
   });
 
-  await test('Bypass: the owner cannot re-label a held line as funding without proof it is their own transfer; with the same bank reference it works', async () => {
+  await test('Funding from a held line: the accountant is refused (403); the SUPER_ADMIN confirms it with the same bank reference', async () => {
     const funder = (await ok(api('gsa', 'POST', '/accounts', { name: 'ACB chủ cấp G', bankName: 'ACB', accountLast4: '1212', confirmDistinct: true, holderType: 'PERSONAL', bookTreatment: 'FUNDING_SOURCE' }))).json.data;
     const imp = async (accountId: string, reference: string, direction: string, desc: string) => {
-      await ok(api('gac', 'POST', '/bank/import', { accountId, rows: [{ date: day(-3), reference, direction, amount: '5550000', description: desc }] }));
+      await ok(api('gsa', 'POST', '/bank/import', { accountId, rows: [{ date: day(-3), reference, direction, amount: '5550000', description: desc }] }));
       return ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "accountId"=${accountId} AND "reference"=${reference}`) as any)[0].id as string;
     };
     const out = await imp(funder.id, `FT-${tag}`, 'OUT', 'CHU CAP TIEN');
     const inSame = await imp(accG.id, `FT-${tag}`, 'IN', 'CHU CAP TIEN');
     const inOther = await imp(accG.id, `KHAC-${tag}`, 'IN', SECRET_G);
-    const single = await call('gsa', 'POST', '/bank-integration/funding/confirm', { inTxId: inOther, confirm: true, note: 'thử' });
-    assert.equal(single.status, 403, single.text); assert.equal(single.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
-    const weak = await call('gsa', 'POST', '/bank-integration/funding/confirm', { outTxId: out, inTxId: inOther, confirm: true, acknowledgeWeak: true, note: 'thử' });
-    assert.equal(weak.status, 403, weak.text);
+    for (const body of [{ inTxId: inOther, confirm: true, note: 'thử' }, { outTxId: out, inTxId: inOther, confirm: true, acknowledgeWeak: true, note: 'thử' }, { outTxId: out, inTxId: inSame, confirm: true, note: 'thử' }]) {
+      const r = await call('gac', 'POST', '/bank-integration/funding/confirm', body);
+      assert.equal(r.status, 403, r.text); assert.equal(r.json.code, 'OWNER_ONLY');
+    }
     assert.equal(((await db.$queryRaw`SELECT "classification" FROM "AccountingBankTransaction" WHERE "id"=${inOther}`) as any)[0].classification, 'UNCLASSIFIED');
     const strong = await call('gsa', 'POST', '/bank-integration/funding/confirm', { outTxId: out, inTxId: inSame, confirm: true, note: 'Tiền tôi chuyển' });
     assert.equal(strong.status, 201, strong.text);
     assert.equal(((await db.$queryRaw`SELECT "classification" FROM "AccountingBankTransaction" WHERE "id"=${inSame}`) as any)[0].classification, 'FUNDING');
   });
 
-  await test('Bypass: the personal account cannot be re-declared as company-held while it has held lines', async () => {
+  await test('The personal account cannot be re-declared as company-held while it has held lines (SUPER_ADMIN 409); the accountant cannot edit accounts at all (403)', async () => {
     const cur = (await api('gsa', 'GET', '/accounts')).json.data.find((x: any) => x.id === accG.id);
-    for (const who of ['gsa', 'gac']) {
-      const r = await api(who, 'PUT', `/accounts/${accG.id}`, { ...cur, holderType: 'COMPANY' });
-      assert.equal(r.status, 409, `${who} ${r.text}`); assert.equal(r.json.code, 'HOLDER_LOCKED');
-    }
+    const r = await api('gsa', 'PUT', `/accounts/${accG.id}`, { ...cur, holderType: 'COMPANY' });
+    assert.equal(r.status, 409, r.text); assert.equal(r.json.code, 'HOLDER_LOCKED');
+    const a = await api('gac', 'PUT', `/accounts/${accG.id}`, { ...cur, holderType: 'COMPANY' });
+    assert.equal(a.status, 403, a.text); assert.equal(a.json.code, 'OWNER_ONLY');
   });
 
-  await test('Logs, history, notifications and export never carry the private text or the private note (owner, IT)', async () => {
+  await test('Logs, history and notifications never carry the private text or the private note (owner, IT, accountant); the SUPER_ADMIN reads them on the statement pages; the accountant reaches none of those pages', async () => {
     const range = `month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}`;
-    const reads = [
-      await call('gsa', 'GET', '/audit-logs?limit=200'),
-      await call('git', 'GET', '/audit-logs?limit=200'),
-      await call('gsa', 'GET', '/notifications/my'),
-      await api('gsa', 'GET', `/bank?${range}&export=1`),
-      await api('gsa', 'GET', `/bank?${range}&classification=PERSONAL`),
-      await api('gsa', 'GET', '/tasks'),
-      await api('gsa', 'GET', '/bank/worklist'),
-      await call('gsa', 'GET', '/bank-integration/funding/suggestions?includeWeak=1'),
-      await call('gsa', 'GET', '/bank-integration/funding/transfers'),
-      await call('gsa', 'GET', '/bank-integration/cofounder/summary'),
-      await call('gsa', 'GET', '/bank-integration/flow/summary'),
-      await call('gsa', 'GET', '/bank-integration/metrics'),
-      await api('gsa', 'GET', `/bank/imports?accountId=${accG.id}`),
-    ];
-    for (const r of reads) {
+    const logs = [await call('gsa', 'GET', '/audit-logs?limit=200'), await call('git', 'GET', '/audit-logs?limit=200'), await call('gsa', 'GET', '/notifications/my'), await call('gac', 'GET', '/notifications/my')];
+    for (const r of logs) {
       assert.ok(r.status < 500, r.text.slice(0, 200));
       assert.ok(!r.text.includes(SECRET_G), `leaked content: ${r.text.slice(0, 160)}`);
       assert.ok(!r.text.includes(NOTE_G), `leaked note: ${r.text.slice(0, 160)}`);
     }
-    // IT and employees stay outside the accounting data
+    const pages = [
+      await api('gsa', 'GET', `/bank?${range}&export=1`), await api('gsa', 'GET', `/bank?${range}&classification=PERSONAL`), await api('gsa', 'GET', '/tasks'),
+      await api('gsa', 'GET', '/bank/worklist'), await call('gsa', 'GET', '/bank-integration/funding/suggestions?includeWeak=1'), await call('gsa', 'GET', '/bank-integration/funding/transfers'),
+      await call('gsa', 'GET', '/bank-integration/cofounder/summary'), await call('gsa', 'GET', '/bank-integration/flow/summary'), await call('gsa', 'GET', '/bank-integration/metrics'),
+      await api('gsa', 'GET', `/bank/imports?accountId=${accG.id}`),
+    ];
+    for (const r of pages) assert.equal(r.status, 200, r.text.slice(0, 200));
+    assert.ok(pages[0].text.includes(SECRET_G) && pages[1].text.includes(NOTE_G), 'the SUPER_ADMIN reads the private text and note');
+    // IT and employees stay outside the accounting data; the accountant outside the statements
     for (const p of ['/accounting/bank/worklist', '/accounting/tasks', '/bank-integration/funding/suggestions']) assert.equal((await call('git', 'GET', p)).status, 403, p);
-    // the accountant still sees the private note
-    assert.ok((await api('gac', 'GET', `/bank?${range}&classification=PERSONAL`)).text.includes(NOTE_G));
+    const acct = await api('gac', 'GET', `/bank?${range}&classification=PERSONAL`);
+    assert.equal(acct.status, 403); assert.ok(!acct.text.includes(NOTE_G));
+    const tasks = await api('gac', 'GET', '/tasks');
+    assert.equal(tasks.status, 200); assert.ok(!tasks.text.includes(SECRET_G) && !tasks.text.includes(NOTE_G));
   });
-
   await test('Organisations never see each other', async () => {
     const m = await metrics('bsa');
     assert.ok(!JSON.stringify(m).includes(tr(60.85)) && !JSON.stringify(m).includes('1111'));

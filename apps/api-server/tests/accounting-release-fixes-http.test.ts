@@ -76,6 +76,7 @@ async function main() {
   await mk('sa', 'SUPER_ADMIN', org.id);
   await mk('emp', 'EMPLOYEE', org.id);
   await mk('acctb', 'ACCOUNTANT', orgB.id);
+  await mk('sab', 'SUPER_ADMIN', orgB.id);
 
   const body = (over: Record<string, unknown> = {}) => ({ id: randomUUID(), kind: 'EXPENSE', title: `Khoản ${tag}`, category: '', workplace: '', amount: '150000', date: day(), dueDate: '', note: '', missingDocumentReason: '', ...over });
   const create = async (who: string, over: Record<string, unknown>) => {
@@ -137,19 +138,20 @@ async function main() {
     assert.equal((await send('acctb', b, 'x.jpg')).status, 404, 'another company cannot attach to this record');
   });
 
-  await test('3. Khoản riêng: thiếu xác nhận → 400 CONFIRM_PERSONAL; có confirmPersonal → đổi loại; nhân viên 403; tổ chức khác 404', async () => {
+  await test('3. Khoản riêng: thiếu xác nhận → 400 CONFIRM_PERSONAL; có confirmPersonal → đổi loại; nhân viên và kế toán 403 (sao kê chỉ SUPER_ADMIN); tổ chức khác 404', async () => {
     const acc = await call('sa', 'POST', '/accounts', { name: `VCB công ty ${tag}`, bankName: 'VCB', accountLast4: '7788', confirmDistinct: true, holderType: 'COMPANY', bookTreatment: 'COMPANY' });
     assert.equal(acc.status, 201, acc.text);
     const reference = `RF-${tag}`;
-    const imp = await call('acct', 'POST', '/bank/import', { accountId: acc.json.data.id, rows: [{ date: day(-1), reference, direction: 'OUT', amount: '1250000', description: 'Chuyen tien rieng' }] });
+    const imp = await call('sa', 'POST', '/bank/import', { accountId: acc.json.data.id, rows: [{ date: day(-1), reference, direction: 'OUT', amount: '1250000', description: 'Chuyen tien rieng' }] });
     assert.equal(imp.status, 201, imp.text);
     const line = ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "reference"=${reference}`) as any)[0].id as string;
-    const bare = await call('acct', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL' });
+    const bare = await call('sa', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL' });
     assert.equal(bare.status, 400);
     assert.equal(bare.json.code, 'CONFIRM_PERSONAL');
     assert.equal((await call('emp', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true })).status, 403);
-    assert.equal((await call('acctb', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true })).status, 404);
-    const ok = await call('acct', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true, note: 'Tiền riêng của chủ tài khoản' });
+    assert.equal((await call('acct', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true })).status, 403);
+    assert.equal((await call('sab', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true })).status, 404);
+    const ok = await call('sa', 'POST', '/bank/classify', { ids: [line], classification: 'PERSONAL', confirmPersonal: true, note: 'Tiền riêng của chủ tài khoản' });
     assert.equal(ok.status, 200, ok.text);
     assert.equal(ok.json.updated, 1);
     const row = ((await db.$queryRaw`SELECT "classification","classificationNote" FROM "AccountingBankTransaction" WHERE "id"=${line}`) as any)[0];

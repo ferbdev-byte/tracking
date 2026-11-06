@@ -186,7 +186,7 @@ async function main() {
     for (const x of l) { assert.equal(x.scope, 'TEST'); assert.equal(x.verification, 'SANDBOX'); assert.equal(x.isSandbox, true); assert.equal(x.webhookTxnId, null); assert.ok(x.apiTxnId, 'the provider id is kept'); }
     assert.deepEqual(l.map((x: any) => x.apiTxnId).sort(), [inTx.id, outTx.id].sort());
     assert.deepEqual(await ledger(), baseline, 'a bank fact never creates an entry, a movement or a settlement');
-    const real = (await bi('acct', 'GET', '/flow/summary')).json, test_ = (await bi('acct', 'GET', '/flow/summary?sandbox=1')).json;
+    const real = (await bi('sa', 'GET', '/flow/summary')).json, test_ = (await bi('sa', 'GET', '/flow/summary?sandbox=1')).json;
     assert.equal(real.lines, 0, 'Test lines are not in the real flow'); assert.equal(test_.lines, 2);
   });
 
@@ -279,7 +279,7 @@ async function main() {
     // a refused token: no hammering, a clear message, an alert on the dashboard
     behaviour = () => new Response('{}', { status: 401 });
     now = new Date(); r = await poll(c, { now }); assert.match(r.message, /từ chối mã API/); assert.ok(Math.abs((await delta(now)) - 900) < 2, 'a refused token waits 15 minutes');
-    const dash = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id);
+    const dash = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id);
     assert.equal(dash.health.state, 'DEGRADED'); assert.equal(dash.health.sync.status, 'FAILED');
     assert.ok(dash.health.alerts.some((a: any) => a.code === 'POLL_FAILED' && a.level === 'ERROR'));
     // recovery: the provider is back, the pass runs when due, the missed transaction is found, the failure state is cleared
@@ -326,7 +326,7 @@ async function main() {
     assert.deepEqual((await lines(c.id)).map((x: any) => x.reference), ['READABLE-1']);
     const inbox = await db.$queryRaw`SELECT "status","error" FROM "BankWebhookInbox" WHERE "connectionId"=${c.id} AND "status"='REJECTED'`;
     assert.equal((inbox as any).length, 1); assert.match((inbox as any)[0].error, /UUID/);
-    const dash = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id);
+    const dash = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id);
     assert.equal(dash.health.sync.status, 'FAILED'); assert.ok(dash.health.alerts.some((a: any) => a.code === 'POLL_FAILED'));
     assert.equal((await poll(c)).unreadable, 1, 'it keeps being reported while it is inside the window');
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "BankWebhookInbox" WHERE "connectionId"=${c.id} AND "status"='REJECTED'`)[0].n), 1, 'but is stored only once');
@@ -358,7 +358,7 @@ async function main() {
     const c = await mkConn('SANDBOX');
     tx(c, { ref: 'DASH-1' });
     await poll(c);
-    let dash = (await bi('acct', 'GET', '/connections')).json;
+    let dash = (await bi('sa', 'GET', '/connections')).json;
     let row = dash.data.find((x: any) => x.id === c.id);
     assert.equal(row.health.sync.mode, 'POLLING'); assert.equal(row.health.sync.status, 'OK');
     assert.ok(row.health.sync.intervalSeconds >= 30 && row.health.sync.intervalSeconds <= 60);
@@ -367,7 +367,7 @@ async function main() {
     assert.equal(dash.webhooksEnabled, false); assert.ok(dash.pollSeconds >= 30 && dash.pollSeconds <= 60);
     assert.ok(!row.health.alerts.some((a: any) => /webhook/i.test(a.message)), 'polling never talks about webhooks');
     await db.$executeRaw`UPDATE "BankConnection" SET "lastSyncAt"=NOW()-INTERVAL '20 minutes' WHERE "id"=${c.id}`;
-    dash = (await bi('acct', 'GET', '/connections')).json; row = dash.data.find((x: any) => x.id === c.id);
+    dash = (await bi('sa', 'GET', '/connections')).json; row = dash.data.find((x: any) => x.id === c.id);
     assert.ok(row.health.alerts.some((a: any) => a.code === 'POLL_STALE' && a.level === 'ERROR')); assert.equal(row.health.state, 'DEGRADED');
     const text = JSON.stringify(dash);
     for (const secret of [world[SANDBOX].token, world[LIVE].token, 'apiTokenEnc":"v1', 'webhookSecretEnc":"v1']) assert.ok(!text.includes(secret), 'no secret leaves the server');
@@ -381,23 +381,26 @@ async function main() {
     const l = await lines(c.id);
     assert.equal(l.find((x: any) => x.reference === 'BAL-NONE').balanceAfter, null);
     assert.equal(String(l.find((x: any) => x.reference === 'BAL-SOME').balanceAfter), '7654321');
-    const flow = (await bi('acct', 'GET', '/flow/summary?sandbox=1')).json;
+    const flow = (await bi('sa', 'GET', '/flow/summary?sandbox=1')).json;
     assert.ok(flow, 'the flow view answers for a polling connection');
   });
 
   // ------------------------------------------------------------------ 7. RBAC, privacy, audit
-  await test('RBAC and privacy: IT/EMPLOYEE are refused; an accountant can read and "sync now" but cannot create/activate; another organisation sees and syncs nothing; private (HELD) lines stay hidden; the audit trail has no token', async () => {
+  await test('RBAC and privacy: IT/EMPLOYEE are refused; the accountant is refused everything (bank feeds are the SUPER_ADMIN\u2019s, 06/11/2026) while the SUPER_ADMIN reads and syncs; another organisation sees and syncs nothing; private (HELD) lines stay hidden; the audit trail has no token', async () => {
     const c = await mkConn('SANDBOX', { scope: 'HELD' });
     tx(c, { ref: 'PRIVATE-1', amount: 777000 });
     for (const who of ['it', 'emp']) { assert.equal((await bi(who, 'GET', '/connections')).status, 403); assert.equal((await bi(who, 'POST', `/connections/${c.id}/sync`)).status, 403); }
     assert.equal((await bi('acct', 'POST', '/connections', { accountId: randomUUID(), provider: 'SEPAY', environment: 'SANDBOX', providerAccountLast4: '1234' })).status, 403);
     assert.equal((await bi('acct', 'POST', `/connections/${c.id}/activate`, { version: 1 })).status, 403);
-    const now = await bi('acct', 'POST', `/connections/${c.id}/sync`);
+    for (const [m, p] of [['GET', '/connections'], ['POST', `/connections/${c.id}/sync`], ['GET', '/flow/summary?sandbox=1']] as const) {
+      const r = await bi('acct', m, p); assert.equal(r.status, 403, `acct ${m} ${p}`); assert.equal(r.json.code, 'OWNER_ONLY');
+    }
+    const now = await bi('sa', 'POST', `/connections/${c.id}/sync`);
     assert.equal(now.status, 200, now.text); assert.equal(now.json.found, 1);
     assert.equal((await bi('saB', 'POST', `/connections/${c.id}/sync`)).status, 404, 'another organisation cannot trigger it');
     assert.deepEqual((await bi('saB', 'GET', '/connections')).json.data, []);
-    const hidden = (await bi('acct', 'GET', '/flow/summary?sandbox=1')).json;
-    assert.ok(!JSON.stringify(hidden).includes('PRIVATE-1') && !JSON.stringify(hidden).includes('777000'), 'a HELD line is invisible to the accountant');
+    const hidden = (await bi('sa', 'GET', '/flow/summary?sandbox=1')).json;
+    assert.ok(!JSON.stringify(hidden).includes('PRIVATE-1') && !JSON.stringify(hidden).includes('777000'), 'a HELD line stays invisible (provider sharing scope, whatever the role)');
     const audits = await db.auditLog.findMany({ where: { organizationId: org.id, resourceId: c.id } });
     const meta = (a: any) => (typeof a.metadata === 'string' ? JSON.parse(a.metadata) : a.metadata);
     assert.ok(audits.some((a: any) => a.action === 'BANK_CONNECTION_ACTIVATE' && meta(a).ingestMode === 'POLLING' && meta(a).hasApiToken === true));

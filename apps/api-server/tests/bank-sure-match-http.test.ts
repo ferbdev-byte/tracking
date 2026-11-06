@@ -69,7 +69,7 @@ async function main() {
   };
   const users: Record<string, any> = {
     acct: await mk('acct', 'ACCOUNTANT', org.id), sa: await mk('sa', 'SUPER_ADMIN', org.id), it: await mk('it', 'IT', org.id),
-    emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id),
+    emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id), saB: await mk('sab', 'SUPER_ADMIN', orgB.id),
   };
   for (const [key, u] of Object.entries(users)) {
     const r = await fetch(root() + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.username, password: PASSWORD }) });
@@ -113,26 +113,26 @@ async function main() {
     { date: day(-4), reference: 'S-TWIN', direction: 'OUT', amount: '700000', description: 'Sửa máy' },
     { date: day(-4), reference: 'S-MINE', direction: 'OUT', amount: '450000', description: 'Chuyển cá nhân' },
   ];
-  const imp = await api('acct', 'POST', '/bank/import', { accountId: account, rows, fileHash: sha() });
+  const imp = await api('sa', 'POST', '/bank/import', { accountId: account, rows, fileHash: sha() });
   assert.ok([200, 201].includes(imp.status), `import: ${imp.status} ${JSON.stringify(imp.json)}`);
   const lineId = async (reference: string) => ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "reference"=${reference}`) as any[])[0].id as string;
   const lines = { fuel: await lineId('S-FUEL'), iron: await lineId('FT26VCB777'), late: await lineId('S-LATE'), twin: await lineId('S-TWIN'), mine: await lineId('S-MINE') };
   // a personal label next to a company payment of the same amount needs a written reason (existing rule)
-  const cls = await api('acct', 'POST', '/bank/classify', { ids: [lines.mine], classification: 'PERSONAL', confirmPersonal: true, note: 'Chuyển khoản cá nhân, không phải khoản của công ty' });
+  const cls = await api('sa', 'POST', '/bank/classify', { ids: [lines.mine], classification: 'PERSONAL', confirmPersonal: true, note: 'Chuyển khoản cá nhân, không phải khoản của công ty' });
   assert.equal(cls.status, 200, `classify personal: ${JSON.stringify(cls.json)}`);
   const matchedTo = async (id: string) => (((await db.$queryRaw`SELECT "movementId" FROM "AccountingBankTransaction" WHERE "id"=${id}`) as any[])[0].movementId as string | null);
 
-  await test('Access: unauthenticated 401; IT and EMPLOYEE 403 on both calls; nothing matched', async () => {
+  await test('Access: unauthenticated 401; IT, EMPLOYEE and the accountant 403 on both calls (matching is the SUPER_ADMIN\u2019s, 06/11/2026); nothing matched', async () => {
     for (const [m, b] of [['GET', undefined], ['POST', { confirm: true, pairs: [{ lineId: lines.fuel, movementId: fuel.movementId }] }]] as const) {
       assert.equal((await api(null, m, '/bank/sure-matches', b)).status, 401);
-      for (const who of ['it', 'emp']) assert.equal((await api(who, m, '/bank/sure-matches', b)).status, 403, `${who} ${m}`);
+      for (const who of ['it', 'emp', 'acct']) assert.equal((await api(who, m, '/bank/sure-matches', b)).status, 403, `${who} ${m}`);
     }
     assert.equal(await matchedTo(lines.fuel), null);
   });
 
   let listed: any[] = [];
   await test('Only one-to-one pairs are offered: ≤1 day, or ≤3 days with the same bank reference; ambiguous, late and personal lines are not', async () => {
-    const r = await api('acct', 'GET', '/bank/sure-matches');
+    const r = await api('sa', 'GET', '/bank/sure-matches');
     assert.equal(r.status, 200, JSON.stringify(r.json));
     listed = r.json.data;
     const byLine = new Map(listed.map((p: any) => [p.lineId, p]));
@@ -147,14 +147,14 @@ async function main() {
   });
 
   await test('Nothing is matched without the confirmation', async () => {
-    const r = await api('acct', 'POST', '/bank/sure-matches', { pairs: listed.map((p) => ({ lineId: p.lineId, movementId: p.movementId })) });
+    const r = await api('sa', 'POST', '/bank/sure-matches', { pairs: listed.map((p) => ({ lineId: p.lineId, movementId: p.movementId })) });
     assert.equal(r.status, 400);
     assert.equal(await matchedTo(lines.fuel), null);
   });
 
   await test('Another organisation sees none of the pairs and cannot match them', async () => {
-    assert.deepEqual((await api('acctB', 'GET', '/bank/sure-matches')).json.data, []);
-    const r = await api('acctB', 'POST', '/bank/sure-matches', { confirm: true, pairs: [{ lineId: lines.fuel, movementId: fuel.movementId }] });
+    assert.deepEqual((await api('saB', 'GET', '/bank/sure-matches')).json.data, []);
+    const r = await api('saB', 'POST', '/bank/sure-matches', { confirm: true, pairs: [{ lineId: lines.fuel, movementId: fuel.movementId }] });
     assert.equal(r.status, 200);
     assert.equal(r.json.matched, 0);
     assert.equal(r.json.skipped[0].reason, 'NOT_SURE_ANY_MORE');
@@ -163,7 +163,7 @@ async function main() {
 
   await test('Two presses at the same time: each pair is matched exactly once', async () => {
     const body = { confirm: true, pairs: listed.map((p) => ({ lineId: p.lineId, movementId: p.movementId })) };
-    const [a, b] = await Promise.all([api('acct', 'POST', '/bank/sure-matches', body), api('acct', 'POST', '/bank/sure-matches', body)]);
+    const [a, b] = await Promise.all([api('sa', 'POST', '/bank/sure-matches', body), api('sa', 'POST', '/bank/sure-matches', body)]);
     assert.equal(a.status, 200, JSON.stringify(a.json));
     assert.equal(b.status, 200, JSON.stringify(b.json));
     assert.equal(a.json.matched + b.json.matched, listed.length, 'together they matched every pair once');
@@ -176,7 +176,7 @@ async function main() {
   });
 
   await test('A second press later matches nothing more and says why', async () => {
-    const r = await api('acct', 'POST', '/bank/sure-matches', { confirm: true, pairs: [{ lineId: lines.fuel, movementId: fuel.movementId }] });
+    const r = await api('sa', 'POST', '/bank/sure-matches', { confirm: true, pairs: [{ lineId: lines.fuel, movementId: fuel.movementId }] });
     assert.equal(r.status, 200);
     assert.equal(r.json.matched, 0);
     assert.equal(r.json.skipped[0].reason, 'ALREADY_MATCHED');
@@ -188,7 +188,7 @@ async function main() {
     assert.match(bankHistory[0].detail.note, /^Ghép chắc chắn: .*cùng mã tham chiếu, ngày cách 3 ngày/);
     const recordHistory = (await db.$queryRaw`SELECT "action" FROM "AccountingHistory" WHERE "entryId"=${iron.entryId} AND "action"='BANK_MATCH'`) as any[];
     assert.equal(recordHistory.length, 1);
-    assert.deepEqual((await api('acct', 'GET', '/bank/sure-matches')).json.data, [], 'nothing left to offer');
+    assert.deepEqual((await api('sa', 'GET', '/bank/sure-matches')).json.data, [], 'nothing left to offer');
   });
 }
 

@@ -115,9 +115,9 @@ export async function create(tx: DB, actor: Actor, input: any) {
   const account = accounts[0];
   if (!account) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
   if (account.type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);
-  // the same privacy as labelling by hand: only the accountant decides what lines on the personal account are
+  // the same privacy as labelling by hand: only the SUPER_ADMIN decides what lines on a personal account are
   if (account.holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
-    throw new AccountingError("Quy tắc cho tài khoản cá nhân của kế toán do kế toán lập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_ACCOUNTANT_ONLY" });
+    throw new AccountingError("Quy tắc cho tài khoản cá nhân do SUPER_ADMIN lập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_OWNER_ONLY" });
 
   // one writer at a time per organisation: two presses or two tabs never save two rules
   await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"bank-rule:" + actor.organizationId}))) l`;

@@ -84,11 +84,11 @@ const free = async (tx: DB, line: any) => {
   const used = await tx.$queryRaw<any[]>`SELECT "id" FROM "AccountingFundingTransfer" WHERE "outTxId"=${line.id} OR "inTxId"=${line.id}`;
   if (used.length) throw new AccountingError(`Giao dịch ${line.reference} đã thuộc một khoản tiền cấp khác.`, 409);
 };
-/** Linking a held line as funding re-labels it (and so reveals it): without proof that it is the funder's own transfer, only the accountant may do it. */
+/** Linking a held line as funding re-labels it (and so reveals it): without proof that it is the funder's own transfer, only the SUPER_ADMIN may do it. */
 function guardPrivate(actor: Actor, lines: any[], strong: boolean) {
   if (strong || seesPrivateDetail(actor.role)) return;
   if (lines.some((l) => l && isProtectedLine(l)))
-    throw new AccountingError(`${PRIVATE_LINE_MESSAGE} Chỉ ghép làm tiền cấp khi hai chân có cùng mã tham chiếu ngân hàng; nếu không, để kế toán xác nhận.`, 403, { code: "PRIVATE_LINE_ACCOUNTANT_ONLY" });
+    throw new AccountingError(`${PRIVATE_LINE_MESSAGE} Chỉ ghép làm tiền cấp khi hai chân có cùng mã tham chiếu ngân hàng; nếu không, để SUPER_ADMIN xác nhận.`, 403, { code: "PRIVATE_LINE_OWNER_ONLY" });
 }
 
 async function markFunding(tx: DB, actor: Actor, line: any, transferId: string) {

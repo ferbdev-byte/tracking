@@ -128,7 +128,7 @@ async function main() {
     }
   });
 
-  await test('Tasks (ACCOUNTANT 2): review excludes own records; sees returned/draft/pay/debt/advance/adjustment/bank groups', async () => {
+  await test('Tasks (ACCOUNTANT 2): review excludes own records; sees returned/draft/pay/debt/advance/adjustment groups, never a bank group', async () => {
     const r = await tasks('acct2');
     assert.equal(r.status, 200);
     assert.equal(r.json.role, 'ACCOUNTANT');
@@ -148,7 +148,9 @@ async function main() {
     assert.equal(group(r.json, 'SETTLEMENT').items[0].advanceBalance, '1000000');
     assert.equal(group(r.json, 'ENTRY_ADJUSTMENT').total, 1);
     assert.equal(group(r.json, 'ENTRY_ADJUSTMENT').items[0].requesterName, 'Tên acct1');
-    assert.equal(group(r.json, 'BANK_UNCLASSIFIED').total, 3, 'matched rows are excluded; unclassified lines are their own step'); assert.equal(group(r.json, 'BANK_UNMATCHED'), undefined, 'replaced by the per-step bank groups');
+    // owner decision 06/11/2026: statement work is the SUPER_ADMIN's, so the accountant's list carries no bank group at all
+    for (const id of ['BANK_UNCLASSIFIED', 'BANK_TO_BOOK', 'IMPORT_STATEMENT', 'FUNDING_CONFIRM', 'BANK_NOT_ON_STATEMENT', 'BANK_UNMATCHED']) assert.equal(group(r.json, id), undefined, `no ${id} for the accountant`);
+    assert.ok(!JSON.stringify(r.json).includes('Sao kê chưa khớp'), 'no statement text reaches the accountant');
     // every group names WHO acts next (as a duty, never an invented person) and entry items carry their update time
     for (const g of r.json.groups) assert.ok(typeof g.owner === 'string' && g.owner.length > 0, `group ${g.id} has an owner label`);
     assert.equal(group(r.json, 'REVIEW').owner, 'Người duyệt (khác người lập)');
@@ -181,6 +183,10 @@ async function main() {
     assert.equal(pa.items[0].action.target.type, 'PAYROLL_ADJUSTMENT');
     assert.equal(group(r.json, 'REVIEW').total, 2);
     assert.equal(group(r.json, 'RETURNED'), undefined, 'RETURNED is only for the author');
+    // the statement steps are the SUPER_ADMIN's: matched rows are excluded; unclassified lines are their own step
+    const bank = group(r.json, 'BANK_UNCLASSIFIED');
+    assert.equal(bank.total, 3); assert.equal(bank.owner, 'SUPER_ADMIN');
+    assert.equal(group(r.json, 'BANK_UNMATCHED'), undefined, 'replaced by the per-step bank groups');
   });
 
   await test('Tasks: tenant isolation — the other organisation never sees these records and sees none of its neighbour', async () => {

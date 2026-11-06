@@ -95,7 +95,10 @@ async function main() {
     assert.equal(m.hasCompanyAccount, false);
     assert.equal(m.s4.amount, null); assert.equal(m.s4.blockers[0].code, 'NO_COMPANY_ACCOUNT');
     assert.equal(m.s2.amount, null); assert.equal(m.s7.amount, null);
-    assert.equal((await metrics('acct')).hasCompanyAccount, false, 'the accountant reads the same figures');
+    // owner decision 06/11/2026: the money figures are the SUPER_ADMIN's; the accountant is refused, not shown a partial page
+    const a = await call('acct', 'GET', '/bank-integration/metrics');
+    assert.equal(a.status, 403); assert.equal(a.json.code, 'OWNER_ONLY');
+    assert.equal((await call('acctP', 'GET', '/bank-integration/metrics')).status, 403);
   });
 
   // Company-owned account, conversion day D = 10 days ago, 20.000.000 at D (spec 34 drawing numbers).
@@ -105,12 +108,12 @@ async function main() {
   const ids: Record<string, string> = {};
 
   await test('Unexplained lines block S4 with the reason; the last fully explained day is still shown; nothing is guessed', async () => {
-    ids.purchase = await importLine('acct', orgs.a.id, acc, day(-9), 'OUT', '3000000', '17000000'); await classify('acct', ids.purchase, 'PURCHASE');
-    ids.advance = await importLine('acct', orgs.a.id, acc, day(-8), 'OUT', '4000000', '13000000'); await classify('acct', ids.advance, 'ADVANCE');
-    ids.debt = await importLine('acct', orgs.a.id, acc, day(-8), 'OUT', '6000000', '7000000'); await classify('acct', ids.debt, 'EXPENSE');
-    ids.funding = await importLine('acct', orgs.a.id, acc, day(-7), 'IN', '50000000', '57000000'); await classify('acct', ids.funding, 'FUNDING');
-    ids.back = await importLine('acct', orgs.a.id, acc, day(-7), 'IN', '1000000', '58000000'); // left unclassified
-    ids.power = await importLine('acct', orgs.a.id, acc, day(-7), 'OUT', '1850000', '56150000'); await classify('acct', ids.power, 'EXPENSE');
+    ids.purchase = await importLine('sa', orgs.a.id, acc, day(-9), 'OUT', '3000000', '17000000'); await classify('sa', ids.purchase, 'PURCHASE');
+    ids.advance = await importLine('sa', orgs.a.id, acc, day(-8), 'OUT', '4000000', '13000000'); await classify('sa', ids.advance, 'ADVANCE');
+    ids.debt = await importLine('sa', orgs.a.id, acc, day(-8), 'OUT', '6000000', '7000000'); await classify('sa', ids.debt, 'EXPENSE');
+    ids.funding = await importLine('sa', orgs.a.id, acc, day(-7), 'IN', '50000000', '57000000'); await classify('sa', ids.funding, 'FUNDING');
+    ids.back = await importLine('sa', orgs.a.id, acc, day(-7), 'IN', '1000000', '58000000'); // left unclassified
+    ids.power = await importLine('sa', orgs.a.id, acc, day(-7), 'OUT', '1850000', '56150000'); await classify('sa', ids.power, 'EXPENSE');
     const m = await metrics();
     assert.equal(m.hasCompanyAccount, true);
     assert.ok(funder === undefined || m.funders.some((f: any) => f.last4 === '1234'), 'the funder account is named for the flow diagram');
@@ -128,7 +131,7 @@ async function main() {
   });
 
   await test('Once explained: S4 = company at D + S1 + S3 − S2; S6 = 0 for a company-owned account; S7 = S5 − (S4 + S6) = 0; history per day', async () => {
-    await classify('acct', ids.back, 'REVENUE');
+    await classify('sa', ids.back, 'REVENUE');
     const m = await metrics();
     assert.equal(m.s3.amount, '1000000');
     assert.equal(m.s4.amount, '56150000', '20 + 50 + 1 − 14,85');
@@ -144,7 +147,7 @@ async function main() {
     const before = await metrics();
     const party = await api('acct', 'POST', '/parties', { name: `Nguyễn Văn A ${tag}`, kind: 'EMPLOYEE' });
     const partyId = party.json?.data?.id ?? party.json?.id;
-    const e = await api('acct', 'POST', `/bank/${ids.advance}/create-entry`, { id: randomUUID(), partyId });
+    const e = await api('sa', 'POST', `/bank/${ids.advance}/create-entry`, { id: randomUUID(), partyId });
     assert.equal(e.status, 201, e.text);
     const mid = await metrics();
     assert.equal(mid.s9.amount, '4000000'); assert.equal(mid.s9.people.length, 1);
@@ -161,8 +164,8 @@ async function main() {
   });
 
   await test('A missing statement line shows as a non-zero difference and a broken balance chain', async () => {
-    const fee = await importLine('acct', orgs.a.id, acc, day(-6), 'OUT', '100000', '56039000'); // 11.000 fee line is missing before it
-    await classify('acct', fee, 'EXPENSE');
+    const fee = await importLine('sa', orgs.a.id, acc, day(-6), 'OUT', '100000', '56039000'); // 11.000 fee line is missing before it
+    await classify('sa', fee, 'EXPENSE');
     const m = await metrics();
     assert.equal(m.s4.amount, '56050000');
     assert.equal(m.s5.amount, '56039000');
@@ -192,7 +195,7 @@ async function main() {
 
   await test('Accountant\'s personal account: company money is NOT taken from the bank balance; S4/S6/S7 wait for the opening split', async () => {
     const accP = (await call('saP', 'POST', '/accounting/accounts', { name: 'ACB cá nhân kế toán', bankName: 'ACB', accountLast4: '7777', confirmDistinct: true, holderType: 'PERSONAL', bookTreatment: 'COMPANY', openingBalance: '21200000', openingDate: D })).json.data.id;
-    const f = await importLine('acctP', orgs.p.id, accP, day(-5), 'IN', '50000000', '71200000'); await classify('acctP', f, 'FUNDING');
+    const f = await importLine('saP', orgs.p.id, accP, day(-5), 'IN', '50000000', '71200000'); await classify('saP', f, 'FUNDING');
     const m = await metrics('saP');
     assert.equal(m.s1.amount, '50000000'); assert.equal(m.s5.amount, '71200000');
     assert.equal(m.s4.amount, null); assert.ok(m.s4.blockers.some((b: any) => b.code === 'OPENING_NOT_SPLIT'));
@@ -201,7 +204,7 @@ async function main() {
   });
 
   await test('Private (HELD) lines block the figure without revealing their amount or count', async () => {
-    const h = await importLine('acct', orgs.a.id, acc, day(-1), 'OUT', '424242', '1');
+    const h = await importLine('sa', orgs.a.id, acc, day(-1), 'OUT', '424242', '1');
     await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "visibility"='HELD' WHERE "id"=${h}`;
     const m = await metrics();
     assert.equal(m.s4.amount, null);
@@ -211,7 +214,8 @@ async function main() {
 
   await test('Reading the figures writes nothing', async () => {
     const before = await ledgerCount(orgs.a.id);
-    await metrics(); await metrics('acct', `?from=${D}`);
+    await metrics(); await metrics('sa', `?from=${D}`);
+    assert.equal((await call('acct', 'GET', `/bank-integration/metrics?from=${D}`)).status, 403);
     assert.deepEqual(await ledgerCount(orgs.a.id), before);
   });
 }

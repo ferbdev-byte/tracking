@@ -1,5 +1,11 @@
 // IT is a technical-support role: it must not approve, record money or prepare payroll.
 export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
+/**
+ * Owner decision (06/11/2026): the accountant creates and processes the company records (thu chi, ứng tiền, công nợ,
+ * chứng từ); bank statements (import, every line, matching), bank feeds, balances and the money reports are the
+ * SUPER_ADMIN's alone. Enforced on the server: the accountant gets 403 there, not just a hidden screen.
+ */
+export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";
 export const ACCOUNTING_KINDS = [
   "INCOME",
   "EXPENSE",

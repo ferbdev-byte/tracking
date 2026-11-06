@@ -65,7 +65,7 @@ async function main() {
   };
   const users: Record<string, any> = {
     acct: await mk('acct', 'ACCOUNTANT', org.id), sa: await mk('sa', 'SUPER_ADMIN', org.id), it: await mk('it', 'IT', org.id),
-    emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id)
+    emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id), saB: await mk('sab', 'SUPER_ADMIN', orgB.id)
   };
   for (const [key, u] of Object.entries(users)) {
     const r = await fetch(root() + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.username, password: PASSWORD }) });
@@ -98,7 +98,7 @@ async function main() {
   let personal = '';
   let business = '';
   await test('Create: defaults are "unspecified" — ownership, treatment and opening balance are never assumed; audited', async () => {
-    const r = await api('acct', 'POST', '/accounts', { name: 'ACB cá nhân co-founder', type: 'BANK', bankName: 'ACB', accountLast4: '1234' });
+    const r = await api('sa', 'POST', '/accounts', { name: 'ACB cá nhân co-founder', type: 'BANK', bankName: 'ACB', accountLast4: '1234' });
     assert.equal(r.status, 201, JSON.stringify(r.json));
     personal = r.json.data.id;
     assert.equal(r.json.data.holderType, 'UNSPECIFIED');
@@ -107,12 +107,12 @@ async function main() {
     assert.equal(r.json.data.openingDate, null);
     assert.equal(r.json.data.version, 1);
     const audit = await db.auditLog.findFirstOrThrow({ where: { organizationId: org.id, action: 'ACCOUNTING_ACCOUNT_CREATE', resourceId: personal } });
-    assert.equal(audit.actorUserId, users.acct.id);
+    assert.equal(audit.actorUserId, users.sa.id);
     assert.ok(!/"accountNumber"/.test(audit.metadata!), 'no full account number is ever stored');
   });
 
   await test('Two physical accounts of the same bank are independent: personal vs business (different last-4) coexist', async () => {
-    const r = await api('acct', 'POST', '/accounts', { name: 'ACB doanh nghiệp', type: 'BANK', bankName: 'ACB', accountLast4: '9876', holderType: 'COMPANY', holderNote: 'Khai báo bởi kế toán' });
+    const r = await api('sa', 'POST', '/accounts', { name: 'ACB doanh nghiệp', type: 'BANK', bankName: 'ACB', accountLast4: '9876', holderType: 'COMPANY', holderNote: 'Khai báo bởi kế toán' });
     assert.equal(r.status, 201, JSON.stringify(r.json));
     business = r.json.data.id;
     assert.equal(r.json.data.holderType, 'COMPANY');
@@ -120,7 +120,7 @@ async function main() {
   });
 
   await test('Validation: only the last 4 digits, balance and date together, negatives allowed, cash has no bank, plain messages', async () => {
-    const bad = async (body: any, re: RegExp) => { const r = await api('acct', 'POST', '/accounts', body); assert.equal(r.status, 400, JSON.stringify(body)); assert.match(r.json.error, re, JSON.stringify(body)); };
+    const bad = async (body: any, re: RegExp) => { const r = await api('sa', 'POST', '/accounts', body); assert.equal(r.status, 400, JSON.stringify(body)); assert.match(r.json.error, re, JSON.stringify(body)); };
     await bad({ name: 'Đầy đủ', accountLast4: '123456789' }, /4 số cuối|4 chữ số/);
     await bad({ name: 'Số lạ', accountLast4: 'ab12' }, /4 chữ số/);
     await bad({ name: 'Thiếu ngày', openingBalance: '1000000' }, /cùng nhau/);
@@ -131,43 +131,43 @@ async function main() {
     await bad({ name: '---' }, /chữ hoặc số/);
     await bad({ name: 'Loại sai', type: 'CRYPTO' }, /Loại tài khoản không hợp lệ/);
     await bad({ name: 'Chủ sai', holderType: 'GUESS' }, /không hợp lệ/);
-    const neg = await api('acct', 'POST', '/accounts', { name: 'Thấu chi', openingBalance: '-5000000', openingDate: '2026-11-01' });
+    const neg = await api('sa', 'POST', '/accounts', { name: 'Thấu chi', openingBalance: '-5000000', openingDate: '2026-11-01' });
     assert.equal(neg.status, 201);
     assert.equal(neg.json.data.openingBalance, '-5000000');
-    const cash = await api('acct', 'POST', '/accounts', { name: 'Quỹ tiền mặt', type: 'CASH' });
+    const cash = await api('sa', 'POST', '/accounts', { name: 'Quỹ tiền mặt', type: 'CASH' });
     assert.equal(cash.status, 201);
     assert.equal(cash.json.data.bankName, null);
   });
 
   await test('Duplicates: same name or same statement code are refused; same bank + last-4 only asks for confirmation', async () => {
-    const a = await api('acct', 'POST', '/accounts', { name: 'ACB  Cá Nhân co-founder.' });
+    const a = await api('sa', 'POST', '/accounts', { name: 'ACB  Cá Nhân co-founder.' });
     assert.equal(a.status, 409); assert.equal(a.json.code, 'ACCOUNT_EXISTS'); assert.equal(a.json.existing.id, personal);
     // bank + last-4 is NOT an identity: it only asks, and the person may confirm it is a different account
-    const b = await api('acct', 'POST', '/accounts', { name: 'Tên khác hẳn', bankName: 'acb', accountLast4: '1234' });
+    const b = await api('sa', 'POST', '/accounts', { name: 'Tên khác hẳn', bankName: 'acb', accountLast4: '1234' });
     assert.equal(b.status, 409); assert.equal(b.json.code, 'ACCOUNT_POSSIBLE_DUPLICATE'); assert.deepEqual(b.json.similar.map((x: any) => x.id), [personal]);
     assert.match(b.json.error, /chưa chắc là cùng một tài khoản/);
     assert.equal(await db.accountingAccount.count({ where: { organizationId: org.id, name: 'Tên khác hẳn' } }), 0, 'nothing written while asking');
-    const confirmed = await api('acct', 'POST', '/accounts', { name: 'Tên khác hẳn', bankName: 'acb', accountLast4: '1234', confirmDistinct: true });
+    const confirmed = await api('sa', 'POST', '/accounts', { name: 'Tên khác hẳn', bankName: 'acb', accountLast4: '1234', confirmDistinct: true });
     assert.equal(confirmed.status, 201, 'a genuinely different account sharing the last 4 digits can exist');
-    assert.equal((await api('acct', 'POST', '/accounts', { name: 'Có mã sao kê', statementKey: 'ACB-STMT-1' })).status, 201);
-    const c = await api('acct', 'POST', '/accounts', { name: 'Trùng mã sao kê', statementKey: 'ACB-STMT-1' });
+    assert.equal((await api('sa', 'POST', '/accounts', { name: 'Có mã sao kê', statementKey: 'ACB-STMT-1' })).status, 201);
+    const c = await api('sa', 'POST', '/accounts', { name: 'Trùng mã sao kê', statementKey: 'ACB-STMT-1' });
     assert.equal(c.status, 409); assert.match(c.json.error, /Mã trên sao kê/);
     // names that differ only by accent are different accounts here (no similarity block for the catalogue)
-    assert.equal((await api('acct', 'POST', '/accounts', { name: 'ACB ca nhan co-founder' })).status, 201);
+    assert.equal((await api('sa', 'POST', '/accounts', { name: 'ACB ca nhan co-founder' })).status, 201);
   });
 
   await test('Editing an account that shares bank + last-4 with another does not ask again; changing those fields does', async () => {
     const twin = await db.accountingAccount.findFirstOrThrow({ where: { organizationId: org.id, name: 'Tên khác hẳn' } });
-    const ok = await api('acct', 'PUT', `/accounts/${twin.id}`, { version: twin.version, holderNote: 'Chỉ đổi ghi chú' });
+    const ok = await api('sa', 'PUT', `/accounts/${twin.id}`, { version: twin.version, holderNote: 'Chỉ đổi ghi chú' });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
-    const spare = (await api('acct', 'POST', '/accounts', { name: 'Tài khoản khác 9999', bankName: 'ACB', accountLast4: '9999' })).json.data;
-    const clash = await api('acct', 'PUT', `/accounts/${spare.id}`, { version: spare.version, accountLast4: '1234' });
+    const spare = (await api('sa', 'POST', '/accounts', { name: 'Tài khoản khác 9999', bankName: 'ACB', accountLast4: '9999' })).json.data;
+    const clash = await api('sa', 'PUT', `/accounts/${spare.id}`, { version: spare.version, accountLast4: '1234' });
     assert.equal(clash.status, 409); assert.equal(clash.json.code, 'ACCOUNT_POSSIBLE_DUPLICATE');
-    assert.equal((await api('acct', 'PUT', `/accounts/${spare.id}`, { version: spare.version, accountLast4: '1234', confirmDistinct: true })).status, 200);
+    assert.equal((await api('sa', 'PUT', `/accounts/${spare.id}`, { version: spare.version, accountLast4: '1234', confirmDistinct: true })).status, 200);
   });
 
   await test('Concurrent creation of the same account yields exactly one row', async () => {
-    const calls = await Promise.all(Array.from({ length: 6 }, () => api('acct', 'POST', '/accounts', { name: 'Tạo đồng thời' })));
+    const calls = await Promise.all(Array.from({ length: 6 }, () => api('sa', 'POST', '/accounts', { name: 'Tạo đồng thời' })));
     assert.equal(calls.filter((c) => c.status === 201).length, 1);
     assert.ok(calls.filter((c) => c.status !== 201).every((c) => c.status === 409));
     assert.equal(await db.accountingAccount.count({ where: { organizationId: org.id, name: 'Tạo đồng thời' } }), 1);
@@ -175,7 +175,7 @@ async function main() {
 
   await test('Opening balance: set with its date, audited with before/after, version bumps; clearing both is allowed', async () => {
     const v1 = (await db.accountingAccount.findUniqueOrThrow({ where: { id: business } })).version;
-    const set = await api('acct', 'PUT', `/accounts/${business}`, { version: v1, openingBalance: '25000000', openingDate: '2026-11-01' });
+    const set = await api('sa', 'PUT', `/accounts/${business}`, { version: v1, openingBalance: '25000000', openingDate: '2026-11-01' });
     assert.equal(set.status, 200, JSON.stringify(set.json));
     assert.equal(set.json.data.openingBalance, '25000000');
     assert.equal(set.json.data.openingDate, '2026-11-01');
@@ -184,7 +184,7 @@ async function main() {
     const meta = JSON.parse(audit.metadata!);
     assert.equal(meta.before.openingBalance, null);
     assert.equal(meta.after.openingBalance, '25000000');
-    const clear = await api('acct', 'PUT', `/accounts/${business}`, { version: v1 + 1, openingBalance: null, openingDate: null });
+    const clear = await api('sa', 'PUT', `/accounts/${business}`, { version: v1 + 1, openingBalance: null, openingDate: null });
     assert.equal(clear.status, 200);
     assert.equal(clear.json.data.openingBalance, null);
   });
@@ -201,24 +201,43 @@ async function main() {
     const audit = await db.auditLog.findFirstOrThrow({ where: { organizationId: org.id, action: 'ACCOUNTING_ACCOUNT_UPDATE', resourceId: personal }, orderBy: { timestamp: 'desc' } });
     assert.equal(audit.actorUserId, users.sa.id);
     assert.equal(JSON.parse(audit.metadata!).after.bookTreatment, 'FUNDING_SOURCE');
-    // accountant may still edit non-policy fields without touching the treatment
-    const rename = await api('acct', 'PUT', `/accounts/${personal}`, { version: row.version + 1, name: 'ACB cá nhân co-founder (cấp tiền)' });
+    // owner decision 06/11/2026: the accountant edits no account field at all (setup is the SUPER_ADMIN's)
+    assert.equal((await api('acct', 'PUT', `/accounts/${personal}`, { version: row.version + 1, name: 'Đổi tên' })).status, 403);
+    const rename = await api('sa', 'PUT', `/accounts/${personal}`, { version: row.version + 1, name: 'ACB cá nhân co-founder (cấp tiền)' });
     assert.equal(rename.status, 200);
-    assert.equal(rename.json.data.bookTreatment, 'FUNDING_SOURCE', 'untouched by the accountant');
+    assert.equal(rename.json.data.bookTreatment, 'FUNDING_SOURCE', 'a rename keeps the treatment');
+  });
+
+  await test('Owner decision 06/11/2026: the accountant reads the list without balances and cannot create or edit (403, nothing written)', async () => {
+    const sa = (await api('sa', 'GET', '/accounts?all=1')).json.data.find((a: any) => a.name === 'Thấu chi');
+    assert.equal(sa.openingBalance, '-5000000', 'the SUPER_ADMIN sees the balance');
+    const acct = await api('acct', 'GET', '/accounts?all=1');
+    assert.equal(acct.status, 200);
+    const mine = acct.json.data.find((a: any) => a.id === sa.id);
+    assert.ok(mine, 'the accountant still sees the account to pick it in a form');
+    assert.equal(mine.openingBalance, null); assert.equal(mine.companyOpeningBalance, null); assert.equal(mine.openingDate, null);
+    assert.ok(acct.json.data.every((a: any) => a.openingBalance === null && a.companyOpeningBalance === null), 'no balance anywhere in the accountant\'s list');
+    const before = await db.accountingAccount.count({ where: { organizationId: org.id } });
+    const post = await api('acct', 'POST', '/accounts', { name: 'Kế toán tự thêm' });
+    assert.equal(post.status, 403); assert.equal(post.json.code, 'OWNER_ONLY');
+    const put = await api('acct', 'PUT', `/accounts/${sa.id}`, { version: 1, name: 'Kế toán tự sửa' });
+    assert.equal(put.status, 403); assert.equal(put.json.code, 'OWNER_ONLY');
+    assert.equal(await db.accountingAccount.count({ where: { organizationId: org.id } }), before);
+    assert.equal(await db.accountingAccount.count({ where: { organizationId: org.id, name: { in: ['Kế toán tự thêm', 'Kế toán tự sửa'] } } }), 0);
   });
 
   await test('Version: required (400) and stale (409, nothing written); 15 racing edits → exactly one wins each round', async () => {
     const row = await db.accountingAccount.findUniqueOrThrow({ where: { id: business } });
-    const none = await api('acct', 'PUT', `/accounts/${business}`, { name: 'Không version' });
+    const none = await api('sa', 'PUT', `/accounts/${business}`, { name: 'Không version' });
     assert.equal(none.status, 400); assert.equal(none.json.code, 'VERSION_REQUIRED');
-    const stale = await api('acct', 'PUT', `/accounts/${business}`, { version: row.version - 1, name: 'Cũ' });
+    const stale = await api('sa', 'PUT', `/accounts/${business}`, { version: row.version - 1, name: 'Cũ' });
     assert.equal(stale.status, 409); assert.equal(stale.json.code, 'STALE_VERSION'); assert.match(stale.json.error, /chưa được ghi/);
     assert.equal((await db.accountingAccount.findUniqueOrThrow({ where: { id: business } })).name, row.name);
     for (let round = 0; round < 15; round++) {
       const v = (await db.accountingAccount.findUniqueOrThrow({ where: { id: business } })).version;
       const [a, b] = await Promise.all([
-        api('acct', 'PUT', `/accounts/${business}`, { version: v, holderNote: `A-${round}` }),
-        api('acct', 'PUT', `/accounts/${business}`, { version: v, holderNote: `B-${round}` })
+        api('sa', 'PUT', `/accounts/${business}`, { version: v, holderNote: `A-${round}` }),
+        api('sa', 'PUT', `/accounts/${business}`, { version: v, holderNote: `B-${round}` })
       ]);
       assert.deepEqual([a.status, b.status].sort(), [200, 409], `round ${round}`);
       assert.equal((await db.accountingAccount.findUniqueOrThrow({ where: { id: business } })).version, v + 1);
@@ -227,7 +246,7 @@ async function main() {
 
   await test('Deactivate keeps the row and history; inactive accounts are hidden unless asked for', async () => {
     const row = await db.accountingAccount.findUniqueOrThrow({ where: { id: business } });
-    const off = await api('acct', 'PUT', `/accounts/${business}`, { version: row.version, isActive: false });
+    const off = await api('sa', 'PUT', `/accounts/${business}`, { version: row.version, isActive: false });
     assert.equal(off.json.data.isActive, false);
     assert.ok(!(await api('acct', 'GET', '/accounts')).json.data.some((a: any) => a.id === business));
     assert.ok((await api('acct', 'GET', '/accounts?all=1')).json.data.some((a: any) => a.id === business));
@@ -237,8 +256,9 @@ async function main() {
   await test('Tenant isolation: another organisation sees none of it, cannot edit it, and may reuse the same names', async () => {
     assert.deepEqual((await api('acctB', 'GET', '/accounts?all=1')).json.data, []);
     const row = await db.accountingAccount.findUniqueOrThrow({ where: { id: personal } });
-    assert.equal((await api('acctB', 'PUT', `/accounts/${personal}`, { version: row.version, name: 'Hack' })).status, 404);
-    assert.equal((await api('acctB', 'POST', '/accounts', { name: 'ACB cá nhân co-founder (cấp tiền)', bankName: 'ACB', accountLast4: '1234' })).status, 201);
+    assert.equal((await api('saB', 'PUT', `/accounts/${personal}`, { version: row.version, name: 'Hack' })).status, 404);
+    assert.equal((await api('acctB', 'PUT', `/accounts/${personal}`, { version: row.version, name: 'Hack' })).status, 403, 'the accountant never edits accounts');
+    assert.equal((await api('saB', 'POST', '/accounts', { name: 'ACB cá nhân co-founder (cấp tiền)', bankName: 'ACB', accountLast4: '1234' })).status, 201);
     assert.equal((await api('acct', 'GET', '/accounts?all=1')).json.data.some((a: any) => a.name === 'Hack'), false);
   });
 

@@ -1,8 +1,9 @@
 /**
  * Privacy-compat release (deployed BEFORE Đợt 1, and the rollback target AFTER it).
  *
- * Whatever API version runs, the text of a held line (personal account, unclassified or PERSONAL) is never readable by anyone but the
- * accountant, and no endpoint can be used to unmask it. The test runs on both database states:
+ * Owner decision 06/11/2026 (replaces the Đợt 1 rule where only the accountant read a held line): the SUPER_ADMIN reads every line of a
+ * personal account in full; the accountant reaches no statement or bank-feed path at all, so a personal transaction never reaches the
+ * accountant in detail and no accountant endpoint can touch it. The test runs on both database states:
  *   - before the Đợt 1 migration (only UNCLASSIFIED lines exist);
  *   - after it (PERSONAL and ADVANCE_RETURN lines already written by Đợt 1), i.e. the state after an API rollback.
  * Real Express app, real login/JWT/RBAC, real PostgreSQL.
@@ -83,7 +84,7 @@ async function main() {
   const ids: Record<string, string> = {};
   const imp = async (key: string, d: string, direction: string, amount: string, description: string) => {
     const reference = `PC-${tag}-${key}`;
-    const r = await api('ac', 'POST', '/bank/import', { accountId: acc.id, rows: [{ date: d, reference, direction, amount, description }] });
+    const r = await api('sa', 'POST', '/bank/import', { accountId: acc.id, rows: [{ date: d, reference, direction, amount, description }] });
     assert.equal(r.status, 201, r.text);
     ids[key] = ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${org} AND "reference"=${reference}`) as any)[0].id;
   };
@@ -96,9 +97,9 @@ async function main() {
     await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "classification"='ADVANCE_RETURN' WHERE "id"=${ids.re}`;
   }
   const secrets = migrated ? [SECRET_UN, SECRET_PE, 'GHI-CHU-RIENG-ZQ4'] : [SECRET_UN, SECRET_PE];
+  const range = `month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}`;
 
-  await test('Every read path answers (no 500 with the new labels present) and never shows held text to the owner', async () => {
-    const range = `month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}`;
+  await test('Every read path answers (no 500 with the new labels present); the SUPER_ADMIN reads a personal account line in full (owner decision 06/11/2026)', async () => {
     const reads = {
       list: await api('sa', 'GET', `/bank?${range}`),
       export: await api('sa', 'GET', `/bank?${range}&export=1`),
@@ -112,52 +113,64 @@ async function main() {
       flow: await call('sa', 'GET', '/bank-integration/flow/summary'),
       accounts: await api('sa', 'GET', '/accounts'),
     };
-    for (const [k, r] of Object.entries(reads)) {
-      assert.equal(r.status, 200, `${k}: ${r.text.slice(0, 200)}`);
-      for (const s of secrets) assert.ok(!r.text.includes(s), `${k} leaked ${s}`);
-    }
-    assert.equal(reads.searchText.json.total, 0, 'searching held text finds nothing for the owner'); assert.equal(reads.searchText2.json.total, 0);
+    for (const [k, r] of Object.entries(reads)) assert.equal(r.status, 200, `${k}: ${r.text.slice(0, 200)}`);
+    for (const s of secrets) assert.ok(reads.list.text.includes(s) && reads.export.text.includes(s), `the SUPER_ADMIN sees ${s}`);
+    assert.equal(reads.searchText.json.total, 1, 'searching the text finds the line for the SUPER_ADMIN'); assert.equal(reads.searchText2.json.total, 1);
     const row = reads.list.json.rows.find((r: any) => r.id === ids.un);
-    assert.equal(row.masked, true); assert.equal(String(row.amount), '777000', 'amount and date stay visible');
+    assert.equal(row.masked, false); assert.equal(row.description, SECRET_UN); assert.equal(String(row.amount), '777000');
     if (migrated) {
       const re = reads.list.json.rows.find((r: any) => r.id === ids.re);
       assert.ok(re.description.includes(SECRET_RE), 'a refund is company business: readable');
     }
   });
 
-  await test('The accountant still reads everything', async () => {
-    const r = await api('ac', 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}`);
-    assert.equal(r.status, 200);
-    for (const s of secrets) assert.ok(r.text.includes(s), `accountant sees ${s}`);
+  await test('The accountant reads none of it: every statement and bank-feed path is refused (403) and no private text reaches any accountant read path', async () => {
+    const refused = [
+      await api('ac', 'GET', `/bank?${range}`), await api('ac', 'GET', `/bank?${range}&export=1`), await api('ac', 'GET', '/bank/worklist'),
+      await api('ac', 'GET', `/bank/${ids.un}/candidates`), await api('ac', 'GET', '/bank/imports'), await api('ac', 'GET', '/bank/rules'),
+      await api('ac', 'GET', '/bank/sure-matches'), await api('ac', 'GET', '/cashbook/balance'),
+      await call('ac', 'GET', '/bank-integration/metrics'), await call('ac', 'GET', '/bank-integration/funding/suggestions?includeWeak=1'),
+      await call('ac', 'GET', '/bank-integration/cofounder/summary'), await call('ac', 'GET', '/bank-integration/flow/summary'),
+      await call('ac', 'GET', '/bank-integration/connections'),
+    ];
+    for (const r of refused) { assert.equal(r.status, 403, r.text.slice(0, 200)); assert.equal(r.json.code, 'OWNER_ONLY'); for (const s of secrets) assert.ok(!r.text.includes(s)); }
+    for (const p of ['/tasks', '/accounts', `/entries?month=${day(0).slice(0, 7)}`, `/summary?month=${day(0).slice(0, 7)}`]) {
+      const r = await api('ac', 'GET', p);
+      assert.equal(r.status, 200, `${p}: ${r.text.slice(0, 200)}`);
+      for (const s of [...secrets, SECRET_RE, '777000']) assert.ok(!r.text.includes(s), `${p} leaked ${s}`);
+    }
+    const mine = (await api('ac', 'GET', '/accounts')).json.data.find((x: any) => x.id === acc.id);
+    assert.equal(mine.openingBalance, null, 'no balance for the accountant');
   });
 
-  await test('No endpoint can be used to unmask a held line (re-label, suggestions, match, unmatch, import, funding, holder change)', async () => {
+  await test('The accountant cannot touch a private line (re-label, suggestions, match, unmatch, import, funding, holder change); nothing changes', async () => {
     for (const id of migrated ? [ids.un, ids.pe] : [ids.un]) {
-      const c = await api('sa', 'POST', '/bank/classify', { ids: [id], classification: 'EXPENSE' });
-      assert.equal(c.status, 403, c.text); assert.equal(c.json.code, 'PRIVATE_LINE_ACCOUNTANT_ONLY');
-      assert.equal((await api('sa', 'GET', `/bank/${id}/candidates`)).status, 403);
-      assert.equal((await api('sa', 'POST', `/bank/${id}/match`, { movementId: randomUUID(), confirm: true, note: 'x' })).status, 403);
-      assert.equal((await api('sa', 'POST', `/bank/${id}/unmatch`, { confirm: true, reason: 'x' })).status, 403);
+      assert.equal((await api('ac', 'POST', '/bank/classify', { ids: [id], classification: 'EXPENSE' })).status, 403);
+      assert.equal((await api('ac', 'POST', `/bank/${id}/match`, { movementId: randomUUID(), confirm: true, note: 'x' })).status, 403);
+      assert.equal((await api('ac', 'POST', `/bank/${id}/unmatch`, { confirm: true, reason: 'x' })).status, 403);
+      assert.equal((await api('ac', 'POST', `/bank/${id}/create-entry`, { id: randomUUID(), noParty: true })).status, 403);
     }
     for (const p of ['/bank/import/preview', '/bank/import']) {
-      const r = await api('sa', 'POST', p, { accountId: acc.id, rows: [{ date: day(-3), reference: `PC-${tag}-un`, direction: 'OUT', amount: '777000', description: SECRET_UN }] });
+      const r = await api('ac', 'POST', p, { accountId: acc.id, rows: [{ date: day(-3), reference: `PC-${tag}-un`, direction: 'OUT', amount: '777000', description: SECRET_UN }] });
       assert.equal(r.status, 403, `${p}: ${r.text}`);
+      assert.ok(!r.text.includes(SECRET_UN), 'a refused import confirms nothing about the stored lines');
     }
-    const f = await call('sa', 'POST', '/bank-integration/funding/confirm', { inTxId: ids.un, confirm: true, note: 'x' });
-    assert.ok([400, 403].includes(f.status), f.text);
+    assert.equal((await call('ac', 'POST', '/bank-integration/funding/confirm', { inTxId: ids.un, confirm: true, note: 'x' })).status, 403);
     const cur = (await api('sa', 'GET', '/accounts')).json.data.find((x: any) => x.id === acc.id);
+    assert.equal((await api('ac', 'PUT', `/accounts/${acc.id}`, { ...cur, holderType: 'COMPANY' })).status, 403, 'account setup is the SUPER_ADMIN’s');
     const h = await api('sa', 'PUT', `/accounts/${acc.id}`, { ...cur, holderType: 'COMPANY' });
-    assert.equal(h.status, 409, h.text); assert.equal(h.json.code, 'HOLDER_LOCKED');
+    assert.equal(h.status, 409, h.text); assert.equal(h.json.code, 'HOLDER_LOCKED', 'a personal account with private lines keeps its holder, whoever asks');
     const still = ((await db.$queryRaw`SELECT "classification" FROM "AccountingBankTransaction" WHERE "id"=${ids.un}`) as any)[0];
     assert.equal(still.classification, 'UNCLASSIFIED', 'nothing changed');
   });
 
-  await test('IT and employees stay out; the accountant can still classify', async () => {
+  await test('IT and employees stay out; the SUPER_ADMIN classifies the private line and sees its candidates', async () => {
     for (const who of ['it', 'emp']) {
       assert.equal((await api(who, 'GET', `/bank?month=${day(0).slice(0, 7)}`)).status, 403, who);
       assert.equal((await call(who, 'GET', '/bank-integration/metrics')).status, 403, who);
     }
-    const ok = await api('ac', 'POST', '/bank/classify', { ids: [ids.un], classification: 'EXPENSE' });
+    assert.equal((await api('sa', 'GET', `/bank/${ids.un}/candidates`)).status, 200);
+    const ok = await api('sa', 'POST', '/bank/classify', { ids: [ids.un], classification: 'EXPENSE' });
     assert.equal(ok.status, 200, ok.text);
   });
 }

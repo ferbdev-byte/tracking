@@ -68,7 +68,10 @@ async function main() {
   };
   await mkUser('sa', 'SUPER_ADMIN'); await mkUser('acct', 'ACCOUNTANT');
   const api = (who: string, m: string, p: string, b?: unknown) => call(who, m, `/accounting${p}`, b);
-  const tasks = async () => { const r = await api('acct', 'GET', '/tasks'); assert.equal(r.status, 200, r.text); return r.json; };
+  const tasks = async (who = 'acct') => { const r = await api(who, 'GET', '/tasks'); assert.equal(r.status, 200, r.text); return r.json; };
+  // owner decision 06/11/2026: statement steps are the SUPER_ADMIN's; the accountant's list never carries them
+  const BANK_GROUPS = ['IMPORT_STATEMENT', 'FUNDING_CONFIRM', 'BANK_UNCLASSIFIED', 'BANK_TO_BOOK', 'BANK_NOT_ON_STATEMENT'];
+  const noBankForAccountant = async () => { const t = await tasks('acct'); for (const id of BANK_GROUPS) assert.equal(t.groups.find((g: any) => g.id === id), undefined, `accountant sees ${id}`); };
   const group = (json: any, id: string) => json.groups.find((g: any) => g.id === id);
   const movementAccount = async (entryId: string) => ((await db.$queryRaw`SELECT "accountId" FROM "AccountingMovement" WHERE "entryId"=${entryId} ORDER BY "createdAt" DESC LIMIT 1`) as any)[0]?.accountId ?? null;
   const entryVersion = async (id: string) => ((await db.$queryRaw`SELECT "version" FROM "AccountingEntry" WHERE "id"=${id}`) as any)[0].version;
@@ -117,38 +120,45 @@ async function main() {
   });
   await db.$executeRaw`UPDATE "AccountingAccount" SET "isActive"=FALSE WHERE "id"=${acc2}`;
 
-  await test('B5: "Nhập sao kê" is asked for an accounting account with no statement imported today, and disappears after importing', async () => {
-    let t = await tasks();
+  await test('B5: "Nhập sao kê" is asked (of the SUPER_ADMIN) for an accounting account with no statement imported today, and disappears after importing', async () => {
+    await noBankForAccountant();
+    let t = await tasks('sa');
     const g = group(t, 'IMPORT_STATEMENT'); assert.ok(g, JSON.stringify(t.groups.map((x: any) => x.id)));
-    assert.equal(g.total, 1); assert.equal(g.items[0].action.target.type, 'IMPORT'); assert.equal(g.owner, 'Kế toán');
-    const imp = await api('acct', 'POST', '/bank/import', { accountId: acc, rows: [{ date: day(-1), reference: `G2-${tag}-1`, direction: 'OUT', amount: '120000', description: 'Phí' }, { date: day(-1), reference: `G2-${tag}-2`, direction: 'OUT', amount: '3000000', description: 'Mua vật tư' }] });
+    assert.equal(g.total, 1); assert.equal(g.items[0].action.target.type, 'IMPORT'); assert.equal(g.owner, 'SUPER_ADMIN');
+    const imp = await api('sa', 'POST', '/bank/import', { accountId: acc, rows: [{ date: day(-1), reference: `G2-${tag}-1`, direction: 'OUT', amount: '120000', description: 'Phí' }, { date: day(-1), reference: `G2-${tag}-2`, direction: 'OUT', amount: '3000000', description: 'Mua vật tư' }] });
     assert.equal(imp.status, 201, imp.text);
-    t = await tasks();
+    t = await tasks('sa');
     assert.equal(group(t, 'IMPORT_STATEMENT'), undefined);
   });
 
-  await test('B5: bank lines appear once, in the step that is missing (classify, then book)', async () => {
-    let t = await tasks();
+  await test('B5: bank lines appear once (for the SUPER_ADMIN), in the step that is missing (classify, then book)', async () => {
+    let t = await tasks('sa');
     assert.equal(group(t, 'BANK_UNCLASSIFIED').total, 2);
     assert.equal(group(t, 'BANK_TO_BOOK'), undefined);
     const line = ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "reference"=${`G2-${tag}-2`}`) as any)[0].id;
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [line], classification: 'PURCHASE' })).status, 200);
-    t = await tasks();
+    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [line], classification: 'PURCHASE' })).status, 403, 'the accountant never labels a statement line');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [line], classification: 'PURCHASE' })).status, 200);
+    t = await tasks('sa');
     assert.equal(group(t, 'BANK_UNCLASSIFIED').total, 1);
     assert.equal(group(t, 'BANK_TO_BOOK').total, 1); assert.equal(group(t, 'BANK_TO_BOOK').items[0].action.label, 'Ghi sổ');
+    await noBankForAccountant();
   });
 
   await test('B5: a bank payment older than 3 days with no statement line, and spending without a receipt for over 7 days, are listed', async () => {
     const e = await postedExpense('450000');
     assert.equal((await api('acct', 'POST', `/entries/${e}/payments`, { id: randomUUID(), version: await entryVersion(e), amount: '450000', date: day(-5), method: 'BANK', reference: `OLD-${tag}`, note: '' })).status, 200);
     await db.$executeRaw`UPDATE "AccountingEntry" SET "createdAt"=NOW()-INTERVAL '9 days' WHERE "id"=${e}`;
-    const t = await tasks();
+    const t = await tasks('sa');
     assert.ok(group(t, 'BANK_NOT_ON_STATEMENT').items.some((i: any) => i.action.target.id === e));
     assert.ok(group(t, 'MISSING_DOCUMENT').items.some((i: any) => i.id === e || i.action?.target?.id === e), JSON.stringify(group(t, 'MISSING_DOCUMENT')));
+    // the accountant still gets the receipt task (records are theirs), never the statement one
+    const mine = await tasks('acct');
+    assert.ok(group(mine, 'MISSING_DOCUMENT').items.some((i: any) => i.id === e || i.action?.target?.id === e));
+    assert.equal(group(mine, 'BANK_NOT_ON_STATEMENT'), undefined);
   });
 
   await test('B5: groups come in the order of the work, and every group says who acts', async () => {
-    const t = await tasks();
+    const t = await tasks('sa');
     const ORDER = ['PAYROLL_ADJUSTMENT_REVIEW', 'REVIEW', 'ENTRY_ADJUSTMENT', 'IMPORT_STATEMENT', 'FUNDING_CONFIRM', 'BANK_UNCLASSIFIED', 'BANK_TO_BOOK', 'BANK_NOT_ON_STATEMENT', 'MISSING_DOCUMENT', 'PAYMENT', 'SETTLEMENT', 'DEBT_DUE', 'RETURNED', 'DRAFT', 'PAYROLL_ADJUSTMENT_WAITING'];
     const seen = t.groups.map((g: any) => ORDER.indexOf(g.id));
     assert.ok(seen.every((x: number) => x >= 0), JSON.stringify(t.groups.map((g: any) => g.id)));

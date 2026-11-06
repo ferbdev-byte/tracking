@@ -83,9 +83,9 @@ async function loadAccount(db: DB, actor: Actor, accountId: unknown) {
   const id = uuid(accountId);
   const rows = await db.$queryRaw<any[]>`SELECT "id","name","type","isActive","holderType" FROM "AccountingAccount" WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
-  // Đợt 1 privacy: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
+  // Privacy: comparing a file with the stored lines of a personal account (new / duplicate / conflict) would confirm guessed private content.
   if (rows[0].holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
-    throw new AccountingError("Sao kê tài khoản cá nhân của kế toán do kế toán nhập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_ACCOUNTANT_ONLY" });
+    throw new AccountingError("Sao kê tài khoản cá nhân do SUPER_ADMIN nhập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_OWNER_ONLY" });
   if (!rows[0].isActive) throw new AccountingError("Tài khoản này đã ngừng dùng. Bật lại trước khi nhập sao kê.", 409);
   if (rows[0].type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);
   return rows[0] as { id: string; name: string };
@@ -213,9 +213,9 @@ export async function classify(tx: DB, actor: Actor, input: any) {
   const rows = await tx.$queryRaw<any[]>`SELECT t."id",t."direction",t."classification",t."classifiedByRuleId",t."movementId",t."reference",a."holderType" FROM "AccountingBankTransaction" t LEFT JOIN "AccountingAccount" a ON a."id"=t."accountId" AND a."organizationId"=t."organizationId" WHERE t."organizationId"=${actor.organizationId} AND t."visibility"='SHARED' AND t."isSandbox"=FALSE AND t."id" = ANY(${ids}::text[]) ORDER BY t."id" FOR UPDATE OF t`;
   if (rows.length !== ids.length) throw new AccountingError("Có giao dịch không tồn tại hoặc không thuộc tổ chức của bạn.", 404);
   for (const r of rows) {
-    // Privacy (Đợt 1, B): only the accountant decides what a protected line on the personal account is; anyone else re-labelling it would unmask its content.
+    // Privacy: only the SUPER_ADMIN decides what a protected line on a personal account is; anyone else re-labelling it would unmask its content.
     if (!seesPrivateDetail(actor.role) && isProtectedLine(r))
-      throw new AccountingError("Giao dịch trên tài khoản cá nhân đang được giữ kín: chỉ kế toán phân loại.", 403, { code: "PRIVATE_LINE_ACCOUNTANT_ONLY" });
+      throw new AccountingError("Giao dịch trên tài khoản cá nhân đang được giữ kín: chỉ SUPER_ADMIN phân loại.", 403, { code: "PRIVATE_LINE_OWNER_ONLY" });
     if (r.movementId) throw new AccountingError(`Giao dịch ${r.reference} đã đối soát với một hồ sơ thu/chi nên không đổi loại ở đây.`, 409);
     if (ONLY_IN.includes(label) && r.direction !== "IN") throw new AccountingError(`Giao dịch ${r.reference} là tiền ra, không thể là “${LABEL_VI[label]}”.`, 400);
     if (ONLY_OUT.includes(label) && r.direction !== "OUT") throw new AccountingError(`Giao dịch ${r.reference} là tiền vào, không thể là ${LABEL_VI[label]}.`, 400);
