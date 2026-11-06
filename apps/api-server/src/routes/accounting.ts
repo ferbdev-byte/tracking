@@ -35,6 +35,7 @@ import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
 import * as contracts from "../services/accounting/contracts";
 import { ZipWriter } from "../services/accounting/zip";
+import * as transparency from "../services/accounting/transparency";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
@@ -722,6 +723,8 @@ router.post("/contracts", safe(async (req, res) => {
 }));
 router.get("/contracts/:id", safe(async (req, res) => res.json(serialize(await contracts.detail(prisma, actor(req), req.params.id)))));
 router.put("/contracts/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => contracts.update(tx, actor(req), req.params.id, req.body)))));
+// Minh bạch thu chi (bước 4): per record of a month, paper / invoice / bank statement — read only, SUPER_ADMIN only.
+router.get("/transparency", requireAccountingOwner, safe(async (req, res) => res.json(serialize(await transparency.matching(prisma, actor(req), req.query)))));
 router.post("/entries/:id/contract", safe(async (req, res) => res.json(await prisma.$transaction((tx) => contracts.linkEntry(tx, actor(req), req.params.id, req.body)))));
 router.get("/files/:id", safe(async (req, res) => {
   const f = await files.read(prisma, actor(req), req.params.id);
