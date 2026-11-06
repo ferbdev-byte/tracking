@@ -31,8 +31,8 @@ export const FILE_TYPES_TEXT = "ảnh JPG/PNG, PDF, Excel (.xlsx) hoặc Word (.
 /** What a paper in the store is (the same list as the database CHECK of 20261117090000_accounting_file_library). */
 export const KINDS = ["CONTRACT", "ACCEPTANCE", "HAZARD_MANIFEST", "WEIGH_TICKET", "HANDOVER", "INVOICE", "PERMIT", "GUARANTEE", "BANK_RECEIPT", "OTHER"] as const;
 export type Kind = (typeof KINDS)[number];
-type Meta = { kind: Kind; partyId: string | null; docDate: string | null; note: string; contractId: string | null };
-const NO_META: Meta = { kind: "OTHER", partyId: null, docDate: null, note: "", contractId: null };
+type Meta = { kind: Kind; partyId: string | null; docDate: string | null; note: string; contractId: string | null; expiresAt: string | null };
+const NO_META: Meta = { kind: "OTHER", partyId: null, docDate: null, note: "", contractId: null, expiresAt: null };
 
 /** What the bytes really are — never the file name or what the browser claims. Office files are zip packages named inside. */
 export function sniff(b: Buffer): string | null {
@@ -116,7 +116,15 @@ async function cleanMeta(db: Reader, actor: Actor, input: any, base: Meta): Prom
       else if (partyId !== c[0].partyId) throw new AccountingError("Hợp đồng này thuộc đối tác khác: chọn lại đối tác hoặc hợp đồng.", 400);
     }
   }
-  return { kind, partyId, docDate, note, contractId };
+  // Bước 5: the day the paper stops being valid (permit, guarantee…), for the "sắp hết hạn" reminder.
+  let expiresAt = base.expiresAt;
+  if (input?.expiresAt !== undefined) {
+    expiresAt = blank(input.expiresAt) ? null : String(input.expiresAt);
+    const e = expiresAt ? new Date(`${expiresAt}T00:00:00Z`) : null;
+    if (expiresAt && !(/^\d{4}-\d{2}-\d{2}$/.test(expiresAt) && e && !Number.isNaN(e.getTime()) && e.toISOString().slice(0, 10) === expiresAt && expiresAt >= "2000-01-01" && expiresAt <= "2100-12-31"))
+      throw new AccountingError("Ngày hết hạn không hợp lệ.", 400);
+  }
+  return { kind, partyId, docDate, note, contractId, expiresAt };
 }
 
 /**
@@ -134,13 +142,13 @@ export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; origin
   const sha256 = createHash("sha256").update(b).digest("hex");
   const name = safeName(file.originalname, mime);
   const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId")
-    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId})
+  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId","expiresAt")
+    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId},${meta.expiresAt}::date)
     ON CONFLICT ("organizationId","sha256") DO NOTHING`;
   if (!count) {
-    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
+    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId",to_char("expiresAt",'YYYY-MM-DD') AS "expiresAt" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
     const o = old[0];
-    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, already: true };
+    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, expiresAt: o.expiresAt as string | null, already: true };
   }
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
     VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, ...meta })},NOW())`;
@@ -154,13 +162,13 @@ export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; origin
  */
 export async function describe(tx: DB, actor: Actor, id: string, input: any) {
   await requireTable(tx);
-  const rows = await tx.$queryRaw<any[]>`SELECT "id","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId" FROM "AccountingFile"
+  const rows = await tx.$queryRaw<any[]>`SELECT "id","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId",to_char("expiresAt",'YYYY-MM-DD') AS "expiresAt" FROM "AccountingFile"
     WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tệp.", 404);
-  const before: Meta = { kind: rows[0].kind, partyId: rows[0].partyId, docDate: rows[0].docDate, note: rows[0].note, contractId: rows[0].contractId };
+  const before: Meta = { kind: rows[0].kind, partyId: rows[0].partyId, docDate: rows[0].docDate, note: rows[0].note, contractId: rows[0].contractId, expiresAt: rows[0].expiresAt };
   const after = await cleanMeta(tx, actor, input, before);
   if (JSON.stringify(after) === JSON.stringify(before)) return { id: rows[0].id as string, ...after, already: true };
-  await tx.$executeRaw`UPDATE "AccountingFile" SET "kind"=${after.kind},"partyId"=${after.partyId},"docDate"=${after.docDate}::date,"note"=${after.note},"contractId"=${after.contractId}
+  await tx.$executeRaw`UPDATE "AccountingFile" SET "kind"=${after.kind},"partyId"=${after.partyId},"docDate"=${after.docDate}::date,"note"=${after.note},"contractId"=${after.contractId},"expiresAt"=${after.expiresAt}::date
     WHERE "id"=${rows[0].id} AND "organizationId"=${actor.organizationId}`;
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
     VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_DESCRIBE','AccountingFile',${rows[0].id},${JSON.stringify({ before, after })},NOW())`;
@@ -210,6 +218,8 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
   if (contractId) where.push(Prisma.sql`(i."contractId"=${contractId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'contractId'=${contractId}))`);
   if (month) where.push(Prisma.sql`to_char(i."day",'YYYY-MM')=${month}`);
   if (year) where.push(Prisma.sql`to_char(i."day",'YYYY')=${year}`);
+  // bước 5: papers whose validity ends within 30 days (or already ended)
+  if (query?.expiring === "1") where.push(Prisma.sql`i."expiresAt" IS NOT NULL AND i."expiresAt"::date<=((NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date+30)`);
   if (entryId) where.push(Prisma.sql`EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'entryId'=${entryId})`);
   if (words) {
     const digits = words.replace(/[.,\s]/g, "");
@@ -227,7 +237,7 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
   const rows = await db.$queryRaw<any[]>`WITH items AS (
       SELECT 'FILE'::text AS "origin",f."id",f."name",f."mime",octet_length(f."content")::int AS "size",f."kind",f."partyId",p."name" AS "partyName",
         to_char(f."docDate",'YYYY-MM-DD') AS "docDate",f."note",f."source",f."createdAt",${name(Prisma.sql`u`)} AS "uploadedByName",
-        f."contractId",k."code" AS "contractCode",
+        f."contractId",k."code" AS "contractCode",to_char(f."expiresAt",'YYYY-MM-DD') AS "expiresAt",
         COALESCE((SELECT json_agg(${link(Prisma.sql`e`)} ORDER BY d."createdAt")
           FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
           WHERE d."fileId"=f."id" AND d."organizationId"=f."organizationId"),'[]'::json) AS "links",
@@ -242,7 +252,7 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
         (SELECT ${name(Prisma.sql`hu`)} FROM "AccountingHistory" h JOIN "User" hu ON hu."id"=h."actorId"
           WHERE h."entryId"=d."entryId" AND h."organizationId"=d."organizationId" AND h."action"='DOCUMENT_ADD' AND h."detail"->>'sha256'=d."sha256"
           ORDER BY h."createdAt" LIMIT 1),
-        e."contractId",k."code",
+        e."contractId",k."code",NULL::text,
         json_build_array(${link(Prisma.sql`e`)}),e."date"
       FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
         LEFT JOIN "AccountingParty" p ON p."id"=e."partyId" AND p."organizationId"=e."organizationId"
@@ -250,7 +260,7 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
       WHERE d."organizationId"=${org} AND d."fileId" IS NULL
     )
     SELECT i."origin",i."id",i."name",i."mime",i."size",i."kind",i."partyId",i."partyName",i."docDate",i."note",i."source",i."createdAt",i."uploadedByName",
-      i."contractId",i."contractCode",i."links"
+      i."contractId",i."contractCode",i."expiresAt",i."links"
     FROM items i${filter}
     ORDER BY i."createdAt" DESC,i."id" LIMIT ${limit} OFFSET ${offset}`;
   return rows;
