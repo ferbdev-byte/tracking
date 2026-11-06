@@ -43,7 +43,7 @@ export const isAccountingOwner = (role: string | null | undefined) => role === "
  * "entries" and "worklist" stay as section ids for older callers and visual guides.
  */
 export type AccountingModuleSection = "overview" | "cash" | "advances" | "debts" | "payroll";
-export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "data" | "contracts";
+export type AccountingSection = AccountingModuleSection | "worklist" | "cashbook" | "cashflow" | "entries" | "bank" | "reports" | "settings" | "data" | "contracts" | "transparency";
 export const MODULE_SECTIONS: AccountingModuleSection[] = ["overview", "cash", "advances", "debts", "payroll"];
 export const isModuleSection = (s: string): s is AccountingModuleSection => (MODULE_SECTIONS as string[]).includes(s);
 
@@ -81,11 +81,12 @@ export const AREA_PAGES: Record<"cash" | "reports", SectionItem[]> = {
   reports: [
     { id: "reports", label: "Tổng quan", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder"] },
     { id: "cashflow", label: "Tiền công ty", href: "/accounting/cashflow", icon: ArrowLeftRight, match: ["/accounting/cashflow"] },
+    { id: "transparency", label: "Minh bạch thu chi", href: "/accounting/transparency", icon: ListTodo, match: ["/accounting/transparency"] },
   ],
 };
 /** The menu area a page belongs to. */
 const AREA_OF: Partial<Record<AccountingSection, AccountingSection>> = {
-  advances: "cash", debts: "cash", data: "cash", contracts: "cash", entries: "cash", worklist: "bank", cashflow: "reports", cashbook: "settings",
+  advances: "cash", debts: "cash", data: "cash", contracts: "cash", entries: "cash", worklist: "bank", cashflow: "reports", transparency: "reports", cashbook: "settings",
 };
 export const areaOf = (s: AccountingSection): AccountingSection => AREA_OF[s] ?? s;
 
