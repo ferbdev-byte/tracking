@@ -121,7 +121,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
   return <main ref={motionScope} data-fp-motion-scope className="py-ws">
     <header className="py-head">
       <div className="py-head-text">
-        <span className="py-eyebrow">QUẢN LÝ CÔNG VÀ LƯƠNG</span>
+        <span className="py-eyebrow">Quản lý công và lương</span>
         <h1 className="py-h1">Công & Lương</h1>
         <p className="py-intro" style={{ margin: '4px 0 0' }}>Chọn tháng trước. Lập lương từ Excel hoặc kiểm tra ghi nhận từ app ở khu riêng.</p>
       </div>
@@ -134,7 +134,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
       </div>
     </header>
 
-    <div onClickCapture={onTabClick} style={{ margin: '0 -32px' }} className="py-subtabs-host">
+    <div onClickCapture={onTabClick} style={{ margin: '0 calc(-1 * var(--py-pad-x, 32px))' }} className="py-subtabs-host">
       <SubTabs label="Khu vực Công và Lương" items={subTabItems} pathname={tabHref(activeTabId)} isActive={(href, current) => href === current} />
     </div>
 
@@ -253,7 +253,7 @@ function DayDetail({ day, onClose }: { day: TimesheetDetailItem; onClose: () => 
       <button type="button" className="calm-btn" onClick={onClose}>Đóng</button>
     </>}>
     <div className="py-stack">
-      <span className="py-eyebrow">CHI TIẾT CÔNG HỆ THỐNG</span>
+      <span className="py-eyebrow">Chi tiết công hệ thống</span>
       <div className="py-chips"><Chip tone={reasons.length ? 'warn' : 'ok'}>{reasons.length ? 'Cần kiểm tra' : 'Không có cờ cảnh báo'}</Chip></div>
       <dl className="py-kv">{fields.map(([label, value]) => <React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>
       <p className="py-card py-card--pad py-card--sunken py-muted" style={{ margin: 0 }}>Chỉ xem bằng chứng. Không tự duyệt, sửa công hoặc ghi đè dữ liệu Excel.</p>

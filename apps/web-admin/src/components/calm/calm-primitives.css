@@ -51,11 +51,11 @@
 .calm-subtabs {
   background: var(--calm-surface);
   border-bottom: 1px solid var(--calm-line);
-  padding: 0 32px;
+  padding: 0 40px;
 }
 .calm-subtabs-list {
   display: flex;
-  gap: 4px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -68,7 +68,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 12px;
   margin-bottom: -1px;
   border-bottom: 2px solid transparent;

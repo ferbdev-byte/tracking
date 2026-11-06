@@ -1,7 +1,8 @@
-/* Calm Enterprise · AppRail — rail điều hướng desktop (232 px / 76 px) */
+/* Calm Enterprise · AppRail — rail điều hướng desktop (240 px / 76 px). Bố cục làm mới 06/11/2026: tìm kiếm dưới logo,
+   mục đang mở có vạch navy bên trái, thẻ tài khoản ở chân. Màu giữ nguyên. */
 
 .calm-rail {
-  --calm-rail-expanded: 232px;
+  --calm-rail-expanded: 240px;
   --calm-rail-collapsed: 76px;
   position: relative;
   height: 100%;
@@ -11,7 +12,7 @@
   flex-direction: column;
   gap: 2px;
   box-sizing: border-box;
-  padding: 16px 12px 12px;
+  padding: 20px 14px 14px;
   background: var(--fp-bg-panel);
   border-right: 1px solid var(--fp-border);
   color: var(--fp-text-primary);
@@ -30,30 +31,31 @@
 .calm-rail.collapsed { width: var(--calm-rail-collapsed); }
 
 /* Logo */
-.calm-rail-head { flex-shrink: 0; margin-bottom: 8px; }
+.calm-rail-head { flex-shrink: 0; margin-bottom: 14px; }
 .calm-rail-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
+  gap: 12px;
+  min-height: 40px;
   padding: 4px 8px;
   border-radius: var(--calm-radius-sm);
   color: var(--fp-text-primary);
   text-decoration: none;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 24px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .calm-rail-brand:hover { background: var(--fp-bg-hover); }
 .calm-rail-mono {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--calm-radius-sm);
   background: var(--calm-navy);
   color: var(--calm-on-navy);
   font-size: 13px;
-  line-height: 28px;
+  line-height: 32px;
   font-weight: 600;
   text-align: center;
   flex: none;
@@ -98,7 +100,7 @@
   font: inherit;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 400;
+  font-weight: 500;
   text-align: left;
   text-decoration: none;
   white-space: nowrap;
@@ -111,6 +113,51 @@
   color: var(--calm-navy);
   font-weight: 600;
 }
+/* Vạch navy bên trái mục đang mở */
+.calm-rail-item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--calm-navy);
+}
+
+/* Tìm kiếm nhanh dưới logo */
+.calm-rail-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  margin: 0 0 6px;
+  padding: 0 10px 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--calm-radius-sm);
+  background: var(--fp-bg-base);
+  color: var(--fp-text-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--calm-dur-out) var(--calm-ease), color var(--calm-dur-out) var(--calm-ease);
+}
+.calm-rail-search:hover { border-color: var(--fp-border-strong); color: var(--fp-text-primary); }
+.calm-rail-search:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.calm-rail-search .calm-rail-label { flex: 1; min-width: 0; }
+.calm-rail-kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--fp-border);
+  border-radius: var(--calm-radius-xs);
+  background: var(--fp-bg-panel);
+  color: var(--fp-text-secondary);
+  font: 500 13px/18px var(--calm-font-sans);
+}
+.calm-rail.collapsed .calm-rail-search { justify-content: center; padding: 0; }
+.calm-rail.collapsed .calm-rail-kbd { display: none; }
 .calm-rail-item:focus-visible,
 .calm-rail-toggle:focus-visible,
 .calm-rail-logout:focus-visible,
@@ -184,21 +231,20 @@
 .calm-rail-footer {
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 6px;
   padding: 12px 4px 0;
   border-top: 1px solid var(--fp-border);
 }
 .calm-rail-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--calm-radius-sm);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   background: var(--calm-navy-tint);
   color: var(--calm-navy);
   font-size: 13px;
-  line-height: 28px;
+  line-height: 34px;
   font-weight: 600;
   text-align: center;
   flex: none;
@@ -221,10 +267,12 @@
 .calm-rail-logout {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  width: 36px;
+  min-height: 36px;
   margin-left: auto;
-  padding: 0 8px;
+  padding: 0;
   border: 1px solid transparent;
   border-radius: var(--calm-radius-sm);
   background: transparent;
@@ -235,6 +283,8 @@
   cursor: pointer;
 }
 .calm-rail-logout:hover { background: var(--calm-danger-tint); color: var(--calm-danger-text); }
+/* Nút đăng xuất chỉ còn biểu tượng; tên truy cập vẫn là aria-label "Đăng xuất" */
+.calm-rail-logout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .calm-rail.collapsed .calm-rail-footer { justify-content: center; padding-inline: 0; }
 .calm-rail.collapsed .calm-rail-user,
 .calm-rail.collapsed .calm-rail-logout { display: none; }

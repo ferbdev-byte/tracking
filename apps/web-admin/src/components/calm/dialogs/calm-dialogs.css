@@ -62,7 +62,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 20px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--calm-line);
   flex-shrink: 0;
 }
@@ -70,8 +70,8 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 18px;
+  line-height: 26px;
   font-weight: 600;
 }
 .calm-dlg-title--danger { color: var(--calm-danger-text); }
@@ -86,7 +86,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px 20px;
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -96,7 +96,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding: 12px 20px;
+  padding: 14px 24px;
   border-top: 1px solid var(--calm-line);
   background: var(--calm-canvas);
   flex-shrink: 0;
@@ -354,7 +354,7 @@ a.calm-dlg-card:focus-visible { outline: 2px solid var(--calm-focus); outline-of
   .calm-set-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .calm-set-metric-label { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
-.calm-set-metric-value { font-size: 20px; line-height: 28px; }
+.calm-set-metric-value { font-size: 24px; line-height: 32px; }
 .calm-set-metric-sub { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; }
 .calm-set-metric-ok { color: var(--calm-success-text); font-size: 13px; line-height: 18px; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
 .calm-set-bar { width: 100%; height: 6px; border-radius: 3px; background: var(--calm-surface-sunken); overflow: hidden; margin-top: 6px; }

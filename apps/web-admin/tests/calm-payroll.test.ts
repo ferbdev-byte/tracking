@@ -43,7 +43,7 @@ const count = (html: string, needle: string) => html.split(needle).length - 1;
 
 // 1. Khung workspace (PY-001…015, 019, 034, 039, H08): nhãn, Kỳ làm việc, SubTabs, seg chế độ xem, toolbar, loading
 let html = render(WorkPayWorkspace, { initialTab: 'month' });
-assert.ok(html.includes('QUẢN LÝ CÔNG VÀ LƯƠNG') && html.includes('<h1 class="py-h1">Công &amp; Lương</h1>'), 'eyebrow + H1');
+assert.ok(html.includes('Quản lý công và lương') && html.includes('<h1 class="py-h1">Công &amp; Lương</h1>'), 'eyebrow + H1');
 assert.ok(html.includes('Chọn tháng trước. Lập lương từ Excel hoặc kiểm tra ghi nhận từ app ở khu riêng.'), 'intro');
 assert.ok(/<input[^>]*aria-label="Kỳ làm việc"[^>]*type="month"[^>]*min="2000-01"[^>]*max="2100-12"[^>]*value="2026-10"/.test(html), 'Kỳ làm việc type=month min/max/value');
 assert.ok(html.includes('aria-label="Khu vực Công và Lương"'), 'SubTabs nav label');

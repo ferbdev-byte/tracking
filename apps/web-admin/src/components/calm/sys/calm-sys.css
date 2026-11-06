@@ -8,7 +8,7 @@
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
-  padding: 24px 32px 48px;
+  padding: 32px 40px 56px;
   background: var(--calm-canvas);
   color: var(--calm-ink);
   font-size: 14px;
@@ -115,7 +115,7 @@ textarea.sys-inp { padding: 8px 10px; min-height: 72px; resize: vertical; }
 .sys-kpis { display: flex; flex-wrap: wrap; gap: 12px; }
 .sys-kpi { flex: 1 1 220px; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .sys-kpi-head { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-.sys-kpi-n { font-family: var(--calm-font-sans); font-size: 24px; line-height: 32px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sys-kpi-n { font-family: var(--calm-font-sans); font-size: 28px; line-height: 36px; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .sys-kpi-n--sm { font-size: 18px; line-height: 28px; }
 .sys-kpi--warn { border-color: var(--calm-warning-text); }
 .sys-kpi--danger { border-color: var(--calm-danger-text); }

@@ -2286,7 +2286,7 @@ function Metric({ label, value, note, accent }: { label: string; value: string; 
     <div className="acct-metric" data-accent={accent}>
       {Icon && <span className="acct-metric-icon" aria-hidden="true"><Icon size={18} strokeWidth={2} /></span>}
       <p className="acct-metric-label" style={{ margin: 0 }}>{label}</p>
-      <p className="acct-metric-value" style={{ margin: "4px 0 0", fontSize: 16, lineHeight: "22px" }}>
+      <p className="acct-metric-value" style={{ margin: "8px 0 0" }}>
         {value}
       </p>
       {note && <p className="acct-metric-note" style={{ margin: "4px 0 0" }}>{note}</p>}

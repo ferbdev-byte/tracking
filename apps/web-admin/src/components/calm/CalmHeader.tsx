@@ -10,6 +10,7 @@ import MySessionsDialog from '@/components/MySessionsDialog';
 import SettingsModal from '@/components/SettingsModal';
 import SupportModal from '@/components/SupportModal';
 import { getMonogram } from './monogram';
+import { NAV_ITEMS, isRailItemActive } from '@/config/navItems';
 import './calm-header.css';
 
 /** Tiêu đề route (SH-052) — giữ nguyên bảng của Header.tsx; `/accounting/*` rơi về "Kế toán nội bộ". */
@@ -131,6 +132,8 @@ export function CalmHeader() {
   const role = userInfo?.role || 'ADMIN';
   const tone = getRoleAvatarTone(userInfo?.role);
   const homeHref = userInfo?.role === 'ACCOUNTANT' ? '/accounting' : '/';
+  // Biểu tượng của mục menu đang mở, đặt cạnh tiêu đề (cùng biểu tượng với menu trái)
+  const SectionIcon = NAV_ITEMS.find((item) => isRailItemActive(item.href, pathname))?.icon;
 
   return (
     <header className="calm-header">
@@ -147,26 +150,19 @@ export function CalmHeader() {
             <Home size={20} aria-hidden="true" />
           </button>
         )}
+        {SectionIcon && (
+          <span className="calm-header-section-icon calm-only-desktop" aria-hidden="true">
+            <SectionIcon size={18} strokeWidth={1.75} />
+          </span>
+        )}
         <div className="calm-header-titles">
-          <span className="calm-header-caption">Không gian làm việc</span>
           <h1 className="calm-header-title">{getRouteTitle(pathname)}</h1>
         </div>
       </div>
 
       {/* Phải: tìm kiếm, real-time, thông báo, tài khoản */}
       <div className="calm-header-actions">
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
-          aria-label="Mở tìm kiếm nhanh"
-          className="calm-header-search calm-only-desktop"
-          title="Tìm kiếm nhanh hoặc gõ lệnh (Ctrl+K)"
-        >
-          <Search size={16} aria-hidden="true" />
-          <span className="calm-header-search-text">Tìm kiếm nhanh...</span>
-          <kbd className="calm-kbd calm-only-lg">Ctrl K</kbd>
-        </button>
-
+        {/* Tìm kiếm nhanh trên máy tính nằm ở menu trái (CalmRail); điện thoại giữ nút biểu tượng ở đây */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}

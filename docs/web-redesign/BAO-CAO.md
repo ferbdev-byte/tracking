@@ -151,3 +151,77 @@ Lớp nổi sau khi sửa: ![Ghi khoản chi](anh/sau-19-kt-ghi-khoan-chi-may-ti
 - **Màu dùng đúng bảng hiện có:** token `--calm-*` và các màu nhấn `data-accent` của thẻ số liệu. Không thêm màu mới.
 - Không đặt chữ dưới 13 px. Không dùng `uppercase` kèm giãn chữ. Không dùng font mono cho số; mono chỉ cho mã.
 - Một nút chính màu navy mỗi màn; nút phụ viền xám.
+
+---
+
+# Đợt 2 — bố cục làm mới, "mạnh tay hơn" (06/11/2026)
+
+Chủ dự án thấy đợt 1 "vẫn như cũ" và chọn "Làm mạnh tay hơn". Tôi làm trang mẫu trên nhánh `feat/web-layout-refresh`, chủ trả lời "Duyệt, làm tiếp", rồi áp dụng cho mọi khu. **Màu vẫn giữ nguyên.**
+
+## 1. Đã làm gì trên giao diện thật
+
+- **Menu trái:**
+  - rộng 240 px;
+  - ô tìm kiếm nhanh (Ctrl K) chuyển từ đầu trang vào ngay dưới logo;
+  - mục đang mở có vạch navy bên trái;
+  - thẻ tài khoản ở chân: ảnh đại diện tròn, nút đăng xuất chỉ còn biểu tượng.
+- **Đầu trang:**
+  - cao 60 px, bỏ dòng "Không gian làm việc";
+  - cạnh tên trang có biểu tượng của mục đang mở;
+  - điện thoại vẫn giữ nút tìm kiếm ở đầu trang.
+- **Mọi trang:**
+  - tiêu đề trang 28 px (22 px trên điện thoại), lề trang 32/40 px, khoảng cách giữa các khối 24 px;
+  - số liệu trên thẻ 28 px, tiêu đề khối 18 px;
+  - hộp thoại có lề 24 px, tiêu đề 18 px.
+- **Kế toán · Hôm nay:**
+  - "Việc cần xử lý" nằm ở cột chính, ngay dưới ô Ghi nhanh và lời chào;
+  - cột phải có "Bắt đầu một việc" và "Tiền công ty", mỗi khoản một dòng (nhãn bên trái, số bên phải).
+- **Tài khoản:** 4 nút thao tác nằm trên một hàng, cỡ 32 px.
+- **Công & Lương:** nhãn "Quản lý công và lương" viết chữ thường; thanh tab khớp lề trang mới.
+
+## 2–4. Thao tác, số bước, API và database
+
+- **Thao tác:** không đổi; chỉ đổi chỗ đặt ô tìm kiếm trên máy tính. Ctrl K vẫn mở tìm kiếm như cũ.
+- **API và database:** không đổi gì.
+
+## 5. Web và mobile
+
+- Cỡ chữ, bo góc và chiều cao nút vẫn là quy chuẩn chung đã ghi trong `tokens.json`.
+- App không có menu trái kiểu máy tính, nên phần khung này chỉ áp dụng cho web.
+
+## 6. Test
+
+- **Từng file test web, chạy riêng:** 74/75 đạt, trên bản đã gộp `main` có bản "Kế toán làm lại". Lỗi còn lại là `calm-payroll.test.ts`, cùng thông báo "app/payroll/[id]/page.tsx không còn class tối"; lỗi này có từ trước, không do lần sửa này.
+- **Kiểm tra kiểu và build:** `npx tsc --noEmit -p .` đạt; `npm run build` đạt (Next 16.3.6, 28 route).
+- Test được sửa có chủ đích:
+  - `calm-rail`: ô tìm kiếm ở menu trái, độ rộng 240 px;
+  - `calm-header`: không còn nhãn phụ, có biểu tượng mục, header chỉ còn nút tìm kiếm của điện thoại;
+  - `siderail-layout`: 240 px, khối logo vẫn không có nút;
+  - `calm-payroll`: nhãn chữ thường.
+
+## 7. Phần nào chưa chạy
+
+- Chưa thử trên điện thoại thật hay Safari; chỉ kiểm bằng Chrome không giao diện, cỡ 1366×768 và 390×844.
+- Ảnh trong "Xem hướng dẫn bằng hình ảnh" vẫn chụp bố cục cũ.
+
+## 8–9. Commit, triển khai, nghiệm thu
+
+- **Commit:** `68857d33` (mẫu), `bc68d812` (mọi khu), `b7ac748c` (gộp `main` có bản "Kế toán làm lại"), `5859b844` (báo cáo).
+- **Đã đẩy lên `main`** (`164cbd52..5859b844`); Vercel tự triển khai. Không đổi API nên không cần deploy Render.
+- **Đã kiểm trên production** (`fieldpulse-baolong.vercel.app`): CSS đang phục vụ có đủ quy tắc mới, gồm ô tìm kiếm ở menu trái, cỡ tiêu đề 28 px, bố cục hai cột của Hôm nay, lề tab của Công & Lương.
+- Không đăng nhập vào production để chụp ảnh; ảnh trong báo cáo chụp từ môi trường thử nghiệm ở máy.
+
+## Ảnh
+
+| Trang | Trước | Sau |
+|---|---|---|
+| Tài khoản | ![](anh/dot-2/truoc-tai-khoan.jpg) | ![](anh/dot-2/sau-tai-khoan.jpg) |
+| Bảng điều khiển | ![](anh/dot-2/truoc-bang-dieu-khien.jpg) | ![](anh/dot-2/sau-bang-dieu-khien.jpg) |
+
+Sau khi sửa (Kế toán đã gồm bản "Kế toán làm lại" mới gộp từ `main`):
+
+![Kế toán · Hôm nay](anh/dot-2/sau-ke-toan-hom-nay.jpg)
+![Kế toán · Hôm nay, phần dưới: tiền công ty ở cột phải](anh/dot-2/sau-ke-toan-hom-nay-cuon.jpg)
+![Công & Lương](anh/dot-2/sau-cong-luong.jpg)
+![Đơn nghỉ phép](anh/dot-2/sau-nghi-phep.jpg)
+![Kế toán · Hôm nay trên điện thoại](anh/dot-2/sau-ke-toan-hom-nay-dien-thoai.jpg)

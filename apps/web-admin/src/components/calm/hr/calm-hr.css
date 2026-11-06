@@ -9,10 +9,10 @@
   overflow-y: auto;
   position: relative;
   box-sizing: border-box;
-  padding: 24px 32px 48px;
+  padding: 32px 40px 56px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   background: var(--calm-canvas);
   color: var(--calm-ink);
   font-size: 14px;
@@ -45,7 +45,7 @@
   box-sizing: border-box;
 }
 .hr-card--pad { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
-.hr-h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.hr-h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
 .hr-h3 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
 
 /* ── Tile lọc nhanh (Chờ xử lý / Đã duyệt / Tất cả đơn; 3 lối tắt đối soát) ── */
@@ -66,7 +66,7 @@
 .hr-tile:hover { border-color: var(--calm-border-control); }
 .hr-tile:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
 .hr-tile-label { display: block; color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
-.hr-tile-value { font-size: 20px; line-height: 28px; }
+.hr-tile-value { font-size: 24px; line-height: 32px; }
 .hr-tile-unit { font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); font-family: var(--calm-font-sans); font-weight: 500; margin-left: 4px; }
 
 /* ── Seg (công tắc chế độ xem, nhóm theo, Hôm nay/Tất cả ngày) ── */
@@ -349,7 +349,7 @@ textarea.hr-input { width: 100%; min-height: 80px; padding: 8px 10px; resize: ve
 .hr-tabs > button:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: -2px; }
 .hr-kpis { display: flex; flex-wrap: wrap; gap: 12px; }
 .hr-kpi { flex: 1 1 220px; min-width: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-.hr-kpi-value { font-size: 24px; line-height: 32px; }
+.hr-kpi-value { font-size: 28px; line-height: 36px; letter-spacing: -0.02em; }
 .hr-kpi-unit { font-size: 14px; font-family: var(--calm-font-sans); font-weight: 500; }
 .hr-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .hr-chips > button {

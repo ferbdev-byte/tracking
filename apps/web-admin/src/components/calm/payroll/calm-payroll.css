@@ -6,8 +6,9 @@
 .py-ws {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 24px 32px 48px;
+  gap: 24px;
+  --py-pad-x: 40px; /* lề ngang của trang; thanh tab "tràn lề" dùng cùng biến */
+  padding: 32px var(--py-pad-x) 56px;
   max-width: 1600px;
   width: 100%;
   margin: 0 auto;
@@ -23,7 +24,7 @@
   color: var(--calm-ink-subtle);
 }
 .py-h1 { margin: 0; font-size: 24px; line-height: 32px; font-weight: 600; }
-.py-h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; }
+.py-h2 { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; }
 .py-h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 .py-intro, .py-muted { color: var(--calm-ink-muted); }
 .py-note { color: var(--calm-ink-subtle); font-size: 13px; line-height: 18px; font-weight: 500; }
@@ -195,7 +196,7 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 .py-kpis { display: flex; flex-wrap: wrap; gap: 12px; }
 .py-kpi { flex: 1 1 140px; padding: 10px 12px; border: 1px solid var(--calm-line); border-radius: 8px; background: var(--calm-surface); box-sizing: border-box; min-width: 0; }
 .py-kpi-k { display: block; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--calm-ink-subtle); }
-.py-kpi-v { font-family: var(--calm-font-sans); font-size: 22px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.py-kpi-v { font-family: var(--calm-font-sans); font-size: 28px; line-height: 36px; letter-spacing: -0.02em; font-weight: 600; font-variant-numeric: tabular-nums; }
 .py-kpi-v small { font-family: var(--calm-font-sans); font-size: 13px; font-weight: 400; color: var(--calm-ink-subtle); margin-left: 4px; }
 .py-kpi--ok .py-kpi-v { color: var(--calm-success-text); }
 .py-kpi--danger .py-kpi-v { color: var(--calm-danger-text); }
@@ -352,7 +353,7 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* Responsive tới 360 px */
 @media (max-width: 767.98px) {
-  .py-ws { padding: 16px 16px 32px; gap: 16px; }
+  .py-ws { --py-pad-x: 16px; padding: 16px 16px 32px; gap: 16px; }
   .py-head-side { width: 100%; }
   .py-head-side .py-field { flex: 1 1 100%; }
   .py-modal-bg { padding: 16px 8px; align-items: flex-end; }
