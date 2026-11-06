@@ -68,9 +68,11 @@ export async function getMissingDocuments(): Promise<MissingDoc[]> {
 
 /** Cache keys shared by Hôm nay and the Kế toán hub (api/cacheFirst), one set per signed-in user. */
 export const hubKey = (userId: string | null | undefined, part: string) => `acct:${userId || '-'}:${part}`;
-/** Warms the Kế toán hub (balance, this month's figures) in the background once Hôm nay has its own data. */
-export function prefetchHub(userId: string | null | undefined) {
+/** The ACB balance is the SUPER_ADMIN's (owner decision 06/11/2026; the server answers 403 to anyone else). */
+export const seesBalance = (role: string | null | undefined) => role === 'SUPER_ADMIN';
+/** Warms the Kế toán hub (this month's figures; the balance for the SUPER_ADMIN only) in the background once Hôm nay has its own data. */
+export function prefetchHub(userId: string | null | undefined, role?: string | null) {
   const month = monthKey();
-  share(hubKey(userId, 'balance'), getCashBalance).catch(() => {});
+  if (seesBalance(role)) share(hubKey(userId, 'balance'), getCashBalance).catch(() => {});
   share(hubKey(userId, `summary:${month}`), () => getMonthSummary(month)).catch(() => {});
 }

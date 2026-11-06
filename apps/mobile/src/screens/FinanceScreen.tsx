@@ -12,7 +12,7 @@ import { hapticFeedback } from '../utils/haptics';
 import { formatVnTime } from '../components/DatePickerModal';
 import {
   Adjustment, canDecide, cashTotals, CashRow, decideAdjustment, getAccountingTasks, getCashBalance, getMissingDocuments, getMonthSummary, getPendingAdjustments,
-  hubKey, MissingDoc, monthKey, OpenFigures, rejectError, signedVnd, TaskGroup, vnd,
+  hubKey, MissingDoc, monthKey, OpenFigures, rejectError, seesBalance, signedVnd, TaskGroup, vnd,
 } from '../api/finance';
 import { forget, peek, share } from '../api/cacheFirst';
 import { dayLabel } from '../api/salaryAdvance';
@@ -163,22 +163,24 @@ export default function FinanceScreen({ navigation, route }: any) {
   const [picking, setPicking] = useState(false);
 
   const load = useCallback(async () => {
-    let userId: string | null = null;
-    try { const raw = await AsyncStorage.getItem('user'); const u = raw ? JSON.parse(raw) : null; userId = u?.id || null; setMe({ id: userId, role: u?.role ? String(u.role).toUpperCase() : null }); } catch {}
+    let userId: string | null = null, role: string | null = null;
+    try { const raw = await AsyncStorage.getItem('user'); const u = raw ? JSON.parse(raw) : null; userId = u?.id || null; role = u?.role ? String(u.role).toUpperCase() : null; setMe({ id: userId, role }); } catch {}
+    // the ACB balance is the SUPER_ADMIN's (06/11/2026): the accountant's phone never asks for it nor keeps it
+    const owner = seesBalance(role);
     setUnsent(await loadUnsent(userId).catch(() => []));
     // Cache-first: the last answers show at once (with the time they arrived), then every source refreshes in parallel
     // and lands on its own; a failed refresh replaces the old figure with its error, never leaves it looking current.
     const ym = monthKey();
     const key = (part: string) => hubKey(userId, part);
     const kept = <T,>(part: string, set: (v: Load<T>) => void) => { const hit = peek<T>(key(part)); if (hit) set({ ok: true, value: hit.value }); return hit?.at; };
-    const times = [kept('balance', setBalance), kept(`summary:${ym}`, setSummary), kept('tasks', setTasks), kept('adjustments', setAdj), kept('missing', setMissing)]
+    const times = [owner ? kept('balance', setBalance) : undefined, kept(`summary:${ym}`, setSummary), kept('tasks', setTasks), kept('adjustments', setAdj), kept('missing', setMissing)]
       .filter((at): at is number => typeof at === 'number');
     const keptInbox = peek<InboxFile[]>(key('inbox'));
     if (keptInbox) setInbox(keptInbox.value);
     if (times.length) setUpdated(Math.min(...times));
     const fresh = <T,>(part: string, get: () => Promise<T>, set: (v: Load<T>) => void) => settle(share(key(part), get)).then(set);
     await Promise.all([
-      fresh('balance', getCashBalance, setBalance), fresh(`summary:${ym}`, () => getMonthSummary(ym), setSummary), fresh('tasks', getAccountingTasks, setTasks),
+      owner ? fresh('balance', getCashBalance, setBalance) : Promise.resolve(), fresh(`summary:${ym}`, () => getMonthSummary(ym), setSummary), fresh('tasks', getAccountingTasks, setTasks),
       fresh('adjustments', getPendingAdjustments, setAdj), fresh('missing', getMissingDocuments, setMissing),
       settle(share(key('inbox'), getInboxFiles)).then(ib => setInbox(ib?.ok ? ib.value : [])),
     ]);
@@ -190,7 +192,8 @@ export default function FinanceScreen({ navigation, route }: any) {
     setDone(msg); setAdj(prev => (prev?.ok ? { ok: true, value: prev.value.filter(a => a.id !== id) } : prev));
     forget(hubKey(me.id, 'adjustments')); // a decided request never shows again from the kept list
   };
-  const denied = [balance, summary, tasks].every(x => x && !x.ok && errorStatus((x as any).error) === 403);
+  const owner = seesBalance(me.role);
+  const denied = (owner ? [balance, summary, tasks] : [summary, tasks]).every(x => x && !x.ok && errorStatus((x as any).error) === 403);
   const month = monthKey().split('-');
   const go = (name: string, params?: object) => { hapticFeedback.touch(); setPicking(false); navigation.navigate(name, params); };
 
@@ -202,8 +205,8 @@ export default function FinanceScreen({ navigation, route }: any) {
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
           {/* Làm lại Kế toán, đợt 5: one typed line, saved with the same steps as "Ghi khoản" (which stays below for the full forms). */}
           <QuickLineCard navigation={navigation} />
-          {/* The books balance is blue, like the web's Sổ quỹ "Số dư hệ thống cuối kỳ". */}
-          {balance === null ? <Skeleton height={124} borderRadius={theme.radius.card} />
+          {/* The books balance is blue, like the web's Sổ quỹ "Số dư hệ thống cuối kỳ". SUPER_ADMIN only (06/11/2026). */}
+          {!owner ? null : balance === null ? <Skeleton height={124} borderRadius={theme.radius.card} />
             : !balance.ok ? <Card><Text style={s.error}>Chưa tải được số dư.</Text></Card>
             : balance.value === null ? <Card><Text style={s.body}>Chưa thiết lập số dư đầu kỳ (làm trên web Kế toán › Thiết lập › Sổ quỹ ACB (cũ)).</Text></Card>
             : <FigureTile size="lg" tint="blue" icon={Landmark} label="Số dư Sổ quỹ ACB (tính từ số dư đầu kỳ)" value={Math.round(Number(balance.value) || 0)} format={n => vnd(n)}
