@@ -111,13 +111,19 @@ export async function create(tx: DB, actor: Actor, input: any) {
   const pattern = fold(input?.pattern);
   if (pattern.length < 4 || pattern.length > 120)
     throw new AccountingError("Ghi cụm chữ có trong nội dung giao dịch, từ 4 đến 120 ký tự (ví dụ: phi sms).", 400, { code: "RULE_PATTERN" });
-  const accounts = await tx.$queryRaw<any[]>`SELECT "id","type","holderType" FROM "AccountingAccount" WHERE "id"=${uuid(input?.accountId)} AND "organizationId"=${actor.organizationId}`;
+  const accounts = await tx.$queryRaw<any[]>`SELECT "id","type","holderType","name","bankName","accountLast4","statementKey","holderNote" FROM "AccountingAccount" WHERE "id"=${uuid(input?.accountId)} AND "organizationId"=${actor.organizationId}`;
   const account = accounts[0];
   if (!account) throw new AccountingError("Không tìm thấy tài khoản trong danh mục.", 404);
   if (account.type !== "BANK") throw new AccountingError("Quỹ tiền mặt không có sao kê ngân hàng.", 400);
   // the same privacy as labelling by hand: only the SUPER_ADMIN decides what lines on a personal account are
   if (account.holderType === "PERSONAL" && !seesPrivateDetail(actor.role))
     throw new AccountingError("Quy tắc cho tài khoản cá nhân do SUPER_ADMIN lập (để giữ kín các giao dịch riêng).", 403, { code: "PRIVATE_ACCOUNT_OWNER_ONLY" });
+  // A rule says what a line IS from its content. The account's own name, bank, number or holder sit on almost every line of
+  // that account, so words made only of those would label all its lines alike: an account in a person's name carries company
+  // business and the holder's own money side by side, and only its content (or the SUPER_ADMIN, line by line) tells them apart.
+  const own = new Set(fold([account.name, account.bankName, account.accountLast4, account.statementKey, account.holderNote].filter(Boolean).join(" ")).split(" ").filter(Boolean));
+  if (pattern.split(" ").every((w) => own.has(w)))
+    throw new AccountingError(`Cụm “${pattern}” chỉ là tên, số hoặc chủ của tài khoản này nên sẽ khớp gần như mọi giao dịch của tài khoản. Chọn cụm chữ nói nội dung giao dịch (ví dụ: phi sms).`, 400, { code: "RULE_ACCOUNT_NAME_ONLY" });
 
   // one writer at a time per organisation: two presses or two tabs never save two rules
   await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"bank-rule:" + actor.organizationId}))) l`;

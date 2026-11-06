@@ -16,16 +16,24 @@ export const ruleFits = (pattern: string, description: string) => {
   return p.length > 0 && ` ${fold(description)} `.includes(` ${p} `);
 };
 
-/** The words offered for a new rule: the first three words of the content that carry no number (dates, ids change each time). */
-export const suggestPattern = (description: string) =>
-  fold(description).split(" ").filter((w) => w && !/\d/.test(w)).slice(0, 3).join(" ");
+/** Words of the account's own name (bank, holder): they sit on almost every line of that account, so never a rule by themselves. */
+const ownWords = (accountName?: string | null) => new Set(fold(accountName ?? "").split(" ").filter(Boolean));
 
-/** What stops "save as a rule", in plain words, or "" when it can be sent. */
-export function ruleProblem(pattern: string, description: string): string {
+/** The words offered for a new rule: the first three words of the content that carry no number (dates, ids change each time)
+ *  and are not the account's own name (an account in a person's name carries company business and the holder's own money). */
+export const suggestPattern = (description: string, accountName?: string | null) => {
+  const own = ownWords(accountName);
+  return fold(description).split(" ").filter((w) => w && !/\d/.test(w) && !own.has(w)).slice(0, 3).join(" ");
+};
+
+/** What stops "save as a rule", in plain words, or "" when it can be sent. The server checks the same, and the holder note too. */
+export function ruleProblem(pattern: string, description: string, accountName?: string | null): string {
   const p = fold(pattern);
   if (p.length < 4) return "Ghi cụm chữ có trong nội dung, ít nhất 4 ký tự (ví dụ: phi sms).";
   if (p.length > 120) return "Cụm chữ tối đa 120 ký tự.";
   if (!ruleFits(p, description)) return "Nội dung giao dịch này không có cụm chữ đó.";
+  const own = ownWords(accountName);
+  if (own.size && p.split(" ").every((w) => own.has(w))) return "Cụm chữ này chỉ là tên tài khoản hoặc tên chủ tài khoản. Thêm chữ nói nội dung giao dịch.";
   return "";
 }
 

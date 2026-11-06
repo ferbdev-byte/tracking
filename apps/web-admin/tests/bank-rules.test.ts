@@ -42,6 +42,21 @@ test("the suggested words skip numbers (dates and ids change every time) and fit
   assert.match(ruleProblem("tien dien", "PHI SMS"), /không có cụm chữ/);
 });
 
+test("an account in a person's name: the suggestion skips the account's own name, and words made only of it are refused", () => {
+  assert.equal(suggestPattern("LE THANH DUY CHUYEN TIEN CHO KE TOAN", "ACB Lê Thanh Duy"), "chuyen tien cho");
+  assert.equal(suggestPattern("PHI SMS BANKING ACB THANG 10", "ACB kế toán"), "phi sms banking");
+  assert.match(ruleProblem("le thanh duy", "LE THANH DUY CHUYEN TIEN", "ACB Lê Thanh Duy"), /chỉ là tên tài khoản/);
+  assert.match(ruleProblem("acb ke toan", "CK ACB KE TOAN 0900", "ACB kế toán"), /chỉ là tên tài khoản/);
+  assert.equal(ruleProblem("chuyen tien cho", "LE THANH DUY CHUYEN TIEN CHO KE TOAN", "ACB Lê Thanh Duy"), "");
+  assert.equal(ruleProblem("le thanh duy", "LE THANH DUY chuyen tien", "ACB doanh nghiệp"), "", "a sender's name on another account is that line's content");
+  const w = src("BankWorklist.tsx");
+  assert.ok(w.includes("suggestPattern(l.description, l.accountName)"));
+  const calls = w.match(/ruleProblem\([^)]*\)/g) || [];
+  assert.equal(calls.length, 3, "the warning, its text and the save button");
+  assert.ok(calls.every((c) => c === "ruleProblem(asRule[l.id].pattern, l.description, l.accountName)"), calls.join(" | "));
+  assert.ok(server.includes('{ code: "RULE_ACCOUNT_NAME_ONLY" }'), "the server refuses it too (and also checks the holder note and the account number)");
+});
+
 test("Ngân hàng › Cần xử lý: save-as-rule only for company labels, the line says which rule labelled it, undo is one press", () => {
   const w = src("BankWorklist.tsx");
   assert.ok(w.includes("{pick[l.id] && canRule(pick[l.id]) && l.accountId && ("), "the tick only shows for a label a rule may give");

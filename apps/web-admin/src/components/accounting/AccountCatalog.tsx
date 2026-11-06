@@ -262,7 +262,7 @@ export default function AccountCatalog() {
                 </>
               )}
               {form.type === "CASH" && <p className="acct-hint sm:col-span-2 mb-3">Quỹ tiền mặt không có ngân hàng hay số tài khoản.</p>}
-              <Field id={`${uid}-holder`} label="Chủ tài khoản (theo khai báo)" hint="Chỉ để mô tả. Hệ thống không dùng mục này để cấp hay chặn quyền.">
+              <Field id={`${uid}-holder`} label="Chủ tài khoản (theo khai báo)" hint="Người đứng tên tài khoản. Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi SUPER_ADMIN phân loại như vậy. Với tài khoản cá nhân, nội dung dòng chưa phân loại chỉ SUPER_ADMIN xem.">
                 <select id={`${uid}-holder`} className={inputStyle} value={form.holderType} onChange={(e) => set({ holderType: e.target.value as Form["holderType"] })}>
                   {Object.entries(holderLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>

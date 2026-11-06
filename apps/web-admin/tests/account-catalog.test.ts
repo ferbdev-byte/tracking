@@ -83,5 +83,9 @@ test("screen: success notice appears only after the server answered; treatment s
   assert.ok(save.indexOf("await request(") < save.indexOf("setNotice("));
   assert.match(src, /disabled=\{!canDecideTreatment\}/);
 });
+test("the holder is who the account is in the name of, never what a transaction is", () => {
+  assert.match(src, /Mục này không làm giao dịch thành khoản riêng: giao dịch chỉ là khoản riêng khi SUPER_ADMIN phân loại như vậy\./);
+  assert.doesNotMatch(src, /không dùng mục này để cấp hay chặn quyền/, "the old hint said the holder changed nothing; it hides unclassified lines from the accountant");
+});
 
 console.log(`\n${passed} tests passed (account catalogue)`);

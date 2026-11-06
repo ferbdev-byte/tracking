@@ -137,7 +137,7 @@ export default function BankWorklist() {
                       <option value="">Chọn loại…</option>
                       {labelsFor(l.direction).filter((k) => k !== "UNCLASSIFIED").map((k) => <option key={k} value={k}>{classLabelFor(k, giver)}</option>)}
                     </select>
-                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim()))) || (ruleOn(l) && !!ruleProblem(asRule[l.id].pattern, l.description))} onClick={() => void run(async () => {
+                    <button type="button" className={primaryStyle} disabled={busy || !pick[l.id] || (pick[l.id] === "PERSONAL" && (!personal[l.id]?.sure || (personal[l.id]?.needReason && !personal[l.id]?.note.trim()))) || (ruleOn(l) && !!ruleProblem(asRule[l.id].pattern, l.description, l.accountName))} onClick={() => void run(async () => {
                       if (ruleOn(l)) {
                         // đợt 5: save the rule; the server labels this line and the waiting lines it fits (only classifies)
                         const r = await call("/bank/rules", { id: asRule[l.id].id, accountId: l.accountId, direction: l.direction, pattern: asRule[l.id].pattern, classification: pick[l.id], fromLineId: l.id });
@@ -157,12 +157,12 @@ export default function BankWorklist() {
                     {pick[l.id] && <span className="acct-caption">{labelMeaning[pick[l.id]]}</span>}
                     {pick[l.id] && canRule(pick[l.id]) && l.accountId && (
                       <div className="flex w-full flex-col gap-1">
-                        <label className="acct-check"><input type="checkbox" checked={!!asRule[l.id]?.on} onChange={(e) => { const on = e.target.checked; setAsRule((cur) => ({ ...cur, [l.id]: { on, pattern: cur[l.id]?.pattern ?? suggestPattern(l.description), id: cur[l.id]?.id ?? crypto.randomUUID() } })); }} /> Lưu thành quy tắc: lần sau tự phân loại như vậy các giao dịch {directionText(l.direction).toLowerCase()} của tài khoản này có cụm chữ</label>
+                        <label className="acct-check"><input type="checkbox" checked={!!asRule[l.id]?.on} onChange={(e) => { const on = e.target.checked; setAsRule((cur) => ({ ...cur, [l.id]: { on, pattern: cur[l.id]?.pattern ?? suggestPattern(l.description, l.accountName), id: cur[l.id]?.id ?? crypto.randomUUID() } })); }} /> Lưu thành quy tắc: lần sau tự phân loại như vậy các giao dịch {directionText(l.direction).toLowerCase()} của tài khoản này có cụm chữ</label>
                         {asRule[l.id]?.on && (
                           <>
                             <input aria-label="Cụm chữ của quy tắc" className={inputStyle} maxLength={120} value={asRule[l.id].pattern} onChange={(e) => setAsRule((cur) => ({ ...cur, [l.id]: { ...cur[l.id], pattern: e.target.value, id: crypto.randomUUID() } }))} />
-                            {ruleProblem(asRule[l.id].pattern, l.description)
-                              ? <span className="acct-error">{ruleProblem(asRule[l.id].pattern, l.description)}</span>
+                            {ruleProblem(asRule[l.id].pattern, l.description, l.accountName)
+                              ? <span className="acct-error">{ruleProblem(asRule[l.id].pattern, l.description, l.accountName)}</span>
                               : <span className="acct-caption">Quy tắc chỉ phân loại: không tạo hồ sơ, không ghép. Giao dịch tự phân loại có nút Hoàn tác.</span>}
                           </>
                         )}
