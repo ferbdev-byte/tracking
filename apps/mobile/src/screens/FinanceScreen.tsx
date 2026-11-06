@@ -17,6 +17,7 @@ import {
 import { forget, peek, share } from '../api/cacheFirst';
 import { dayLabel } from '../api/salaryAdvance';
 import { getInboxFiles, groupDigits, InboxFile, loadUnsent, QUICK_TEXT, Unsent } from '../api/accountingEntry';
+import QuickLineCard from '../components/QuickLineCard';
 
 const c = theme.colors;
 type Me = { id: string | null; role: string | null };
@@ -199,6 +200,8 @@ export default function FinanceScreen({ navigation, route }: any) {
       <ScrollView contentContainerStyle={[s.content, asTab && { paddingBottom: TAB_BAR_HEIGHT + 48 }]} showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
+          {/* Làm lại Kế toán, đợt 5: one typed line, saved with the same steps as "Ghi khoản" (which stays below for the full forms). */}
+          <QuickLineCard navigation={navigation} />
           {/* The books balance is blue, like the web's Sổ quỹ "Số dư hệ thống cuối kỳ". */}
           {balance === null ? <Skeleton height={124} borderRadius={theme.radius.card} />
             : !balance.ok ? <Card><Text style={s.error}>Chưa tải được số dư.</Text></Card>

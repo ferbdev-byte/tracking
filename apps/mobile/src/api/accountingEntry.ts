@@ -6,6 +6,8 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthToken } from '../services/TokenStorage';
+import type { LineParty } from '../accounting/quickLine';
+import type { QuickRecord } from '../accounting/quickLinePlan';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const BASE = `${API_URL}/api/v1/accounting`;
@@ -175,7 +177,7 @@ export const STEP_TEXT: Record<QuickStep, string> = { create: 'Lưu hồ sơ', p
  * The steps still to do for this form, read from the record as the server has it now: a retry after a dropped connection
  * skips what was already written (the record, its photo, the recording, the payment) instead of doing it twice.
  */
-export function quickSteps(entry: Pick<EntrySnapshot, 'status' | 'documents' | 'paid'> | null, f: QuickForm, payNow: boolean): QuickStep[] {
+export function quickSteps(entry: Pick<EntrySnapshot, 'status' | 'documents' | 'paid'> | null, f: Pick<QuickForm, 'photoUri'>, payNow: boolean): QuickStep[] {
   const todo: Record<QuickStep, boolean> = {
     create: !entry,
     photo: !!f.photoUri && !(entry && Number(entry.documents) > 0),
@@ -233,3 +235,56 @@ export const KIND_TEXT: Record<string, string> = {
   INCOME: 'Thu tiền', EXPENSE: 'Chi tiền', ADVANCE: 'Ứng tiền công việc', RECEIVABLE: 'Phải thu', PAYABLE: 'Phải trả', PAYROLL: 'Lương',
   TRANSFER_OUT: 'Chuyển tiền đi', TRANSFER_IN: 'Nhận tiền chuyển',
 };
+
+// ---------- Ghi nhanh (làm lại Kế toán, đợt 5): one typed line, the same steps as the quick entry ----------
+/** Partners with how money last moved with them and their last group (read only; the web's /quick/context). */
+export async function getQuickContext(): Promise<LineParty[]> {
+  const r = await axios.get(`${BASE}/quick/context`, { headers: await auth(), timeout: 30000 });
+  return Array.isArray(r.data?.parties) ? r.data.parties : [];
+}
+export interface PossibleDuplicate { id: string; title: string; amount: string; date: string; creatorName: string }
+/** "Có thể đã nhập rồi": records with the same amount, day and partner (a warning only, as on the web). */
+export async function duplicateCheck(r: Pick<QuickRecord, 'amount' | 'date' | 'partyId' | 'party'>): Promise<PossibleDuplicate[]> {
+  const params: Record<string, string> = { amount: r.amount, date: r.date, ...(r.partyId ? { partyId: r.partyId } : { party: r.party }) };
+  const res = await axios.get(`${BASE}/entries/duplicate-check`, { headers: await auth(), params, timeout: 30000 });
+  return res.data?.data || [];
+}
+/** The records "Ghi nhanh" asks a document for, as the web form: saved now, the receipt added later. */
+const NEEDS_DOCUMENT = ['EXPENSE', 'PAYABLE'];
+/**
+ * Save a "Ghi nhanh" record with the quick entry's own steps, in the order the server needs: record → "ghi nhận" → one
+ * payment line when the money already moved. The ids are made once per line on the phone, and the steps still to do are
+ * read from the server first, so pressing again after a dropped connection finishes the job and never writes twice.
+ */
+export async function recordQuickLine(r: QuickRecord, ids: { entryId: string; payId: string }, onStep?: (step: QuickStep) => void) {
+  const payNow = r.paid && (r.method === 'CASH' || (r.method === 'BANK' && !!r.accountId));
+  const first = await getEntry(ids.entryId);
+  const steps = quickSteps(first?.entry ?? null, { photoUri: '' }, payNow);
+  const version = async () => {
+    const v = await getEntry(ids.entryId);
+    if (!v) throw new Error('Không tìm thấy hồ sơ vừa lưu. Tải lại rồi thử lại.');
+    return v.entry.version;
+  };
+  for (const step of steps) {
+    onStep?.(step);
+    if (step === 'create') {
+      await axios.post(`${BASE}/entries`, {
+        id: ids.entryId, kind: r.kind, title: r.title.trim(),
+        // a partner from the list goes by id; a chi/thu nobody in particular says so; an advance names the employee
+        ...(r.partyId ? { partyId: r.partyId } : r.noParty ? { noParty: true } : { party: r.party.trim() }),
+        category: r.category, workplace: '', amount: r.amount, date: r.date,
+        dueDate: ['PAYABLE', 'RECEIVABLE'].includes(r.kind) ? r.dueDate : '', note: r.note,
+        missingDocumentReason: NEEDS_DOCUMENT.includes(r.kind) ? MISSING_DOCUMENT_LATER : '',
+      }, { headers: await auth(), timeout: 30000 });
+    } else if (step === 'post') {
+      await axios.post(`${BASE}/entries/${ids.entryId}/transition`, { action: 'POST', version: await version(), note: '' }, { headers: await auth(), timeout: 30000 });
+    } else if (step === 'pay') {
+      await axios.post(`${BASE}/entries/${ids.entryId}/payments`, {
+        id: ids.payId, version: await version(), amount: r.amount, date: r.date, method: r.method,
+        reference: paymentReference(r.kind === 'INCOME' ? 'INCOME' : 'EXPENSE', ids.payId, r.date), note: '', bankBalanceAfter: '',
+        ...(r.method === 'BANK' ? { accountId: r.accountId } : {}),
+      }, { headers: await auth(), timeout: 30000 });
+    }
+  }
+  return { entryId: ids.entryId, paid: payNow };
+}
