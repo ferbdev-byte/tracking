@@ -23,6 +23,8 @@ export function inboxDestination(type: string, resourceId?: string | null): Dest
   if (type === 'TASK_ASSIGNED') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'mine' } } };
   if (type === 'TASK_DONE') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } };
   if (type === 'LEAVE_DECISION') return { screen: 'LeaveScreen', params: { tab: 'mine' } };
+  // Kế toán, đợt 5: resourceId is the reminder's kind
+  if (type === 'ACCOUNTING_REMINDER') return resourceId === 'MISSING_DOCUMENT' ? { screen: 'Documents' } : { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
   return null;
 }
 

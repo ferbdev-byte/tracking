@@ -10,7 +10,7 @@ import {useFunder,classLabelFor} from "./funderName";
 import {Drawer} from "../calm/Drawer";
 import {StateBlock} from "../calm/StateBlock";
 import {errorWithFix} from "../guide/errorCatalog";
-type Row={id:string;account:string;accountName?:string|null;reference:string;referenceSource?:string;date:string;direction:string;amount:string;balanceAfter?:string|null;classification?:string;description:string;movementId:string|null;reversed:boolean;title?:string};
+type Row={id:string;account:string;accountName?:string|null;reference:string;referenceSource?:string;date:string;direction:string;amount:string;balanceAfter?:string|null;classification?:string;description:string;movementId:string|null;reversed:boolean;title?:string;classifiedByRuleId?:string|null};
 type Movement={id:string;amount:string;direction:string;reference:string;title:string;party:string};
 const API=process.env.NEXT_PUBLIC_API_URL||"http://localhost:4000";
 /** KT-DS · /accounting/bank — Đối soát (Calm Enterprise). Logic/API giữ nguyên bản cũ; chỉ đổi vỏ: drawer nhập sao kê, drawer khớp, dải tab trạng thái, bộ lọc nâng cao gập. Không có cổng quyền client (AC-002 giữ nguyên). */
@@ -70,7 +70,7 @@ export default function BankReconciliation(){
       <td className="acct-td-num acct-ok">{r.direction==="IN"?money(r.amount):""}</td>
       <td className="acct-td-num">{r.direction==="OUT"?money(r.amount):""}</td>
       <td className="acct-td-num">{r.balanceAfter!=null?money(r.balanceAfter):""}</td>
-      <td>{r.movementId?<span className="acct-caption">Theo hồ sơ thu/chi</span>:<select aria-label={"Phân loại giao dịch "+r.reference} className={inputStyle} value={r.classification||"UNCLASSIFIED"} disabled={busy} onChange={e=>e.target.value==="PERSONAL"?askPersonal([r.id]):void classify([r.id],e.target.value)}>{allowedLabels(dir).map(k=><option key={k} value={k}>{labelOf(k)}</option>)}</select>}</td>
+      <td>{r.movementId?<span className="acct-caption">Theo hồ sơ thu/chi</span>:<select aria-label={"Phân loại giao dịch "+r.reference} className={inputStyle} value={r.classification||"UNCLASSIFIED"} disabled={busy} onChange={e=>e.target.value==="PERSONAL"?askPersonal([r.id]):void classify([r.id],e.target.value)}>{allowedLabels(dir).map(k=><option key={k} value={k}>{labelOf(k)}</option>)}</select>}{!r.movementId&&r.classifiedByRuleId&&<span className="acct-caption"> Tự phân loại theo quy tắc</span>}</td>
       <td>{r.reversed?<span className="acct-danger-text">Cần kiểm tra: khoản đã đảo</span>:r.movementId?<span className="acct-ok">Đã khớp · {r.title}</span>:<span className="acct-warn-text">Chưa khớp</span>}</td>
       <td><button type="button" disabled={busy} className="acct-btn acct-btn--sm" aria-label={(r.movementId?"Gỡ khớp giao dịch ":"Đối soát giao dịch ")+r.reference} onClick={()=>{setSelected(r);setMovement("");setConfirm(false);setNote("");setError("");}}>{r.movementId?"Gỡ khớp":"Đối soát"}</button></td>
      </tr>;})}</tbody>
