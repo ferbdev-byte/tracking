@@ -129,7 +129,8 @@ async function main() {
     const wrong = await login(`lg_${tag}`, 'not-the-password');
     assert.equal(wrong.status, 401);
     assert.deepEqual(wrong.json, REFUSED);
-    for (const probe of [`%${tag}`, `l__${tag}`, `ec%${tag}`, `lg%`, '%', `${tag}\\`]) {
+    // `lg\` starts real names: under ILIKE a trailing escape over a longer name was a database error (500).
+    for (const probe of [`%${tag}`, `l__${tag}`, `ec%${tag}`, `lg%`, '%', 'lg\\']) {
       const r = await login(probe);
       assert.equal(r.status, 401, `${probe}: ${r.status} ${JSON.stringify(r.json)}`);
       assert.deepEqual(r.json, REFUSED, probe);
