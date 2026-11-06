@@ -133,7 +133,9 @@ test("the review step says what will happen, including that no bank money moves"
 const ws = readFileSync(join(__dirname, "../src/components/accounting/AccountingWorkspace.tsx"), "utf8");
 const mywork = readFileSync(join(__dirname, "../src/components/accounting/MyWork.tsx"), "utf8");
 test("source contract: one write at a time, in order; ids made once so a retry never creates or pays twice; success only after the server", () => {
-  const fn = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  // recordEntry(input?) — "Ghi nhanh" hands it a Draft: the same steps, never an earlier form's finished steps
+  const fn = ws.match(/async function recordEntry\(input\?: Draft\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  assert.match(fn, /const done: RecordStepId\[\] = !input && progress\?\.done \? \[\.\.\.progress\.done\] : \[\];/, "a quick line starts from no finished step");
   const at = (s: string) => { const i = fn.indexOf(s); assert.ok(i >= 0, s); return i; };
   // the files go up through attachFiles (shared with "Lưu nháp"): one at a time, each counted only once the server confirmed it
   assert.ok(at('request("/entries", { method: "POST"') < at("attachFiles(") && at("attachFiles(") < at("/transition`") && at("/transition`") < at("/payments`"));
@@ -154,7 +156,7 @@ test("'Việc hôm nay' never writes; the old second menu is gone; job screens c
 
 test("written quick guide: covers the daily jobs, names the real buttons, never claims the system moves money", () => {
   const all = JSON.stringify(QUICK_GUIDE);
-  for (const s of ["Việc hôm nay", "Ghi khoản chi", "Ứng tiền công việc", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
+  for (const s of ["“Hôm nay”", "“Sổ thu chi” › “Ứng tiền”", "Ghi khoản chi", "Ứng tiền công việc", "Ghi khoản phải trả", "Lập hồ sơ thanh toán", "Chưa thiết lập tài khoản ngân hàng", "Báo sai sót"]) assert.ok(all.includes(s), s);
   assert.match(all, /không chuyển tiền ngân hàng/);
   assert.ok(!/sếp|co-founder|S\d{1,2}\b/i.test(all));
 });

@@ -31,7 +31,7 @@ export default function AccountingGuide() {
             <p className="acct-lead">Phần đầu: các việc hằng ngày, viết theo đúng nút trên màn hình. Phần sau: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền, báo cáo và thiết lập.</p>
           </div>
           <div className="acct-actions">
-            <Link href="/accounting" className="acct-btn">← Về Việc hôm nay</Link>
+            <Link href="/accounting" className="acct-btn">← Về Hôm nay</Link>
             <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn hình ảnh (.html)</a>
           </div>
         </header>

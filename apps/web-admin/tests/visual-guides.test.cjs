@@ -47,7 +47,8 @@ assert.ok(total >= 80, `detailed coverage (${total} steps)`);
 const accounting = JSON.parse(read('src/components/guide/visual/accounting.json'));
 const shell = read('src/components/accounting/AccountingShell.tsx');
 const sections = [...shell.matchAll(/\{ id: "([a-z]+)", label: "([^"]+)"/g)].map((m) => m[1]);
-assert.deepEqual(sections, ['overview', 'cash', 'advances', 'debts', 'payroll', 'data', 'bank', 'cashflow', 'reports', 'settings']);
+// làm lại Kế toán, đợt 2: the five areas + Thiết lập, then the pages inside Sổ thu chi and Báo cáo
+assert.deepEqual(sections, ['overview', 'cash', 'bank', 'payroll', 'reports', 'settings', 'cash', 'advances', 'debts', 'data', 'reports', 'cashflow']);
 // the five daily job screens (accounting UX redesign) explain themselves on the page ("Cách làm"); the other tabs open a picture guide
 // "Chứng từ & dữ liệu" (Giai đoạn 2) explains itself too: numbered steps on the page, no picture chapter (guide={false})
 const pictureTabs = sections.filter((id) => !['overview', 'cash', 'advances', 'debts', 'payroll', 'data'].includes(id));
