@@ -221,3 +221,15 @@ Những dòng này bị loại ngay trong câu truy vấn của API, nên không
 | `22-ke-toan-sao-ke-chi-xem.jpg` | `31-chu-sao-ke-doi-soat.jpg` |
 | `23-ke-toan-sao-ke-tk-ca-nhan.jpg`: 1 dòng công ty, tổng 420.000 đ | `32-chu-sao-ke-tk-ca-nhan.jpg`: 2 dòng, có khoản riêng 990.000 đ và cột số dư |
 | `24-ke-toan-mo-can-xu-ly.jpg`: "Mục này chỉ SUPER_ADMIN xem" | |
+
+**Phát hành vòng 2** (API trước, web sau):
+1. **API:** `61a69ee9` là commit chỉ có API, đặt trên `01861043`; cây `apps/api-server/src` y hệt `f10d8404` đã test. Render Manual Deploy bắt đầu 19:53 và báo **"Deploy succeeded · Live"** sau khoảng 4 phút.
+2. **Web:** commit gộp `dca447e3` có hai cha `61a69ee9` và `d2ee0bc0`; cây y hệt nhánh đã test.
+   - Vercel production `tracking-2rf3jrj8j…`: Ready.
+   - JS đang chạy có "Sao kê (chỉ xem)" (trang `/accounting/bank`) và "Không bắt buộc. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ." (trang `/accounting`).
+3. **App:** vòng này không đổi app, nên không gửi OTA. Điện thoại vẫn dùng nhóm `4d9dccb0`.
+
+**Quay lại vòng 2:**
+- API: trên Render, deploy lại `475ae59` (bản vòng 1);
+- web: `npx vercel@latest promote https://tracking-2uk7eov3n-cuongvongocfes-projects.vercel.app --yes` (bản vòng 1).
+- Không có migration.
