@@ -12,6 +12,7 @@ Mỗi phần một commit. Phát hành: xem mục 8.
 > **Cập nhật tối 06/11:** quyền mới của chủ (sao kê, số dư, báo cáo chỉ SUPER_ADMIN) đã lên production lúc 18:32, do phiên “Làm lại giao diện web theo taste-skill” làm.
 > - Quy tắc sao kê (mục 1a) giờ chỉ SUPER_ADMIN dùng.
 > - “Nhắc sao kê” (mục 1b) đã bỏ, nên kế toán chỉ còn nhắc công nợ và chứng từ.
+> - Sau đó, vòng 2 lên lúc 19:57: kế toán **xem được dòng sao kê của công ty, chỉ đọc**. Dòng riêng và số dư không gửi về cho kế toán. Nhập, phân loại, ghép sao kê và quy tắc vẫn chỉ SUPER_ADMIN. Xem `docs/accounting-ux/quyen-chi-super-admin/BAO-CAO.md`, mục “Vòng 2”.
 >
 > Kết quả kiểm chứng độc lập và hai bản sửa nhỏ: [KIEM-CHUNG-QUYEN-MOI.md](KIEM-CHUNG-QUYEN-MOI.md).
 
