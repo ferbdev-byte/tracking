@@ -152,9 +152,19 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
+## App v2 (owner 06/11/2026)
+
+"Làm lại hoàn toàn giao diện app … khá đi nhưng thân thiện, có animation, dễ dùng." Built with tasteskill's app-screen route (style: pastel-consumer — soft radii, pale tints by meaning). The colours above and the web's meaning tints are unchanged; what changed is the type, the shapes, the navy band and the motion. Where this section and an older paragraph below disagree, this section wins.
+
+- **Type.** Be Vietnam Pro (SIL OFL, `assets/fonts/`) in 400/500/600/700, loaded at boot (`services/AppFonts.ts`, at most 3 s) and applied to every `Text`/`TextInput` by weight (`theme/fonts.ts`; each weight is its own family on Android, so never stack `fontWeight` on a family). Scale: display 40/48 (the shift clock), page title 28/36, section and route 18/26, figure 22/30, large figure 28/36, body 16/24, dense 14/21, caption 13/19. Nothing under 13 px; tabular figures for money and counts; no monospace for money.
+- **Navy band.** Hôm nay opens on a flat navy band (`theme.hero`): greeting, the shift clock, the day rail 07:30 → 17:30 (`components/home/ShiftRail.tsx`), GPS / points / sync and one white pill button. Ca làm, Tôi and Đăng nhập use the same navy as a card or band. Every colour on navy reads 4.5:1 (tested). White status-bar text only while such a screen is in front (`ui/LightStatusBar`).
+- **Shapes.** Cards 20, figure tiles 18, inputs and inner boxes 14, buttons, chips, filters and segmented controls are pills, bottom sheet 28. Surfaces at rest are flat with a 1 px `line`; only floating things cast a shadow (tab bar, sheet, toast, the white button on navy).
+- **Tab bar.** A white bar floating 10 px above the bottom edge (`navigation/TabBar.tsx`); a navy pill springs to the current tab, whose icon and label turn white. Screens pad their bottom by `TAB_BAR_HEIGHT`.
+- **Motion.** Press: sink to .96, spring back with a small overshoot (Button, Card .98, AnimatedButton). Screen open: blocks rise 14 px in 320 ms with a 50 ms stagger (`ScreenReveal`). The day rail fills in 900 ms; the tab pill slides; the sheet springs up. Native driver only; everything rests under Reduce Motion and never delays an attendance action.
+
 ## Typography
 
-Geist is the design font but is not bundled: the app uses the platform system font (no font download, Vietnamese diacritics render natively); figures use tabular numerals. Scale: page title 24/32 600, route title 18/24 600, section 16/24 600, body 14/20, body-strong 14/20 600, caption 12/16 500, overline 11/16 600 uppercase, large figure 28/36 600, amount 13/20 500. Legacy keys map onto it (`h1`=page title, `h2`=route title, `h3`=section, `caption`, `mono`=amount). Do not disable font scaling or truncate essential status explanations.
+(Before App v2.) Geist is the design font but is not bundled: the app uses the platform system font (no font download, Vietnamese diacritics render natively); figures use tabular numerals. Scale: page title 24/32 600, route title 18/24 600, section 16/24 600, body 14/20, body-strong 14/20 600, caption 12/16 500, overline 11/16 600 uppercase, large figure 28/36 600, amount 13/20 500. Legacy keys map onto it (`h1`=page title, `h2`=route title, `h3`=section, `caption`, `mono`=amount). Do not disable font scaling or truncate essential status explanations.
 
 ## Layout
 
@@ -187,7 +197,7 @@ Motion contract (unchanged by the Calm redesign): press scales to 0.96; entrance
 - Do not fabricate metrics or expose developer tools to ordinary users; prototype markers (ĐANG HỎNG, ĐỀ XUẤT, ?, THEO QUYỀN, DỮ LIỆU MẪU) never ship.
 - Do not run builds, OTA publication, deployments, database migrations or prohibited Git commands as part of this redesign.
 
-Assumptions: phone layouts from 360 px through tablet widths, native system fonts, existing navigation and route inventory, no new font/icon/animation dependency.
+Assumptions: phone layouts from 360 px through tablet widths, existing navigation and route inventory, no new native dependency (App v2 adds font files only; expo-font ships with Expo and is in the 1.0.6 APK).
 
 The FieldPulse mark is a flat F monogram cut out of a location pin (assets/fieldpulse-logo.svg and components/FieldPulseLogo.tsx); the Calm prototypes draw it in navy. Launcher PNG assets are unchanged by this redesign.
 

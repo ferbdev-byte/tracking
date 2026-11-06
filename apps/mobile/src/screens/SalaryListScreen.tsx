@@ -107,8 +107,9 @@ export default function SalaryListScreen({ navigation, route }: any) {
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{label}</Text>
-              {unread[key] ? <Chip label="MỚI" tone="info" /> : null}
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
+              {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
           );
         })}
@@ -143,6 +144,8 @@ const styles = StyleSheet.create({
   tabSelected: { backgroundColor: c.navy },
   tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600', color: c.inkMuted },
   tabTextSelected: { fontWeight: '700', color: c.onNavy },
+  newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
+  newDotOn: { backgroundColor: c.onNavy },
   pane: { flex: 1 },
   hidden: { display: 'none' },
   body: { gap: theme.spacing.s3 },

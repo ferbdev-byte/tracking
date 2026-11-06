@@ -12,19 +12,23 @@ const TAB_ICONS: Record<string, typeof Home> = {
 };
 
 // App v2 tab bar: a white bar floating 10 px above the bottom edge (radius 32, the one resting shadow), a navy pill that
-// slides to the current tab (spring), and the chosen icon grows a little (260 ms). Static under Reduce Motion.
+// slides to the current tab (spring). Each tab has a grey face and a white face that cross-fade as the pill arrives or
+// leaves (260 ms, the white one 90 ms late so the pill leads: white text never sits on the white bar), and the chosen
+// face grows a little. Static under Reduce Motion.
 const BAR_MARGIN = 12, BAR_PAD = 6;
-export function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+export function TabIcon({ focused, children, active }: { focused: boolean; children: React.ReactNode; active?: React.ReactNode }) {
   const reduceMotion = useReduceMotion();
   const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
   useEffect(() => {
     if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
-    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, easing: theme.motion.easing.taste, useNativeDriver: true, isInteraction: false });
+    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, delay: focused ? 90 : 0, easing: theme.motion.easing.taste, useNativeDriver: true, isInteraction: false });
     animation.start(); return () => animation.stop();
   }, [focused, progress, reduceMotion]);
   return (
-    <Animated.View style={[styles.tabIcon, { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.08] }) }] }]}>
-      {children}
+    <Animated.View style={[styles.tabFace, { transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.04] }) }] }]}>
+      <Animated.View style={[styles.tabFace, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>{children}</Animated.View>
+      {active ? <Animated.View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden
+        style={[StyleSheet.absoluteFill, styles.tabFace, { opacity: progress }]}>{active}</Animated.View> : null}
     </Animated.View>
   );
 }
@@ -58,7 +62,16 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
         const isFocused = state.index === index;
         const badge = options.tabBarBadge != null;
         const Icon = TAB_ICONS[route.name] || Home;
-        const color = isFocused ? theme.colors.onNavy : theme.colors.inkMuted;
+        // The same icon and label twice: grey on the bar, white on the pill (TabIcon cross-fades them).
+        const face = (color: string, on: boolean) => <>
+          <View style={styles.tabIcon}>
+            <Icon color={color} size={22} strokeWidth={on ? 2.2 : 1.8} />
+            {badge ? <View style={styles.tabDot} /> : null}
+          </View>
+          <Text style={[styles.tabText, { color }, on && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {options.title}
+          </Text>
+        </>;
 
         const onPress = () => {
           const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
@@ -80,13 +93,7 @@ export function BottomTabBar({ state, descriptors, navigation }: any) {
             aria-selected={isFocused}
             testID={`tab-${route.name}`}
           >
-            <TabIcon focused={isFocused}>
-              <Icon color={color} size={22} strokeWidth={isFocused ? 2.2 : 1.8} />
-              {badge ? <View style={styles.tabDot} /> : null}
-            </TabIcon>
-            <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-              {options.title}
-            </Text>
+            <TabIcon focused={isFocused} active={face(theme.colors.onNavy, true)}>{face(theme.colors.inkMuted, false)}</TabIcon>
           </TouchableOpacity>
         );
       })}
@@ -105,6 +112,7 @@ const styles = StyleSheet.create({
   tabPill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: 26, backgroundColor: c.navy },
   tabItem: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 2, gap: 2 },
   tabIcon: { width: 40, height: 26, alignItems: 'center', justifyContent: 'center' },
+  tabFace: { alignItems: 'center', justifyContent: 'center', gap: 2, alignSelf: 'stretch' },
   tabDot: { position: 'absolute', top: -1, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
   tabText: { fontSize: 12, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
   tabTextActive: { fontWeight: '700' },

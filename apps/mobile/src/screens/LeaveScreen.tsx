@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
   cardBtn: { marginTop: theme.spacing.s3 },
   actionsRow: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.s3, alignItems: 'center' },
   checkHit: { width: 44, height: 44, marginLeft: -theme.spacing.s3, alignItems: 'center', justifyContent: 'center' },
-  checkbox: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
   bulkBar: { position: 'absolute', left: theme.spacing.md, right: theme.spacing.md, bottom: theme.spacing.xl, padding: theme.spacing.s3, borderRadius: theme.radius.card, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, ...theme.shadows.drawer },
   bulkText: { ...theme.typography.bodyStrong, color: c.ink },
