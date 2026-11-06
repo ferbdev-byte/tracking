@@ -231,7 +231,7 @@ async function main() {
     assert.equal((await lineOf('S1')).classifiedByRuleId, smsRuleId);
   });
 
-  await test('Import: new lines the rules fit are labelled (bank history IMPORT → CLASSIFY); importing the file again changes nothing', async () => {
+  await test('Import: new lines the rules fit are labelled (bank history IMPORT + CLASSIFY by the rule); importing the file again changes nothing', async () => {
     const rows = [
       { date: day(-1), reference: 'S7', direction: 'OUT', amount: '11000', description: 'PHI SMS BANKING THANG 11/2026' },
       { date: day(-1), reference: 'S8', direction: 'OUT', amount: '300000', description: 'Tien an trua cong trinh' },
@@ -242,9 +242,12 @@ async function main() {
     const s7 = await lineOf('S7');
     assert.deepEqual([s7.classification, s7.classifiedByRuleId], ['EXPENSE', smsRuleId]);
     assert.equal((await lineOf('S8')).classification, 'UNCLASSIFIED');
-    const trail = (await db.$queryRaw`SELECT "action","detail" FROM "AccountingBankHistory" WHERE "transactionId"=${s7.id} ORDER BY "createdAt","id"`) as any[];
-    assert.deepEqual(trail.map((t) => t.action), ['IMPORT', 'CLASSIFY']);
-    assert.equal(trail[1].detail.ruleId, smsRuleId);
+    // Both rows are written in the import's one transaction, so they share "createdAt" (NOW() is the transaction start):
+    // their order is not observable. Check exactly one of each, and what the CLASSIFY row says.
+    const trail = (await db.$queryRaw`SELECT "action","detail" FROM "AccountingBankHistory" WHERE "transactionId"=${s7.id}`) as any[];
+    assert.deepEqual(trail.map((t) => t.action).sort(), ['CLASSIFY', 'IMPORT']);
+    const byRule = trail.find((t) => t.action === 'CLASSIFY').detail;
+    assert.deepEqual([byRule.before, byRule.after, byRule.ruleId], ['UNCLASSIFIED', 'EXPENSE', smsRuleId]);
     const again = await importRows('sa', acc1, rows);
     assert.deepEqual([again.imported, again.duplicate, again.autoClassified], [0, 2, 0]);
     assert.equal((await classifyHistory(s7.id)).length, 1);

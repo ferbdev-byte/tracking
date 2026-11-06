@@ -27,7 +27,8 @@ test("words are compared accent-free and whole, like the server", () => {
   assert.ok(ruleFits("Phí SMS", "phi sms banking"));
   assert.ok(!ruleFits("an", "THANH TOAN"), "never inside a word");
   assert.ok(!ruleFits("", "anything"));
-  const folding = (s: string) => (s.match(/normalize\("NFD"\)[^\n]*/) || [""])[0];
+  // line endings depend on the checkout (CRLF on Windows), the folding code must not
+  const folding = (s: string) => (s.replace(/\r/g, "").match(/normalize\("NFD"\)[^\n]*/) || [""])[0];
   assert.ok(folding(server).length > 40);
   assert.equal(folding(src("bankRuleLogic.ts")), folding(server), "same folding on the server");
 });
