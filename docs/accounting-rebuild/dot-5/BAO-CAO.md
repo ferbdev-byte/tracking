@@ -9,6 +9,12 @@ Ngày 06/11/2026. Nhánh `feat/accounting-rebuild` (worktree `C:\Users\CUONG\w1a
 
 Mỗi phần một commit. Phát hành: xem mục 8.
 
+> **Cập nhật tối 06/11:** quyền mới của chủ (sao kê, số dư, báo cáo chỉ SUPER_ADMIN) đã lên production lúc 18:32, do phiên “Làm lại giao diện web theo taste-skill” làm.
+> - Quy tắc sao kê (mục 1a) giờ chỉ SUPER_ADMIN dùng.
+> - “Nhắc sao kê” (mục 1b) đã bỏ, nên kế toán chỉ còn nhắc công nợ và chứng từ.
+>
+> Kết quả kiểm chứng độc lập và hai bản sửa nhỏ: [KIEM-CHUNG-QUYEN-MOI.md](KIEM-CHUNG-QUYEN-MOI.md).
+
 ## 1. Đã làm gì trên giao diện thật
 
 ### 1a. Quy tắc cho dòng sao kê lặp lại (web, Ngân hàng › Cần xử lý)

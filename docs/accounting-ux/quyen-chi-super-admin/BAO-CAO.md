@@ -1,5 +1,7 @@
 # Quyền khu Kế toán: sao kê, số dư, báo cáo chỉ SUPER_ADMIN xem (06/11/2026)
 
+> **Cập nhật tối 06/11 — kế toán xem sao kê công ty, chỉ đọc.** Chủ hỏi lại và trả lời hai lần là "Cho xem chỉ đọc", kể cả sau khi được báo rằng yêu cầu gửi cho phiên Kế toán ghi ngược lại. Phần dưới đây thay cho các dòng "Kế toán không thấy sao kê" ở những mục sau. Xem mục [Vòng 2](#vong-2-ke-toan-xem-sao-ke-chi-doc) ở cuối báo cáo.
+
 ## Quyết định của chủ (nguyên văn, 06/11/2026)
 
 1. Kế toán làm gì: *"Kế toán được tạo và xử lý hồ sơ thu chi, ứng tiền, công nợ và chứng từ của công ty; được xem các giao dịch cần thiết để đối soát nghiệp vụ công ty. SUPER_ADMIN xem toàn bộ hồ sơ, báo cáo, số dư và nhật ký. Giao dịch cá nhân trên tài khoản ACB không hiển thị chi tiết cho kế toán; hệ thống vẫn tính chúng vào phép đối chiếu số dư và chỉ hiện phần tổng cần thiết."*
@@ -176,3 +178,46 @@ Trên máy (dữ liệu thử): xem mục Trình duyệt ở trên. Tài khoản
 | `03-ke-toan-mo-ngan-hang.jpg`: "Mục này chỉ SUPER_ADMIN xem" | `12-chu-ngan-hang-can-xu-ly.jpg`: dòng sao kê đầy đủ |
 | `04-ke-toan-mo-bao-cao.jpg`, `05-ke-toan-mo-thiet-lap.jpg` | `13-…`, `14-chu-bao-cao.jpg`, `15-chu-thiet-lap.jpg` |
 | `06-ke-toan-huong-dan.jpg`: hướng dẫn không còn chương sao kê | |
+
+Ảnh 01 và 03 chụp trước vòng 2. Sau vòng 2, menu của kế toán có thêm "Ngân hàng"; xem ảnh 21–24.
+
+## Vòng 2: kế toán xem sao kê chỉ đọc
+
+**Quyết định:** chủ trả lời "Cho xem chỉ đọc", rồi xác nhận lại lần nữa sau khi được báo yêu cầu ngược lại gửi cho phiên Kế toán.
+
+**Kế toán thấy:**
+- Mục "Ngân hàng" mở trang **"Sao kê (chỉ xem)"** (`/accounting/bank`): các dòng sao kê của công ty, lọc theo kỳ, tài khoản, trạng thái; xuất được Excel.
+- Không có:
+  - nút nhập sao kê;
+  - đổi loại, chọn nhiều dòng;
+  - ghép, gỡ ghép;
+  - cột số dư sau giao dịch;
+  - link tới "Cần xử lý" hay Báo cáo.
+
+**Không bao giờ đến tay kế toán:**
+- dòng đã gắn "khoản riêng" (PERSONAL);
+- dòng còn chưa phân loại nằm trên tài khoản cá nhân.
+
+Những dòng này bị loại ngay trong câu truy vấn của API, nên không có trong danh sách, không có trong kết quả tìm theo chữ hay theo số tiền, không có trong số đếm, số tổng hay bản xuất Excel. Cột `balanceAfter` (số dư) trả về rỗng.
+
+**Vẫn chỉ SUPER_ADMIN:**
+- "Cần xử lý", nhập, xem trước, phân loại, ghép, ghép chắc chắn, quy tắc, nhật ký nhập;
+- kết nối ngân hàng, số liệu tiền, tiền cấp, báo cáo, sổ quỹ, thiết lập tài khoản.
+
+**Kèm theo:** sửa của phiên Kế toán `145cee85`. Trước đây, khi kế toán mở "Ghi tiền" trong hồ sơ, trang vẫn gọi số dư sổ quỹ (bị 403). Nay trang không gọi nữa và chỉ hiện câu "Không bắt buộc. SUPER_ADMIN dùng số này để đối chiếu với sổ quỹ."
+
+**Kiểm chứng vòng 2:**
+- **API:** chạy trên `p0test_scope`.
+  - Đạt: privacy-compat 4/4, accountant-role 11/11, wave1 23/23, bank-m1 19/19, bank-provider 36/36, bank-rules 14/14, các file kế toán khác như vòng 1. Typecheck đạt.
+  - `bank-polling`: có 1 lần lỗi ca khóa lease, lúc máy đang chạy song song test web và 2 server; chạy lại riêng 3 lần đều 15/15. Ca này không liên quan thay đổi.
+- **Web:** 77/78 file test đạt (`accounting-owner-scope` 11/11; lỗi duy nhất là lỗi cũ `calm-payroll`). Typecheck đạt, build đạt.
+- **Trình duyệt:** dữ liệu thử có thêm một tài khoản cá nhân với 1 dòng chi công ty 420.000 đ và 1 dòng riêng 990.000 đ. Kết quả ghi ở `anh/report-chi-xem.json`:
+  - kế toán thấy dòng công ty; không thấy dòng riêng, số dư, nút nhập hay nút ghép; không có lỗi API;
+  - SUPER_ADMIN thấy cả hai dòng, số dư và các nút.
+
+| Kế toán | SUPER_ADMIN |
+|---|---|
+| `21-ke-toan-menu-co-ngan-hang.jpg` | |
+| `22-ke-toan-sao-ke-chi-xem.jpg` | `31-chu-sao-ke-doi-soat.jpg` |
+| `23-ke-toan-sao-ke-tk-ca-nhan.jpg`: 1 dòng công ty, tổng 420.000 đ | `32-chu-sao-ke-tk-ca-nhan.jpg`: 2 dòng, có khoản riêng 990.000 đ và cột số dư |
+| `24-ke-toan-mo-can-xu-ly.jpg`: "Mục này chỉ SUPER_ADMIN xem" | |
