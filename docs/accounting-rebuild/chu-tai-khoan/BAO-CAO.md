@@ -4,7 +4,12 @@ Ngày 06/11/2026.
 
 - **Nhánh:** `fix/account-holder-not-personal` (worktree `C:\Users\CUONG\w1acct`), cắt từ `main` `ca6632b2`.
 - **Commit sửa:** `3b686838`.
-- **Phát hành:** chưa push, chưa deploy, theo yêu cầu "Không deploy".
+- **Phát hành:** chủ cho phát hành tối 06/11 ("Phát hành").
+  - `main` = `bf3d5223`, đẩy thẳng (fast-forward) từ `ca6632b2`.
+  - **Web:** Vercel Production "Active". Đã kiểm JS đang chạy trên `fieldpulse-baolong.vercel.app`: có câu gợi ý mới và câu báo quy tắc chỉ là tên chủ; câu gợi ý cũ không còn.
+  - **API:** Render deploy `dep-dbmva9uc6qcc73clfua0` từ `bf3d522`, bấm lúc 22:41, "Deploy live" lúc 22:45. Sau đó `/health` trả 200. Bước build ghi "No pending migrations to apply".
+  - **Mobile:** không đổi code, không gửi OTA.
+  - **Quay lại khi cần:** web dùng `npx vercel@latest promote <bản trước> --yes`; API deploy lại commit `61a69ee` trên Render. Không có migration nên không có gì phải gỡ.
 - **Dữ liệu production:** không đụng tới; không phân loại giao dịch thật nào.
 
 ## Kết luận
@@ -174,5 +179,5 @@ Database cục bộ `e2e_rebuild`: tài khoản "ACB Trần Thị Ngọc" và d�
 ## Tự nghiệm thu
 
 - **Đạt:** phần server, test HTTP trên database dựng từ migration, web và trình duyệt cục bộ.
-- **Chưa làm:** chưa chạy trên production vì chưa được phép deploy.
+- **Trên production:** chỉ kiểm bằng trạng thái deploy và JS đang chạy. Không tạo quy tắc, không phân loại giao dịch thật nào để thử, theo yêu cầu.
 - **Chủ cần làm:** kiểm cấu hình tài khoản (mục 6) và các quy tắc đã lưu (mục 5).
