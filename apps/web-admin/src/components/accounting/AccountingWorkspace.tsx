@@ -6,6 +6,7 @@ import ReceiptScan from "./ReceiptScan";
 import MyWork, { type Start } from "./MyWork";
 import { CatalogAccount, accountChoice, accountLabel, accountBlocker, defaultAccountId, withAccount, NO_BANK_ACCOUNT } from "./paymentAccount";
 import FourStatusBar from "./FourStatusBar";
+import ListStateChip from "./ListStateChip";
 import EntryWizard, { type RecordProgress } from "./EntryWizard";
 import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts, isBlank, NO_PARTY_LABEL, digitsOnly, groupDigits, signedDigits, groupSigned, payOf } from "./entryForm";
 import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
@@ -25,6 +26,8 @@ import {
   AccountingSubTabs,
   AccountingForbidden,
   AccountingChecking,
+  AreaSubNav,
+  areaOf,
   useWorklistCount,
   takeRequestedModule,
   takeRequestedEntry,
@@ -318,6 +321,31 @@ export default function AccountingWorkspace() {
     const saved = source ? null : loadLocalDraft(actor);
     setRestorable(saved && !isBlank(saved.draft) ? saved : null);
   };
+  /**
+   * "Ghi nhanh" (Hôm nay): the typed line arrives as the one-screen form's own Draft. The form opens with it, so every step,
+   * check and server answer shows exactly as when the form is filled by hand; `recordNow` then runs the same "Ghi" steps
+   * (new client-made ids, so pressing again or a retry never makes a second record or payment). Without `recordNow` the
+   * person adds details first ("Thêm chi tiết").
+   */
+  const startQuick = (value: Omit<Draft, "id">, recordNow: boolean) => {
+    if (busy) return;
+    const next: Draft = { ...value, id: crypto.randomUUID() };
+    setDraft(next);
+    setEditing(false);
+    setFormStep(0);
+    setMode("form");
+    setError("");
+    setPendingFiles([]);
+    setProgress(null);
+    setRecorded(null);
+    setRestorable(null);
+    paymentId.current = crypto.randomUUID();
+    uploadedCount.current = 0;
+    if (next.kind === "ADVANCE" && people === null)
+      request("/salary-advances/employees").then((r) => r.json()).then((d) => setPeople(Array.isArray(d.data) ? d.data : [])).catch(() => setPeople([]));
+    loadBankAccounts();
+    if (recordNow) void recordEntry(next);
+  };
   /** Company bank accounts for "chuyển khoản" (null while loading; an error keeps cash usable). */
   const loadBankAccounts = () => {
     setBankAccounts(null);
@@ -442,15 +470,18 @@ export default function AccountingWorkspace() {
    * Each step waits for the server; a step the server confirmed is never sent again. Ids are made here once, so a retry after a
    * timeout can neither create a second record nor a second payment. Nothing is reported as done before the server says so.
    */
-  async function recordEntry() {
-    if (!draft || editing) return;
-    const pay = payOf(draft);
+  async function recordEntry(input?: Draft) {
+    // `input`: a Draft handed over by "Ghi nhanh" — a new record without files, so nothing from an earlier form counts as done
+    const rec = input ?? draft;
+    if (!rec || (!input && editing)) return;
+    const files = input ? [] : pendingFiles;
+    const pay = payOf(rec);
     // saved without a file: the record says "thiếu chứng từ" (owner: save now, add the document later); no typed reference: a slip number
-    const body = withMissingDocumentReason(draft, pendingFiles.length);
-    const reference = pay.payReference.trim() || autoPaymentReference(draft.kind, draft.id, pay.payDate || draft.date);
-    const steps = recordSteps(draft.kind, pendingFiles.length, pay).map((s) => s.id);
-    const done: RecordStepId[] = progress?.done ? [...progress.done] : [];
-    const id = draft.id;
+    const body = withMissingDocumentReason(rec, files.length);
+    const reference = pay.payReference.trim() || autoPaymentReference(rec.kind, rec.id, pay.payDate || rec.date);
+    const steps = recordSteps(rec.kind, files.length, pay).map((s) => s.id);
+    const done: RecordStepId[] = !input && progress?.done ? [...progress.done] : [];
+    const id = rec.id;
     const current = async () => (await (await request(`/entries/${id}`)).json()) as Detail;
     setBusy(true);
     setError("");
@@ -463,23 +494,23 @@ export default function AccountingWorkspace() {
           await request("/entries", { method: "POST", body: JSON.stringify(toRequestBody(body)) });
           clearLocalDraft(actor, id);
         } else if (step === "documents") {
-          await attachFiles(request, id, pendingFiles, uploadedCount.current, (n) => { uploadedCount.current = n; });
+          await attachFiles(request, id, files, uploadedCount.current, (n) => { uploadedCount.current = n; });
         } else if (step === "post") {
           const d = await current();
           if (d.entry.status !== "APPROVED")
             await request(`/entries/${id}/transition`, { method: "POST", body: JSON.stringify({ action: "POST", version: d.entry.version, note: "" }) });
         } else if (step === "pay") {
           const d = await current();
-          const payload = { id: paymentId.current, version: d.entry.version, amount: draft.amount, date: pay.payDate || draft.date, method: pay.payMethod, reference, note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
+          const payload = { id: paymentId.current, version: d.entry.version, amount: rec.amount, date: pay.payDate || rec.date, method: pay.payMethod, reference, note: "", bankBalanceAfter: "", accountId: pay.payAccountId };
           await request(`/entries/${id}/payments`, { method: "POST", body: JSON.stringify(withAccount(payload, accountChoice(bankAccounts))) });
         }
         done.push(step);
       }
       setProgress({ done, running: null, failed: null, error: "" });
-      const v = payVerb(draft.kind);
+      const v = payVerb(rec.kind);
       setRecorded({
         id,
-        text: `Đã lưu và ghi nhận “${draft.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(draft.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== draft ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
+        text: `Đã lưu và ghi nhận “${rec.title.trim()}”${pay.paidNow === "yes" ? `, đã ghi lần ${v} ${money(rec.amount)} (${pay.payMethod === "BANK" ? "chuyển khoản" : "tiền mặt"}, ${reference})` : `. Chưa ghi tiền: khi tiền đã ${v}, bấm “Ghi đã ${v}” bên dưới`}${body !== rec ? ". Thiếu chứng từ: bổ sung ở tab Chứng từ của hồ sơ" : ""}. Hệ thống không chuyển tiền ngân hàng.`,
       });
       setNotice("");
       await load();
@@ -626,6 +657,8 @@ export default function AccountingWorkspace() {
         }}
       />
       <div className="acct-page">
+        {/* "Sổ thu chi" (đợt 2): Thu & Chi, Ứng tiền, Công nợ and Chứng từ & dữ liệu sit in one row inside the area */}
+        {areaOf(section) === "cash" && <AreaSubNav area="cash" active={section} onSelect={(target) => { if (!busy) switchModule(target); }} />}
         {/* The picture guides still show the previous layout of these five screens: they stay on the other tabs, here the help is on the page itself. */}
         {children}
       </div>
@@ -826,6 +859,8 @@ export default function AccountingWorkspace() {
           onSeeAll={(key) => switchModule(key === "SETTLEMENT" ? "advances" : ["OVERDUE", "DUE_SOON"].includes(key) ? "debts" : "cash", key as keyof typeof filters)}
           onOpenModule={(m, f) => switchModule(m, (f as keyof typeof filters) || undefined)}
           onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }}
+          onQuick={(d) => startQuick(d, true)}
+          onQuickForm={(d) => startQuick(d, false)}
           onWant={(w: Start) => {
             if (w === "advance") setAdvanceTab("work");
             // "Bắt đầu một việc" opens the same form with the right kind already chosen.
@@ -1029,7 +1064,8 @@ export default function AccountingWorkspace() {
                           )}
                         </td>
                         <td>
-                          <FourStatusBar entry={row} compact />
+                          {/* one word per row; the record itself still shows every dimension (FourStatusBar) */}
+                          <ListStateChip entry={row} />
                         </td>
                         <td className="whitespace-nowrap">
                           <p className={`acct-strong acct-num${overdue ? " acct-danger-text" : ""}`}>{money(balance(row))}</p>
@@ -1211,7 +1247,7 @@ export default function AccountingWorkspace() {
                 </p>
                 <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }}>
                   <button type="button" className={`${buttonStyle} acct-btn--sm`} disabled={busy} onClick={() => startForm(e.kind)}>{FORM_TITLE[e.kind] ?? "Ghi khoản"} khác</button>
-                  <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} disabled={busy} onClick={() => { closeDialog(); switchModule("overview"); }}>Về Việc hôm nay</button>
+                  <button type="button" className={`${buttonStyle} acct-btn--sm acct-btn--ghost`} disabled={busy} onClick={() => { closeDialog(); switchModule("overview"); }}>Về Hôm nay</button>
                 </div>
               </div>
             )}

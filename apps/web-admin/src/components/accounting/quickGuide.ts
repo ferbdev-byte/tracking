@@ -8,9 +8,9 @@ export type GuideSection = { id: string; title: string; steps: string[]; note?: 
 export const QUICK_GUIDE: GuideSection[] = [
   {
     id: "moi-ngay",
-    title: "Mỗi ngày bắt đầu ở “Việc hôm nay”",
+    title: "Mỗi ngày bắt đầu ở “Hôm nay”",
     steps: [
-      "Mở Kế toán. Trang đầu tiên là “Việc hôm nay”.",
+      "Mở Kế toán. Trang đầu tiên là “Hôm nay”.",
       "Xem hàng “Tiền công ty”: tiền đã cấp, đã chi, còn lại theo sổ, việc chưa đối soát, tạm ứng chưa quyết toán, cảnh báo.",
       "Làm danh sách “Việc cần xử lý” từ trên xuống. Mỗi dòng có một nút đưa đến đúng chỗ cần làm. Việc xong sẽ tự ẩn.",
       "Cần ghi một khoản mới: dùng các nút ở “Bắt đầu một việc” bên phải.",
@@ -34,19 +34,19 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "tam-ung",
     title: "Ứng tiền",
     steps: [
-      "Vào mục “Ứng tiền”. “Ứng lương” là trả trước một phần lương, tự trừ vào phiếu lương. “Ứng tiền công việc” là đưa trước để mua vật tư, đi công tác, sau đó quyết toán.",
+      "Vào “Sổ thu chi” › “Ứng tiền”. “Ứng lương” là trả trước một phần lương, tự trừ vào phiếu lương. “Ứng tiền công việc” là đưa trước để mua vật tư, đi công tác, sau đó quyết toán.",
       "Ứng lương: ở tab “Ứng lương”, chọn nhân viên, nhập số tiền ứng, bấm “Xác nhận ứng lương”. Khi đã chuyển tiền: bấm “Đã chuyển khoản” ở dòng đó.",
       "Ứng tiền công việc: ở tab “Ứng tiền công việc”, bấm “Ứng tiền công việc”, chọn nhân viên, nhập số tiền và mục đích, chọn đã đưa tiền chưa, rồi bấm “Ghi ứng tiền”.",
       "Khi người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng”, chọn “Quyết toán chi phí đã sử dụng”.",
       "Khi người nhận trả lại tiền thừa: mở khoản ứng, bấm “Quyết toán / hoàn ứng”, chọn “Đã nhận hoàn tiền”.",
-      "Khoản còn treo hiện ở “Việc hôm nay” cho đến khi quyết toán xong. Quyết toán chi phí không tạo thêm một lần chi.",
+      "Khoản còn treo hiện ở “Hôm nay” cho đến khi quyết toán xong. Quyết toán chi phí không tạo thêm một lần chi.",
     ],
   },
   {
     id: "cong-no",
     title: "Công nợ",
     steps: [
-      "Vào mục “Công nợ”: bấm “Ghi khoản phải trả” (công ty còn nợ nhà cung cấp) hoặc “Ghi khoản phải thu” (khách còn nợ công ty), nhớ ghi hạn thanh toán.",
+      "Vào “Sổ thu chi” › “Công nợ”: bấm “Ghi khoản phải trả” (công ty còn nợ nhà cung cấp) hoặc “Ghi khoản phải thu” (khách còn nợ công ty), nhớ ghi hạn thanh toán.",
       "Khi trả hoặc thu tiền: mở khoản nợ, bấm “Ghi đã trả” hoặc “Ghi đã thu”. Trả nhiều lần được; số còn lại hệ thống tự tính.",
       "Bộ lọc “Đến hạn hoặc quá hạn” cho biết khoản nào đến hạn trong 7 ngày tới hoặc đã qua hạn; “Quá hạn” chỉ hiện khoản đã qua hạn.",
     ],
@@ -66,14 +66,14 @@ export const QUICK_GUIDE: GuideSection[] = [
     title: "Sao kê và đối soát",
     steps: [
       "Cần chủ thiết lập tài khoản ngân hàng trước. Khi chưa có, màn hình ghi “Chưa thiết lập tài khoản ngân hàng…”; các việc thu, chi bằng tiền mặt, tạm ứng, công nợ vẫn làm bình thường.",
-      "Khi đã có: vào “Sao kê & đối soát”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
+      "Khi đã có: vào “Ngân hàng”, nhập file sao kê, phân loại từng dòng, rồi ghép dòng với hồ sơ.",
     ],
   },
   {
     id: "nhap-excel",
     title: "Nhập thu chi, công nợ từ Excel",
     steps: [
-      "Vào “Chứng từ & dữ liệu”, chọn tệp Excel (.xlsx) hoặc CSV. Chưa có mẫu thì bấm “Tải tệp mẫu”.",
+      "Vào “Sổ thu chi” › “Chứng từ & dữ liệu”, chọn tệp Excel (.xlsx) hoặc CSV. Chưa có mẫu thì bấm “Tải tệp mẫu”.",
       "Kiểm tra cột hệ thống đã nhận; sai thì chọn lại. Tệp không có cột Loại thì chọn loại cho mọi dòng.",
       "Đọc bảng xem trước: “Sẽ nhập”, “Có thể trùng” (tích “Vẫn nhập” nếu đúng là khoản khác), “Đã nhập trước”, “Lỗi”. Chưa có gì được lưu ở bước này.",
       "Bấm “Nhập dữ liệu”. Dòng lỗi: bấm “Tải danh sách lỗi”, sửa trong Excel rồi nhập lại; dòng đã nhập sẽ tự bỏ qua.",
@@ -104,7 +104,7 @@ export const QUICK_GUIDE: GuideSection[] = [
     id: "tim-lai",
     title: "Tìm lại hồ sơ, chứng từ, lịch sử",
     steps: [
-      "Vào “Thu & Chi”, “Ứng tiền” hoặc “Công nợ”, chọn tháng và gõ tên người hoặc nội dung vào ô tìm.",
+      "Vào “Sổ thu chi”, chọn “Thu & Chi”, “Ứng tiền” hoặc “Công nợ”, chọn tháng và gõ tên người hoặc nội dung vào ô tìm.",
       "Mở hồ sơ: tab “Chứng từ” để tải tệp, tab “Lịch sử” để xem ai đã làm gì, lúc nào.",
     ],
   },

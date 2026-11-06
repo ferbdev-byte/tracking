@@ -112,7 +112,7 @@ export const modules: {
       "Chọn người nhận hoặc trả tiền, nhập số tiền và nội dung, chọn đã trả chưa.",
       "Có chứng từ thì đính kèm; chưa có vẫn lưu được, bổ sung sau.",
       "Bấm Ghi. Không cần người khác duyệt.",
-      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Sao kê & đối soát”.",
+      "Khi có sao kê ngân hàng: ghép từng dòng với hồ sơ ở “Ngân hàng”.",
     ],
   },
   {
@@ -125,7 +125,7 @@ export const modules: {
       "Không trừ vào lương: khoản này được quyết toán bằng biên nhận.",
       "Người nhận nộp chứng từ: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn quyết toán chi phí.",
       "Có tiền thừa trả lại: mở khoản ứng, bấm “Quyết toán / hoàn ứng” và chọn đã nhận lại tiền.",
-      "Khoản còn treo hiện ở “Việc hôm nay” cho đến khi quyết toán xong.",
+      "Khoản còn treo hiện ở “Hôm nay” cho đến khi quyết toán xong.",
     ],
   },
   {
@@ -137,7 +137,7 @@ export const modules: {
       "Bấm “Ghi khoản phải trả” hoặc “Ghi khoản phải thu”: người liên quan, số tiền, nội dung, hạn thanh toán.",
       "Khi tiền về hoặc đi: mở khoản nợ, bấm “Ghi đã thu” hoặc “Ghi đã trả”.",
       "Trả nhiều lần được; số còn lại hệ thống tự tính.",
-      "Khoản đến hạn hoặc quá hạn hiện ở “Việc hôm nay”.",
+      "Khoản đến hạn hoặc quá hạn hiện ở “Hôm nay”.",
     ],
   },
   {

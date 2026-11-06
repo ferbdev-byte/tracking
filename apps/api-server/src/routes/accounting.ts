@@ -19,6 +19,8 @@ import * as workflow from "../services/accounting/workflow";
 import * as parties from "../services/accounting/parties";
 import * as accounts from "../services/accounting/accounts";
 import * as posting from "../services/accounting/bankPosting";
+import * as sureMatch from "../services/accounting/bankSureMatch";
+import { quickContext } from "../services/accounting/quickContext";
 import * as cofounder from "../services/bank/cofounder";
 import * as funding from "../services/bank/funding";
 import { maskBankRow, seesPrivateDetail } from "../services/accounting/privacy";
@@ -429,6 +431,8 @@ router.put(
     return res.json({ data });
   }),
 );
+/* Làm lại Kế toán, đợt 4: "Ghi nhanh" context — partners with how money last moved with them and their last group (read only). */
+router.get("/quick/context", safe(async (req, res) => res.json(await quickContext(prisma, actor(req).organizationId))));
 /* ─────────────── Phase 2: partner list (D-16), categories, duplicate warning ─────────────── */
 router.get(
   "/parties",
@@ -866,6 +870,9 @@ router.post("/bank/import",safe(async(req,res)=>{
 router.get("/bank/imports",safe(async(req,res)=>res.json({data:await statements.listImports(prisma,actor(req).organizationId,typeof req.query.accountId==="string"&&req.query.accountId?req.query.accountId:undefined)})));
 router.post("/bank/classify",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>statements.classify(tx,actor(req),req.body)))));
 router.get("/bank/worklist",safe(async(req,res)=>res.json(await cofounder.worklist(prisma,actor(req).organizationId,{accountId:req.query.accountId?uuid(req.query.accountId):null,role:actor(req).role}))));
+/* Làm lại Kế toán, đợt 3: "Ghép chắc chắn" — the sure pairs (read only), and matching only the pairs the person confirms. */
+router.get("/bank/sure-matches",safe(async(req,res)=>res.json({data:serialize(await sureMatch.surePairs(prisma,actor(req).organizationId))})));
+router.post("/bank/sure-matches",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>sureMatch.matchSurePairs(tx,actor(req),req.body),{timeout:60000}))));
 router.post("/bank/:id/create-entry",safe(async(req,res)=>res.status(201).json(await prisma.$transaction(tx=>posting.createEntryFromLine(tx,actor(req),req.params.id,req.body)))));
 router.get("/bank/:id/candidates",safe(async(req,res)=>res.json(serialize(await posting.candidatesFor(prisma,actor(req).organizationId,req.params.id,actor(req).role)))));
 router.post("/bank/:id/match",safe(async(req,res)=>res.json(await prisma.$transaction(tx=>bank.matchMovement(tx,actor(req),req.params.id,req.body)))));

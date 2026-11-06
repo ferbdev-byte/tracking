@@ -74,9 +74,12 @@ test("2. “Lưu nháp” ghi lý do thiếu chứng từ giống “Ghi”, nê
   assert.equal(withMissingDocumentReason(draft({ kind: "INCOME" }), 0).missingDocumentReason, "", "income needs no document");
   const ws = src("AccountingWorkspace.tsx");
   const save = ws.match(/async function saveDraft\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
-  const record = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  // recordEntry(input?): "Ghi nhanh" hands over its own Draft without files; the form's "Ghi" records the form with its picked files
+  const record = ws.match(/async function recordEntry\(input\?: Draft\)[\s\S]*?\n {2}\}\r?\n/)![0];
   assert.match(save, /!editing && quickModeOf\(draft\.kind\) \? withMissingDocumentReason\(draft, pendingFiles\.length\) : draft/, "a new one-screen draft with no file says “thiếu chứng từ”");
-  assert.match(record, /withMissingDocumentReason\(draft, pendingFiles\.length\)/, "“Ghi” uses the same rule");
+  assert.match(record, /const rec = input \?\? draft;/);
+  assert.match(record, /const files = input \? \[\] : pendingFiles;/, "the form's “Ghi” counts the files picked on the form");
+  assert.match(record, /withMissingDocumentReason\(rec, files\.length\)/, "“Ghi” uses the same rule");
 });
 
 // ── 2b (follow-up). "Lưu nháp" takes the picked files along, never twice ──
@@ -117,13 +120,13 @@ test("2b. “Lưu nháp” gửi luôn tệp đã chọn; gửi lại sau lỗi 
   }
   const ws = src("AccountingWorkspace.tsx");
   const save = ws.match(/async function saveDraft\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
-  const record = ws.match(/async function recordEntry\(\)[\s\S]*?\n {2}\}\r?\n/)![0];
+  const record = ws.match(/async function recordEntry\(input\?: Draft\)[\s\S]*?\n {2}\}\r?\n/)![0];
   const send = save.indexOf("await attachFiles(request, draft.id, pendingFiles, uploadedCount.current");
   assert.ok(send > save.indexOf("await request("), "a new draft sends its files once the record exists");
   assert.ok(send < save.indexOf("setNotice("), "“đã lưu” only after the files went up");
   assert.match(save, /if \(!editing\)/, "editing a draft adds files in its Chứng từ tab, as before");
   assert.doesNotMatch(save, /chưa được gửi/);
-  assert.match(record, /await attachFiles\(request, id, pendingFiles, uploadedCount\.current/, "“Ghi” uses the same upload");
+  assert.match(record, /await attachFiles\(request, id, files, uploadedCount\.current/, "“Ghi” uses the same upload");
   assert.match(ws, /const pickFiles = \(files: File\[\]\) => \{ uploadedCount\.current = 0; setPendingFiles\(files\); \};/, "a changed file list is sent again from the start");
   assert.equal((ws.match(/setFiles=\{pickFiles\}/g) || []).length, 2, "both forms pick files through it");
 });

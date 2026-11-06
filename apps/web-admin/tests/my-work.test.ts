@@ -49,7 +49,9 @@ test("the six 'Tôi muốn…' buttons, purchase asks 'pay now or on credit' fir
 test("one menu that follows the day (UX redesign); old URLs keep working; the count sits on Việc hôm nay", () => {
   const shell = readFileSync(join(__dirname, "../src/components/accounting/AccountingShell.tsx"), "utf8");
   const labels = [...shell.matchAll(/\{ id: "(\w+)", label: "([^"]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(labels, ["Hôm nay", "Thu & Chi", "Ứng tiền", "Công nợ", "Lương", "Chứng từ & dữ liệu", "Sao kê & đối soát", "Tiền công ty", "Báo cáo", "Thiết lập"]);
+  // làm lại Kế toán, đợt 2: five areas + the gear, then the pages that now sit inside "Sổ thu chi" and "Báo cáo" (nothing removed)
+  assert.deepEqual(labels, ["Hôm nay", "Sổ thu chi", "Ngân hàng", "Lương", "Báo cáo", "Thiết lập", "Thu & Chi", "Ứng tiền", "Công nợ", "Chứng từ & dữ liệu", "Tổng quan", "Tiền công ty"]);
+  assert.ok(shell.includes("<AreaSubNav area={area} active={section} onSelect={onSelectSection} />") && shell.includes('advances: "cash", debts: "cash", data: "cash"') && shell.includes('cashflow: "reports"'), "the old menu items open inside their area");
   assert.ok(shell.includes('match: ["/accounting/bank", "/accounting/worklist"]'));
   assert.ok(shell.includes('item.id === "overview" && typeof count === "number"'));
   const wl = readFileSync(join(__dirname, "../src/app/accounting/worklist/page.tsx"), "utf8");
