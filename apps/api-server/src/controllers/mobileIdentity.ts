@@ -25,10 +25,10 @@ export async function exchangeMobileIdentity(req: Request, res: Response) {
     let user = await prisma.user.findUnique({ where: { firebaseUid: identity.uid }, include });
     if (!user) {
       // Email is not an identity key for legacy accounts: never merge payroll or IT access.
-      const existing = await prisma.user.findFirst({ where: {
-        email: { equals: identity.email, mode: 'insensitive' }
-      }, select: { id: true } });
-      if (existing) return res.status(409).json({ error: 'Email đã có tài khoản. Vui lòng dùng tài khoản hiện có và liên hệ IT để liên kết.' });
+      // Exact email ignoring case (Prisma's insensitive `equals` is ILIKE, where `_` and `%` match any character).
+      const existing = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "User" WHERE LOWER("email") = LOWER(${identity.email}) LIMIT 1`;
+      if (existing.length) return res.status(409).json({ error: 'Email đã có tài khoản. Vui lòng dùng tài khoản hiện có và liên hệ IT để liên kết.' });
       const employeeRole = await prisma.role.findFirst({ where: {
         id: process.env.SELF_REGISTRATION_ROLE_ID, name: 'EMPLOYEE', isSystem: true,
         OR: [{ organizationId: null }, { organizationId }]

@@ -1,4 +1,5 @@
 jest.mock('../src/db', () => ({ prisma: {
+  $queryRaw: jest.fn(),
   user: { findUnique: jest.fn(), findFirst: jest.fn(), create: jest.fn() },
   role: { findFirst: jest.fn() }, organization: { findUnique: jest.fn() }
 } }));
@@ -19,7 +20,7 @@ beforeEach(() => {
   process.env.FIREBASE_AUTH_PROJECT_ID = 'firebase';
   process.env.SELF_REGISTRATION_ROLE_ID = 'employee-role';
   verify.mockResolvedValue({ uid: 'verified-uid', email: 'new@example.com', fullName: 'New User' });
-  db.user.findUnique.mockResolvedValue(null); db.user.findFirst.mockResolvedValue(null);
+  db.user.findUnique.mockResolvedValue(null); db.user.findFirst.mockResolvedValue(null); db.$queryRaw.mockResolvedValue([]);
   db.role.findFirst.mockResolvedValue({ id: 'employee-role' });
   db.organization.findUnique.mockResolvedValue({ id: 'company' });
   db.user.create.mockImplementation(async ({ data }: any) => ({ ...data, id: 'new-user' }));
@@ -51,7 +52,7 @@ test('always creates USER with server organization and uppercase generated emplo
   expect(r.json).toHaveBeenCalledWith(expect.objectContaining({ token: 'session' }));
 });
 test('does not merge legacy email or expose its account identity', async () => {
-  db.user.findFirst.mockResolvedValue({ id: 'legacy-it' });
+  db.$queryRaw.mockResolvedValue([{ id: 'legacy-it' }]);
   const r = response(); await exchangeMobileIdentity(request(), r);
   expect(r.status).toHaveBeenCalledWith(409); expect(db.user.create).not.toHaveBeenCalled();
 });

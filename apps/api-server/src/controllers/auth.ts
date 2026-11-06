@@ -64,20 +64,22 @@ export const login = async (req: Request, res: Response) => {
   }
   const { username, password } = parsed.data;
   try {
-    const user = await prisma.user.findFirst({ 
-      where: {
-        OR: [
-          { username: { equals: username, mode: 'insensitive' } },
-          { employeeCode: { equals: username, mode: 'insensitive' } }
-        ]
-      },
+    // Exact match ignoring case. Prisma sends `equals` + `mode: 'insensitive'` as ILIKE, where `_`, `%` and `\`
+    // are pattern characters (so `sa_x` also matched `SABX`). Login happens before any organisation is known, so
+    // this looks across organisations, as before; an identifier that fits more than one account is refused.
+    const matches = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "User"
+      WHERE LOWER("username") = LOWER(${username}) OR LOWER("employeeCode") = LOWER(${username})
+      LIMIT 2`;
+    const user = matches.length === 1 ? await prisma.user.findUnique({
+      where: { id: matches[0].id },
       include: {
         rbacRole: true,
         orgDepartment: true,
         team: true,
         organization: true
       }
-    });
+    }) : null;
     
     if (!user) {
       return res.status(401).json({ error: 'Invalid username or password' });

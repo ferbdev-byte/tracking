@@ -2587,20 +2587,18 @@ export class PayrollService {
     }
 
     const cleanCode = data.employeeCode.trim().toUpperCase();
-    const targetUser = await this.db.user.findFirst({
-      where: {
-        organizationId,
-        employeeCode: { equals: cleanCode, mode: 'insensitive' },
-        isActive: true
-      },
-      select: {
-        id: true,
-        employeeCode: true,
-        fullName: true,
-        department: true,
-        position: true
-      }
-    });
+    // Exact code ignoring case: Prisma's `equals` + `mode: 'insensitive'` is ILIKE, where `_` and `%` match any
+    // character and could put the slip on another employee. A code shared by two active employees is refused.
+    const matches = await this.db.$queryRaw<Array<{
+      id: string; employeeCode: string | null; fullName: string | null; department: string | null; position: string | null;
+    }>>`
+      SELECT "id", "employeeCode", "fullName", "department", "position" FROM "User"
+      WHERE "organizationId" = ${organizationId} AND "isActive" = true AND LOWER("employeeCode") = LOWER(${cleanCode})
+      LIMIT 2`;
+    if (matches.length > 1) {
+      throw new Error(`Mã nhân viên '${data.employeeCode}' đang dùng cho nhiều nhân viên đang hoạt động; sửa mã trùng rồi lưu lại`);
+    }
+    const targetUser = matches[0];
 
     if (!targetUser) {
       throw new Error(`Không tìm thấy nhân viên đang hoạt động với mã '${data.employeeCode}'`);

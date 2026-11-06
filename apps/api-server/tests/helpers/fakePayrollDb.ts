@@ -139,9 +139,17 @@ export class FakePayrollDb {
       },
       payrollStatusHistory: { create: async (args: Row) => { self.histories.push(args.data); return args.data; } },
       notification: { createMany: async (args: Row) => { self.notifications.push(...args.data); return { count: args.data.length }; } },
-      // Tagged-template raw query: only the FOR UPDATE slip locks used by PayrollService are modelled.
+      // Tagged-template raw query: only the exact employee-code lookup and the FOR UPDATE slip locks used by
+      // PayrollService are modelled.
       $queryRaw: async (strings: TemplateStringsArray, ...values: any[]) => {
         const text = strings.join('?');
+        if (text.includes('LOWER("employeeCode") = LOWER(')) {
+          const [organizationId, code] = values;
+          return [...self.users.values()]
+            .filter((u) => u.organizationId === organizationId && u.isActive === true && String(u.employeeCode ?? '').toLowerCase() === String(code).toLowerCase())
+            .slice(0, 2)
+            .map((u) => ({ id: u.id, employeeCode: u.employeeCode ?? null, fullName: u.fullName ?? null, department: u.department ?? null, position: u.position ?? null }));
+        }
         if (!text.includes('FOR UPDATE') || !held) return [];
         let slipId: string | undefined;
         if (text.includes('"PayrollSlip"')) {
