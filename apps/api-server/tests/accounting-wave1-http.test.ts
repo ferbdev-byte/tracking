@@ -158,7 +158,15 @@ async function main() {
   });
 
   await test('Statement totals: whole-account movement is kept apart from company business; personal lines never enter the company totals', async () => {
-    assert.equal((await api('aac', 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${accA.id}`)).status, 403, 'the accountant never sees the statement (06/11/2026)');
+    // owner decision 06/11/2026: the accountant reads the company lines only — personal lines (and unclassified lines on this personal
+    // account) are neither listed nor counted nor summed, and no balance is sent
+    const acct = await api('aac', 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${accA.id}`);
+    assert.equal(acct.status, 200, acct.text);
+    assert.deepEqual([acct.json.summary.incoming, acct.json.summary.outgoing], [tr(51), tr(13)], 'company lines only');
+    assert.deepEqual([acct.json.summary.personalIn, acct.json.summary.personalOut, acct.json.summary.unclassifiedIn], ['0', '0', '0']);
+    assert.equal(acct.json.total, 5); assert.equal(acct.json.summary.total, 5, 'funding, purchase, expense, advance, refund');
+    assert.ok(acct.json.rows.every((x: any) => x.balanceAfter === null && ![ids.pin, ids.pout, ids.pre].includes(x.id)));
+    assert.ok(!acct.text.includes(SECRET_IN) && !acct.text.includes(SECRET_OUT));
     for (const who of ['asa']) {
       const r = await api(who, 'GET', `/bank?month=${day(0).slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${accA.id}`);
       assert.equal(r.status, 200, r.text);
@@ -245,11 +253,15 @@ async function main() {
     const mine = reads.list.json.rows.find((r: any) => r.id === ids.pin);
     assert.equal(mine.masked, false); assert.ok(mine.reference); assert.equal(mine.description, SECRET_IN); assert.equal(String(mine.amount), tr(2));
     assert.equal(reads.metrics.json.personal.lines, 2, 'count and totals of personal lines');
-    // the accountant: every statement and money-figure path is refused; the pages left to the accountant carry no private text
-    for (const r of [await api('aac', 'GET', `/bank?${range}`), await api('aac', 'GET', `/bank?${range}&search=BI-MAT`), await api('aac', 'GET', '/bank/worklist'), await call('aac', 'GET', '/bank-integration/metrics'), await call('aac', 'GET', '/bank-integration/funding/suggestions?includeWeak=1')]) {
+    // the accountant: the work list and the money figures are refused; the read-only list and the pages left to the accountant carry no private text
+    for (const r of [await api('aac', 'GET', '/bank/worklist'), await call('aac', 'GET', '/bank-integration/metrics'), await call('aac', 'GET', '/bank-integration/funding/suggestions?includeWeak=1')]) {
       assert.equal(r.status, 403, r.text.slice(0, 200)); assert.equal(r.json.code, 'OWNER_ONLY');
     }
-    for (const p of ['/tasks', `/entries?month=${day(0).slice(0, 7)}`, `/summary?month=${day(0).slice(0, 7)}`]) {
+    const searched = await api('aac', 'GET', `/bank?${range}&search=BI-MAT`);
+    assert.equal(searched.status, 200); assert.equal(searched.json.total, 0, 'searching private text finds nothing for the accountant');
+    const byAmountAcct = await api('aac', 'GET', `/bank?${range}&search=777000`);
+    assert.equal(byAmountAcct.json.total, 0, 'nor does an amount search (the unclassified line sits on a personal account)');
+    for (const p of [`/bank?${range}`, `/bank?${range}&export=1`, '/tasks', `/entries?month=${day(0).slice(0, 7)}`, `/summary?month=${day(0).slice(0, 7)}`]) {
       const r = await api('aac', 'GET', p); assert.equal(r.status, 200, p);
       for (const s of [SECRET_IN, SECRET_OUT, SECRET_UN]) assert.ok(!r.text.includes(s), `${p} leaked ${s}`);
     }
@@ -479,10 +491,13 @@ async function main() {
     ];
     for (const r of pages) assert.equal(r.status, 200, r.text.slice(0, 200));
     assert.ok(pages[0].text.includes(SECRET_G) && pages[1].text.includes(NOTE_G), 'the SUPER_ADMIN reads the private text and note');
-    // IT and employees stay outside the accounting data; the accountant outside the statements
+    // IT and employees stay outside the accounting data; the accountant reads the company lines only, never a personal one
     for (const p of ['/accounting/bank/worklist', '/accounting/tasks', '/bank-integration/funding/suggestions']) assert.equal((await call('git', 'GET', p)).status, 403, p);
     const acct = await api('gac', 'GET', `/bank?${range}&classification=PERSONAL`);
-    assert.equal(acct.status, 403); assert.ok(!acct.text.includes(NOTE_G));
+    assert.equal(acct.status, 200); assert.deepEqual(acct.json.rows, []); assert.equal(acct.json.summary.total, 0);
+    assert.ok(!acct.text.includes(NOTE_G) && !acct.text.includes(SECRET_G));
+    const acctAll = await api('gac', 'GET', `/bank?${range}&export=1`);
+    assert.ok(!acctAll.text.includes(NOTE_G) && !acctAll.text.includes(SECRET_G), 'nor in the full export');
     const tasks = await api('gac', 'GET', '/tasks');
     assert.equal(tasks.status, 200); assert.ok(!tasks.text.includes(SECRET_G) && !tasks.text.includes(NOTE_G));
   });

@@ -65,13 +65,17 @@ router.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
-/** Owner decision 06/11/2026: bank statements (import, lines, matching, rules) and the old ACB cash book (balances) are SUPER_ADMIN-only. */
+/**
+ * Owner decision 06/11/2026: importing, labelling and matching statements, bank rules, the old ACB cash book (balances) and
+ * account setup are SUPER_ADMIN-only. The accountant may only READ the company's statement lines (GET /bank, below).
+ */
 export function requireAccountingOwner(req: AuthorizedRequest, res: Response, next: NextFunction) {
   if (!isAccountingOwner(req.authUser?.role))
-    return res.status(403).json({ error: "Chỉ SUPER_ADMIN xem sao kê, số dư và báo cáo tiền. Kế toán ghi và xử lý hồ sơ thu chi, ứng tiền, công nợ và chứng từ.", code: "OWNER_ONLY" });
+    return res.status(403).json({ error: "Chỉ SUPER_ADMIN nhập, phân loại và ghép sao kê, xem số dư, báo cáo tiền và thiết lập tài khoản. Kế toán ghi và xử lý hồ sơ thu chi, ứng tiền, công nợ, chứng từ và xem sao kê công ty (chỉ đọc).", code: "OWNER_ONLY" });
   next();
 }
-router.use(["/bank", "/cashbook"], requireAccountingOwner);
+router.use("/bank", (req, res, next) => (req.method === "GET" && req.path === "/" ? next() : requireAccountingOwner(req as AuthorizedRequest, res, next)));
+router.use("/cashbook", requireAccountingOwner);
 const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
   (req: AuthorizedRequest, res: Response) => {
@@ -861,12 +865,16 @@ router.get("/bank", safe(async(req,res)=>{
  const base=Prisma.sql`b."organizationId"=${user.organizationId} AND b.date>=${from}::date AND b.date<=${to}::date AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND (${account}='' OR b.account=${account}) AND (${accountId}='' OR b."accountId"=${accountId}) AND (${direction}='ALL' OR b.direction=${direction}) AND (${label}='ALL' OR b.classification=${label}) AND (${search}='' OR ((${seesPrivateDetail(user.role)} OR NOT (COALESCE(acc."holderType",'')='PERSONAL' AND b.classification IN ('UNCLASSIFIED','PERSONAL'))) AND STRPOS(LOWER(b.reference||' '||b.description||' '||COALESCE(e.party,'')),LOWER(${search}))>0) OR b.amount::text=${search})`;
  const status=state==='UNMATCHED'?Prisma.sql`b."movementId" IS NULL`:state==='MATCHED'?Prisma.sql`b."movementId" IS NOT NULL AND NOT (${reversed})`:state==='REVERSED'?reversed:Prisma.sql`TRUE`;
  const joins=Prisma.sql`FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m.id=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e.id=m."entryId" AND e."organizationId"=b."organizationId" LEFT JOIN "AccountingAccount" acc ON acc.id=b."accountId" AND acc."organizationId"=b."organizationId"`;
+ // Owner decision 06/11/2026: the accountant READS the company's lines only. A personal transaction (labelled PERSONAL, or still
+ // unclassified on a personal account) never reaches the accountant — not as a row, a count or a total — and no bank balance does.
+ const owner=isAccountingOwner(user.role);
+ const visible=owner?Prisma.sql`TRUE`:Prisma.sql`NOT (b.classification='PERSONAL' OR (COALESCE(acc."holderType",'')='PERSONAL' AND b.classification='UNCLASSIFIED'))`;
  const result=await prisma.$transaction(async tx=>{
- const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COUNT(*) FILTER(WHERE b.classification='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS unclassified,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND ${companyLine}),0)::text AS "companyIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND ${companyLine}),0)::text AS "companyOut",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND b.classification='PERSONAL'),0)::text AS "personalIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND b.classification='PERSONAL'),0)::text AS "personalOut",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND b.classification='UNCLASSIFIED' AND b."movementId" IS NULL),0)::text AS "unclassifiedIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND b.classification='UNCLASSIFIED' AND b."movementId" IS NULL),0)::text AS "unclassifiedOut" ${joins} WHERE ${base}`);
- const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status}`);
+ const summary=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE b."movementId" IS NULL)::int AS unmatched,COUNT(*) FILTER(WHERE b."movementId" IS NOT NULL AND NOT (${reversed}))::int AS matched,COUNT(*) FILTER(WHERE ${reversed})::int AS reversed,COUNT(*) FILTER(WHERE b.classification='UNCLASSIFIED' AND b."movementId" IS NULL)::int AS unclassified,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN'),0)::text AS incoming,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT'),0)::text AS outgoing,COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND ${companyLine}),0)::text AS "companyIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND ${companyLine}),0)::text AS "companyOut",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND b.classification='PERSONAL'),0)::text AS "personalIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND b.classification='PERSONAL'),0)::text AS "personalOut",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='IN' AND b.classification='UNCLASSIFIED' AND b."movementId" IS NULL),0)::text AS "unclassifiedIn",COALESCE(SUM(b.amount) FILTER(WHERE b.direction='OUT' AND b.classification='UNCLASSIFIED' AND b."movementId" IS NULL),0)::text AS "unclassifiedOut" ${joins} WHERE ${base} AND ${visible}`);
+ const count=await tx.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS total ${joins} WHERE ${base} AND ${status} AND ${visible}`);
  const exporting=req.query.export==='1';if(exporting&&count[0].total>10000)throw new AccountingError("Xuất tối đa 10.000 giao dịch/lần. Thu hẹp khoảng ngày.",400);
- const rawRows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,acc.name AS "accountName",acc."holderType",m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
- const rows=rawRows.map(r=>maskBankRow(r,user.role));
+ const rawRows=await tx.$queryRaw<any[]>(Prisma.sql`SELECT b.*,acc.name AS "accountName",acc."holderType",m."entryId",e.title,e.party,${reversed} AS reversed ${joins} WHERE ${base} AND ${status} AND ${visible} ORDER BY b.date DESC,b.id DESC LIMIT ${exporting?10000:50} OFFSET ${exporting?0:page*50}`);
+ const rows=rawRows.map(r=>maskBankRow(r,user.role)).map(r=>owner?r:{...r,balanceAfter:null});
  return {rows,summary:summary[0],total:count[0].total,hasMore:!exporting&&(page+1)*50<count[0].total,page};
  },{isolationLevel:'RepeatableRead'});
  const candidatePage=Number(req.query.candidatePage||0);if(!Number.isSafeInteger(candidatePage)||candidatePage<0||candidatePage>100000)throw new AccountingError("Trang khoản chi không hợp lệ.",400);
