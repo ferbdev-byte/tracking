@@ -213,9 +213,11 @@ const writes = () => http.calls.filter(c => c.method === 'post').map(c => c.url.
     const hub = fs.readFileSync(path.join(__dirname, '../src/screens/FinanceScreen.tsx'), 'utf8');
     assert.ok(hub.includes('<QuickLineCard navigation={navigation} />'), 'on the Kế toán hub');
     assert.ok(hub.includes('title="Ghi khoản"'), '"Ghi khoản" stays for the full forms');
+    assert.ok(/<ScrollView [^>]*keyboardShouldPersistTaps="handled"/.test(hub), 'with the keyboard open, one press on "Ghi" records (found on the emulator)');
     const card = fs.readFileSync(path.join(__dirname, '../src/components/QuickLineCard.tsx'), 'utf8');
     assert.ok(/if \(!ready \|\| inFlight\.current\) return;\s*inFlight\.current = true;/.test(card), 'one press per line');
     assert.ok(card.includes('ids: { entryId: String(uuid.v4()), payId: String(uuid.v4()) }'), 'ids made once per line');
+    assert.ok(card.includes("Chưa ghi xong “{attempt.text}”: {error}") && card.includes("sendError(e, 'Không gửi được')"), 'the error box does not say "Chưa ghi xong" twice');
     ok('the card is on the Kế toán hub, says what was saved without claiming money moved, and takes one press per line');
   }
   console.log(`\n${passed} passed (Ghi nhanh on mobile)`);
