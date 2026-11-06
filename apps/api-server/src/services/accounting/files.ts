@@ -182,6 +182,14 @@ export const LIBRARY_PAGE = 50;
  */
 export async function library(db: Reader, actor: Actor, query: any) {
   if (!(await hasFiles(db))) return { data: [], hasMore: false };
+  const page = Number(query?.page || 0);
+  if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new AccountingError("Trang không hợp lệ.", 400);
+  const rows = await items(db, actor, query, LIBRARY_PAGE + 1, page * LIBRARY_PAGE);
+  return { data: rows.slice(0, LIBRARY_PAGE), hasMore: rows.length > LIBRARY_PAGE };
+}
+
+/** The papers matching the store's filters (see `library`), plus: year (YYYY) and entryId (the papers of one record). */
+async function items(db: Reader, actor: Actor, query: any, limit: number, offset: number) {
   const status = query?.status === "waiting" || query?.status === "linked" ? query.status : "all";
   if (query?.kind && !KINDS.includes(query.kind)) throw new AccountingError("Loại tài liệu không hợp lệ.", 400);
   const kind: string = query?.kind || "";
@@ -189,8 +197,9 @@ export async function library(db: Reader, actor: Actor, query: any) {
   const contractId = query?.contractId ? uuid(query.contractId) : "";
   const month = String(query?.month || "");
   if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AccountingError("Tháng không hợp lệ.", 400);
-  const page = Number(query?.page || 0);
-  if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new AccountingError("Trang không hợp lệ.", 400);
+  const year = String(query?.year || "");
+  if (year && !/^(20\d\d|2100)$/.test(year)) throw new AccountingError("Năm không hợp lệ.", 400);
+  const entryId = query?.entryId ? uuid(query.entryId) : "";
   const words = String(query?.q || "").trim().slice(0, 100);
   const org = actor.organizationId;
   const where: Prisma.Sql[] = [];
@@ -200,6 +209,8 @@ export async function library(db: Reader, actor: Actor, query: any) {
   if (partyId) where.push(Prisma.sql`(i."partyId"=${partyId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'partyId'=${partyId}))`);
   if (contractId) where.push(Prisma.sql`(i."contractId"=${contractId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'contractId'=${contractId}))`);
   if (month) where.push(Prisma.sql`to_char(i."day",'YYYY-MM')=${month}`);
+  if (year) where.push(Prisma.sql`to_char(i."day",'YYYY')=${year}`);
+  if (entryId) where.push(Prisma.sql`EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'entryId'=${entryId})`);
   if (words) {
     const digits = words.replace(/[.,\s]/g, "");
     if (/^\d{1,15}$/.test(digits)) {
@@ -241,9 +252,52 @@ export async function library(db: Reader, actor: Actor, query: any) {
     SELECT i."origin",i."id",i."name",i."mime",i."size",i."kind",i."partyId",i."partyName",i."docDate",i."note",i."source",i."createdAt",i."uploadedByName",
       i."contractId",i."contractCode",i."links"
     FROM items i${filter}
-    ORDER BY i."createdAt" DESC,i."id" LIMIT ${LIBRARY_PAGE + 1} OFFSET ${page * LIBRARY_PAGE}`;
-  return { data: rows.slice(0, LIBRARY_PAGE), hasMore: rows.length > LIBRARY_PAGE };
+    ORDER BY i."createdAt" DESC,i."id" LIMIT ${limit} OFFSET ${offset}`;
+  return rows;
 }
+
+export const BUNDLE_MAX_FILES = 200;
+export const BUNDLE_MAX_BYTES = 80 * 1024 * 1024;
+const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+const zipName = (i: number, name: string) => `${String(i + 1).padStart(3, "0")} - ${name.replace(/[\\/:*?"<>|]/g, "_")}`;
+
+/**
+ * Tải bộ hồ sơ (DAC-TA-WEB-CAP-CAO.md, bước 3): the papers matching the store's filters as one ZIP, oldest first, numbered,
+ * with a table of contents (00-MUC-LUC.csv, opens in Excel) saying for each paper its kind, partner, contract, date, note,
+ * the records it belongs to and who uploaded it. Checked before anything is sent: at most 200 papers and 80 MB (narrow the
+ * filters otherwise). Who took which bundle is written to the audit log. The files go out one at a time.
+ */
+export async function bundle(db: Pick<DB, "$queryRaw" | "$executeRaw">, actor: Actor, query: any) {
+  if (!(await hasFiles(db))) throw new AccountingError("Chưa có tài liệu nào.", 404);
+  const rows = (await items(db, actor, query, BUNDLE_MAX_FILES + 1, 0)).reverse();
+  if (!rows.length) throw new AccountingError("Không có tài liệu nào khớp bộ lọc.", 404);
+  const bytes = rows.reduce((s, r) => s + Number(r.size || 0), 0);
+  if (rows.length > BUNDLE_MAX_FILES || bytes > BUNDLE_MAX_BYTES)
+    throw new AccountingError(`Bộ hồ sơ quá lớn (hơn ${BUNDLE_MAX_FILES} tệp hoặc ${BUNDLE_MAX_BYTES / 1024 / 1024} MB). Lọc hẹp lại theo tháng, xã hoặc hợp đồng rồi tải từng phần.`, 413, { code: "BUNDLE_TOO_LARGE" });
+  const filters = Object.fromEntries(["status", "kind", "partyId", "contractId", "month", "year", "entryId", "q"].filter((k) => query?.[k]).map((k) => [k, String(query[k]).slice(0, 100)]));
+  await db.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
+    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_LIBRARY_BUNDLE','AccountingFile',NULL,${JSON.stringify({ filters, files: rows.length, bytes })},NOW())`;
+  const head = ["STT", "Tên trong gói", "Tên tệp", "Loại", "Đối tác", "Hợp đồng", "Ngày trên giấy", "Ghi chú", "Khoản thu chi", "Người tải lên", "Lúc tải lên"];
+  const label = (k: string | null) => (k ? KIND_LABELS[k as Kind] ?? k : "Chứng từ của khoản thu chi");
+  const lines = rows.map((r, i) => [i + 1, zipName(i, r.name), r.name, label(r.kind), r.partyName ?? "", r.contractCode ?? "", r.docDate ?? "", r.note ?? "",
+    (r.links || []).map((l: any) => `${l.title} · ${l.amount} đ · ${l.date}`).join(" | "), r.uploadedByName ?? "",
+    new Date(r.createdAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })].map(csvCell).join(","));
+  const contents = Buffer.from("﻿" + [head.map(csvCell).join(","), ...lines].join("\r\n") + "\r\n", "utf8");
+  /** The bytes of each paper, read one at a time (never all at once). */
+  async function content(r: any): Promise<Buffer> {
+    const got = r.origin === "FILE"
+      ? await db.$queryRaw<any[]>`SELECT "content" FROM "AccountingFile" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`
+      : await db.$queryRaw<any[]>`SELECT "content" FROM "AccountingDocument" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
+    return Buffer.from(got[0]?.content ?? []);
+  }
+  return { rows, bytes, contents, content, name: (i: number) => zipName(i, rows[i].name) };
+}
+/** The kinds in words, for the table of contents (the web shows the same words). */
+const KIND_LABELS: Record<Kind, string> = {
+  CONTRACT: "Hợp đồng, phụ lục", ACCEPTANCE: "Biên bản nghiệm thu, xác nhận khối lượng", HAZARD_MANIFEST: "Chứng từ chất thải nguy hại",
+  WEIGH_TICKET: "Phiếu cân", HANDOVER: "Biên bản giao nhận", INVOICE: "Hóa đơn", PERMIT: "Giấy phép, hồ sơ năng lực",
+  GUARANTEE: "Bảo lãnh, bảo đảm hợp đồng", BANK_RECEIPT: "Sao kê, biên lai", OTHER: "Khác",
+};
 
 /** The search words folded the way the database side is folded (lower case, Vietnamese letters to ASCII). */
 function normalizeWords(s: string) {

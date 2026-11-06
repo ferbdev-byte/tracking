@@ -34,6 +34,7 @@ import * as salaryAdvance from "../services/accounting/salaryAdvance";
 import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
 import * as contracts from "../services/accounting/contracts";
+import { ZipWriter } from "../services/accounting/zip";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
 import { deliverPushNotification } from "../services/notification";
 export function requireAccounting(
@@ -695,6 +696,23 @@ router.post(
 router.get("/files", safe(async (req, res) => res.json({ data: serialize(await files.list(prisma, actor(req), req.query.status === "all" ? "all" : "waiting")) })));
 // Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): every paper with filters, and the description of one stored file.
 router.get("/library", safe(async (req, res) => res.json(serialize(await files.library(prisma, actor(req), req.query)))));
+// Tải bộ hồ sơ (bước 3): the filtered papers as one ZIP with a table of contents; checked and audited before the first byte.
+router.get("/library/bundle", safe(async (req, res) => {
+  const b = await files.bundle(prisma, actor(req), req.query);
+  const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10).replace(/-/g, "");
+  res.setHeader("Content-Type", "application/zip");
+  res.setHeader("Content-Disposition", `attachment; filename="bo-ho-so-${day}.zip"`);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  const zip = new ZipWriter((chunk) => res.write(chunk));
+  try {
+    zip.add("00-MUC-LUC.csv", b.contents);
+    for (let i = 0; i < b.rows.length; i++) zip.add(b.name(i), await b.content(b.rows[i]), new Date(b.rows[i].createdAt));
+    zip.finish();
+    res.end();
+  } catch {
+    res.destroy(); // the bundle was already partly sent: cut it so the browser sees a failed download, not a broken file
+  }
+}));
 router.patch("/files/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => files.describe(tx, actor(req), req.params.id, req.body)))));
 // Hợp đồng (DAC-TA-WEB-CAP-CAO.md, bước 2): contracts per partner, and which contract a money record belongs to (a label).
 router.get("/contracts", safe(async (req, res) => res.json({ data: serialize(await contracts.list(prisma, actor(req), req.query)) })));
