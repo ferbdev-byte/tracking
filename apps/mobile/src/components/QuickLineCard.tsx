@@ -80,7 +80,7 @@ export default function QuickLineCard({ navigation }: { navigation: { navigate: 
       setAttempt(null); inFlight.current = false;
       setText(current => (current === a.text ? '' : current)); setAnswers({});
     } catch (e) {
-      setError(sendError(e, 'Chưa ghi xong'));
+      setError(sendError(e, 'Không gửi được'));
     } finally { setBusy(false); setStep(null); }
   };
   const record = () => {

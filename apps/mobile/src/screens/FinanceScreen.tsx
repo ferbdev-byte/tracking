@@ -197,7 +197,7 @@ export default function FinanceScreen({ navigation, route }: any) {
   return (
     <ScreenReveal><SafeAreaView style={s.container} edges={['left', 'right']}>
       <ScreenHeader title="Kế toán" subtitle={`Tháng ${Number(month[1])}/${month[0]}`} onBack={asTab ? undefined : () => navigation.goBack()} />
-      <ScrollView contentContainerStyle={[s.content, asTab && { paddingBottom: TAB_BAR_HEIGHT + 48 }]} showsVerticalScrollIndicator={false}
+      <ScrollView contentContainerStyle={[s.content, asTab && { paddingBottom: TAB_BAR_HEIGHT + 48 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
           {/* Làm lại Kế toán, đợt 5: one typed line, saved with the same steps as "Ghi khoản" (which stays below for the full forms). */}
