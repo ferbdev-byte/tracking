@@ -1,7 +1,18 @@
 # 31 — Đăng nhập và mã nhân viên: khớp chính xác, "_" và "%" không còn là ký tự đại diện
 
-Ngày 06/11/2026. Nhánh `fix/login-exact-match`, dựng từ `origin/main` 45f86ee1. Commit sửa: `b89fb53c`.
-**Chưa push, chưa deploy.** Đăng nhập ảnh hưởng mọi người dùng, kể cả app 1.0.6, nên chờ chủ đồng ý.
+Ngày 06/11/2026. Nhánh `fix/login-exact-match`.
+
+**Commit trên `main`:**
+- `055bd865`: sửa và test;
+- `61f93e2b`: báo cáo;
+- `a816b265`: chỉnh phép thử `\`.
+
+Các commit được rebase lên `6d6542dc` (commit chỉ có tài liệu). Trước rebase, commit sửa là `b89fb53c`. Cây `apps/` và `packages/` giống hệt commit đã test.
+
+**ĐÃ PHÁT HÀNH 06/11/2026** sau khi chủ đồng ý ("Cho deploy"):
+- đã đẩy `main` = `a816b265`;
+- Render deploy `dep-dbn076nf3r2c73bq2350` có "Deploy live for a816b26" lúc 23:46, "No pending migrations to apply";
+- xem mục "Triển khai".
 
 ## Nguyên nhân
 
@@ -14,7 +25,7 @@ Có 3 chỗ dùng cách này để xác định một người:
 
 | Chỗ | Dùng để | Hậu quả trên code cũ (đã tái hiện bằng test) |
 |---|---|---|
-| `controllers/auth.ts` — `login` | tìm tài khoản theo tên đăng nhập hoặc mã nhân viên, mọi tổ chức | gõ `lg_<tag>` vào tài khoản `lgx<tag>` (hai người trùng mật khẩu thì vào nhầm người); gõ `%<tag>` vẫn vào được (200); tên kết thúc bằng `\` trả 500 |
+| `controllers/auth.ts` — `login` | tìm tài khoản theo tên đăng nhập hoặc mã nhân viên, mọi tổ chức | gõ `lg_<tag>` vào tài khoản `lgx<tag>` (hai người trùng mật khẩu thì vào nhầm người); gõ `%<tag>` vẫn vào được (200); tên kết thúc bằng `\` trả 500 khi phần trước `\` khớp đầu một tên hoặc mã có thật dài hơn (production trước bản sửa: `v\` → 500) |
 | `services/PayrollService.ts` — `saveSalarySlip` (lưu 1 phiếu và lưu hàng loạt) | tìm nhân viên theo mã khi lưu phiếu lương | phiếu lương mã `pl_<tag>` bị ghi cho nhân viên mã `PLX<tag>`; mã `PL%` ghi cho một nhân viên bất kỳ |
 | `controllers/mobileIdentity.ts` — tự đăng ký trên app | kiểm tra email đã có tài khoản chưa | `ab_cd.<tag>@example.com` bị từ chối (409) chỉ vì đã có `abxcd.<tag>@example.com` |
 
@@ -65,7 +76,8 @@ Mọi test HTTP chạy trên Postgres cục bộ, container `tracking_ux_e2e`. D
 | `npx tsc --noEmit -p .` (apps/api-server) | 0 lỗi |
 | `tests/login-exact-match-http.test.ts` (mới, 10 trường hợp) | 10/10 trên code sửa; **1/10 trên code gốc** (tái hiện lỗi) |
 | 26 bộ `tests/*-http.test.ts` cũ: code gốc `ca6632b2` rồi code sửa, cùng database | kết quả giống hệt: 25/26 bộ đạt. `accounting-m2-http` hỏng 1 test ở cả hai lần (lỗi cũ, xem dưới) |
-| 28 bộ HTTP trên commit cuối `b89fb53c` (thêm `account-holder-not-personal-http` từ main và test mới) | 27/28 bộ đạt; chỉ còn lỗi cũ ở `accounting-m2-http` |
+| 28 bộ HTTP trên `b89fb53c` (thêm `account-holder-not-personal-http` từ main và test mới) | 27/28 bộ đạt; chỉ còn lỗi cũ ở `accounting-m2-http` |
+| test mới sau khi chỉnh phép thử `\` (`a816b265`) | 10/10 |
 | `tests/payroll-p0-realdb.test.ts` (PayrollService trên Postgres thật, có lưu phiếu đồng thời) | 17/17 |
 | `tests/payroll-p0-hardening.test.ts` / `tests/financial-rbac-p0.test.ts` | 26/26 / 16/16 |
 | jest: `dev-auth-payload`, `mobile-identity`, `payroll-publication-notification`, `payroll-run-api` | 4 bộ, 29/29 |
@@ -109,12 +121,12 @@ Chạy trên commit `b89fb53c` (`origin/main` + bản sửa), database `p0test_l
 - `accounting-m2-http` 13/14, cùng lỗi cũ ở trên;
 - `tests/auth-sessions.test.cjs` đạt.
 
-## Rủi ro còn lại và việc cần làm trước khi deploy
+## Rủi ro còn lại
 
-1. **Định danh trùng trên production.** Một tài khoản có tên hoặc mã trùng (không phân biệt hoa thường) với tài khoản khác sẽ không đăng nhập bằng định danh đó được nữa. Họ vẫn đăng nhập được bằng định danh riêng còn lại.
-   - Trước khi deploy, chủ chạy câu 1 và 2 dưới đây trong Supabase SQL Editor. Cả hai câu chỉ đọc.
-   - Nếu có dòng nào, sửa mã trùng trước.
-   - Tôi chưa chạy trên production vì không có quyền truy cập.
+1. **Định danh trùng trên production: chưa kiểm.** Một tài khoản có tên hoặc mã trùng (không phân biệt hoa thường) với tài khoản khác sẽ không đăng nhập bằng định danh đó được nữa. Họ vẫn đăng nhập được bằng định danh riêng còn lại.
+   - Chưa chạy được câu 1–2 dưới đây: Supabase chưa đăng nhập trong trình duyệt tích hợp, và `.env` không có quyền vào production. Chủ đã cho deploy.
+   - Nên chạy câu 1–2 sớm trong Supabase SQL Editor (chỉ đọc).
+   - Nếu có dòng nào: sửa mã trùng trong Quản lý nhân viên, hoặc báo để quay lại bản cũ.
 2. Người từng gõ nhầm ký tự mà vẫn vào được nhờ lỗi (ví dụ gõ `_` thay cho `-` trong mã) sẽ phải gõ đúng. Câu 3 đếm số tên, mã, email có `_`, `%`, `\`.
 3. Đăng nhập thêm một truy vấn, khoảng một vòng gọi database.
 4. Không có index theo `LOWER(...)`, nên câu truy vấn quét cả bảng User, giống `ILIKE` cũ. Bảng nhỏ nên không đáng kể.
@@ -142,15 +154,24 @@ SELECT COUNT(*) FILTER (WHERE strpos("username", '_') > 0 OR strpos("username", 
 FROM "User";
 ```
 
-## Triển khai (chưa làm, chờ chủ đồng ý)
+## Triển khai (đã làm 06/11/2026)
 
-- Chỉ deploy API (Render). Không có migration, không đổi web và mobile; app 1.0.6 không cần cập nhật.
-- Thứ tự:
-  1. chạy câu SQL 1–2;
-  2. merge `fix/login-exact-match` vào `main` và push;
-  3. trên Render bấm Manual Deploy → "Deploy latest commit";
-  4. thử đăng nhập trên web và app bằng tên đăng nhập và bằng mã nhân viên.
-- Quay lại: deploy lại commit trước trên Render. Không có migration nên dữ liệu không đổi.
+Chỉ deploy API (Render). Không có migration, không đổi web và mobile; app 1.0.6 không cần cập nhật.
+
+1. **Câu SQL kiểm trùng 1–2:** chưa chạy (xem "Rủi ro còn lại", mục 1).
+2. **Đẩy `main`:** fast-forward `6d6542dc..a816b265`. Đã kiểm `ls-remote` ngay trước khi đẩy.
+3. **Render:** Manual Deploy → "Deploy latest commit".
+   - Deploy `dep-dbn076nf3r2c73bq2350` bắt đầu 23:43, "Deploy live for a816b26" lúc 23:46.
+   - Log build: "40 migrations found … No pending migrations to apply".
+4. **Kiểm trên production, không dùng tài khoản thật:** gửi đăng nhập với tên `v\`.
+   - Trước deploy: 500 "Internal server error", vì `ILIKE` báo lỗi khi gặp ký tự thoát ở cuối mẫu.
+   - Sau deploy: 401 "Invalid username or password".
+   - Thay đổi này chứng minh code mới đang chạy.
+   - `/health` 200 (0,44 giây).
+5. **Vercel:** tự deploy web từ cùng lần đẩy (`tracking-o3s5fyit3…`, Ready, Production). Code web không đổi; `https://fieldpulse-baolong.vercel.app/` và `/login` trả 200.
+6. **Chưa làm:** đăng nhập thật trên web và app. Tôi không dùng tài khoản của ai. Chủ nên thử bằng tên đăng nhập và bằng mã nhân viên.
+
+**Quay lại nếu cần:** Render → Rollback về deploy `dep-dbmva9uc6qcc73clfua0` (commit `bf3d522`). Không có migration nên dữ liệu không đổi. Web không cần quay lại.
 
 ## Trả lời 9 câu (CLAUDE.md §7)
 
@@ -161,11 +182,17 @@ FROM "User";
    - 3 câu tìm người dùng `LOWER(...) = LOWER($1)`;
    - định danh trùng thì từ chối;
    - không có migration.
-5. **Web và mobile liên thông:** hợp đồng API không đổi. Chưa thử trên trình duyệt hay thiết bị.
+5. **Web và mobile liên thông:** hợp đồng API không đổi. Chưa thử đăng nhập thật trên trình duyệt hay thiết bị.
 6. **Test đạt:** xem bảng trên.
 7. **Phần chưa chạy:**
    - SQL kiểm trùng trên production;
-   - thử trên trình duyệt và điện thoại;
-   - push và deploy.
-8. **Commit:** `b89fb53c` (sửa và test), cùng commit báo cáo này, trên `fix/login-exact-match`.
-9. **Tự nghiệm thu:** phía API đã nghiệm thu bằng test trên Postgres thật. Production chưa nghiệm thu.
+   - đăng nhập thật trên web và điện thoại.
+8. **Commit trên `main`:**
+   - `055bd865`: sửa và test;
+   - `61f93e2b`: báo cáo;
+   - `a816b265`: chỉnh phép thử;
+   - commit tài liệu này.
+9. **Tự nghiệm thu:**
+   - API đã nghiệm thu bằng test trên Postgres thật.
+   - Production đã chạy code mới (phép thử `v\`: 500 → 401).
+   - Đăng nhập thật do chủ thử.
