@@ -212,8 +212,10 @@ export default function DataImport() {
     <div className="space-y-4">
       <header>
         <h1 className="acct-h2">Chứng từ &amp; dữ liệu</h1>
-        <p className="acct-muted text-sm leading-6">Đưa sổ thu chi, công nợ đang ghi trên Excel vào hệ thống. Tệp chỉ được đọc trên máy của bạn để xem trước; <strong className="acct-strong">chưa có gì được lưu cho tới khi bạn bấm “Nhập dữ liệu”</strong>.</p>
+        <p className="acct-muted text-sm leading-6">Giấy tờ của công ty để trong Kho tài liệu ngay dưới đây. Sổ thu chi, công nợ đang ghi trên Excel thì đưa vào hệ thống ở phần sau: tệp chỉ được đọc trên máy của bạn để xem trước; <strong className="acct-strong">chưa có gì được lưu cho tới khi bạn bấm “Nhập dữ liệu”</strong>.</p>
       </header>
+
+      <DocumentInbox />
 
       <section className="acct-card space-y-3" aria-labelledby="imp-title">
         <h2 id="imp-title" className="acct-h3">Nhập thu chi, công nợ từ Excel</h2>
@@ -426,7 +428,6 @@ export default function DataImport() {
         )}
       </section>
 
-      <DocumentInbox />
       <p className="acct-caption">Gắn chứng từ ngay trong hồ sơ: mở hồ sơ › Chứng từ › tải lên. Khoản chi nhập từ Excel được ghi “chứng từ gốc bổ sung sau” và hiện ở việc “Bổ sung chứng từ” trong Hôm nay.</p>
     </div>
   );

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT } from "../src/components/accounting/documentInboxLogic";
+import { fileStates, kindLabel, precheck, sizeLabel, uploadSummary, ACCEPT, DOC_KINDS, docKindLabel, guessKind, libraryQuery, NO_FILTERS, opensInBrowser } from "../src/components/accounting/documentInboxLogic";
 
 let passed = 0;
 const test = (name: string, fn: () => void) => { fn(); passed++; console.log(`PASS: ${name}`); };
@@ -48,6 +48,46 @@ test("page contract: upload, open and link only through the accounting API; the 
   assert.ok(!/đã lưu lên Google|đã sao lưu offline/i.test(ui));
   const page = readFileSync(join(__dirname, "../src/components/accounting/DataImport.tsx"), "utf8");
   assert.ok(page.includes("<DocumentInbox />"));
+});
+
+test("kho tài liệu: the ten kinds match the server list, a record's own receipt has its own label", () => {
+  const server = readFileSync(join(__dirname, "../../api-server/src/services/accounting/files.ts"), "utf8");
+  const list = server.match(/export const KINDS = \[([^\]]+)\]/)![1].match(/"([A-Z_]+)"/g)!.map((s) => s.slice(1, -1));
+  assert.deepEqual(DOC_KINDS.map((k) => k.id), list);
+  assert.equal(docKindLabel("HAZARD_MANIFEST"), "Chứng từ chất thải nguy hại");
+  assert.equal(docKindLabel(null), "Chứng từ của khoản thu chi");
+});
+
+test("kho tài liệu: a first guess from the file name, accents or not; unknown names are 'Khác'", () => {
+  const cases: [string, string][] = [
+    ["Hợp đồng thu gom xã Bình Sơn.pdf", "CONTRACT"], ["HD_12_2026.pdf", "CONTRACT"], ["phu-luc-01.docx", "CONTRACT"],
+    ["Biên bản nghiệm thu đợt 1.pdf", "ACCEPTANCE"], ["xac nhan khoi luong T10.xlsx", "ACCEPTANCE"],
+    ["Chứng từ chất thải nguy hại 0012.pdf", "HAZARD_MANIFEST"], ["CTNH-lien3.jpg", "HAZARD_MANIFEST"],
+    ["Phiếu cân 2 tấn.jpg", "WEIGH_TICKET"], ["bien ban giao nhan xa.pdf", "HANDOVER"], ["Bảo lãnh thực hiện HĐ.pdf", "GUARANTEE"],
+    ["Giấy phép môi trường.pdf", "PERMIT"], ["Mã QLCTNH.pdf", "PERMIT"], ["Hóa đơn GTGT 0001.pdf", "INVOICE"],
+    ["Sao kê ACB tháng 10.xlsx", "BANK_RECEIPT"], ["biên lai chuyển khoản.png", "BANK_RECEIPT"], ["IMG_2031.jpg", "OTHER"],
+  ];
+  for (const [name, kind] of cases) assert.equal(guessKind(name), kind, name);
+});
+
+test("kho tài liệu: the list query carries only the filters that are set", () => {
+  assert.equal(libraryQuery(NO_FILTERS), "");
+  assert.equal(libraryQuery({ ...NO_FILTERS, q: "  " }), "");
+  const q = new URLSearchParams(libraryQuery({ status: "waiting", kind: "CONTRACT", partyId: "p1", month: "2026-11", q: "hợp đồng" }, 2).slice(1));
+  assert.deepEqual(Object.fromEntries(q), { status: "waiting", kind: "CONTRACT", partyId: "p1", month: "2026-11", q: "hợp đồng", page: "2" });
+  assert.equal(opensInBrowser("application/pdf"), true);
+  assert.equal(opensInBrowser("image/png"), true);
+  assert.equal(opensInBrowser("application/vnd.openxmlformats-officedocument.wordprocessingml.document"), false);
+});
+
+test("kho tài liệu page contract: list from /library, description saved with PATCH /files/:id, upload sends the kind (guessed when not chosen)", () => {
+  const ui = readFileSync(join(__dirname, "../src/components/accounting/DocumentInbox.tsx"), "utf8");
+  assert.ok(ui.includes("call(`/library${libraryQuery(f, p)}`)"));
+  assert.ok(ui.includes('call(`/files/${item.id}`, { method: "PATCH"'));
+  assert.ok(ui.includes('body.append("kind", upKind || guessKind(f.name))'));
+  // only stored files can be described or attached; a record's own receipt opens from /documents/:id
+  assert.ok(ui.includes('f.origin === "FILE" ? "files" : "documents"'));
+  assert.ok(ui.includes('{f.origin === "FILE" && <>'));
 });
 
 console.log(`\n${passed} passed (document inbox)`);

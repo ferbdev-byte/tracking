@@ -41,6 +41,63 @@ export function precheck(file: { name: string; size: number }): string | null {
   return null;
 }
 
+/* ───── Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): what kind of paper, a first guess from the name, the list filters ───── */
+
+export type DocKind = "CONTRACT" | "ACCEPTANCE" | "HAZARD_MANIFEST" | "WEIGH_TICKET" | "HANDOVER" | "INVOICE" | "PERMIT" | "GUARANTEE" | "BANK_RECEIPT" | "OTHER";
+/** The same list as the server (services/accounting/files.ts KINDS) and the database CHECK, in the order people look for them. */
+export const DOC_KINDS: { id: DocKind; label: string }[] = [
+  { id: "CONTRACT", label: "Hợp đồng, phụ lục" },
+  { id: "ACCEPTANCE", label: "Biên bản nghiệm thu, xác nhận khối lượng" },
+  { id: "HAZARD_MANIFEST", label: "Chứng từ chất thải nguy hại" },
+  { id: "WEIGH_TICKET", label: "Phiếu cân" },
+  { id: "HANDOVER", label: "Biên bản giao nhận" },
+  { id: "INVOICE", label: "Hóa đơn" },
+  { id: "PERMIT", label: "Giấy phép, hồ sơ năng lực" },
+  { id: "GUARANTEE", label: "Bảo lãnh, bảo đảm hợp đồng" },
+  { id: "BANK_RECEIPT", label: "Sao kê, biên lai" },
+  { id: "OTHER", label: "Khác" },
+];
+/** A paper uploaded straight onto a money record has no kind: it is that record's receipt. */
+export const docKindLabel = (kind: string | null) => (kind ? DOC_KINDS.find((k) => k.id === kind)?.label ?? "Khác" : "Chứng từ của khoản thu chi");
+
+const foldName = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const GUESS: [RegExp, DocKind][] = [
+  [/\b(giay phep|qlctnh|nang luc)\b/, "PERMIT"],
+  [/\b(chat thai|ctnh|nguy hai)\b/, "HAZARD_MANIFEST"],
+  [/\b(nghiem thu|khoi luong)\b/, "ACCEPTANCE"],
+  [/\b(phieu can|phieucan)\b/, "WEIGH_TICKET"],
+  [/\b(giao nhan|ban giao)\b/, "HANDOVER"],
+  [/\b(bao lanh|bao dam)\b/, "GUARANTEE"],
+  [/\b(hop dong|hd|phu luc)\b/, "CONTRACT"],
+  [/\b(hoa don|gtgt|vat)\b/, "INVOICE"],
+  [/\b(sao ke|bien lai|uy nhiem chi|unc|chuyen khoan)\b/, "BANK_RECEIPT"],
+];
+/** A first guess from the file name; the person sees it in the list and changes it when wrong. */
+export function guessKind(fileName: string): DocKind {
+  const n = foldName(fileName.replace(/\.[^.]*$/, ""));
+  return GUESS.find(([re]) => re.test(n))?.[1] ?? "OTHER";
+}
+
+export type LibraryLink = { entryId: string; title: string; amount: string; date?: string; partyId?: string | null };
+export type LibraryItem = Omit<InboxFile, "links" | "source" | "uploadedByName"> & {
+  origin: "FILE" | "ENTRY"; kind: DocKind | null; partyId: string | null; partyName: string | null; docDate: string | null; note: string;
+  source: "WEB" | "MOBILE" | null; uploadedByName: string | null; links: LibraryLink[];
+};
+export type LibraryFilters = { status: "all" | "waiting" | "linked"; kind: string; partyId: string; month: string; q: string };
+export const NO_FILTERS: LibraryFilters = { status: "all", kind: "", partyId: "", month: "", q: "" };
+/** The query string of GET /accounting/library: only the filters that are set, then the page. */
+export function libraryQuery(f: LibraryFilters, page = 0) {
+  const p = new URLSearchParams();
+  if (f.status !== "all") p.set("status", f.status);
+  for (const k of ["kind", "partyId", "month"] as const) if (f[k]) p.set(k, f[k]);
+  if (f.q.trim()) p.set("q", f.q.trim());
+  if (page) p.set("page", String(page));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+/** Only images and PDF open in the browser; Excel and Word are saved to the computer. */
+export const opensInBrowser = (mime: string) => mime === "application/pdf" || mime.startsWith("image/");
+
 /** The result line after uploading several files at once. */
 export function uploadSummary(results: { name: string; ok: boolean; already?: boolean; error?: string }[]) {
   const saved = results.filter((r) => r.ok && !r.already).length;

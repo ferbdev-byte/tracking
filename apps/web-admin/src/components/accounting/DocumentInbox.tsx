@@ -2,14 +2,18 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authFetch, getToken } from "@/lib/auth";
-import { money, dateLabel, inputStyle, buttonStyle, primaryStyle } from "./types";
+import { money, dateLabel, inputStyle, buttonStyle, primaryStyle, smallStyle } from "./types";
 import { requestAccountingEntry } from "./AccountingShell";
 import { StateBlock } from "../calm/StateBlock";
 import { Chip } from "../calm/Chip";
-import { ACCEPT, fileStates, InboxFile, kindLabel, precheck, sizeLabel, uploadSummary } from "./documentInboxLogic";
+import {
+  ACCEPT, DOC_KINDS, NO_FILTERS, docKindLabel, fileStates, guessKind, kindLabel, libraryQuery, opensInBrowser, precheck, sizeLabel, uploadSummary,
+  type DocKind, type LibraryFilters, type LibraryItem,
+} from "./documentInboxLogic";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 type Record_ = { id: string; title: string; party: string; amount: string; date: string };
+type Party = { id: string; name: string };
 
 async function call(path: string, init: RequestInit = {}) {
   const token = getToken();
@@ -21,7 +25,7 @@ async function call(path: string, init: RequestInit = {}) {
 }
 
 /** Choose the record a file belongs to: records still missing a receipt first, or search this month's records. */
-function LinkPicker({ file, onClose, onLinked }: { file: InboxFile; onClose: () => void; onLinked: (msg: string) => void }) {
+function LinkPicker({ file, onClose, onLinked }: { file: { id: string; name: string }; onClose: () => void; onLinked: (msg: string) => void }) {
   const [missing, setMissing] = useState<Record_[] | null>(null);
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<Record_[] | null>(null);
@@ -72,22 +76,110 @@ function LinkPicker({ file, onClose, onLinked }: { file: InboxFile; onClose: () 
   );
 }
 
+/** Pick one of the company's partners (UBND xã, nơi xử lý…) by typing part of its name; "Bỏ chọn" clears it. */
+function PartySelect({ value, onChange, label }: { value: Party | null; onChange: (p: Party | null) => void; label: string }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<Party[]>([]);
+  useEffect(() => {
+    if (value || !open) return;
+    const t = setTimeout(() => {
+      call(`/parties?limit=20&q=${encodeURIComponent(q.trim())}`).then((d) => setOptions(d.data || [])).catch(() => setOptions([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, value, open]);
+  if (value)
+    return (
+      <span className="flex flex-wrap items-center gap-2">
+        <Chip tone="ok">{value.name}</Chip>
+        <button type="button" className={smallStyle} onClick={() => { onChange(null); setQ(""); }} aria-label={`Bỏ chọn ${value.name}`}>Bỏ chọn</button>
+      </span>
+    );
+  return (
+    <span className="block">
+      <input className={inputStyle} value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)}
+        placeholder="Gõ tên xã, nơi xử lý…" aria-label={label} />
+      {open && options.length > 0 && (
+        <span className="flex flex-wrap gap-1 pt-1">
+          {options.slice(0, 6).map((p) => <button key={p.id} type="button" className={smallStyle} onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange({ id: p.id, name: p.name }); setOpen(false); }}>{p.name}</button>)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Change what a stored file says about itself: kind, partner, date on the paper, note. Never the file itself. */
+function DescribeForm({ item, onClose, onSaved }: { item: LibraryItem; onClose: () => void; onSaved: (msg: string) => void }) {
+  const [kind, setKind] = useState<DocKind>(item.kind ?? "OTHER");
+  const [party, setParty] = useState<Party | null>(item.partyId ? { id: item.partyId, name: item.partyName || "Đối tác" } : null);
+  const [docDate, setDocDate] = useState(item.docDate ?? "");
+  const [note, setNote] = useState(item.note ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const out = await call(`/files/${item.id}`, { method: "PATCH", body: JSON.stringify({ kind, partyId: party?.id ?? "", docDate, note }) });
+      onSaved(out.already ? `“${item.name}”: không có gì thay đổi.` : `Đã lưu thông tin “${item.name}”.`);
+    } catch (e) { setError(e instanceof Error ? e.message : "Chưa lưu được."); } finally { setBusy(false); }
+  }
+  return (
+    <div className="acct-card space-y-2" role="dialog" aria-label={`Thông tin ${item.name}`}>
+      <strong className="acct-strong">Thông tin “{item.name}”</strong>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="acct-label">Loại tài liệu
+          <select className={inputStyle} value={kind} onChange={(e) => setKind(e.target.value as DocKind)}>{DOC_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select>
+        </label>
+        <label className="acct-label">Ngày trên giấy
+          <input type="date" className={inputStyle} value={docDate} onChange={(e) => setDocDate(e.target.value)} />
+        </label>
+        <div className="acct-label">Đối tác<PartySelect value={party} onChange={setParty} label="Đối tác của tài liệu" /></div>
+        <label className="acct-label">Ghi chú
+          <input className={inputStyle} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: HĐ số 12, đợt 1" />
+        </label>
+      </div>
+      {error && <p role="alert" className="acct-alert">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={primaryStyle} disabled={busy} onClick={() => void save()}>{busy ? "Đang lưu…" : "Lưu thông tin"}</button>
+        <button type="button" className={buttonStyle} onClick={onClose}>Đóng</button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Hộp chứng từ chờ gắn (Giai đoạn 4): drop receipts, invoices, Excel or Word files here first and attach them to records later.
- * Each file is stored once in the company's database; one file can belong to several records without a second copy.
+ * Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1; built on the Giai đoạn 4 hộp chứng từ chờ gắn): every paper of the company in
+ * one place — contracts, acceptance records, hazardous-waste forms, weigh tickets, invoices, permits — with or without a money
+ * record, plus the receipts uploaded straight onto records. Find it by status, kind, partner, month, words or amount; open it,
+ * describe it, or attach it to a record. Each file is stored once in the company's database.
  */
 export default function DocumentInbox() {
   const router = useRouter();
-  const [files, setFiles] = useState<InboxFile[] | null>(null);
-  const [all, setAll] = useState(false);
+  const [items, setItems] = useState<LibraryItem[] | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(0);
+  const [filters, setFilters] = useState<LibraryFilters>(NO_FILTERS);
+  const [words, setWords] = useState("");
+  const [filterParty, setFilterParty] = useState<Party | null>(null);
+  const [upKind, setUpKind] = useState<"" | DocKind>("");
+  const [upParty, setUpParty] = useState<Party | null>(null);
+  const [upDate, setUpDate] = useState("");
+  const [upNote, setUpNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [linking, setLinking] = useState<InboxFile | null>(null);
-  const load = useCallback(async () => {
-    try { setFiles((await call(`/files${all ? "?status=all" : ""}`)).data); } catch (e) { setFiles([]); setError(e instanceof Error ? e.message : "Chưa tải được hộp chứng từ."); }
-  }, [all]);
-  useEffect(() => { void load(); }, [load]);
+  const [linking, setLinking] = useState<LibraryItem | null>(null);
+  const [editing, setEditing] = useState<LibraryItem | null>(null);
+  const load = useCallback(async (f: LibraryFilters, p: number) => {
+    try {
+      const d = await call(`/library${libraryQuery(f, p)}`);
+      setItems((old) => (p === 0 || !old ? d.data : [...old, ...d.data]));
+      setHasMore(!!d.hasMore);
+    } catch (e) { setItems((old) => old ?? []); setError(e instanceof Error ? e.message : "Chưa tải được kho tài liệu."); }
+  }, []);
+  useEffect(() => { setPage(0); void load(filters, 0); }, [filters, load]);
+  useEffect(() => { const t = setTimeout(() => setFilters((f) => (f.q === words ? f : { ...f, q: words })), 300); return () => clearTimeout(t); }, [words]);
+  const reload = () => { setPage(0); void load(filters, 0); };
 
   async function upload(list: FileList) {
     setBusy(true); setError(""); setNotice("");
@@ -97,60 +189,112 @@ export default function DocumentInbox() {
       if (problem) { results.push({ name: f.name, ok: false, error: problem }); continue; }
       try {
         const body = new FormData();
+        body.append("kind", upKind || guessKind(f.name));
+        if (upParty) body.append("partyId", upParty.id);
+        if (upDate) body.append("docDate", upDate);
+        if (upNote.trim()) body.append("note", upNote.trim());
         body.append("file", f);
         const r = await call("/files", { method: "POST", body });
         results.push({ name: f.name, ok: true, already: r.already });
       } catch (e) { results.push({ name: f.name, ok: false, error: e instanceof Error ? e.message : "Chưa lưu được." }); }
     }
     const s = uploadSummary(results);
-    setNotice(s.text);
+    setNotice(s.text + (results.some((r) => r.already) ? ". Tệp đã có giữ nguyên thông tin cũ; bấm “Sửa thông tin” nếu cần." : ""));
     if (s.failed.length) setError(s.failed.map((x) => x.error).join(" "));
     setBusy(false);
-    await load();
+    reload();
   }
-  async function open(f: InboxFile) {
+  async function open(f: LibraryItem) {
+    // open the tab first (a tab opened after waiting for the network is blocked as a pop-up), then show the file in it
+    const tab = opensInBrowser(f.mime) ? window.open("", "_blank") : null;
     try {
-      const res = await authFetch(`${API}/api/v1/accounting/files/${f.id}`);
+      const res = await authFetch(`${API}/api/v1/accounting/${f.origin === "FILE" ? "files" : "documents"}/${f.id}`);
       if (!res.ok) throw Error((await res.json().catch(() => ({}))).error || "Chưa mở được tệp.");
       const url = URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url; a.download = f.name; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (e) { setError(e instanceof Error ? e.message : "Chưa mở được tệp."); }
+      if (tab) tab.location.href = url;
+      else { const a = document.createElement("a"); a.href = url; a.download = f.name; a.click(); }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) { tab?.close(); setError(e instanceof Error ? e.message : "Chưa mở được tệp."); }
   }
+  const set = (patch: Partial<LibraryFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const filtered = filters.status !== "all" || !!filters.kind || !!filters.partyId || !!filters.month || !!filters.q;
 
   return (
     <section className="acct-card space-y-3" aria-labelledby="inbox-title">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="inbox-title" className="acct-h3 flex-1">Hộp chứng từ chờ gắn</h2>
-        <label className="acct-check"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Xem cả tệp đã gắn</label>
+      <h2 id="inbox-title" className="acct-h3">Kho tài liệu</h2>
+      <p className="acct-muted text-sm leading-6">Mọi giấy tờ để ở đây: hợp đồng, biên bản nghiệm thu, chứng từ chất thải nguy hại, phiếu cân, hóa đơn, giấy phép… Có hay chưa có khoản thu chi đều lưu được; cần thì lọc theo xã, loại giấy, tháng hoặc số tiền rồi mở ra. Mỗi tệp chỉ lưu một lần; một tệp gắn được nhiều hồ sơ.</p>
+
+      <div className="space-y-2">
+        <label className="acct-label">Thêm tài liệu (ảnh JPG/PNG, PDF, Excel .xlsx, Word .docx; tối đa 5 MB mỗi tệp)
+          <input aria-label="Thêm tài liệu vào kho" type="file" multiple accept={ACCEPT} disabled={busy} className={`${inputStyle} py-2`} onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
+        </label>
+        <details>
+          <summary className="acct-caption cursor-pointer">Thêm chi tiết cho tệp sắp tải (loại, đối tác, ngày, ghi chú)</summary>
+          <div className="grid gap-2 pt-2 sm:grid-cols-2">
+            <label className="acct-label">Loại tài liệu
+              <select className={inputStyle} value={upKind} onChange={(e) => setUpKind(e.target.value as "" | DocKind)}>
+                <option value="">Tự đoán theo tên tệp</option>
+                {DOC_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+              </select>
+            </label>
+            <label className="acct-label">Ngày trên giấy
+              <input type="date" className={inputStyle} value={upDate} onChange={(e) => setUpDate(e.target.value)} />
+            </label>
+            <div className="acct-label">Đối tác<PartySelect value={upParty} onChange={setUpParty} label="Đối tác cho tệp sắp tải" /></div>
+            <label className="acct-label">Ghi chú
+              <input className={inputStyle} value={upNote} maxLength={500} onChange={(e) => setUpNote(e.target.value)} placeholder="Ví dụ: HĐ số 12, đợt 1" />
+            </label>
+          </div>
+        </details>
       </div>
-      <p className="acct-muted text-sm leading-6">Có hóa đơn, biên nhận, bảng kê Excel hay hợp đồng Word mà chưa biết thuộc hồ sơ nào? Tải lên đây trước, gắn vào hồ sơ sau. Ảnh chụp từ điện thoại bằng “Lưu chờ gắn sau” cũng nằm ở đây. Mỗi tệp chỉ lưu một lần; một tệp gắn được nhiều hồ sơ.</p>
-      <label className="acct-label">Thêm tệp (ảnh JPG/PNG, PDF, Excel .xlsx, Word .docx; tối đa 5 MB mỗi tệp)
-        <input aria-label="Thêm tệp vào hộp chứng từ" type="file" multiple accept={ACCEPT} disabled={busy} className={`${inputStyle} py-2`} onChange={(e) => { if (e.target.files?.length) void upload(e.target.files); e.target.value = ""; }} />
-      </label>
       {notice && <p role="status" className="acct-notice">{notice}</p>}
       {error && <p role="alert" className="acct-alert">{error}</p>}
-      {linking && <LinkPicker file={linking} onClose={() => setLinking(null)} onLinked={(msg) => { setNotice(msg); setLinking(null); void load(); }} />}
-      {files === null ? <StateBlock kind="loading" title="Đang tải hộp chứng từ…" lines={2} />
-        : files.length === 0 ? <p className="acct-caption">{all ? "Chưa có tệp nào." : "Không có tệp nào đang chờ gắn."}</p>
+
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" role="search" aria-label="Lọc kho tài liệu">
+        <label className="acct-label">Tình trạng
+          <select className={inputStyle} value={filters.status} onChange={(e) => set({ status: e.target.value as LibraryFilters["status"] })}>
+            <option value="all">Tất cả</option><option value="waiting">Chưa gắn khoản thu chi</option><option value="linked">Đã gắn khoản thu chi</option>
+          </select>
+        </label>
+        <label className="acct-label">Loại
+          <select className={inputStyle} value={filters.kind} onChange={(e) => set({ kind: e.target.value })}>
+            <option value="">Tất cả</option>{DOC_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </label>
+        <label className="acct-label">Tháng
+          <input type="month" className={inputStyle} value={filters.month} onChange={(e) => set({ month: e.target.value })} />
+        </label>
+        <div className="acct-label">Đối tác<PartySelect value={filterParty} onChange={(p) => { setFilterParty(p); set({ partyId: p?.id ?? "" }); }} label="Lọc theo đối tác" /></div>
+        <label className="acct-label">Tìm
+          <input className={inputStyle} value={words} onChange={(e) => setWords(e.target.value)} placeholder="Tên tệp, ghi chú, số tiền" aria-label="Tìm tài liệu" />
+        </label>
+      </div>
+
+      {linking && <LinkPicker file={linking} onClose={() => setLinking(null)} onLinked={(msg) => { setNotice(msg); setLinking(null); reload(); }} />}
+      {editing && <DescribeForm item={editing} onClose={() => setEditing(null)} onSaved={(msg) => { setNotice(msg); setEditing(null); reload(); }} />}
+      {items === null ? <StateBlock kind="loading" title="Đang tải kho tài liệu…" lines={2} />
+        : items.length === 0 ? <p className="acct-caption">{filtered ? "Không có tài liệu nào khớp bộ lọc." : "Chưa có tài liệu nào."}</p>
         : (
           <div className="acct-table-wrap">
             <table className="acct-table">
-              <thead><tr>{["Tệp", "Loại", "Người tải · lúc", "Trạng thái", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Tài liệu", "Loại", "Đối tác · ngày", "Người tải · lúc", "Trạng thái", ""].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
-                {files.map((f) => (
-                  <tr key={f.id}>
-                    <td>{f.name}<div className="acct-caption">{sizeLabel(f.size)}{f.source === "MOBILE" ? " · từ điện thoại" : ""}</div></td>
-                    <td>{kindLabel(f.mime)}</td>
-                    <td className="whitespace-nowrap">{f.uploadedByName}<div className="acct-caption">{new Date(f.createdAt).toLocaleString("vi-VN")}</div></td>
+                {items.map((f) => (
+                  <tr key={`${f.origin}-${f.id}`}>
+                    <td>{f.name}<div className="acct-caption">{kindLabel(f.mime)} · {sizeLabel(f.size)}{f.source === "MOBILE" ? " · từ điện thoại" : ""}</div>{f.note && <div className="acct-caption">{f.note}</div>}</td>
+                    <td>{docKindLabel(f.kind)}</td>
+                    <td>{f.partyName || "—"}<div className="acct-caption">{f.docDate ? dateLabel(f.docDate) : ""}</div></td>
+                    <td className="whitespace-nowrap">{f.uploadedByName || "—"}<div className="acct-caption">{new Date(f.createdAt).toLocaleString("vi-VN")}</div></td>
                     <td>
                       <div className="flex flex-wrap gap-1">{fileStates(f).map((st) => <Chip key={st.label} tone={st.done ? "ok" : "mute"}>{st.label}</Chip>)}</div>
-                      {f.links.map((l) => <div key={l.entryId}><button type="button" className="acct-link" onClick={() => { requestAccountingEntry(l.entryId); router.push("/accounting"); }}>{l.title}</button></div>)}
+                      {f.links.map((l) => <div key={l.entryId}><button type="button" className="acct-link" onClick={() => { requestAccountingEntry(l.entryId); router.push("/accounting"); }}>{l.title} · {money(l.amount)}</button></div>)}
                     </td>
                     <td className="whitespace-nowrap">
                       <button type="button" className={buttonStyle} onClick={() => void open(f)}>Mở</button>{" "}
-                      <button type="button" className={primaryStyle} onClick={() => setLinking(f)}>Gắn vào hồ sơ</button>
+                      {f.origin === "FILE" && <>
+                        <button type="button" className={buttonStyle} onClick={() => { setLinking(null); setEditing(f); }}>Sửa thông tin</button>{" "}
+                        <button type="button" className={primaryStyle} onClick={() => { setEditing(null); setLinking(f); }}>Gắn vào hồ sơ</button>
+                      </>}
                     </td>
                   </tr>
                 ))}
@@ -158,7 +302,8 @@ export default function DocumentInbox() {
             </table>
           </div>
         )}
-      <p className="acct-caption">Tệp lưu riêng tư trong database của công ty; chỉ Kế toán và SUPER_ADMIN xem được. Google Drive, Google Docs: chưa kết nối, chưa lưu bản sao nào lên Google. Sao lưu offline (ổ SSD) chưa có xác nhận nên chưa ghi là đã sao lưu.</p>
+      {hasMore && <button type="button" className={buttonStyle} onClick={() => { const p = page + 1; setPage(p); void load(filters, p); }}>Xem thêm</button>}
+      <p className="acct-caption">Tệp lưu riêng tư trong database của công ty; chỉ Kế toán và SUPER_ADMIN xem được. Mỗi lần mở tệp đều được ghi lại. Google Drive, Google Docs: chưa kết nối, chưa lưu bản sao nào lên Google. Sao lưu offline (ổ SSD) chưa có xác nhận nên chưa ghi là đã sao lưu.</p>
     </section>
   );
 }
