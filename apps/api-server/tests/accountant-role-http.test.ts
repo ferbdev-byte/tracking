@@ -119,9 +119,10 @@ async function main() {
     const l = await login(acc1Name, NEW_PASSWORD);
     assert.equal(l.status, 200); assert.equal(l.user.role, 'ACCOUNTANT'); tok.acc1 = l.token;
     for (const p of ['/accounting/tasks', '/accounting/accounts', '/accounting/parties']) assert.equal((await call(tok.acc1, 'GET', p)).status, 200, p);
-    // owner decision 06/11/2026: bank feeds, statements, balances and reports are the SUPER_ADMIN's alone
-    for (const p of ['/bank-integration/connections', '/bank-integration/metrics', '/accounting/bank?month=2026-11', '/accounting/cashbook/balance'])
+    // owner decision 06/11/2026: bank feeds, statement work, balances and reports are the SUPER_ADMIN's; the statement list is read-only for the accountant
+    for (const p of ['/bank-integration/connections', '/bank-integration/metrics', '/accounting/bank/worklist', '/accounting/bank/imports', '/accounting/cashbook/balance'])
       assert.equal((await call(tok.acc1, 'GET', p)).status, 403, p);
+    assert.equal((await call(tok.acc1, 'GET', '/accounting/bank?month=2026-11')).status, 200, 'the statement list, read-only');
     const refused: Array<[string, string, unknown?]> = [
       ['GET', '/admin/accounts'], ['GET', '/admin/roles'],
       ['POST', '/admin/accounts', { username: `x_${tag}`, password: 'x', role: 'ACCOUNTANT' }],
