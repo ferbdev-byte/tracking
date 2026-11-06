@@ -1,0 +1,124 @@
+[
+  {
+    "page": "21-ke-toan-menu-co-ngan-hang",
+    "as": "accountant",
+    "url": "/accounting",
+    "menu": [
+      "Hôm nay6",
+      "Sổ thu chi",
+      "Ngân hàng → /accounting/bank",
+      "Lương",
+      "Thiết lập → /accounting/guide"
+    ],
+    "facts": {
+      "privateText": false,
+      "balance": false,
+      "companyLine": false,
+      "importButton": false,
+      "matchButtons": 0
+    },
+    "errors": []
+  },
+  {
+    "page": "22-ke-toan-sao-ke-chi-xem",
+    "as": "accountant",
+    "url": "/accounting/bank",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/bank",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "facts": {
+      "privateText": false,
+      "balance": false,
+      "companyLine": true,
+      "importButton": false,
+      "matchButtons": 0
+    },
+    "errors": []
+  },
+  {
+    "page": "23-ke-toan-sao-ke-tk-ca-nhan",
+    "as": "accountant",
+    "url": "/accounting/bank",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/bank",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "facts": {
+      "privateText": false,
+      "balance": false,
+      "companyLine": true,
+      "importButton": false,
+      "matchButtons": 0
+    },
+    "errors": []
+  },
+  {
+    "page": "24-ke-toan-mo-can-xu-ly",
+    "as": "accountant",
+    "url": "/accounting/worklist",
+    "menu": [
+      "Hôm nay6 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/bank",
+      "Lương → /accounting",
+      "Thiết lập → /accounting/guide"
+    ],
+    "facts": {
+      "privateText": false,
+      "balance": false,
+      "companyLine": false,
+      "importButton": false,
+      "matchButtons": 0
+    },
+    "errors": []
+  },
+  {
+    "page": "31-chu-sao-ke-doi-soat",
+    "as": "superadmin",
+    "url": "/accounting/bank",
+    "menu": [
+      "Hôm nay14 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "facts": {
+      "privateText": true,
+      "balance": true,
+      "companyLine": true,
+      "importButton": true,
+      "matchButtons": 10
+    },
+    "errors": []
+  },
+  {
+    "page": "32-chu-sao-ke-tk-ca-nhan",
+    "as": "superadmin",
+    "url": "/accounting/bank",
+    "menu": [
+      "Hôm nay14 → /accounting",
+      "Sổ thu chi → /accounting",
+      "Ngân hàng → /accounting/worklist",
+      "Lương → /accounting",
+      "Báo cáo → /accounting/cofounder",
+      "Thiết lập → /accounting/accounts"
+    ],
+    "facts": {
+      "privateText": true,
+      "balance": true,
+      "companyLine": true,
+      "importButton": true,
+      "matchButtons": 2
+    },
+    "errors": []
+  }
+]
