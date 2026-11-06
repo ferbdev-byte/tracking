@@ -20,7 +20,7 @@ Module._load = function(id, parent, main) {
   if (id === '@react-navigation/native') return { useIsFocused: () => focused, useFocusEffect: callback => { const cleanup = callback(); if (cleanup) cleanups.push(cleanup); } };
   if (id === '../../theme/motion' || id === '../theme/motion') return { useReduceMotion: () => reduced };
   if (id === '../../theme' || id === '../theme') return { motionSpec: { tabDuration: 260 }, theme: { colors: { border: '#E1E5EB', primary: '#1B2F5B', primaryGlow: '#E8EDF7', background: '#F6F7F9', skeletonBase: '#EEF0F4' },
-    radius: { sm: 6 }, motion: { durations: { shimmer: 1200 }, easing: { linear: value => value } } } };
+    radius: { sm: 6 }, shadows: { float: {} }, motion: { durations: { shimmer: 1200 }, easing: { linear: value => value } } } };
   // Navigator dependencies that the tab icon does not use.
   if (/^@react-navigation\/(native-stack|bottom-tabs)$/.test(id)) return { createNativeStackNavigator: () => ({}), createBottomTabNavigator: () => ({}) };
   if (id === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ bottom: 0 }) };

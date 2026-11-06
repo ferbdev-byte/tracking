@@ -44,10 +44,11 @@ export default function Sheet({
 
   useEffect(() => {
     if (visible) {
-      const duration = isReduceMotionEnabled() ? 0 : theme.motion.durations.normal;
+      if (isReduceMotionEnabled()) { translateY.setValue(0); backdropOpacity.setValue(1); return; }
+      // App v2: the sheet springs up with a small settle; the scrim fades in beside it.
       Animated.parallel([
-        Animated.timing(translateY, { toValue: 0, duration, easing: theme.motion.easing.taste, useNativeDriver: true }),
-        Animated.timing(backdropOpacity, { toValue: 1, duration, useNativeDriver: true }),
+        Animated.spring(translateY, { toValue: 0, speed: 14, bounciness: 4, useNativeDriver: true }),
+        Animated.timing(backdropOpacity, { toValue: 1, duration: theme.motion.durations.normal, useNativeDriver: true }),
       ]).start();
     } else {
       translateY.setValue(SCREEN_HEIGHT);
@@ -130,19 +131,17 @@ const styles = StyleSheet.create({
     ...theme.shadows.drawer,
   },
   handleContainer: { width: '100%', alignItems: 'center', paddingVertical: theme.spacing.sm },
-  handleBar: { width: 40, height: 4, borderRadius: 2, backgroundColor: c.borderControl },
+  handleBar: { width: 44, height: 5, borderRadius: 3, backgroundColor: c.line },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing.s3,
-    paddingLeft: theme.spacing.md,
-    paddingRight: theme.spacing.sm,
+    paddingLeft: theme.spacing.xl,
+    paddingRight: theme.spacing.md,
     paddingBottom: theme.spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: c.line,
   },
-  headerTitle: { flex: 1, ...theme.typography.sectionTitle, color: c.ink },
-  closeButton: { width: 44, height: 44, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.md },
+  headerTitle: { flex: 1, ...theme.typography.sectionTitle, fontSize: 20, lineHeight: 28, color: c.ink },
+  closeButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceSunken, alignItems: 'center', justifyContent: 'center' },
+  body: { paddingHorizontal: theme.spacing.xl, paddingTop: theme.spacing.sm },
 });

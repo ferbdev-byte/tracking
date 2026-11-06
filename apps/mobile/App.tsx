@@ -25,6 +25,7 @@ import { getUnsyncedAttendances } from './src/services/AttendanceQueue';
 import { theme } from './src/theme';
 import { checkDeviceSecurity } from './src/services/SecurityService';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { loadAppFonts } from './src/services/AppFonts';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -64,6 +65,8 @@ export default function App() {
   const [initialRoute, setInitialRoute] = React.useState<'Main' | 'Login'>('Main');
 
   const initializeApp = async () => {
+    // App v2 font, loaded beside the migration; boot waits for it at most 3 s (services/AppFonts).
+    const fonts = loadAppFonts();
     try {
       setBootStatus('loading');
       setBootError(null);
@@ -108,6 +111,7 @@ export default function App() {
     } finally {
       // Since we returned early on migration error, reaching this finally block 
       // guarantees we successfully passed the migration gate.
+      await fonts;
       setBootStatus('ready');
       SplashScreen.hideAsync().catch(() => {});
 

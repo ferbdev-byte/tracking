@@ -1,26 +1,21 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
-  Animated,
-  Text,
-  TouchableOpacity,
   StyleSheet,
   Platform,
   AppState,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Home, Clock, User, Users, ClipboardList, Receipt, Landmark } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { connectSocket } from '../services/SocketClient';
 import { restoreActiveShiftRuntime, syncShiftFromServer } from '../services/ShiftRestore';
 import { getAuthToken } from '../services/TokenStorage';
 import { getMyPayrollSlips, getMySalarySlips } from '../api/payroll';
-import { theme, motionSpec, TAB_BAR_HEIGHT } from '../theme';
+import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { useReduceMotion } from '../theme/motion';
-import { hapticFeedback } from '../utils/haptics';
+import { BottomTabBar } from './TabBar';
 import AppBackground from '../components/ui/AppBackground';
 import PushNotificationsBridge from '../components/PushNotificationsBridge';
 import { AppLockGate } from '../components/AppLock';
@@ -76,11 +71,8 @@ const TAB_META: Record<TabKey, { name: string; title: string }> = {
 const TAB_SCREENS: Record<TabKey, React.ComponentType<any>> = {
   team: ManagerDashboardScreen, home: HomeScreen, finance: FinanceScreen, shift: TrackingScreen, tasks: TasksScreen, pay: SalaryListScreen, me: ProfileScreen,
 };
-const TAB_ICONS: Record<string, typeof Home> = {
-  ManagerDashboardTab: Users, HomeTab: Home, FinanceTab: Landmark, TrackingTab: Clock, TasksTab: ClipboardList, PayTab: Receipt, ProfileTab: User,
-};
 export const TEAM_ROLES = ['MANAGER', 'ADMIN', 'SUPER_ADMIN', 'IT'];
-export const PAY_BADGE_SUFFIX = ', có phiếu mới chưa xem';
+export { BottomTabBar, TabIcon, PAY_BADGE_SUFFIX } from './TabBar';
 
 /**
  * Staff (USER/STAFF/EMPLOYEE/…): Hôm nay · Ca làm · Công việc · Lương · Tôi. Team roles: Đội first, Lương inside Tôi.
@@ -98,70 +90,6 @@ export function tabsForRole(role?: string | null): TabSpec[] {
 
 function isNewer(slips: unknown, lastSeenId: string | null) {
   return Array.isArray(slips) && slips.length > 0 && slips[0]?.id !== lastSeenId;
-}
-
-// The current tab's navy-tint pill grows in from 60 % width and fades up (220 ms, one ease); static under Reduce Motion (MS-028).
-export function TabIcon({ focused, children }: { focused: boolean; children: React.ReactNode }) {
-  const reduceMotion = useReduceMotion();
-  const progress = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduceMotion) { progress.setValue(focused ? 1 : 0); return; }
-    const animation = Animated.timing(progress, { toValue: focused ? 1 : 0, duration: motionSpec.tabDuration, easing: theme.motion.easing.taste, useNativeDriver: true, isInteraction: false });
-    animation.start(); return () => animation.stop();
-  }, [focused, progress, reduceMotion]);
-  return (
-    <View style={styles.tabIcon}>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.tabIconActive, { opacity: progress, transform: [{ scaleX: progress.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
-      {children}
-    </View>
-  );
-}
-
-export function BottomTabBar({ state, descriptors, navigation }: any) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.tabDock, { paddingBottom: insets.bottom + 6 }]}>
-    <View style={styles.tabBar} accessibilityRole="tablist">
-      {state.routes.map((route: any, index: number) => {
-        const { options } = descriptors[route.key];
-        const isFocused = state.index === index;
-        const badge = options.tabBarBadge != null;
-        const Icon = TAB_ICONS[route.name] || Home;
-        const color = isFocused ? theme.colors.navy : theme.colors.inkMuted;
-
-        const onPress = () => {
-          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!isFocused && !event.defaultPrevented) {
-            hapticFeedback.selection();
-            navigation.navigate(route.name, route.params);
-          }
-        };
-
-        return (
-          <TouchableOpacity
-            key={route.key}
-            onPress={onPress}
-            style={styles.tabItem}
-            activeOpacity={0.7}
-            accessibilityRole="tab"
-            accessibilityLabel={options.title + (badge ? PAY_BADGE_SUFFIX : '')}
-            accessibilityState={{ selected: isFocused }}
-            aria-selected={isFocused}
-            testID={`tab-${route.name}`}
-          >
-            <TabIcon focused={isFocused}>
-              <Icon color={color} size={22} strokeWidth={isFocused ? 2 : 1.75} />
-              {badge ? <View style={styles.tabDot} /> : null}
-            </TabIcon>
-            <Text style={[styles.tabText, { color }, isFocused && styles.tabTextActive]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-              {options.title}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-    </View>
-  );
 }
 
 function TabNavigator() {
@@ -320,14 +248,4 @@ export default function AppNavigator({
 const c = theme.colors;
 const styles = StyleSheet.create({
   appRoot: { flex: 1, backgroundColor: c.canvas },
-  // Calm bottom bar (owner 06/11/2026, taste-skill redesign): a white bar with one hairline on top, no shadow; the current
-  // tab is navy with a navy-tint pill behind its icon (the web's selected tab). 56 px tabs keep the 44 px touch target.
-  tabDock: { paddingHorizontal: 8, paddingTop: 6, backgroundColor: c.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  tabBar: { flexDirection: 'row', gap: 2, backgroundColor: c.surface },
-  tabItem: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 2, gap: 4 },
-  tabIcon: { width: 56, height: 30, alignItems: 'center', justifyContent: 'center' },
-  tabIconActive: { backgroundColor: c.navyTint, borderRadius: 15 },
-  tabDot: { position: 'absolute', top: 1, right: 12, width: 10, height: 10, borderRadius: 5, backgroundColor: c.dangerText, borderWidth: 2, borderColor: c.surface },
-  tabText: { fontSize: 13, lineHeight: 16, fontWeight: '500', textAlign: 'center' },
-  tabTextActive: { fontWeight: '600' },
 });

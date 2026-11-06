@@ -107,8 +107,9 @@ export default function SalaryListScreen({ navigation, route }: any) {
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, selected && styles.tabTextSelected]}>{label}</Text>
-              {unread[key] ? <Chip label="MỚI" tone="info" /> : null}
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
+              {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
           );
         })}
@@ -137,11 +138,14 @@ export default function SalaryListScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
-  tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, borderBottomWidth: 1, borderBottomColor: c.line },
-  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
-  tabSelected: { borderBottomColor: c.navy },
-  tabText: { ...theme.typography.body, fontWeight: '500', color: c.inkMuted },
-  tabTextSelected: { fontWeight: '600', color: c.navy },
+  // App v2: a pill segmented control; the chosen part is navy with white text.
+  tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
+  tabSelected: { backgroundColor: c.navy },
+  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600', color: c.inkMuted },
+  tabTextSelected: { fontWeight: '700', color: c.onNavy },
+  newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
+  newDotOn: { backgroundColor: c.onNavy },
   pane: { flex: 1 },
   hidden: { display: 'none' },
   body: { gap: theme.spacing.s3 },
@@ -151,6 +155,6 @@ const styles = StyleSheet.create({
   caption: { ...theme.typography.caption, color: c.inkMuted },
   netRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.sm },
   netText: { flex: 1, minWidth: 0 },
-  amount: { ...theme.typography.mono, fontSize: 20, lineHeight: 28, fontWeight: '600', color: c.ink },
+  amount: { ...theme.typography.figure, color: c.ink },
   meta: { alignItems: 'flex-end', gap: theme.spacing.xs },
 });

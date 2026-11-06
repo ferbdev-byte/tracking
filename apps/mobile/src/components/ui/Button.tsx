@@ -14,10 +14,11 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Direction A: primary = coral fill (brand.coral, white text); secondary = surface + control border;
-// ghost = no chrome; danger = outlined in danger-text (status colours are never large fills). `accent` and
+// App v2: pill buttons. primary = navy fill (brand.coral resolves to navy), white text; secondary = white with a line;
+// ghost = navy text only; danger = outlined in danger-text (status colours are never large fills). `accent` and
 // `outline` are kept for existing callers and render as primary / navy-outlined.
-export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'danger' | 'ghost';
+// On the navy band: `inverse` = white fill with navy text (the band's main action), `onDark` = white outline and text.
+export type ButtonVariant = 'primary' | 'secondary' | 'accent' | 'outline' | 'danger' | 'ghost' | 'inverse' | 'onDark';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps {
@@ -61,10 +62,10 @@ export default function Button({
   const scale = useRef(new Animated.Value(1)).current;
   const isDisabled = disabled || loading;
 
-  // taste-skill press: settle to .985 in 90 ms on the one ease, no spring bounce; nothing moves under reduced motion
+  // App v2 press: sinks to .96 and springs back with a small overshoot; nothing moves under reduced motion
   const springTo = (toValue: number) => {
     if (isDisabled || isReduceMotionEnabled()) return;
-    Animated.timing(scale, { toValue, duration: motionSpec.pressDuration, easing: theme.motion.easing.taste, useNativeDriver: true }).start();
+    Animated.spring(scale, { toValue, ...(toValue < 1 ? theme.motion.spring.press : theme.motion.spring.release), useNativeDriver: true }).start();
   };
 
   const handlePressIn = () => {
@@ -92,7 +93,7 @@ export default function Button({
     >
       <Animated.View style={[styles.base, sizeStyle, variantStyle, isDisabled && styles.disabled, style, { transform: [{ scale }] }]}>
         {loading ? (
-          <ActivityIndicator size="small" color={FILLED.includes(variant) ? b.onCoral : c.navy} />
+          <ActivityIndicator size="small" color={FILLED.includes(variant) || variant === 'onDark' ? b.onCoral : c.navy} />
         ) : (
           <View style={styles.contentRow}>
             {icon && iconPosition === 'left' && <View style={styles.iconLeft}>{icon}</View>}
@@ -106,31 +107,35 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
+  base: { borderRadius: theme.radius.pill, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
   contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   iconLeft: { marginRight: theme.spacing.sm },
   iconRight: { marginLeft: theme.spacing.sm },
-  disabled: { opacity: 0.5 },
-  // Sizes: every size keeps the 44 px mobile touch target; the main action is 48 px like the web's touch buttons.
-  size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.s3, paddingVertical: theme.spacing.xs },
-  size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
+  disabled: { opacity: 0.45 },
+  // Sizes: every size keeps the 44 px touch target; the main action is a 56 px pill.
+  size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs },
+  size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
   primary: { backgroundColor: b.coral, borderColor: b.coral },
   accent: { backgroundColor: b.coral, borderColor: b.coral },
-  secondary: { backgroundColor: c.surface, borderColor: c.borderControl },
+  secondary: { backgroundColor: c.surface, borderColor: c.line },
   outline: { backgroundColor: c.surface, borderColor: c.navy },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText },
   ghost: { backgroundColor: 'transparent' },
+  inverse: { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
+  onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted },
   // Text
   textBase: { fontWeight: '600', textAlign: 'center' },
   textSize_sm: { fontSize: 14, lineHeight: 20 },
   textSize_md: { fontSize: 16, lineHeight: 22 },
-  textSize_lg: { fontSize: 16, lineHeight: 22 },
+  textSize_lg: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },
   text_outline: { color: c.navy },
   text_danger: { color: c.dangerText },
   text_ghost: { color: c.navy },
+  text_inverse: { color: c.navy },
+  text_onDark: { color: theme.hero.ink },
 });

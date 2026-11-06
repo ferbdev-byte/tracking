@@ -1,7 +1,8 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { calm, palette, brand, tintPairs, tints } from '../src/theme/designTokens';
+import { calm, palette, brand, tintPairs, tints, hero } from '../src/theme/designTokens';
+import { FONT, appFontStyle } from '../src/theme/fonts';
 import { lightColors, darkColors } from '../src/theme/colors';
 const yaml = require('yaml');
 
@@ -68,8 +69,27 @@ for (const [name, tint] of Object.entries(tints)) {
   assert.ok(ratio(tint.fg, tint.bg) >= 4.5, `${name} icon on its square`);
 }
 
+// 3c. App v2 navy band (owner 06/11/2026: "làm lại hoàn toàn giao diện app … khá đi"): every word and status hue on the
+// band reads 4.5:1, on the navy ground and on the band's inner chips; the band ground is the web's navy.
+assert.equal(hero.ground, calm.navy, 'the band is the web navy');
+for (const bg of [hero.ground, hero.chip]) for (const fg of [hero.ink, hero.inkMuted, hero.live, hero.pause, hero.overtime]) {
+  assert.ok(ratio(fg, bg) >= 4.5, `${fg} on the navy band ${bg} (${ratio(fg, bg).toFixed(2)})`);
+}
+assert.ok(ratio(hero.idle, hero.ground) >= 3, 'a still (idle) dot is 3:1 on the band');
+assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill button');
+
+// 3d. App v2 type: Be Vietnam Pro in four weights, nothing under 13 px, the hero clock under 48 px (no landing-page figures).
+// (typography.ts imports react-native, which this runner cannot load: read its roles from the source.)
+const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
+const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(([, key, weight, size, line]) => ({ key, weight, size: +size, line: +line }));
+assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
+assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && r.size < 48 && r.line >= r.size * 1.2), `type sizes 13..47 with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
+assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
+  [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
+for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/BeVietnamPro-${file}.ttf`)).size > 100000, `${file} font file shipped`);
+
 // 4. Foundation files use tokens only: no raw hex colours.
-const foundation = ['src/navigation/AppNavigator.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',
+const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',
   'src/components/FieldEmptyState.tsx', 'src/components/FieldStatusBadge.tsx',
   ...fs.readdirSync(path.join(__dirname, '../src/components/ui')).map(file => `src/components/ui/${file}`)];
 for (const file of foundation) {

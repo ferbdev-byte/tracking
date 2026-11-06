@@ -27,6 +27,7 @@ import { isReduceMotionEnabled } from "../theme/motion";
 import { hapticFeedback } from "../utils/haptics";
 import { CUSTOM_TAB_BAR_HEIGHT } from "../navigation/AppNavigator";
 import { loadHomeToday } from "../services/HomeTodayData";
+import LightStatusBar from "../components/ui/LightStatusBar";
 import { buildTimeline, routeModel, RouteModel, TimelineItem } from "../utils/homeToday";
 import { ROUTE_W, ROUTE_H } from "../components/home/RouteWeek";
 
@@ -382,8 +383,9 @@ export default function HomeScreen({ navigation }: any) {
     ...(salaryNotification ? [{ id: salaryNotification.id, kind: 'Phiếu lương', title: salaryNotification.title, body: salaryNotification.body, onPress: () => openNotice('salary') }] : []),
     ...(payrollNotification ? [{ id: payrollNotification.id, kind: 'Bảng công', title: payrollNotification.title, body: payrollNotification.body, onPress: () => openNotice('payroll') }] : []),
   ];
-  // Calm: white behind the status bar (joins the white header row); the scroll area keeps the canvas.
-  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.surface }} edges={['top', 'left', 'right']}>
+  // App v2: navy behind the status bar (joins the navy band at the top of Hôm nay); the scroll area keeps the canvas.
+  return <SafeAreaView style={{ flex: 1, backgroundColor: theme.hero.ground }} edges={['top', 'left', 'right']}>
+    <LightStatusBar />
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.canvas }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: CUSTOM_TAB_BAR_HEIGHT + 36 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.colors.navy} />}>
       <Animated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
         <HomeDashboard ownerId={profile?.id} name={profile?.fullName || profile?.username || 'Bạn'} avatarUrl={profile?.avatarUrl}

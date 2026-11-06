@@ -28,6 +28,10 @@ export const motion = {
     gentle: { friction: 8, tension: 40 },
     bouncy: { friction: 5, tension: 50 },
     snappy: { friction: 7, tension: 70 },
+    // App v2: a press sinks fast and springs back with a small, friendly overshoot; the tab pill slides on the same feel.
+    press: { speed: 40, bounciness: 6 },
+    release: { speed: 18, bounciness: 10 },
+    slide: { speed: 16, bounciness: 6 },
   },
 } as const;
 

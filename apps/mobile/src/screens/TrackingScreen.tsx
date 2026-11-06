@@ -1912,10 +1912,10 @@ export default function TrackingScreen({ navigation, route }: any) {
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: c.canvas },
-  // Calm (owner 06/11/2026): the same white header as every screen, a hairline underneath, ink title.
-  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s2, paddingBottom: sp.s3, backgroundColor: c.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
+  // App v2: the large title sits on the page ground like every tab (ui/ScreenHeader); the history button is a white circle.
+  header: { flexDirection: "row", alignItems: "center", gap: sp.s2, minHeight: 60, paddingLeft: sp.s4, paddingRight: sp.s4, paddingBottom: sp.s2 },
   headerTitle: { ...t.pageTitle, color: c.ink, flex: 1 },
-  scrollContent: { flexGrow: 1, paddingTop: sp.s4, gap: sp.s4 },
+  scrollContent: { flexGrow: 1, paddingTop: sp.s2, gap: sp.s4 },
   pad: { paddingHorizontal: sp.s4 },
   activeShiftView: { paddingHorizontal: sp.s4, gap: sp.s4 },
   stack: { gap: sp.s3 },
@@ -1928,7 +1928,7 @@ const styles = StyleSheet.create({
   note: { ...t.caption, color: c.inkSubtle },
   amount: { ...t.amount, color: c.inkMuted },
   noteBox: { ...t.body, color: c.inkMuted, backgroundColor: c.surfaceSunken, padding: sp.s3, borderRadius: theme.radius.control },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: theme.radius.control },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
   banner: { ...t.overline, padding: sp.s3, borderRadius: theme.radius.control, textAlign: "center" },
   bannerWarn: { color: c.warningText, backgroundColor: c.warningTint },
   bannerInfo: { color: c.navy, backgroundColor: c.navyTint },

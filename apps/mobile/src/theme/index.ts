@@ -5,16 +5,19 @@ import { radius, Radius } from './radius';
 import { typography, Typography } from './typography';
 import { shadows, Shadows } from './shadows';
 import { motion } from './motion';
-import { brand, tints } from './designTokens';
+import { brand, tints, hero } from './designTokens';
 
-// Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT).
-export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 88 : 72;
+// Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT):
+// the floating bar (64) plus its 12 px lift and a little air for the last card.
+export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 104 : 92;
 
 export const theme = {
   colors: lightColors,
   brand,
   // figure tiles only, by meaning (see designTokens.tints)
   tints,
+  // the navy band at the top of Hôm nay, Ca làm and Đăng nhập
+  hero,
   spacing,
   radius,
   typography,
@@ -49,5 +52,6 @@ export * from './radius';
 export * from './typography';
 export * from './shadows';
 export * from './motion';
+export * from './fonts';
 
 export * from './designTokens';

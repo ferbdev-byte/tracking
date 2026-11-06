@@ -471,9 +471,10 @@ const styles = StyleSheet.create({
   caption: { ...theme.typography.caption, color: c.inkMuted },
   overline: { ...theme.typography.overline, color: c.inkMuted },
   section: { ...theme.typography.sectionTitle, color: c.ink },
-  net: { ...theme.typography.mono, fontSize: 32, lineHeight: 40, fontWeight: '600', color: c.ink },
-  money: { ...theme.typography.mono, color: c.ink },
-  moneyStrong: { ...theme.typography.mono, fontWeight: '600', color: c.ink },
+  // App v2: money in the app font with tabular figures (no monospace); the net amount is the screen's largest figure.
+  net: { ...theme.typography.display, fontSize: 34, lineHeight: 42, color: c.ink },
+  money: { ...theme.typography.amount, fontWeight: '500', color: c.ink },
+  moneyStrong: { ...theme.typography.amount, fontWeight: '700', color: c.ink },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingTop: theme.spacing.s3, borderTopWidth: 1, borderTopColor: c.line },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { ...theme.typography.bodyStrong, color: c.navy },

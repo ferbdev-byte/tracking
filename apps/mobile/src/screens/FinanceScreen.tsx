@@ -282,8 +282,8 @@ const s = StyleSheet.create({
   tileCell: { flex: 1 },
   task: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, padding: theme.spacing.s3, minHeight: 56 },
   taskLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-  count: { minWidth: 32, height: 32, borderRadius: theme.radius.control, paddingHorizontal: 6, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 32, height: 32, borderRadius: theme.radius.pill, paddingHorizontal: 8, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   countText: { ...theme.typography.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
   sheetHint: { marginBottom: theme.spacing.sm },
-  sheetList: { marginHorizontal: -theme.spacing.md },
+  sheetList: { marginHorizontal: -theme.spacing.xl },
 });
