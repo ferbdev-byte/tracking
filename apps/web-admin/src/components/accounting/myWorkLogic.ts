@@ -18,6 +18,9 @@ export function goFor(g: TaskGroup): Go {
     case "FUNDING_CONFIRM": return { kind: "href", href: "/accounting/cashflow#tien-cap" };
     case "BANK_UNCLASSIFIED":
     case "BANK_TO_BOOK": return { kind: "href", href: "/accounting/worklist" };
+    // bước 5 (DAC-TA-WEB-CAP-CAO.md): papers in the document store, contracts on their own page
+    case "PAPER_EXPIRING": return { kind: "href", href: "/accounting/data?expiring=1" };
+    case "CONTRACT_ENDING": return { kind: "href", href: "/accounting/contracts" };
     case "PAYROLL_ADJUSTMENT_REVIEW":
     case "PAYROLL_ADJUSTMENT_WAITING": {
       const p = g.items[0]?.action.target.periodId;
@@ -33,7 +36,7 @@ export function goFor(g: TaskGroup): Go {
 /** Button text on a row: what you will DO there, in plain words. */
 export const ACTION: Record<string, string> = {
   IMPORT_STATEMENT: "Nhập sao kê", FUNDING_CONFIRM: "Xác nhận", BANK_UNCLASSIFIED: "Phân loại", BANK_TO_BOOK: "Ghi sổ",
-  BANK_NOT_ON_STATEMENT: "Xem", MISSING_DOCUMENT: "Bổ sung", PAYMENT: "Ghi đã trả", SETTLEMENT: "Quyết toán", DEBT_DUE: "Xem nợ",
+  BANK_NOT_ON_STATEMENT: "Xem", MISSING_DOCUMENT: "Bổ sung", PAPER_EXPIRING: "Xem giấy tờ", CONTRACT_ENDING: "Xem hợp đồng", PAYMENT: "Ghi đã trả", SETTLEMENT: "Quyết toán", DEBT_DUE: "Xem nợ",
   RETURNED: "Sửa", DRAFT: "Tiếp tục", REVIEW: "Xem và duyệt", ENTRY_ADJUSTMENT: "Xem", PAYROLL_ADJUSTMENT_REVIEW: "Xem và duyệt", PAYROLL_ADJUSTMENT_WAITING: "Xem",
 };
 /** Rows that are only for information (nothing to do now). */

@@ -84,14 +84,25 @@ export type LibraryItem = Omit<InboxFile, "links" | "source" | "uploadedByName">
   source: "WEB" | "MOBILE" | null; uploadedByName: string | null; links: LibraryLink[];
   /** Hợp đồng (bước 2): the contract the paper belongs to, and its number. */
   contractId?: string | null; contractCode?: string | null;
+  /** Bước 5: the day the paper stops being valid. */
+  expiresAt?: string | null;
 };
-export type LibraryFilters = { status: "all" | "waiting" | "linked"; kind: string; partyId: string; month: string; q: string };
+export type LibraryFilters = { status: "all" | "waiting" | "linked"; kind: string; partyId: string; month: string; q: string; expiring?: boolean };
 export const NO_FILTERS: LibraryFilters = { status: "all", kind: "", partyId: "", month: "", q: "" };
+/** Bước 5: "hết hạn" words for a paper on `today` — ended, ending within 30 days (warn), or later. */
+export function expiryWord(expiresAt: string | null | undefined, today: string) {
+  if (!expiresAt) return null;
+  const days = Math.round((Date.parse(`${expiresAt}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+  if (days < 0) return { label: `Đã hết hạn ${-days} ngày`, tone: "danger" as const };
+  if (days <= 30) return { label: days === 0 ? "Hết hạn hôm nay" : `Còn ${days} ngày hết hạn`, tone: "warn" as const };
+  return { label: "Còn hạn", tone: "mute" as const };
+}
 /** The query string of GET /accounting/library: only the filters that are set, then the page. */
 export function libraryQuery(f: LibraryFilters, page = 0) {
   const p = new URLSearchParams();
   if (f.status !== "all") p.set("status", f.status);
   for (const k of ["kind", "partyId", "month"] as const) if (f[k]) p.set(k, f[k]);
+  if (f.expiring) p.set("expiring", "1");
   if (f.q.trim()) p.set("q", f.q.trim());
   if (page) p.set("page", String(page));
   const s = p.toString();
