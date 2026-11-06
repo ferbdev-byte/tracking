@@ -685,11 +685,16 @@ router.post(
     ),
   safe(async (req, res) => {
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
-    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, req.body?.source === "MOBILE" ? "MOBILE" : "WEB"));
+    const b = req.body || {};
+    const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note }; // optional description (kho tài liệu)
+    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta));
     return res.status(result.already ? 200 : 201).json(result);
   }),
 );
 router.get("/files", safe(async (req, res) => res.json({ data: serialize(await files.list(prisma, actor(req), req.query.status === "all" ? "all" : "waiting")) })));
+// Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): every paper with filters, and the description of one stored file.
+router.get("/library", safe(async (req, res) => res.json(serialize(await files.library(prisma, actor(req), req.query)))));
+router.patch("/files/:id", safe(async (req, res) => res.json(await prisma.$transaction((tx) => files.describe(tx, actor(req), req.params.id, req.body)))));
 router.get("/files/:id", safe(async (req, res) => {
   const f = await files.read(prisma, actor(req), req.params.id);
   res.setHeader("Content-Type", f.mime);

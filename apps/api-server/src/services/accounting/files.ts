@@ -8,6 +8,10 @@
  * Linking adds an ordinary AccountingDocument row that points to the file (no second copy of the bytes), so the record's
  * document count, list, download and the "chứng từ hoặc lý do" rule work exactly as for a document uploaded on the record.
  * "Đã sao lưu offline" is never claimed: no backup agent reports on these files yet.
+ *
+ * Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): a stored file also says what kind of paper it is, which partner it belongs to,
+ * the date written on it and a note, so a contract, a permit or an acceptance record is kept and found without any money
+ * record. `library` lists the stored files together with the documents uploaded straight onto a record (those keep no kind).
  */
 import { createHash, randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
@@ -24,6 +28,11 @@ export const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessin
 const EXT: Record<string, string> = { "image/jpeg": ".jpg", "image/png": ".png", "application/pdf": ".pdf", [XLSX]: ".xlsx", [DOCX]: ".docx" };
 const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 export const FILE_TYPES_TEXT = "ảnh JPG/PNG, PDF, Excel (.xlsx) hoặc Word (.docx)";
+/** What a paper in the store is (the same list as the database CHECK of 20261117090000_accounting_file_library). */
+export const KINDS = ["CONTRACT", "ACCEPTANCE", "HAZARD_MANIFEST", "WEIGH_TICKET", "HANDOVER", "INVOICE", "PERMIT", "GUARANTEE", "BANK_RECEIPT", "OTHER"] as const;
+export type Kind = (typeof KINDS)[number];
+type Meta = { kind: Kind; partyId: string | null; docDate: string | null; note: string };
+const NO_META: Meta = { kind: "OTHER", partyId: null, docDate: null, note: "" };
 
 /** What the bytes really are — never the file name or what the browser claims. Office files are zip packages named inside. */
 export function sniff(b: Buffer): string | null {
@@ -64,26 +73,162 @@ async function requireTable(db: Reader) {
     throw new AccountingError("Máy chủ chưa cập nhật tính năng hộp chứng từ (thiếu bảng dữ liệu). Nhờ IT chạy bản cập nhật cơ sở dữ liệu.", 503, { code: "FILES_NOT_INSTALLED" });
 }
 
-/** Store one uploaded file (once per organisation). Returns the stored file; `already` when the same bytes were there before. */
-export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; originalname: string }, source: "WEB" | "MOBILE") {
+/**
+ * The description fields a person may set (kind, partner, date on the paper, note), checked against `base`: a field left
+ * out keeps its value, an empty partner or date clears it. The partner must be one of the organisation's partners.
+ */
+async function cleanMeta(db: Reader, actor: Actor, input: any, base: Meta): Promise<Meta> {
+  const blank = (v: unknown) => v === null || (typeof v === "string" && v.trim() === "");
+  let kind = base.kind;
+  if (input?.kind !== undefined) {
+    if (!KINDS.includes(input.kind)) throw new AccountingError("Loại tài liệu không hợp lệ.", 400);
+    kind = input.kind;
+  }
+  let partyId = base.partyId;
+  if (input?.partyId !== undefined) {
+    partyId = blank(input.partyId) ? null : uuid(input.partyId);
+    if (partyId) {
+      const p = await db.$queryRaw<any[]>`SELECT 1 FROM "AccountingParty" WHERE "id"=${partyId} AND "organizationId"=${actor.organizationId}`;
+      if (!p.length) throw new AccountingError("Không tìm thấy đối tác.", 404);
+    }
+  }
+  let docDate = base.docDate;
+  if (input?.docDate !== undefined) {
+    docDate = blank(input.docDate) ? null : String(input.docDate);
+    const d = docDate ? new Date(`${docDate}T00:00:00Z`) : null;
+    if (docDate && !(/^\d{4}-\d{2}-\d{2}$/.test(docDate) && d && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === docDate && docDate >= "2000-01-01" && docDate <= "2100-12-31"))
+      throw new AccountingError("Ngày trên giấy không hợp lệ.", 400);
+  }
+  let note = base.note;
+  if (input?.note !== undefined) {
+    note = String(input.note ?? "").trim();
+    if (note.length > 500) throw new AccountingError("Ghi chú tối đa 500 ký tự.", 400);
+  }
+  return { kind, partyId, docDate, note };
+}
+
+/**
+ * Store one uploaded file (once per organisation). Returns the stored file; `already` when the same bytes were there before —
+ * then the description it was stored with is kept (change it with `describe`), so a resend never overwrites anything.
+ */
+export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; originalname: string }, source: "WEB" | "MOBILE", input: any = {}) {
   await requireTable(tx);
   const b = file.buffer;
   const mime = sniff(b);
   if (!mime)
     throw new AccountingError(`Chỉ nhận ${FILE_TYPES_TEXT}. Tệp Excel/Word đời cũ (.xls, .doc): mở rồi lưu lại dạng .xlsx, .docx.`, 400, { code: "FILE_TYPE" });
   if (b.length > FILE_MAX) throw new AccountingError("Mỗi tệp tối đa 5 MB.", 400);
+  const meta = await cleanMeta(tx, actor, input, NO_META);
   const sha256 = createHash("sha256").update(b).digest("hex");
   const name = safeName(file.originalname, mime);
   const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy")
-    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id}) ON CONFLICT ("organizationId","sha256") DO NOTHING`;
+  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note")
+    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note})
+    ON CONFLICT ("organizationId","sha256") DO NOTHING`;
   if (!count) {
-    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","createdAt" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
-    return { id: old[0].id as string, name: old[0].name as string, mime: old[0].mime as string, size: b.length, sha256, already: true };
+    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
+    const o = old[0];
+    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, already: true };
   }
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
-    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source })},NOW())`;
-  return { id, name, mime, size: b.length, sha256, already: false };
+    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, ...meta })},NOW())`;
+  return { id, name, mime, size: b.length, sha256, ...meta, already: false };
+}
+
+/**
+ * Change what a stored file says about itself (kind, partner, date, note). Never the bytes. The row is locked, so two people
+ * saving at once wait for each other; saving the same values again changes nothing and writes nothing. Every change is in the
+ * audit log with the values before and after.
+ */
+export async function describe(tx: DB, actor: Actor, id: string, input: any) {
+  await requireTable(tx);
+  const rows = await tx.$queryRaw<any[]>`SELECT "id","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note" FROM "AccountingFile"
+    WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId} FOR UPDATE`;
+  if (!rows.length) throw new AccountingError("Không tìm thấy tệp.", 404);
+  const before: Meta = { kind: rows[0].kind, partyId: rows[0].partyId, docDate: rows[0].docDate, note: rows[0].note };
+  const after = await cleanMeta(tx, actor, input, before);
+  if (JSON.stringify(after) === JSON.stringify(before)) return { id: rows[0].id as string, ...after, already: true };
+  await tx.$executeRaw`UPDATE "AccountingFile" SET "kind"=${after.kind},"partyId"=${after.partyId},"docDate"=${after.docDate}::date,"note"=${after.note}
+    WHERE "id"=${rows[0].id} AND "organizationId"=${actor.organizationId}`;
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
+    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_DESCRIBE','AccountingFile',${rows[0].id},${JSON.stringify({ before, after })},NOW())`;
+  return { id: rows[0].id as string, ...after, already: false };
+}
+
+// Accent-insensitive search without a database extension: fold Vietnamese letters to ASCII on both sides.
+const FOLD_FROM = "àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ";
+const FOLD_TO = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
+const fold = (column: Prisma.Sql) => Prisma.sql`translate(lower(${column}),${FOLD_FROM},${FOLD_TO})`;
+export const LIBRARY_PAGE = 50;
+
+/**
+ * Kho tài liệu: every paper of the organisation, newest first, 50 a page — the stored files (with their description and the
+ * records they are linked to) and the documents uploaded straight onto a record (origin ENTRY: no kind, the record is the
+ * link). Filters: status (waiting = a stored file linked to nothing; linked), kind, partner (the file's, or a linked record's),
+ * month (the date on the paper, else the record date, else the upload day in Vietnam), and words (name, note, partner, record
+ * title; accents optional) or an amount (a linked record of exactly that amount).
+ */
+export async function library(db: Reader, actor: Actor, query: any) {
+  if (!(await hasFiles(db))) return { data: [], hasMore: false };
+  const status = query?.status === "waiting" || query?.status === "linked" ? query.status : "all";
+  if (query?.kind && !KINDS.includes(query.kind)) throw new AccountingError("Loại tài liệu không hợp lệ.", 400);
+  const kind: string = query?.kind || "";
+  const partyId = query?.partyId ? uuid(query.partyId) : "";
+  const month = String(query?.month || "");
+  if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new AccountingError("Tháng không hợp lệ.", 400);
+  const page = Number(query?.page || 0);
+  if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new AccountingError("Trang không hợp lệ.", 400);
+  const words = String(query?.q || "").trim().slice(0, 100);
+  const org = actor.organizationId;
+  const where: Prisma.Sql[] = [];
+  if (status === "waiting") where.push(Prisma.sql`i."origin"='FILE' AND json_array_length(i."links")=0`);
+  if (status === "linked") where.push(Prisma.sql`json_array_length(i."links")>0`);
+  if (kind) where.push(Prisma.sql`i."kind"=${kind}`);
+  if (partyId) where.push(Prisma.sql`(i."partyId"=${partyId} OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'partyId'=${partyId}))`);
+  if (month) where.push(Prisma.sql`to_char(i."day",'YYYY-MM')=${month}`);
+  if (words) {
+    const digits = words.replace(/[.,\s]/g, "");
+    if (/^\d{1,15}$/.test(digits)) {
+      where.push(Prisma.sql`EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE l->>'amount'=${String(BigInt(digits))})`);
+    } else {
+      const like = `%${normalizeWords(words).replace(/[\\%_]/g, "\\$&")}%`;
+      where.push(Prisma.sql`(${fold(Prisma.sql`i."name"`)} LIKE ${like} OR ${fold(Prisma.sql`i."note"`)} LIKE ${like} OR ${fold(Prisma.sql`COALESCE(i."partyName",'')`)} LIKE ${like}
+        OR EXISTS (SELECT 1 FROM json_array_elements(i."links") l WHERE ${fold(Prisma.sql`(l->>'title')`)} LIKE ${like}))`);
+    }
+  }
+  const filter = where.length ? Prisma.sql` WHERE ${Prisma.join(where, " AND ")}` : Prisma.empty;
+  const link = (e: Prisma.Sql) => Prisma.sql`json_build_object('entryId',${e}."id",'title',${e}."title",'amount',${e}."amount"::text,'date',to_char(${e}."date",'YYYY-MM-DD'),'partyId',${e}."partyId")`;
+  const name = (u: Prisma.Sql) => Prisma.sql`COALESCE(NULLIF(TRIM(${u}."fullName"),''),${u}."username")`;
+  const rows = await db.$queryRaw<any[]>`WITH items AS (
+      SELECT 'FILE'::text AS "origin",f."id",f."name",f."mime",octet_length(f."content")::int AS "size",f."kind",f."partyId",p."name" AS "partyName",
+        to_char(f."docDate",'YYYY-MM-DD') AS "docDate",f."note",f."source",f."createdAt",${name(Prisma.sql`u`)} AS "uploadedByName",
+        COALESCE((SELECT json_agg(${link(Prisma.sql`e`)} ORDER BY d."createdAt")
+          FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
+          WHERE d."fileId"=f."id" AND d."organizationId"=f."organizationId"),'[]'::json) AS "links",
+        COALESCE(f."docDate",(f."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) AS "day"
+      FROM "AccountingFile" f JOIN "User" u ON u."id"=f."uploadedBy"
+        LEFT JOIN "AccountingParty" p ON p."id"=f."partyId" AND p."organizationId"=f."organizationId"
+      WHERE f."organizationId"=${org}
+      UNION ALL
+      SELECT 'ENTRY'::text,d."id",d."name",d."mime",octet_length(d."content")::int,NULL,e."partyId",COALESCE(p."name",NULLIF(e."party",'')),
+        to_char(e."date",'YYYY-MM-DD'),'',NULL::text,d."createdAt",
+        (SELECT ${name(Prisma.sql`hu`)} FROM "AccountingHistory" h JOIN "User" hu ON hu."id"=h."actorId"
+          WHERE h."entryId"=d."entryId" AND h."organizationId"=d."organizationId" AND h."action"='DOCUMENT_ADD' AND h."detail"->>'sha256'=d."sha256"
+          ORDER BY h."createdAt" LIMIT 1),
+        json_build_array(${link(Prisma.sql`e`)}),e."date"
+      FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
+        LEFT JOIN "AccountingParty" p ON p."id"=e."partyId" AND p."organizationId"=e."organizationId"
+      WHERE d."organizationId"=${org} AND d."fileId" IS NULL
+    )
+    SELECT i."origin",i."id",i."name",i."mime",i."size",i."kind",i."partyId",i."partyName",i."docDate",i."note",i."source",i."createdAt",i."uploadedByName",i."links"
+    FROM items i${filter}
+    ORDER BY i."createdAt" DESC,i."id" LIMIT ${LIBRARY_PAGE + 1} OFFSET ${page * LIBRARY_PAGE}`;
+  return { data: rows.slice(0, LIBRARY_PAGE), hasMore: rows.length > LIBRARY_PAGE };
+}
+
+/** The search words folded the way the database side is folded (lower case, Vietnamese letters to ASCII). */
+function normalizeWords(s: string) {
+  return s.normalize("NFC").toLowerCase().split("").map((ch) => { const i = FOLD_FROM.indexOf(ch); return i >= 0 ? FOLD_TO[i] : ch; }).join("");
 }
 
 /** The organisation's stored files, newest first: only those still waiting for a record, or all with the records they belong to. */
