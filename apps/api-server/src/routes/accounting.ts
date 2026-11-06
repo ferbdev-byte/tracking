@@ -8,6 +8,7 @@ import { AuthorizedRequest } from "../middleware/authorization";
 import {
   AccountingError,
   ACCOUNTING_ROLES,
+  isAccountingOwner,
   uuid,
   serialize,
   text,
@@ -64,6 +65,13 @@ router.use((_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
 });
+/** Owner decision 06/11/2026: bank statements (import, lines, matching, rules) and the old ACB cash book (balances) are SUPER_ADMIN-only. */
+export function requireAccountingOwner(req: AuthorizedRequest, res: Response, next: NextFunction) {
+  if (!isAccountingOwner(req.authUser?.role))
+    return res.status(403).json({ error: "Chỉ SUPER_ADMIN xem sao kê, số dư và báo cáo tiền. Kế toán ghi và xử lý hồ sơ thu chi, ứng tiền, công nợ và chứng từ.", code: "OWNER_ONLY" });
+  next();
+}
+router.use(["/bank", "/cashbook"], requireAccountingOwner);
 const safe =
   (fn: (req: AuthorizedRequest, res: Response) => Promise<unknown>) =>
   (req: AuthorizedRequest, res: Response) => {
@@ -266,11 +274,11 @@ router.get(
       SETTLEMENT: "Người quyết toán tạm ứng",
       BANK_UNMATCHED: "Người đối soát",
       DRAFT: "Người lập (bạn)",
-      IMPORT_STATEMENT: "Kế toán",
-      FUNDING_CONFIRM: "Kế toán",
-      BANK_UNCLASSIFIED: "Kế toán",
-      BANK_TO_BOOK: "Kế toán",
-      BANK_NOT_ON_STATEMENT: "Người đối soát",
+      IMPORT_STATEMENT: "SUPER_ADMIN",
+      FUNDING_CONFIRM: "SUPER_ADMIN",
+      BANK_UNCLASSIFIED: "SUPER_ADMIN",
+      BANK_TO_BOOK: "SUPER_ADMIN",
+      BANK_NOT_ON_STATEMENT: "SUPER_ADMIN",
       MISSING_DOCUMENT: "Người lập hồ sơ",
     };
     const add = (id: string, title: string, hint: string, g: { total: number; items: any[] } | null) => {
@@ -336,6 +344,8 @@ router.get(
     queue("SETTLEMENT", "Tạm ứng cần giải trình", "Đã chi ứng nhưng chưa quyết toán chi phí hoặc hoàn lại đủ.",
       entryGroup(org, Prisma.sql`"status"='APPROVED' AND "kind"='ADVANCE' AND paid-returned-expensed>0`, Prisma.sql`"updatedAt" ASC,"id"`, "Quyết toán"));
 
+    // Statement work (import, classify, book, funding, missing lines) is the SUPER_ADMIN's (owner decision 06/11/2026): never on the accountant's list.
+    const owner = isAccountingOwner(role);
     // Bank lines, split by the step that is missing (spec 34 §4): first classify, then book or match. Private (HELD) and test lines never appear.
     const SHOWN_LINE = Prisma.sql`b."organizationId"=${org} AND b."movementId" IS NULL AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL')`;
     const lineGroup = (name: string, cond: Prisma.Sql, label: string) => optionalGroup(name, async () => {
@@ -349,13 +359,13 @@ router.get(
         })),
       };
     });
-    queue("BANK_UNCLASSIFIED", "Phân loại dòng sao kê", "Chưa biết khoản tiền này là gì nên chưa tính vào đâu. Chọn loại đúng với bản chất của khoản tiền.",
+    if (owner) queue("BANK_UNCLASSIFIED", "Phân loại dòng sao kê", "Chưa biết khoản tiền này là gì nên chưa tính vào đâu. Chọn loại đúng với bản chất của khoản tiền.",
       lineGroup("BANK_UNCLASSIFIED", Prisma.sql`b."classification"='UNCLASSIFIED'`, "Phân loại"));
-    queue("BANK_TO_BOOK", "Ghi sổ dòng đã phân loại", "Đã biết là thu, chi, mua hàng hoặc tạm ứng nhưng chưa có hồ sơ. Tạo hồ sơ từ dòng này hoặc khớp với hồ sơ có sẵn.",
+    if (owner) queue("BANK_TO_BOOK", "Ghi sổ dòng đã phân loại", "Đã biết là thu, chi, mua hàng hoặc tạm ứng nhưng chưa có hồ sơ. Tạo hồ sơ từ dòng này hoặc khớp với hồ sơ có sẵn.",
       lineGroup("BANK_TO_BOOK", Prisma.sql`b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`, "Ghi sổ"));
 
     // No statement typed in today for an accounting account without a live provider feed.
-    queue("IMPORT_STATEMENT", "Nhập sao kê ACB", "Mỗi sáng nhập sao kê của tài khoản kế toán để các số liệu được cập nhật.",
+    if (owner) queue("IMPORT_STATEMENT", "Nhập sao kê ACB", "Mỗi sáng nhập sao kê của tài khoản kế toán để các số liệu được cập nhật.",
       optionalGroup("IMPORT_STATEMENT", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS last4,(SELECT MAX(b."date") FROM "AccountingBankTransaction" b WHERE b."accountId"=a."id" AND b."organizationId"=a."organizationId")::text AS "lastDate",
             EXISTS (SELECT 1 FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId" AND (i."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=${TODAY}) AS "importedToday"
@@ -368,7 +378,7 @@ router.get(
         };
       }));
 
-    queue("FUNDING_CONFIRM", "Xác nhận tiền nhận từ người cấp tiền", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
+    if (owner) queue("FUNDING_CONFIRM", "Xác nhận tiền nhận từ người cấp tiền", "Dòng tiền vào có bằng chứng là tiền cấp. Bạn xem bằng chứng rồi xác nhận; tiền cấp không phải doanh thu.",
       optionalGroup("FUNDING_CONFIRM", async () => {
         const s: any = await funding.suggestions(prisma, org, { includeWeak: false, sandbox: false });
         const pairs: any[] = s.pairs ?? [];
@@ -379,7 +389,7 @@ router.get(
       }));
 
     // Paid by bank in the books, but no statement line confirms it after 3 days: a missing line or a wrong record.
-    queue("BANK_NOT_ON_STATEMENT", "Khoản đã ghi chưa thấy trên sao kê", "Hồ sơ ghi là đã chuyển khoản hơn 3 ngày nhưng chưa ghép với dòng sao kê nào.",
+    if (owner) queue("BANK_NOT_ON_STATEMENT", "Khoản đã ghi chưa thấy trên sao kê", "Hồ sơ ghi là đã chuyển khoản hơn 3 ngày nhưng chưa ghép với dòng sao kê nào.",
       optionalGroup("BANK_NOT_ON_STATEMENT", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."date",e."title",e."party",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
           WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND m."date"<(${TODAY}-3)
@@ -414,12 +424,15 @@ router.get(
 /* ─────────────── M0: catalogue of physical accounts (no money logic) ─────────────── */
 router.get(
   "/accounts",
-  safe(async (req, res) =>
-    res.json({ data: await accounts.list(prisma, actor(req).organizationId, req.query.all === "1") }),
-  ),
+  safe(async (req, res) => {
+    const data = await accounts.list(prisma, actor(req).organizationId, req.query.all === "1");
+    // The accountant picks accounts in the forms but never sees balances (owner decision 06/11/2026).
+    return res.json({ data: isAccountingOwner(actor(req).role) ? data : data.map((a) => ({ ...a, openingBalance: null, companyOpeningBalance: null, openingDate: null })) });
+  }),
 );
 router.post(
   "/accounts",
+  requireAccountingOwner,
   safe(async (req, res) => {
     const data = await prisma.$transaction((tx) => accounts.create(tx, actor(req), req.body));
     return res.status(201).json({ data });
@@ -427,6 +440,7 @@ router.post(
 );
 router.put(
   "/accounts/:id",
+  requireAccountingOwner,
   safe(async (req, res) => {
     const data = await prisma.$transaction((tx) => accounts.update(tx, actor(req), req.params.id, req.body));
     return res.json({ data });

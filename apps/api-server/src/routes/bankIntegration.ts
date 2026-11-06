@@ -1,7 +1,7 @@
 import { NextFunction, Response, Router } from "express";
 import { prisma } from "../db";
 import { AuthorizedRequest } from "../middleware/authorization";
-import { AccountingError, ACCOUNTING_ROLES, date, serialize, uuid } from "../services/accounting/rules";
+import { AccountingError, isAccountingOwner, date, serialize, uuid } from "../services/accounting/rules";
 import * as connections from "../services/bank/connections";
 import * as funding from "../services/bank/funding";
 import { processInbox, syncConnection } from "../services/bank/ingest";
@@ -12,15 +12,15 @@ import { logUnexpected } from "../utils/safeErrorLog";
 
 /**
  * Authenticated management API for provider connections, funding and the cash-flow view.
- *  - SUPER_ADMIN: create / activate / pause / revoke connections, decide what is shared.
- *  - ACCOUNTANT and SUPER_ADMIN: read health and flow, confirm funding, trigger a catch-up sync.
- *  - IT / EMPLOYEE: no access.
+ *  - SUPER_ADMIN only (owner decision 06/11/2026): bank feeds, balances, the money reports and funding are not the
+ *    accountant's — the accountant records the company's thu chi, ứng tiền, công nợ and chứng từ in /accounting.
+ *  - ACCOUNTANT / IT / EMPLOYEE: no access.
  */
 const router = Router();
 const actor = (req: AuthorizedRequest) => req.authUser!;
 router.use((req: AuthorizedRequest, res: Response, next: NextFunction) => {
-  if (!req.authUser || !ACCOUNTING_ROLES.includes(req.authUser.role))
-    return res.status(403).json({ error: "Chỉ Kế toán và SUPER_ADMIN được truy cập." });
+  if (!req.authUser || !isAccountingOwner(req.authUser.role))
+    return res.status(403).json({ error: "Chỉ SUPER_ADMIN xem sao kê, số dư và báo cáo tiền.", code: "OWNER_ONLY" });
   res.setHeader("Cache-Control", "no-store");
   next();
 });

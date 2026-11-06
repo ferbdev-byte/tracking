@@ -66,7 +66,7 @@ async function main() {
     return db.user.create({ data: { username: `${key}_${tag}`, password: hash, organizationId, role, roleId: r?.id ?? null, fullName: `Tên ${key}`, employeeCode: `${key}${tag}`.toUpperCase() } });
   };
   const users: Record<string, any> = {
-    acct: await mk('acct', 'ACCOUNTANT', org.id), acct2: await mk('acct2', 'ACCOUNTANT', org.id), sa: await mk('sa', 'SUPER_ADMIN', org.id),
+    acct: await mk('acct', 'ACCOUNTANT', org.id), acct2: await mk('acct2', 'ACCOUNTANT', org.id), sa: await mk('sa', 'SUPER_ADMIN', org.id), sa2: await mk('sa2', 'SUPER_ADMIN', org.id), saB: await mk('sab', 'SUPER_ADMIN', orgB.id),
     it: await mk('it', 'IT', org.id), emp: await mk('emp', 'EMPLOYEE', org.id), acctB: await mk('acctb', 'ACCOUNTANT', orgB.id)
   };
   for (const [key, u] of Object.entries(users)) {
@@ -74,7 +74,7 @@ async function main() {
     assert.equal(r.status, 200, `login ${key}`);
     tokens[key] = (await r.json()).token;
   }
-  await Promise.all(Array.from({ length: 12 }, () => api('acct', 'GET', '/accounts'))); // warm the connection pool
+  await Promise.all(Array.from({ length: 12 }, () => api('sa', 'GET', '/accounts'))); // warm the connection pool
 
   const money = async () => ({
     entries: await db.accountingEntry.count({ where: { organizationId: org.id } }),
@@ -91,28 +91,37 @@ async function main() {
     assert.equal(await bankCount(), 0);
   });
 
+  await test('Owner decision 06/11/2026: statements belong to the SUPER_ADMIN; the accountant gets 403 OWNER_ONLY on every statement endpoint and nothing is stored', async () => {
+    for (const who of ['acct', 'acctB']) for (const [m, p, b] of calls) {
+      const r = await api(who, m, p, b);
+      assert.equal(r.status, 403, `${who} ${m} ${p}`); assert.equal(r.json.code, 'OWNER_ONLY', `${who} ${m} ${p}`);
+    }
+    assert.equal((await api('acct', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('ACCT-1', 'IN', '1000')] })).status, 403);
+    assert.equal(await bankCount(), 0);
+  });
+
   await test('Compatibility: while the organisation has declared no account, the older free-text import still works', async () => {
-    const r = await api('acct', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('LEGACY-1', 'IN', '1000')] });
+    const r = await api('sa', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('LEGACY-1', 'IN', '1000')] });
     assert.equal(r.status, 201); assert.equal(r.json.imported, 1);
     const row = (await db.$queryRaw`SELECT "accountId","classification","balanceAfter" FROM "AccountingBankTransaction" WHERE "reference"='LEGACY-1' AND "organizationId"=${org.id}`)[0];
     assert.equal(row.accountId, null); assert.equal(row.classification, 'UNCLASSIFIED'); assert.equal(row.balanceAfter, null);
   });
 
-  const personal = (await api('acct', 'POST', '/accounts', { name: 'ACB cá nhân co-founder', bankName: 'ACB', accountLast4: '1234' })).json.data.id;
-  const business = (await api('acct', 'POST', '/accounts', { name: 'ACB doanh nghiệp', bankName: 'ACB', accountLast4: '1234', confirmDistinct: true })).json.data.id;
-  const cash = (await api('acct', 'POST', '/accounts', { name: 'Quỹ tiền mặt', type: 'CASH' })).json.data.id;
+  const personal = (await api('sa', 'POST', '/accounts', { name: 'ACB cá nhân co-founder', bankName: 'ACB', accountLast4: '1234' })).json.data.id;
+  const business = (await api('sa', 'POST', '/accounts', { name: 'ACB doanh nghiệp', bankName: 'ACB', accountLast4: '1234', confirmDistinct: true })).json.data.id;
+  const cash = (await api('sa', 'POST', '/accounts', { name: 'Quỹ tiền mặt', type: 'CASH' })).json.data.id;
   const baseline = await money();
 
   await test('Once accounts exist, a statement must name one (400 ACCOUNT_REQUIRED); unknown, foreign, cash and inactive accounts are refused', async () => {
-    const no = await api('acct', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('X', 'IN', '5')] });
+    const no = await api('sa', 'POST', '/bank/import', { account: 'ACB-LEGACY', rows: [line('X', 'IN', '5')] });
     assert.equal(no.status, 400); assert.equal(no.json.code, 'ACCOUNT_REQUIRED');
-    assert.equal((await api('acct', 'POST', '/bank/import', { accountId: randomUUID(), rows: [line('X', 'IN', '5')] })).status, 404);
-    const foreign = (await api('acctB', 'POST', '/accounts', { name: 'Của tổ chức khác' })).json.data.id;
-    assert.equal((await api('acct', 'POST', '/bank/import', { accountId: foreign, rows: [line('X', 'IN', '5')] })).status, 404);
-    assert.equal((await api('acct', 'POST', '/bank/import', { accountId: cash, rows: [line('X', 'IN', '5')] })).status, 400);
-    const spare = (await api('acct', 'POST', '/accounts', { name: 'Tạm ngừng' })).json.data;
-    await api('acct', 'PUT', `/accounts/${spare.id}`, { version: spare.version, isActive: false });
-    assert.equal((await api('acct', 'POST', '/bank/import', { accountId: spare.id, rows: [line('X', 'IN', '5')] })).status, 409);
+    assert.equal((await api('sa', 'POST', '/bank/import', { accountId: randomUUID(), rows: [line('X', 'IN', '5')] })).status, 404);
+    const foreign = (await api('saB', 'POST', '/accounts', { name: 'Của tổ chức khác' })).json.data.id;
+    assert.equal((await api('sa', 'POST', '/bank/import', { accountId: foreign, rows: [line('X', 'IN', '5')] })).status, 404);
+    assert.equal((await api('sa', 'POST', '/bank/import', { accountId: cash, rows: [line('X', 'IN', '5')] })).status, 400);
+    const spare = (await api('sa', 'POST', '/accounts', { name: 'Tạm ngừng' })).json.data;
+    await api('sa', 'PUT', `/accounts/${spare.id}`, { version: spare.version, isActive: false });
+    assert.equal((await api('sa', 'POST', '/bank/import', { accountId: spare.id, rows: [line('X', 'IN', '5')] })).status, 409);
     assert.equal(await bankCount(spare.id), 0);
   });
 
@@ -120,7 +129,7 @@ async function main() {
     const before = await bankCount();
     const rows = [line('P-1', 'IN', '1000000', { balanceAfter: '1000000' }), line('P-2', 'OUT', '250000', { balanceAfter: '750000' }), line('P-1', 'IN', '1000000', { balanceAfter: '1000000' }),
       line('P-3', 'IN', '0'), line('P-4', 'SIDEWAYS' as any, '5'), line('P-5', 'IN', '5', { date: '2099-01-01' }), line('P-2', 'OUT', '999', { balanceAfter: '750000' })];
-    const r = await api('acct', 'POST', '/bank/import/preview', { accountId: business, rows, fileHash: sha() });
+    const r = await api('sa', 'POST', '/bank/import/preview', { accountId: business, rows, fileHash: sha() });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual(r.json.items.map((i: any) => i.status), ['NEW', 'NEW', 'DUPLICATE', 'INVALID', 'INVALID', 'INVALID', 'CONFLICT']);
     assert.match(r.json.items[2].message, /Trùng với dòng 1/);
@@ -134,11 +143,11 @@ async function main() {
 
   await test('All-or-nothing: a bad line stops the whole import with a plain message and stores nothing', async () => {
     const before = await bankCount();
-    const r = await api('acct', 'POST', '/bank/import', { accountId: business, rows: [line('A-1', 'IN', '100'), line('A-2', 'IN', 'abc')] });
+    const r = await api('sa', 'POST', '/bank/import', { accountId: business, rows: [line('A-1', 'IN', '100'), line('A-2', 'IN', 'abc')] });
     assert.equal(r.status, 400); assert.equal(r.json.code, 'STATEMENT_INVALID');
     assert.match(r.json.error, /chưa có dòng nào được lưu/); assert.equal(r.json.problems[0].line, 2);
     assert.equal(await bankCount(), before);
-    assert.equal((await api('acct', 'POST', '/bank/import', { accountId: business, rows: Array.from({ length: 501 }, (_, i) => line(`BIG-${i}`, 'IN', '1')) })).status, 400);
+    assert.equal((await api('sa', 'POST', '/bank/import', { accountId: business, rows: Array.from({ length: 501 }, (_, i) => line(`BIG-${i}`, 'IN', '1')) })).status, 400);
   });
 
   const statement = [
@@ -149,50 +158,50 @@ async function main() {
   ];
   const fileHash = sha();
   await test('Import stores each line on the chosen account with balance after, unclassified and UNRECONCILED, and creates no money records', async () => {
-    const r = await api('acct', 'POST', '/bank/import', { accountId: business, rows: statement, fileName: 'sao-ke-thang-10.xlsx', fileHash });
+    const r = await api('sa', 'POST', '/bank/import', { accountId: business, rows: statement, fileName: 'sao-ke-thang-10.xlsx', fileHash });
     assert.equal(r.status, 201, JSON.stringify(r.json));
     assert.equal(r.json.imported, 4); assert.equal(r.json.duplicate, 0);
     const rows = await db.$queryRaw`SELECT "reference","accountId","balanceAfter","classification","movementId","referenceSource","importId","importedBy" FROM "AccountingBankTransaction" WHERE "accountId"=${business} ORDER BY "reference"`;
     assert.equal(rows.length, 4);
-    for (const x of rows) { assert.equal(x.accountId, business); assert.equal(x.classification, 'UNCLASSIFIED'); assert.equal(x.movementId, null); assert.equal(x.referenceSource, 'STATEMENT'); assert.equal(x.importedBy, users.acct.id); }
+    for (const x of rows) { assert.equal(x.accountId, business); assert.equal(x.classification, 'UNCLASSIFIED'); assert.equal(x.movementId, null); assert.equal(x.referenceSource, 'STATEMENT'); assert.equal(x.importedBy, users.sa.id); }
     assert.equal(String(rows[0].balanceAfter), '50000000'); assert.equal(rows[3].balanceAfter, null);
     assert.deepEqual(await money(), baseline, 'no entry, movement or settlement was created');
     const imp = (await db.$queryRaw`SELECT * FROM "AccountingBankImport" WHERE "id"=${r.json.importId}`)[0];
     assert.equal(imp.rowCount, 4); assert.equal(imp.imported, 4); assert.equal(imp.fileHash, fileHash);
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankHistory" WHERE "action"='IMPORT' AND "detail"->>'importId'=${r.json.importId}`)[0].n), 4);
     const audit = await db.auditLog.findFirstOrThrow({ where: { organizationId: org.id, action: 'ACCOUNTING_BANK_IMPORT', resourceId: r.json.importId } });
-    assert.equal(audit.actorUserId, users.acct.id); assert.equal(JSON.parse(audit.metadata!).imported, 4);
+    assert.equal(audit.actorUserId, users.sa.id); assert.equal(JSON.parse(audit.metadata!).imported, 4);
   });
 
-  await test('Same statement uploaded again (also by another accountant): nothing duplicated, reported as duplicates, preview says it was imported before', async () => {
+  await test('Same statement uploaded again (also by a second SUPER_ADMIN): nothing duplicated, reported as duplicates, preview says it was imported before', async () => {
     const before = await bankCount(business);
-    const pre = await api('acct2', 'POST', '/bank/import/preview', { accountId: business, rows: statement, fileHash });
+    const pre = await api('sa2', 'POST', '/bank/import/preview', { accountId: business, rows: statement, fileHash });
     assert.equal(pre.json.summary.duplicate, 4); assert.equal(pre.json.summary.new, 0);
     assert.equal(pre.json.sameFileBefore.fileName, 'sao-ke-thang-10.xlsx');
-    const again = await api('acct2', 'POST', '/bank/import', { accountId: business, rows: statement, fileHash });
+    const again = await api('sa2', 'POST', '/bank/import', { accountId: business, rows: statement, fileHash });
     assert.equal(again.status, 201); assert.equal(again.json.imported, 0); assert.equal(again.json.duplicate, 4);
     assert.equal(await bankCount(business), before);
     // an overlapping export (2 old lines + 1 new) adds only the new line
-    const overlap = await api('acct', 'POST', '/bank/import', { accountId: business, rows: [statement[2], statement[3], line('S-5', 'IN', '700000')] });
+    const overlap = await api('sa', 'POST', '/bank/import', { accountId: business, rows: [statement[2], statement[3], line('S-5', 'IN', '700000')] });
     assert.equal(overlap.json.imported, 1); assert.equal(overlap.json.duplicate, 2);
   });
 
   await test('Same reference with a different amount is a CONFLICT: refused, nothing changed', async () => {
-    const r = await api('acct', 'POST', '/bank/import', { accountId: business, rows: [{ ...statement[0], amount: '51000000' }] });
+    const r = await api('sa', 'POST', '/bank/import', { accountId: business, rows: [{ ...statement[0], amount: '51000000' }] });
     assert.equal(r.status, 400); assert.match(r.json.error, /nội dung khác|số tiền, ngày hoặc nội dung khác/);
     assert.equal(String((await db.$queryRaw`SELECT "amount" FROM "AccountingBankTransaction" WHERE "accountId"=${business} AND "reference"='S-1'`)[0].amount), '50000000');
   });
 
-  await test('Concurrent upload of the same new file by several accountants yields every line exactly once', async () => {
+  await test('Concurrent upload of the same new file by several SUPER_ADMIN sessions yields every line exactly once', async () => {
     const rows = Array.from({ length: 8 }, (_, i) => line(`C-${i}`, 'IN', String(1000 + i)));
-    const res = await Promise.all(Array.from({ length: 6 }, (_, i) => api(i % 2 ? 'acct' : 'acct2', 'POST', '/bank/import', { accountId: business, rows })));
+    const res = await Promise.all(Array.from({ length: 6 }, (_, i) => api(i % 2 ? 'sa' : 'sa2', 'POST', '/bank/import', { accountId: business, rows })));
     assert.ok(res.every((r) => r.status === 201), JSON.stringify(res.map((r) => r.status)));
     assert.equal(res.reduce((n, r) => n + r.json.imported, 0), 8);
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "accountId"=${business} AND "reference" LIKE 'C-%'`)[0].n), 8);
   });
 
   await test('The same statement line on two different accounts is two different lines (each physical account has its own history)', async () => {
-    const r = await api('acct', 'POST', '/bank/import', { accountId: personal, rows: [line('S-1', 'OUT', '50000000', { description: 'Chuyển cho kế toán' })] });
+    const r = await api('sa', 'POST', '/bank/import', { accountId: personal, rows: [line('S-1', 'OUT', '50000000', { description: 'Chuyển cho kế toán' })] });
     assert.equal(r.status, 201); assert.equal(r.json.imported, 1);
     assert.equal(await bankCount(personal), 1);
   });
@@ -200,14 +209,14 @@ async function main() {
   await test('Lines without a reference get a stable generated one: re-upload is idempotent, identical lines in one file are kept apart, and they are marked GENERATED', async () => {
     const anon = (d: string) => ({ date: day(-1), direction: 'OUT', amount: '77000', description: d });
     const rows = [anon('Cà phê'), anon('Cà phê'), anon('Taxi')];
-    const first = await api('acct', 'POST', '/bank/import', { accountId: personal, rows });
+    const first = await api('sa', 'POST', '/bank/import', { accountId: personal, rows });
     assert.equal(first.json.imported, 3);
     const stored = await db.$queryRaw`SELECT "reference","referenceSource" FROM "AccountingBankTransaction" WHERE "accountId"=${personal} AND "referenceSource"='GENERATED'`;
     assert.equal(stored.length, 3); assert.equal(new Set(stored.map((s: any) => s.reference)).size, 3);
     assert.ok(stored.every((s: any) => s.reference.startsWith('AUTO-')));
-    const second = await api('acct2', 'POST', '/bank/import', { accountId: personal, rows });
+    const second = await api('sa2', 'POST', '/bank/import', { accountId: personal, rows });
     assert.equal(second.json.imported, 0); assert.equal(second.json.duplicate, 3);
-    const pre = await api('acct', 'POST', '/bank/import/preview', { accountId: personal, rows: [anon('Taxi')] });
+    const pre = await api('sa', 'POST', '/bank/import/preview', { accountId: personal, rows: [anon('Taxi')] });
     assert.equal(pre.json.items[0].referenceSource, 'GENERATED');
   });
 
@@ -216,36 +225,36 @@ async function main() {
   await test('Classification: nothing is guessed (all UNCLASSIFIED); co-founder funding / revenue / expense / internal transfer are explicit human labels with direction rules', async () => {
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "classification"<>'UNCLASSIFIED'`)[0].n), 0);
     const s1 = await lineId('S-1'), s2 = await lineId('S-2'), s3 = await lineId('S-3');
-    const funding = await api('acct', 'POST', '/bank/classify', { ids: [s1], classification: 'FUNDING' });
+    const funding = await api('sa', 'POST', '/bank/classify', { ids: [s1], classification: 'FUNDING' });
     assert.equal(funding.status, 200); assert.equal(funding.json.updated, 1);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s2], classification: 'FUNDING' })).status, 400, 'money going out cannot be funding');
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s2], classification: 'REVENUE' })).status, 400);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s3], classification: 'EXPENSE' })).status, 400, 'money coming in cannot be an expense');
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s3], classification: 'REVENUE' })).status, 200);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s2], classification: 'EXPENSE' })).status, 200);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s1, s2], classification: 'INTERNAL_TRANSFER' })).json.updated, 2, 'a transfer fits both directions');
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s1], classification: 'BANANA' })).status, 400);
-    const again = await api('acct', 'POST', '/bank/classify', { ids: [s1], classification: 'INTERNAL_TRANSFER' });
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s2], classification: 'FUNDING' })).status, 400, 'money going out cannot be funding');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s2], classification: 'REVENUE' })).status, 400);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s3], classification: 'EXPENSE' })).status, 400, 'money coming in cannot be an expense');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s3], classification: 'REVENUE' })).status, 200);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s2], classification: 'EXPENSE' })).status, 200);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s1, s2], classification: 'INTERNAL_TRANSFER' })).json.updated, 2, 'a transfer fits both directions');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s1], classification: 'BANANA' })).status, 400);
+    const again = await api('sa', 'POST', '/bank/classify', { ids: [s1], classification: 'INTERNAL_TRANSFER' });
     assert.equal(again.json.updated, 0); assert.equal(again.json.unchanged, 1);
     const hist = await db.$queryRaw`SELECT "detail" FROM "AccountingBankHistory" WHERE "transactionId"=${s1} AND "action"='CLASSIFY' ORDER BY "createdAt"`;
     assert.deepEqual(hist.map((h: any) => h.detail.after), ['FUNDING', 'INTERNAL_TRANSFER']);
     assert.equal(hist[1].detail.before, 'FUNDING');
     assert.ok(await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'ACCOUNTING_BANK_CLASSIFY' } }));
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [s1], classification: 'UNCLASSIFIED' })).status, 200, 'a label can be removed');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [s1], classification: 'UNCLASSIFIED' })).status, 200, 'a label can be removed');
   });
 
   await test('Bulk classification is all-or-nothing and tenant-safe', async () => {
     const ids = [await lineId('C-0'), await lineId('C-1')];
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids, classification: 'REVENUE' })).json.updated, 2);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [...ids, randomUUID()], classification: 'FUNDING' })).status, 404);
-    assert.equal((await api('acctB', 'POST', '/bank/classify', { ids, classification: 'FUNDING' })).status, 404, 'another organisation cannot touch them');
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids, classification: 'REVENUE' })).json.updated, 2);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [...ids, randomUUID()], classification: 'FUNDING' })).status, 404);
+    assert.equal((await api('saB', 'POST', '/bank/classify', { ids, classification: 'FUNDING' })).status, 404, 'another organisation cannot touch them');
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "id"=ANY(${ids}::text[]) AND "classification"='REVENUE'`)[0].n), 2);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: [], classification: 'REVENUE' })).status, 400);
-    assert.equal((await api('acct', 'POST', '/bank/classify', { ids: Array.from({ length: 101 }, () => randomUUID()), classification: 'REVENUE' })).status, 400);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: [], classification: 'REVENUE' })).status, 400);
+    assert.equal((await api('sa', 'POST', '/bank/classify', { ids: Array.from({ length: 101 }, () => randomUUID()), classification: 'REVENUE' })).status, 400);
   });
 
   await test('Filters: account, direction, classification, status and date work together; rows carry account name, balance after and classification', async () => {
-    const list = async (q: string) => (await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}&${q}`)).json;
+    const list = async (q: string) => (await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}&${q}`)).json;
     const all = await list(`accountId=${business}`);
     assert.ok(all.rows.every((r: any) => r.accountId === business && r.accountName === 'ACB doanh nghiệp'));
     assert.equal((await list(`accountId=${personal}`)).total, 4);
@@ -262,17 +271,17 @@ async function main() {
     assert.equal(String(all.rows.find((r: any) => r.reference === 'S-3').balanceAfter), '41500000');
     assert.equal((await list(`accountId=${business}&state=MATCHED`)).total, 0, 'importing reconciled nothing');
     assert.equal((await list(`accountId=${business}&state=UNMATCHED`)).total, all.total);
-    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&accountId=not-a-uuid`)).status, 400);
-    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&direction=SIDE`)).status, 400);
-    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&classification=BANANA`)).status, 400);
-    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-1)}&to=${day(-1)}&accountId=${business}`)).json.total, 0);
+    assert.equal((await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&accountId=not-a-uuid`)).status, 400);
+    assert.equal((await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&direction=SIDE`)).status, 400);
+    assert.equal((await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&classification=BANANA`)).status, 400);
+    assert.equal((await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-1)}&to=${day(-1)}&accountId=${business}`)).json.total, 0);
   });
 
   await test('Tenant isolation: another organisation sees no lines, no imports, and cannot preview onto this account', async () => {
-    assert.equal((await api('acctB', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}`)).json.total, 0);
-    assert.deepEqual((await api('acctB', 'GET', '/bank/imports')).json.data, []);
-    assert.equal((await api('acctB', 'POST', '/bank/import/preview', { accountId: business, rows: [line('Z', 'IN', '5')] })).status, 404);
-    const imports = (await api('acct', 'GET', `/bank/imports?accountId=${business}`)).json.data;
+    assert.equal((await api('saB', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}`)).json.total, 0);
+    assert.deepEqual((await api('saB', 'GET', '/bank/imports')).json.data, []);
+    assert.equal((await api('saB', 'POST', '/bank/import/preview', { accountId: business, rows: [line('Z', 'IN', '5')] })).status, 404);
+    const imports = (await api('sa', 'GET', `/bank/imports?accountId=${business}`)).json.data;
     assert.ok(imports.length >= 1 && imports.every((i: any) => i.accountId === business));
   });
 
@@ -292,12 +301,12 @@ async function main() {
     assert.equal(pay.status, 200, JSON.stringify(pay.json));
     const movement = (await db.accountingMovement.findFirstOrThrow({ where: { entryId } })).id;
     const before = await money();
-    const matched = await api('acct', 'POST', `/bank/${s4}/match`, { movementId: movement, confirm: true, note: 'Khớp phí quản lý' });
+    const matched = await api('sa', 'POST', `/bank/${s4}/match`, { movementId: movement, confirm: true, note: 'Khớp phí quản lý' });
     assert.equal(matched.status, 200, JSON.stringify(matched.json));
     assert.deepEqual(await money(), before, 'matching creates no money');
-    const relabel = await api('acct', 'POST', '/bank/classify', { ids: [s4], classification: 'EXPENSE' });
+    const relabel = await api('sa', 'POST', '/bank/classify', { ids: [s4], classification: 'EXPENSE' });
     assert.equal(relabel.status, 409); assert.match(relabel.json.error, /đã đối soát/);
-    assert.equal((await api('acct', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${business}&state=MATCHED`)).json.total, 1);
+    assert.equal((await api('sa', 'GET', `/bank?month=${day().slice(0, 7)}&from=${day(-30)}&to=${day(0)}&accountId=${business}&state=MATCHED`)).json.total, 1);
   });
 
   await test('Importing and classifying changed no entry, movement or settlement (only the explicit match flow did, and it adds none)', async () => {

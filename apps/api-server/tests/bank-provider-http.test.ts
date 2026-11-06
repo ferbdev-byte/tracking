@@ -150,12 +150,12 @@ async function main() {
   };
 
   // ------------------------------------------------------------------ access
-  await test('Access: unauthenticated 401; IT and EMPLOYEE 403; an accountant may read but not create/activate; only SUPER_ADMIN manages connections', async () => {
+  await test('Access: unauthenticated 401; IT, EMPLOYEE and the accountant 403 (bank feeds are the SUPER_ADMIN\u2019s, 06/11/2026); only SUPER_ADMIN manages connections', async () => {
     const calls: Array<[string, string, unknown?]> = [['GET', '/connections'], ['POST', '/connections', {}], ['GET', '/flow/summary'], ['GET', '/funding/suggestions'], ['POST', '/funding/confirm', {}], ['POST', '/inbox/process', {}]];
     for (const [m, p, b] of calls) assert.equal((await bi(null, m, p, b)).status, 401, `${m} ${p}`);
     for (const who of ['it', 'emp']) for (const [m, p, b] of calls) assert.equal((await bi(who, m, p, b)).status, 403, `${who} ${m} ${p}`);
-    assert.equal((await bi('acct', 'GET', '/connections')).status, 200);
-    assert.equal((await bi('acct', 'POST', '/connections', { accountId: accSandbox, provider: 'SANDBOX', providerAccountLast4: '1111' })).status, 403);
+    for (const [m, p, b] of calls) { const r = await bi('acct', m, p, b); assert.equal(r.status, 403, `acct ${m} ${p}`); assert.equal(r.json.code, 'OWNER_ONLY', `acct ${m} ${p}`); }
+    assert.equal((await bi('sa', 'GET', '/connections')).status, 200);
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "BankConnection" WHERE "organizationId"=${org.id}`)[0].n), 0);
   });
 
@@ -170,7 +170,7 @@ async function main() {
     sandboxConn = await createConn(accSandbox, '1111');
     const dup = await bi('sa', 'POST', '/connections', { accountId: accSandbox, provider: 'SANDBOX', providerAccountLast4: '1111' });
     assert.equal(dup.status, 409);
-    const list = (await bi('acct', 'GET', '/connections')).json;
+    const list = (await bi('sa', 'GET', '/connections')).json;
     const c = list.data.find((x: any) => x.id === sandboxConn);
     assert.equal(c.status, 'PENDING_OWNER_GRANT'); assert.equal(c.health.live, false); assert.equal(c.health.alerts[0].code, 'NOT_GRANTED');
     assert.equal(c.hasSecret, false); assert.equal(list.liveEnabled, false);
@@ -193,7 +193,7 @@ async function main() {
     assert.match(row.webhookSecretEnc, /^v2:/); assert.ok(!row.webhookSecretEnc.includes(sandboxSecret));
     assert.equal(secrets.decryptSecret(row.webhookSecretEnc, `${sandboxConn}:webhook`), sandboxSecret);
     assert.equal(row.status, 'ACTIVE'); assert.equal(row.grantedBy, users.sa.id);
-    assert.ok(!JSON.stringify((await bi('acct', 'GET', '/connections')).json).includes(sandboxSecret));
+    assert.ok(!JSON.stringify((await bi('sa', 'GET', '/connections')).json).includes(sandboxSecret));
     assert.ok(await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'BANK_CONNECTION_ACTIVATE', resourceId: sandboxConn } }));
     const again = await activate(sandboxConn);
     assert.equal(again.status, 409, 'cannot activate twice');
@@ -228,7 +228,7 @@ async function main() {
     assert.equal((await hook(sandboxConn, JSON.stringify({ ...ev, transferAmount: 9 }), sandboxSecret, sign(raw, sandboxSecret))).status, 401, 'body changed after signing');
     assert.equal((await hook(randomUUID(), ev, sandboxSecret)).status, 404);
     assert.equal(await inboxRows(sandboxConn), before);
-    const c = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
+    const c = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
     assert.ok(c.rejectedCount >= 5);
     assert.ok(c.health.alerts.some((a: any) => a.code === 'REJECTED_RECENT'));
   });
@@ -264,12 +264,12 @@ async function main() {
     assert.deepEqual(await ledger(), baseline);
     const l = await lineByRef('FT-IN-1');
     assert.equal(l.isSandbox, true); assert.equal(l.visibility, 'HELD');
-    const manual = (await acc('acct', 'GET', `/bank?month=${new Date().toISOString().slice(0, 7)}&from=${new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`)).json;
+    const manual = (await acc('sa', 'GET', `/bank?month=${new Date().toISOString().slice(0, 7)}&from=${new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`)).json;
     assert.equal(manual.total, 0, 'neither sandbox nor held lines appear in the reconciliation screen');
-    assert.equal((await acc('acct', 'POST', '/bank/classify', { ids: [l.id], classification: 'REVENUE' })).status, 404, 'cannot label what you cannot see');
-    const flow = (await bi('acct', 'GET', '/flow/summary')).json;
+    assert.equal((await acc('sa', 'POST', '/bank/classify', { ids: [l.id], classification: 'REVENUE' })).status, 404, 'cannot label what you cannot see');
+    const flow = (await bi('sa', 'GET', '/flow/summary')).json;
     assert.equal(flow.lines, 0); assert.equal(flow.inflow, '0');
-    const sb = (await bi('acct', 'GET', '/flow/summary?sandbox=1')).json;
+    const sb = (await bi('sa', 'GET', '/flow/summary?sandbox=1')).json;
     assert.equal(sb.sandbox, true);
   });
 
@@ -297,7 +297,7 @@ async function main() {
     }
     const row = (await db.$queryRaw`SELECT "status","attempts","error" FROM "BankWebhookInbox" WHERE "id"=${id}`)[0];
     assert.equal(row.status, 'FAILED'); assert.equal(row.attempts, 8); assert.ok(row.error);
-    const c = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
+    const c = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
     assert.ok(c.health.alerts.some((a: any) => a.code === 'INBOX_FAILED' && a.level === 'ERROR'));
     assert.equal(c.health.state, 'DEGRADED'); assert.equal(c.health.live, false);
     await db.$executeRaw`DELETE FROM "BankWebhookInbox" WHERE "id"=${id}`;
@@ -328,12 +328,12 @@ async function main() {
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "connectionId"=${sandboxConn} AND "reference"='FT-SYNC-A'`)[0].n), 1, 'webhook + sync describe ONE line');
     const again = await ingest.syncConnection(db, sandboxConn, { fetchImpl, sleep: async () => undefined });
     assert.equal(again.backfilled, 0, 'idempotent');
-    let conn = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
+    let conn = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
     assert.equal(conn.lastSyncStatus, 'OK');
     assert.ok(conn.health.alerts.every((a: any) => a.code !== 'SYNC_FAILED'));
     // provider failure → visible, not silent
     await assert.rejects(() => ingest.syncConnection(db, sandboxConn, { fetchImpl: (async () => ({ ok: false, status: 500, json: async () => ({}) })) as any, sleep: async () => undefined }));
-    conn = (await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
+    conn = (await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === sandboxConn);
     assert.ok(conn.health.alerts.some((a: any) => a.code === 'SYNC_FAILED'));
     assert.equal(conn.health.state, 'DEGRADED');
     void c;
@@ -343,9 +343,9 @@ async function main() {
     const id = await createConn(accPersonal, '2222');
     await activate(id, { webhookSecret: 'a-secret-that-is-long-enough' });
     await assert.rejects(() => ingest.syncConnection(db, id, { fetchImpl: (async () => { throw new Error('network must not be used'); }) as any, sleep: async () => undefined }), /mã API/);
-    const r = await bi('acct', 'POST', `/connections/${id}/sync`, {});
+    const r = await bi('sa', 'POST', `/connections/${id}/sync`, {});
     assert.equal(r.status, 502); assert.match(r.json.error, /mã API/);
-    assert.equal((await bi('acct', 'POST', `/connections/${randomUUID()}/sync`, {})).status, 404);
+    assert.equal((await bi('sa', 'POST', `/connections/${randomUUID()}/sync`, {})).status, 404);
     await bi('sa', 'POST', `/connections/${id}/status`, { version: (await db.$queryRaw`SELECT "version" FROM "BankConnection" WHERE "id"=${id}`)[0].version, status: 'REVOKED', reason: 'Thử xong' });
   });
 
@@ -468,7 +468,7 @@ async function main() {
 
   await test('Test and manual data never meet: a sandbox event with the same reference as a manual statement line creates its OWN test-scope line and leaves the manual line untouched', async () => {
     const day = new Date(Date.now() + 7 * 3600000 - 3600000).toISOString().slice(0, 10);
-    assert.equal((await acc('acct', 'POST', '/bank/import', { accountId: accSandbox, rows: [{ date: day, reference: 'FT-ISO-1', direction: 'IN', amount: '4400000', description: 'Nhập từ sao kê (thật)' }] })).status, 201);
+    assert.equal((await acc('sa', 'POST', '/bank/import', { accountId: accSandbox, rows: [{ date: day, reference: 'FT-ISO-1', direction: 'IN', amount: '4400000', description: 'Nhập từ sao kê (thật)' }] })).status, 201);
     await hook(sandboxConn, event('0001111', { referenceCode: 'FT-ISO-1', transferAmount: 9, transactionDate: at(60) }), sandboxSecret);
     await process_();
     const rows = await db.$queryRaw`SELECT "scope","verification","amount","connectionId","isSandbox" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "reference"='FT-ISO-1' ORDER BY "scope"`;
@@ -477,7 +477,7 @@ async function main() {
     assert.equal(manual.verification, 'MANUAL'); assert.equal(String(manual.amount), '4400000'); assert.equal(manual.connectionId, null); assert.equal(manual.isSandbox, false);
     assert.equal(test.verification, 'SANDBOX'); assert.equal(String(test.amount), '9'); assert.equal(test.isSandbox, true);
     // and a later manual import of the same statement is unaffected by the test line
-    const again = await acc('acct', 'POST', '/bank/import', { accountId: accSandbox, rows: [{ date: day, reference: 'FT-ISO-1', direction: 'IN', amount: '4400000', description: 'Nhập từ sao kê (thật)' }] });
+    const again = await acc('sa', 'POST', '/bank/import', { accountId: accSandbox, rows: [{ date: day, reference: 'FT-ISO-1', direction: 'IN', amount: '4400000', description: 'Nhập từ sao kê (thật)' }] });
     assert.equal(again.json.duplicate, 1); assert.equal(again.json.imported, 0);
   });
 
@@ -517,9 +517,10 @@ async function main() {
     assert.equal((await lineByRef('FT-F1', accPersonal)).verification, 'VERIFIED'); assert.equal((await lineByRef('FT-F1', accAccountant)).verification, 'VERIFIED');
     assert.equal((await lineByRef('FT-F1', accPersonal)).visibility, 'HELD'); assert.equal((await lineByRef('FT-F1', accAccountant)).visibility, 'SHARED');
     for (const who of ['sa', 'acct']) {
-      const list = (await acc(who, 'GET', `/bank?month=${new Date().toISOString().slice(0, 7)}&from=${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`)).json;
-      assert.ok(list.rows.every((r: any) => r.reference !== 'FT-PRIVATE'), who);
-      assert.ok(!JSON.stringify(list).includes('RIENG TU'), `${who} never sees private content`);
+      const res = await acc(who, 'GET', `/bank?month=${new Date().toISOString().slice(0, 7)}&from=${new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`);
+      // owner decision 06/11/2026: the statement list is the SUPER_ADMIN's; the accountant is refused outright
+      if (who === 'acct') assert.equal(res.status, 403, who); else assert.ok(res.json.rows.every((r: any) => r.reference !== 'FT-PRIVATE'), who);
+      assert.ok(!JSON.stringify(res.json).includes('RIENG TU'), `${who} never sees private content`);
     }
     const flow = (await bi('sa', 'GET', '/flow/summary')).json;
     assert.equal(flow.outflow, flow0.outflow, 'held outflow is not in any total'); assert.equal(BigInt(flow.inflow) - BigInt(flow0.inflow), BigInt(10000000));
@@ -642,28 +643,28 @@ async function main() {
   await test('Funding suggestion needs EVIDENCE: same bank reference → STRONG (held leg revealed masked); amount-only matches are hidden unless asked and always flagged WEAK; nothing links by itself', async () => {
     await feed(personal, { transferType: 'out', transferAmount: 5000000, referenceCode: 'FT-W-OUT', transactionDate: at(60) });
     await feed(accountant, { transferType: 'in', transferAmount: 5000000, referenceCode: 'FT-W-IN', transactionDate: at(58) });
-    const strong = (await bi('acct', 'GET', '/funding/suggestions')).json;
+    const strong = (await bi('sa', 'GET', '/funding/suggestions')).json;
     assert.equal(strong.pairs.length, 1);
     const p = strong.pairs[0];
     assert.equal(p.strength, 'STRONG'); assert.ok(p.evidence.some((e: any) => e.code === 'SAME_BANK_REFERENCE'));
     assert.equal(p.out.masked, true); assert.equal(p.out.description, null, 'private description withheld'); assert.equal(p.in.masked, false); assert.equal(p.out.reference, 'FT-F1');
-    const weak = (await bi('acct', 'GET', '/funding/suggestions?includeWeak=1')).json;
+    const weak = (await bi('sa', 'GET', '/funding/suggestions?includeWeak=1')).json;
     assert.equal(weak.pairs.length, 1, 'the weak pair involves a HELD leg and is never revealed on a guess');
     assert.equal(Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingFundingTransfer" WHERE "organizationId"=${org.id}`)[0].n), 0, 'suggestions never link');
   });
 
   await test('Confirming: needs explicit confirmation + note; amount must match; same account refused; STRONG pair → CONFIRMED, both legs labelled FUNDING, the held leg released, audited, not revenue/expense, no ledger rows', async () => {
     const o = (await lineByRef('FT-F1', accPersonal)).id, i = (await lineByRef('FT-F1', accAccountant)).id;
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, note: 'ok' })).status, 400, 'no confirm flag');
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true })).status, 400, 'note required');
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: i, inTxId: o, confirm: true, note: 'đảo chiều' })).status, 400, 'directions enforced');
-    const r = await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Co-founder chuyển cấp quỹ, khớp mã FT-F1' });
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, note: 'ok' })).status, 400, 'no confirm flag');
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true })).status, 400, 'note required');
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: i, inTxId: o, confirm: true, note: 'đảo chiều' })).status, 400, 'directions enforced');
+    const r = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Co-founder chuyển cấp quỹ, khớp mã FT-F1' });
     assert.equal(r.status, 201, JSON.stringify(r.json)); assert.equal(r.json.status, 'CONFIRMED');
     for (const l of [await lineByRef('FT-F1', accPersonal), await lineByRef('FT-F1', accAccountant)]) { assert.equal(l.classification, 'FUNDING'); assert.equal(l.visibility, 'SHARED'); assert.equal(l.movementId, null); }
     assert.equal((await lineByRef('FT-PRIVATE', accPersonal)).visibility, 'HELD', 'other private lines stay private');
     assert.ok(await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'BANK_FUNDING_CONFIRM', resourceId: r.json.id } }));
     assert.deepEqual(await ledger(), baseline);
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'lần hai' })).status, 409, 'already linked');
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'lần hai' })).status, 409, 'already linked');
   });
 
   await test('Weak evidence (amount + time only) is refused unless the person explicitly acknowledges it; different amounts and one-account pairs are refused', async () => {
@@ -671,11 +672,11 @@ async function main() {
     await feed(accountant, { transferType: 'in', transferAmount: 3000000, referenceCode: 'FT-WK-IN', transactionDate: at(18) });
     await feed(accountant, { transferType: 'in', transferAmount: 3000001, referenceCode: 'FT-WK-DIFF', transactionDate: at(19) });
     const o = (await lineByRef('FT-WK-OUT', accPersonal)).id, i = (await lineByRef('FT-WK-IN', accAccountant)).id, d = (await lineByRef('FT-WK-DIFF', accAccountant)).id;
-    const weak = await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Chỉ trùng số tiền' });
+    const weak = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Chỉ trùng số tiền' });
     assert.equal(weak.status, 409); assert.equal(weak.json.code, 'WEAK_EVIDENCE');
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: d, confirm: true, note: 'khác tiền' })).json.code, 'AMOUNT_DIFFERS');
-    assert.equal((await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: o, confirm: true, note: 'x' })).status, 400);
-    const ok = await bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Đã gọi hỏi co-founder, đúng là tiền cấp', acknowledgeWeak: true });
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: d, confirm: true, note: 'khác tiền' })).json.code, 'AMOUNT_DIFFERS');
+    assert.equal((await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: o, confirm: true, note: 'x' })).status, 400);
+    const ok = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'Đã gọi hỏi co-founder, đúng là tiền cấp', acknowledgeWeak: true });
     assert.equal(ok.status, 201); assert.equal(ok.json.status, 'CONFIRMED');
     assert.equal(JSON.parse((await db.auditLog.findFirstOrThrow({ where: { organizationId: org.id, action: 'BANK_FUNDING_CONFIRM', resourceId: ok.json.id } })).metadata!).weakAcknowledged, true);
   });
@@ -683,29 +684,29 @@ async function main() {
   await test('Missing leg: a one-sided funding waits as PENDING_VERIFICATION, can be completed later, can be dissolved (audited), and concurrent confirmations produce exactly one transfer', async () => {
     await feed(personal, { transferType: 'out', transferAmount: 2000000, referenceCode: 'FT-ONE-OUT', transactionDate: at(100) });
     const o = (await lineByRef('FT-ONE-OUT', accPersonal)).id;
-    const pend = await bi('acct', 'POST', '/funding/confirm', { outTxId: o, confirm: true, note: 'Tài khoản kế toán chưa kết nối, chờ xác minh' });
+    const pend = await bi('sa', 'POST', '/funding/confirm', { outTxId: o, confirm: true, note: 'Tài khoản kế toán chưa kết nối, chờ xác minh' });
     assert.equal(pend.status, 201); assert.equal(pend.json.status, 'PENDING_VERIFICATION');
     await assert.rejects(() => db.$executeRaw`UPDATE "AccountingFundingTransfer" SET "status"='CONFIRMED' WHERE "id"=${pend.json.id}`, undefined, 'database refuses CONFIRMED without both legs');
     await feed(accountant, { transferType: 'in', transferAmount: 2000000, referenceCode: 'FT-ONE-OUT', transactionDate: at(98) });
     const i = (await lineByRef('FT-ONE-OUT', accAccountant)).id;
-    const done = await bi('acct', 'POST', `/funding/${pend.json.id}/complete`, { inTxId: i, confirm: true });
+    const done = await bi('sa', 'POST', `/funding/${pend.json.id}/complete`, { inTxId: i, confirm: true });
     assert.equal(done.status, 200, JSON.stringify(done.json)); assert.equal(done.json.status, 'CONFIRMED');
-    assert.equal((await bi('acct', 'POST', `/funding/${pend.json.id}/dissolve`, { reason: 'Ghép nhầm' })).status, 200);
+    assert.equal((await bi('sa', 'POST', `/funding/${pend.json.id}/dissolve`, { reason: 'Ghép nhầm' })).status, 200);
     assert.ok(await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'BANK_FUNDING_REJECT', resourceId: pend.json.id } }));
-    const res = await Promise.all(Array.from({ length: 6 }, () => bi('acct', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'đồng thời' })));
+    const res = await Promise.all(Array.from({ length: 6 }, () => bi('sa', 'POST', '/funding/confirm', { outTxId: o, inTxId: i, confirm: true, note: 'đồng thời' })));
     assert.equal(res.filter((r) => r.status === 201).length, 1);
     assert.ok(res.filter((r) => r.status !== 201).every((r) => r.status === 409));
   });
 
   await test('Cash-flow view: separates funded / pending / spent / unsettled; spent counts only person-labelled expenses on accounts declared as company books; the bank balance and the Tracking-computed book balance are kept apart and never mixed', async () => {
-    const flow = async () => (await bi('acct', 'GET', '/flow/summary')).json;
+    const flow = async () => (await bi('sa', 'GET', '/flow/summary')).json;
     let f = await flow();
     assert.equal(f.funding.funded, String(10000000 + 3000000 + 2000000));
     assert.equal(f.bookBalance.available, false); assert.equal(f.difference.available, false);
     assert.equal(f.spent.amount, '0'); assert.equal(f.unsettled, '15000000');
     await feed(accountant, { transferType: 'out', transferAmount: 4000000, referenceCode: 'FT-SPEND-1', transactionDate: at(10), content: 'Thanh toan nha cung cap A' });
     const s = (await lineByRef('FT-SPEND-1', accAccountant)).id;
-    assert.equal((await acc('acct', 'POST', '/bank/classify', { ids: [s], classification: 'EXPENSE' })).status, 200);
+    assert.equal((await acc('sa', 'POST', '/bank/classify', { ids: [s], classification: 'EXPENSE' })).status, 200);
     f = await flow();
     assert.equal(f.spent.amount, '4000000'); assert.equal(f.unsettled, '11000000');
     assert.equal(String(f.accounts.find((a: any) => a.name === 'Tài khoản kế toán').bankBalance), '5679000', 'the bank-reported balance of the latest verified line — a different thing from the Tracking-computed book balance, which stays unavailable');
@@ -730,7 +731,7 @@ async function main() {
     const accX = await makeAccount('Đối chiếu chéo nguồn', '4242');
     const c = await makeLive(accX, '4242', 'ALL');
     const t1 = new Date(Date.now() - 80000000), day = new Date(t1.getTime() + 7 * 3600000).toISOString().slice(0, 10);
-    for (const [ref, amount] of [['FT-X1', '4400000'], ['FT-X2', '5500000']]) assert.equal((await acc('acct', 'POST', '/bank/import', { accountId: accX, rows: [{ date: day, reference: ref, direction: 'IN', amount, description: 'Nhập từ sao kê' }] })).status, 201);
+    for (const [ref, amount] of [['FT-X1', '4400000'], ['FT-X2', '5500000']]) assert.equal((await acc('sa', 'POST', '/bank/import', { accountId: accX, rows: [{ date: day, reference: ref, direction: 'IN', amount, description: 'Nhập từ sao kê' }] })).status, 201);
     await send(c, { referenceCode: 'FT-X1', transferAmount: 4400000, transactionDate: vn(t1) });
     await send(c, { referenceCode: 'FT-X2', transferAmount: 1, transactionDate: vn(t1) });
     await process_();
@@ -739,7 +740,7 @@ async function main() {
     const two = await db.$queryRaw`SELECT "amount" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "reference"='FT-X2'`;
     assert.equal(two.length, 1); assert.equal(String(two[0].amount), '5500000');
     assert.equal((await db.$queryRaw`SELECT "status" FROM "BankWebhookInbox" WHERE "connectionId"=${c.id} AND "dedupeKey" LIKE 'ref:FT-X2%'`)[0].status, 'CONFLICT');
-    assert.ok((await bi('acct', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id).health.alerts.some((a: any) => a.code === 'INBOX_CONFLICT'));
+    assert.ok((await bi('sa', 'GET', '/connections')).json.data.find((x: any) => x.id === c.id).health.alerts.some((a: any) => a.code === 'INBOX_CONFLICT'));
     await revoke(c.id);
   });
 

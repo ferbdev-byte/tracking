@@ -64,7 +64,7 @@ async function main() {
     const r = role === 'SUPER_ADMIN' ? null : await roleRow(role);
     return db.user.create({ data: { username: `${key}_${tag}`, password: hash, organizationId, role, roleId: r?.id ?? null, fullName: `Tên ${key}`, employeeCode: `${key}${tag}`.toUpperCase() } });
   };
-  const users: Record<string, any> = { sa: await mk('sa', 'SUPER_ADMIN', org.id), acct: await mk('acct', 'ACCOUNTANT', org.id), acct2: await mk('acct2', 'ACCOUNTANT', org.id), it: await mk('it', 'IT', org.id), emp: await mk('emp', 'EMPLOYEE', org.id), saB: await mk('sab', 'SUPER_ADMIN', orgB.id) };
+  const users: Record<string, any> = { sa: await mk('sa', 'SUPER_ADMIN', org.id), acct: await mk('acct', 'ACCOUNTANT', org.id), acct2: await mk('acct2', 'ACCOUNTANT', org.id), it: await mk('it', 'IT', org.id), emp: await mk('emp', 'EMPLOYEE', org.id), saB: await mk('sab', 'SUPER_ADMIN', orgB.id), sa2: await mk('sa2', 'SUPER_ADMIN', org.id) };
   for (const [key, u] of Object.entries(users)) {
     const r = await fetch(root() + '/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: u.username, password: PASSWORD }) });
     assert.equal(r.status, 200, `login ${key}`);
@@ -89,12 +89,12 @@ async function main() {
   let n = 0;
   const importLine = async (accountId: string, direction: 'IN' | 'OUT', amount: string, over: any = {}) => {
     const reference = over.reference ?? `M2-${tag}-${++n}`;
-    const r = await api('acct', 'POST', '/bank/import', { accountId, rows: [{ date: over.date ?? day(-1), reference, direction, amount, description: over.description ?? `Nội dung ${reference}` }] });
+    const r = await api('sa', 'POST', '/bank/import', { accountId, rows: [{ date: over.date ?? day(-1), reference, direction, amount, description: over.description ?? `Nội dung ${reference}` }] });
     assert.equal(r.status, 201, JSON.stringify(r.json));
     const row = (await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "accountId"=${accountId} AND "reference"=${reference}`)[0];
     return { id: row.id as string, reference };
   };
-  const classify = (ids: string[], classification: string, note?: string) => api('acct', 'POST', '/bank/classify', { ids, classification, ...(note ? { note } : {}) });
+  const classify = (ids: string[], classification: string, note?: string) => api('sa', 'POST', '/bank/classify', { ids, classification, ...(note ? { note } : {}) });
   const label = async (accountId: string, direction: 'IN' | 'OUT', amount: string, classification: string, over: any = {}) => {
     const l = await importLine(accountId, direction, amount, over);
     const c = await classify([l.id], classification);
@@ -103,14 +103,14 @@ async function main() {
   };
   const party = (await api('acct', 'POST', '/parties', { name: `Nhà cung cấp ${tag}`, kind: 'SUPPLIER' }));
   const partyId: string | undefined = party.json?.data?.id ?? party.json?.id;
-  const createEntry = (lineId: string, body: any = {}, who = 'acct') => api(who, 'POST', `/bank/${lineId}/create-entry`, { id: randomUUID(), noParty: true, ...body });
+  const createEntry = (lineId: string, body: any = {}, who = 'sa') => api(who, 'POST', `/bank/${lineId}/create-entry`, { id: randomUUID(), noParty: true, ...body });
   const lineRow = async (id: string) => (await db.$queryRaw`SELECT * FROM "AccountingBankTransaction" WHERE "id"=${id}`)[0];
   const baseline = await ledger();
 
   await test('Access: unauthenticated 401; IT and EMPLOYEE 403 on every new endpoint; another organisation gets 404; nothing is stored', async () => {
     const l = await label(company, 'IN', '50000', 'REVENUE');
     const calls: Array<[string, string, unknown?]> = [['POST', `/bank/${l.id}/create-entry`, { id: randomUUID() }], ['GET', `/bank/${l.id}/candidates`], ['GET', '/bank/worklist']];
-    for (const [m, p, b] of calls) { assert.equal((await api(null, m, p, b)).status, 401, `${m} ${p}`); for (const who of ['it', 'emp']) assert.equal((await api(who, m, p, b)).status, 403, `${who} ${m} ${p}`); }
+    for (const [m, p, b] of calls) { assert.equal((await api(null, m, p, b)).status, 401, `${m} ${p}`); for (const who of ['it', 'emp', 'acct']) assert.equal((await api(who, m, p, b)).status, 403, `${who} ${m} ${p}`); }
     for (const who of ['it', 'emp']) assert.equal((await bi(who, 'GET', '/cofounder/summary')).status, 403);
     assert.equal((await api('saB', 'POST', `/bank/${l.id}/create-entry`, { id: randomUUID(), noParty: true })).status, 404);
     assert.equal((await api('saB', 'GET', `/bank/${l.id}/candidates`)).status, 404);
@@ -133,14 +133,14 @@ async function main() {
     assert.equal((await createEntry(held.id)).status, 404, 'and to posting');
   });
 
-  await test('Money in classified as revenue becomes ONE income record + ONE bank movement + the link, in one step, with no approver: the accountant records it herself and the SUPER_ADMIN is never asked', async () => {
+  await test('Money in classified as revenue becomes ONE income record + ONE bank movement + the link, in one step, with no second approver: the SUPER_ADMIN, who owns the statements (06/11/2026), books it directly', async () => {
     const l = await label(company, 'IN', '2500000', 'REVENUE', { description: 'Khách A thanh toán' });
     const before = await ledger();
     const r = await createEntry(l.id, { category: 'Doanh thu dịch vụ', note: 'Hợp đồng 01' });
     assert.equal(r.status, 201, r.text); assert.equal(r.json.replay, false);
     assert.deepEqual(await ledger(), { entries: before.entries + 1, movements: before.movements + 1, settlements: before.settlements });
     const e = (await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${r.json.entryId}`)[0];
-    assert.equal(e.kind, 'INCOME'); assert.equal(e.status, 'APPROVED'); assert.equal(e.postedDirectly, true); assert.equal(e.createdBy, users.acct.id); assert.equal(e.approvedBy, users.acct.id, 'recorded by the accountant herself');
+    assert.equal(e.kind, 'INCOME'); assert.equal(e.status, 'APPROVED'); assert.equal(e.postedDirectly, true); assert.equal(e.createdBy, users.sa.id); assert.equal(e.approvedBy, users.sa.id, 'booked directly by the SUPER_ADMIN');
     assert.equal(String(e.amount), '2500000'); assert.equal(e.category, 'Doanh thu dịch vụ'); assert.equal(e.createdFromBankTxId, l.id);
     const m = (await db.$queryRaw`SELECT * FROM "AccountingMovement" WHERE "id"=${r.json.movementId}`)[0];
     assert.equal(m.kind, 'PAYMENT'); assert.equal(m.direction, 'IN'); assert.equal(m.method, 'BANK'); assert.equal(m.accountId, company); assert.equal(String(m.amount), '2500000');
@@ -148,7 +148,7 @@ async function main() {
     const acts = (await db.$queryRaw`SELECT "action" FROM "AccountingHistory" WHERE "entryId"=${r.json.entryId} ORDER BY "createdAt","action"`).map((x: any) => x.action).sort();
     assert.deepEqual(acts, ['BANK_MATCH', 'CREATE', 'PAYMENT', 'POST_DIRECT']);
     assert.ok(await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'ACCOUNTING_BANK_CREATE_ENTRY', resourceId: r.json.entryId } }), 'audited');
-    const shown = (await api('acct', 'GET', `/bank?month=${day(-1).slice(0, 7)}&state=MATCHED`)).json.rows.find((x: any) => x.id === l.id);
+    const shown = (await api('sa', 'GET', `/bank?month=${day(-1).slice(0, 7)}&state=MATCHED`)).json.rows.find((x: any) => x.id === l.id);
     assert.ok(shown && shown.title, 'the line now shows as matched to its record');
     assert.equal((await api('sa', 'GET', `/entries/${r.json.entryId}`)).status, 200);
   });
@@ -162,7 +162,7 @@ async function main() {
     const e2 = await createEntry(pu.id, { partyId }); assert.equal(e2.status, 201, e2.text);
     const row2 = (await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${e2.json.entryId}`)[0];
     assert.equal(row2.kind, 'EXPENSE'); assert.equal(row2.category, 'Mua hàng'); assert.equal(row2.partyId, partyId);
-    const noWho = await api('acct', 'POST', `/bank/${ad.id}/create-entry`, { id: randomUUID(), noParty: true });
+    const noWho = await api('sa', 'POST', `/bank/${ad.id}/create-entry`, { id: randomUUID(), noParty: true });
     assert.equal(noWho.status, 400, 'an advance needs the person who received it'); assert.equal((await lineRow(ad.id)).movementId, null, 'nothing was written');
     const e3 = await createEntry(ad.id, { partyId, noParty: undefined }); assert.equal(e3.status, 201, e3.text);
     const row3 = (await db.$queryRaw`SELECT * FROM "AccountingEntry" WHERE "id"=${e3.json.entryId}`)[0];
@@ -190,20 +190,21 @@ async function main() {
   await test('No duplicate records, ever: parallel clicks by several people create exactly one record; a retry of the same request returns the same record; the database itself refuses a second record for one line', async () => {
     const l = await label(company, 'OUT', '888000', 'EXPENSE');
     const before = await ledger();
-    const rs = await Promise.all(['acct', 'acct2', 'sa', 'acct', 'acct2', 'sa'].map((who) => createEntry(l.id, {}, who)));
+    assert.equal((await createEntry(l.id, {}, 'acct')).status, 403, 'the accountant never books a statement line (06/11/2026)');
+    const rs = await Promise.all(['sa', 'sa2', 'sa', 'sa2', 'sa', 'sa2'].map((who) => createEntry(l.id, {}, who)));
     assert.equal(rs.filter((r) => r.status === 201).length, 1, JSON.stringify(rs.map((r) => r.status)));
     assert.ok(rs.filter((r) => r.status !== 201).every((r) => r.status === 409 && r.json.code === 'ALREADY_RECONCILED'));
     assert.deepEqual(await ledger(), { entries: before.entries + 1, movements: before.movements + 1, settlements: before.settlements });
     const won = rs.find((r) => r.status === 201)!;
     // same request id again (e.g. a retry after a timeout): same record, nothing new
     const entryId = won.json.entryId;
-    const retry = await api('acct', 'POST', `/bank/${l.id}/create-entry`, { id: entryId, noParty: true });
+    const retry = await api('sa', 'POST', `/bank/${l.id}/create-entry`, { id: entryId, noParty: true });
     assert.equal(retry.status, 201); assert.equal(retry.json.replay, true); assert.equal(retry.json.entryId, entryId);
     assert.deepEqual(await ledger(), { entries: before.entries + 1, movements: before.movements + 1, settlements: before.settlements });
     await assert.rejects(() => db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","createdFromBankTxId") VALUES (${randomUUID()},${org.id},${users.acct.id},'EXPENSE','dup','x','Khác',1,${day(0)}::date,${l.id})`, /createdFromBankTxId|duplicate key/);
     // the same request id cannot be reused for a different line
     const other = await label(company, 'OUT', '4321', 'EXPENSE');
-    const reuse = await api('acct', 'POST', `/bank/${other.id}/create-entry`, { id: entryId, noParty: true });
+    const reuse = await api('sa', 'POST', `/bank/${other.id}/create-entry`, { id: entryId, noParty: true });
     assert.equal(reuse.status, 409); assert.equal(reuse.json.code, 'REQUEST_ID_USED'); assert.equal((await lineRow(other.id)).movementId, null);
   });
 
@@ -216,7 +217,7 @@ async function main() {
     assert.equal(refs.length, 2); assert.equal(new Set(refs.map((r) => r.reference)).size, 2); assert.deepEqual(new Set(refs.map((r) => r.accountId)), new Set([company, company2]));
   });
 
-  await test('Reconcile with an existing record: the accountant records an ordinary expense directly (no approver), pays it, and the bank line is matched with the reasons shown; the match also records the account; the wrong account is refused', async () => {
+  await test('Reconcile with an existing record: the accountant records an ordinary expense directly (no approver), pays it, and the SUPER_ADMIN matches the bank line with the reasons shown; the match also records the account; the wrong account is refused', async () => {
     const entryId = randomUUID();
     const mkE = await api('acct', 'POST', '/entries', { id: entryId, kind: 'EXPENSE', title: 'Thuê kho', noParty: false, party: 'Chủ kho', category: 'Thuê', amount: '700000', date: day(-2), missingDocumentReason: 'Chờ hóa đơn' });
     assert.equal(mkE.status, 201, JSON.stringify(mkE.json));
@@ -233,21 +234,21 @@ async function main() {
     const pay = await api('acct', 'POST', `/entries/${entryId}/payments`, { id: payId, version: e.version, amount: '700000', date: day(-1), method: 'BANK', reference: ref, note: '', accountId: company });
     assert.equal(pay.status, 200, pay.text);
     const l = await label(company, 'OUT', '700000', 'EXPENSE', { reference: `BANKREF-${ref}` });
-    const cand = await api('acct', 'GET', `/bank/${l.id}/candidates`);
+    const cand = await api('sa', 'GET', `/bank/${l.id}/candidates`);
     assert.equal(cand.status, 200); assert.equal(cand.json.candidates.length, 1);
     assert.ok(['SAME_AMOUNT', 'SAME_DIRECTION', 'CLOSE_IN_TIME'].every((x) => cand.json.candidates[0].reasons.includes(x)), JSON.stringify(cand.json.candidates[0].reasons));
     assert.ok(cand.json.candidates[0].reasons.includes('SAME_BANK_REFERENCE'), 'the bank reference contains the record\'s reference');
     const before = await ledger();
     // wrong account first: bind the movement to another account, then try to match a line of this account
     await db.$executeRaw`UPDATE "AccountingMovement" SET "accountId"=${company2} WHERE "id"=${payId}`;
-    assert.equal((await api('acct', 'GET', `/bank/${l.id}/candidates`)).json.candidates.length, 0, 'a record on another account is not suggested');
-    const wrong = await api('acct', 'POST', `/bank/${l.id}/match`, { movementId: payId, confirm: true, note: 'x' }); assert.equal(wrong.status, 409); assert.equal(wrong.json.code, 'ACCOUNT_MISMATCH');
+    assert.equal((await api('sa', 'GET', `/bank/${l.id}/candidates`)).json.candidates.length, 0, 'a record on another account is not suggested');
+    const wrong = await api('sa', 'POST', `/bank/${l.id}/match`, { movementId: payId, confirm: true, note: 'x' }); assert.equal(wrong.status, 409); assert.equal(wrong.json.code, 'ACCOUNT_MISMATCH');
     await db.$executeRaw`UPDATE "AccountingMovement" SET "accountId"=NULL WHERE "id"=${payId}`;
-    const ok = await api('acct', 'POST', `/bank/${l.id}/match`, { movementId: payId, confirm: true, note: 'Khớp số tiền và nội dung' });
+    const ok = await api('sa', 'POST', `/bank/${l.id}/match`, { movementId: payId, confirm: true, note: 'Khớp số tiền và nội dung' });
     assert.equal(ok.status, 200, ok.text);
     assert.equal((await db.$queryRaw`SELECT "accountId" FROM "AccountingMovement" WHERE "id"=${payId}`)[0].accountId, company, 'the match recorded the account');
     assert.deepEqual(await ledger(), before, 'matching creates no new money');
-    assert.equal((await api('acct', 'GET', `/bank/${l.id}/candidates`)).json.reconciled, true);
+    assert.equal((await api('sa', 'GET', `/bank/${l.id}/candidates`)).json.reconciled, true);
   });
 
   await test('Payroll is untouched: it is never recorded directly (403) and the database refuses a directly-posted payroll record', async () => {
@@ -261,12 +262,12 @@ async function main() {
   });
 
   await test('Work lists show exactly what still needs a person: unclassified, classified-but-not-booked, funding, internal transfers, and old records never seen on the bank; private lines are invisible', async () => {
-    const w0 = (await api('acct', 'GET', '/bank/worklist')).json;
+    const w0 = (await api('sa', 'GET', '/bank/worklist')).json;
     const u = await importLine(company2, 'OUT', '61000', { date: day(-5) }), c = await label(company2, 'OUT', '62000', 'EXPENSE', { date: day(-4) });
     await label(company2, 'IN', '63000', 'FUNDING'); await label(company2, 'OUT', '64000', 'INTERNAL_TRANSFER');
     const held = await importLine(company2, 'OUT', '654321'); await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "visibility"='HELD' WHERE "id"=${held.id}`;
     const test_ = await importLine(company2, 'OUT', '654322'); await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "isSandbox"=TRUE,"scope"='TEST',"verification"='SANDBOX' WHERE "id"=${test_.id}`.catch(() => undefined);
-    const w1 = (await api('acct', 'GET', `/bank/worklist?accountId=${company2}`)).json;
+    const w1 = (await api('sa', 'GET', `/bank/worklist?accountId=${company2}`)).json;
     assert.equal(w1.unclassified.count, 1); assert.equal(w1.unclassified.items[0].id, u.id); assert.equal(w1.unclassified.out, '61000');
     assert.equal(w1.classifiedNotBooked.count, 1); assert.equal(w1.classifiedNotBooked.items[0].id, c.id);
     assert.equal(w1.funding.count, 1); assert.equal(w1.funding.in, '63000'); assert.equal(w1.internalTransfers.count, 1);
@@ -275,9 +276,9 @@ async function main() {
     const id = randomUUID();
     await db.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","category","amount","date","status","approvedBy","approvedAt","postedDirectly") VALUES (${id},${org.id},${users.acct.id},'EXPENSE','Chuyển khoản chưa lên sao kê','X','Khác',55000,${day(-6)}::date,'APPROVED',${users.acct.id},NOW(),TRUE)`; // recorded directly by the accountant (M2), as AccountingEntry_self_approve_chk requires
     await db.$executeRaw`INSERT INTO "AccountingMovement" ("id","entryId","organizationId","createdBy","kind","direction","amount","method","reference","date","note","requestHash","accountId") VALUES (${randomUUID()},${id},${org.id},${users.acct.id},'PAYMENT','OUT',55000,'BANK',${'NOBANK-' + tag},${day(-6)}::date,'',${randomUUID()},${company2})`;
-    const w2 = (await api('acct', 'GET', `/bank/worklist?accountId=${company2}`)).json;
+    const w2 = (await api('sa', 'GET', `/bank/worklist?accountId=${company2}`)).json;
     assert.equal(w2.recordsMissingOnBank.count, 1); assert.equal(w2.recordsMissingOnBank.items[0].amount, '55000'); assert.ok(w0.unclassified.count >= 0);
-    assert.equal((await api('acct', 'GET', '/bank/worklist?accountId=not-a-uuid')).status, 400);
+    assert.equal((await api('sa', 'GET', '/bank/worklist?accountId=not-a-uuid')).status, 400);
     assert.deepEqual((await api('saB', 'GET', '/bank/worklist')).json.unclassified.count, 0, 'another organisation sees none of it');
   });
 
@@ -317,10 +318,10 @@ async function main() {
     const pers = (await A('POST', '/accounts', { name: 'ACB cá nhân CF', bankName: 'ACB', accountLast4: '9999', confirmDistinct: true })).json.data.id;
     const imp = async (accountId: string, direction: string, amount: string, d = day(-1)) => {
       const reference = `CF-${randomUUID().slice(0, 8)}`;
-      assert.equal((await A('POST', '/bank/import', { accountId, rows: [{ date: d, reference, direction, amount, description: `D ${reference}` }] }, ac2.username)).status, 201);
+      assert.equal((await A('POST', '/bank/import', { accountId, rows: [{ date: d, reference, direction, amount, description: `D ${reference}` }] }, sa2.username)).status, 201);
       return ((await db.$queryRaw`SELECT "id" FROM "AccountingBankTransaction" WHERE "organizationId"=${org2.id} AND "reference"=${reference}`) as any)[0].id as string;
     };
-    const cls = async (id: string, c: string) => assert.equal((await A('POST', '/bank/classify', { ids: [id], classification: c }, ac2.username)).status, 200);
+    const cls = async (id: string, c: string) => assert.equal((await A('POST', '/bank/classify', { ids: [id], classification: c }, sa2.username)).status, 200);
     const pty = (await A('POST', '/parties', { name: 'Anh B', kind: 'EMPLOYEE' }, ac2.username)).json; const ptyId = pty?.data?.id ?? pty?.id;
     const f1 = await imp(acc, 'IN', '10000000'); await cls(f1, 'FUNDING');
     const e1 = await imp(acc, 'OUT', '1500000'); await cls(e1, 'EXPENSE');
@@ -335,7 +336,7 @@ async function main() {
     assert.equal(early.remaining.amount, String(10000000 - (1500000 + 2500000 + 3000000 + 400000)), 'remaining = given - everything that left');
     assert.equal(BigInt(early.unsettled.amount), BigInt(early.remaining.amount) + BigInt(early.unsettled.advancesOutstanding) + BigInt(early.unsettled.unclassifiedOut) + BigInt(early.unsettled.other), 'the parts add up to the unsettled figure');
     assert.equal(early.unsettled.other, '0');
-    const post = async (lineId: string, body: any) => A('POST', `/bank/${lineId}/create-entry`, { id: randomUUID(), ...body }, ac2.username);
+    const post = async (lineId: string, body: any) => A('POST', `/bank/${lineId}/create-entry`, { id: randomUUID(), ...body }, sa2.username);
     assert.equal((await post(p1, { partyId: ptyId, category: 'Văn phòng phẩm' })).status, 201);
     const adv = await post(a1, { partyId: ptyId }); assert.equal(adv.status, 201);
     const ver = (await db.$queryRaw`SELECT "version" FROM "AccountingEntry" WHERE "id"=${adv.json.entryId}`)[0].version;
@@ -359,18 +360,20 @@ async function main() {
     assert.ok(Array.isArray(s.sync)); assert.equal(s.range.from, '2020-01-01');
     assert.ok(s.notes.some((n: string) => /khác số dư thực tế tại ngân hàng/.test(n)));
     const forbidden = (await call(sa2.username, 'GET', '/bank-integration/cofounder/summary?from=2026-12-31&to=2026-01-01')).status; assert.equal(forbidden, 400);
-    assert.equal((await call(ac2.username, 'GET', '/bank-integration/cofounder/summary')).status, 200, 'the accountant may read it too');
+    assert.equal((await call(ac2.username, 'GET', '/bank-integration/cofounder/summary')).status, 403, 'the money report is the SUPER_ADMIN\u2019s (06/11/2026)');
   });
 
   await test('Task list privacy: the "unmatched bank lines" task never shows private (HELD) or test lines', async () => {
     const l = await importLine(company, 'OUT', '135791'); await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "visibility"='HELD' WHERE "id"=${l.id}`;
-    const t = await api('acct', 'GET', '/tasks'); assert.equal(t.status, 200);
-    assert.ok(!t.text.includes('135791') && !t.text.includes(l.reference), 'a private line must not reach a task list');
+    for (const who of ['acct', 'sa']) {
+      const t = await api(who, 'GET', '/tasks'); assert.equal(t.status, 200);
+      assert.ok(!t.text.includes('135791') && !t.text.includes(l.reference), `a private line must not reach a task list (${who})`);
+    }
   });
 
   await test('Money safety: read-only views and denied calls wrote nothing; the only ledger rows are the ones created by explicit, successful postings', async () => {
     const before = await ledger();
-    await bi('sa', 'GET', '/cofounder/summary'); await api('acct', 'GET', '/bank/worklist'); await api('acct', 'GET', '/tasks');
+    await bi('sa', 'GET', '/cofounder/summary'); await api('sa', 'GET', '/bank/worklist'); await api('acct', 'GET', '/tasks');
     assert.deepEqual(await ledger(), before);
     const orphans = Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingEntry" e WHERE e."organizationId"=${org.id} AND e."createdFromBankTxId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" m JOIN "AccountingBankTransaction" b ON b."movementId"=m."id" WHERE m."entryId"=e."id" AND b."id"=e."createdFromBankTxId")`)[0].n);
     assert.equal(orphans, 0, 'every record created from a line is linked both ways');
