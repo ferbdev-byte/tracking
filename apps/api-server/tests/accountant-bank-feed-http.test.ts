@@ -143,6 +143,7 @@ async function main() {
     assert.equal((await acc('sa', 'POST', `/accounts/${keToan.id}/keeper`, { userId: users.it.id, version: v })).json.code, 'KEEPER_ROLE');
     assert.equal((await acc('sa', 'POST', `/accounts/${duy.id}/keeper`, { userId: users.acct.id, version: duy.version })).json.code, 'KEEPER_ACCOUNT', 'the funder account is never handed to the accountant');
     assert.equal((await acc('saB', 'POST', `/accounts/${keToan.id}/keeper`, { userId: users.acct.id, version: v })).status, 404);
+    assert.equal((await acc('sa', 'POST', `/accounts/${keToan.id}/keeper`, { userId: 'khong-co-nguoi-nay', version: v })).status, 404, 'an unknown user id is refused (ids are not always UUIDs)');
     const ok = await acc('sa', 'POST', `/accounts/${keToan.id}/keeper`, { userId: users.acct.id, version: v });
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     assert.equal(ok.json.data.keeperName, 'Trần Thị Ngọc');

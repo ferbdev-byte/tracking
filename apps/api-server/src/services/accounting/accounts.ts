@@ -208,7 +208,8 @@ export async function setKeeper(tx: DB, actor: Actor, id: string, input: any) {
     throw new AccountingError("Thiếu số phiên bản của tài khoản. Tải lại danh mục rồi thao tác lại.", 400, { code: "VERSION_REQUIRED" });
   if (before.version !== version(input.version))
     throw new AccountingError("Tài khoản vừa được người khác cập nhật. Thao tác của bạn chưa được ghi. Tải lại để xem bản mới nhất.", 409, { code: "STALE_VERSION", currentVersion: before.version });
-  const userId = input?.userId ? uuid(input.userId) : null;
+  // a user id is checked against the organisation below (and by the foreign key); ids are not always UUIDs (seeded users)
+  const userId = input?.userId ? text(String(input.userId), 64) : null;
   if (userId === (before.keeperUserId ?? null)) return (await list(tx, actor.organizationId, true)).find((r) => r.id === before.id);
   const reason = text(input?.reason || "", 300, false);
   // Changing or ending a keeper takes company money out of one person's hands: say why (kept in the audit log).
