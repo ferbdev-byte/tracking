@@ -200,6 +200,8 @@ Trên máy (dữ liệu thử): xem mục Trình duyệt ở trên. Tài khoản
 
 Những dòng này bị loại ngay trong câu truy vấn của API, nên không có trong danh sách, không có trong kết quả tìm theo chữ hay theo số tiền, không có trong số đếm, số tổng hay bản xuất Excel. Cột `balanceAfter` (số dư) trả về rỗng.
 
+**Tổng tiền khoản riêng:** câu trả lời đầu của chủ có ý "chỉ hiện phần tổng cần thiết", nên đã hỏi lại. Chủ chọn **"Giữ ẩn hoàn toàn"** (tối 06/11): kế toán không thấy cả tổng vào/ra của khoản riêng; không có dòng "Khoản riêng: vào/ra". Bản đang chạy đã làm đúng như vậy, nên không đổi code.
+
 **Vẫn chỉ SUPER_ADMIN:**
 - "Cần xử lý", nhập, xem trước, phân loại, ghép, ghép chắc chắn, quy tắc, nhật ký nhập;
 - kết nối ngân hàng, số liệu tiền, tiền cấp, báo cáo, sổ quỹ, thiết lập tài khoản.
