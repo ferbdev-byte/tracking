@@ -60,10 +60,15 @@ export function detailFor(g: TaskGroup): string {
 export type Check = { ok: boolean | null; text: string; href?: string };
 const has = (t: Tasks, id: string) => t.groups.find((g) => g.id === id);
 
-/** End-of-day checks, computed by the system (nobody ticks them). ok=null means "cannot tell yet". */
-export function dayChecks(t: Tasks, m: Metrics | null): Check[] {
+/**
+ * End-of-day checks, computed by the system (nobody ticks them). ok=null means "cannot tell yet".
+ * owner=false (the accountant): statements and the bank balance are the SUPER_ADMIN's (06/11/2026), so only the books' checks.
+ */
+export function dayChecks(t: Tasks, m: Metrics | null, owner = true): Check[] {
   const imp = has(t, "IMPORT_STATEMENT"), un = has(t, "BANK_UNCLASSIFIED"), book = has(t, "BANK_TO_BOOK"), doc = has(t, "MISSING_DOCUMENT");
   const diff = m?.s7.amount ?? null;
+  const documents: Check = { ok: !doc, text: doc ? `${doc.total} khoản chi chưa có chứng từ quá 7 ngày` : "Khoản thiếu chứng từ đều còn trong hạn hoặc đã bổ sung" };
+  if (!owner) return [documents];
   return [
     { ok: m?.hasCompanyAccount === false ? null : !imp, text: imp ? "Chưa nhập sao kê hôm nay" : m?.hasCompanyAccount === false ? NO_BANK_ACCOUNT : "Sao kê đã nhập hôm nay", href: imp ? "/accounting/bank#nhap-sao-ke" : undefined },
     { ok: !un, text: un ? `Còn ${un.total} dòng sao kê chưa phân loại` : "Mọi dòng sao kê đã phân loại", href: un ? "/accounting/worklist" : undefined },
@@ -75,16 +80,24 @@ export function dayChecks(t: Tasks, m: Metrics | null): Check[] {
       : BigInt(diff) === BigInt(0)
         ? { ok: true, text: `Chênh lệch = 0 (ngân hàng ${money(m!.s5.amount ?? "0")})` }
         : { ok: false, text: `Chênh lệch ${money(diff)}: kiểm tra sao kê có thiếu giao dịch không`, href: "/accounting/cashflow" },
-    { ok: !doc, text: doc ? `${doc.total} khoản chi chưa có chứng từ quá 7 ngày` : "Khoản thiếu chứng từ đều còn trong hạn hoặc đã bổ sung" },
+    documents,
     ...(m?.anomalies?.length ? [{ ok: false, text: `${m.anomalies.length} cảnh báo cần kiểm tra: ${m.anomalies[0].message}`, href: "/accounting/cashflow" }] : []),
   ];
 }
 
 /** End-of-month checks, shown from the 25th. No "close the month" button: locking a period is still the owner's decision. */
-export function monthChecks(t: Tasks, m: Metrics | null): Check[] {
+export function monthChecks(t: Tasks, m: Metrics | null, owner = true): Check[] {
+  const debt = has(t, "DEBT_DUE");
+  if (!owner) {
+    // the accountant: open advances from the "Tạm ứng cần giải trình" task (the books), never the bank figures
+    const open = has(t, "SETTLEMENT");
+    return [
+      { ok: !open, text: open ? `${open.total} khoản tạm ứng còn treo: cần giải trình` : "Không còn tạm ứng treo" },
+      { ok: !debt, text: debt ? `${debt.total} khoản công nợ đến hạn cần xem` : "Công nợ đến hạn đã xem" },
+    ];
+  }
   const day = dayChecks(t, m);
   const advances = m ? BigInt(m.s9.amount) : null;
-  const debt = has(t, "DEBT_DUE");
   return [
     { ok: day[1].ok && day[2].ok, text: "Mọi dòng sao kê trong tháng đã phân loại và ghi sổ", href: day[1].ok && day[2].ok ? undefined : "/accounting/worklist" },
     { ok: day[3].ok, text: "Chênh lệch bằng 0 vào ngày cuối tháng", href: day[3].href },

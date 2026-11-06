@@ -28,6 +28,11 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 /** Vai trò được vào Kế toán phía client — giữ đúng hôm nay (AC-001, AC-R06); IT không có. */
 export const ACCOUNTING_ROLES = ["ACCOUNTANT", "SUPER_ADMIN"];
 export const isAccountingRole = (role: string | null | undefined) => !!role && ACCOUNTING_ROLES.includes(role);
+/**
+ * Owner decision 06/11/2026: the accountant records and processes thu chi, ứng tiền, công nợ and chứng từ; Ngân hàng
+ * (statements, matching), Báo cáo, balances and account setup are the SUPER_ADMIN's. The server answers 403 there too.
+ */
+export const isAccountingOwner = (role: string | null | undefined) => role === "SUPER_ADMIN";
 
 /**
  * One menu for the whole of Kế toán (accounting UX redesign): the everyday jobs first (Hôm nay, Thu & Chi, Tạm ứng, Công nợ, Lương),
@@ -47,6 +52,8 @@ interface SectionItem {
   icon: React.ElementType;
   /** Các tiền tố đường dẫn làm mục này active (khi không có onSelect). */
   match: string[];
+  /** Shown to the SUPER_ADMIN only (isAccountingOwner). */
+  ownerOnly?: boolean;
 }
 export const ACCOUNTING_SECTIONS: SectionItem[] = [
   // The menu follows the accountant's day. "Cần xử lý" lives inside "Sao kê" (its URL still works); the old ACB cash book
@@ -54,9 +61,9 @@ export const ACCOUNTING_SECTIONS: SectionItem[] = [
   // Làm lại Kế toán, đợt 2 (owner approved the prototype 02/11/2026): five areas, Thiết lập behind the gear.
   { id: "overview", label: "Hôm nay", href: "/accounting", icon: ListTodo, match: ["/accounting"] },
   { id: "cash", label: "Sổ thu chi", href: "/accounting", icon: FileText, match: ["/accounting/data"] },
-  { id: "bank", label: "Ngân hàng", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"] },
+  { id: "bank", label: "Ngân hàng", href: "/accounting/worklist", icon: GitCompareArrows, match: ["/accounting/bank", "/accounting/worklist"], ownerOnly: true },
   { id: "payroll", label: "Lương", href: "/accounting", icon: Banknote, match: [] },
-  { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder", "/accounting/cashflow"] },
+  { id: "reports", label: "Báo cáo", href: "/accounting/cofounder", icon: BarChart3, match: ["/accounting/cofounder", "/accounting/cashflow"], ownerOnly: true },
   { id: "settings", label: "Thiết lập", href: "/accounting/accounts", icon: Settings, match: ["/accounting/accounts", "/accounting/guide", "/accounting/cashbook"] },
 ];
 
@@ -156,10 +163,13 @@ export interface AccountingSubTabsProps {
 export function AccountingSubTabs({ active, count, onSelect, pathname }: AccountingSubTabsProps) {
   const routerPath = usePathname();
   const current = pathname ?? routerPath ?? "";
+  // Owner-only areas appear once the role is known to be SUPER_ADMIN; for the accountant the gear opens the guide (account setup is the owner's).
+  const owner = isAccountingOwner(useClientRole());
   return (
     <nav aria-label="Kế toán" className="calm-subtabs">
       <ul className="calm-subtabs-list">
-        {ACCOUNTING_SECTIONS.map((item) => {
+        {ACCOUNTING_SECTIONS.filter((s) => owner || !s.ownerOnly).map((section) => {
+          const item = !owner && section.id === "settings" ? { ...section, href: "/accounting/guide" } : section;
           const Icon = item.icon;
           const isActive = active ? areaOf(active) === item.id : item.match.some((m) => current === m || current.startsWith(`${m}/`));
           const hasCount = item.id === "overview" && typeof count === "number";
@@ -207,23 +217,46 @@ export interface AccountingShellProps {
   countEnabled?: boolean;
   /** Which visual guide to show (defaults to the section); false when the page has no picture guide (it explains itself). */
   guide?: AccountingSection | false;
+  /** SUPER_ADMIN-only page (statements, reports, balances, account setup): anyone else gets a short explanation, never the page. */
+  ownerOnly?: boolean;
 }
 
-/** Khung chung 7 màn Kế toán: thanh tab phụ + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay. */
-export default function AccountingShell({ section, children, onSelectSection, countEnabled, guide }: AccountingShellProps) {
+/** Khung chung 7 màn Kế toán: thanh tab phụ + vùng trang cuộn riêng. Không gate — từng màn tự giữ cổng quyền như hôm nay (trừ màn ownerOnly). */
+export default function AccountingShell({ section, children, onSelectSection, countEnabled, guide, ownerOnly }: AccountingShellProps) {
   const role = useClientRole();
   const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
   const area = areaOf(section);
+  const blocked = ownerOnly && !isAccountingOwner(role);
   return (
     <div className="acct" data-accounting-section={section}>
       <AccountingSubTabs active={section} count={count} onSelect={onSelectSection} />
       <div className="acct-page">
-        {(area === "cash" || area === "reports") && <AreaSubNav area={area} active={section} onSelect={onSelectSection} />}
-        {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
-        {guide !== false && <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>}
-        {children}
+        {blocked ? (
+          role === null ? <AccountingChecking /> : <AccountingOwnerOnly role={role} />
+        ) : (
+          <>
+            {(area === "cash" || area === "reports") && <AreaSubNav area={area} active={section} onSelect={onSelectSection} />}
+            {/* Hướng dẫn bằng hình ảnh của đúng tab đang mở (Thiết lập → "settings"; Kết nối ngân hàng có nút riêng trong mục đó). */}
+            {guide !== false && <div className="acct-guide-row"><VisualGuide area="accounting" section={guide ?? section} /></div>}
+            {children}
+          </>
+        )}
       </div>
     </div>
+  );
+}
+
+/** What the accountant (or anyone but the SUPER_ADMIN) sees on a statement, report, balance or account-setup page. */
+export function AccountingOwnerOnly({ role }: { role: string | null }) {
+  return (
+    <StateBlock
+      kind="forbidden"
+      title="Mục này chỉ SUPER_ADMIN xem"
+      role={role ?? undefined}
+      message="Sao kê ngân hàng, đối soát, số dư, báo cáo tiền và thiết lập tài khoản do SUPER_ADMIN làm. Kế toán ghi và xử lý hồ sơ thu chi, ứng tiền, công nợ và chứng từ ở Hôm nay và Sổ thu chi."
+      actionLabel="Về Hôm nay"
+      actionHref="/accounting"
+    />
   );
 }
 

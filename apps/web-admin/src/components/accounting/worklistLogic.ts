@@ -28,7 +28,7 @@ export const matchOnly = (label: string) => label === "ADVANCE_RETURN";
 export const classifyHelp: Record<string, string> = {
   CONFIRM_PERSONAL: "Tick “Khoản này không liên quan công ty” trước khi chọn Khoản riêng.",
   PERSONAL_NEEDS_REASON: "Có khoản công ty đã ghi cùng số tiền, gần ngày, chưa ghép sao kê. Ghi lý do vì sao đây là khoản riêng, hoặc khớp với khoản công ty đó.",
-  PRIVATE_LINE_ACCOUNTANT_ONLY: "Giao dịch này nằm trên tài khoản cá nhân của kế toán và đang được giữ kín, nên chỉ kế toán phân loại. Bạn vẫn xem được số tiền, ngày và các tổng ở Tiền & đối soát.",
+  PRIVATE_LINE_OWNER_ONLY: "Giao dịch này nằm trên tài khoản cá nhân và đang được giữ kín, nên chỉ SUPER_ADMIN phân loại.",
 };
 
 /** What the button on a line does, so the person knows whether it creates a record. */

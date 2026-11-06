@@ -339,5 +339,23 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   assert.match(render(h(Detail.DocRow, { doc: { id: 'x', name: 'bang-ke.xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', createdAt: '2026-11-06T02:00:00Z' } })), /Excel · mở trên web/);
   ok('screens: lost connection keeps the entry and "Gửi tiếp" resumes it; inbox files can be chosen and linked; Excel/Word named');
 
+  // Owner decision 06/11/2026: the ACB balance is the SUPER_ADMIN's (the server answers 403 to anyone else): the accountant's
+  // phone neither asks for it nor shows it; this month's figures stay.
+  assert.equal(F.seesBalance('SUPER_ADMIN'), true);
+  for (const r of ['ACCOUNTANT', 'IT', 'USER', null, undefined]) assert.equal(F.seesBalance(r), false, String(r));
+  http.calls.length = 0; http.handler = async () => ({ data: {} });
+  F.prefetchHub('scope-acct', 'ACCOUNTANT'); await new Promise(r => setTimeout(r, 30));
+  assert.ok(!http.calls.some(c => c.url.includes('/cashbook/balance')), 'no balance request for the accountant');
+  assert.ok(http.calls.some(c => c.url.includes('/accounting/summary')), "this month's figures are still prefetched");
+  http.calls.length = 0;
+  F.prefetchHub('scope-sa', 'SUPER_ADMIN'); await new Promise(r => setTimeout(r, 30));
+  assert.ok(http.calls.some(c => c.url.includes('/cashbook/balance')), 'the SUPER_ADMIN still gets the balance');
+  const finSrc = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');
+  assert.match(finSrc, /owner \? fresh\('balance', getCashBalance, setBalance\) : Promise\.resolve\(\)/);
+  assert.match(finSrc, /owner \? kept\('balance', setBalance\) : undefined/);
+  assert.match(finSrc, /\{!owner \? null : balance === null \?/);
+  assert.match(fs.readFileSync(src('screens/HomeScreen.tsx'), 'utf8'), /prefetchHub\(user\?\.id, role\)/);
+  ok('balance: only the SUPER_ADMIN asks for and sees the ACB balance; the accountant keeps this month figures');
+
   console.log(`\n${passed} passed (accounting on mobile)`);
 })().catch(e => { console.error(e); process.exit(1); });

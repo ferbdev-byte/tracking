@@ -318,7 +318,7 @@ export default function HomeScreen({ navigation }: any) {
       if (!isMounted.current) return;
       setFinance({ tasks: openTaskCount(groups), missing: missing.length, adjustments, route: role === 'ACCOUNTANT' ? 'FinanceTab' : 'Finance' });
       setFinanceError(false);
-      prefetchHub(user?.id);
+      prefetchHub(user?.id, role);
     } catch (e: any) {
       if (!isMounted.current) return;
       if (e?.response?.status === 403) { setFinance(undefined); setFinanceError(false); } else setFinanceError(true);

@@ -15,6 +15,7 @@ import { Tasks, TaskGroup, goFor, ACTION, INFO_ONLY, OWNER_ONLY, detailFor, dayC
 import { companyMoney, bookFigures, firstSteps, recordState, moneyState, rowAction, type Figure } from "./overviewLogic";
 import QuickLineBox from "./QuickLineBox";
 import { SureMatchHint } from "./SureMatchCard";
+import { isAccountingOwner } from "./AccountingShell";
 import type { Draft } from "./entryForm";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
@@ -84,12 +85,14 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const load = useCallback(async () => {
     try {
       const token = getToken();
+      // bank figures are the SUPER_ADMIN's (owner decision 06/11/2026): the accountant's page never asks for them
+      const owner = isAccountingOwner(getUserInfo()?.role);
       const [t, m] = await Promise.all([
         request("/tasks").then((r) => r.json()),
-        authFetch(`${API}/api/v1/bank-integration/metrics`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null),
+        owner ? authFetch(`${API}/api/v1/bank-integration/metrics`).then(async (r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null),
       ]);
       if (token !== getToken()) return;
-      setTasks(t as Tasks); setFigures(m as Metrics | null); setFiguresFailed(m === null); setError("");
+      setTasks(t as Tasks); setFigures(m as Metrics | null); setFiguresFailed(owner && m === null); setError("");
     } catch (e) { setError(errorWithFix(e)); }
   }, [request]);
 
@@ -118,7 +121,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   if (error && !tasks) return <p role="alert" className="acct-alert">{error}</p>;
   if (!tasks) return <StateBlock kind="loading" title="Đang tải việc hôm nay…" lines={4} />;
 
-  const isOwner = who?.role === "SUPER_ADMIN";
+  const isOwner = isAccountingOwner(who?.role);
   const groups = tasks.groups.filter((g) => !INFO_ONLY.includes(g.id));
   const info = tasks.groups.filter((g) => INFO_ONLY.includes(g.id));
   const todo = groups.reduce((n, g) => n + g.total, 0);
@@ -129,7 +132,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
   const hasBank = figures ? figures.hasCompanyAccount : null;
   const company = companyMoney(figures, fundedTitle(giver));
   const book = bookFigures(summary, figures);
-  const day = dayChecks(tasks, figures);
+  const day = dayChecks(tasks, figures, isOwner);
   const dayLeft = day.filter((c) => c.ok === false).length;
 
   const STARTS: { key: string; title: string; desc: string; icon: React.ElementType; run: () => void }[] = [
@@ -140,7 +143,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
     { key: "debts", title: "Công nợ", desc: "Ai còn nợ công ty, công ty còn nợ ai, khoản quá hạn", icon: Receipt, run: () => onOpenModule("debts") },
     { key: "import", title: "Nhập sao kê", desc: hasBank === false ? "Cần chủ thiết lập tài khoản ngân hàng trước" : "Tải file sao kê ngân hàng để đối soát", icon: FileUp, run: () => router.push("/accounting/bank#nhap-sao-ke") },
     { key: "payroll", title: "Lương", desc: "Lập hồ sơ trả lương từ bảng lương đã phát hành", icon: Banknote, run: () => onOpenModule("payroll") },
-  ];
+  ].filter((s) => isOwner || s.key !== "import"); // statements are the SUPER_ADMIN's
 
   return (
     <div className="flex flex-col gap-4">
@@ -159,14 +162,14 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
       {error && <p role="alert" className="acct-alert">{error}</p>}
 
       <QuickLineBox request={request} onRecord={onQuick} onOpenForm={onQuickForm} onSalaryAdvance={onSalaryAdvance} />
-      <SureMatchHint />
+      {isOwner && <SureMatchHint />}
 
       {intro && (
         <section className="acct-card acct-intro" aria-labelledby="intro-h">
           <div style={{ flex: "1 1 360px" }}>
             <h2 id="intro-h" className="acct-h2">Lần đầu dùng? Trang này cho biết hôm nay cần làm gì</h2>
             <ol className="acct-intro-steps">
-              {firstSteps(hasBank).map((s, i) => <li key={s}><span className="acct-step-no">{i + 1}</span>{s}</li>)}
+              {firstSteps(hasBank, isOwner).map((s, i) => <li key={s}><span className="acct-step-no">{i + 1}</span>{s}</li>)}
             </ol>
           </div>
           <Link href="/accounting/guide" className={buttonStyle} onClick={() => { writeIntro(); }}>Hướng dẫn chi tiết</Link>
@@ -270,7 +273,7 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
           <p className="acct-caption mt-3" style={{ marginBottom: 4 }}>Việc khác</p>
           <div className="flex flex-col items-start gap-1">
             <button type="button" className="acct-link" onClick={() => setBuying(true)}>Mua hàng (trả ngay hay mua nợ)</button>
-            <button type="button" className="acct-link" onClick={() => router.push("/accounting/cashflow#tien-cap")}>{fundingArrived(giver)}</button>
+            {isOwner && <button type="button" className="acct-link" onClick={() => router.push("/accounting/cashflow#tien-cap")}>{fundingArrived(giver)}</button>}
             <button type="button" className="acct-link" onClick={() => onWant("receivable")}>Ghi khoản khách còn nợ</button>
           </div>
           {buying && (
@@ -288,10 +291,11 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
         {/* A — company money: one figure per row in the side column */}
         <section aria-labelledby="money-h" className="acct-card acct-money-side">
           <div className="acct-card-head" style={{ marginBottom: 4 }}>
-            <h2 id="money-h" className="acct-h2">Tiền công ty</h2>
+            <h2 id="money-h" className="acct-h2">{isOwner ? "Tiền công ty" : "Số theo sổ"}</h2>
           </div>
           <div className="acct-money-row">
-            {company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
+            {/* bank money (funded, spent, left, not reconciled) is the SUPER_ADMIN's; the accountant sees the figures of the books only */}
+            {!isOwner ? null : company ? company.map((f) => <FigureTile key={f.key} f={f} />) : hasBank === false ? (
               <div className="acct-metric acct-money-none" role="status">
                 <p className="acct-metric-label">Tiền đã cấp · đã chi · còn lại · chưa đối soát</p>
                 <p className="acct-strong" style={{ margin: "4px 0 0" }}>{NO_BANK_ACCOUNT}</p>
@@ -323,9 +327,9 @@ export default function MyWork({ request, onOpenEntry, onSeeAll, onWant, onOpenM
           <section aria-labelledby="month-h">
             <h3 id="month-h" className="acct-h3">Cuối tháng {Number(now.slice(5, 7))}</h3>
             {showMonth
-              ? <ul className="acct-checks">{monthChecks(tasks, figures).map((c) => <CheckRow key={c.text} c={c} />)}</ul>
+              ? <ul className="acct-checks">{monthChecks(tasks, figures, isOwner).map((c) => <CheckRow key={c.text} c={c} />)}</ul>
               : <p className="acct-caption">Hiện đầy đủ từ ngày 25. Chưa có nút khóa sổ: việc khóa kỳ đang chờ chủ quyết.</p>}
-            {showMonth && <Link href="/accounting/cofounder" className={`${buttonStyle} mt-2`}>Xem báo cáo tháng</Link>}
+            {showMonth && isOwner && <Link href="/accounting/cofounder" className={`${buttonStyle} mt-2`}>Xem báo cáo tháng</Link>}
           </section>
         </div>
       </details>
