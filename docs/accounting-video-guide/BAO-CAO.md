@@ -189,3 +189,13 @@ Nếu một nút đổi tên, bộ quay dừng và báo đúng bước, kèm ả
   - mã trang `/accounting/guide` (16 tệp) có đủ chữ mới: "Video hướng dẫn từng bước", "Xem video hướng dẫn", mã bài `them-tk-ke-toan` và phụ đề bước.
 - **Chưa mở trang live khi đã đăng nhập** (không dùng mật khẩu thật). Bạn tự mở Kế toán › Hướng dẫn để xem.
 - **Quay lại bản trước:** `npx vercel@latest promote https://tracking-eanwvxfpp-cuongvongocfes-projects.vercel.app --yes` (bản `7a87eee8`).
+
+**App, 08/11/2026:** gửi OTA, không cần APK mới (màn mới chỉ dùng WebView mà APK 1.0.6 đã có).
+
+- Push `main` `cb1fcece..787350a0` (app `a50136f6` cùng báo cáo).
+- OTA nhánh `production`, runtime 1.0.6: nhóm `3d118045-cf50-4598-a207-af75f918ab3f`. Xuất bản từ bản sao sạch của `787350a0` (`git archive` + `npm ci`).
+- Kiểm gói đã xuất bản: có `tracking-ih70.onrender.com` (API production), `fieldpulse-baolong.vercel.app` (nơi lấy video) và màn `VideoGuide`; không có `10.0.2.2` của emulator.
+- Điện thoại đang chạy 1.0.6 nhận bản này ở lần mở app kế tiếp (có thể phải mở lại app lần nữa).
+- **Quay lại bản app trước:** đăng lại nhóm OTA `83261bff` lên nhánh production.
+- **Chưa thử trên điện thoại thật**; mới thử trên emulator với APK thử.
+
