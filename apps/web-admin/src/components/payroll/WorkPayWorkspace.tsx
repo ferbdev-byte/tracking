@@ -10,12 +10,12 @@ import { authFetch, getUserInfo, canViewPayroll } from '@/lib/auth';
 import { getTodayDateStringGMT7 } from '@/lib/dateUtils';
 import type { TimesheetExportData, TimesheetDetailItem } from '@/lib/timesheetExporter';
 import { monthRange, reviewReasons, resolveWorkPayTab } from '@/lib/workPayReview';
-import { SubTabs } from '@/components/calm/SubTabs';
 import { StateBlock } from '@/components/calm/StateBlock';
 import { Drawer } from '@/components/calm/Drawer';
 import { Chip } from '@/components/calm/Chip';
 import '@/components/calm/payroll/calm-payroll.css';
 import PayrollGuide from './PayrollGuide';
+import { WORK_PAY_TABS, REVIEW_COLOUR, type Colour } from './workPayTabs';
 
 const PayrollPeriods = dynamic(() => import('./PayrollPeriods'), { loading: () => <p role="status" className="py-status">Đang mở các kỳ lương…</p> });
 const DailyReconciliation = dynamic(() => import('./DailyReconciliation'));
@@ -25,6 +25,7 @@ type Tab = 'month' | 'review' | 'payroll';
 const tabs = [{ id: 'month', label: 'Kiểm tra chấm công', icon: CalendarDays }, { id: 'payroll', label: 'Lập & gửi lương', icon: Banknote }] as const;
 const PAGE_SIZE = 30;
 const formatDay = (date: string) => date.split('-').reverse().join('/');
+const colourStyle = (c: Colour) => ({ '--tab-color': c.color, '--tab-tint': c.tint } as React.CSSProperties);
 
 export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?: Tab }) {
   const params = useSearchParams();
@@ -101,11 +102,11 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
     finally { setExporting(false); }
   };
 
-  // Thanh tab phụ (SubTabs = link có aria-current); click thường được chặn để giữ đúng hợp đồng
+  // Thẻ khu vực (link có aria-current); click thường được chặn để giữ đúng hợp đồng
   // changeContext (router.replace, bỏ ?date, reset chọn/trang/tra cứu) — Ctrl/Cmd/chuột giữa vẫn mở tab mới.
   const activeTabId: Tab = tab === 'payroll' ? 'payroll' : 'month';
   const tabHref = (id: Tab) => `/timesheets?month=${month}&tab=${id}`;
-  const subTabItems = tabs.filter(item => item.id === 'payroll' ? canViewPayroll(role) : !accountant).map(item => ({ href: tabHref(item.id), label: item.label, icon: item.icon }));
+  const subTabItems = tabs.filter(item => item.id === 'payroll' ? canViewPayroll(role) : !accountant).map(item => ({ id: item.id, href: tabHref(item.id), label: item.label, icon: item.icon }));
   const onTabClick = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const anchor = (event.target as HTMLElement).closest('a');
@@ -134,10 +135,24 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
       </div>
     </header>
 
-    <div onClickCapture={onTabClick} style={{ margin: '0 calc(-1 * var(--py-pad-x, 32px))' }} className="py-subtabs-host">
-      <SubTabs label="Khu vực Công và Lương" items={subTabItems} pathname={tabHref(activeTabId)} isActive={(href, current) => href === current} />
+    {/* The two areas as colour cards (07/11/2026): icon, name, one line on what it is for; links keep ?month & ?tab as before */}
+    <div onClickCapture={onTabClick}>
+      <nav aria-label="Khu vực Công và Lương" className="py-nav">
+        {subTabItems.map(item => {
+          const Icon = item.icon;
+          const flagged = item.id === 'month' && data && reviewDayCount > 0 ? reviewDayCount : 0;
+          return <Link key={item.id} href={item.href} aria-current={item.id === activeTabId ? 'page' : undefined} className="py-nav-tab" style={colourStyle(WORK_PAY_TABS[item.id])}>
+            <span className="py-nav-icon" aria-hidden="true"><Icon size={20} /></span>
+            <span className="py-nav-text">
+              <span className="py-nav-label">{item.label}{flagged > 0 && <span className="py-nav-count" style={colourStyle(REVIEW_COLOUR)}>{flagged} ngày cần xem</span>}</span>
+              <span className="py-nav-hint">{WORK_PAY_TABS[item.id].hint}</span>
+            </span>
+          </Link>;
+        })}
+      </nav>
     </div>
 
+    <div className="py-area" key={activeTabId} style={colourStyle(WORK_PAY_TABS[activeTabId])}>
     {tab === 'payroll' ? <PayrollPeriods key={month} month={month} /> : <>
       <details className="py-card py-card--pad py-details">
         <summary>Công hệ thống · chưa phải bảng Excel / lương đã duyệt</summary>
@@ -149,7 +164,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
         <div className="py-seg" role="group" aria-label="Chế độ kiểm tra chấm công">
           <button type="button" aria-pressed={tab === 'month' && !dayColumns} onClick={() => { setDayColumns(false); changeContext(month, 'month'); }}>Tổng hợp nhân viên</button>
           <button type="button" aria-pressed={tab === 'month' && dayColumns} onClick={() => { setDayColumns(true); changeContext(month, 'month'); }}>Chi tiết từng ngày</button>
-          <button type="button" aria-pressed={tab === 'review'} onClick={() => changeContext(month, 'review')}>Cần xác nhận {data ? `(${reviewDayCount})` : ''}</button>
+          <button type="button" aria-pressed={tab === 'review'} className="py-seg-review" style={colourStyle(REVIEW_COLOUR)} onClick={() => changeContext(month, 'review')}>Cần xác nhận {data ? `(${reviewDayCount})` : ''}</button>
         </div>
         <label className="py-field" style={{ flex: '1 1 220px', maxWidth: 360 }}>
           <span className="py-lbl">Tìm nhân viên</span>
@@ -171,7 +186,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
           <span className="py-muted" style={{ flex: '1 1 240px' }}>{tab === 'month' && dayColumns ? 'Đơn vị trong ô: giờ làm · Bấm ô để xem chi tiết' : 'Chọn nhân viên hoặc mục cần xác nhận để xem bằng chứng.'}</span>
         </div>
 
-        {tab === 'month' && !dayColumns ? <section className="py-card" aria-labelledby="py-sum-title">
+        {tab === 'month' && !dayColumns ? <section key="summary" className="py-card py-enter" aria-labelledby="py-sum-title">
           <div className="py-card-head"><h2 id="py-sum-title" className="py-h2">Tổng hợp ghi nhận từ app tháng {month}</h2><span className="py-note">· chưa phải công Excel đã duyệt</span></div>
           <div className="py-table-wrap">
             <table className="py-table" style={{ minWidth: 720 }}>
@@ -190,7 +205,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
             </table>
           </div>
           {rows.length === 0 && <p className="py-empty">Không có nhân viên phù hợp với kỳ hoặc tìm kiếm.</p>}
-        </section> : tab === 'month' ? <section className="py-card" aria-labelledby="py-grid-title">
+        </section> : tab === 'month' ? <section key="days" className="py-card py-enter" aria-labelledby="py-grid-title">
           <div className="py-card-head"><h2 id="py-grid-title" className="py-h2">Bảng công hệ thống tháng {month}</h2><span className="py-note">— kéo ngang để xem các ngày · cột Nhân viên và đầu bảng ghim</span></div>
           <div className="py-grid">
             <table className="py-table">
@@ -208,7 +223,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
             </table>
           </div>
           {rows.length === 0 && <p className="py-empty">Không có nhân viên phù hợp. Thử bỏ tìm kiếm hoặc chọn kỳ khác.</p>}
-        </section> : <section className="py-card" aria-labelledby="py-review-title">
+        </section> : <section key="review" className="py-card py-enter py-card--review" style={colourStyle(REVIEW_COLOUR)} aria-labelledby="py-review-title">
           <div className="py-card-head py-card-head--top">
             <div style={{ flex: '1 1 320px', minWidth: 0 }}><h2 id="py-review-title" className="py-h2">Các ngày cần xác nhận</h2><p className="py-muted" style={{ margin: 0 }}>Đối chiếu trước khi kế toán nhập hoặc chốt công. Các cảnh báo dưới đây chưa tự thay đổi công, lương.</p></div>
             <button type="button" className="calm-btn" aria-expanded={daily} onClick={() => setDaily(value => !value)}>{daily ? 'Đóng tra cứu ca từng ngày' : 'Tra cứu ca / số lần check-in từng ngày'}</button>
@@ -230,6 +245,7 @@ export default function WorkPayWorkspace({ initialTab = 'month' }: { initialTab?
         <p className="py-muted" style={{ margin: 0, borderTop: '1px solid var(--calm-line)', paddingTop: 12 }}>— Chưa có ghi nhận · • Cần kiểm tra · Lương, tăng ca và khoản thưởng vẫn cần người có quyền duyệt.</p>
       </>}
     </>}
+    </div>
     {selected && selected.date.startsWith(month) && <DayDetail day={selected} onClose={() => setSelected(null)} />}
   </main>;
 }

@@ -58,6 +58,7 @@ import SlipSalaryItemsModal from '@/components/payroll/SlipSalaryItemsModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
 import PayrollGuide from '@/components/payroll/PayrollGuide';
 import PayrollAdjustments from '@/components/payroll/PayrollAdjustments';
+import PayrollSteps from '@/components/payroll/PayrollSteps';
 import { standardWorkDays, STANDARD_WORK_DAYS_RULE } from '@/components/payroll/standardWorkDays';
 import '@/components/calm/payroll/calm-payroll.css';
 
@@ -533,6 +534,9 @@ export default function PayrollPeriodDetailPage() {
         </div>
       </div>
 
+      {/* Bốn bước của kỳ lương (07/11/2026): nhìn vào là biết kỳ đang ở đâu và ai làm bước tiếp theo */}
+      <PayrollSteps facts={{ status: period.status, salaryStatus: period.salaryStatus, slipCount: totals.slipCount, readySalaryCount: totals.readySalaryCount }} viewerIsOwner={isSuperAdmin} />
+
       {/* Khung cảnh báo lỗi hành động */}
       {actionError && (
         <div className="py-alert py-row" role="alert" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start', fontWeight: 600 }}>
@@ -865,7 +869,7 @@ export default function PayrollPeriodDetailPage() {
         message={
           <div className="space-y-3 text-sm">
             <p>
-              Sau khi phát hành, toàn bộ <strong className="text-white">{totals.slipCount} nhân viên</strong> trong
+              Sau khi phát hành, toàn bộ <strong className="text-[var(--calm-ink)]">{totals.slipCount} nhân viên</strong> trong
               kỳ <strong className="text-[var(--fp-accent)]">{formatPeriodName(period.name)}</strong> sẽ có thể xem bảng công trên ứng dụng di động.
             </p>
 
@@ -873,11 +877,11 @@ export default function PayrollPeriodDetailPage() {
             <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[var(--fp-text-muted)]">Tổng số nhân viên nhận bảng công:</span>
-                <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
+                <span className="font-semibold text-[var(--calm-ink)]">{totals.slipCount} nhân sự</span>
               </div>
             </div>
 
-            <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+            <p className="text-[var(--calm-success-text)] text-xs bg-[var(--calm-success-tint)] p-2.5 rounded-lg">
               🔔 Từng nhân viên sẽ nhận thông báo &quot;Bảng công đã có - Bảng công tháng {period.month}/{period.year} đã có&quot;.
             </p>
           </div>
@@ -893,8 +897,8 @@ export default function PayrollPeriodDetailPage() {
         open={isDeleteModalOpen}
         title="Xác nhận xóa kỳ công"
         message={
-          <div className="space-y-2 text-sm text-red-300">
-            <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-white">{formatPeriodName(period.name)}</strong>?</p>
+          <div className="space-y-2 text-sm text-[var(--calm-danger-text)]">
+            <p>Bạn có chắc chắn muốn xóa kỳ công <strong className="text-[var(--calm-ink)]">{formatPeriodName(period.name)}</strong>?</p>
             <p className="text-xs">
               Toàn bộ dữ liệu bảng công bên trong sẽ bị xóa vĩnh viễn và không thể khôi phục.
             </p>
@@ -1010,14 +1014,14 @@ export default function PayrollPeriodDetailPage() {
             <div className="p-3.5 rounded-xl bg-[var(--fp-bg-base)] border border-[var(--fp-border)] space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-[var(--fp-text-muted)]">Tổng số nhân sự trong kỳ:</span>
-                <span className="font-semibold text-white">{totals.slipCount} nhân sự</span>
+                <span className="font-semibold text-[var(--calm-ink)]">{totals.slipCount} nhân sự</span>
               </div>
-              <div className="flex items-center justify-between text-emerald-400">
+              <div className="flex items-center justify-between text-[var(--calm-success-text)]">
                 <span>Số phiếu sẵn sàng phát hành:</span>
                 <span className="font-bold">{totals.readySalaryCount} phiếu</span>
               </div>
               {missingReady > 0 && (
-                <div className="flex items-center justify-between text-amber-400">
+                <div className="flex items-center justify-between text-[var(--calm-warning-text)]">
                   <span>Số phiếu chưa có hồ sơ lương / file:</span>
                   <span className="font-bold">{missingReady} nhân sự</span>
                 </div>
@@ -1025,12 +1029,12 @@ export default function PayrollPeriodDetailPage() {
             </div>
 
             {missingReady > 0 && (
-              <p className="text-amber-400/90 text-xs bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20">
+              <p className="text-[var(--calm-warning-text)] text-xs bg-[var(--calm-warning-tint)] p-2.5 rounded-lg">
                 ⚠️ {missingReady} nhân sự chưa có hồ sơ lương hoặc file đính kèm sẽ không nhận được phiếu lương đợt này. Bạn có thể bổ sung hồ sơ lương hoặc đính kèm file và phát hành bổ sung sau.
               </p>
             )}
 
-            <p className="text-emerald-400/90 text-xs bg-emerald-500/10 p-2.5 rounded-lg border border-emerald-500/20">
+            <p className="text-[var(--calm-success-text)] text-xs bg-[var(--calm-success-tint)] p-2.5 rounded-lg">
               🔔 Từng nhân viên được phát hành sẽ nhận thông báo: &quot;Lương đã về - Lương tháng {period.month}/{period.year} đã về&quot;.
             </p>
           </div>

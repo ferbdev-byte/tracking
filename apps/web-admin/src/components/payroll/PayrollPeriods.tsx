@@ -18,7 +18,10 @@ import { StateBlock } from '@/components/calm/StateBlock';
 import { Chip, type ChipTone } from '@/components/calm/Chip';
 import TimesheetImportModal from '@/components/payroll/TimesheetImportModal';
 import SalaryProfileImportModal from '@/components/payroll/SalaryProfileImportModal';
+import { periodStage, STEPS, STEP_ORDER } from './workPayTabs';
 import '@/components/calm/payroll/calm-payroll.css';
+
+const colourStyle = (c: { color: string; tint: string }) => ({ '--step-color': c.color, '--step-tint': c.tint } as React.CSSProperties);
 
 const emptySubscribe = () => () => {};
 
@@ -200,7 +203,12 @@ export default function PayrollPeriods({ month }: { month: string }) {
           </details>
         </div>
       </div>
-      <div className="py-card py-card--pad py-muted"><strong style={{ color: 'var(--calm-ink)' }}>Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong style={{ color: 'var(--calm-ink)' }}>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</div>
+      <div className="py-card py-card--pad py-muted py-start">
+        <ol className="py-steps-mini" aria-label="Bốn bước trả lương mỗi tháng">
+          {STEP_ORDER.map(id => <li key={id} style={colourStyle(STEPS[id])}><span className="py-steps-mini-n" aria-hidden="true">{STEPS[id].n}</span>{STEPS[id].label}</li>)}
+        </ol>
+        <p style={{ margin: 0 }}><strong style={{ color: 'var(--calm-ink)' }}>Bắt đầu ở đâu?</strong> Chưa có kỳ: nhập Excel. Đã có kỳ: bấm <strong style={{ color: 'var(--calm-ink)' }}>Tiếp tục lập lương</strong> bên dưới để kiểm tra và lập phiếu. Không cần tạo kỳ trước khi nhập Excel.</p>
+      </div>
 
       {/* Lỗi nếu có */}
       {error && <StateBlock kind="error" title="Lỗi khi tải danh sách kỳ lương" message={error} actionLabel="Thử lại" onAction={fetchPeriods} />}
@@ -261,6 +269,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
                 <tr>
                   <th scope="col">Tên kỳ công</th>
                   <th scope="col">Thời gian</th>
+                  <th scope="col">Đang ở bước</th>
                   <th scope="col" className="py-c">Số phiếu</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Người tạo</th>
@@ -270,6 +279,7 @@ export default function PayrollPeriods({ month }: { month: string }) {
               <tbody>
                 {filteredPeriods.map((period) => {
                   const badgeInfo = STATUS_BADGES[period.status] || STATUS_BADGES.DRAFT;
+                  const stage = periodStage(period);
                   return (
                     <tr
                       key={period.id}
@@ -286,6 +296,8 @@ export default function PayrollPeriods({ month }: { month: string }) {
                       </td>
 
                       <td>Tháng {period.month} / {period.year}</td>
+
+                      <td><span className="py-stage" style={colourStyle(stage)}>{stage.step && <span className="py-stage-n">{stage.step}</span>}{stage.label}</span></td>
 
                       <td className="py-c"><Chip tone="mute">{period.slipCount} phiếu</Chip></td>
 

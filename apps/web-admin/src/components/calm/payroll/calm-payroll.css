@@ -394,3 +394,92 @@ textarea.py-inp { resize: vertical; min-height: 80px; }
 
 /* Nút hướng dẫn cạnh ô "Kỳ làm việc": canh đáy cùng ô (nút tự đặt align-self: flex-start). */
 .py-head-side > button { align-self: flex-end; }
+
+/* ── Giao diện mới (07/11/2026), như Kế toán: mỗi khu một màu + biểu tượng + một dòng "dùng để làm gì";
+   kỳ lương hiện 4 bước màu; đổi khu thì nội dung hiện lên nhẹ (tắt khi prefers-reduced-motion, xem khối trên). ── */
+.py-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.py-nav-tab {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 16px;
+  border: 1px solid var(--calm-line); border-radius: 14px; background: var(--calm-surface); color: var(--calm-ink); text-decoration: none;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.py-nav-tab:hover { border-color: color-mix(in srgb, var(--tab-color) 35%, var(--calm-line)); background: color-mix(in srgb, var(--tab-tint) 45%, var(--calm-surface)); transform: translateY(-1px); }
+.py-nav-tab:active { transform: scale(.99); }
+.py-nav-tab:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.py-nav-tab[aria-current="page"] {
+  background: var(--tab-tint); border-color: color-mix(in srgb, var(--tab-color) 40%, transparent);
+  box-shadow: 0 1px 2px rgba(18, 26, 43, 0.06), inset 0 -3px 0 var(--tab-color);
+}
+.py-nav-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px;
+  background: var(--tab-tint); color: var(--tab-color); transition: background-color .18s ease, color .18s ease;
+}
+.py-nav-tab[aria-current="page"] .py-nav-icon { background: var(--tab-color); color: #fff; }
+.py-nav-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.py-nav-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 16px; line-height: 22px; font-weight: 600; }
+.py-nav-tab[aria-current="page"] .py-nav-label { color: var(--tab-color); }
+.py-nav-hint { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); }
+.py-nav-count {
+  flex: none; padding: 1px 10px; border-radius: 999px; background: var(--tab-tint); color: var(--tab-color);
+  border: 1px solid color-mix(in srgb, var(--tab-color) 25%, transparent); font-size: 13px; line-height: 18px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) { .py-nav-tab { min-height: 64px; padding: 10px 12px; gap: 12px; } .py-nav-icon { width: 38px; height: 38px; } }
+
+/* The area under the cards: same gap as the page; it comes in with a short rise when the area changes */
+.py-area { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@keyframes py-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.py-area > *, .py-enter { animation: py-enter .3s cubic-bezier(.2, .8, .2, 1) both; }
+.py-area > :nth-child(2) { animation-delay: 40ms; }
+.py-area > :nth-child(n+3) { animation-delay: 80ms; }
+.py-area .py-seg > button[aria-pressed="true"] { color: var(--tab-color); }
+.py-seg > .py-seg-review { color: var(--tab-color); }
+.py-seg > .py-seg-review[aria-pressed="true"] { background: var(--tab-tint); color: var(--tab-color); }
+.py-card--review { border-color: color-mix(in srgb, var(--tab-color) 30%, var(--calm-line)); }
+.py-card--review > .py-card-head { background: color-mix(in srgb, var(--tab-tint) 55%, var(--calm-surface)); border-radius: var(--calm-radius-md) var(--calm-radius-md) 0 0; }
+.py-card--review .py-h2 { color: var(--tab-color); }
+
+/* "Kỳ lương này đang ở bước nào": four colour steps, the current one raised */
+.py-steps { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--calm-line); border-radius: var(--calm-radius-md); background: var(--calm-surface); }
+.py-steps-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.py-steps-now {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+  background: var(--step-tint); color: var(--step-color); font-size: 13px; line-height: 18px; font-weight: 600;
+}
+.py-steps-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.py-step {
+  box-sizing: border-box; display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px;
+  border: 1px solid var(--calm-line); background: var(--calm-canvas); transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease;
+}
+.py-step[data-state="done"] { background: color-mix(in srgb, var(--step-tint) 55%, var(--calm-surface)); border-color: color-mix(in srgb, var(--step-color) 20%, var(--calm-line)); }
+.py-step[data-state="current"] {
+  background: var(--step-tint); border-color: var(--step-color); transform: translateY(-2px);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--step-color) 18%, transparent);
+}
+.py-step[data-state="todo"] { opacity: .75; }
+.py-step-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 10px; background: var(--step-tint); color: var(--step-color); }
+.py-step:is([data-state="done"], [data-state="current"]) .py-step-icon { background: var(--step-color); color: #fff; }
+@keyframes py-step-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--step-color) 35%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.py-step[data-state="current"] .py-step-icon { animation: py-step-pulse 2.4s ease-in-out infinite; }
+.py-step-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.py-step-n { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--step-color); }
+.py-step-label { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--calm-ink); }
+.py-step-detail { font-size: 13px; line-height: 18px; color: var(--calm-ink-muted); }
+@media (max-width: 899.98px) { .py-steps-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 479.98px) { .py-steps-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* The same four steps as a short legend on the list of periods, and each period's stage */
+.py-start { display: flex; flex-direction: column; gap: 10px; }
+.py-steps-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.py-steps-mini > li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border-radius: 999px;
+  background: var(--step-tint); color: var(--step-color); font-size: 13px; line-height: 18px; font-weight: 600;
+}
+.py-steps-mini-n {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px;
+  background: var(--step-color); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.py-stage {
+  display: inline-flex; flex-direction: column; padding: 4px 10px; border-radius: 10px;
+  background: var(--step-tint); color: var(--step-color); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap;
+}
+.py-stage-n { font-weight: 500; }
