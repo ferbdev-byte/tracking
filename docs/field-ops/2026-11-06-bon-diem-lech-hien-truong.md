@@ -11,7 +11,10 @@ Nhánh `fix/field-ops-checks`, tách từ `origin/main` 45f86ee1, trong worktree
   - API: `geofence-circle-violation` 7/7, `daily-report-date-http` 8/8, `accountant-bank-feed-http` 13/13 (chạy lại để chắc không hỏng), jest định vị 5 bộ 45/45.
   - Web: typecheck đạt, `nav-items` đạt, `npm run test:all` 83/84 file đạt (chỉ `calm-payroll` fail, lỗi cũ ở câu 7), build đạt.
 - Web: Vercel đã tự lên `tracking-l40my6jw3` (Ready, Production). Bản trước để quay lại là `tracking-gxuvi7g1b`. Web mới chạy được với API cũ vì web vốn đã gửi `?date=`.
-- **API: chưa lên.** Render vẫn chạy `ee8941f`. Lệnh bấm Manual Deploy của Claude bị chặn, nên chủ tự bấm: Render › tracking › Manual Deploy › "Deploy latest commit". Không có migration. Quay lại: deploy lại `ee8941f`.
+- **API: đã lên.** Lần bấm đầu của Claude bị chặn; sau khi chủ bảo "tự làm, không cần hỏi", Claude bấm Manual Deploy › "Deploy latest commit".
+  - Render deploy `dep-dbn8isgu01pc73c1anp0` lúc 09:14 giờ VN, bản `daf05bf`, chạy 3 phút 58 giây, trạng thái "Deploy succeeded | Live".
+  - Build log ghi "No pending migrations to apply" và "Your service is live".
+  - `/health` trả 200. Quay lại: deploy lại `ee8941f`.
 
 | # | Điểm nghi lỗi | Kết luận | Commit |
 |---|---|---|---|
