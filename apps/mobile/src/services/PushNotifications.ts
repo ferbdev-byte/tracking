@@ -82,6 +82,7 @@ export function notificationDestination(data: Record<string, unknown>, userId: s
   if (data.type === 'TASK_DONE') return { screen: 'MainTabs', params: { screen: 'TasksTab', params: { view: 'assigned' } } };
   if (data.type === 'LEAVE_DECISION') return { screen: 'LeaveScreen', params: { tab: 'mine' } };
   // Kế toán, đợt 5: a reminder opens the missing receipts, or the accountant's Kế toán hub (debts, statement lines)
-  if (data.type === 'ACCOUNTING_REMINDER') return data.kind === 'MISSING_DOCUMENT' ? { screen: 'Documents' } : { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
+  // Biến động ACB (07/11/2026): the keeper's reminder of movements waiting for a press opens Biến động ACB itself
+  if (data.type === 'ACCOUNTING_REMINDER') return data.kind === 'MISSING_DOCUMENT' ? { screen: 'Documents' } : data.kind === 'BANK_FEED' ? { screen: 'BankFeed' } : { screen: 'MainTabs', params: { screen: 'FinanceTab' } };
   return null;
 }

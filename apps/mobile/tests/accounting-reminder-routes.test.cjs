@@ -27,11 +27,14 @@ const plain = (v) => (v === null ? null : JSON.parse(JSON.stringify(v)));
 assert.deepEqual(plain(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'MISSING_DOCUMENT' }, 'a')), { screen: 'Documents' });
 assert.deepEqual(plain(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'DEBT_DUE' }, 'a')), hub);
 assert.deepEqual(plain(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'BANK_WAITING' }, 'a')), hub);
+assert.deepEqual(plain(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'BANK_FEED' }, 'a')), { screen: 'BankFeed' }, 'the keeper\'s reminder opens Biến động ACB itself');
 assert.equal(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'DEBT_DUE' }, 'b'), null, 'another account on this phone');
-console.log('PASS: a reminder push opens the missing receipts or the Kế toán hub, only for its own account');
+assert.equal(push.notificationDestination({ type: 'ACCOUNTING_REMINDER', userId: 'a', kind: 'BANK_FEED' }, 'b'), null, 'another account on this phone');
+console.log('PASS: a reminder push opens the missing receipts, Biến động ACB or the Kế toán hub, only for its own account');
 
 assert.deepEqual(plain(inbox.inboxDestination('ACCOUNTING_REMINDER', 'MISSING_DOCUMENT')), { screen: 'Documents' });
 assert.deepEqual(plain(inbox.inboxDestination('ACCOUNTING_REMINDER', 'DEBT_DUE')), hub);
 assert.deepEqual(plain(inbox.inboxDestination('ACCOUNTING_REMINDER', 'BANK_WAITING')), hub);
+assert.deepEqual(plain(inbox.inboxDestination('ACCOUNTING_REMINDER', 'BANK_FEED')), { screen: 'BankFeed' });
 assert.equal(inbox.inboxKind('ACCOUNTING_REMINDER'), 'sys');
 console.log('PASS: the same reminder in the bell opens the same place');
