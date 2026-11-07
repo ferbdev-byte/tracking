@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, TextInput, Pressabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt, Wallet, FileText } from 'lucide-react-native';
+import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt, Wallet, FileText, PlayCircle } from 'lucide-react-native';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Button, Card, FigureTile, ListRow, LivePulse, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
 import HubPart from '../components/HubPart';
@@ -247,6 +247,8 @@ export default function FinanceScreen({ navigation, route }: any) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={c.navy} />}>
         {denied ? <StateView kind="noPermission" title="Chỉ Kế toán và chủ được xem" message="Tài khoản của bạn không có quyền kế toán." action={asTab ? undefined : { label: 'Quay lại', onPress: () => navigation.goBack() }} /> : <>
           <Text style={s.lead}>Bốn phần việc kế toán, mỗi phần một màu.</Text>
+          <Button title="Xem video hướng dẫn" variant="outline" icon={<PlayCircle size={18} color={c.navy} />} onPress={() => go('VideoGuide', { role: me.role })}
+            accessibilityLabel="Xem video hướng dẫn từng bước của Kế toán" testID="hub-video-guide" />
           {decideFirst ? adjustments : null}
 
           {/* 1. Biến động ACB (07/11/2026): the accountant's ACB movements arrive by themselves; one press each settles them. */}

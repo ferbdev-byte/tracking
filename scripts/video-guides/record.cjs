@@ -301,7 +301,8 @@ async function recordLesson(browser, lesson, ffmpeg) {
   }
   await browser.close();
   const ordered = set.lessons.map((l) => done[l.id]).filter(Boolean);
-  fs.writeFileSync(outFile, JSON.stringify({ $comment: set.comment, lessons: ordered }, null, 2) + '\n');
+  const json = JSON.stringify({ $comment: set.comment, lessons: ordered }, null, 2) + '\n';
+  for (const f of [outFile, set.outApp && path.join(root, set.outApp)].filter(Boolean)) fs.writeFileSync(f, json);
   console.log(`Xong: ${lessons.length - failed}/${lessons.length} video, ${failed} lỗi.`);
   process.exit(failed ? 1 : 0);
 })();

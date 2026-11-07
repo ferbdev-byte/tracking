@@ -52,6 +52,8 @@ async function seedMovements({ owner, accountant }) {
 
 module.exports = {
   out: 'apps/web-admin/src/components/accounting/videoGuides.json',
+  // the phone's copy (Kế toán › Video hướng dẫn plays the same videos from the web)
+  outApp: 'apps/mobile/src/accounting/videoGuides.json',
   comment: 'Tạo bởi scripts/video-guides/record.cjs từ scripts/video-guides/accounting.cjs. Sửa chữ ở accounting.cjs rồi quay lại, không sửa tay file này.',
   lessons: [
     {
