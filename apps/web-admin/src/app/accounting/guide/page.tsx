@@ -5,13 +5,16 @@ import AccountingShell, { isAccountingOwner } from "@/components/accounting/Acco
 import { getUserInfo } from "@/lib/auth";
 import { VISUAL_GUIDES, guidesForRole } from "@/components/guide/visualGuides";
 import { QUICK_GUIDE } from "@/components/accounting/quickGuide";
+import VideoGuide from "@/components/accounting/VideoGuide";
+import { lessonsFor } from "@/components/accounting/videoGuideLogic";
 
 const emptySubscribe = () => () => {};
 /**
  * Picture chapters whose screenshots show the layout before the accounting UX redesign ("Tổng quan", "Hồ sơ thu chi").
  * They are replaced by the written quick-start guide above them, which names the buttons exactly as they are now.
+ * "Thiết lập tài khoản & quỹ" showed the setup page before the keeper/colour-tab redesign: the setup videos replace it.
  */
-const SUPERSEDED = ["overview", "entries"];
+const SUPERSEDED = ["overview", "entries", "settings"];
 /** Chapters about SUPER_ADMIN-only pages (statements, reports, balances, account setup): not shown to the accountant. */
 const OWNER_CHAPTERS = ["worklist", "bank", "cashbook", "cashflow", "reports", "settings", "bank-connections"];
 
@@ -26,21 +29,25 @@ export default function AccountingGuide() {
   const owner = isAccountingOwner(role);
   const chapters = guidesForRole(set.guides, role).filter((c) => !SUPERSEDED.includes(c.id) && (owner || !OWNER_CHAPTERS.includes(c.id)));
   return (
-    // the picture guides are about the SUPER_ADMIN's pages (statements, reports, settings): the accountant gets the written guide only
-    <AccountingShell section="guide" guide={owner ? "settings" : false}>
+    // the page is the guide itself: videos first, then the written steps, then the owner's picture chapters (statements, money, reports)
+    <AccountingShell section="guide" guide={false}>
       <div className="mx-auto w-full max-w-5xl">
         <header className="acct-head mb-4">
           <div>
             <p className="acct-eyebrow">Kế toán › Hướng dẫn</p>
             <h1 className="acct-title">Hướng dẫn Kế toán</h1>
-            <p className="acct-lead">Phần đầu: các việc hằng ngày, viết theo đúng nút trên màn hình.{owner ? " Phần sau: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền, báo cáo và thiết lập." : ""}</p>
+            <p className="acct-lead">Phần đầu: video thao tác thật từng bước. Tiếp theo: các việc hằng ngày viết bằng chữ, theo đúng nút trên màn hình.{owner ? " Cuối trang: hướng dẫn bằng hình ảnh cho các tab sao kê, tiền và báo cáo." : ""}</p>
           </div>
           <div className="acct-actions">
             <Link href="/accounting" className="acct-btn">← Về Hôm nay</Link>
             {owner && <a href={set.downloadHref} download className="acct-btn">Tải hướng dẫn hình ảnh (.html)</a>}
           </div>
         </header>
+        <VideoGuide owner={owner} />
         <nav id="muc-luc" aria-label="Mục lục hướng dẫn kế toán" className="acct-card mb-4 grid gap-1 md:grid-cols-2" style={{ scrollMarginTop: 16 }}>
+          <a href="#video" className="acct-link rounded-md px-2 py-2 no-underline hover:underline md:col-span-2" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>
+            ▶ Video hướng dẫn từng bước ({lessonsFor(owner).length} video)
+          </a>
           <p className="acct-strong md:col-span-2" style={{ margin: 0 }}>Bắt đầu nhanh</p>
           {QUICK_GUIDE.map((g, i) => (
             <a key={g.id} href={`#${g.id}`} className="acct-link rounded-md px-2 py-2 no-underline hover:underline" style={{ minHeight: 44, display: "flex", alignItems: "center" }}>

@@ -1001,8 +1001,39 @@ select.acct-input { padding-right: 28px; }
 .acct-keeper-row > svg { flex: none; color: var(--calm-ink-subtle); }
 .acct-keeper-form { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--calm-line); background: var(--calm-canvas); }
 
+/* Hướng dẫn › Video hướng dẫn từng bước: player + clickable steps, lesson cards below; the pages' "Xem video hướng dẫn" button */
+.acct-video-link { gap: 6px; text-decoration: none; }
+.acct-video-main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.acct-video-player { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.acct-video-player video { display: block; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; border: 1px solid var(--calm-line); background: #0f172a; }
+.acct-video-meta { display: flex; flex-direction: column; gap: 4px; }
+.acct-video-meta a { display: inline-flex; align-items: center; gap: 4px; }
+.acct-video-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 560px; overflow-y: auto; }
+.acct-video-step { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--calm-line); border-radius: 10px; background: var(--calm-surface); color: var(--calm-ink); text-align: left; font: inherit; line-height: 1.45; cursor: pointer; transition: background .15s, border-color .15s; }
+.acct-video-step:hover { background: var(--calm-surface-sunken); }
+.acct-video-step:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-video-step[aria-current="step"] { border-color: var(--calm-navy); background: var(--calm-navy-tint); }
+.acct-video-step[aria-current="step"] .acct-step-no { background: var(--calm-navy); color: var(--calm-on-navy); }
+.acct-video-step-text { flex: 1; min-width: 0; }
+.acct-video-step-time { flex: none; color: var(--calm-ink-subtle); font-size: 12px; font-variant-numeric: tabular-nums; padding-top: 4px; }
+.acct-video-result { padding: 10px 12px; border-radius: 10px; background: var(--calm-success-tint); color: var(--calm-success-text); line-height: 1.5; }
+.acct-video-group { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--calm-line); }
+.acct-video-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.acct-video-card { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; padding: 8px; border: 1px solid var(--calm-line); border-radius: 12px; background: var(--calm-surface); color: var(--calm-ink); text-align: left; font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.acct-video-card:hover { box-shadow: var(--calm-shadow-hover); }
+.acct-video-card:focus-visible { outline: 2px solid var(--calm-focus); outline-offset: 2px; }
+.acct-video-card[aria-pressed="true"] { border-color: var(--calm-navy); box-shadow: 0 0 0 1px var(--calm-navy); }
+.acct-video-thumb { position: relative; display: block; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; background: #0f172a; }
+.acct-video-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.acct-video-thumb svg { position: absolute; right: 8px; bottom: 8px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.acct-video-card-title { font-weight: 600; line-height: 1.35; margin-top: 4px; }
+@media (max-width: 900px) {
+  .acct-video-main { grid-template-columns: minmax(0, 1fr); }
+  .acct-video-steps { max-height: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .acct-page > *, .acct-feed-line, .acct-feed-conn[data-tone="ok"]::before { animation: none !important; }
-  .acct-nav-tab, .acct-nav-icon, .acct-area-tab, .acct-today-card, .acct-feed-purpose, .acct-feed-line { transition: none; }
+  .acct-nav-tab, .acct-nav-icon, .acct-area-tab, .acct-today-card, .acct-feed-purpose, .acct-feed-line, .acct-video-step, .acct-video-card { transition: none; }
   .acct-nav-tab:active, .acct-today-card:active { transform: none; }
 }

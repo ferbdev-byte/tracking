@@ -9,6 +9,7 @@ import {
   HandCoins,
   ListTodo,
   NotebookPen,
+  PlayCircle,
   Settings,
 } from "lucide-react";
 import { Chip } from "../calm/Chip";
@@ -17,6 +18,7 @@ import { getUserInfo } from "@/lib/auth";
 import { operationalFetch } from "@/lib/operationalCache";
 import VisualGuide from "../guide/VisualGuide";
 import type { Module } from "./types";
+import { lessonForSection, lessonHref } from "./videoGuideLogic";
 import {
   tabsFor, pagesFor, tabOf, tabById, isModuleSection,
   type AccountingModuleSection, type AccountingSection, type AccountingTabId,
@@ -180,11 +182,18 @@ export function AreaSubNav({ section, onSelect }: { section: AccountingSection; 
  */
 export function AccountingFrame({ section, count, onSelect, children }: { section: AccountingSection; count?: number | null; onSelect?: (s: AccountingModuleSection) => void; children: React.ReactNode }) {
   const owner = isAccountingOwner(useClientRole());
+  // the step-by-step video of this page, when one exists (the guide page is the player itself)
+  const lesson = section === "guide" ? null : lessonForSection(section, owner);
   return (
     <div className="acct-frame" data-accounting-tab={tabOf(section, owner)} style={tabStyle(tabOf(section, owner))}>
       <AccountingTabs section={section} count={count} onSelect={onSelect} />
       <div className="acct-page" key={section}>
         <AreaSubNav section={section} onSelect={onSelect} />
+        {lesson && (
+          <div className="acct-guide-row">
+            <Link href={lessonHref(lesson)} className="acct-btn acct-video-link"><PlayCircle size={16} aria-hidden="true" /> Xem video hướng dẫn</Link>
+          </div>
+        )}
         {children}
       </div>
     </div>
@@ -210,7 +219,8 @@ export default function AccountingShell({ section, children, onSelectSection, co
   const role = useClientRole();
   const count = useWorklistCount(countEnabled ?? isAccountingRole(role));
   const blocked = ownerOnly && !isAccountingOwner(role);
-  const guideAllowed = !ownerGuide || isAccountingOwner(role);
+  // a page with a video lesson shows that (AccountingFrame); the older picture guide stays on the pages without one
+  const guideAllowed = (!ownerGuide || isAccountingOwner(role)) && !lessonForSection(guide || section, isAccountingOwner(role));
   return (
     <div className="acct" data-accounting-section={section}>
       <AccountingFrame section={section} count={count} onSelect={onSelectSection}>

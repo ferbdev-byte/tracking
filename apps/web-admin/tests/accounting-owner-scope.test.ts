@@ -105,7 +105,9 @@ test("first steps for the accountant say who does the statements", () => {
 test("the guide hides the SUPER_ADMIN chapters, the picture guide and the download from the accountant", () => {
   const guide = src("app/accounting/guide/page.tsx");
   assert.ok(guide.includes('const OWNER_CHAPTERS = ["worklist", "bank", "cashbook", "cashflow", "reports", "settings", "bank-connections"]'));
-  assert.ok(guide.includes('<AccountingShell section="guide" guide={owner ? "settings" : false}>'));
+  // the guide page is the guide itself (07/11/2026 videos): no picture-guide button for anyone; the videos get the role
+  assert.ok(guide.includes('<AccountingShell section="guide" guide={false}>'));
+  assert.ok(guide.includes('<VideoGuide owner={owner} />'));
   assert.ok(guide.includes("{owner && <a href={set.downloadHref} download"));
 });
 
