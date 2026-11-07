@@ -976,6 +976,24 @@ select.acct-input { padding-right: 28px; }
 .acct-hub-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; color: var(--calm-ink); text-decoration: none; }
 .acct-hub-card svg { flex: none; color: var(--tab-color); }
 @media (max-width: 479.98px) { .acct-money-cards { grid-template-columns: minmax(0, 1fr); } .acct-money-figures { grid-template-columns: minmax(0, 1fr); } }
+/* Đối chiếu tuần: the owner's sum, one row per step, the verdict coloured; what makes it differ listed under it */
+.acct-week { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--calm-line); background: var(--calm-canvas); border-left: 4px solid var(--w-color, var(--calm-line)); animation: acct-week-in 240ms ease-out both; }
+.acct-week[data-tone="ok"] { --w-color: #3B6D11; }
+.acct-week[data-tone="bad"] { --w-color: var(--calm-danger-text); }
+.acct-week[data-tone="wait"] { --w-color: #854F0B; }
+.acct-week-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.acct-week-rows { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.acct-week-rows > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; }
+.acct-week-rows dt { color: var(--calm-ink-muted); }
+.acct-week-rows dd { margin: 0; font-variant-numeric: tabular-nums; }
+.acct-week-rows > .is-strong { padding-top: 4px; border-top: 1px dashed var(--calm-line); font-weight: 600; color: var(--calm-ink); }
+.acct-week-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.acct-week-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; line-height: 20px; }
+.acct-week-past { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.acct-opening { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; border: 1px dashed var(--tab-color); background: var(--tab-tint, var(--calm-canvas)); }
+.acct-opening-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+@keyframes acct-week-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .acct-week { animation: none; } }
 
 /* Thiết lập: who keeps each company account, and the one-form SePay connection */
 .acct-keeper-card { display: flex; flex-direction: column; gap: 12px; }

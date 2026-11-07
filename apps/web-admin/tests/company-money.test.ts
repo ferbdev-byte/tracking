@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { moneyCards, companyMoneyIn, MONEY_PAGES, type KeptAccount } from "../src/components/accounting/companyMoneyLogic";
+import { moneyCards, companyMoneyIn, MONEY_PAGES, weekView, openingProblems, openingBody, openingErrorText, type KeptAccount } from "../src/components/accounting/companyMoneyLogic";
+import type { Week } from "../src/components/accounting/moneyLogic";
 import {
   keepable, activeAccountants, assignProblem, reasonProblem, keeperBody, keeperErrorText, KEEPER_STAYS,
   connectionOf, connectState, createBody, activateBody, defaultEvidence, connectProblems, connectErrorText, LIVE_DISABLED_TEXT, type Conn,
@@ -39,6 +40,62 @@ test("one card per company account: whose account holds the company money, how m
   assert.equal(unknown.match.text, "Chưa xác minh số dư ngân hàng");
   assert.deepEqual(moneyCards(null, [acct()]), []);
   assert.deepEqual(MONEY_PAGES.map((p) => p.href), ["/accounting/cofounder", "/accounting/cashflow", "/accounting/worklist", "/accounting/bank", "/accounting/cashbook"]);
+});
+
+const week = (over: Partial<Week> = {}): Week => ({
+  from: "2026-11-02", to: "2026-11-08", lines: 3, start: "90000000", recordedIn: "100000000", recordedOut: "20000000", expected: "170000000",
+  end: "170000000", endReported: true, difference: "0", gap: false, state: "MATCH", reason: null,
+  unrecorded: { count: 0, in: "0", out: "0", items: [] }, orphans: { count: 0, items: [] }, ...over,
+});
+
+test("Đối chiếu tuần: the owner's sum in rows, the verdict coloured, and what makes it differ listed", () => {
+  const ok = weekView(week());
+  assert.equal(ok.title, "Tuần 02/11 – 08/11/2026");
+  assert.deepEqual(ok.rows.map((r) => [r.label, r.value]), [
+    ["Số dư ACB đầu tuần", "90.000.000 đ"], ["+ Tiền vào đã ghi sổ", "100.000.000 đ"], ["− Tiền ra đã ghi sổ", "20.000.000 đ"],
+    ["= Số dư phải có", "170.000.000 đ"], ["Số dư ACB cuối tuần", "170.000.000 đ"],
+  ]);
+  assert.deepEqual([ok.tone, ok.verdict], ["ok", "Khớp"]);
+  const off = weekView(week({
+    end: "165000000", difference: "-5000000", state: "MISMATCH",
+    unrecorded: { count: 21, in: "0", out: "5000000", items: [{ id: "l1", date: "2026-11-07", direction: "OUT", amount: "5000000", description: "CK Ben A tien hang", machine: true }] },
+    orphans: { count: 1, items: [{ entryId: "e1", date: "2026-11-06", direction: "OUT", amount: "1500000", title: "Mua dầu", party: "Cây xăng" }] },
+  }));
+  assert.deepEqual([off.tone, off.verdict], ["bad", "Lệch −5.000.000 đ"]);
+  assert.match(off.detail!, /21 biến động chưa có hồ sơ\. 1 hồ sơ ghi chuyển khoản mà ACB chưa có biến động\./);
+  assert.deepEqual(off.unrecorded, [{ id: "l1", date: "07/11/2026", amount: "−5.000.000 đ", text: "CK Ben A tien hang", machine: true }]);
+  assert.equal(off.unrecordedMore, 20);
+  assert.deepEqual(off.orphans, [{ key: "e1", date: "06/11/2026", amount: "−1.500.000 đ", text: "Mua dầu · Cây xăng" }]);
+  const pairing = weekView(week({ state: "OPEN", unrecorded: { count: 1, in: "0", out: "1", items: [] }, orphans: { count: 1, items: [] } }));
+  assert.deepEqual([pairing.tone, pairing.verdict], ["wait", "Khớp số tiền, còn việc"]);
+  const unknown = weekView(week({ start: null, expected: null, difference: null, state: "UNKNOWN", reason: "Chưa biết số dư ACB đầu tuần." }));
+  assert.deepEqual([unknown.tone, unknown.verdict, unknown.detail, unknown.rows], ["wait", "Chưa so được", "Chưa biết số dư ACB đầu tuần.", []], "never a guessed number");
+  assert.match(weekView(week({ end: "1", endReported: false })).rows[4].label, /tính từ biến động/);
+  assert.match(weekView(week({ lines: 0 })).detail!, /chưa có biến động/);
+  assert.match(weekView(week({ state: "MISMATCH", gap: true })).detail!, /không liền mạch/);
+});
+
+test("the card carries this week, the earlier weeks as chips, and 'Khai số dư đầu' only while the company money waits for it", () => {
+  const [c] = moneyCards(metrics([per({ weeks: [week(), week({ from: "2026-10-26", to: "2026-11-01", state: "MISMATCH", difference: "-1" })], weeksReason: null })]), [acct()]);
+  assert.equal(c.week!.verdict, "Khớp");
+  assert.deepEqual(c.pastWeeks, [{ key: "2026-10-26", title: "Tuần 26/10 – 01/11/2026", tone: "bad", verdict: "Lệch −1 đ" }]);
+  assert.deepEqual(c.opening, { needed: false, date: "2026-11-01", balance: "0", version: 3 });
+  const waiting = moneyCards(metrics([per({ s4: null, blockers: [{ code: "OPENING_NOT_SPLIT", message: "x" }], weeks: [], weeksReason: null })]), [acct()])[0];
+  assert.equal(waiting.opening.needed, true);
+  assert.equal(waiting.week, null); assert.equal(waiting.weeksReason, "Chưa có biến động ACB nào để đối chiếu.");
+  assert.equal(moneyCards(metrics([per({ blockers: [{ code: "NO_OPENING", message: "x" }] })]), [])[0].opening.version, null, "no version, no save");
+  assert.equal(moneyCards(metrics([per({ weeks: [], weeksReason: "Tài khoản có giao dịch đang giữ kín nên chưa đối chiếu được theo tuần." })]), [acct()])[0].weeksReason, "Tài khoản có giao dịch đang giữ kín nên chưa đối chiếu được theo tuần.");
+});
+
+test("'Khai số dư đầu': date not after today, a balance, a company part no bigger than it; the body is the existing account update", () => {
+  assert.deepEqual(Object.keys(openingProblems({ date: "", balance: "", company: "" }, "2026-11-07")).sort(), ["balance", "company", "date"]);
+  assert.match(openingProblems({ date: "2026-11-08", balance: "1", company: "1" }, "2026-11-07").date!, /sau hôm nay/);
+  assert.match(openingProblems({ date: "2026-11-07", balance: "1.000", company: "2.000" }, "2026-11-07").company!, /không lớn hơn/);
+  assert.deepEqual(openingProblems({ date: "2026-11-07", balance: "90.000.000 đ", company: "90000000" }, "2026-11-07"), {});
+  assert.deepEqual(openingBody(4, { date: "2026-11-02", balance: "90.000.000", company: "85.000.000" }), { version: 4, openingDate: "2026-11-02", openingBalance: "90000000", companyOpeningBalance: "85000000" });
+  assert.deepEqual(openingBody(4, { date: "2026-11-02", balance: "0", company: "0" }), { version: 4, openingDate: "2026-11-02", openingBalance: "0", companyOpeningBalance: "0" });
+  assert.match(openingErrorText("STALE_VERSION", "x"), /Đã tải lại/);
+  assert.equal(openingErrorText(undefined, "Lỗi máy chủ"), "Lỗi máy chủ");
 });
 
 test("'Thôi giao' first says the company money still in the account, or why it cannot", () => {
@@ -96,7 +153,11 @@ test("SePay in one form: create a LIVE polling connection sharing ALL, then acti
 test("page contracts: existing endpoints only, SUPER_ADMIN pages, the token leaves memory with the form, the full panel stays under Nâng cao", () => {
   const money = src("components/accounting/CompanyMoney.tsx");
   assert.ok(money.includes("/api/v1/bank-integration/metrics") && money.includes("/api/v1/accounting/accounts?all=1"));
-  assert.ok(!/method:\s*"POST"/.test(money), "the money page writes nothing");
+  assert.ok(!/method:\s*"POST"/.test(money), "the money page creates nothing");
+  assert.equal((money.match(/method:\s*"PUT"/g) ?? []).length, 1, "its one write is 'Khai số dư đầu'");
+  assert.ok(money.includes('authFetch(`${API}/api/v1/accounting/accounts/${c.accountId}`, { method: "PUT", body: JSON.stringify(openingBody(c.opening.version, opening.form)) })'), "the existing account update, with its version");
+  assert.ok(money.includes("{c.opening.needed && ("), "shown only while the company money waits for it");
+  assert.ok(money.includes("disabled={opening.busy}"), "one press at a time");
   const keep = src("components/accounting/AccountKeepers.tsx");
   assert.ok(keep.includes("call(`/accounts/${assign.account.id}/keeper`, keeperBody(") && keep.includes("call(`/accounts/${release.account.id}/keeper`, keeperBody(release.account.version, null, release.reason))"));
   assert.ok(keep.includes('bank<{ id: string }>("/connections", createBody(connect.account))') && keep.includes("bank(`/connections/${conn!.id}/activate`, activateBody("));

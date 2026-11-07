@@ -13,6 +13,14 @@ export type AccountMetrics = {
   anomalies?: Anomaly[]; s5Source?: "PROVIDER" | "STATEMENT" | null; lastReported?: { amount: string | null; date: string } | null;
   blockers: Blocker[]; s4: string | null; s5: string | null; s5Reason: string | null; s5At: string | null; s6: string | null; s7: string | null; s7Reason: string | null;
   certainThrough: string | null; certainAmount: string | null; balanceGaps: number; history: Day[];
+  weeks?: Week[]; weeksReason?: string | null;
+};
+/** Đối chiếu tuần (07/11/2026): the bank's balance at the start of the week + what the books recorded = the expected balance. */
+export type Week = {
+  from: string; to: string; lines: number; start: string | null; recordedIn: string; recordedOut: string; expected: string | null;
+  end: string | null; endReported: boolean; difference: string | null; gap: boolean; state: "MATCH" | "OPEN" | "MISMATCH" | "UNKNOWN"; reason: string | null;
+  unrecorded: { count: number; in: string; out: string; items: { id: string; date: string; direction: "IN" | "OUT"; amount: string; description: string | null; masked?: boolean; machine?: boolean }[] };
+  orphans: { count: number; items: { entryId: string; date: string; direction: "IN" | "OUT"; amount: string; title: string | null; party: string | null }[] };
 };
 export type Group = { key: string; label: string; out: string; back: string; lines: number };
 export type Metrics = {
