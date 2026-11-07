@@ -126,7 +126,7 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
 **8. Commit**
 
 - `15344863` tính năng: trang video, nút từng trang, 11 video, bộ quay, test.
-- Báo cáo này và ảnh: commit kế tiếp.
+- `16a21c6e` báo cáo này và ảnh.
 
 **9. Đã tự nghiệm thu được chưa**
 
@@ -161,3 +161,15 @@ Nếu một nút đổi tên, bộ quay dừng và báo đúng bước, kèm ả
 - Mỗi lần quay lại, repo nặng thêm khoảng 18 MB.
 - Video là tệp tĩnh công khai, giống ảnh hướng dẫn cũ. Trong video chỉ có dữ liệu thử ("Công ty TNHH E2E Demo").
 - Video không tự đổi theo giao diện. Giao diện đổi mà chưa quay lại thì video cũ vẫn hiện; khi đó cần chạy lại bộ quay.
+
+## Phát hành
+
+**Đã phát hành 07/11/2026.** Chỉ có web; không đổi API, database hay app, nên không cần deploy Render hay gửi OTA.
+
+- Push `main` `7a87eee8..16a21c6e`. Vercel tự deploy: `tracking-myzelp6ul` Ready, Production.
+- Kiểm trên `https://fieldpulse-baolong.vercel.app`:
+  - `/guides/videos/them-tk-ke-toan.webm` trả 200, `video/webm`, đúng 1.719.829 byte như tệp trong máy;
+  - `cong-no.webm` trả 200; ảnh bìa trả 200;
+  - mã trang `/accounting/guide` (16 tệp) có đủ chữ mới: "Video hướng dẫn từng bước", "Xem video hướng dẫn", mã bài `them-tk-ke-toan` và phụ đề bước.
+- **Chưa mở trang live khi đã đăng nhập** (không dùng mật khẩu thật). Bạn tự mở Kế toán › Hướng dẫn để xem.
+- **Quay lại bản trước:** `npx vercel@latest promote https://tracking-eanwvxfpp-cuongvongocfes-projects.vercel.app --yes` (bản `7a87eee8`).
