@@ -81,7 +81,9 @@ assert.deepEqual(visible('SUPER_ADMIN', false), ['/', '/accounting', '/timesheet
 assert.deepEqual(visible('ADMIN', false), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery']);
 assert.deepEqual(visible('ACCOUNTANT', false), ['/accounting', '/timesheets'], 'ACCOUNTANT chỉ còn Kế toán + Công & Lương');
 assert.deepEqual(visible('IT', false), ['/', '/timesheets', '/audit-log', '/gallery', '/help']);
-assert.deepEqual(visible('MANAGER', false), ['/', '/timesheets', '/leaves', '/reports', '/gallery']);
+// MANAGER / EMPLOYEE không đăng nhập được web (lib/auth.ts isAuthenticated, trang đăng nhập): không hiện mục nào,
+// kể cả Báo cáo. Mảng roles ở trên vẫn giữ MANAGER cho lúc mở quyền web.
+for (const role of ['MANAGER', 'EMPLOYEE', 'USER']) for (const dev of [false, true]) assert.deepEqual(visible(role, dev), [], `${role} dev=${dev} không thấy mục nào`);
 assert.deepEqual(visible(null, false), ['/timesheets'], 'chưa hydrate: chỉ mục không gắn vai trò');
 assert.deepEqual(visible('SUPER_ADMIN', true), ['/', '/accounting', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/help', '/dev']);
 assert.deepEqual(visible('ADMIN', true), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/dev']);

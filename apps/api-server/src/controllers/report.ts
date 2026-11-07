@@ -62,7 +62,19 @@ export const getDailyReports = async (req: AuthorizedRequest, res: Response) => 
     const { authUser } = req;
     if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
 
-    // Scope check
+    // Optional ?date=YYYY-MM-DD (Vietnam calendar day, stored as that date at 00:00Z like createDailyReport).
+    // Without it the list stays as before: newest first, every day in scope.
+    const rawDate = req.query.date;
+    let reportDate: Date | null = null;
+    if (rawDate !== undefined) {
+      const candidate = typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? new Date(`${rawDate}T00:00:00Z`) : null;
+      if (!candidate || isNaN(candidate.getTime()) || candidate.toISOString().slice(0, 10) !== rawDate) {
+        return res.status(400).json({ error: 'Tham số date không hợp lệ (YYYY-MM-DD)' });
+      }
+      reportDate = candidate;
+    }
+
+    // Scope check (always includes the caller's organizationId)
     const scope = await authService.resolveScope(authUser, 'report.view', 'DailyReport');
 
     const limit = Math.max(1, Math.min(parseInt(req.query.limit as string) || 100, 500));
@@ -70,7 +82,7 @@ export const getDailyReports = async (req: AuthorizedRequest, res: Response) => 
     const skip = (page - 1) * limit;
 
     const reports = await prisma.dailyReport.findMany({
-      where: scope,
+      where: reportDate ? { AND: [scope, { date: reportDate }] } : scope,
       orderBy: { date: 'desc' },
       take: limit,
       skip,

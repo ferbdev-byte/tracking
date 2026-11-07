@@ -13,7 +13,7 @@ import {
   Activity,
   ShieldAlert,
 } from 'lucide-react';
-import { canViewHelp } from '@/lib/auth';
+import { canUseWebAdmin, canViewHelp } from '@/lib/auth';
 
 /**
  * Nguồn sự thật duy nhất của thanh điều hướng (rail desktop, tab bar mobile, bảng lệnh).
@@ -65,8 +65,10 @@ export const NAV_ITEMS: NavItemConfig[] = [
 /**
  * Quy tắc lọc theo vai trò — y hệt LucianSideRail / LucianBottomTabBar / LucianCommandPalette hôm nay:
  * `devOnly && !isDeveloper` ẩn; `/help` theo `canViewHelp`; có `roles` thì vai trò phải nằm trong mảng.
+ * Vai trò không mở được web (MANAGER, EMPLOYEE — `canUseWebAdmin`) không thấy mục nào.
  */
 export function filterNavItems(items: NavItemConfig[], role: string | null | undefined, isDeveloper: boolean): NavItemConfig[] {
+  if (role && !canUseWebAdmin(role)) return [];
   return items.filter((item) => {
     if (item.devOnly && !isDeveloper) return false;
     if (item.href === '/help') return canViewHelp(role);

@@ -4,7 +4,7 @@ import { LocationPayload } from '@tracking/shared-types';
 import { socketService } from '../services/SocketService';
 import { AuthorizedRequest } from '../middleware/authorization';
 import { locationBatchSchema } from '../utils/validation';
-import { isPointInPolygon } from '../utils/geo';
+import { isPointInGeofence } from '../utils/geo';
 import { getTrackingPolicy } from '../utils/trackingPolicy';
 import { canTrackLiveAt } from '../utils/liveTrackingPrivacy';
 import { closeExpiredShift } from '../utils/shiftExpiry';
@@ -153,17 +153,8 @@ export const processLocationBatch = async (req: AuthorizedRequest, res: Response
         // If they have active geofences, we check if the LATEST point is inside ANY of them
         // In a strict implementation, we'd check every point, but checking the latest is enough for realtime alert
         const latestPoint = validLocations[validLocations.length - 1];
-        let isInsideAny = false;
-
-        for (const fence of geofences) {
-          if (fence.polygon) {
-            const coords = (fence.polygon as any).coordinates?.[0]; // [[lng, lat]]
-            if (coords && isPointInPolygon(latestPoint.latitude, latestPoint.longitude, coords)) {
-              isInsideAny = true;
-              break;
-            }
-          }
-        }
+        // Polygon and circle places both count as "inside".
+        const isInsideAny = geofences.some(fence => isPointInGeofence(latestPoint.latitude, latestPoint.longitude, fence));
 
         if (!isInsideAny) {
           // Trigger violation alert via Socket!
