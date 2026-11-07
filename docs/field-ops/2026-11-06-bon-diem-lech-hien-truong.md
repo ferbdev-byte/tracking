@@ -2,7 +2,16 @@
 
 Nguồn: báo cáo nghiên cứu "Kế toán thu gom thuốc BVTV", mục "Điểm lệch thấy trong code, chưa thử", các ý 2, 4, 5, 6. Bản nghiên cứu đọc code `origin/main` 45f86ee1 và chưa tái hiện ý nào.
 
-Nhánh `fix/field-ops-checks`, tách từ `origin/main` 45f86ee1, trong worktree riêng `.claude/worktrees/determined-dijkstra-225c7f`. **Chưa push, chưa deploy.** Phải chờ chủ đọc báo cáo này.
+Nhánh `fix/field-ops-checks`, tách từ `origin/main` 45f86ee1, trong worktree riêng `.claude/worktrees/determined-dijkstra-225c7f`.
+
+**Phát hành 07/11/2026** (chủ đã đọc báo cáo và bảo "tiếp tục"):
+- Gộp vào main ở `1842fc8a`, trên nền main `7b482560`; gộp không xung đột. Đã push.
+- Kiểm lại trên bản gộp:
+  - API: typecheck đạt; `migrate deploy` vào database trống `p0test_fieldops_rel` đạt.
+  - API: `geofence-circle-violation` 7/7, `daily-report-date-http` 8/8, `accountant-bank-feed-http` 13/13 (chạy lại để chắc không hỏng), jest định vị 5 bộ 45/45.
+  - Web: typecheck đạt, `nav-items` đạt, `npm run test:all` 83/84 file đạt (chỉ `calm-payroll` fail, lỗi cũ ở câu 7), build đạt.
+- Web: Vercel đã tự lên `tracking-l40my6jw3` (Ready, Production). Bản trước để quay lại là `tracking-gxuvi7g1b`. Web mới chạy được với API cũ vì web vốn đã gửi `?date=`.
+- **API: chưa lên.** Render vẫn chạy `ee8941f`. Lệnh bấm Manual Deploy của Claude bị chặn, nên chủ tự bấm: Render › tracking › Manual Deploy › "Deploy latest commit". Không có migration. Quay lại: deploy lại `ee8941f`.
 
 | # | Điểm nghi lỗi | Kết luận | Commit |
 |---|---|---|---|
