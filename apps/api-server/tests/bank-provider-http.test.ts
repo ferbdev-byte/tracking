@@ -613,6 +613,33 @@ async function main() {
     await db.$executeRaw`DELETE FROM "AccountingBankTransaction" WHERE "reference"='FT-NOT-AT-PROVIDER'`;
   });
 
+  await test('Rules on the webhook path (07/11/2026): a webhook line is labelled by the account\'s rules once the provider API proves it, exactly like a polled line — label only, no record; an unproven or unrecognised line waits for a person', async () => {
+    const ruleId = randomUUID();
+    const rule = await acc('sa', 'POST', '/bank/rules', { id: ruleId, accountId: accAccountant, direction: 'OUT', pattern: 'tien dien', classification: 'EXPENSE' });
+    assert.equal(rule.status, 201, JSON.stringify(rule.json));
+    const books = await ledger();
+    const e = await send(accountant, { transferType: 'out', transferAmount: 650000, content: 'TIEN DIEN T10 KHO', referenceCode: `FT-RULE-${tag}`, transactionDate: at(12) });
+    await process_();
+    let line = await lineByRef(`FT-RULE-${tag}`);
+    assert.equal(line.verification, 'UNVERIFIED'); assert.equal(line.classification, 'UNCLASSIFIED', 'not proven yet: no label');
+    const other = await send(accountant, { transferType: 'out', transferAmount: 90000, content: 'MUA VAN PHONG PHAM', referenceCode: `FT-NORULE-${tag}`, transactionDate: at(11) });
+    history.push(v2of(accountant, e), v2of(accountant, other));
+    await process_(); await ingest.verifyAllPending(db, { fetchImpl: fakeFetch });
+    line = await lineByRef(`FT-RULE-${tag}`);
+    assert.equal(line.verification, 'VERIFIED');
+    assert.equal(line.classification, 'EXPENSE'); assert.equal(line.classifiedByRuleId, ruleId); assert.equal(line.movementId, null);
+    const unknown = await lineByRef(`FT-NORULE-${tag}`);
+    assert.equal(unknown.verification, 'VERIFIED'); assert.equal(unknown.classification, 'UNCLASSIFIED', 'no rule fits: a person decides');
+    assert.deepEqual(await ledger(), books, 'a rule never makes a record or moves money');
+    await ingest.verifyAllPending(db, { fetchImpl: fakeFetch });
+    const applied = Number((await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankHistory" WHERE "transactionId"=${line.id} AND "action"='CLASSIFY'`)[0].n);
+    assert.equal(applied, 1, 'verifying again labels nothing twice');
+    // leave the account's totals as the later cases expect them
+    assert.equal((await acc('sa', 'POST', `/bank/rules/${ruleId}/disable`)).status, 200);
+    await db.$executeRaw`DELETE FROM "AccountingBankHistory" WHERE "transactionId" IN (${line.id},${unknown.id})`;
+    await db.$executeRaw`DELETE FROM "AccountingBankTransaction" WHERE "id" IN (${line.id},${unknown.id})`;
+  });
+
   await test('Simulated (Test mode) payloads: a Live connection excludes anything carrying the documented marker (referenceCode "SB…"); it is never counted, never verified (even if a history API listed it), and is reported; Test and Live use different hosts', async () => {
     const before = (await bi('sa', 'GET', '/flow/summary')).json;
     const sim = await send(accountant, { transferType: 'in', transferAmount: 100000, referenceCode: 'SB20261103000111', transactionDate: at(5), content: 'SBSEPAY thu nghiem' });

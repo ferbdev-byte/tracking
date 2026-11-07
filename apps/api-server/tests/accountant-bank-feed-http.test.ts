@@ -42,6 +42,8 @@ const bcrypt = require('bcryptjs');
 const providers = require('../src/services/bank/providers');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const poller = require('../src/services/bank/poller');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { runAccountingReminders } = require('../src/services/accounting/reminders');
 
 const db = new PrismaClient({ datasources: { db: { url } } });
 const server = app.listen(0, '127.0.0.1');
@@ -288,6 +290,26 @@ async function main() {
     assert.equal((await acc('saB', 'POST', `/bank/${(await line(t.reference_number)).id}/confirm`, { id: randomUUID(), classification: 'EXPENSE' })).status, 404);
   });
 
+  const pushes: any[] = [];
+  const push = async (userId: string, title: string, body: string, data: Record<string, unknown>) => { pushes.push({ userId, title, body, data }); };
+  const feedReminders = async (userId: string) => (await db.$queryRaw`SELECT "id","title","body","resourceId" FROM "Notification" WHERE "userId"=${userId} AND "type"='ACCOUNTING_REMINDER' AND "resourceId"='BANK_FEED'` as any[]);
+  await test('Nhắc biến động: chỉ người giữ, một lần mỗi ngày, chỉ có số lượng; mở thẳng Biến động ACB trên app', async () => {
+    const waiting = (await acc('acct', 'GET', '/bank/feed')).json.counts;
+    const expected = waiting.waiting + waiting.machine;
+    assert.ok(expected > 0);
+    await runAccountingReminders(db, { day: '2031-02-03', push });
+    const mine = await feedReminders(users.acct.id);
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0].body, `Có ${expected} biến động ACB chờ bạn xác nhận. Mở Biến động ACB để xác nhận.`);
+    assert.ok(!/\d{4,}|\d\.\d{3}|đ\b|VND|BEN A|LO DOT|LE THANH DUY/i.test(`${mine[0].title} ${mine[0].body}`), 'no amount, no line detail');
+    const sent = pushes.filter((p) => p.userId === users.acct.id && p.data.kind === 'BANK_FEED');
+    assert.equal(sent.length, 1); assert.deepEqual(sent[0].data, { type: 'ACCOUNTING_REMINDER', kind: 'BANK_FEED' });
+    for (const who of ['acct2', 'sa', 'it', 'saB']) assert.equal((await feedReminders(users[who].id)).length, 0, `${who} keeps no account: no feed reminder`);
+    await runAccountingReminders(db, { day: '2031-02-03', push });
+    assert.equal((await feedReminders(users.acct.id)).length, 1, 'a second pass the same day reminds nobody again');
+    assert.equal(pushes.filter((p) => p.data.kind === 'BANK_FEED').length, 1);
+  });
+
   await test('Kế toán nghỉ — "Thôi giao": phải ghi lý do; người cũ mất quyền ngay; không mất hồ sơ hay dòng ngân hàng nào', async () => {
     const n = await entries();
     const lineCount = await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id}` as any[];
@@ -303,6 +325,8 @@ async function main() {
     assert.deepEqual(await db.$queryRaw`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id}`, lineCount);
     const clear = await db.auditLog.findFirst({ where: { organizationId: org.id, action: 'ACCOUNTING_ACCOUNT_KEEPER_CLEAR', resourceId: keToan.id } });
     assert.match(JSON.stringify(clear?.metadata), /nghỉ việc/);
+    await runAccountingReminders(db, { day: '2031-02-04', push });
+    assert.equal((await feedReminders(users.acct.id)).length, 1, 'no longer the keeper: no new feed reminder');
   });
 
   const failed = results.filter(([, ok]) => !ok).length;

@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { date, serialize } from "../accounting/rules";
 import { maskBankRow } from "../accounting/privacy";
+import { stateOf } from "../accounting/bankFeed";
 
 /**
  * ONE place that computes the money figures (spec 34, section 2). Web, mobile and notifications read these numbers and nothing else.
@@ -42,7 +43,7 @@ const LINE_LABELS: Record<string, string> = {
 };
 
 type Blocker = { code: string; message: string; count?: number; firstDate?: string };
-type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null; movementKind?: string | null; verification?: string };
+type Line = { id: string; date: string; at: string; direction: "IN" | "OUT"; amount: bigint; classification: string; movementId: string | null; balanceAfter: bigint | null; reference: string; description: string; held: boolean; entryKind: string | null; movementKind?: string | null; verification?: string; classifiedByRuleId?: string | null };
 
 const big = (s: unknown) => BigInt(String(s ?? "0"));
 const str = (n: bigint | null) => (n === null ? null : n.toString());
@@ -104,6 +105,67 @@ export function chainOrder(lines: Line[], opening: bigint | null): Line[] {
   return out;
 }
 
+/** Monday of the (Vietnam-calendar) week of day d, and that week's Sunday. */
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+export const weekOf = (d: string) => { const from = addDays(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7)); return { from, to: addDays(from, 6) }; };
+const WEEKS = 8;
+const WEEK_ITEMS = 20;
+type Orphan = { id: string; entryId: string; direction: "IN" | "OUT"; amount: string; date: string; title: string | null; party: string | null };
+
+/**
+ * Đối chiếu tuần (owner, 07/11/2026): "số dư ACB đầu tuần + tiền vào đã ghi sổ − tiền ra đã ghi sổ = số dư phải có", compared with
+ * the balance ACB reports at the end of the week; when they differ, the movements that have no record (and the bank records that no
+ * movement shows) are listed. "Ghi sổ" = the line is settled in Biến động ACB (it has its record, or it is funding / a transfer /
+ * labelled), the same rule as the feed's DONE. Balances are the bank's; a line without one carries the balance forward by its amount.
+ * Pure: the caller passes the account's visible lines in balance-chain order and its unmatched bank records.
+ */
+export function weeklyChecks(lines: Line[], opts: { today: string; opening: bigint | null; openingDate: string | null; orphans: Orphan[]; gapDays: Set<string>; role?: string | null; holderType?: string | null }) {
+  const sgn = (l: Line) => (l.direction === "IN" ? l.amount : -l.amount);
+  const firstDay = [lines[0]?.date, opts.openingDate, opts.orphans[0]?.date].filter(Boolean).sort()[0] as string | undefined;
+  if (!firstDay) return [];
+  const weeks: any[] = [];
+  for (let i = 0, w = weekOf(opts.today); i < WEEKS && w.to >= firstDay; i++, w = weekOf(addDays(w.from, -1))) {
+    const before = lines.filter((l) => l.date < w.from);
+    const inWeek = lines.filter((l) => l.date >= w.from && l.date <= w.to);
+    // Start: the bank's last reported balance before the week, carried forward by later lines; else the declared opening; else
+    // worked back from the first balance the bank reports inside the week.
+    let start: bigint | null = null;
+    const lastBal = before.map((l) => l.balanceAfter !== null).lastIndexOf(true);
+    if (lastBal >= 0) start = before.slice(lastBal + 1).reduce((n, l) => n + sgn(l), before[lastBal].balanceAfter!);
+    else if (opts.opening !== null && opts.openingDate && opts.openingDate <= w.from) start = before.reduce((n, l) => n + sgn(l), opts.opening);
+    else {
+      const k = inWeek.findIndex((l) => l.balanceAfter !== null);
+      if (k >= 0 && !before.length) start = inWeek.slice(0, k + 1).reduce((n, l) => n - sgn(l), inWeek[k].balanceAfter!);
+    }
+    const endBal = inWeek.map((l) => l.balanceAfter !== null).lastIndexOf(true);
+    const end = endBal >= 0 ? inWeek.slice(endBal + 1).reduce((n, l) => n + sgn(l), inWeek[endBal].balanceAfter!) : start === null ? null : inWeek.reduce((n, l) => n + sgn(l), start);
+    const done = inWeek.filter((l) => stateOf(l) === "DONE");
+    const open = inWeek.filter((l) => stateOf(l) !== "DONE");
+    const orphans = opts.orphans.filter((m) => m.date >= w.from && m.date <= w.to);
+    const total = (ls: { direction: string; amount: bigint | string }[], dir: string) => ls.filter((l) => l.direction === dir).reduce((n, l) => n + BigInt(l.amount), BigInt(0));
+    const recordedIn = total(done, "IN") + total(orphans, "IN"), recordedOut = total(done, "OUT") + total(orphans, "OUT");
+    const expected = start === null ? null : start + recordedIn - recordedOut;
+    const difference = expected === null || end === null ? null : end - expected;
+    const gap = inWeek.some((l) => opts.gapDays.has(l.date));
+    weeks.push({
+      from: w.from, to: w.to, lines: inWeek.length,
+      start: str(start), recordedIn: recordedIn.toString(), recordedOut: recordedOut.toString(), expected: str(expected),
+      end: str(end), endReported: endBal >= 0 && endBal === inWeek.length - 1, difference: str(difference), gap,
+      state: difference === null ? "UNKNOWN" : difference !== BigInt(0) || gap ? "MISMATCH" : open.length || orphans.length ? "OPEN" : "MATCH",
+      reason: start === null ? "Chưa biết số dư đầu tuần: ngân hàng chưa báo số dư và chưa khai số dư đầu ngày D." : end === null ? "Chưa biết số dư cuối tuần." : null,
+      unrecorded: {
+        count: open.length, in: total(open, "IN").toString(), out: total(open, "OUT").toString(),
+        items: open.slice(0, WEEK_ITEMS).map((l) => {
+          const shown = maskBankRow({ holderType: opts.holderType, classification: l.classification, description: l.description, reference: l.reference }, opts.role);
+          return { id: l.id, date: l.date, direction: l.direction, amount: l.amount.toString(), description: shown.description, masked: shown.masked, machine: stateOf(l) === "MACHINE" };
+        }),
+      },
+      orphans: { count: orphans.length, items: orphans.slice(0, WEEK_ITEMS).map((m) => ({ entryId: m.entryId, date: m.date, direction: m.direction, amount: m.amount, title: m.title, party: m.party })) },
+    });
+  }
+  return weeks;
+}
+
 export async function moneyMetrics(db: DB, org: string, opts: { from?: string | null; to?: string | null; role?: string | null } = {}) {
   const accounts = await db.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS "last4",a."holderType",a."bookTreatment",a."openingBalance"::text AS opening,a."companyOpeningBalance"::text AS "companyOpening",a."openingDate"::text AS "openingDate",
       (SELECT c."shareScope" FROM "BankConnection" c WHERE c."accountId"=a."id" AND c."organizationId"=a."organizationId" AND c."status"<>'REVOKED' LIMIT 1) AS "shareScope",
@@ -147,7 +209,7 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
     const since = a.openingDate ?? from;
     const [rows, beforeD] = await Promise.all([
       db.$queryRaw<any[]>(Prisma.sql`SELECT b."id",b."date"::text AS date,COALESCE(b."occurredAt",b."date"::timestamptz) AS at,b."direction",b."amount"::text AS amount,b."classification",b."movementId",b."balanceAfter"::text AS "balanceAfter",
-          b."reference",b."description",b."verification",(b."visibility"='HELD') AS held,e."kind" AS "entryKind",m."kind" AS "movementKind"
+          b."reference",b."description",b."verification",b."classifiedByRuleId",(b."visibility"='HELD') AS held,e."kind" AS "entryKind",m."kind" AS "movementKind"
         FROM "AccountingBankTransaction" b LEFT JOIN "AccountingMovement" m ON m."id"=b."movementId" AND m."organizationId"=b."organizationId" LEFT JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=b."organizationId"
         WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL') AND b."date">=${since}::date
         ORDER BY COALESCE(b."occurredAt",b."date"::timestamptz),b."id" LIMIT 20000`),
@@ -156,7 +218,7 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
         WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."isSandbox"=FALSE AND b."visibility"='SHARED' AND b."balanceAfter" IS NOT NULL AND b."date"<${a.openingDate}::date
         ORDER BY b."date" DESC,COALESCE(b."occurredAt",b."date"::timestamptz) DESC,b."id" DESC LIMIT 1`) : Promise.resolve([]),
     ]);
-    const sorted: Line[] = rows.map((r) => ({ id: r.id, date: r.date, at: new Date(r.at).toISOString(), direction: r.direction, amount: big(r.amount), classification: r.classification, movementId: r.movementId, balanceAfter: r.balanceAfter === null ? null : big(r.balanceAfter), reference: r.reference, description: r.description, held: !!r.held, entryKind: r.entryKind, movementKind: r.movementKind, verification: r.verification }));
+    const sorted: Line[] = rows.map((r) => ({ id: r.id, date: r.date, at: new Date(r.at).toISOString(), direction: r.direction, amount: big(r.amount), classification: r.classification, movementId: r.movementId, balanceAfter: r.balanceAfter === null ? null : big(r.balanceAfter), reference: r.reference, description: r.description, held: !!r.held, entryKind: r.entryKind, movementKind: r.movementKind, verification: r.verification, classifiedByRuleId: r.classifiedByRuleId ?? null }));
     // Private (HELD) lines never feed a figure, an order or a balance: they only make the figure incomplete.
     const visible = chainOrder(sorted.filter((l) => !l.held), a.opening === null ? null : big(a.opening));
     const heldCount = sorted.length - visible.length;
@@ -265,6 +327,12 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
     }
     history.reverse();
 
+    // Đối chiếu tuần: only when every line of the account is visible and the bank shares its balances.
+    const weeksReason = !shareable ? "Tài khoản kết nối chỉ chia sẻ một phần nên không đối chiếu được theo tuần."
+      : heldCount ? "Tài khoản có giao dịch đang giữ kín nên chưa đối chiếu được theo tuần." : null;
+    const orphans = s10Rows.filter((m) => m.accountId === a.id).map((m) => ({ id: m.id, entryId: m.entryId, direction: m.direction, amount: m.amount, date: m.date, title: m.title ?? null, party: m.party ?? null }));
+    const weeks = weeksReason ? [] : weeklyChecks(lines, { today, opening: a.opening === null ? null : big(a.opening), openingDate: a.openingDate ?? null, orphans, gapDays, role: opts.role, holderType: a.holderType });
+
     return {
       account: { id: a.id, name: a.name, last4: a.last4, holderType: a.holderType, openingDate: a.openingDate, openingBalance: a.opening, companyOpeningBalance: a.companyOpening ?? null, lastImportAt: a.lastImportAt, latestLineDate: last ? last.date : null },
       lines: visible, blockers, anomalies,
@@ -272,6 +340,7 @@ export async function moneyMetrics(db: DB, org: string, opts: { from?: string | 
       s6: str(s6), s7: str(s7), s7Reason,
       certainThrough, certainAmount: str(certainAmount),
       balanceGaps: gaps, history: history.slice(0, 62),
+      weeks, weeksReason,
     };
   }));
 

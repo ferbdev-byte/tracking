@@ -12,6 +12,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { hasSalaryAdvances, stableId } from "./salaryAdvanceHook";
+import { POSTABLE } from "./bankPosting";
 
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 type Push = (userId: string, title: string, body: string, data: Record<string, unknown>) => Promise<void>;
@@ -24,6 +25,19 @@ export const REMINDER_TEXT: Record<ReminderKind, (n: number) => { title: string;
   MISSING_DOCUMENT: (n) => ({ title: "Nhắc chứng từ", body: `Có ${n} khoản chi chưa có chứng từ quá 7 ngày. Chụp hoặc tải chứng từ lên hồ sơ.` }),
   PAPER_EXPIRING: (n) => ({ title: "Nhắc giấy tờ hết hạn", body: `Có ${n} giấy tờ hoặc hợp đồng hết hạn trong 30 ngày tới. Mở Kế toán để xem.` }),
 };
+/**
+ * Biến động ACB (07/11/2026): the KEEPER of an account (not every accountant, never a statement reminder) is reminded of the
+ * movements on the account they keep that still wait for their press — the feed's WAITING and MACHINE lines. Count only.
+ */
+export const BANK_FEED_TEXT = (n: number) => ({ title: "Nhắc biến động ACB", body: `Có ${n} biến động ACB chờ bạn xác nhận. Mở Biến động ACB để xác nhận.` });
+export async function keeperWaiting(db: DB, org: string, userId: string): Promise<number> {
+  const rows = await db.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b
+    JOIN "AccountingAccount" a ON a."id"=b."accountId" AND a."organizationId"=b."organizationId"
+    WHERE b."organizationId"=${org} AND a."keeperUserId"=${userId} AND a."type"='BANK' AND a."bookTreatment"='COMPANY' AND a."isActive"=TRUE
+      AND b."visibility"='SHARED' AND b."isSandbox"=FALSE AND b."scope"='REAL' AND b."verification" IN ('VERIFIED','MANUAL') AND b."movementId" IS NULL
+      AND (b."classification"='UNCLASSIFIED' OR b."classification" = ANY(${Object.keys(POSTABLE)}::text[]))`;
+  return rows[0]?.n ?? 0;
+}
 
 const TODAY = Prisma.sql`(NOW() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`;
 
@@ -67,22 +81,24 @@ export async function runAccountingReminders(db: DB, opts: { day?: string; push?
   const day = opts.day ?? (await db.$queryRaw<{ day: string }[]>`SELECT to_char(${TODAY},'YYYY-MM-DD') AS day`)[0].day;
   const push: Push = opts.push ?? ((...args) => require("../notification").deliverPushNotification(...args));
   const people = await accountants(db);
-  const created: { userId: string; organizationId: string; kind: ReminderKind; count: number }[] = [];
+  const created: { userId: string; organizationId: string; kind: ReminderKind | "BANK_FEED"; count: number }[] = [];
   const counted = new Map<string, Record<ReminderKind, number>>();
+  const remind = async (p: { id: string; organizationId: string }, kind: ReminderKind | "BANK_FEED", count: number) => {
+    const { title, body } = kind === "BANK_FEED" ? BANK_FEED_TEXT(count) : REMINDER_TEXT[kind](count);
+    const inserted = await db.$executeRaw`INSERT INTO "Notification" ("id","organizationId","userId","type","title","body","isRead","timestamp","resourceType","resourceId")
+      VALUES (${stableId("accounting-reminder", p.organizationId, p.id, kind, day)},${p.organizationId},${p.id},'ACCOUNTING_REMINDER',${title},${body},FALSE,NOW(),'AccountingReminder',${kind})
+      ON CONFLICT ("id") DO NOTHING`;
+    if (!inserted) return; // already reminded today
+    created.push({ userId: p.id, organizationId: p.organizationId, kind, count });
+    // after the notification is saved; a failed push never undoes it (the bell still shows it)
+    await push(p.id, title, body, { type: "ACCOUNTING_REMINDER", kind }).catch(() => undefined);
+  };
   for (const p of people) {
     if (!counted.has(p.organizationId)) counted.set(p.organizationId, await reminderCounts(db, p.organizationId));
     const counts = counted.get(p.organizationId)!;
-    for (const kind of REMINDER_KINDS) {
-      if (!counts[kind]) continue;
-      const { title, body } = REMINDER_TEXT[kind](counts[kind]);
-      const inserted = await db.$executeRaw`INSERT INTO "Notification" ("id","organizationId","userId","type","title","body","isRead","timestamp","resourceType","resourceId")
-        VALUES (${stableId("accounting-reminder", p.organizationId, p.id, kind, day)},${p.organizationId},${p.id},'ACCOUNTING_REMINDER',${title},${body},FALSE,NOW(),'AccountingReminder',${kind})
-        ON CONFLICT ("id") DO NOTHING`;
-      if (!inserted) continue; // already reminded today
-      created.push({ userId: p.id, organizationId: p.organizationId, kind, count: counts[kind] });
-      // after the notification is saved; a failed push never undoes it (the bell still shows it)
-      await push(p.id, title, body, { type: "ACCOUNTING_REMINDER", kind }).catch(() => undefined);
-    }
+    for (const kind of REMINDER_KINDS) if (counts[kind]) await remind(p, kind, counts[kind]);
+    const waiting = await keeperWaiting(db, p.organizationId, p.id);
+    if (waiting) await remind(p, "BANK_FEED", waiting);
   }
   return { day, created };
 }
