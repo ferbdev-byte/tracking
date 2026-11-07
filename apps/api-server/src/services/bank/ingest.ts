@@ -278,8 +278,14 @@ export async function verifyPending(db: PrismaClient, connectionId: string, opts
   for (const line of lines) {
     const hit = facts.map((f) => ({ f, r: sameFact(line, f, c) })).find((x) => x.r.ok);
     if (hit && !hit.f.suspectedTest) {
-      // the provider's UUID is recorded as PROOF; it is not (and never was) the webhook's numeric id
-      verified += await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "verification"='VERIFIED',"isSandbox"=FALSE,"apiTxnId"=${hit.f.providerTxnId} WHERE "id"=${line.id} AND "verification"='UNVERIFIED'`;
+      verified += await db.$transaction(async (tx) => {
+        // the provider's UUID is recorded as PROOF; it is not (and never was) the webhook's numeric id
+        const done = await tx.$executeRaw`UPDATE "AccountingBankTransaction" SET "verification"='VERIFIED',"isSandbox"=FALSE,"apiTxnId"=${hit.f.providerTxnId} WHERE "id"=${line.id} AND "verification"='UNVERIFIED'`;
+        // now proven, a line the company can see is labelled by the account's rules, as a polled line is in processOne (label only)
+        if (done && c.shareScope === "ALL")
+          await classifyNewLines(tx, { id: c.grantedBy ?? c.createdBy, organizationId: c.organizationId, role: "SUPER_ADMIN" } as Actor, c.accountId, [line.id], "provider");
+        return done;
+      });
     } else mismatched++;
   }
   return { checked: lines.length, verified, mismatched };
