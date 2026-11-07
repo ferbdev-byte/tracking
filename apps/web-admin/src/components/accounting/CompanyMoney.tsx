@@ -118,9 +118,9 @@ export default function CompanyMoney() {
               </p>
               {c.opening.needed && (opening?.accountId === c.accountId ? (
                 <form className="acct-opening" onSubmit={(e) => { e.preventDefault(); void saveOpening(c); }} aria-label={`Khai số dư đầu cho ${c.subtitle}`}>
-                  <p className="acct-caption" style={{ margin: 0 }}>Mở app ACB, xem số dư lúc <b>đầu ngày</b> bắt đầu theo dõi (trước giao dịch đầu tiên của ngày đó). Tiền công ty thường là toàn bộ số dư; bớt đi nếu trong đó có tiền riêng của chủ tài khoản.</p>
+                  <p className="acct-caption" style={{ margin: 0 }}>Mở app {c.opening.bank}, xem số dư lúc <b>đầu ngày</b> bắt đầu theo dõi (trước giao dịch đầu tiên của ngày đó). Tiền công ty thường là toàn bộ số dư; bớt đi nếu trong đó có tiền riêng của chủ tài khoản.</p>
                   <div className="acct-opening-fields">
-                    {([["date", "Ngày bắt đầu theo dõi", "date"], ["balance", "Số dư ACB đầu ngày", "text"], ["company", "Trong đó tiền công ty", "text"]] as const).map(([k, label, type]) => {
+                    {([["date", "Ngày bắt đầu theo dõi", "date"], ["balance", `Số dư ${c.opening.bank} đầu ngày`, "text"], ["company", "Trong đó tiền công ty", "text"]] as const).map(([k, label, type]) => {
                       const problem = opening.tried ? openingProblems(opening.form, today())[k] : undefined;
                       return (
                         <label key={k} className="flex flex-col gap-1">
@@ -141,7 +141,7 @@ export default function CompanyMoney() {
                 </form>
               ) : (
                 <div className="acct-opening">
-                  <p className="acct-caption" style={{ margin: 0 }}>Khai số dư ACB đầu ngày bắt đầu theo dõi để tính được tiền công ty trong tài khoản này.</p>
+                  <p className="acct-caption" style={{ margin: 0 }}>Khai số dư {c.opening.bank} đầu ngày bắt đầu theo dõi để tính được tiền công ty trong tài khoản này.</p>
                   <div><button type="button" className={primaryStyle} onClick={() => startOpening(c)}>Khai số dư đầu</button></div>
                 </div>
               ))}
@@ -169,7 +169,7 @@ export default function CompanyMoney() {
                   )}
                   {c.week.orphans.length > 0 && (
                     <>
-                      <span className="acct-caption acct-strong">Hồ sơ ghi chuyển khoản, ACB chưa có biến động</span>
+                      <span className="acct-caption acct-strong">Hồ sơ ghi chuyển khoản, {c.week.bank} chưa có biến động</span>
                       <ul className="acct-week-list">
                         {c.week.orphans.map((o) => <li key={o.key}><span className="acct-num">{o.date}</span><span className="acct-num acct-strong">{o.amount}</span><span className="acct-caption">{o.text}</span></li>)}
                       </ul>

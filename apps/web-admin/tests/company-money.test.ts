@@ -49,8 +49,10 @@ const week = (over: Partial<Week> = {}): Week => ({
 });
 
 test("Đối chiếu tuần: the owner's sum in rows, the verdict coloured, and what makes it differ listed", () => {
-  const ok = weekView(week());
+  const ok = weekView(week(), "ACB");
   assert.equal(ok.title, "Tuần 02/11 – 08/11/2026");
+  assert.equal(weekView(week(), "Vietcombank").rows[0].label, "Số dư Vietcombank đầu tuần", "the account's own bank, never ACB for every account");
+  assert.equal(weekView(week()).rows[0].label, "Số dư ngân hàng đầu tuần");
   assert.deepEqual(ok.rows.map((r) => [r.label, r.value]), [
     ["Số dư ACB đầu tuần", "90.000.000 đ"], ["+ Tiền vào đã ghi sổ", "100.000.000 đ"], ["− Tiền ra đã ghi sổ", "20.000.000 đ"],
     ["= Số dư phải có", "170.000.000 đ"], ["Số dư ACB cuối tuần", "170.000.000 đ"],
@@ -60,7 +62,7 @@ test("Đối chiếu tuần: the owner's sum in rows, the verdict coloured, and 
     end: "165000000", difference: "-5000000", state: "MISMATCH",
     unrecorded: { count: 21, in: "0", out: "5000000", items: [{ id: "l1", date: "2026-11-07", direction: "OUT", amount: "5000000", description: "CK Ben A tien hang", machine: true }] },
     orphans: { count: 1, items: [{ entryId: "e1", date: "2026-11-06", direction: "OUT", amount: "1500000", title: "Mua dầu", party: "Cây xăng" }] },
-  }));
+  }), "ACB");
   assert.deepEqual([off.tone, off.verdict], ["bad", "Lệch −5.000.000 đ"]);
   assert.match(off.detail!, /21 biến động chưa có hồ sơ\. 1 hồ sơ ghi chuyển khoản mà ACB chưa có biến động\./);
   assert.deepEqual(off.unrecorded, [{ id: "l1", date: "07/11/2026", amount: "−5.000.000 đ", text: "CK Ben A tien hang", machine: true }]);
@@ -79,7 +81,7 @@ test("the card carries this week, the earlier weeks as chips, and 'Khai số dư
   const [c] = moneyCards(metrics([per({ weeks: [week(), week({ from: "2026-10-26", to: "2026-11-01", state: "MISMATCH", difference: "-1" })], weeksReason: null })]), [acct()]);
   assert.equal(c.week!.verdict, "Khớp");
   assert.deepEqual(c.pastWeeks, [{ key: "2026-10-26", title: "Tuần 26/10 – 01/11/2026", tone: "bad", verdict: "Lệch −1 đ" }]);
-  assert.deepEqual(c.opening, { needed: false, date: "2026-11-01", balance: "0", version: 3 });
+  assert.deepEqual(c.opening, { needed: false, date: "2026-11-01", balance: "0", version: 3, bank: "ACB" });
   const waiting = moneyCards(metrics([per({ s4: null, blockers: [{ code: "OPENING_NOT_SPLIT", message: "x" }], weeks: [], weeksReason: null })]), [acct()])[0];
   assert.equal(waiting.opening.needed, true);
   assert.equal(waiting.week, null); assert.equal(waiting.weeksReason, "Chưa có biến động ACB nào để đối chiếu.");

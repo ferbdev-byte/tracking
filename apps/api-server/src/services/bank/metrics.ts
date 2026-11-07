@@ -152,7 +152,7 @@ export function weeklyChecks(lines: Line[], opts: { today: string; opening: bigi
       start: str(start), recordedIn: recordedIn.toString(), recordedOut: recordedOut.toString(), expected: str(expected),
       end: str(end), endReported: endBal >= 0 && endBal === inWeek.length - 1, difference: str(difference), gap,
       state: difference === null ? "UNKNOWN" : difference !== BigInt(0) || gap ? "MISMATCH" : open.length || orphans.length ? "OPEN" : "MATCH",
-      reason: start === null ? "Chưa biết số dư ACB đầu tuần: ngân hàng chưa báo số dư và chưa khai số dư đầu ngày D." : end === null ? "Chưa biết số dư ACB cuối tuần." : null,
+      reason: start === null ? "Chưa biết số dư đầu tuần: ngân hàng chưa báo số dư và chưa khai số dư đầu ngày D." : end === null ? "Chưa biết số dư cuối tuần." : null,
       unrecorded: {
         count: open.length, in: total(open, "IN").toString(), out: total(open, "OUT").toString(),
         items: open.slice(0, WEEK_ITEMS).map((l) => {

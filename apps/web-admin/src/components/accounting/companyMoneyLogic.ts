@@ -22,7 +22,7 @@ export type MoneyCard = {
   personal: string | null;
   match: { tone: "ok" | "bad" | "wait"; text: string; detail: string | null };
   /** "Khai số dư đầu": shown when the company money waits for the opening balance (or its company part). */
-  opening: { needed: boolean; date: string | null; balance: string | null; version: number | null };
+  opening: { needed: boolean; date: string | null; balance: string | null; version: number | null; bank: string };
   week: WeekView | null;
   pastWeeks: { key: string; title: string; tone: WeekView["tone"]; verdict: string }[];
   weeksReason: string | null;
@@ -30,6 +30,7 @@ export type MoneyCard = {
 
 export type WeekView = {
   title: string;
+  bank: string;
   tone: "ok" | "bad" | "wait";
   verdict: string;
   detail: string | null;
@@ -43,7 +44,7 @@ export type WeekView = {
  * One week of Đối chiếu tuần in words: "Số dư ACB đầu tuần + tiền vào đã ghi sổ − tiền ra đã ghi sổ = số dư phải có", against the
  * balance ACB shows at the end of the week; what makes them differ is listed (movements without a record, records ACB never showed).
  */
-export function weekView(w: Week): WeekView {
+export function weekView(w: Week, bank = "ngân hàng"): WeekView {
   const title = `Tuần ${dateLabel(w.from).slice(0, 5)} – ${dateLabel(w.to)}`;
   const amt = (dir: "IN" | "OUT", v: string) => `${dir === "IN" ? "+" : "−"}${money(v)}`;
   const unrecorded = w.unrecorded.items.map((i) => ({ id: i.id, date: dateLabel(i.date), amount: amt(i.direction, i.amount), text: i.description || "Không có nội dung", machine: !!i.machine }));
@@ -51,25 +52,25 @@ export function weekView(w: Week): WeekView {
   const rows = w.start === null || w.expected === null
     ? []
     : [
-        { label: "Số dư ACB đầu tuần", value: money(w.start) },
+        { label: `Số dư ${bank} đầu tuần`, value: money(w.start) },
         { label: "+ Tiền vào đã ghi sổ", value: money(w.recordedIn) },
         { label: "− Tiền ra đã ghi sổ", value: money(w.recordedOut) },
         { label: "= Số dư phải có", value: money(w.expected), strong: true },
-        ...(w.end !== null ? [{ label: w.endReported ? "Số dư ACB cuối tuần" : "Số dư ACB cuối tuần (tính từ biến động)", value: money(w.end), strong: true }] : []),
+        ...(w.end !== null ? [{ label: w.endReported ? `Số dư ${bank} cuối tuần` : `Số dư ${bank} cuối tuần (tính từ biến động)`, value: money(w.end), strong: true }] : []),
       ];
   const open = w.unrecorded.count + w.orphans.count;
   let tone: WeekView["tone"], verdict: string, detail: string | null;
   if (w.state === "UNKNOWN") { tone = "wait"; verdict = "Chưa so được"; detail = w.reason; }
-  else if (w.state === "MATCH") { tone = "ok"; verdict = "Khớp"; detail = w.lines ? "Mọi biến động trong tuần đều đã có hồ sơ, số dư ACB đúng bằng số dư phải có." : "Tuần này chưa có biến động nào."; }
-  else if (w.state === "OPEN") { tone = "wait"; verdict = "Khớp số tiền, còn việc"; detail = `${open} khoản cần ghép: biến động chưa có hồ sơ và hồ sơ ACB chưa thấy có cùng số tiền.`; }
+  else if (w.state === "MATCH") { tone = "ok"; verdict = "Khớp"; detail = w.lines ? `Mọi biến động trong tuần đều đã có hồ sơ, số dư ${bank} đúng bằng số dư phải có.` : "Tuần này chưa có biến động nào."; }
+  else if (w.state === "OPEN") { tone = "wait"; verdict = "Khớp số tiền, còn việc"; detail = `${open} khoản cần ghép: biến động chưa có hồ sơ và hồ sơ ${bank} chưa thấy có cùng số tiền.`; }
   else {
     tone = "bad"; verdict = w.difference !== null && BigInt(w.difference) !== BigInt(0) ? `Lệch ${signed(w.difference)}` : "Lệch";
-    detail = w.gap ? "Số dư ACB trong tuần không liền mạch: có thể thiếu một biến động. " : "";
+    detail = w.gap ? `Số dư ${bank} trong tuần không liền mạch: có thể thiếu một biến động. ` : "";
     detail += w.unrecorded.count ? `${w.unrecorded.count} biến động chưa có hồ sơ.` : "";
-    detail += w.orphans.count ? ` ${w.orphans.count} hồ sơ ghi chuyển khoản mà ACB chưa có biến động.` : "";
+    detail += w.orphans.count ? ` ${w.orphans.count} hồ sơ ghi chuyển khoản mà ${bank} chưa có biến động.` : "";
     detail = detail.trim() || null;
   }
-  return { title, tone, verdict, detail, rows, unrecorded, unrecordedMore: Math.max(0, w.unrecorded.count - unrecorded.length), orphans };
+  return { title, bank, tone, verdict, detail, rows, unrecorded, unrecordedMore: Math.max(0, w.unrecorded.count - unrecorded.length), orphans };
 }
 
 /** "Khai số dư đầu" form: date (default today), the ACB balance at the start of that day, how much of it is company money. */
@@ -116,11 +117,11 @@ export function moneyCards(m: Metrics | null, accounts: KeptAccount[]): MoneyCar
       match,
       opening: {
         needed: a.blockers.some((b) => b.code === "NO_OPENING" || b.code === "OPENING_NOT_SPLIT"),
-        date: a.account.openingDate, balance: a.account.openingBalance, version: kept?.version ?? null,
+        date: a.account.openingDate, balance: a.account.openingBalance, version: kept?.version ?? null, bank: kept?.bankName || "ngân hàng",
       },
-      week: a.weeks?.length ? weekView(a.weeks[0]) : null,
-      pastWeeks: (a.weeks ?? []).slice(1).map((w) => { const v = weekView(w); return { key: w.from, title: v.title, tone: v.tone, verdict: v.verdict }; }),
-      weeksReason: a.weeksReason ?? (a.weeks && !a.weeks.length ? "Chưa có biến động ACB nào để đối chiếu." : null),
+      week: a.weeks?.length ? weekView(a.weeks[0], kept?.bankName || undefined) : null,
+      pastWeeks: (a.weeks ?? []).slice(1).map((w) => { const v = weekView(w, kept?.bankName || undefined); return { key: w.from, title: v.title, tone: v.tone, verdict: v.verdict }; }),
+      weeksReason: a.weeksReason ?? (a.weeks && !a.weeks.length ? `Chưa có biến động ${kept?.bankName || "ngân hàng"} nào để đối chiếu.` : null),
     };
   });
 }
