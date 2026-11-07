@@ -109,3 +109,9 @@ Kỳ đã thu hồi không có bước nào "đang làm"; khung ghi "Đã thu h�
 - Mở `/timesheets`, rồi bấm Lập & gửi lương › Tiếp tục lập lương.
 
 ## Phát hành
+
+- Commit `f32e9557`, nhánh `feat/cong-luong-redesign`, trên nền main `49ce22d8`. Đã push lên `main`.
+- Chỉ đổi web, nên không cần deploy Render và không cần OTA.
+- Vercel `tracking-bx5w0fm76`: Ready, Production.
+  - Đã kiểm mã JS đang chạy trên fieldpulse-baolong.vercel.app (`/timesheets`, `/payroll`, `/payroll/<id>`), có đủ 3 câu mới: "ngày cần xem", "Kỳ lương này đang ở bước nào", "Lập phiếu, chờ phát hành".
+- Quay lại bản trước: `npx vercel@latest promote https://tracking-bfmknv5ra-cuongvongocfes-projects.vercel.app --yes`.
