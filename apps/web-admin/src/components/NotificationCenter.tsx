@@ -377,7 +377,8 @@ export default function NotificationCenter() {
           const operatorNotice = !!periodId;
           // Biến động số dư → Sổ quỹ ACB; hồ sơ chờ duyệt → Kế toán. Nội dung (số tiền, lệch ACB) hiện nguyên văn.
           // Nhắc việc kế toán (đợt 5): công nợ đến hạn, thiếu chứng từ → Hôm nay (Cần bạn xem). Không còn nhắc sao kê: sao kê chỉ SUPER_ADMIN làm (06/11/2026).
-          const accounting = row.type === 'ACCOUNTING_CASH' ? '/accounting/cashbook' : row.type === 'ACCOUNTING_REVIEW' ? '/accounting' : row.type === 'ACCOUNTING_REMINDER' ? '/accounting' : '';
+          // Biến động ACB (07/11/2026): the keeper's reminder of movements waiting for a press opens Biến động ACB itself.
+          const accounting = row.type === 'ACCOUNTING_CASH' ? '/accounting/cashbook' : row.type === 'ACCOUNTING_REVIEW' ? '/accounting' : row.type === 'ACCOUNTING_REMINDER' ? (row.resourceId === 'BANK_FEED' ? '/accounting/feed' : '/accounting') : '';
           items.push({ id: `stored_${row.id}`, type: payroll ? 'PAYROLL' : 'SYSTEM_MESSAGE', title: row.title || 'Thông báo hệ thống', description: operatorNotice ? row.body || '' : payroll ? 'Mở Công & Lương để kiểm tra tài liệu trong phạm vi tài khoản của bạn.' : row.body || '', timestamp: row.timestamp, severity: accounting && /LỆCH/.test(row.body || '') ? 'high' : 'info', actionUrl: accounting || (periodId ? `/payroll/${encodeURIComponent(periodId)}` : payroll ? '/timesheets?tab=payroll' : '/help#notifications') });
         }
       }
