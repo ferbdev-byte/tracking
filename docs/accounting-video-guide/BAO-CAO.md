@@ -5,7 +5,7 @@ Chủ yêu cầu: "làm hướng dẫn chi tiết, bây giờ hay tích hợp vi
 Đã làm **11 video ngắn**, mỗi video là một việc. Đây là thao tác thật trên giao diện thật, quay tự động từ môi trường thử. Video có con trỏ, khung cam chỉ chỗ bấm và phụ đề tiếng Việt "Bước n/N". Tất cả gắn vào **Kế toán › Hướng dẫn**. Bên cạnh trình phát là danh sách bước: bấm một bước thì video tua đến đúng chỗ. Mỗi trang có video thì có thêm nút **Xem video hướng dẫn** ở góc trên.
 
 - Nhánh `feat/accounting-video-guide`, tách từ main `7a87eee8`.
-- **Chỉ đổi web.** Không đổi API, database hay app.
+- **Web và app.** Không đổi API hay database. App chỉ đổi phần JavaScript (gửi OTA), không cần cài APK mới.
 
 **Trạng thái phát hành:** xem mục [Phát hành](#phát-hành) ở cuối.
 
@@ -58,7 +58,8 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
 
 - **Chủ:** mở Kế toán › Hướng dẫn, xem 5 video đầu theo thứ tự. Hoặc đang ở Thiết lập thì bấm **Xem video hướng dẫn**.
 - **Kế toán:** ở trang đang làm (ví dụ Biến động ACB), bấm **Xem video hướng dẫn**. Video mở đúng việc đó; quên bước nào thì bấm bước đó trong danh sách để xem lại đoạn ấy.
-- Không cần đăng nhập thêm, không cần cài gì. Video phát ngay trong trang.
+- **Trên app:** mở Kế toán, bấm **Xem video hướng dẫn**, chọn video, chạm bước cần xem.
+- Không cần đăng nhập thêm, không cần cài gì. Video phát ngay trong trang (trên app thì phát ngay trong app).
 
 **3. Giảm được bao nhiêu bước**
 
@@ -76,8 +77,13 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
 
 **5. Web và mobile đã liên thông chưa**
 
-- Video và nút chỉ có trên **web**. App không đổi, và app chưa có nút mở video. Đây là việc có thể làm tiếp.
-- Trong lúc chờ, bấm **Tải video** trên web để gửi video qua Zalo.
+- **Đã liên thông (08/11, theo yêu cầu "Làm luôn").** Màn **Kế toán** trên app có nút **Xem video hướng dẫn**, mở màn **Video hướng dẫn**:
+  - video lấy thẳng từ web (cùng tệp), phát trong WebView mà APK 1.0.6 đã có;
+  - danh sách bước nằm dưới video: bước đang phát được tô, chạm bước thì video tua tới đó;
+  - có dòng Kết quả, và danh sách "Video khác" để đổi bài.
+- Kế toán thấy 6 video, quản trị cấp cao thấy 11, vai trò khác không thấy video nào (giống web).
+- Màn ghi rõ: video quay trên web; trên app, cùng việc nằm ở các thẻ màu của màn Kế toán; mỗi video tốn khoảng 1–2 MB dữ liệu. Không tải được video thì báo, và các bước vẫn đọc được.
+- Dữ liệu các bài là bản sao do bộ quay ghi cùng lúc với bản web. Test app kiểm hai bản giống hệt nhau.
 
 **6. Test nào đạt**
 
@@ -94,6 +100,13 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
   - `accounting-tabs`: khối "giảm chuyển động" vẫn là khối cuối file CSS. Phần CSS video được đặt trước khối đó.
 - **Test ngoài chuỗi có liên quan:** đạt cả 4 (`gallery-contract`, `money-overview`, `my-work`, `visual-guides`).
 - **Typecheck web:** đạt.
+- **App:** `npx tsc --noEmit` đạt. Test mới `tests/video-guide.test.cjs` đạt (5 nhóm). Cả bộ `tests/*.cjs`: 33/34 đạt. Tệp còn lại là lỗi cũ `mobile-assign-inbox`: test chờ "Xong 09:40" nhưng màn hiện thêm ngày; lỗi đã có từ trước, không liên quan đợt này.
+- **App trên emulator** (`fp_test`, APK thử chỉ dành cho emulator `580c4926`, API thử cục bộ, video lấy từ web thật):
+  - Kế toán có nút Xem video hướng dẫn. Ảnh: [09](anh/09-app-ke-toan-nut-video.jpg).
+  - Màn video: 6 video Kế toán, video "Hôm nay" hiện ảnh bìa và độ dài 0:40.
+  - Chạm bước 3 thì video tua tới cảnh "Bước 3/6", phát tiếp, bước 3 được tô. Ảnh: [10](anh/10-app-video-cham-buoc-3.jpg).
+  - Đo có ghi giờ: video phát đúng thời gian thật, phần tô tự chuyển từ bước 1 sang bước 2 đúng mốc 0:09.
+  - Đổi sang "Xác nhận biến động ACB": nạp video mới (0:59, 8 bước), về đầu trang, xóa phần tô cũ. Ảnh: [11](anh/11-app-doi-video.jpg).
 - **Build sạch giống Vercel** (`git archive` → `npm ci` → `next build`): đạt.
 - **Thử trên trình duyệt tích hợp** (`http://localhost:3051`, dữ liệu thử):
   - Chủ thấy 11 thẻ, chia 2 nhóm. Bấm bước 4 thì video tua tới 0:19 và phát tiếp; bước 4 được tô. Video giải mã đúng 1280×800.
@@ -118,19 +131,19 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
 **7. Phần nào chưa chạy**
 
 - **Chưa xem trên iPhone / Safari.** Video là WebM (VP8). Chrome, Edge, Cốc Cốc, Firefox và Chrome Android phát được; Safari cũ có thể không phát. Trang vẫn hiện đủ các bước bằng chữ khi không phát được video.
-- **Chưa thử trên điện thoại thật.** Khổ điện thoại mới chỉ thử bằng trình duyệt thu nhỏ 390 px.
+- **Chưa thử trên điện thoại thật.** Web mới thử bằng trình duyệt thu nhỏ 390 px. App mới thử trên emulator.
 - **Giọng đọc:** đã thử giọng Piper tiếng Việt, rồi **bỏ theo lời chủ**. Đã xóa bộ Piper vừa tải và tệp nghe thử. Video không có tiếng.
 - **Chưa có video cho:** nối SePay (để sau), Trả lương, Giấy tờ / nhập Excel, và các tab sao kê, báo cáo của chủ. Các tab đó vẫn dùng hướng dẫn ảnh cũ.
-- **App không có nút mở video.**
 
 **8. Commit**
 
 - `15344863` tính năng: trang video, nút từng trang, 11 video, bộ quay, test.
 - `16a21c6e` báo cáo này và ảnh.
+- `a50136f6` app: màn Video hướng dẫn, nút ở Kế toán, bộ quay ghi thêm bản cho app, test.
 
 **9. Đã tự nghiệm thu được chưa**
 
-Được, cho phần web: test, build, trình duyệt và từng khung hình như câu 6. Chưa nghiệm thu trên iPhone.
+Được, cho web (test, build, trình duyệt, từng khung hình) và app trên emulator, như câu 6. Chưa nghiệm thu trên iPhone và trên điện thoại Android thật.
 
 **Cách tự thử**
 
@@ -149,6 +162,9 @@ Nối SePay **chưa có video**. Chủ để SePay sau, và quay cảnh dán mã
 - [06 Khổ điện thoại](anh/06-huong-dan-dien-thoai.jpg)
 - [07 Một khung hình trong video Biến động ACB](anh/07-khung-hinh-video-bien-dong.jpg)
 - [08 Một khung hình trong video Khai số dư đầu](anh/08-khung-hinh-video-so-du-dau.jpg)
+- [09 App: Kế toán có nút Xem video hướng dẫn](anh/09-app-ke-toan-nut-video.jpg)
+- [10 App: chạm bước 3, video tua tới đó](anh/10-app-video-cham-buoc-3.jpg)
+- [11 App: đổi sang video khác](anh/11-app-doi-video.jpg)
 
 ## Khi giao diện đổi: quay lại video
 
