@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
   // A pill segmented control: each part's name in its colour; the chosen part is filled with that colour, white text.
   tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
-  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600' },
+  // flexShrink lets adjustsFontSizeToFit shrink a long name (large text, 360 dp) instead of running into the next tab
+  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600', flexShrink: 1 },
   purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.md, borderWidth: 1 },
   purposeIcon: { width: 32, height: 32, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
   purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.ink },
