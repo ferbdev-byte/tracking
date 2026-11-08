@@ -11,7 +11,7 @@
  *   P0_REALDB_URL=postgresql://postgres:<pw>@127.0.0.1:<port>/p0test_x npx tsx tests/storage-drive-http.test.ts
  */
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
 
 const url = process.env.P0_REALDB_URL || '';
@@ -24,14 +24,17 @@ const url = process.env.P0_REALDB_URL || '';
   }
 })();
 
-// ── A fake Google: OAuth token/revoke/userinfo and the few Drive calls Tracking makes.
-type FakeFile = { id: string; name: string; mime: string; parents: string[]; bytes: Buffer };
+// ── A fake Google: OAuth token/revoke/userinfo and the few Drive calls Tracking makes. Like drive.file, each Google account
+// sees only the files and folders created with its own permission; uploads answer Google's MD5 and size.
+type FakeFile = { id: string; name: string; mime: string; parents: string[]; bytes: Buffer; owner: string };
 const fake = {
   down: false,
+  badChecksum: false, // Google answers an MD5 that does not match what was sent
   files: new Map<string, FakeFile>(),
   revoked: new Set<string>(),
   codes: new Map<string, string>(), // one-time code → refresh token
   access: new Map<string, string>(), // access token → refresh token
+  owner: new Map<string, string>(), // refresh token → Google account
   n: 0,
 };
 const readBody = (req: http.IncomingMessage) => new Promise<Buffer>((ok) => { const c: Buffer[] = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); });
@@ -58,18 +61,20 @@ const google = http.createServer(async (req, res) => {
   const at = String(req.headers.authorization || '').replace(/^Bearer /, '');
   const rt = fake.access.get(at);
   if (!rt || fake.revoked.has(rt)) return send(res, 401, { error: 'invalid_token' });
-  if (u.pathname === '/userinfo') return send(res, 200, { email: 'luutru@congty.test' });
+  const me = fake.owner.get(rt)!;
+  const mine = (id: string) => { const f = fake.files.get(id); return f && f.owner === me ? f : undefined; };
+  if (u.pathname === '/userinfo') return send(res, 200, { email: me });
   if (fake.down) return send(res, 503, { error: 'backendError' });
   if (u.pathname === '/drive/v3/files' && req.method === 'POST') {
     const m = JSON.parse(body.toString());
     const id = `fld-${++fake.n}`;
-    fake.files.set(id, { id, name: m.name, mime: m.mimeType, parents: m.parents || ['root'], bytes: Buffer.alloc(0) });
+    fake.files.set(id, { id, name: m.name, mime: m.mimeType, parents: m.parents || ['root'], bytes: Buffer.alloc(0), owner: me });
     return send(res, 200, { id });
   }
   if (u.pathname === '/drive/v3/files' && req.method === 'GET') {
     const q = u.searchParams.get('q') || '';
     const name = /name='([^']*)'/.exec(q)?.[1], parent = /'([^']*)' in parents/.exec(q)?.[1];
-    const hit = [...fake.files.values()].find((f) => f.mime === 'application/vnd.google-apps.folder' && f.name === name && f.parents.includes(parent || ''));
+    const hit = [...fake.files.values()].find((f) => f.owner === me && f.mime === 'application/vnd.google-apps.folder' && f.name === name && f.parents.includes(parent || ''));
     return send(res, 200, { files: hit ? [{ id: hit.id }] : [] });
   }
   if (u.pathname === '/upload/drive/v3/files' && req.method === 'POST') {
@@ -80,16 +85,17 @@ const google = http.createServer(async (req, res) => {
     const mime = /content-type: ([^\r\n]+)/i.exec(filePart)?.[1] || '';
     const bytes = Buffer.from(filePart.slice(filePart.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, ''), 'latin1');
     const id = `file-${++fake.n}`;
-    fake.files.set(id, { id, name: meta.name, mime, parents: meta.parents, bytes });
-    return send(res, 200, { id });
+    fake.files.set(id, { id, name: meta.name, mime, parents: meta.parents, bytes, owner: me });
+    const md5 = createHash('md5').update(fake.badChecksum ? Buffer.from('x') : bytes).digest('hex');
+    return send(res, 200, { id, md5Checksum: md5, size: String(bytes.length) });
   }
   const one = /^\/drive\/v3\/files\/([^/]+)$/.exec(u.pathname);
   if (one && req.method === 'GET' && u.searchParams.get('alt') === 'media') {
-    const f = fake.files.get(decodeURIComponent(one[1]));
+    const f = mine(decodeURIComponent(one[1]));
     if (!f) return send(res, 404, { error: 'notFound' });
     res.writeHead(200, { 'content-type': f.mime }); return res.end(f.bytes);
   }
-  if (one && req.method === 'DELETE') { fake.files.delete(decodeURIComponent(one[1])); res.writeHead(204); return res.end(); }
+  if (one && req.method === 'DELETE') { if (mine(decodeURIComponent(one[1]))) fake.files.delete(decodeURIComponent(one[1])); res.writeHead(204); return res.end(); }
   return send(res, 404, { error: 'unknown fake route' });
 });
 
@@ -158,7 +164,7 @@ async function callback(qs: Record<string, string>) {
   return r.headers.get('location') || '';
 }
 /** A Google sign-in that ends with a one-time code for a new refresh token. */
-const grant = () => { const code = `code-${randomUUID()}`; const rt = `rt-${randomUUID()}`; fake.codes.set(code, rt); return { code, rt }; };
+const grant = (account = 'luutru@congty.test') => { const code = `code-${randomUUID()}`; const rt = `rt-${randomUUID()}`; fake.codes.set(code, rt); fake.owner.set(rt, account); return { code, rt }; };
 const systemRole = async (name: string) =>
   (await db.role.findFirst({ where: { name, organizationId: null, isSystem: true } })) ?? (await db.role.create({ data: { name, isSystem: true } }));
 const today = () => new Date(Date.now() + 25200000).toISOString().slice(0, 10);
@@ -289,6 +295,10 @@ async function main() {
     assert.equal(s.json.connection.connectedByName, 'Người dùng SA');
     assert.equal(s.json.connection.secret, undefined, 'the secret never leaves the server');
     assert.deepEqual(s.json.counts, { drive: 0, database: 1 });
+    // the same state is used once: replayed (even with another valid code) it connects nothing
+    const replay = await callback({ state: new URL(start.json.url).searchParams.get('state')!, code: grant().code });
+    assert.equal(replay, 'https://web.congty.test/accounting/accounts?drive=error&code=DRIVE_STATE#luu-tru');
+    assert.equal((await conns(orgA)).length, 1);
   });
 
   let driveFile = '';
@@ -370,6 +380,26 @@ async function main() {
     assert.equal((await call(tSA, 'GET', '/accounting/storage')).json.connection.lastError, null);
   });
 
+  await test('Google keeps a copy that does not match (MD5): it is never used — a new file stays in the database, an old one is not moved', async () => {
+    const dbRows = async () => ((await db.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM "AccountingFile" WHERE "organizationId"=$1 AND "storage"='DB'`, orgA)) as any[])[0].n;
+    fake.badChecksum = true;
+    try {
+      const b = jpeg();
+      const r = await upload(tKT4, b, 'md5-khong-khop.jpg');
+      assert.equal(r.status, 201, r.text);
+      const row = await fileRow(r.json.id);
+      assert.equal(row.storage, 'DB');
+      assert.equal(Number(row.inDb), b.length);
+      const before = await dbRows();
+      const m = await call(tSA, 'POST', '/accounting/storage/migrate');
+      assert.equal(m.status, 200, m.text);
+      assert.equal(m.json.moved, 0);
+      assert.equal(await dbRows(), before, 'no database copy emptied');
+      assert.match((await call(tSA, 'GET', '/accounting/storage')).json.connection.lastError, /không khớp/);
+      assert.equal(driveUploads().filter((f) => f.bytes.equals(b)).length, 0, 'the bad Drive copies were deleted');
+    } finally { fake.badChecksum = false; }
+  });
+
   await test('"Chuyển tệp cũ lên Drive": each old file moved once (two clicks at once too), same bytes after, then nothing left', async () => {
     const dbRows = async () => ((await db.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM "AccountingFile" WHERE "organizationId"=$1 AND "storage"='DB'`, orgA)) as any[])[0].n;
     const left = await dbRows();
@@ -387,6 +417,7 @@ async function main() {
     assert.ok((await bytesOf(tKT, `/accounting/files/${oldFile}`)).bytes.equals(oldBytes));
     const again = await call(tSA, 'POST', '/accounting/storage/migrate');
     assert.deepEqual(again.json, { moved: 0, left: 0 });
+    assert.equal((await call(tSA, 'GET', '/accounting/storage')).json.connection.lastError, null, 'a move that worked clears the earlier error');
     const audit: any[] = await db.$queryRawUnsafe(`SELECT 1 FROM "AuditLog" WHERE "organizationId"=$1 AND "action"='STORAGE_MIGRATED'`, orgA);
     assert.ok(audit.length >= 1);
   });
@@ -424,6 +455,16 @@ async function main() {
     assert.equal(open.json.code, 'DRIVE_DISCONNECTED');
   });
 
+  await test('another Google account while documents are on Drive: refused (DRIVE_OTHER_ACCOUNT), its permission revoked, nothing connected', async () => {
+    const s = await call(tSA, 'POST', '/accounting/storage/google/start');
+    const other = grant('ca-nhan@gmail.test');
+    const to = await callback({ state: new URL(s.json.url).searchParams.get('state')!, code: other.code });
+    assert.equal(to, 'https://web.congty.test/accounting/accounts?drive=error&code=DRIVE_OTHER_ACCOUNT#luu-tru');
+    assert.ok(fake.revoked.has(other.rt), 'the permission just granted is dropped at Google');
+    assert.equal((await conns(orgA)).filter((c) => c.status === 'ACTIVE').length, 0);
+    assert.equal(((await db.$queryRawUnsafe(`SELECT COUNT(*)::int AS n FROM "StorageConnection" WHERE "organizationId"=$1 AND "accountEmail"='ca-nhan@gmail.test'`, orgA)) as any[])[0].n, 0);
+  });
+
   await test('reconnect (two Google returns at once): exactly one ACTIVE connection, the same root folder, Drive files open again', async () => {
     const firstRoot = (await conns(orgA))[0].rootFolderId;
     const s1 = await call(tSA, 'POST', '/accounting/storage/google/start');
@@ -438,6 +479,24 @@ async function main() {
     assert.equal(active.length, 1);
     assert.equal(active[0].rootFolderId, firstRoot, 'no second root folder in the company Drive');
     assert.equal([...fake.files.values()].filter((f) => f.name === ROOT_FOLDER).length, 1);
+    assert.ok((await bytesOf(tKT, `/accounting/files/${driveFile}`)).bytes.equals(driveBytes));
+    // connecting again while connected: the replaced permission is dropped at Google too (and the loser's above)
+    const s3 = await call(tSA, 'POST', '/accounting/storage/google/start');
+    const g3 = grant();
+    assert.match(await callback({ state: new URL(s3.json.url).searchParams.get('state')!, code: g3.code }), /drive=ok/);
+    assert.ok(fake.revoked.has(g1.rt) && fake.revoked.has(g2.rt), 'earlier permissions revoked');
+    assert.ok(!fake.revoked.has(g3.rt));
+  });
+
+  await test('a file changed on Drive is refused (409 DRIVE_FILE_CHANGED), never served as the original', async () => {
+    const f = fake.files.get((await fileRow(driveFile)).externalId)!;
+    const original = f.bytes;
+    f.bytes = Buffer.concat([original.subarray(0, 100), Buffer.from('sua'), original.subarray(103)]);
+    try {
+      const r = await call(tKT, 'GET', `/accounting/files/${driveFile}`);
+      assert.equal(r.status, 409, r.text);
+      assert.equal(r.json.code, 'DRIVE_FILE_CHANGED');
+    } finally { f.bytes = original; }
     assert.ok((await bytesOf(tKT, `/accounting/files/${driveFile}`)).bytes.equals(driveBytes));
   });
 

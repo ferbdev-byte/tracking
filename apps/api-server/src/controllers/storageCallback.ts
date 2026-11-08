@@ -11,10 +11,10 @@ import { AccountingError } from "../services/accounting/rules";
 import { logUnexpected } from "../utils/safeErrorLog";
 
 const FALLBACK_WEB = "https://fieldpulse-baolong.vercel.app";
-/** The web app's address: the first https origin allowed by CORS (else the first one, e.g. a local test web), else production. */
+/** The web app's address: the first https origin allowed by CORS (else a local test web, localhost first), else production. */
 export const webOrigin = () => {
   const origins = (process.env.CORS_ORIGIN || "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter((s) => /^https?:\/\/[^*\s]+$/.test(s));
-  return origins.find((s) => s.startsWith("https://")) || origins[0] || FALLBACK_WEB;
+  return origins.find((s) => s.startsWith("https://")) || origins.find((s) => s.startsWith("http://localhost:")) || origins[0] || FALLBACK_WEB;
 };
 
 export async function googleDriveCallback(req: Request, res: Response) {

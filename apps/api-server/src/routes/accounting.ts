@@ -735,8 +735,8 @@ router.post(
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
     const b = req.body || {};
     const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId, expiresAt: b.expiresAt }; // optional description (kho tài liệu)
-    // up to 30 s: with Google Drive connected the bytes are uploaded there before the row is written
-    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta), { timeout: 30000 });
+    // `store` uploads to Google Drive (when connected) first, then writes the row in its own short transaction
+    const result = await files.store(prisma, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta);
     return res.status(result.already ? 200 : 201).json(result);
   }),
 );
@@ -812,59 +812,67 @@ router.post(
     const id = uuid(req.params.id),
       user = actor(req),
       digest = createHash("sha256").update(b).digest("hex");
-    let already = false;
-    await prisma.$transaction(async (tx) => {
+    const baseName =
+      // multer gives the name as latin1: read it back as UTF-8 so Vietnamese names stay readable
+      (files.utf8Name(f.originalname).split(/[\\/]/).pop() || "chung-tu")
+        .replace(/[^\p{L}\p{N} ._-]/gu, "")
+        .replace(/\.[^.]*$/, "")
+        .slice(0, 100) || "chung-tu";
+    const name =
+      baseName +
+      (mime === "application/pdf"
+        ? ".pdf"
+        : mime === "image/png"
+          ? ".png"
+          : ".jpg");
+    /** The record may take this document: "same" when these bytes are already on it (sent again after a lost answer). */
+    const check = async (tx: Prisma.TransactionClient) => {
       const e = await workflow.entry(tx, user, id, Number(req.body.version));
       if (e.status === "CANCELLED") throw new AccountingError("Hồ sơ đã hủy.");
-      // The same content is already on this record (sent again after a lost answer): nothing to add, as when a stored
-      // file is linked twice. The unique index ("entryId","sha256") still refuses any second copy.
+      // The same content is already on this record: nothing to add, as when a stored file is linked twice. The unique
+      // index ("entryId","sha256") still refuses any second copy.
       const same = await tx.$queryRaw<any[]>`SELECT 1 FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId} AND "sha256"=${digest} LIMIT 1`;
-      if (same.length) {
-        already = true;
-        return;
-      }
+      if (same.length) return "same" as const;
       const count = await tx.$queryRaw<
         any[]
       >`SELECT COUNT(*)::int AS count FROM "AccountingDocument" WHERE "entryId"=${id} AND "organizationId"=${user.organizationId}`;
       if (count[0].count >= 5)
         throw new AccountingError("Mỗi hồ sơ tối đa 5 chứng từ.");
-      const baseName =
-        // multer gives the name as latin1: read it back as UTF-8 so Vietnamese names stay readable
-        (files.utf8Name(f.originalname).split(/[\\/]/).pop() || "chung-tu")
-          .replace(/[^\p{L}\p{N} ._-]/gu, "")
-          .replace(/\.[^.]*$/, "")
-          .slice(0, 100) || "chung-tu";
-      const name =
-        baseName +
-        (mime === "application/pdf"
-          ? ".pdf"
-          : mime === "image/png"
-            ? ".png"
-            : ".jpg");
-      // in the company's Google Drive when connected, otherwise (or if Drive fails) in the row as before
-      const at = await fileStore.save(tx, user.organizationId, { bytes: b, name, mime });
-      try {
+      return "ok" as const;
+    };
+    // checked first (nothing is uploaded for a refused or repeated document), then the bytes go to the company's Google Drive
+    // when connected (else, or if Drive fails, into the row) with no record locked, then the short transaction checks again.
+    if ((await prisma.$transaction(check)) === "same") return res.status(200).json({ success: true, already: true });
+    const at = await fileStore.save(prisma, user.organizationId, { bytes: b, name, mime });
+    let already = false;
+    try {
+      await prisma.$transaction(async (tx) => {
+        if ((await check(tx)) === "same") {
+          already = true;
+          return;
+        }
         await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","storage","externalId","byteSize","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${at.content},${at.storage},${at.externalId},${at.byteSize},${digest})`;
-      } catch (error) {
-        await fileStore.discard(prisma, user.organizationId, at).catch(() => undefined); // the failed transaction can't be used
-        throw error;
-      }
-      await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
-      await workflow.history(tx, user, id, "DOCUMENT_ADD", {
-        name,
-        mime,
-        bytes: b.length,
-        sha256: digest,
-        storage: at.storage,
+        await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
+        await workflow.history(tx, user, id, "DOCUMENT_ADD", {
+          name,
+          mime,
+          bytes: b.length,
+          sha256: digest,
+          storage: at.storage,
+        });
       });
-    }, { timeout: 30000 });
+    } catch (error) {
+      await fileStore.discard(prisma, user.organizationId, at).catch(() => undefined);
+      throw error;
+    }
+    if (already) await fileStore.discard(prisma, user.organizationId, at).catch(() => undefined);
     return res.status(already ? 200 : 201).json({ success: true, already });
   }),
 );
 /** A record's document and where its bytes are: on the document itself (uploaded on the record) or on the stored file it links. */
 const documentRow = (org: string, id: string) => {
   const own = Prisma.sql`(d."content" IS NOT NULL OR d."storage"='GOOGLE_DRIVE' OR f."id" IS NULL)`;
-  return prisma.$queryRaw<any[]>`SELECT d."entryId",d."mime",
+  return prisma.$queryRaw<any[]>`SELECT d."entryId",d."mime",d."sha256",
       CASE WHEN ${own} THEN d."content" ELSE f."content" END AS content,
       CASE WHEN ${own} THEN d."storage" ELSE f."storage" END AS storage,
       CASE WHEN ${own} THEN d."externalId" ELSE f."externalId" END AS "externalId"

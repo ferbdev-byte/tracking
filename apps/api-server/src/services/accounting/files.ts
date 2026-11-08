@@ -22,6 +22,8 @@ import * as fileStore from "../storage/fileStore";
 
 type DB = Prisma.TransactionClient;
 type Reader = Pick<DB, "$queryRaw">;
+/** The client itself (not a transaction): `store` uploads before its own short transaction. */
+type Client = Pick<DB, "$queryRaw" | "$executeRaw"> & { $transaction: <T>(fn: (tx: DB) => Promise<T>) => Promise<T> };
 export const FILE_MAX = 5 * 1024 * 1024;
 export const MAX_DOCS_PER_ENTRY = 5;
 export const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -132,36 +134,46 @@ async function cleanMeta(db: Reader, actor: Actor, input: any, base: Meta): Prom
  * Store one uploaded file (once per organisation). Returns the stored file; `already` when the same bytes were there before —
  * then the description it was stored with is kept (change it with `describe`), so a resend never overwrites anything.
  */
-export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; originalname: string }, source: "WEB" | "MOBILE", input: any = {}) {
-  await requireTable(tx);
+export async function store(db: Client, actor: Actor, file: { buffer: Buffer; originalname: string }, source: "WEB" | "MOBILE", input: any = {}) {
+  await requireTable(db);
   const b = file.buffer;
   const mime = sniff(b);
   if (!mime)
     throw new AccountingError(`Chỉ nhận ${FILE_TYPES_TEXT}. Tệp Excel/Word đời cũ (.xls, .doc): mở rồi lưu lại dạng .xlsx, .docx.`, 400, { code: "FILE_TYPE" });
   if (b.length > FILE_MAX) throw new AccountingError("Mỗi tệp tối đa 5 MB.", 400);
-  const meta = await cleanMeta(tx, actor, input, NO_META);
+  const meta = await cleanMeta(db, actor, input, NO_META);
   const sha256 = createHash("sha256").update(b).digest("hex");
   const name = safeName(file.originalname, mime);
   const stored = async () => {
-    const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId",to_char("expiresAt",'YYYY-MM-DD') AS "expiresAt" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
+    const old = await db.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId",to_char("expiresAt",'YYYY-MM-DD') AS "expiresAt" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
     const o = old[0];
     return o && { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, expiresAt: o.expiresAt as string | null, already: true };
   };
-  // the same bytes again: nothing is uploaded a second time (to Drive or anywhere)
+  // the same bytes again: the stored file, nothing uploaded again
   const before = await stored();
   if (before) return before;
-  const at = await fileStore.save(tx, actor.organizationId, { bytes: b, name, mime });
+  // the bytes go to Drive (when connected) BEFORE the short transaction: no pooled connection waits on Google
+  const at = await fileStore.save(db, actor.organizationId, { bytes: b, name, mime });
   const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","storage","externalId","byteSize","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId","expiresAt")
-    VALUES (${id},${actor.organizationId},${name},${mime},${at.content},${at.storage},${at.externalId},${at.byteSize},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId},${meta.expiresAt}::date)
-    ON CONFLICT ("organizationId","sha256") DO NOTHING`;
+  let count = 0;
+  try {
+    count = await db.$transaction(async (tx) => {
+      const n = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","storage","externalId","byteSize","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId","expiresAt")
+        VALUES (${id},${actor.organizationId},${name},${mime},${at.content},${at.storage},${at.externalId},${at.byteSize},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId},${meta.expiresAt}::date)
+        ON CONFLICT ("organizationId","sha256") DO NOTHING`;
+      if (n) await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
+        VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, storage: at.storage, ...meta })},NOW())`;
+      return n;
+    });
+  } catch (error) {
+    await fileStore.discard(db, actor.organizationId, at).catch(() => undefined);
+    throw error;
+  }
   if (!count) {
     // someone stored the same bytes at the same moment: theirs is kept, this Drive copy is removed
-    await fileStore.discard(tx, actor.organizationId, at).catch(() => undefined);
+    await fileStore.discard(db, actor.organizationId, at).catch(() => undefined);
     return (await stored())!;
   }
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
-    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, storage: at.storage, ...meta })},NOW())`;
   return { id, name, mime, size: b.length, sha256, ...meta, already: false };
 }
 
@@ -306,8 +318,8 @@ export async function bundle(db: Pick<DB, "$queryRaw" | "$executeRaw">, actor: A
   /** The bytes of each paper, read one at a time (never all at once). */
   async function content(r: any): Promise<Buffer> {
     const got = r.origin === "FILE"
-      ? await db.$queryRaw<any[]>`SELECT "content","storage","externalId" FROM "AccountingFile" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`
-      : await db.$queryRaw<any[]>`SELECT "content","storage","externalId" FROM "AccountingDocument" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
+      ? await db.$queryRaw<any[]>`SELECT "content","storage","externalId","sha256" FROM "AccountingFile" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`
+      : await db.$queryRaw<any[]>`SELECT "content","storage","externalId","sha256" FROM "AccountingDocument" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
     return got[0] ? fileStore.load(db, actor.organizationId, got[0]) : Buffer.alloc(0);
   }
   return { rows, bytes, contents, content, name: (i: number) => zipName(i, rows[i].name) };
@@ -341,7 +353,7 @@ export async function list(db: Reader, actor: Actor, which: "waiting" | "all") {
 /** One stored file's bytes, for opening it (every view is written to the audit log). */
 export async function read(db: Pick<DB, "$queryRaw" | "$executeRaw">, actor: Actor, id: string) {
   await requireTable(db);
-  const rows = await db.$queryRaw<any[]>`SELECT "id","name","mime","content","storage","externalId" FROM "AccountingFile" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId}`;
+  const rows = await db.$queryRaw<any[]>`SELECT "id","name","mime","content","storage","externalId","sha256" FROM "AccountingFile" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tệp.", 404);
   const content = await fileStore.load(db, actor.organizationId, rows[0]);
   await db.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")

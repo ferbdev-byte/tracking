@@ -7,7 +7,7 @@
  *
  * GOOGLE_API_TEST_BASE (ignored when NODE_ENV=production) points every call at a local fake Google for the HTTP tests.
  */
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 const testBase = () => (process.env.NODE_ENV !== "production" ? process.env.GOOGLE_API_TEST_BASE || "" : "");
 const at = (real: string, fake: string) => (testBase() ? testBase() + fake : real);
@@ -37,7 +37,7 @@ export function signState(organizationId: string, userId: string, ttlMs = 10 * 6
   const body = Buffer.from(JSON.stringify({ o: organizationId, u: userId, n: randomBytes(8).toString("hex"), e: Date.now() + ttlMs })).toString("base64url");
   return `${body}.${createHmac("sha256", stateKey()).update(body).digest("base64url")}`;
 }
-export function readState(state: unknown): { organizationId: string; userId: string } | null {
+export function readState(state: unknown): { organizationId: string; userId: string; nonce: string; expires: number } | null {
   if (typeof state !== "string" || state.length > 1000) return null;
   const [body, mac] = state.split(".");
   if (!body || !mac) return null;
@@ -46,15 +46,15 @@ export function readState(state: unknown): { organizationId: string; userId: str
   if (got.length !== want.length || !timingSafeEqual(got, want)) return null;
   try {
     const s = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    if (typeof s.o !== "string" || typeof s.u !== "string" || typeof s.e !== "number" || s.e < Date.now()) return null;
-    return { organizationId: s.o, userId: s.u };
+    if (typeof s.o !== "string" || typeof s.u !== "string" || typeof s.n !== "string" || typeof s.e !== "number" || s.e < Date.now()) return null;
+    return { organizationId: s.o, userId: s.u, nonce: s.n, expires: s.e };
   } catch { return null; }
 }
 
 export function authUrl(state: string) {
   const cfg = googleConfig();
   if (!cfg) throw new DriveError("Google chưa được cấu hình.");
-  const q = new URLSearchParams({ client_id: cfg.id, redirect_uri: cfg.redirect, response_type: "code", scope: SCOPES, access_type: "offline", prompt: "consent", include_granted_scopes: "true", state });
+  const q = new URLSearchParams({ client_id: cfg.id, redirect_uri: cfg.redirect, response_type: "code", scope: SCOPES, access_type: "offline", prompt: "consent", state });
   return `${URLS.auth()}?${q}`;
 }
 
@@ -102,13 +102,22 @@ export async function findFolder(accessToken: string, name: string, parentId: st
   const id = ((await r.json()) as any).files?.[0]?.id;
   return id ? String(id) : null;
 }
-/** One file into a folder (multipart: metadata + bytes in one request). Returns the Drive file id. */
+/**
+ * One file into a folder (multipart: metadata + bytes in one request). Returns the Drive file id only when Google's own MD5
+ * and size of what it stored match the bytes sent; otherwise the copy is deleted and this throws (nothing relies on it).
+ */
 export async function upload(accessToken: string, f: { name: string; mime: string; bytes: Buffer; parentId: string }): Promise<string> {
   const boundary = `fp${randomBytes(12).toString("hex")}`;
   const head = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: f.name, parents: [f.parentId] })}\r\n--${boundary}\r\ncontent-type: ${f.mime}\r\n\r\n`;
   const body = Buffer.concat([Buffer.from(head, "utf8"), f.bytes, Buffer.from(`\r\n--${boundary}--`, "utf8")]);
-  const r = await call(`${URLS.upload()}?uploadType=multipart&fields=id`, { method: "POST", headers: { ...bearer(accessToken), "content-type": `multipart/related; boundary=${boundary}` }, body }, "Tải tệp lên Google Drive");
-  return String(((await r.json()) as any).id);
+  const r = await call(`${URLS.upload()}?uploadType=multipart&fields=id,md5Checksum,size`, { method: "POST", headers: { ...bearer(accessToken), "content-type": `multipart/related; boundary=${boundary}` }, body }, "Tải tệp lên Google Drive");
+  const j: any = await r.json();
+  const id = String(j.id);
+  if (j.md5Checksum !== createHash("md5").update(f.bytes).digest("hex") || Number(j.size) !== f.bytes.length) {
+    await remove(accessToken, id);
+    throw new DriveError("Tải tệp lên Google Drive: bản trên Drive không khớp tệp gốc");
+  }
+  return id;
 }
 export async function download(accessToken: string, fileId: string): Promise<Buffer> {
   const r = await call(`${URLS.files()}/${encodeURIComponent(fileId)}?alt=media`, { headers: bearer(accessToken) }, "Mở tệp từ Google Drive");
