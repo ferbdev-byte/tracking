@@ -1,9 +1,9 @@
 import ScreenReveal from '../components/ui/ScreenReveal';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SalaryAdvanceList from '../components/SalaryAdvanceList';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Animated, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { FileImage, FileText, Receipt } from 'lucide-react-native';
+import { CalendarCheck, FileImage, FileText, HandCoins, Receipt } from 'lucide-react-native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
@@ -14,7 +14,10 @@ import {
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
 import { Card, Chip, ScreenHeader, chipColors } from '../components/ui';
-import { theme } from '../theme';
+import { theme, motionSpec } from '../theme';
+import { useReduceMotion } from '../theme/motion';
+import type { HubTint } from '../accounting/hub';
+import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
 import { CardFooter, PayrollSection, SlipList, SlipListCopy, SlipTarget, StatusChip, fmtDate } from './PayrollListScreen';
 
@@ -69,9 +72,17 @@ type PayTabKey = 'salary' | 'payroll' | 'advance';
 /** `advanceId`: the salary advance a notification is about (highlighted on the "Ứng lương" tab). */
 export type SalaryListParams = SlipTarget & { tab?: PayTabKey; advanceId?: string };
 
+type Glyph = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+/** The three parts of Lương, each in its web colour (accounting/payTints.ts) with one line saying what it is for. */
+export const PAY_TABS: { key: PayTabKey; label: string; purpose: string; Icon: Glyph; tint: HubTint }[] = [
+  { key: 'salary', label: 'Phiếu lương', purpose: 'Thực lĩnh mỗi tháng, hiện khi phiếu đã phát hành', Icon: Receipt, tint: PAY_TINTS.salary },
+  { key: 'payroll', label: 'Bảng công', purpose: 'Ngày công, ngày nghỉ, tăng ca của từng kỳ lương', Icon: CalendarCheck, tint: PAY_TINTS.payroll },
+  { key: 'advance', label: 'Ứng lương', purpose: 'Khoản bạn ứng trước, sẽ trừ vào phiếu lương', Icon: HandCoins, tint: PAY_TINTS.advance },
+];
+
 /**
  * M-PAY "Lương": tab `PayTab` (staff) and route `SalaryList` (Tôi › Phiếu lương, Hôm nay, push).
- * Two sub-tabs, Phiếu lương · Bảng công, both kept mounted so each carries its own "MỚI".
+ * Three sub-tabs, Phiếu lương · Bảng công · Ứng lương; the first two stay mounted so each carries its own "MỚI".
  * Optional params `{ tab, slipId | month+year, notificationId }` open that slip once the list loads.
  */
 export default function SalaryListScreen({ navigation, route }: any) {
@@ -84,8 +95,20 @@ export default function SalaryListScreen({ navigation, route }: any) {
   const onSalaryNew = useCallback((v: boolean) => setUnread(u => (u.salary === v ? u : { ...u, salary: v })), []);
   const onPayrollNew = useCallback((v: boolean) => setUnread(u => (u.payroll === v ? u : { ...u, payroll: v })), []);
   const target = params.tab === 'payroll' ? 'payroll' : 'salary';
+  const active = PAY_TABS.find(p => p.key === tab) ?? PAY_TABS[0];
+  const ActiveIcon = active.Icon;
 
-  const tabs: { key: PayTabKey; label: string }[] = [{ key: 'salary', label: 'Phiếu lương' }, { key: 'payroll', label: 'Bảng công' }, { key: 'advance', label: 'Ứng lương' }];
+  // Switching part plays the same short rise as opening the screen (ScreenReveal plays the first one); none under reduced motion.
+  const reduceMotion = useReduceMotion();
+  const rise = useRef(new Animated.Value(1)).current;
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) { firstTab.current = false; return; }
+    if (reduceMotion) { rise.setValue(1); return; }
+    rise.setValue(0);
+    const animation = Animated.timing(rise, { toValue: 1, duration: motionSpec.revealDuration, useNativeDriver: true, isInteraction: false });
+    animation.start(); return () => animation.stop();
+  }, [tab, reduceMotion, rise]);
 
   return (
     <ScreenReveal><SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
@@ -95,24 +118,29 @@ export default function SalaryListScreen({ navigation, route }: any) {
         onBack={isTabRoot ? undefined : () => { hapticFeedback.touch(); navigation.goBack(); }}
       />
       <View style={styles.tabs} accessibilityRole="tablist">
-        {tabs.map(({ key, label }) => {
+        {PAY_TABS.map(({ key, label, tint: t }) => {
           const selected = tab === key;
           return (
             <TouchableOpacity
               key={key}
-              style={[styles.tab, selected && styles.tabSelected]}
+              style={[styles.tab, selected && { backgroundColor: t.fg }]}
               onPress={() => { if (!selected) { hapticFeedback.selection(); setTab(key); } }}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              <Text style={[styles.tabText, { color: t.fg }, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
               {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
               {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
           );
         })}
+      </View>
+      <Animated.View style={[styles.pane, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motionSpec.revealOffset, 0] }) }] }]}>
+      <View style={[styles.purpose, { backgroundColor: active.tint.tile, borderColor: active.tint.border }]} testID="pay-purpose">
+        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={18} color={active.tint.fg} strokeWidth={2} /></View>
+        <Text style={styles.purposeText} accessibilityLiveRegion="polite">{active.purpose}</Text>
       </View>
       <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
         <SlipList<SalarySlipSummary>
@@ -132,17 +160,20 @@ export default function SalaryListScreen({ navigation, route }: any) {
       <View style={[styles.pane, tab !== 'advance' && styles.hidden]}>
         {tab === 'advance' ? <SalaryAdvanceList focusId={params.advanceId ?? null} /> : null}
       </View>
+      </Animated.View>
     </SafeAreaView></ScreenReveal>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
-  // App v2: a pill segmented control; the chosen part is navy with white text.
+  // A pill segmented control: each part's name in its colour; the chosen part is filled with that colour, white text.
   tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
-  tabSelected: { backgroundColor: c.navy },
-  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600', color: c.inkMuted },
+  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600' },
+  purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.md, borderWidth: 1 },
+  purposeIcon: { width: 32, height: 32, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
+  purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.ink },
   tabTextSelected: { fontWeight: '700', color: c.onNavy },
   newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
   newDotOn: { backgroundColor: c.onNavy },

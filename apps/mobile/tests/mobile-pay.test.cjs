@@ -176,6 +176,25 @@ Module._load = function (id, parent, main) {
   assert.match(tabRoot, /Đang tải danh sách phiếu lương\.\.\./);
   const stacked = render(h(salaryList.default, { navigation: { goBack() {}, navigate() {} }, route: { name: 'SalaryList', params: { tab: 'payroll' } } }));
   assert.match(stacked, /aria-label="Quay lại"/);
+
+  // --- Công & Lương colours (07/11/2026): each part in the web colour, its purpose line under the tabs, every pair 4.5:1.
+  assert.deepEqual(salaryList.PAY_TABS.map(p => [p.key, p.label, p.tint.fg, p.tint.bg]), [
+    ['salary', 'Phiếu lương', '#0F6E56', '#E1F5EE'], ['payroll', 'Bảng công', '#185FA5', '#E6F1FB'], ['advance', 'Ứng lương', '#993C1D', '#FAECE7'],
+  ], 'Phiếu lương green and Bảng công blue as on the web; Ứng lương as the hub');
+  const lum = hex => { const v = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255).map(x => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const { calm } = require('../src/theme/designTokens.ts');
+  for (const p of salaryList.PAY_TABS) {
+    for (const [fg, bg, what] of [[p.tint.fg, calm.surface, 'tab name'], [calm.onNavy, p.tint.fg, 'chosen tab'], [p.tint.fg, p.tint.bg, 'icon on its square'], [calm.ink, p.tint.tile, 'purpose line']]) {
+      assert.ok(ratio(fg, bg) >= 4.5, `${p.key} ${what}: ${fg} on ${bg} (${ratio(fg, bg).toFixed(2)})`);
+    }
+  }
+  assert.match(tabRoot, /Thực lĩnh mỗi tháng, hiện khi phiếu đã phát hành/, 'the open part says what it is for');
+  assert.doesNotMatch(tabRoot, /Ngày công, ngày nghỉ, tăng ca/, 'only the open part\'s line');
+  assert.match(stacked, /Ngày công, ngày nghỉ, tăng ca của từng kỳ lương/, 'a notification to Bảng công opens with its line');
+  const advance = render(h(salaryList.default, { navigation: { goBack() {}, navigate() {} }, route: { name: 'SalaryList', params: { tab: 'advance' } } }));
+  assert.match(advance, /Khoản bạn ứng trước, sẽ trừ vào phiếu lương/);
+  assert.doesNotMatch(salaryList.PAY_TABS.map(p => p.purpose).join(' '), /đã nhận tiền|đã chuyển khoản/i, 'no claim that money arrived');
   const payrollRoute = render(h(list.default, { navigation: { goBack() {} }, route: { name: 'PayrollList' } }));
   assert.match(payrollRoute, />Bảng công của tôi</);
   assert.match(payrollRoute, /aria-label="Quay lại"/);

@@ -7,7 +7,7 @@
 import { calm, mixHex, tintPairs } from '../theme/designTokens';
 
 export interface HubTint { fg: string; bg: string; tile: string; border: string }
-const tint = (fg: string, bg: string): HubTint => ({ fg, bg, tile: mixHex(bg, calm.surface, 0.4), border: mixHex(fg, calm.line, 0.22) });
+export const tint = (fg: string, bg: string): HubTint => ({ fg, bg, tile: mixHex(bg, calm.surface, 0.4), border: mixHex(fg, calm.line, 0.22) });
 
 export type HubPart = 'bank' | 'cash' | 'advance' | 'papers';
 export const HUB_PARTS: Record<HubPart, HubTint & { title: string; purpose: string }> = {
