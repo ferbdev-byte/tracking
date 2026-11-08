@@ -25,12 +25,13 @@ assert.deepEqual(hrefs, [
   '/audit-log',
   '/gallery',
   '/help',
+  '/it-guides',
   '/dev',
   '/system-health',
   '/sessions',
 ]);
 assert.equal(new Set(hrefs).size, hrefs.length, 'href không trùng');
-console.log('✓ 1. Thứ tự 13 mục đúng TARGET-IA §3');
+console.log('✓ 1. Thứ tự 14 mục đúng TARGET-IA §3 (+ Hướng dẫn kỹ thuật chỉ IT, 09/11/2026)');
 
 const byHref = Object.fromEntries(NAV_ITEMS.map((item) => [item.href, item]));
 const expectedRoles: Record<string, string[] | undefined> = {
@@ -44,6 +45,7 @@ const expectedRoles: Record<string, string[] | undefined> = {
   '/audit-log': ['IT', 'SUPER_ADMIN', 'ADMIN'],
   '/gallery': ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], // DECISIONS-2026-11-03 §2: bỏ ACCOUNTANT
   '/help': ['SUPER_ADMIN', 'IT'],
+  '/it-guides': ['IT'],
   '/dev': undefined,
   '/system-health': ['IT'],
   '/sessions': ['IT'],
@@ -68,6 +70,7 @@ const expectedGroups: Record<string, string> = {
   '/accounts': 'Tổ chức',
   '/audit-log': 'Hệ thống',
   '/help': 'Hệ thống',
+  '/it-guides': 'Hệ thống',
   '/dev': 'Nhà phát triển',
   '/system-health': 'Nhà phát triển',
   '/sessions': 'Nhà phát triển',
@@ -80,7 +83,7 @@ const visible = (role: string | null, dev: boolean) => filterNavItems(NAV_ITEMS,
 assert.deepEqual(visible('SUPER_ADMIN', false), ['/', '/accounting', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/help']);
 assert.deepEqual(visible('ADMIN', false), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery']);
 assert.deepEqual(visible('ACCOUNTANT', false), ['/accounting', '/timesheets'], 'ACCOUNTANT chỉ còn Kế toán + Công & Lương');
-assert.deepEqual(visible('IT', false), ['/', '/timesheets', '/audit-log', '/gallery', '/help']);
+assert.deepEqual(visible('IT', false), ['/', '/timesheets', '/audit-log', '/gallery', '/help', '/it-guides']);
 // MANAGER / EMPLOYEE không đăng nhập được web (lib/auth.ts isAuthenticated, trang đăng nhập): không hiện mục nào,
 // kể cả Báo cáo. Mảng roles ở trên vẫn giữ MANAGER cho lúc mở quyền web.
 for (const role of ['MANAGER', 'EMPLOYEE', 'USER']) for (const dev of [false, true]) assert.deepEqual(visible(role, dev), [], `${role} dev=${dev} không thấy mục nào`);
@@ -89,7 +92,8 @@ assert.deepEqual(visible('SUPER_ADMIN', true), ['/', '/accounting', '/timesheets
 assert.deepEqual(visible('ADMIN', true), ['/', '/timesheets', '/leaves', '/reports', '/organization', '/accounts', '/audit-log', '/gallery', '/dev']);
 assert.deepEqual(visible('ACCOUNTANT', true), ['/accounting', '/timesheets', '/dev']);
 for (const dev of [false, true]) for (const href of ['/', '/gallery']) assert.ok(!visible('ACCOUNTANT', dev).includes(href), `ACCOUNTANT dev=${dev} không thấy ${href}`);
-assert.deepEqual(visible('IT', true), ['/', '/timesheets', '/audit-log', '/gallery', '/help', '/dev', '/system-health', '/sessions']);
+assert.deepEqual(visible('IT', true), ['/', '/timesheets', '/audit-log', '/gallery', '/help', '/it-guides', '/dev', '/system-health', '/sessions']);
+for (const role of ['SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'EMPLOYEE']) for (const dev of [false, true]) assert.ok(!visible(role, dev).includes('/it-guides'), `${role} dev=${dev} không thấy /it-guides (chỉ IT)`);
 for (const role of ['IT', 'ADMIN', 'MANAGER', 'EMPLOYEE']) for (const dev of [false, true]) assert.ok(!visible(role, dev).includes('/accounting'), `${role} dev=${dev} không thấy /accounting`);
 for (const role of ['ADMIN', 'ACCOUNTANT', 'MANAGER']) assert.ok(!visible(role, true).includes('/help'), `${role} không thấy /help (canViewHelp)`);
 console.log('✓ 4. Lọc 5 vai trò × developer đúng quy tắc hôm nay (devOnly, /help = canViewHelp, roles)');
@@ -120,6 +124,7 @@ assert.deepEqual(palette, [
   ['nav-sessions', 'Phiên đăng nhập', '/sessions'],
   ['nav-gallery', 'Thư viện ảnh', '/gallery'],
   ['nav-help', 'Hướng dẫn sử dụng', '/help'],
+  ['nav-it-guides', 'Hướng dẫn kỹ thuật', '/it-guides'],
 ]);
 const subtitles: Record<string, string> = {
   '/': 'Tổng quan giám sát GPS và chấm công',
@@ -135,9 +140,10 @@ const subtitles: Record<string, string> = {
   '/sessions': 'Theo dõi phiên truy cập bảo mật',
   '/gallery': 'Kho ảnh check-in hiện trường thực tế',
   '/help': 'Tài liệu hướng dẫn vận hành chuẩn',
+  '/it-guides': 'Video hướng dẫn nối SePay, chỉ vai trò IT',
 };
 for (const [href, subtitle] of Object.entries(subtitles)) assert.equal(byHref[href].palette.subtitle, subtitle, `subtitle palette ${href}`);
-console.log('✓ 6. Bảng lệnh: 13 lệnh điều hướng giữ id/tiêu đề/mô tả/thứ tự hôm nay');
+console.log('✓ 6. Bảng lệnh: 14 lệnh điều hướng giữ id/tiêu đề/mô tả/thứ tự hôm nay');
 
 assert.equal(isRailItemActive('/', '/'), true);
 assert.equal(isRailItemActive('/', '/leaves'), false);

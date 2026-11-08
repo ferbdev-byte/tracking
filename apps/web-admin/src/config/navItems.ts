@@ -10,6 +10,7 @@ import {
   History,
   Image as ImageIcon,
   BookOpen,
+  Clapperboard,
   Activity,
   ShieldAlert,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Nhật ký', href: '/audit-log', icon: History, group: 'Hệ thống', roles: ['IT', 'SUPER_ADMIN', 'ADMIN'], palette: { id: 'nav-audit', title: 'Nhật ký hệ thống', subtitle: 'Audit log kiểm toán toàn bộ thao tác', order: 7 } },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon, group: 'Hiện trường', roles: ['SUPER_ADMIN', 'ADMIN', 'IT', 'MANAGER'], palette: { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', order: 11 } },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, group: 'Hệ thống', roles: ['SUPER_ADMIN', 'IT'], palette: { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', order: 12 } },
+  { name: 'Hướng dẫn kỹ thuật', href: '/it-guides', icon: Clapperboard, group: 'Hệ thống', roles: ['IT'], palette: { id: 'nav-it-guides', title: 'Hướng dẫn kỹ thuật', subtitle: 'Video hướng dẫn nối SePay, chỉ vai trò IT', order: 13 } },
   { name: 'Dev', href: '/dev', icon: Activity, group: 'Nhà phát triển', devOnly: true, palette: { id: 'nav-dev', title: 'Dev', subtitle: 'Chẩn đoán thiết bị và hệ thống', order: 8 } },
   { name: 'Hệ thống', href: '/system-health', icon: Activity, group: 'Nhà phát triển', roles: ['IT'], devOnly: true, palette: { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', order: 9 } },
   { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, group: 'Nhà phát triển', roles: ['IT'], devOnly: true, palette: { id: 'nav-sessions', title: 'Phiên đăng nhập', subtitle: 'Theo dõi phiên truy cập bảo mật', order: 10 } },
