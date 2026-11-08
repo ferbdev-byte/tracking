@@ -34,6 +34,7 @@ import { logUnexpected } from "../utils/safeErrorLog";
 import * as salaryAdvance from "../services/accounting/salaryAdvance";
 import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
+import * as fileStore from "../services/storage/fileStore";
 import * as contracts from "../services/accounting/contracts";
 import { ZipWriter } from "../services/accounting/zip";
 import * as transparency from "../services/accounting/transparency";
@@ -734,10 +735,16 @@ router.post(
     if (!req.file) throw new AccountingError("Chọn tệp chứng từ.", 400);
     const b = req.body || {};
     const meta = { kind: b.kind, partyId: b.partyId, docDate: b.docDate, note: b.note, contractId: b.contractId, expiresAt: b.expiresAt }; // optional description (kho tài liệu)
-    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta));
+    // up to 30 s: with Google Drive connected the bytes are uploaded there before the row is written
+    const result = await prisma.$transaction((tx) => files.store(tx, actor(req), req.file!, b.source === "MOBILE" ? "MOBILE" : "WEB", meta), { timeout: 30000 });
     return res.status(result.already ? 200 : 201).json(result);
   }),
 );
+// Lưu trữ (owner 09/11/2026): the SUPER_ADMIN connects the company's Google Drive once; new documents are then kept there.
+router.get("/storage", requireAccountingOwner, safe(async (req, res) => res.json(serialize(await fileStore.status(prisma, actor(req).organizationId)))));
+router.post("/storage/google/start", requireAccountingOwner, safe(async (req, res) => res.json(fileStore.start(actor(req)))));
+router.post("/storage/google/disconnect", requireAccountingOwner, safe(async (req, res) => res.json(await fileStore.disconnect(prisma, actor(req)))));
+router.post("/storage/migrate", requireAccountingOwner, safe(async (req, res) => res.json(await fileStore.migrate(prisma, actor(req)))));
 router.get("/files", safe(async (req, res) => res.json({ data: serialize(await files.list(prisma, actor(req), req.query.status === "all" ? "all" : "waiting")) })));
 // Kho tài liệu (DAC-TA-WEB-CAP-CAO.md, bước 1): every paper with filters, and the description of one stored file.
 router.get("/library", safe(async (req, res) => res.json(serialize(await files.library(prisma, actor(req), req.query)))));
@@ -834,18 +841,35 @@ router.post(
           : mime === "image/png"
             ? ".png"
             : ".jpg");
-      await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${b},${digest})`;
+      // in the company's Google Drive when connected, otherwise (or if Drive fails) in the row as before
+      const at = await fileStore.save(tx, user.organizationId, { bytes: b, name, mime });
+      try {
+        await tx.$executeRaw`INSERT INTO "AccountingDocument" ("id","entryId","organizationId","name","mime","content","storage","externalId","byteSize","sha256") VALUES (${randomUUID()},${id},${user.organizationId},${name},${mime},${at.content},${at.storage},${at.externalId},${at.byteSize},${digest})`;
+      } catch (error) {
+        await fileStore.discard(prisma, user.organizationId, at).catch(() => undefined); // the failed transaction can't be used
+        throw error;
+      }
       await tx.$executeRaw`UPDATE "AccountingEntry" SET "version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${user.organizationId}`;
       await workflow.history(tx, user, id, "DOCUMENT_ADD", {
         name,
         mime,
         bytes: b.length,
         sha256: digest,
+        storage: at.storage,
       });
-    });
+    }, { timeout: 30000 });
     return res.status(already ? 200 : 201).json({ success: true, already });
   }),
 );
+/** A record's document and where its bytes are: on the document itself (uploaded on the record) or on the stored file it links. */
+const documentRow = (org: string, id: string) => {
+  const own = Prisma.sql`(d."content" IS NOT NULL OR d."storage"='GOOGLE_DRIVE' OR f."id" IS NULL)`;
+  return prisma.$queryRaw<any[]>`SELECT d."entryId",d."mime",
+      CASE WHEN ${own} THEN d."content" ELSE f."content" END AS content,
+      CASE WHEN ${own} THEN d."storage" ELSE f."storage" END AS storage,
+      CASE WHEN ${own} THEN d."externalId" ELSE f."externalId" END AS "externalId"
+    FROM "AccountingDocument" d LEFT JOIN "AccountingFile" f ON f."id"=d."fileId" AND f."organizationId"=d."organizationId" WHERE d."id"=${id} AND d."organizationId"=${org}`;
+};
 // Sổ quỹ ACB + đọc ảnh chứng từ (giữ nguyên hành vi bản 02/11).
 // Chỉ trả gợi ý để điền form, không ghi tiền. Ảnh được gửi sang Google Gemini nên ghi lịch sử.
 router.post(
@@ -854,13 +878,12 @@ router.post(
   safe(async (req, res) => {
     const id = uuid(req.params.id),
       user = actor(req);
-    const rows = await prisma.$queryRaw<
-      any[]
-    >`SELECT d."entryId",COALESCE(d."content",f."content") AS content,d."mime" FROM "AccountingDocument" d LEFT JOIN "AccountingFile" f ON f."id"=d."fileId" AND f."organizationId"=d."organizationId" WHERE d."id"=${id} AND d."organizationId"=${user.organizationId}`;
+    const rows = await documentRow(user.organizationId, id);
     if (!rows.length)
       throw new AccountingError("Không tìm thấy chứng từ.", 404);
     if (!scanEnabled())
       throw new AccountingError("Chưa bật đọc ảnh chứng từ.", 503);
+    const content = await fileStore.load(prisma, user.organizationId, rows[0]);
     await prisma.$transaction((tx) =>
       workflow.history(tx, user, rows[0].entryId, "DOCUMENT_SCAN", {
         documentId: id,
@@ -868,7 +891,7 @@ router.post(
     );
     return res.json(
       await scanReceipt(
-        Buffer.from(rows[0].content),
+        content,
         rows[0].mime,
         new Date().toLocaleDateString("en-CA", {
           timeZone: "Asia/Ho_Chi_Minh",
@@ -913,11 +936,10 @@ router.get(
   safe(async (req, res) => {
     const id = uuid(req.params.id),
       user = actor(req);
-    const rows = await prisma.$queryRaw<
-      any[]
-    >`SELECT d."entryId",COALESCE(d."content",f."content") AS content,d."mime" FROM "AccountingDocument" d LEFT JOIN "AccountingFile" f ON f."id"=d."fileId" AND f."organizationId"=d."organizationId" WHERE d."id"=${id} AND d."organizationId"=${user.organizationId}`;
+    const rows = await documentRow(user.organizationId, id);
     if (!rows.length)
       throw new AccountingError("Không tìm thấy chứng từ.", 404);
+    const content = await fileStore.load(prisma, user.organizationId, rows[0]);
     await prisma.$transaction((tx) =>
       workflow.history(tx, user, rows[0].entryId, "DOCUMENT_VIEW", {
         documentId: id,
@@ -926,7 +948,7 @@ router.get(
     res.setHeader("Content-Type", rows[0].mime);
     res.setHeader("Content-Disposition", 'attachment; filename="chung-tu"');
     res.setHeader("X-Content-Type-Options", "nosniff");
-    return res.send(Buffer.from(rows[0].content));
+    return res.send(content);
   }),
 );
 router.get("/bank", safe(async(req,res)=>{

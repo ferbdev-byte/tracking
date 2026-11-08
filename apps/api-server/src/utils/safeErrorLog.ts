@@ -51,8 +51,9 @@ export function unexpectedErrorLine(scope: string, req: RouteInfo, error: any): 
   const method = /^[A-Z]{3,7}$/.test(String(req.method)) ? req.method : "?";
   const isObject = typeof error === "object" && error !== null;
   const parts = [`name=${isObject && IDENT.test(String(error.name)) ? error.name : typeof error}`];
-  if (isObject && CODE.test(String(error.code))) parts.push(`code=${error.code}`);
-  if (isObject && CODE.test(String(error.meta?.code))) parts.push(`db=${error.meta.code}`);
+  // a plain Error has no code/meta: String(undefined) would pass CODE, and error.meta.code would throw inside the catch handler
+  if (isObject && error.code != null && CODE.test(String(error.code))) parts.push(`code=${error.code}`);
+  if (isObject && error.meta?.code != null && CODE.test(String(error.meta.code))) parts.push(`db=${error.meta.code}`);
   const objects = isObject ? dbObjects(error.message) : [];
   if (objects.length) parts.push(`objects=${objects.join(",")}`);
   const at = isObject ? codeLocation(error.stack) : null;

@@ -6,6 +6,7 @@ import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
 import { getTerms, acceptTerms } from '../controllers/terms';
 import { createSupportReport } from '../controllers/support';
 import { listItGuides, itGuideFile } from '../controllers/itGuides';
+import { googleDriveCallback } from '../controllers/storageCallback';
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
@@ -74,6 +75,9 @@ router.post('/auth/mobile-identity', loginLimiter, exchangeMobileIdentity);
 
 // Open route for serving local files (no auth required because the URL itself acts as a capability, just like signed URLs)
 router.get('/files/local/:bucket/*', serveLocalFile);
+
+// Google Drive of the company (Kế toán › Thiết lập › Lưu trữ): Google's return after the SUPER_ADMIN's sign-in; the signed state is the check.
+router.get('/storage/google/callback', rateLimit({ windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false }), googleDriveCallback);
 
 // Apply authentication middleware to all routes below this line
 router.use(authenticate);

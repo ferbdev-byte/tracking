@@ -18,6 +18,7 @@ import { Prisma } from "@prisma/client";
 import { AccountingError, uuid, version } from "./rules";
 import * as workflow from "./workflow";
 import type { Actor } from "./workflow";
+import * as fileStore from "../storage/fileStore";
 
 type DB = Prisma.TransactionClient;
 type Reader = Pick<DB, "$queryRaw">;
@@ -141,17 +142,26 @@ export async function store(tx: DB, actor: Actor, file: { buffer: Buffer; origin
   const meta = await cleanMeta(tx, actor, input, NO_META);
   const sha256 = createHash("sha256").update(b).digest("hex");
   const name = safeName(file.originalname, mime);
-  const id = randomUUID();
-  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId","expiresAt")
-    VALUES (${id},${actor.organizationId},${name},${mime},${b},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId},${meta.expiresAt}::date)
-    ON CONFLICT ("organizationId","sha256") DO NOTHING`;
-  if (!count) {
+  const stored = async () => {
     const old = await tx.$queryRaw<any[]>`SELECT "id","name","mime","kind","partyId",to_char("docDate",'YYYY-MM-DD') AS "docDate","note","contractId",to_char("expiresAt",'YYYY-MM-DD') AS "expiresAt" FROM "AccountingFile" WHERE "organizationId"=${actor.organizationId} AND "sha256"=${sha256}`;
     const o = old[0];
-    return { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, expiresAt: o.expiresAt as string | null, already: true };
+    return o && { id: o.id as string, name: o.name as string, mime: o.mime as string, size: b.length, sha256, kind: o.kind as Kind, partyId: o.partyId as string | null, docDate: o.docDate as string | null, note: o.note as string, contractId: o.contractId as string | null, expiresAt: o.expiresAt as string | null, already: true };
+  };
+  // the same bytes again: nothing is uploaded a second time (to Drive or anywhere)
+  const before = await stored();
+  if (before) return before;
+  const at = await fileStore.save(tx, actor.organizationId, { bytes: b, name, mime });
+  const id = randomUUID();
+  const count = await tx.$executeRaw`INSERT INTO "AccountingFile" ("id","organizationId","name","mime","content","storage","externalId","byteSize","sha256","source","uploadedBy","kind","partyId","docDate","note","contractId","expiresAt")
+    VALUES (${id},${actor.organizationId},${name},${mime},${at.content},${at.storage},${at.externalId},${at.byteSize},${sha256},${source},${actor.id},${meta.kind},${meta.partyId},${meta.docDate}::date,${meta.note},${meta.contractId},${meta.expiresAt}::date)
+    ON CONFLICT ("organizationId","sha256") DO NOTHING`;
+  if (!count) {
+    // someone stored the same bytes at the same moment: theirs is kept, this Drive copy is removed
+    await fileStore.discard(tx, actor.organizationId, at).catch(() => undefined);
+    return (await stored())!;
   }
   await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
-    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, ...meta })},NOW())`;
+    VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_UPLOAD','AccountingFile',${id},${JSON.stringify({ name, mime, bytes: b.length, sha256, source, storage: at.storage, ...meta })},NOW())`;
   return { id, name, mime, size: b.length, sha256, ...meta, already: false };
 }
 
@@ -235,7 +245,7 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
   const link = (e: Prisma.Sql) => Prisma.sql`json_build_object('entryId',${e}."id",'title',${e}."title",'amount',${e}."amount"::text,'date',to_char(${e}."date",'YYYY-MM-DD'),'partyId',${e}."partyId",'contractId',${e}."contractId")`;
   const name = (u: Prisma.Sql) => Prisma.sql`COALESCE(NULLIF(TRIM(${u}."fullName"),''),${u}."username")`;
   const rows = await db.$queryRaw<any[]>`WITH items AS (
-      SELECT 'FILE'::text AS "origin",f."id",f."name",f."mime",octet_length(f."content")::int AS "size",f."kind",f."partyId",p."name" AS "partyName",
+      SELECT 'FILE'::text AS "origin",f."id",f."name",f."mime",COALESCE(octet_length(f."content"),f."byteSize")::int AS "size",f."kind",f."partyId",p."name" AS "partyName",
         to_char(f."docDate",'YYYY-MM-DD') AS "docDate",f."note",f."source",f."createdAt",${name(Prisma.sql`u`)} AS "uploadedByName",
         f."contractId",k."code" AS "contractCode",to_char(f."expiresAt",'YYYY-MM-DD') AS "expiresAt",
         COALESCE((SELECT json_agg(${link(Prisma.sql`e`)} ORDER BY d."createdAt")
@@ -247,7 +257,7 @@ async function items(db: Reader, actor: Actor, query: any, limit: number, offset
         LEFT JOIN "AccountingContract" k ON k."id"=f."contractId" AND k."organizationId"=f."organizationId"
       WHERE f."organizationId"=${org}
       UNION ALL
-      SELECT 'ENTRY'::text,d."id",d."name",d."mime",octet_length(d."content")::int,NULL,e."partyId",COALESCE(p."name",NULLIF(e."party",'')),
+      SELECT 'ENTRY'::text,d."id",d."name",d."mime",COALESCE(octet_length(d."content"),d."byteSize")::int,NULL,e."partyId",COALESCE(p."name",NULLIF(e."party",'')),
         to_char(e."date",'YYYY-MM-DD'),'',NULL::text,d."createdAt",
         (SELECT ${name(Prisma.sql`hu`)} FROM "AccountingHistory" h JOIN "User" hu ON hu."id"=h."actorId"
           WHERE h."entryId"=d."entryId" AND h."organizationId"=d."organizationId" AND h."action"='DOCUMENT_ADD' AND h."detail"->>'sha256'=d."sha256"
@@ -296,9 +306,9 @@ export async function bundle(db: Pick<DB, "$queryRaw" | "$executeRaw">, actor: A
   /** The bytes of each paper, read one at a time (never all at once). */
   async function content(r: any): Promise<Buffer> {
     const got = r.origin === "FILE"
-      ? await db.$queryRaw<any[]>`SELECT "content" FROM "AccountingFile" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`
-      : await db.$queryRaw<any[]>`SELECT "content" FROM "AccountingDocument" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
-    return Buffer.from(got[0]?.content ?? []);
+      ? await db.$queryRaw<any[]>`SELECT "content","storage","externalId" FROM "AccountingFile" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`
+      : await db.$queryRaw<any[]>`SELECT "content","storage","externalId" FROM "AccountingDocument" WHERE "id"=${r.id} AND "organizationId"=${actor.organizationId}`;
+    return got[0] ? fileStore.load(db, actor.organizationId, got[0]) : Buffer.alloc(0);
   }
   return { rows, bytes, contents, content, name: (i: number) => zipName(i, rows[i].name) };
 }
@@ -318,7 +328,7 @@ function normalizeWords(s: string) {
 export async function list(db: Reader, actor: Actor, which: "waiting" | "all") {
   if (!(await hasFiles(db))) return [];
   const waiting = which === "waiting" ? Prisma.sql` AND NOT EXISTS (SELECT 1 FROM "AccountingDocument" d WHERE d."fileId"=f."id" AND d."organizationId"=f."organizationId")` : Prisma.empty;
-  return db.$queryRaw<any[]>`SELECT f."id",f."name",f."mime",octet_length(f."content")::int AS size,f."source",f."createdAt",
+  return db.$queryRaw<any[]>`SELECT f."id",f."name",f."mime",COALESCE(octet_length(f."content"),f."byteSize")::int AS size,f."source",f."createdAt",
       COALESCE(NULLIF(TRIM(u."fullName"),''),u."username") AS "uploadedByName",
       COALESCE((SELECT json_agg(json_build_object('entryId',d."entryId",'title',e."title",'amount',e."amount"::text) ORDER BY d."createdAt")
         FROM "AccountingDocument" d JOIN "AccountingEntry" e ON e."id"=d."entryId" AND e."organizationId"=d."organizationId"
@@ -331,11 +341,12 @@ export async function list(db: Reader, actor: Actor, which: "waiting" | "all") {
 /** One stored file's bytes, for opening it (every view is written to the audit log). */
 export async function read(db: Pick<DB, "$queryRaw" | "$executeRaw">, actor: Actor, id: string) {
   await requireTable(db);
-  const rows = await db.$queryRaw<any[]>`SELECT "id","name","mime","content" FROM "AccountingFile" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId}`;
+  const rows = await db.$queryRaw<any[]>`SELECT "id","name","mime","content","storage","externalId" FROM "AccountingFile" WHERE "id"=${uuid(id)} AND "organizationId"=${actor.organizationId}`;
   if (!rows.length) throw new AccountingError("Không tìm thấy tệp.", 404);
+  const content = await fileStore.load(db, actor.organizationId, rows[0]);
   await db.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata","timestamp")
     VALUES (${randomUUID()},${actor.organizationId},${actor.id},'ACCOUNTING_FILE_VIEW','AccountingFile',${rows[0].id},${JSON.stringify({ name: rows[0].name })},NOW())`;
-  return { name: rows[0].name as string, mime: rows[0].mime as string, content: Buffer.from(rows[0].content) };
+  return { name: rows[0].name as string, mime: rows[0].mime as string, content };
 }
 
 /**

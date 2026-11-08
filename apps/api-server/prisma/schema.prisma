@@ -867,6 +867,10 @@ model AccountingDocument {
  content Bytes?
  sha256 String
  fileId String?
+ /// 'DB' (bytes in content) or 'GOOGLE_DRIVE' (bytes in the company's Drive, file id in externalId) — migration 20261121090000
+ storage String @default("DB")
+ externalId String?
+ byteSize Int?
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  entry AccountingEntry @relation(fields: [entryId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
  organization Organization @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)

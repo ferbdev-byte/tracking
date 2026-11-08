@@ -85,6 +85,8 @@ async function main() {
     for (const s of secrets) assert.ok(!line.includes(s), `leaked: ${s}`);
     assert.doesNotMatch(line, /search|Bearer|cookie|Key \(|already exists/);
     assert.equal(unexpectedErrorLine('bank', { method: 'GET', baseUrl: '/api/v1/bank-integration', route: { path: /x/ as any }, originalUrl: `/api/v1/bank-integration/x/${secrets[2]}?q=${secrets[3]}` }, 'boom'), '[bank] GET /api/v1/bank-integration/x/:param failed: name=string');
+    // a plain Error (no code, no meta) — e.g. Google Drive not answering — is logged, never throws inside the catch handler
+    assert.match(unexpectedErrorLine('storage', { method: 'GET', originalUrl: `/api/v1/storage/google/callback?code=${secrets[2]}` }, new Error(secrets[3])), /^\[storage\] GET \/api\/v1\/storage\/google\/callback failed: name=Error( at=\S+)?$/);
   });
 
   await test('an unexpected database failure on a money API is logged once, without the request values; the user gets the safe 503', async () => {
