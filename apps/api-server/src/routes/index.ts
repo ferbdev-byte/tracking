@@ -5,6 +5,7 @@ import { getMySessions, revokeMySession } from '../controllers/mySessions';
 import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
 import { getTerms, acceptTerms } from '../controllers/terms';
 import { createSupportReport } from '../controllers/support';
+import { listItGuides, itGuideFile } from '../controllers/itGuides';
 import { Router } from 'express';
 import multer from 'multer';
 import rateLimit from 'express-rate-limit';
@@ -166,6 +167,9 @@ router.get('/salary-advances/mine', async (req, res) => {
 // Hỗ trợ & báo lỗi từ mobile: không thêm bảng — ghi AuditLog + thông báo SUPER_ADMIN/IT.
 const supportReportLimiter = rateLimit({ windowMs: 10 * 60000, limit: 5, standardHeaders: true, legacyHeaders: false, keyGenerator: req => `${(req as any).authUser?.organizationId}:${(req as any).authUser?.id}`, message: { error: 'Bạn đã gửi quá nhiều báo cáo. Vui lòng thử lại sau ít phút.', code: 'SUPPORT_RATE_LIMITED' } });
 router.post('/support/report', supportReportLimiter, createSupportReport);
+// Hướng dẫn kỹ thuật (video nối SePay…): IT role only, checked in the controller.
+router.get('/it-guides', listItGuides);
+router.get('/it-guides/:id/:kind', itGuideFile);
 
 // Payroll System (Giai đoạn 1: Backend API & Database)
 import payrollRouter, { adminPayrollRouter } from './payroll';
