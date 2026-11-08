@@ -31,7 +31,8 @@ Docker Desktop không khởi động ("dockerInference: The file cannot be acces
 2. `npm test` dừng ở test lỗi đầu tiên → chạy thêm `npm run test:all` (chạy mọi `tests/*.test.ts|cjs`, không dừng, in bảng tổng).
 3. `npm run build`.
 4. Đổi giao diện: chạy web thử với API thử (`node scripts/dev-e2e-local.cjs` trong `apps/api-server` và `apps/web-admin`), mở bằng trình duyệt tích hợp tại `http://localhost:<port>` (không dùng 127.0.0.1), chụp màn hình vào `docs/<khu-vực>/giai-doan-N/`. Tài khoản thử theo file seed; không ghi mật khẩu.
-5. Cố ý đổi chữ trên giao diện thì test đang khớp chữ đó phải được sửa trong cùng commit (ví dụ `calm-header.test.ts` khớp bảng tiêu đề trang, `nav-items.test.ts` khớp menu).
+5. Đổi phần Kế toán (web hoặc API): chạy **Kế toán ảo** — `PLAYWRIGHT_CORE=<…>/playwright-core node scripts/ui-checks/run-accountant-bot.cjs` (tự dựng database thử mới, chạy web + API thử, làm 13 việc của chủ và kế toán trên giao diện thật rồi kiểm kết quả qua API, dọn dẹp; ~6 phút). Phải 13/13. Thêm `node scripts/ui-checks/align-audit.cjs` khi đổi bố cục (0 chỗ lệch).
+6. Cố ý đổi chữ trên giao diện thì test đang khớp chữ đó phải được sửa trong cùng commit (ví dụ `calm-header.test.ts` khớp bảng tiêu đề trang, `nav-items.test.ts` khớp menu).
 
 ## Mobile (`apps/mobile`)
 - `npx tsc --noEmit`, rồi chạy các `tests/*.cjs` liên quan: `node tests/<ten>.test.cjs` (chạy hết: `for f in tests/*.cjs; do node "$f" || echo "FAIL $f"; done`).
