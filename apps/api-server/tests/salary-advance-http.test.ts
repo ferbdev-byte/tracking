@@ -288,6 +288,60 @@ async function main() {
     const missing = tasks.json.groups.find((g: any) => g.id === 'MISSING_DOCUMENT');
     assert.ok(!missing || !missing.items.some((i: any) => i.id === a2.entryId));
   });
+
+  // ── the note (09/11/2026): office-only text on the money record ──
+  await test('note: saved on the money record and listed for the office; never shown to the employee (app list, notifications)', async () => {
+    const e4 = await mk('e4', orgA, 'USER', empRole.id);
+    const tE4 = await login(e4.username);
+    const nb = randomUUID();
+    const r = await call(tKT, 'POST', '/accounting/salary-advances/batch', { batchId: nb, items: [{ userId: e4.id, amount: '300000', note: '  Ứng tiền thuốc cho mẹ  ' }] });
+    assert.equal(r.status, 201, r.text);
+    const row: any = (await advancesOf(orgA)).find((a) => a.batchId === nb);
+    const entry: any[] = await db.$queryRawUnsafe(`SELECT "note" FROM "AccountingEntry" WHERE "id"=$1`, row.entryId);
+    assert.equal(entry[0].note, 'Ứng tiền thuốc cho mẹ', 'trimmed, on the money record');
+    for (const t of [tKT, tSA]) {
+      const list = await call(t, 'GET', '/accounting/salary-advances');
+      assert.equal(list.json.data.find((a: any) => a.id === row.id).note, 'Ứng tiền thuốc cho mẹ');
+      assert.equal(list.json.data.find((a: any) => a.id === a2.id).note, '', 'an advance without a note lists an empty note');
+    }
+    const mine = await call(tE4, 'GET', '/salary-advances/mine');
+    assert.equal(mine.status, 200); assert.equal(mine.json.data.length, 1);
+    assert.ok(!('note' in mine.json.data[0]) && !JSON.stringify(mine.json).includes('thuốc'), 'the employee never sees the office note');
+    const app = await call(tE4, 'GET', '/notifications/my');
+    assert.ok(!JSON.stringify(app.json).includes('thuốc'), 'nor in the notification');
+    assert.ok(!(await notesOf(e4.id)).some((n) => `${n.title} ${n.body}`.includes('thuốc')));
+    const audit = await db.auditLog.findMany({ where: { organizationId: orgA, action: 'SALARY_ADVANCE_CONFIRMED', resourceId: nb } });
+    assert.equal(audit.length, 1); assert.ok(!String(audit[0].metadata).includes('thuốc'), 'nor in the audit log metadata');
+  });
+
+  await test('note: resending the same confirmation is accepted once; a different note or amount is refused; bad notes create nothing', async () => {
+    const e5 = await mk('e5', orgA, 'USER', empRole.id);
+    const nb = randomUUID();
+    const body = (note: unknown, amount = '250000') => ({ batchId: nb, items: [{ userId: e5.id, amount, note }] });
+    assert.equal((await call(tKT, 'POST', '/accounting/salary-advances/batch', body('Ứng giữa tháng'))).status, 201);
+    const same = await call(tKT, 'POST', '/accounting/salary-advances/batch', body('Ứng giữa tháng'));
+    assert.equal(same.status, 200, same.text); assert.equal(same.json.created.length, 0); assert.equal(same.json.existing.length, 1);
+    const otherNote = await call(tKT, 'POST', '/accounting/salary-advances/batch', body('Ứng cuối tháng'));
+    assert.equal(otherNote.status, 409, otherNote.text); assert.equal(otherNote.json.code, 'BATCH_CHANGED');
+    assert.equal((await call(tKT, 'POST', '/accounting/salary-advances/batch', body('', '250000'))).status, 409, 'dropping the note on resend is a change too');
+    const before = (await advancesOf(orgA)).length;
+    for (const bad of ['x'.repeat(501), 123, { a: 1 }]) {
+      const res = await call(tKT, 'POST', '/accounting/salary-advances/batch', { batchId: randomUUID(), items: [{ userId: e5.id, amount: '1000', note: bad }] });
+      assert.equal(res.status, 400, `${JSON.stringify(bad).slice(0, 20)} → ${res.status} ${res.text}`);
+    }
+    assert.equal((await advancesOf(orgA)).length, before, 'nothing created by a refused note');
+    assert.equal((await advancesOf(orgA)).filter((a) => a.userId === e5.id).length, 1, 'one advance for e5 in total');
+  });
+
+  await test('note: another organisation can neither read nor add notes to these advances', async () => {
+    const xa = await mk('xa', orgB, 'ACCOUNTANT', accRole.id);
+    const tXA = await login(xa.username);
+    const list = await call(tXA, 'GET', '/accounting/salary-advances');
+    assert.equal(list.status, 200, list.text);
+    assert.ok(!JSON.stringify(list.json).includes('thuốc') && !JSON.stringify(list.json).includes('giữa tháng'));
+    const into = await call(tXA, 'POST', '/accounting/salary-advances/batch', { batchId: randomUUID(), items: [{ userId: e1.id, amount: '1000', note: 'chéo tổ chức' }] });
+    assert.ok(into.status === 400 || into.status === 404, `${into.status} ${into.text}`);
+  });
 }
 
 main()

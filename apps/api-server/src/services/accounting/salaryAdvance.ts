@@ -51,9 +51,10 @@ const LIST_SQL = (where: Prisma.Sql) => Prisma.sql`SELECT sa."id",sa."userId",sa
     COALESCE(NULLIF(TRIM(c."fullName"),''),c."username") AS "createdByName",
     COALESCE(NULLIF(TRIM(t."fullName"),''),t."username") AS "transferredByName",
     pp."name" AS "payrollPeriodName",ps."salaryStatus" AS "payrollSlipStatus",
-    (${STATE_SQL}) AS state
+    (${STATE_SQL}) AS state,COALESCE(e."note",'') AS note
   FROM "SalaryAdvance" sa
   JOIN "User" u ON u."id"=sa."userId"
+  LEFT JOIN "AccountingEntry" e ON e."id"=sa."entryId" AND e."organizationId"=sa."organizationId"
   JOIN "User" c ON c."id"=sa."createdBy"
   LEFT JOIN "User" t ON t."id"=sa."transferredBy"
   LEFT JOIN "PayrollSlip" ps ON ps."id"=sa."payrollSlipId"
@@ -74,7 +75,7 @@ export async function list(db: Pick<DB, "$queryRaw">, actor: Actor, month?: stri
 export async function mine(db: Pick<DB, "$queryRaw">, user: { id: string; organizationId: string }) {
   if (!(await hasSalaryAdvances(db))) return [];
   const rows = await db.$queryRaw<any[]>(LIST_SQL(Prisma.sql`sa."organizationId"=${user.organizationId} AND sa."userId"=${user.id}`));
-  // the employee sees amount, date, state and payroll period; not who in the office typed it
+  // the employee sees amount, date, state and payroll period; not who in the office typed it, nor the office's note
   return rows.map(({ id, amount, advanceDate, state, transferredAt, payrollPeriodName }) => ({ id, amount, advanceDate, state, transferredAt, payrollPeriodName }));
 }
 
@@ -92,7 +93,8 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
   if (!items.length) throw new AccountingError("Chọn ít nhất một nhân viên và nhập số tiền ứng.", 400);
   if (items.length > MAX_PER_BATCH) throw new AccountingError(`Mỗi lần xác nhận tối đa ${MAX_PER_BATCH} nhân viên.`, 400);
   const date = input?.date ? actualDate(input.date) : today();
-  const wanted = items.map((i) => ({ userId: text(i?.userId, 100), amount: parseAmount(String(i?.amount ?? "")) }));
+  // the note (optional) is the money record's own note: office-only, never in the employee's notification or app
+  const wanted = items.map((i) => ({ userId: text(i?.userId, 100), amount: parseAmount(String(i?.amount ?? "")), note: text(i?.note ?? "", 500, false) }));
   if (new Set(wanted.map((w) => w.userId)).size !== wanted.length) throw new AccountingError("Một nhân viên chỉ được nhập một lần trong mỗi lần xác nhận.", 400);
   const people = await tx.$queryRaw<any[]>`SELECT "id",COALESCE(NULLIF(TRIM("fullName"),''),"username") AS name FROM "User"
     WHERE "organizationId"=${actor.organizationId} AND "isActive"=TRUE AND "id" IN (${Prisma.join(wanted.map((w) => w.userId))})`;
@@ -105,10 +107,12 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
   const notified: string[] = [];
   for (const w of wanted) {
     const id = stableId("salary-advance", actor.organizationId, batchId, w.userId);
-    const prior = await tx.$queryRaw<any[]>`SELECT "id","amount"::text AS amount FROM "SalaryAdvance" WHERE "organizationId"=${actor.organizationId} AND "batchId"=${batchId} AND "userId"=${w.userId} FOR UPDATE`;
+    const prior = await tx.$queryRaw<any[]>`SELECT sa."id",sa."amount"::text AS amount,COALESCE(e."note",'') AS note FROM "SalaryAdvance" sa
+      LEFT JOIN "AccountingEntry" e ON e."id"=sa."entryId" AND e."organizationId"=sa."organizationId"
+      WHERE sa."organizationId"=${actor.organizationId} AND sa."batchId"=${batchId} AND sa."userId"=${w.userId} FOR UPDATE OF sa`;
     if (prior.length) {
-      if (BigInt(prior[0].amount) !== w.amount)
-        throw new AccountingError("Lần xác nhận này đã được lưu với số tiền khác. Tải lại trang để xem danh sách ứng lương.", 409, { code: "BATCH_CHANGED" });
+      if (BigInt(prior[0].amount) !== w.amount || prior[0].note !== w.note)
+        throw new AccountingError("Lần xác nhận này đã được lưu với số tiền hoặc ghi chú khác. Tải lại trang để xem danh sách ứng lương.", 409, { code: "BATCH_CHANGED" });
       existing.push(prior[0].id);
       continue;
     }
@@ -117,7 +121,7 @@ export async function confirmBatch(tx: DB, actor: Actor, input: any) {
     // the money record: an ordinary expense recorded directly by the accountant (same rules, history and checks as any expense)
     await workflow.create(tx, actor, {
       id: entryId, kind: "EXPENSE", title: `Ứng lương ${name}`, party: name, category: SALARY_ADVANCE_CATEGORY,
-      amount: w.amount.toString(), date, note: "", missingDocumentReason: SALARY_ADVANCE_NO_DOCUMENT,
+      amount: w.amount.toString(), date, note: w.note, missingDocumentReason: SALARY_ADVANCE_NO_DOCUMENT,
     });
     const v = await tx.$queryRaw<any[]>`SELECT "version" FROM "AccountingEntry" WHERE "id"=${entryId} AND "organizationId"=${actor.organizationId}`;
     await workflow.transition(tx, actor, entryId, { action: "POST", version: v[0].version, note: "Ứng lương đã xác nhận" });
