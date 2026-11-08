@@ -170,9 +170,8 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
               {selection.length > 0 && <span className="acct-caption"> · {selection.map((s) => nameOf(s.userId)).filter(Boolean).slice(0, 3).join(", ")}{selection.length > 3 ? "…" : ""}</span>}
             </p>
             <label className="acct-label" style={{ margin: 0, flex: "1 1 260px" }}>
-              Ghi chú (không bắt buộc)
+              Ghi chú (không bắt buộc, nhân viên không thấy)
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} disabled={busy} placeholder="Ví dụ: ứng giữa tháng 11" className={inputStyle} />
-              <span className="acct-caption">Ghi cho cả lần xác nhận này. Chỉ kế toán và chủ thấy, nhân viên không thấy.</span>
             </label>
             <button type="button" className={primaryStyle} disabled={busy || !selection.length} onClick={() => void confirm()}>
               <Check size={16} aria-hidden="true" />
@@ -184,16 +183,16 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
       )}
 
       <section className="acct-card acct-card--flat" aria-labelledby="sa-list">
-        <div className="acct-grph" style={{ alignItems: "center" }}>
+        <div className="acct-grph" style={{ alignItems: "flex-end" }}>
           <div className="mr-auto min-w-0">
             <h2 id="sa-list" className="acct-h2">Danh sách ứng lương</h2>
             <p className="acct-caption">{waiting.length ? `${waiting.length} khoản đang chờ chuyển khoản · ${money(waiting.reduce((n, r) => n + BigInt(r.amount), BigInt(0)).toString())}` : "Không có khoản nào đang chờ chuyển khoản trong tháng này"}</p>
           </div>
           <label className="acct-label" style={{ margin: 0 }}>
             Tháng
-            <input type="month" value={month} min="2000-01" max="2099-12" onChange={(e) => setMonth(e.target.value)} className={inputStyle} style={{ width: 200, minHeight: 36 }} />
+            <input type="month" value={month} min="2000-01" max="2099-12" onChange={(e) => setMonth(e.target.value)} className={inputStyle} style={{ width: 200 }} />
           </label>
-          <button type="button" className={`${buttonStyle} acct-btn--sm`} onClick={() => void loadList()} aria-label="Tải lại danh sách ứng lương"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
+          <button type="button" className={buttonStyle} onClick={() => void loadList()} aria-label="Tải lại danh sách ứng lương"><RefreshCw size={14} aria-hidden="true" /> Tải lại</button>
         </div>
         <div className="acct-seg" style={{ margin: "12px 16px" }} role="group" aria-label="Lọc theo trạng thái">
           {[["ALL", "Tất cả"], ...Object.entries(ADVANCE_STATE).map(([k, v]) => [k, v.label])].map(([k, label]) => (

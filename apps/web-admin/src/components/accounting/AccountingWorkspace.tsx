@@ -962,7 +962,7 @@ export default function AccountingWorkspace() {
       )}
       {module !== "overview" && !(module === "advances" && advanceTab === "salary") && (
         <section className="acct-card acct-card--flat" aria-labelledby="entries-title">
-          <div className="acct-grph" style={{ alignItems: "center" }}>
+          <div className="acct-grph" style={{ alignItems: "flex-end" }}>
             <div className="mr-auto min-w-0">
               <h2 id="entries-title" className="acct-h2">
                 {LIST_TITLE[module] ?? "Hồ sơ"}
@@ -986,7 +986,7 @@ export default function AccountingWorkspace() {
                   setPage(0);
                 }}
                 className={inputStyle}
-                style={{ width: 216, minHeight: 36 }}
+                style={{ width: 216 }}
               />
             </label>}
             <input
@@ -997,13 +997,13 @@ export default function AccountingWorkspace() {
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
               className={inputStyle}
-              style={{ width: "min(300px, 100%)" }}
+              style={{ width: "min(260px, 100%)" }}
             />
             <button
               type="button"
               onClick={() => void load()}
               disabled={busy || loading}
-              className={`${buttonStyle} acct-btn--sm`}
+              className={buttonStyle}
               aria-label="Tải lại danh sách hồ sơ và số liệu"
             >
               <RefreshCw size={15} aria-hidden="true" />

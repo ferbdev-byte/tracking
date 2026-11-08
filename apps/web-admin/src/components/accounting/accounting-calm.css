@@ -72,6 +72,8 @@
   align-items: center;
   gap: 8px;
 }
+/* a labelled field among the buttons (label above the box): the buttons sit level with the box, not with the label */
+.acct-actions:has(> .acct-label) { align-items: flex-end; }
 
 /* ── Chữ ── */
 .acct-muted { color: var(--calm-ink-muted); }
@@ -219,6 +221,8 @@
   color: var(--calm-ink-muted);
 }
 .acct-label > .acct-input, .acct-label > .acct-textarea, .acct-label > select, .acct-label > input { margin-top: 4px; }
+/* the same gap when the box sits in a wrapper (the partner picker), so a row of filters lines up */
+.acct-label > span > .acct-input:first-child { margin-top: 4px; }
 .acct-field { margin-bottom: 12px; min-width: 0; }
 .acct-hint { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-ink-subtle); }
 .acct-error { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--calm-danger-text); font-weight: 500; }
@@ -409,7 +413,8 @@ select.acct-input { padding-right: 28px; }
 .acct-table td {
   padding: 14px 16px;
   border-top: 1px solid var(--calm-line);
-  vertical-align: top;
+  /* every cell of a row on one centre line: a 40px input or button beside one or two lines of text stays level with them */
+  vertical-align: middle;
   color: var(--calm-ink);
 }
 .acct-table tbody tr:hover { background: var(--calm-canvas); }
@@ -624,9 +629,10 @@ select.acct-input { padding-right: 28px; }
 .acct-sa-search .acct-input { width: min(320px, 70vw); }
 .acct-sa-pick { max-height: 52vh; overflow: auto; border-top: 1px solid var(--calm-line); }
 .acct-sa-pick tr[aria-selected="true"] td { background: var(--calm-navy-tint); }
-.acct-sa-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--calm-line); background: var(--calm-surface); }
+.acct-sa-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--calm-line); background: var(--calm-surface); }
 .acct-sa-pay { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
-.acct-input--big { font-size: 18px; min-height: 44px; font-variant-numeric: tabular-nums; }
+/* the amount stands out by its size of type, not by a taller box: it stays level with the date or account beside it */
+.acct-input--big { font-size: 18px; font-variant-numeric: tabular-nums; }
 
 /* ── Ghi nhanh (làm lại Kế toán, đợt 1): one typed line, what was understood, one question at a time ── */
 .acct-quickline-row { display: flex; gap: 8px; align-items: stretch; }
