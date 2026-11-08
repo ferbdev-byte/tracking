@@ -9,7 +9,8 @@ Nhánh `feat/accountant-bank-feed`, tách từ `origin/main` bbf22345.
   - **Lê Thanh Duy**: tài khoản bơm tiền, khoảng 100 tr mỗi tuần.
   - **Tài khoản kế toán**: tài khoản cần theo dõi từng giao dịch.
 - Kế toán chuyển tiền trên app ACB như bình thường. Không phải chụp màn hình giao dịch, không phải gõ lại.
-- Tài khoản kế toán là **tài khoản cá nhân của kế toán**, vì công ty không mở được tài khoản doanh nghiệp. Khi kế toán nghỉ việc, công ty phải không mất gì. Chủ dặn: "làm chắc phần này".
+- Tài khoản kế toán là **tài khoản cá nhân của kế toán**. Khi kế toán nghỉ việc, công ty phải không mất gì. Chủ dặn: "làm chắc phần này".
+  - Sửa ngày 09/11: bản trước ghi thêm "vì công ty không mở được tài khoản doanh nghiệp". Chủ chưa từng nói câu đó. Ngày 04/11 chủ xác nhận công ty **có** ACB doanh nghiệp riêng, dùng cho VAT, bảo hiểm, đấu giá và giao dịch với Nhà nước (`docs/financial-audit/22-CORRECTED-OPERATING-MODEL-RECONCILIATION-FIRST.md`, mục 1.0). Chi hằng ngày từ tài khoản đó hay từ ACB của kế toán là việc chủ quyết; đổi sang tài khoản doanh nghiệp không cần sửa code.
 - Thêm tài khoản bằng một nút, không phải làm nhiều bước.
 
 ## Cách làm (dùng lại cái đã có, không dựng hệ thống thứ hai)

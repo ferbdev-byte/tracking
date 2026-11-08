@@ -2,8 +2,8 @@ import { Prisma } from "@prisma/client";
 import { AccountingError, isAccountingOwner } from "./rules";
 
 /**
- * Người giữ tài khoản (07/11/2026). The company cannot open a business account, so the accountant's own ACB account carries the
- * company's spending. The SUPER_ADMIN names its keeper; outside the SUPER_ADMIN, only that keeper confirms what the account's
+ * Người giữ tài khoản (07/11/2026). The accountant's own ACB account carries the company's day-to-day spending (the company's
+ * business ACB account handles VAT, insurance and state dealings; the owner may move spending there later). The SUPER_ADMIN names its keeper; outside the SUPER_ADMIN, only that keeper confirms what the account's
  * movements are — on that account only, never as personal money, never another account (the funder's stays owner-only).
  * Clearing the keeper ("Thôi giao", when the accountant leaves) removes the access at once and deletes nothing.
  */
