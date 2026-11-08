@@ -40,6 +40,7 @@ export function WaitingRow({ a, onDone }: { a: AdvanceRow; onDone: (msg: string)
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={s.strong}>{a.employeeName}</Text>
           <Text style={s.hint}>{formatDong(a.amount)} · ngày {dayLabel(a.advanceDate)}</Text>
+          {a.note ? <Text style={s.hint}>Ghi chú: {a.note}</Text> : null}
         </View>
         <Chip label={st.label} tone={st.tone} />
       </View>
@@ -63,6 +64,7 @@ export default function AdvancePayScreen({ navigation }: any) {
   const [peopleError, setPeopleError] = useState<unknown>(null);
   const [rows, setRows] = useState<AdvanceRow[] | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [note, setNote] = useState('');
   const [search, setSearch] = useState('');
   const [batchId, setBatchId] = useState(() => String(uuid.v4()));
   const [busy, setBusy] = useState(false);
@@ -91,11 +93,11 @@ export default function AdvancePayScreen({ navigation }: any) {
     if (!items.length || busy) return;
     setBusy(true); setError(null); setNotice(null);
     try {
-      const r = await confirmAdvances(batchId, items);
+      const r = await confirmAdvances(batchId, items, note);
       hapticFeedback.success();
       const n = r.created.length + r.existing.length;
       setNotice(`Đã ghi nhận ứng lương cho ${n} người, tổng ${formatDong(total)}. Mỗi người nhận một thông báo trên app.`);
-      setAmounts({}); setBatchId(String(uuid.v4()));
+      setAmounts({}); setNote(''); setBatchId(String(uuid.v4()));
       setRows(await getAdvances(monthKey()).catch(() => rows));
     } catch (e) { setError(sendError(e, 'Chưa ghi nhận được ứng lương')); } finally { setBusy(false); }
   };
@@ -129,6 +131,8 @@ export default function AdvancePayScreen({ navigation }: any) {
             </View>
           ))}</Card>}
 
+        <TextInput style={s.input} value={note} onChangeText={setNote} maxLength={500} editable={!busy} placeholder="Ghi chú (không bắt buộc), ví dụ: ứng giữa tháng 11"
+          placeholderTextColor={c.inkSubtle} accessibilityLabel="Ghi chú cho lần ứng lương này" accessibilityHint="Chỉ kế toán và chủ thấy, nhân viên không thấy" />
         {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
         <Button title={items.length ? `Xác nhận ứng lương ${formatDong(total)} (${items.length} người)` : 'Nhập số tiền để xác nhận'} size="lg" onPress={confirm}
           loading={busy} disabled={busy || !items.length} accessibilityHint="Ghi nhận khoản ứng cho từng người đã nhập tiền và gửi thông báo cho họ" />

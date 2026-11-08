@@ -44,6 +44,8 @@ export interface AdvanceEmployee { id: string; name: string; username: string; e
 export interface AdvanceRow {
   id: string; userId: string; entryId: string; amount: string; advanceDate: string; state: string; employeeName: string;
   employeeCode: string | null; transferredAt: string | null; inBooks: boolean;
+  /** The office's note on the advance ("" when none); the employee's own list never has it. */
+  note?: string;
 }
 /** Active accounts of the organisation, each with the advance not yet deducted by a published payslip. */
 export async function getAdvanceEmployees(): Promise<AdvanceEmployee[]> {
@@ -55,9 +57,10 @@ export async function getAdvances(month: string): Promise<AdvanceRow[]> {
   const res = await axios.get(`${API_URL}/api/v1/accounting/salary-advances`, { headers: await auth(), params: { month }, timeout: 30000 });
   return res.data?.data || [];
 }
-/** One confirmation for several employees; the same batchId sent again never creates a second advance. */
-export async function confirmAdvances(batchId: string, items: { userId: string; amount: string }[]) {
-  const res = await axios.post(`${API_URL}/api/v1/accounting/salary-advances/batch`, { batchId, items }, { headers: await auth(), timeout: 60000 });
+/** One confirmation for several employees; the same batchId sent again never creates a second advance. An optional note goes on each. */
+export async function confirmAdvances(batchId: string, items: { userId: string; amount: string }[], note = '') {
+  const body = { batchId, items: note.trim() ? items.map(i => ({ ...i, note: note.trim() })) : items };
+  const res = await axios.post(`${API_URL}/api/v1/accounting/salary-advances/batch`, body, { headers: await auth(), timeout: 60000 });
   return res.data as { batchId: string; created: string[]; existing: string[]; notified: string[] };
 }
 /** Same reference as the web ("CK-UL-" + 8 characters of the advance id): pressing twice records one transfer. */

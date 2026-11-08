@@ -35,6 +35,7 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
   const [accounts, setAccounts] = useState<CatalogAccount[] | null>(null);
   const [q, setQ] = useState("");
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [batchId, setBatchId] = useState(() => crypto.randomUUID());
   const [month, setMonth] = useState(today().slice(0, 7));
@@ -65,10 +66,12 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
     if (problems.length || !selection.length) { setShowErrors(true); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const r = await call("/salary-advances/batch", { method: "POST", body: JSON.stringify({ batchId, items: selection }) });
+      // one note for this confirmation, stored on each advance's money record (office-only)
+      const items = note.trim() ? selection.map((s) => ({ ...s, note: note.trim() })) : selection;
+      const r = await call("/salary-advances/batch", { method: "POST", body: JSON.stringify({ batchId, items }) });
       const count = r.created.length + r.existing.length;
       setNotice(`Đã ghi nhận ${count} khoản ứng lương, tổng ${money(total.toString())}. ${r.created.length ? "Mỗi nhân viên đã có thông báo trong ứng dụng." : "Lần xác nhận này đã được lưu trước đó, không tạo thêm."} Bước tiếp: chuyển khoản, rồi bấm “Đã chuyển khoản” ở danh sách bên dưới.`);
-      setPicked({}); setAmounts({}); setShowErrors(false); setBatchId(crypto.randomUUID());
+      setPicked({}); setAmounts({}); setNote(""); setShowErrors(false); setBatchId(crypto.randomUUID());
       setMonth(today().slice(0, 7));
       await loadList();
       call("/salary-advances/employees").then((d) => setPeople(d.data)).catch(() => undefined);
@@ -166,6 +169,11 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
               Đã chọn <strong>{selection.length}</strong> người · Tổng tiền ứng <strong className="acct-num acct-navy">{money(total.toString())}</strong>
               {selection.length > 0 && <span className="acct-caption"> · {selection.map((s) => nameOf(s.userId)).filter(Boolean).slice(0, 3).join(", ")}{selection.length > 3 ? "…" : ""}</span>}
             </p>
+            <label className="acct-label" style={{ margin: 0, flex: "1 1 260px" }}>
+              Ghi chú (không bắt buộc)
+              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} disabled={busy} placeholder="Ví dụ: ứng giữa tháng 11" className={inputStyle} />
+              <span className="acct-caption">Ghi cho cả lần xác nhận này. Chỉ kế toán và chủ thấy, nhân viên không thấy.</span>
+            </label>
             <button type="button" className={primaryStyle} disabled={busy || !selection.length} onClick={() => void confirm()}>
               <Check size={16} aria-hidden="true" />
               {busy ? "Đang lưu…" : selection.length ? `Xác nhận ứng lương ${money(total.toString())}` : "Xác nhận ứng lương"}
@@ -205,7 +213,10 @@ export default function SalaryAdvancePanel({ canAct = true }: { canAct?: boolean
                   return (
                     <React.Fragment key={r.id}>
                       <tr>
-                        <td><p className="acct-strong" style={{ margin: 0 }}>{r.employeeName}</p><p className="acct-caption" style={{ margin: 0 }}>{r.employeeCode}</p></td>
+                        <td>
+                          <p className="acct-strong" style={{ margin: 0 }}>{r.employeeName}</p><p className="acct-caption" style={{ margin: 0 }}>{r.employeeCode}</p>
+                          {r.note && <p className="acct-caption" style={{ margin: "2px 0 0" }}>Ghi chú: {r.note}</p>}
+                        </td>
                         <td className="acct-td-num acct-num acct-strong">{money(r.amount)}</td>
                         <td>{dateLabel(r.advanceDate)}</td>
                         <td>

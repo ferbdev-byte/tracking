@@ -205,6 +205,7 @@ test("source contract: the everyday buttons open the one-screen form; Ứng ti�
   assert.ok(ws.includes(">Ứng lương</button>") && ws.includes(">Ứng tiền công việc</button>"));
   const panel = readFileSync(join(__dirname, "../src/components/accounting/SalaryAdvancePanel.tsx"), "utf8");
   assert.ok(panel.includes('"/salary-advances/batch"') && panel.includes("batchId"), "one confirmation, one batch id (a retry never duplicates)");
+  assert.ok(panel.includes("note: note.trim()") && panel.includes("Ghi chú: {r.note}") && panel.includes("nhân viên không thấy"), "an optional note goes with the confirmation, shows in the office list, and says the employee never sees it");
   assert.ok(!/sếp|co-founder/i.test(panel));
 });
 

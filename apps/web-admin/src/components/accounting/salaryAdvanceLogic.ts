@@ -5,6 +5,8 @@ export type AdvanceRow = {
   transferredAt: string | null; transferReference: string | null; inBooks: boolean; payrollSlipId: string | null;
   employeeName: string; employeeCode: string | null; createdByName: string; transferredByName: string | null;
   payrollPeriodName: string | null; payrollSlipStatus: string | null;
+  /** The office's note on the advance's money record ("" when none); never shown to the employee. */
+  note?: string;
 };
 
 /** One word per state, in the owner's words. "Đã ghi chuyển khoản" is what the accountant recorded, never "đã nhận tiền". */

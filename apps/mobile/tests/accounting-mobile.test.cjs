@@ -189,10 +189,15 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   await A.confirmAdvances('batch-1', [{ userId: 'u1', amount: '1500000' }]);
   assert.match(http.calls[0].url, /\/api\/v1\/accounting\/salary-advances\/batch$/);
   assert.deepEqual(http.calls[0].body, { batchId: 'batch-1', items: [{ userId: 'u1', amount: '1500000' }] });
+  await A.confirmAdvances('batch-2', [{ userId: 'u1', amount: '1500000' }, { userId: 'u4', amount: '2000000' }], '  ứng giữa tháng  ');
+  assert.deepEqual(http.calls[1].body, { batchId: 'batch-2', items: [{ userId: 'u1', amount: '1500000', note: 'ứng giữa tháng' }, { userId: 'u4', amount: '2000000', note: 'ứng giữa tháng' }] }, 'one note for the confirmation, trimmed, on each advance');
+  await A.confirmAdvances('batch-3', [{ userId: 'u1', amount: '1500000' }], '   ');
+  assert.deepEqual(http.calls[2].body, { batchId: 'batch-3', items: [{ userId: 'u1', amount: '1500000' }] }, 'a blank note is not sent');
+  http.calls = [];
   http.handler = async () => ({ data: { id: 'a', already: false, notified: true, inBooks: false } });
   await A.markAdvanceTransferred('8f0f2b4c-1a2b-4c3d-8e9f-0a1b2c3d4e5f');
-  assert.match(http.calls[1].url, /\/salary-advances\/8f0f2b4c-1a2b-4c3d-8e9f-0a1b2c3d4e5f\/transfer$/);
-  assert.deepEqual(http.calls[1].body, { method: 'BANK', reference: 'CK-UL-8F0F2B4C' });
+  assert.match(http.calls[0].url, /\/salary-advances\/8f0f2b4c-1a2b-4c3d-8e9f-0a1b2c3d4e5f\/transfer$/);
+  assert.deepEqual(http.calls[0].body, { method: 'BANK', reference: 'CK-UL-8F0F2B4C' });
   ok('Ứng lương: one confirmation per batch id, transfer marked with the web\'s reference');
 
   // ---------- screens ----------
@@ -263,10 +268,13 @@ const notFound = () => { const e = new Error('404'); e.response = { status: 404,
   for (const s of ['Ứng tiền công việc', 'Mục đích ứng', 'Nhân viên nhận ứng', 'Đang tải danh sách nhân viên', 'Đã đưa tiền']) assert.ok(adv.includes(s), s);
   assert.doesNotMatch(adv, /aria-label="Loại khoản"/, 'a work advance is not switched to thu/chi');
   const pay = render(h(Pay.default, { navigation: nav() }));
-  for (const s of ['Ứng lương', 'Tìm theo tên hoặc mã nhân viên', 'Nhập số tiền để xác nhận', 'Chờ chuyển khoản']) assert.ok(pay.includes(s), s);
+  for (const s of ['Ứng lương', 'Tìm theo tên hoặc mã nhân viên', 'Nhập số tiền để xác nhận', 'Chờ chuyển khoản', 'Ghi chú cho lần ứng lương này']) assert.ok(pay.includes(s), s);
   const wr = render(h(Pay.WaitingRow, { a: { id: 'a', userId: 'u', entryId: 'e', amount: '1500000', advanceDate: '2026-11-06', state: 'WAITING_TRANSFER', employeeName: 'Nguyễn Văn An', employeeCode: null, transferredAt: null, inBooks: false }, onDone() {} }));
   assert.match(wr, /aria-label="Đã chuyển khoản cho Nguyễn Văn An"/);
   assert.doesNotMatch(wr, /đã nhận tiền/i);
+  assert.doesNotMatch(wr, /Ghi chú:/, 'no note line when the advance has no note');
+  const wrNote = render(h(Pay.WaitingRow, { a: { id: 'b', userId: 'u', entryId: 'e', amount: '1500000', advanceDate: '2026-11-06', state: 'WAITING_TRANSFER', employeeName: 'Nguyễn Văn An', employeeCode: null, transferredAt: null, inBooks: false, note: 'ứng giữa tháng' }, onDone() {} }));
+  assert.match(wrNote, /Ghi chú: ứng giữa tháng/);
   const docs = render(h(Docs, { navigation: nav() }));
   for (const s of ['1. Ảnh chứng từ', '2. Hồ sơ cần gắn', 'Gửi chứng từ', 'Chưa lưu lên Google Drive']) assert.ok(docs.includes(s), s);
   assert.match(render(h(Detail.default, { navigation: nav(), route: { params: { id: ENTRY } } })), /Đang tải hồ sơ/);
