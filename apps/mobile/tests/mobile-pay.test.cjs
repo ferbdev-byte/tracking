@@ -189,9 +189,9 @@ Module._load = function (id, parent, main) {
       assert.ok(ratio(fg, bg) >= 4.5, `${p.key} ${what}: ${fg} on ${bg} (${ratio(fg, bg).toFixed(2)})`);
     }
   }
-  assert.match(tabRoot, /Thực lĩnh mỗi tháng, hiện khi phiếu đã phát hành/, 'the open part says what it is for');
+  assert.match(tabRoot, /Số tiền thực lĩnh của bạn mỗi tháng/, 'the open part says what it is for');
   assert.doesNotMatch(tabRoot, /Ngày công, ngày nghỉ, tăng ca/, 'only the open part\'s line');
-  assert.match(stacked, /Ngày công, ngày nghỉ, tăng ca của từng kỳ lương/, 'a notification to Bảng công opens with its line');
+  assert.match(stacked, /Ngày công, ngày nghỉ, tăng ca mỗi kỳ lương/, 'a notification to Bảng công opens with its line');
   const advance = render(h(salaryList.default, { navigation: { goBack() {}, navigate() {} }, route: { name: 'SalaryList', params: { tab: 'advance' } } }));
   assert.match(advance, /Khoản bạn ứng trước, sẽ trừ vào phiếu lương/);
   assert.doesNotMatch(salaryList.PAY_TABS.map(p => p.purpose).join(' '), /đã nhận tiền|đã chuyển khoản/i, 'no claim that money arrived');

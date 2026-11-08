@@ -75,8 +75,8 @@ export type SalaryListParams = SlipTarget & { tab?: PayTabKey; advanceId?: strin
 type Glyph = React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 /** The three parts of Lương, each in its web colour (accounting/payTints.ts) with one line saying what it is for. */
 export const PAY_TABS: { key: PayTabKey; label: string; purpose: string; Icon: Glyph; tint: HubTint }[] = [
-  { key: 'salary', label: 'Phiếu lương', purpose: 'Thực lĩnh mỗi tháng, hiện khi phiếu đã phát hành', Icon: Receipt, tint: PAY_TINTS.salary },
-  { key: 'payroll', label: 'Bảng công', purpose: 'Ngày công, ngày nghỉ, tăng ca của từng kỳ lương', Icon: CalendarCheck, tint: PAY_TINTS.payroll },
+  { key: 'salary', label: 'Phiếu lương', purpose: 'Số tiền thực lĩnh của bạn mỗi tháng', Icon: Receipt, tint: PAY_TINTS.salary },
+  { key: 'payroll', label: 'Bảng công', purpose: 'Ngày công, ngày nghỉ, tăng ca mỗi kỳ lương', Icon: CalendarCheck, tint: PAY_TINTS.payroll },
   { key: 'advance', label: 'Ứng lương', purpose: 'Khoản bạn ứng trước, sẽ trừ vào phiếu lương', Icon: HandCoins, tint: PAY_TINTS.advance },
 ];
 

@@ -19,9 +19,9 @@ export default function SalaryAdvanceList({ focusId }: { focusId?: string | null
   }, []);
   useEffect(() => { void load(); }, [load, focusId]);
 
-  if (list === null) return <StateView kind="loading" title="Đang tải ứng lương…" />;
-  if (error && !list.length) return <StateView kind="error" error={error} onRetry={() => { setList(null); void load(); }} />;
-  if (!list.length) return <StateView kind="empty" title="Chưa có khoản ứng lương" message="Khi kế toán ghi nhận ứng lương cho bạn, khoản đó hiện ở đây và bạn nhận thông báo." />;
+  if (list === null) return <StateView kind="loading" title="Đang tải ứng lương…" style={styles.state} />;
+  if (error && !list.length) return <StateView kind="error" error={error} onRetry={() => { setList(null); void load(); }} style={styles.state} />;
+  if (!list.length) return <StateView kind="empty" title="Chưa có khoản ứng lương" message="Khi kế toán ghi nhận ứng lương cho bạn, khoản đó hiện ở đây và bạn nhận thông báo." style={styles.state} />;
   return (
     <ScrollView contentContainerStyle={styles.list} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} />}>
       {list.map((a) => {
@@ -46,7 +46,9 @@ export default function SalaryAdvanceList({ focusId }: { focusId?: string | null
 }
 
 const styles = StyleSheet.create({
-  list: { padding: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, gap: theme.spacing.s3 },
+  // the same side margins as the cards and the Lương purpose line above (it touched the screen edges)
+  state: { margin: theme.spacing.md, marginTop: 0 },
+  list:{ padding: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.md, gap: theme.spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3 },
   text: { flex: 1, minWidth: 0 },
   amount: { ...theme.typography.sectionTitle, color: c.ink },
