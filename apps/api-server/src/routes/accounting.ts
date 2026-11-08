@@ -389,14 +389,15 @@ router.get(
     if (owner) queue("BANK_TO_BOOK", "Ghi sổ dòng đã phân loại", "Đã biết là thu, chi, mua hàng hoặc tạm ứng nhưng chưa có hồ sơ. Tạo hồ sơ từ dòng này hoặc khớp với hồ sơ có sẵn.",
       lineGroup("BANK_TO_BOOK", Prisma.sql`b."classification" IN ('REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`, "Ghi sổ"));
 
-    // No statement typed in today for an accounting account without a live provider feed.
-    if (owner) queue("IMPORT_STATEMENT", "Nhập sao kê ACB", "Mỗi sáng nhập sao kê của tài khoản kế toán để các số liệu được cập nhật.",
+    // The owner reads the statement once a week (owner 09/11/2026: the accountant works on their own, the funder only sends
+    // money, "1 tuần sao kê tiền 1 lần"): asked again 7 days after the last import of an accounting account without a live feed.
+    if (owner) queue("IMPORT_STATEMENT", "Nhập sao kê ACB (mỗi tuần)", "Mỗi tuần nhập sao kê của tài khoản kế toán một lần để đối chiếu tuần. Việc này hiện lại 7 ngày sau lần nhập gần nhất.",
       optionalGroup("IMPORT_STATEMENT", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT a."id",a."name",a."accountLast4" AS last4,(SELECT MAX(b."date") FROM "AccountingBankTransaction" b WHERE b."accountId"=a."id" AND b."organizationId"=a."organizationId")::text AS "lastDate",
-            EXISTS (SELECT 1 FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId" AND (i."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date=${TODAY}) AS "importedToday"
+            EXISTS (SELECT 1 FROM "AccountingBankImport" i WHERE i."accountId"=a."id" AND i."organizationId"=a."organizationId" AND (i."createdAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::date>(${TODAY}-7)) AS "importedThisWeek"
           FROM "AccountingAccount" a WHERE a."organizationId"=${org} AND a."type"='BANK' AND a."isActive"=TRUE AND a."bookTreatment"='COMPANY'
             AND NOT EXISTS (SELECT 1 FROM "BankConnection" c WHERE c."accountId"=a."id" AND c."organizationId"=a."organizationId" AND c."status"='ACTIVE') ORDER BY a."name"`;
-        const due = rows.filter((r) => !r.importedToday);
+        const due = rows.filter((r) => !r.importedThisWeek);
         return {
           total: due.length,
           items: due.map((r) => ({ id: r.id, title: r.name, party: r.last4 ? `…${r.last4}` : "", lastDate: r.lastDate, action: { label: "Nhập sao kê", target: { type: "IMPORT", id: r.id } } })),
@@ -413,11 +414,14 @@ router.get(
         };
       }));
 
-    // Paid by bank in the books, but no statement line confirms it after 3 days: a missing line or a wrong record.
-    if (owner) queue("BANK_NOT_ON_STATEMENT", "Khoản đã ghi chưa thấy trên sao kê", "Hồ sơ ghi là đã chuyển khoản hơn 3 ngày nhưng chưa ghép với dòng sao kê nào.",
+    // Paid by bank in the books, but the statements imported so far already cover that day (two days of posting delay
+    // allowed) and no line confirms it: a missing line or a wrong record. A payment after the last statement waits for the
+    // next weekly import instead of being reported.
+    if (owner) queue("BANK_NOT_ON_STATEMENT", "Khoản đã ghi chưa thấy trên sao kê", "Hồ sơ ghi là đã chuyển khoản, sao kê đã nhập đã có tới ngày đó, nhưng chưa ghép với dòng sao kê nào.",
       optionalGroup("BANK_NOT_ON_STATEMENT", async () => {
         const rows = await prisma.$queryRaw<any[]>`SELECT m."id",m."entryId",m."amount"::text AS amount,m."direction",m."date",e."title",e."party",COUNT(*) OVER()::int AS "groupTotal" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" AND e."organizationId"=m."organizationId"
           WHERE m."organizationId"=${org} AND m."method"='BANK' AND m."kind"<>'REVERSAL' AND e."status"='APPROVED' AND m."date"<(${TODAY}-3)
+            AND m."date"+2 <= (SELECT MAX(s."date") FROM "AccountingBankTransaction" s WHERE s."organizationId"=m."organizationId" AND s."isSandbox"=FALSE AND (m."accountId" IS NULL OR s."accountId"=m."accountId"))
             AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId") AND NOT EXISTS (SELECT 1 FROM "AccountingBankTransaction" b WHERE b."movementId"=m."id")
           ORDER BY m."date" ASC,m."id" LIMIT ${TASK_LIMIT}`;
         return { total: rows.length ? Number(rows[0].groupTotal) : 0, items: rows.map((r) => ({ id: r.id, title: r.title, party: r.party, amount: String(r.amount), date: isoDay(r.date), direction: r.direction, action: { label: "Xem", target: { type: "ENTRY", id: r.entryId } } })) };

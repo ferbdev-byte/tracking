@@ -120,7 +120,7 @@ async function main() {
   });
   await db.$executeRaw`UPDATE "AccountingAccount" SET "isActive"=FALSE WHERE "id"=${acc2}`;
 
-  await test('B5: "Nhập sao kê" is asked (of the SUPER_ADMIN) for an accounting account with no statement imported today, and disappears after importing', async () => {
+  await test('B5: "Nhập sao kê" is asked (of the SUPER_ADMIN) for an accounting account with no statement imported in the last 7 days, and disappears after importing', async () => {
     await noBankForAccountant();
     let t = await tasks('sa');
     const g = group(t, 'IMPORT_STATEMENT'); assert.ok(g, JSON.stringify(t.groups.map((x: any) => x.id)));
@@ -129,6 +129,13 @@ async function main() {
     assert.equal(imp.status, 201, imp.text);
     t = await tasks('sa');
     assert.equal(group(t, 'IMPORT_STATEMENT'), undefined);
+    assert.match(g.hint, /Mỗi tuần/);
+    // once a week (owner 09/11/2026): six days after the import nothing is asked; eight days after, it is asked again
+    await db.$executeRaw`UPDATE "AccountingBankImport" SET "createdAt"=NOW()-INTERVAL '6 days' WHERE "accountId"=${acc}`;
+    assert.equal(group(await tasks('sa'), 'IMPORT_STATEMENT'), undefined, 'not again within the week');
+    await db.$executeRaw`UPDATE "AccountingBankImport" SET "createdAt"=NOW()-INTERVAL '8 days' WHERE "accountId"=${acc}`;
+    assert.ok(group(await tasks('sa'), 'IMPORT_STATEMENT'), 'asked again a week after the last import');
+    await db.$executeRaw`UPDATE "AccountingBankImport" SET "createdAt"=NOW() WHERE "accountId"=${acc}`;
   });
 
   await test('B5: bank lines appear once (for the SUPER_ADMIN), in the step that is missing (classify, then book)', async () => {
@@ -155,6 +162,20 @@ async function main() {
     const mine = await tasks('acct');
     assert.ok(group(mine, 'MISSING_DOCUMENT').items.some((i: any) => i.id === e || i.action?.target?.id === e));
     assert.equal(group(mine, 'BANK_NOT_ON_STATEMENT'), undefined);
+  });
+
+  await test('weekly statements: a bank payment the imported statements do not reach yet is not reported; it is once they do', async () => {
+    const e = await postedExpense('230000');
+    assert.equal((await api('acct', 'POST', `/entries/${e}/payments`, { id: randomUUID(), version: await entryVersion(e), amount: '230000', date: day(-6), method: 'BANK', reference: `WK-${tag}`, note: '' })).status, 200);
+    const lines = `G2-${tag}-%`;
+    // the last imported statement stops the day before the payment: wait for next week's import, report nothing
+    await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "date"=${day(-7)}::date WHERE "accountId"=${acc} AND "reference" LIKE ${lines}`;
+    let t = await tasks('sa');
+    assert.ok(!(group(t, 'BANK_NOT_ON_STATEMENT')?.items ?? []).some((i: any) => i.action.target.id === e), 'the statement does not reach the payment yet');
+    // a statement reaching two days past the payment: now it is a missing line or a wrong record
+    await db.$executeRaw`UPDATE "AccountingBankTransaction" SET "date"=${day(-1)}::date WHERE "accountId"=${acc} AND "reference" LIKE ${lines}`;
+    t = await tasks('sa');
+    assert.ok(group(t, 'BANK_NOT_ON_STATEMENT').items.some((i: any) => i.action.target.id === e), 'reported once a statement covers the day');
   });
 
   await test('B5: groups come in the order of the work, and every group says who acts', async () => {
