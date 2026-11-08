@@ -287,3 +287,14 @@ Chạy thử cả hệ thống ở máy: dùng `scripts/dev-e2e-local.cjs` trong
 - không khoản tiền nào bị ghi hai lần, và production không lỗi vì một migration chưa chạy thử;
 - câu hỏi (nếu có) đến trước khi làm sai, và chỉ thuộc ba trường hợp ở mục 1;
 - báo cáo khớp với những gì chủ tự thử thấy.
+
+## Harness: giai đoạn FieldPulse
+
+**Mục tiêu:** làm một giai đoạn từ hiểu bối cảnh → sửa code → kiểm chứng và soát tiền/quyền → phát hành → báo cáo, với đội agent cố định.
+
+**Gọi khi:** chủ giao một tính năng, một giai đoạn hay một lỗi cần sửa rồi phát hành → dùng skill `fp-feature-phase`. Câu hỏi đơn giản thì trả lời thẳng.
+
+**Lịch sử thay đổi:**
+| Ngày | Thay đổi | Phần | Lý do |
+| --- | --- | --- | --- |
+| 2026-11-09 | Dựng harness lần đầu: agent fp-analyst, fp-money-guard, fp-verifier, fp-reporter; skill fp-feature-phase, fp-context, fp-money-review, fp-verify, fp-release, fp-report | toàn bộ | Chủ yêu cầu "dựng harness cho dự án này" |
