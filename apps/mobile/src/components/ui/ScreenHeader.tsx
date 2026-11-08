@@ -42,7 +42,7 @@ export default function ScreenHeader({ title, subtitle, overline, onBack, backLa
 const c = theme.colors;
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3, marginBottom: theme.spacing.xs },
-  back: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center', minHeight: 44 },
   overline: { ...theme.typography.caption, color: c.inkMuted },
   title: { ...theme.typography.pageTitle, color: c.ink },

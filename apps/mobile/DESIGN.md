@@ -152,7 +152,17 @@ Neutral `canvas` behind every screen; cards, sheets and inputs sit on white `sur
 
 Text: `ink` primary, `inkMuted` secondary, `inkSubtle` captions and timestamps — all at least 4.5:1 on canvas, surface and surfaceSunken. White (`onNavy`) only on navy. Legacy mapping: `primary`→navy, `primaryDark`→navyHover, `primaryGlow`/`accentSubtle`/`infoLight`→navyTint, `textPrimary/Secondary/Tertiary/Muted`→ink/inkMuted/inkSubtle/inkSubtle, `textInverted`→onNavy, `success/warning/danger`→*Text, `*Light`→*Tint, `border`/`divider`→line, `borderStrong`→borderControl, `background`→canvas, `backgroundSubtle`/`surfaceElevated`→surfaceSunken, `work*`→surface/line/ink.
 
-## App v2 (owner 06/11/2026)
+## Attendance app in the web's look (owner 09/11/2026) — this section wins over everything below
+
+"App khá là xấu, nó chưa đúng với web, tức là ngôn ngữ thiết kế của app đang không phải là 1 app chấm công." The app now speaks the web's Calm Enterprise language and reads as a timekeeping app first.
+
+- **Type.** Geist, the web's own font (`assets/fonts/Geist-*.ttf`, SIL OFL from github.com/vercel/geist-font; it covers every Vietnamese letter), 400/500/600/700, loaded and applied as before (`theme/fonts.ts`). The web's scale: label 13, dense 14, body 15, card title 16, block title 18, dialog 24, page title 28, figure 26; plus the 40 px attendance clock.
+- **Shapes.** The web's steps: chips 6, buttons, inputs, segments and icon squares 8, cards, blocks and tiles 12, sheets 16. Only avatars, dots and count badges are round. Flat white surfaces with a 1 px `line`; no shadow at rest.
+- **Hôm nay.** A white app bar (avatar, "Chào …", the date, notifications) and then the attendance card first and largest, as in any timekeeping app: the shift and its status chip, the big clock (the time now before the shift, the time worked during it), the day rail 07:30 → 17:30 on a light track, GPS / points / sync, and the one main action as a full-width navy button (Bắt đầu ca, Check-in ảnh, Mở Ca làm…). Below: shortcuts as white tiles with the meaning's tint only on the icon square, today's work, the month in the web's tinted figure tiles, the timeline and the route. No navy band; the status bar is dark on white.
+- **Ca làm and Tôi.** The open-shift instrument, the start card and the person card are the same white cards. Only Đăng nhập keeps the navy ground (the web's sign-in is navy too); `theme.hero` stays for it.
+- **Tab bar.** The web's phone tab bar (`calm-tabbar.css`): flat, white, on the bottom edge with a 1 px line above; icon + 12 px label; the current tab navy with a 3 px navy mark above it.
+
+## App v2 (owner 06/11/2026) — replaced by the section above where they differ
 
 "Làm lại hoàn toàn giao diện app … khá đi nhưng thân thiện, có animation, dễ dùng." Built with tasteskill's app-screen route (style: pastel-consumer — soft radii, pale tints by meaning). The colours above and the web's meaning tints are unchanged; what changed is the type, the shapes, the navy band and the motion. Where this section and an older paragraph below disagree, this section wins.
 

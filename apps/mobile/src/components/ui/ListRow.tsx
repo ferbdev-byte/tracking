@@ -8,7 +8,7 @@ type Icon = React.ComponentType<{ size?: number; color?: string; strokeWidth?: n
 export interface ListRowProps {
   title: string;
   subtitle?: string;
-  /** A lucide line icon in a round 40 px disc: neutral by default, or the web's tint for the row's meaning. */
+  /** A lucide line icon in a 40 px square (radius 8, as the web): neutral by default, or the web's tint for the row's meaning. */
   icon?: Icon;
   tint?: TintName;
   right?: React.ReactNode;
@@ -55,7 +55,7 @@ const s = StyleSheet.create({
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
   pressed: { backgroundColor: c.surfaceSunken },
   disabled: { opacity: 0.5 },
-  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { ...theme.typography.bodyStrong, color: c.ink },
   subtitle: { ...theme.typography.dense, color: c.inkMuted },

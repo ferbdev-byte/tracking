@@ -5,7 +5,7 @@ import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// App v2 panel: white, one 1 px line, radius 20, no shadow. `outlined` marks a selected card (navy border); `subtle`
+// Panel, as on the web: white, one 1 px line, radius 12, no shadow. `outlined` marks a selected card (navy border); `subtle`
 // sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;

@@ -37,9 +37,9 @@ const base = { name: 'Nhân viên minh họa', status: 'NO_SHIFT', elapsed: '00h
 function render(props) { return renderToStaticMarkup(h(Home, { ...base, ...props })); }
 assert.match(render(), /Bắt đầu ca/);
 assert.doesNotMatch(render(), /08:00 - 17:30|👋/, 'no hard-coded office hours, no emoji');
-// The hours note is folded behind "Giờ làm và GPS" (less text on the hero); its wording is unchanged in the source.
+// The hours note is folded behind "Giờ làm và GPS" (less text in the attendance card); its wording is unchanged in the source.
 assert.match(render(), /Giờ làm và GPS/);
-assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeDashboard.tsx'), 'utf8'), /\{rulesOpen && <Text style=\{s\.heroNote\}>Vào ca \{SHIFT_HOURS\.admission\} · GPS ghi \{SHIFT_HOURS\.morning\} và \{SHIFT_HOURS\.afternoon\}/);
+assert.match(fs.readFileSync(path.join(__dirname, '../src/components/home/HomeDashboard.tsx'), 'utf8'), /\{rulesOpen && <Text style=\{s\.rulesNote\}>Vào ca \{SHIFT_HOURS\.admission\} · GPS ghi \{SHIFT_HOURS\.morning\} và \{SHIFT_HOURS\.afternoon\}/);
 // Ideas 1–4: ring, contextual action, timeline, route and week tiles.
 assert.match(render({ status: 'ACTIVE', elapsed: '02h 18m' }), /Check-in ảnh tại điểm/);
 assert.match(render({ status: 'ON_BREAK' }), /Mở Ca làm để tiếp tục/);

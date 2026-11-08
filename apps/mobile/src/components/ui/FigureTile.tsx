@@ -52,7 +52,7 @@ const c = theme.colors;
 // App v2: radius 18, 14 px padding, a round icon disc, the value bold at 22 (28 on `lg`).
 const s = StyleSheet.create({
   tile: { minWidth: 0, padding: 14, gap: 2, borderRadius: theme.radius.tile, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
-  icon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
+  icon: { width: 36, height: 36, borderRadius: theme.radius.control, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
   label: { ...theme.typography.caption, color: c.inkMuted },
   value: { ...theme.typography.figure },
   valueLg: { ...theme.typography.figureLg },

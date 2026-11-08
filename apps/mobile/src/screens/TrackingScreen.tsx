@@ -1826,8 +1826,6 @@ export default function TrackingScreen({ navigation, route }: any) {
           ) : (
             <View style={styles.activeShiftView}>
               <View>
-                <Text style={styles.sub}>Đang trong ca làm,</Text>
-                <Text style={styles.name}>{user?.fullName?.split(" ")[0] || user?.username || "Bạn"}</Text>
                 <Text style={styles.note}>
                   {new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · {new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
                 </Text>
@@ -1921,14 +1919,13 @@ const styles = StyleSheet.create({
   stack: { gap: sp.s3 },
   row: { flexDirection: "row", alignItems: "center", gap: sp.s2 },
   h2: { ...t.sectionTitle, color: c.ink },
-  name: { ...t.pageTitle, color: c.ink },
   body: { ...t.body, color: c.ink },
   bodyStrong: { ...t.bodyStrong, color: c.ink },
   sub: { ...t.body, color: c.inkMuted },
   note: { ...t.caption, color: c.inkSubtle },
   amount: { ...t.amount, color: c.inkMuted },
   noteBox: { ...t.body, color: c.inkMuted, backgroundColor: c.surfaceSunken, padding: sp.s3, borderRadius: theme.radius.control },
-  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+  iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
   banner: { ...t.overline, padding: sp.s3, borderRadius: theme.radius.control, textAlign: "center" },
   bannerWarn: { color: c.warningText, backgroundColor: c.warningTint },
   bannerInfo: { color: c.navy, backgroundColor: c.navyTint },

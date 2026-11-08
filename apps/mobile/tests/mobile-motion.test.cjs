@@ -61,7 +61,8 @@ const { TabIcon } = require('../src/navigation/AppNavigator.tsx');
 reduced = false; cleanups = []; before = starts; firstConfig = configs.length;
 TabIcon({ focused: true, children: 'icon' });
 assert.equal(starts, before + 1, 'selected tab settles with motion allowed');
-assert.deepEqual([configs.at(-1).duration, configs.at(-1).useNativeDriver, configs.at(-1).isInteraction], [260, true, false]);
+// The web's tab bar (09/11/2026): the current tab's mark fades in over the web's 140 ms (--calm-dur-in), native driver.
+assert.deepEqual([configs.at(-1).duration, configs.at(-1).useNativeDriver, configs.at(-1).isInteraction], [140, true, false]);
 before = stops; unmount(); assert.equal(stops, before + 1, 'tab motion stops on change/unmount');
 reduced = true; cleanups = []; before = starts;
 TabIcon({ focused: true, children: 'icon' });

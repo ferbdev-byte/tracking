@@ -2,8 +2,8 @@ import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { theme } from '../../theme';
 
-// App v2 status chip: a pill, pale tint with the dark ink of the same hue (13 px semibold). Never the only signal: the
-// label always says the state in words.
+// Status chip, as on the web: radius 6, pale tint with the dark ink of the same hue (13 px semibold). Never the only
+// signal: the label always says the state in words.
 export type ChipTone = 'ok' | 'warn' | 'danger' | 'info' | 'mute';
 
 export interface ChipProps {
@@ -35,7 +35,7 @@ export default function Chip({ label, tone = 'mute', icon, style, accessibilityL
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: theme.radius.pill },
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.xs },
   icon: { marginRight: theme.spacing.xs },
   label: { ...theme.typography.captionBold },
 });

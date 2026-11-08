@@ -113,7 +113,7 @@ const s = StyleSheet.create({
   section: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: c.line, gap: 2 }, heading: { color: c.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }, body: { color: c.inkMuted, fontSize: 14, lineHeight: 20 },
   footer: { padding: 16, gap: 10, backgroundColor: c.canvas }, note: { color: c.inkMuted, fontSize: 13, lineHeight: 18 },
   skeleton: { height: 12, borderRadius: 6, backgroundColor: c.surfaceSunken },
-  alert: { color: c.dangerText, backgroundColor: c.dangerTint, fontSize: 14, lineHeight: 20, padding: 12, borderRadius: 14 },
+  alert: { color: c.dangerText, backgroundColor: c.dangerTint, fontSize: 14, lineHeight: 20, padding: 12, borderRadius: 8 },
   checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44, paddingVertical: 6 }, check: { width: 24, height: 24, borderWidth: 1.5, borderColor: c.borderControl, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface }, selected: { backgroundColor: c.navy, borderColor: c.navy }, checkText: { fontSize: 14, fontWeight: '700', color: c.onNavy }, checkLabel: { flex: 1, color: c.ink, fontSize: 14, lineHeight: 20 },
   button: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, borderWidth: 1 },
   primary: { backgroundColor: c.navy, borderColor: c.navy }, primaryText: { color: c.onNavy, fontWeight: '600', fontSize: 14 }, disabled: { opacity: .5 },

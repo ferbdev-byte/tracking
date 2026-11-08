@@ -39,9 +39,9 @@ export const brand = {
   dotActive: calm.successText, dotBreak: calm.warningText, dotOvertime: calm.navy, dotIdle: calm.borderControl, badge: calm.dangerText,
 } as const;
 
-// App v2 (owner 06/11/2026: "làm lại hoàn toàn giao diện app … khá đi nhưng thân thiện, có animation, dễ dùng"):
-// soft, friendly radii (tasteskill pastel-consumer: one large card radius stepping down inside, pill controls).
-export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 52, minTouch: 44, cardRadius: 20, controlRadius: 14, sheetRadius: 28 } as const;
+// Layout (owner 09/11/2026: "app chưa đúng với web … không phải là 1 app chấm công"): the web's Calm shapes — 12 px cards
+// with a 1 px line, 8 px buttons and inputs, 16 px sheets — and a 48 px control (the web's 40 px plus the phone's touch).
+export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 12, controlRadius: 8, sheetRadius: 16 } as const;
 // Motion v2: a press sinks to .96 and springs back; blocks rise 14 px in a 50 ms stagger when a screen opens; the tab pill
 // slides between tabs. Everything rests under the OS "reduce motion" setting.
 export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 14, revealDuration: 320, revealStagger: 50, tabDuration: 260 } as const;

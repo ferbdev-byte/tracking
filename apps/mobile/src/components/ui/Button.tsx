@@ -14,7 +14,7 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// App v2: pill buttons. primary = navy fill (brand.coral resolves to navy), white text; secondary = white with a line;
+// Buttons as on the web (owner 09/11/2026): radius 8, primary = navy fill (brand.coral resolves to navy), white text; secondary = white with a line;
 // ghost = navy text only; danger = outlined in danger-text (status colours are never large fills). `accent` and
 // `outline` are kept for existing callers and render as primary / navy-outlined.
 // On the navy band: `inverse` = white fill with navy text (the band's main action), `onDark` = white outline and text.
@@ -107,12 +107,12 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: theme.radius.pill, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
+  base: { borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
   contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   iconLeft: { marginRight: theme.spacing.sm },
   iconRight: { marginLeft: theme.spacing.sm },
   disabled: { opacity: 0.45 },
-  // Sizes: every size keeps the 44 px touch target; the main action is a 56 px pill.
+  // Sizes: every size keeps the 44 px touch target; the main action (Vào ca / Ra ca) is 56 px tall.
   size_sm: { minHeight: theme.touchTarget.minHeight, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.xs },
   size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
@@ -128,8 +128,8 @@ const styles = StyleSheet.create({
   // Text
   textBase: { fontWeight: '600', textAlign: 'center' },
   textSize_sm: { fontSize: 14, lineHeight: 20 },
-  textSize_md: { fontSize: 16, lineHeight: 22 },
-  textSize_lg: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
+  textSize_md: { fontSize: 15, lineHeight: 22 },
+  textSize_lg: { fontSize: 17, lineHeight: 24 },
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
   text_secondary: { color: c.ink },

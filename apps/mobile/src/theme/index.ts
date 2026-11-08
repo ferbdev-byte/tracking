@@ -8,7 +8,7 @@ import { motion } from './motion';
 import { brand, tints, hero } from './designTokens';
 
 // Single bottom-padding token for screens above the tab bar (AppNavigator re-exports it as CUSTOM_TAB_BAR_HEIGHT):
-// the floating bar (64) plus its 12 px lift and a little air for the last card.
+// the flat bar (60 + its 1 px line) plus the phone's gesture inset and a little air for the last card.
 export const TAB_BAR_HEIGHT = Platform.OS === 'ios' ? 104 : 92;
 
 export const theme = {

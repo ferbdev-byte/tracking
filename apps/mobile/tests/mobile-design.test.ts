@@ -78,7 +78,8 @@ for (const bg of [hero.ground, hero.chip]) for (const fg of [hero.ink, hero.inkM
 assert.ok(ratio(hero.idle, hero.ground) >= 3, 'a still (idle) dot is 3:1 on the band');
 assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill button');
 
-// 3d. App v2 type: Be Vietnam Pro in four weights, nothing under 13 px, the hero clock under 48 px (no landing-page figures).
+// 3d. Type (owner 09/11/2026: the web's look): Geist, the web's font, in four weights, nothing under 13 px, the attendance clock
+// under 48 px (no landing-page figures).
 // (typography.ts imports react-native, which this runner cannot load: read its roles from the source.)
 const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
 const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(([, key, weight, size, line]) => ({ key, weight, size: +size, line: +line }));
@@ -86,7 +87,12 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && r.size < 48 && r.line >= r.size * 1.2), `type sizes 13..47 with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
-for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/BeVietnamPro-${file}.ttf`)).size > 100000, `${file} font file shipped`);
+for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/Geist-${file}.ttf`)).size > 100000, `${file} font file shipped`);
+assert.deepEqual(Object.values(FONT), ['Geist-Regular', 'Geist-Medium', 'Geist-SemiBold', 'Geist-Bold'], 'the app uses the web font');
+assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Geist Project Authors[\s\S]*SIL Open Font License/, 'the licence shipped is the font licence');
+// The web's shapes: buttons 8, cards 12, sheets 16 (radius.ts imports nothing, so it loads here).
+const { radius } = require('../src/theme/radius');
+assert.deepEqual([radius.control, radius.card, radius.sheet, radius.xs], [8, 12, 16, 6], 'the web radii');
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',
