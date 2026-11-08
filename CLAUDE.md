@@ -298,3 +298,14 @@ Chạy thử cả hệ thống ở máy: dùng `scripts/dev-e2e-local.cjs` trong
 | Ngày | Thay đổi | Phần | Lý do |
 | --- | --- | --- | --- |
 | 2026-11-09 | Dựng harness lần đầu: agent fp-analyst, fp-money-guard, fp-verifier, fp-reporter; skill fp-feature-phase, fp-context, fp-money-review, fp-verify, fp-release, fp-report | toàn bộ | Chủ yêu cầu "dựng harness cho dự án này" |
+
+## Harness: kế toán nghiệp vụ
+
+**Mục tiêu:** soát sổ kế toán trên production (chỉ đọc), xét từng phát hiện theo quy tắc kế toán và thuế có nguồn, và báo việc cần làm cho chủ; trả lời câu hỏi nghiệp vụ.
+
+**Gọi khi:** chủ nói soát sổ, kiểm tra sổ sách, báo cáo kế toán tuần/tháng, khóa sổ, hoặc hỏi một khoản có hợp lệ, có mất khấu trừ thuế không → dùng skill `acct-team`. Đội này không ghi, sửa hay xóa dữ liệu tiền.
+
+**Lịch sử thay đổi:**
+| Ngày | Thay đổi | Phần | Lý do |
+| --- | --- | --- | --- |
+| 2026-11-09 | Dựng đội lần đầu: agent acct-analyst, acct-advisor, acct-reporter; skill acct-team, acct-data-checks (K1–K10), acct-tax-rules (R1–R9), acct-owner-report | toàn bộ | Chủ yêu cầu "dựng cho t 1 đội agent chuyên về kế toán" |
