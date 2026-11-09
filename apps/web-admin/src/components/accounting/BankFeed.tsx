@@ -5,7 +5,7 @@ import {
   ArrowDownLeft, ArrowLeftRight, Banknote, HandCoins, Landmark, Paperclip, PiggyBank, Receipt, RefreshCw, ShoppingCart, Sparkles, Undo2,
 } from "lucide-react";
 import { authFetch, getToken } from "@/lib/auth";
-import { dateLabel, buttonStyle, primaryStyle } from "./types";
+import { dateLabel, buttonStyle, primaryStyle, inputStyle } from "./types";
 import { ACCEPT, prepareForUpload } from "./phonePhoto";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
@@ -16,7 +16,7 @@ import { attachFiles } from "./attachFiles";
 import { useFunder, type Funder } from "./funderName";
 import {
   allConfirmedText, bulkReady, clock, confirmBody, confirmedText, connectionText, defaultPick, doneText, feedErrorText, groupFeed, idsFor,
-  machineBody, machineText, makesRecord, offersRemember, partyLabel, pickProblem, purposeLabel, purposesFor, signedAmount, takesPaper,
+  machineBody, machineText, makesRecord, offersRemember, overrideFor, partyLabel, pickProblem, purposeLabel, purposesFor, signedAmount, takesPaper,
   type ConfirmResult, type Feed, type FeedLine, type LineIds, type LinePick,
 } from "./bankFeedLogic";
 
@@ -73,10 +73,12 @@ function PaperButton({ entryId, onDone }: { entryId: string; onDone: (text: stri
 }
 
 /** "Đây là khoản gì?": big purpose buttons, the party (pre-selected from the machine's suggestion), "lần sau tự nhận", one "Xác nhận". */
-function PurposePicker({ line, pick, funder, busy, sending, error, onPick, onConfirm, onCancel }: {
-  line: FeedLine; pick: LinePick; funder: Funder; busy: boolean; sending: boolean; error?: string;
-  onPick: (p: LinePick) => void; onConfirm: () => void; onCancel?: () => void;
+function PurposePicker({ line, pick, funder, busy, sending, error, errorCode, onPick, onConfirm, onOverride, onCancel }: {
+  line: FeedLine; pick: LinePick; funder: Funder; busy: boolean; sending: boolean; error?: string; errorCode?: string;
+  onPick: (p: LinePick) => void; onConfirm: () => void; onOverride: (flags: Record<string, unknown>) => void; onCancel?: () => void;
 }) {
+  const [reason, setReason] = useState("");
+  const override = error ? overrideFor(errorCode) : null;
   // a cash deposit is matched to its deposit, never remembered as a rule (a rule cannot tell which deposit it is)
   const pattern = offersRemember(line) && pick.classification !== "CASH_DEPOSIT" && pick.classification !== "CASH_WITHDRAWAL" ? line.suggestion?.pattern : null;
   return (
@@ -111,6 +113,15 @@ function PurposePicker({ line, pick, funder, busy, sending, error, onPick, onCon
         {onCancel && <button type="button" className={buttonStyle} disabled={busy} onClick={onCancel}>Thôi</button>}
       </div>
       {error && <p role="alert" className="acct-error" style={{ margin: 0 }}>{error}</p>}
+      {override && (
+        <div className="acct-feed-party">
+          <label htmlFor={`ovr-${line.id}`} className="acct-caption">{override.ask}</label>
+          <input id={`ovr-${line.id}`} value={reason} maxLength={300} disabled={busy} onChange={(e) => setReason(e.target.value)} className={inputStyle} />
+          <div className="acct-actions">
+            <button type="button" className={buttonStyle} disabled={busy || !reason.trim()} onClick={() => onOverride(override.flags(reason.trim()))}>{override.button}</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -160,6 +171,7 @@ export default function BankFeed() {
   const [picks, setPicks] = useState<Record<string, LinePick>>({});
   const [editing, setEditing] = useState<Record<string, boolean>>({});
   const [lineError, setLineError] = useState<Record<string, string>>({});
+  const [lineCode, setLineCode] = useState<Record<string, string>>({});
   const [allDone, setAllDone] = useState<Record<string, boolean>>({});
   const ids = useRef(new Map<string, LineIds>());
   const busyRef = useRef(false);
@@ -189,7 +201,7 @@ export default function BankFeed() {
   const pickOf = (line: FeedLine) => picks[line.id] ?? defaultPick(line);
   const setPick = (line: FeedLine, p: LinePick) => { setPicks((all) => ({ ...all, [line.id]: p })); setLineError((all) => ({ ...all, [line.id]: "" })); };
 
-  async function confirmLine(line: FeedLine, how: "machine" | "pick") {
+  async function confirmLine(line: FeedLine, how: "machine" | "pick", extra: Record<string, unknown> = {}) {
     if (busy) return;
     const pick = pickOf(line);
     if (how === "pick") {
@@ -197,7 +209,7 @@ export default function BankFeed() {
       if (problem) { setLineError((all) => ({ ...all, [line.id]: problem })); return; }
     }
     const lineIds = idsFor(ids.current, line.id);
-    const body = how === "machine" ? machineBody(lineIds) : confirmBody(line, pick, lineIds);
+    const body = { ...(how === "machine" ? machineBody(lineIds) : confirmBody(line, pick, lineIds)), ...extra };
     setBusy(line.id); setNotice(null); setError(""); setLineError((all) => ({ ...all, [line.id]: "" }));
     try {
       const result = (await (await call(`/bank/${line.id}/confirm`, { method: "POST", body: JSON.stringify(body) })).json()) as ConfirmResult;
@@ -207,7 +219,7 @@ export default function BankFeed() {
     } catch (e) {
       const code = codeOf(e);
       if (code === "ALREADY_RECONCILED") { setError(feedErrorText(code)); await load(); }
-      else setLineError((all) => ({ ...all, [line.id]: feedErrorText(code, (e as Error).message) }));
+      else { setLineError((all) => ({ ...all, [line.id]: feedErrorText(code, (e as Error).message) })); setLineCode((all) => ({ ...all, [line.id]: code ?? "" })); }
     } finally {
       setBusy(null);
     }
@@ -314,7 +326,7 @@ export default function BankFeed() {
                   {waiting.map((line) => (
                     <li key={line.id} className="acct-feed-line">
                       <LineHead line={line} />
-                      <PurposePicker line={line} pick={pickOf(line)} funder={funder} busy={busy !== null} sending={busy === line.id} error={lineError[line.id]} onPick={(p) => setPick(line, p)} onConfirm={() => void confirmLine(line, "pick")} />
+                      <PurposePicker line={line} pick={pickOf(line)} funder={funder} busy={busy !== null} sending={busy === line.id} error={lineError[line.id]} errorCode={lineCode[line.id]} onOverride={(flags) => void confirmLine(line, "pick", flags)} onPick={(p) => setPick(line, p)} onConfirm={() => void confirmLine(line, "pick")} />
                     </li>
                   ))}
                 </ul>
@@ -338,7 +350,7 @@ export default function BankFeed() {
                     <li key={line.id} className="acct-feed-line">
                       <LineHead line={line} />
                       {editing[line.id] ? (
-                        <PurposePicker line={line} pick={pickOf(line)} funder={funder} busy={busy !== null} sending={busy === line.id} error={lineError[line.id]} onPick={(p) => setPick(line, p)} onConfirm={() => void confirmLine(line, "pick")} onCancel={() => setEditing((all) => ({ ...all, [line.id]: false }))} />
+                        <PurposePicker line={line} pick={pickOf(line)} funder={funder} busy={busy !== null} sending={busy === line.id} error={lineError[line.id]} errorCode={lineCode[line.id]} onOverride={(flags) => void confirmLine(line, "pick", flags)} onPick={(p) => setPick(line, p)} onConfirm={() => void confirmLine(line, "pick")} onCancel={() => setEditing((all) => ({ ...all, [line.id]: false }))} />
                       ) : (
                         <div className="acct-feed-machine">
                           <p style={{ margin: 0 }}><Sparkles size={15} aria-hidden="true" /> Máy nhận là <strong>{machineText(line, funder)}</strong></p>

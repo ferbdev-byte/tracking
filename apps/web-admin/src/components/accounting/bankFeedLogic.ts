@@ -162,6 +162,18 @@ export function doneText(line: FeedLine, funder?: Funder | null): string {
   return parts.join(" · ");
 }
 
+/**
+ * Refusals the keeper may overrule with a reason (09/11/2026): the line has the same amount as a cash deposit or withdrawal not yet
+ * matched (a customer can pay the same round sum), or the cash transfer looks recorded already. The reason goes to the server and
+ * stays in the record history; nothing is overruled silently.
+ */
+export function overrideFor(code?: string | null): { ask: string; button: string; flags: (reason: string) => Record<string, unknown> } | null {
+  if (code === "DEPOSIT_LIKELY") return { ask: "Nếu đây là tiền khách chuyển, không phải tiền mặt nộp vào, ghi lý do (ví dụ nội dung chuyển khoản ghi tên khách) rồi bấm:", button: "Đây là tiền khách, ghi tiền thu", flags: (reason) => ({ notCashTransfer: true, notCashTransferReason: reason }) };
+  if (code === "WITHDRAWAL_LIKELY") return { ask: "Nếu đây là khoản chi thật, không phải rút tiền mặt, ghi lý do rồi bấm:", button: "Đây là khoản chi, ghi chi phí", flags: (reason) => ({ notCashTransfer: true, notCashTransferReason: reason }) };
+  if (code === "POSSIBLE_DUPLICATE") return { ask: "Nếu đây là một lần khác (không phải lần đã ghi), ghi lý do rồi bấm:", button: "Đây là lần khác, vẫn ghi", flags: (reason) => ({ confirmDuplicate: true, duplicateReason: reason }) };
+  return null;
+}
+
 /** The server's refusals, in plain Vietnamese. */
 export function feedErrorText(code?: string | null, message?: string | null): string {
   switch (code) {

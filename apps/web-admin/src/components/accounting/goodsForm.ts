@@ -68,8 +68,11 @@ export function lastPrice(recent: RecentGoods[], name: string, kind: string): { 
   const side = item?.[sideOf(kind)];
   return item && side ? { ...side, unit: item.unit } : null;
 }
-/** The server's "1000.000" / "1234.500" → "1000" / "1234.5" for editing (whole numbers stay as they are). */
-export const trimQuantity = (q: string) => (q.includes(".") ? q.replace(/0+$/, "").replace(/\.$/, "") : q);
+/**
+ * The server's "1000.000" / "1234.500" / "1.234" → "1000" / "1234,5" / "1,234" for editing: the decimal mark becomes a comma, so
+ * normalizeQuantity never reads "1.234" kg (three decimals) as 1.234 thousand. Whole numbers stay as they are.
+ */
+export const trimQuantity = (q: string) => (q.includes(".") ? q.replace(/0+$/, "").replace(/\.$/, "").replace(".", ",") : q);
 
 /** What the server receives: names trimmed, quantities normalised, prices as plain digits. */
 export const goodsBody = (rows: GoodsRow[]) =>

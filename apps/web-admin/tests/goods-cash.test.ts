@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { normalizeQuantity, lineAmount, goodsTotal, goodsProblems, lastPrice, goodsBody, cashPaymentWarning, tonnes, trimQuantity, type GoodsRow } from "../src/components/accounting/goodsForm";
 import { toRequestBody, validateStep, type Draft } from "../src/components/accounting/entryForm";
 import { quickProblems } from "../src/components/accounting/quickEntry";
-import { confirmBody, purposesFor, confirmedText, CASH_DEPOSIT, CASH_WITHDRAWAL, type FeedLine } from "../src/components/accounting/bankFeedLogic";
+import { confirmBody, purposesFor, confirmedText, overrideFor, CASH_DEPOSIT, CASH_WITHDRAWAL, type FeedLine } from "../src/components/accounting/bankFeedLogic";
 import { cashMoveWords } from "../src/components/accounting/cashMove";
 import { fitWithin, sendsAsIs, jpegName, isPhoto } from "../src/components/accounting/phonePhoto";
 
@@ -42,8 +42,12 @@ test("Thành tiền: 1.000 kg × 15.000 đ = 15.000.000 đ; 1.234,567 kg × 14.5
   assert.equal(goodsTotal([sat("1000", "15000"), sat("", "16000")]), null);
   assert.equal(tonnes(sat("1000", "15000")), "= 1 tấn");
   assert.equal(trimQuantity("1000.000"), "1000");
-  assert.equal(trimQuantity("1234.500"), "1234.5");
+  assert.equal(trimQuantity("1234.500"), "1234,5");
   assert.equal(trimQuantity("1000"), "1000", "a whole number is never cut");
+  // money guard 09/11: an edited draft with exactly three decimals ("1.234" kg) must never be read back as 1234 kg
+  assert.equal(normalizeQuantity(trimQuantity("1.234")), "1.234");
+  assert.equal(normalizeQuantity(trimQuantity("0.125")), "0.125");
+  assert.equal(lineAmount({ ...sat(trimQuantity("1.234"), "15000") }), "18510");
 });
 
 test("Giá lần trước theo từng phía: bán lấy giá bán, mua lấy giá mua; tên không phân biệt hoa thường", () => {
@@ -91,6 +95,11 @@ test("Biến động ACB: tiền vào có “Nộp tiền mặt”; gửi đi l�
   assert.equal(cashMoveWords("DEPOSIT").path, "/cash/deposits");
   assert.equal(cashMoveWords("WITHDRAWAL").path, "/cash/withdrawals");
   assert.match(cashMoveWords("WITHDRAWAL").help, /không phải chi/);
+  // the keeper may overrule an amount-only match or a possible duplicate, always with a reason sent to the server
+  assert.deepEqual(overrideFor("DEPOSIT_LIKELY")!.flags("Khách Hòa Phát"), { notCashTransfer: true, notCashTransferReason: "Khách Hòa Phát" });
+  assert.deepEqual(overrideFor("WITHDRAWAL_LIKELY")!.flags("Trả tiền sửa xe"), { notCashTransfer: true, notCashTransferReason: "Trả tiền sửa xe" });
+  assert.deepEqual(overrideFor("POSSIBLE_DUPLICATE")!.flags("Hai giấy nộp tiền"), { confirmDuplicate: true, duplicateReason: "Hai giấy nộp tiền" });
+  assert.equal(overrideFor("KEEPER_ONLY"), null);
 });
 
 test("Ảnh điện thoại: thu về cạnh dài 2000 px (không phóng to); PDF và ảnh nhỏ gửi nguyên; HEIC nhận ra là ảnh; tên đổi sang .jpg", () => {
@@ -115,6 +124,9 @@ test("Màn hình: form ghi nhanh và form nhiều bước có phần hàng hóa 
   assert.match(src("components/accounting/AccountingWorkspace.tsx"), /module === "cash" && <CashOnHand request=\{request\} \/>/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /request\(words\.path/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /Rút tiền mặt từ tài khoản/);
+  assert.match(src("components/accounting/CashOnHand.tsx"), /amount: "", date: today\(\)/, "the amount is never pre-filled with the book figure");
+  assert.match(src("components/accounting/CashOnHand.tsx"), /confirmDuplicate: true, duplicateReason/, "a possible duplicate is sent again only with a reason");
+  assert.match(src("components/accounting/BankFeed.tsx"), /onOverride=\{\(flags\) => void confirmLine\(line, "pick", flags\)\}/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /crypto\.randomUUID\(\)/, "one id per deposit form, reused on retry");
   assert.match(src("app/manifest.ts"), /display: "standalone"/);
 });

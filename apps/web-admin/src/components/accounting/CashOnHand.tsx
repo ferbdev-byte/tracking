@@ -31,6 +31,9 @@ export default function CashOnHand({ request }: { request: Req }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  // the server found a deposit/withdrawal of the same amount within 7 days: ask whether this is another one, and why
+  const [dupAsk, setDupAsk] = useState(false);
+  const [dupReason, setDupReason] = useState("");
 
   const load = useCallback(() => {
     request("/cash").then((r) => r.json()).then((d) => { setCash(d.data); setLoadError(""); }).catch((e) => setLoadError(errorWithFix(e)));
@@ -40,9 +43,9 @@ export default function CashOnHand({ request }: { request: Req }) {
   const choice = accountChoice(accounts);
   const words = cashMoveWords(open ?? "DEPOSIT");
   const start = (kind: CashMoveKind) => {
-    const balance = kind === "DEPOSIT" && cash && /^\d+$/.test(cash.balance) && cash.balance !== "0" ? cash.balance : "";
-    setForm({ id: crypto.randomUUID(), amount: balance, date: today(), accountId: "", reference: "" });
-    setError(""); setDone(""); setOpen(kind); setAccounts(null);
+    // the amount is typed from the deposit slip, never pre-filled with the book figure (a guess here would become a wrong record)
+    setForm({ id: crypto.randomUUID(), amount: "", date: today(), accountId: "", reference: "" });
+    setError(""); setDone(""); setOpen(kind); setAccounts(null); setDupAsk(false); setDupReason("");
     request("/accounts").then((r) => r.json()).then((d) => {
       const list: CatalogAccount[] = Array.isArray(d.data) ? d.data : [];
       setAccounts(list);
@@ -62,13 +65,14 @@ export default function CashOnHand({ request }: { request: Req }) {
     if (!open || problems.length || busy) return;
     setBusy(true); setError("");
     try {
-      const res = await request(words.path, { method: "POST", body: JSON.stringify({ id: form.id, amount: form.amount, date: form.date, accountId: form.accountId || undefined, reference: form.reference.trim() }) });
+      const res = await request(words.path, { method: "POST", body: JSON.stringify({ id: form.id, amount: form.amount, date: form.date, accountId: form.accountId || undefined, reference: form.reference.trim(), ...(dupAsk ? { confirmDuplicate: true, duplicateReason: dupReason.trim() } : {}) }) });
       const d = (await res.json()).data;
       const account = choice.state === "one" ? accountLabel(choice.account) : choice.state === "many" ? accountLabel(choice.options.find((o) => o.id === form.accountId)!) : "";
       setDone(`${words.done} ${money(form.amount)}${account ? ` ${words.preposition} ${account}` : ""}, ngày ${dateLabel(form.date)}. Tiền mặt theo sổ: ${money(d.balance)}. Khi ACB báo tiền ${open === "DEPOSIT" ? "vào" : "ra"}, dòng đó khớp với lần này (không tính là ${open === "DEPOSIT" ? "doanh thu" : "chi phí"}).`);
       setOpen(null);
       load();
     } catch (e) {
+      if ((e as { code?: string })?.code === "POSSIBLE_DUPLICATE") setDupAsk(true);
       setError(errorWithFix(e));
     } finally {
       setBusy(false);
@@ -137,10 +141,16 @@ export default function CashOnHand({ request }: { request: Req }) {
             <input id={`${uid}-ref`} value={form.reference} maxLength={80} disabled={busy} placeholder="Để trống: hệ thống tự đánh số" onChange={(e) => setForm({ ...form, reference: e.target.value })} className={inputStyle} />
           </div>
           {problems.length > 0 && <p className="acct-hint sm:col-span-2" style={{ margin: 0 }}>{problems.join(" ")}</p>}
-          {error && <p role="alert" className="acct-alert sm:col-span-2" style={{ margin: 0 }}>{error} Bấm lại để thử: lần này không bị ghi hai lần.</p>}
+          {dupAsk && (
+            <div className="sm:col-span-2">
+              <label htmlFor={`${uid}-dup`} className="acct-label">Đây là một lần {words.verb} khác? Ghi lý do (ví dụ: có hai giấy nộp tiền)</label>
+              <input id={`${uid}-dup`} value={dupReason} maxLength={300} disabled={busy} onChange={(e) => setDupReason(e.target.value)} className={inputStyle} />
+            </div>
+          )}
+          {error && <p role="alert" className="acct-alert sm:col-span-2" style={{ margin: 0 }}>{error}{dupAsk ? "" : " Bấm lại để thử: lần này không bị ghi hai lần."}</p>}
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
             <button type="button" className={buttonStyle} disabled={busy} onClick={() => setOpen(null)}>Hủy</button>
-            <button type="submit" className={primaryStyle} disabled={busy || problems.length > 0}>{busy ? "Đang ghi…" : `${words.button}${validAmount(form.amount) ? ` ${money(form.amount)}` : ""}`}</button>
+            <button type="submit" className={primaryStyle} disabled={busy || problems.length > 0 || (dupAsk && !dupReason.trim())}>{busy ? "Đang ghi…" : `${words.button}${validAmount(form.amount) ? ` ${money(form.amount)}` : ""}`}</button>
           </div>
         </form>
       )}
