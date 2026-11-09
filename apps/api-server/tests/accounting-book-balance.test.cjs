@@ -3,14 +3,12 @@
 // but not the book. The book balance must then say "not complete" instead of showing a number that looks complete.
 // ACCOUNTING_TEST_PGLITE points to an isolated @electric-sql/pglite installation; no real database is touched.
 const assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path');
+const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 (async () => {
   const fx = await require('./accounting-fixture.cjs')(false);
   const { db, prisma, load } = fx;
-  // The labels PERSONAL and ADVANCE_RETURN are allowed by this migration (the fixture stops before it).
-  await db.exec(fs.readFileSync(path.join(__dirname, '../prisma/migrations/20261112090000_accounting_company_opening/migration.sql'), 'utf8'));
   const { bookBalances } = load(path.join(__dirname, '../src/services/bank/cofounder.ts'));
 
   const org = 'org-a', maker = 'maker', checker = 'checker';

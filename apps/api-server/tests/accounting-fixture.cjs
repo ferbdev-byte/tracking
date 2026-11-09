@@ -3,10 +3,13 @@ const { randomUUID } = require('node:crypto');
 const { PGlite } = require(process.env.ACCOUNTING_TEST_PGLITE || '@electric-sql/pglite');
 module.exports = async function accountingFixture(seed = false) {
   const root = path.resolve(__dirname, '..'), db = new PGlite(), modules = new Map(), probe = { queries: 0, rejectHistory: false };
-  const actors = { maker: { id: 'maker', organizationId: 'org-a', role: 'ACCOUNTANT' }, checker: { id: 'checker', organizationId: 'org-a', role: 'SUPER_ADMIN' }, it: { id: 'it', organizationId: 'org-a', role: 'IT' }, outsider: { id: 'outsider', organizationId: 'org-b', role: 'ACCOUNTANT' }, admin: { id: 'admin', organizationId: 'org-a', role: 'ADMIN' }, manager: { id: 'manager', organizationId: 'org-a', role: 'MANAGER' }, user: { id: 'user', organizationId: 'org-a', role: 'USER' } };
+  const actors = { maker: { id: 'maker', organizationId: 'org-a', role: 'ACCOUNTANT' }, checker: { id: 'checker', organizationId: 'org-a', role: 'SUPER_ADMIN' }, it: { id: 'it', organizationId: 'org-a', role: 'IT' }, outsider: { id: 'outsider', organizationId: 'org-b', role: 'ACCOUNTANT' }, admin: { id: 'admin', organizationId: 'org-a', role: 'ADMIN' }, manager: { id: 'manager', organizationId: 'org-a', role: 'MANAGER' }, user: { id: 'user', organizationId: 'org-a', role: 'USER' }, outsiderOwner: { id: 'outsiderOwner', organizationId: 'org-b', role: 'SUPER_ADMIN' } };
   function adapter(client) {
     const query = async (input, ...values) => {
-      const q = Array.isArray(input) ? { text: input.reduce((s, part, i) => s + (i ? '$' + i : '') + part, ''), values } : { text: input.text, values: input.values };
+      // Real Prisma inlines a nested Prisma.sql fragment (e.g. `${own}` inside a template) into the SQL text; do the same, so only real values are bound.
+      const q = { text: '', values: [] };
+      const expand = (strings, vals) => strings.forEach((s, i) => { q.text += s; if (i >= vals.length) return; const v = vals[i]; if (v && Array.isArray(v.strings) && Array.isArray(v.values)) expand(v.strings, v.values); else { q.values.push(v); q.text += '$' + q.values.length; } });
+      if (Array.isArray(input)) expand(input, values); else expand(input.strings, input.values);
       probe.queries++;
       if (probe.rejectHistory && q.text.includes('INSERT INTO "AccountingHistory"')) throw Error('Fixture audit failure');
       try { return await client.query(q.text, q.values.map(v => typeof v === 'bigint' ? String(v) : v)); } catch(error) { probe.lastError = error.message; throw error; }
@@ -25,16 +28,17 @@ module.exports = async function accountingFixture(seed = false) {
   await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT,"employeeCode" TEXT); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
   await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b');`);
   for (const a of Object.values(actors)) await db.query('INSERT INTO "User" VALUES ($1,$2,$3,$4,$5)', [a.id, a.organizationId, a.id === 'maker' ? 'Kế toán (mẫu)' : a.id === 'checker' ? 'Người duyệt (mẫu)' : a.id + ' (mẫu)', a.id, 'NV-DEMO']);
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261031090000_accounting_bank/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102120000_accounting_parties/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261103090000_accounting_accounts/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261104090000_accounting_bank_m1/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261105090000_bank_provider_integration/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261107090000_accounting_m2_posting/migration.sql'), 'utf8'));
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261108090000_accounting_direct_post_check/migration.sql'), 'utf8'));
-  // goods lines on records and the deposit link (09/11/2026): create/edit read and write AccountingEntryItem
-  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261122090000_accounting_goods_cash/migration.sql'), 'utf8'));
+  // Replay EVERY migration from the first accounting one, in folder order, exactly like `migrate deploy` does in production.
+  // A hand-picked list rots: later migrations add columns and tables the services already use (bankBalanceAfter, SalaryAdvance...).
+  // Notification is a stand-in only so 20261113 can add its two columns. The three skipped migrations touch tables this fixture
+  // does not model (Checkin/Attendance, payroll items, Task) and no accounting write path reads them.
+  await db.exec('CREATE TABLE "Notification" (id TEXT PRIMARY KEY);');
+  const SKIPPED_NON_ACCOUNTING = new Set(['20261101090000_backfill_missing_columns', '20261102090000_payroll_adjustments', '20261110090000_task_assignment']);
+  const migrationsDir = path.join(root, 'prisma/migrations');
+  for (const name of fs.readdirSync(migrationsDir).filter((d) => /^\d/.test(d) && d >= '20261030090000' && !SKIPPED_NON_ACCOUNTING.has(d)).sort())
+    await db.exec(fs.readFileSync(path.join(migrationsDir, name, 'migration.sql'), 'utf8'));
+  // A bank payment that names no account needs exactly ONE active company bank account (bankAccountFor, else NO_COMPANY_ACCOUNT).
+  await db.query(`INSERT INTO "AccountingAccount" ("id","organizationId","name","normalizedName","type","holderType","bookTreatment","createdBy") VALUES ($1,'org-a','ACB công ty (mẫu)','acb cong ty (mau)','BANK','COMPANY','COMPANY','checker')`, [randomUUID()]);
   const bank = load(path.join(root, 'src/services/accounting/bank.ts'));
   const service = load(path.join(root, 'src/services/accounting/workflow.ts'));
   const run = (fn, who, ...args) => prisma.$transaction(tx => fn(tx, who, ...args));
