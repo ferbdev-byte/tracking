@@ -121,7 +121,7 @@ test("Màn hình: form ghi nhanh và form nhiều bước có phần hàng hóa 
   assert.match(src("components/accounting/EntryWizard.tsx"), /capture="environment"/, "the phone opens the camera");
   for (const f of ["components/accounting/EntryWizard.tsx", "components/accounting/AccountingWorkspace.tsx", "components/accounting/BankFeed.tsx"])
     assert.match(src(f), /prepareForUpload\(/, `${f} shrinks phone photos`);
-  assert.match(src("components/accounting/AccountingWorkspace.tsx"), /module === "cash" && <CashOnHand request=\{request\} \/>/);
+  assert.match(src("components/accounting/AccountingWorkspace.tsx"), /module === "cash" && <CashOnHand request=\{request\} owner=\{role === "SUPER_ADMIN"\} \/>/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /request\(words\.path/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /Rút tiền mặt từ tài khoản/);
   assert.match(src("components/accounting/CashOnHand.tsx"), /amount: "", date: today\(\)/, "the amount is never pre-filled with the book figure");
