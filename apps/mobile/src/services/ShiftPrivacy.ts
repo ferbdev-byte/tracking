@@ -17,6 +17,7 @@ const OVERTIME_START_KEY = 'attendance_shift_overtime_start';
 const hhmm = (offset: number) => `${String(Math.floor(offset / 3600000)).padStart(2, '0')}:${String(Math.floor(offset / 60000) % 60).padStart(2, '0')}`;
 const T = SHIFT_TIMES;
 export const SHIFT_HOURS = {
+  start: hhmm(T.start),
   admission: `${hhmm(T.start)}–${hhmm(T.admissionEnd)}`,
   gps: `${hhmm(T.start)} - ${hhmm(T.lunch)}, ${hhmm(T.afternoon)} - ${hhmm(T.end)}`,
   morning: `${hhmm(T.start)}–${hhmm(T.lunch)}`,

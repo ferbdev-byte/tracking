@@ -1,22 +1,23 @@
-// App font (owner 09/11/2026: the app must look like the web): Geist, the web's own font (vercel/geist-font, SIL Open Font
-// License, assets/fonts/OFL.txt; it covers every Vietnamese letter). Four weights, each registered as its own family
-// because Android maps one file per family. The 1.0.6 APK already carries expo-font's loader, so the files ship by OTA.
+// App font (owner 09/11/2026, direction "B · Bạc hà tươi" chosen on the Claude Design canvas designs/fieldpulse-app-tre-trung):
+// Plus Jakarta Sans (tokotype/PlusJakartaSans, SIL Open Font License, assets/fonts/OFL.txt; it covers every Vietnamese
+// letter and ₫). Five weights, each registered as its own family because Android maps one file per family.
 // No react-native import at the top: Node tests import the theme, and the preview bundle wraps react-native-web itself.
 
 export const FONT = {
-  regular: 'Geist-Regular',
-  medium: 'Geist-Medium',
-  semibold: 'Geist-SemiBold',
-  bold: 'Geist-Bold',
+  regular: 'PlusJakartaSans-Regular',
+  medium: 'PlusJakartaSans-Medium',
+  semibold: 'PlusJakartaSans-SemiBold',
+  bold: 'PlusJakartaSans-Bold',
+  heavy: 'PlusJakartaSans-ExtraBold',
 } as const;
 const OURS = new Set<string>(Object.values(FONT));
 
 const FAMILY_FOR_WEIGHT: Record<string, string> = {
   normal: FONT.regular, '100': FONT.regular, '200': FONT.regular, '300': FONT.regular, '400': FONT.regular,
-  '500': FONT.medium, '600': FONT.semibold, bold: FONT.bold, '700': FONT.bold, '800': FONT.bold, '900': FONT.bold,
+  '500': FONT.medium, '600': FONT.semibold, bold: FONT.bold, '700': FONT.bold, '800': FONT.heavy, '900': FONT.heavy,
 };
 
-/** The family that draws `weight` (a style's fontWeight) in Geist. */
+/** The family that draws `weight` (a style's fontWeight) in Plus Jakarta Sans. */
 export function fontFamilyFor(weight?: string | number | null) {
   return FAMILY_FOR_WEIGHT[String(weight ?? '400')] || FONT.regular;
 }
@@ -64,9 +65,10 @@ export function installAppFont() {
 /** The files for expo-font's loadAsync, keyed by family (a function, so Node tests that import the theme never load a .ttf). */
 export function fontFiles() {
   return {
-    [FONT.regular]: require('../../assets/fonts/Geist-Regular.ttf'),
-    [FONT.medium]: require('../../assets/fonts/Geist-Medium.ttf'),
-    [FONT.semibold]: require('../../assets/fonts/Geist-SemiBold.ttf'),
-    [FONT.bold]: require('../../assets/fonts/Geist-Bold.ttf'),
+    [FONT.regular]: require('../../assets/fonts/PlusJakartaSans-Regular.ttf'),
+    [FONT.medium]: require('../../assets/fonts/PlusJakartaSans-Medium.ttf'),
+    [FONT.semibold]: require('../../assets/fonts/PlusJakartaSans-SemiBold.ttf'),
+    [FONT.bold]: require('../../assets/fonts/PlusJakartaSans-Bold.ttf'),
+    [FONT.heavy]: require('../../assets/fonts/PlusJakartaSans-ExtraBold.ttf'),
   };
 }

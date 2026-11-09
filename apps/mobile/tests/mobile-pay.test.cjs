@@ -101,7 +101,7 @@ Module._load = function (id, parent, main) {
   ];
   const copy = { loading: 'Đang tải danh sách phiếu lương...', emptyTitle: 'Chưa có phiếu lương', emptyBody: 'Phiếu lương hàng tháng sẽ xuất hiện tại đây ngay khi kế toán phát hành.', errorTitle: 'Không tải được danh sách phiếu lương', refreshLabel: 'Làm mới danh sách phiếu lương' };
   const view = props => render(h(list.SlipListView, { items: salaries, lastSeenId: null, status: 'ready', refreshing: false, copy, onRefresh() {}, onRetry() {},
-    renderItem: (item, isNew) => h(salaryList.SalaryCard, { item, isNew, onPress() {} }), ...props }));
+    renderItem: (item, isNew, index) => h(salaryList.SalaryCard, { item, isNew, index, onPress() {} }), ...props }));
 
   const loading = view({ status: 'loading' });
   assert.match(loading, /aria-busy="true"/);
@@ -128,11 +128,18 @@ Module._load = function (id, parent, main) {
   // Ready: MP-041…046 + "MỚI" only on the newest when unseen.
   const ready = view({ updatedAt: new Date(2026, 10, 5, 9, 41) });
   assert.equal((ready.match(/>MỚI</g) || []).length, 1);
-  assert.match(ready, /aria-label="Phiếu lương tháng 10\/2026, thực lĩnh 11\.000\.000 ₫, TÀI LIỆU PDF, mới"/);
-  assert.match(ready, /aria-label="Phiếu lương tháng 9\/2026, thực lĩnh 10\.500\.000 ₫, ẢNH GỐC"/);
-  assert.match(ready, /aria-label="Phiếu lương tháng 8\/2026, thực lĩnh 10\.000\.000 ₫, ĐIỆN TỬ"/);
+  // Direction B (canvas B-Luong, 09/11/2026): the newest slip is the teal card, its amount hidden until the eye is pressed;
+  // older months are short rows under "Các tháng trước" with no amount in the list.
+  assert.match(ready, /aria-label="Phiếu lương tháng 10\/2026, thực lĩnh đang ẩn, TÀI LIỆU PDF, mới"/);
+  assert.match(ready, />•••••• ₫</);
+  assert.doesNotMatch(ready, /11\.000\.000|10\.500\.000|10\.000\.000/, 'no amount on screen until the eye is pressed');
+  assert.match(ready, /aria-label="Hiện số tiền"/);
+  assert.match(ready, /aria-label="Xem chi tiết phiếu lương tháng 10\/2026"/);
+  assert.equal((ready.match(/>Các tháng trước</g) || []).length, 1, 'one heading over the older months');
+  assert.match(ready, /aria-label="Phiếu lương tháng 9\/2026, 26\/26 công, ẢNH GỐC"/);
+  assert.match(ready, /aria-label="Phiếu lương tháng 8\/2026, 24 công, ĐIỆN TỬ"/);
   assert.match(ready, /25\/27 công/, 'standard days as returned by the API');
-  assert.match(ready, />24(<!-- -->)* công</, 'no "/x" when the standard is null');
+  assert.match(ready, />24 công · đã phát hành</, 'no "/x" when the standard is null');
   assert.match(ready, /Phát hành: /);
   assert.match(ready, /Tháng 8\/2026/);
   assert.match(ready, /Đã phát hành/);

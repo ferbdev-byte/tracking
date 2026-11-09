@@ -9,7 +9,7 @@ let cleanups = [];
 const configs = [];
 const react = { memo: component => component, useCallback: callback => callback, useRef: value => ({ current: value }), useState: value => [value, () => {}], useEffect: effect => { const cleanup = effect(); if (cleanup) cleanups.push(cleanup); } };
 const native = { AppState: { get currentState() { return active; }, addEventListener: () => ({ remove: () => removals++ }) },
-  Easing: { linear: value => value }, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', Platform: { OS: 'android' }, StyleSheet: { create: styles => styles, absoluteFill: {} },
+  Easing: { linear: value => value, out: easing => easing, back: () => value => value }, View: 'View', Text: 'Text', TouchableOpacity: 'TouchableOpacity', Platform: { OS: 'android' }, StyleSheet: { create: styles => styles, absoluteFill: {} },
   Animated: { Value: class { setValue() {} interpolate() { return 0; } }, View: 'AnimatedView',
     timing: (_value, config) => { configs.push(config); return { start: () => starts++, stop: () => stops++ }; }, sequence: steps => steps, loop: () => ({ start: () => starts++, stop: () => stops++ }) } };
 Module._load = function(id, parent, main) {
@@ -61,8 +61,8 @@ const { TabIcon } = require('../src/navigation/AppNavigator.tsx');
 reduced = false; cleanups = []; before = starts; firstConfig = configs.length;
 TabIcon({ focused: true, children: 'icon' });
 assert.equal(starts, before + 1, 'selected tab settles with motion allowed');
-// The web's tab bar (09/11/2026): the current tab's mark fades in over the web's 140 ms (--calm-dur-in), native driver.
-assert.deepEqual([configs.at(-1).duration, configs.at(-1).useNativeDriver, configs.at(-1).isInteraction], [140, true, false]);
+// Tab bar (09/11/2026): the current tab's pill stretches open with a small overshoot in 240 ms, native driver.
+assert.deepEqual([configs.at(-1).duration, configs.at(-1).useNativeDriver, configs.at(-1).isInteraction], [240, true, false]);
 before = stops; unmount(); assert.equal(stops, before + 1, 'tab motion stops on change/unmount');
 reduced = true; cleanups = []; before = starts;
 TabIcon({ focused: true, children: 'icon' });

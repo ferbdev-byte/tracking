@@ -173,19 +173,19 @@ const noticeTone = {
 
 /** Shared Calm form styles for the login and registration panels. */
 export const form = StyleSheet.create({
-  // App v2: a white card floating over the navy band's edge (the one resting shadow on this screen).
+  // Direction B: a white card floating on the mint ground (the one resting shadow on this screen).
   card: { backgroundColor: c.surface, borderRadius: 28, padding: 20, gap: 14, ...theme.shadows.float },
   h2: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 30, color: c.ink },
   field: { gap: 6 },
   label: { ...theme.typography.bodyStrong, color: c.ink },
-  input: { minHeight: 52, borderWidth: 1, borderColor: c.borderControl, borderRadius: theme.radius.control, backgroundColor: c.surface, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
-  inputFocused: { borderColor: c.focus, borderWidth: 2 },
+  input: { minHeight: 52, borderWidth: 2, borderColor: c.navyTint, borderRadius: theme.radius.control, backgroundColor: c.canvas, paddingHorizontal: theme.spacing.s3, ...theme.typography.body, fontSize: 16, color: c.ink },
+  inputFocused: { borderColor: c.navy, borderWidth: 2 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   grow: { flex: 1 },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   note: { ...theme.typography.caption, color: c.inkMuted },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 44 },
-  checkbox: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
+  checkbox: { width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: c.borderControl, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface },
   checkboxOn: { backgroundColor: c.navy, borderColor: c.navy },
   checkLabel: { ...theme.typography.body, color: c.ink, flex: 1 },
   buttonText: { ...theme.typography.bodyStrong, fontSize: 16, color: c.onNavy, marginLeft: theme.spacing.xs },

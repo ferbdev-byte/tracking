@@ -3,6 +3,7 @@ import AccountSessionsSheet from '../components/AccountSessionsSheet';
 import AppReleaseInfo from '../components/AppReleaseInfo';
 import { AppLockSetting } from '../components/AppLock';
 import ScreenReveal from '../components/ui/ScreenReveal';
+import AvatarHalo from '../components/AvatarHalo';
 import { useDeveloperAccess } from '../hooks/useDeveloperAccess';
 import { getDeveloperGeneration } from '../services/DeveloperAccessState';
 import { logout } from '../services/SyncService';
@@ -222,12 +223,12 @@ export default function ProfileScreen({ navigation }: any) {
 
           {!profile && loading ? <StateView kind="loading" title="Đang tải hồ sơ..." style={st.block} /> : (
             <View style={[st.card, st.profile]}>
-              <View style={st.avatar}>
+              <AvatarHalo><View style={st.avatar}>
                 {profile?.avatarUrl ? (
                   <Image accessibilityIgnoresInvertColors source={{ uri: profile.avatarUrl + (profile.avatarUrl.includes('token=') ? '' : (profile.avatarUrl.includes('?') ? '&' : '?') + 'v=' + (profile.avatarVersion || '1')) }} style={st.avatarImage} />
                 ) : <Text style={st.avatarText}>{initials}</Text>}
-              </View>
-              <View style={st.rt}>
+              </View></AvatarHalo>
+              <View style={st.who}>
                 <Text style={st.name}>{name}</Text>
                 <Text style={st.code}>Mã nhân viên: {(profile?.employeeCode || profile?.id || 'N/A').toUpperCase()}</Text>
                 <View style={st.chips}>
@@ -378,15 +379,16 @@ const st = StyleSheet.create({
   scrollContent: { paddingHorizontal: theme.spacing.md, paddingBottom: TAB_BAR_HEIGHT + theme.spacing.xl, gap: theme.spacing.s3 },
   header: { marginHorizontal: -theme.spacing.md },
   block: { marginBottom: 0 },
-  // The person as the web's white card (owner 09/11/2026: the web's look): avatar, name, code and role chips.
-  card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: theme.spacing.md },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // The person (direction B · Bạc hà tươi, Claude Design canvas B-Toi): a white card, the avatar centred in a turning halo,
+  // name, code and role chips below.
+  card: { backgroundColor: c.surface, borderRadius: 28, ...theme.shadows.elevated },
+  profile: { alignItems: 'center', gap: 12, padding: 20 },
+  avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImage: { width: '100%', height: '100%' },
   avatarText: { fontSize: 24, fontWeight: '700', color: c.navy },
-  name: { ...theme.typography.sectionTitle, fontSize: 20, lineHeight: 28, color: c.ink },
-  code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  name: { ...theme.typography.sectionTitle, fontSize: 22, lineHeight: 28, color: c.ink, textAlign: 'center' },
+  code: { ...theme.typography.caption, color: c.inkMuted, fontVariant: ['tabular-nums'], textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   section: { gap: theme.spacing.sm },
   sec: { ...theme.typography.sectionTitle, color: c.ink, paddingHorizontal: theme.spacing.xs, marginTop: theme.spacing.md },
   secNote: { paddingHorizontal: theme.spacing.xs },
@@ -396,6 +398,7 @@ const st = StyleSheet.create({
   rowAction: { paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.s3 },
   ri: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   rt: { flex: 1, minWidth: 0, gap: 2 },
+  who: { alignItems: 'center', gap: 4 },
   rowTitle: { ...theme.typography.bodyStrong, color: c.ink },
   value: { ...theme.typography.body, color: c.ink },
   cap: { ...theme.typography.caption, color: c.inkMuted },

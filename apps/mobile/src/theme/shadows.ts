@@ -1,5 +1,5 @@
-// Surfaces at rest are flat (a 1 px line); only what floats casts a shadow: the tab bar, the bottom sheet, the toast and
-// the main button on the navy band.
+// Shadows (direction "B · Bạc hà tươi", owner 09/11/2026): cards float on the mint ground on a soft teal shadow instead of a
+// line; what floats higher (sheet, toast, the main teal button) casts a stronger one.
 
 const none = {
   shadowColor: 'transparent',
@@ -9,31 +9,40 @@ const none = {
   elevation: 0,
 };
 
-// 0 8px 32px rgba(18, 26, 43, 0.16)
-const drawer = {
-  shadowColor: '#121A2B',
-  shadowOffset: { width: 0, height: 8 },
-  shadowOpacity: 0.16,
-  shadowRadius: 16,
+// cards and rows: 0 6px 16px rgba(15, 118, 110, 0.08)
+const card = {
+  shadowColor: '#0F766E',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.1,
+  shadowRadius: 12,
+  elevation: 3,
+};
+
+// the attendance card and the main teal buttons: 0 14px 34px rgba(15, 118, 110, 0.2)
+const lifted = {
+  shadowColor: '#0F766E',
+  shadowOffset: { width: 0, height: 10 },
+  shadowOpacity: 0.18,
+  shadowRadius: 20,
   elevation: 8,
 };
 
-// The floating tab bar: a soft lift off the page.
-const float = {
-  shadowColor: '#121A2B',
-  shadowOffset: { width: 0, height: 6 },
-  shadowOpacity: 0.12,
-  shadowRadius: 18,
-  elevation: 12,
+// sheet and toast
+const drawer = {
+  shadowColor: '#0F2A26',
+  shadowOffset: { width: 0, height: 8 },
+  shadowOpacity: 0.16,
+  shadowRadius: 16,
+  elevation: 10,
 };
 
 export const shadows = {
   none,
-  soft: none,
-  card: none,
-  elevated: drawer,
-  float,
-  accent: none,
+  soft: card,
+  card,
+  elevated: lifted,
+  float: lifted,
+  accent: lifted,
   danger: none,
   drawer,
 } as const;

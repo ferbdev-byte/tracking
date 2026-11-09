@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import SalaryAdvanceList from '../components/SalaryAdvanceList';
 import { Animated, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CalendarCheck, FileImage, FileText, HandCoins, Receipt } from 'lucide-react-native';
+import { CalendarCheck, ChevronRight, Eye, EyeOff, HandCoins, Receipt } from 'lucide-react-native';
 import {
   getMySalarySlips,
   SalarySlipSummary,
@@ -13,50 +13,98 @@ import {
   SALARY_FILE_LABEL,
   LAST_SEEN_SALARY_SLIP_KEY,
 } from '../api/payroll';
-import { Card, Chip, ScreenHeader, chipColors } from '../components/ui';
-import { theme, motionSpec } from '../theme';
+import { Card, ScreenHeader } from '../components/ui';
+import { theme, motionSpec, fresh } from '../theme';
 import { useReduceMotion } from '../theme/motion';
 import type { HubTint } from '../accounting/hub';
 import { PAY_TINTS } from '../accounting/payTints';
 import { hapticFeedback } from '../utils/haptics';
-import { CardFooter, PayrollSection, SlipList, SlipListCopy, SlipTarget, StatusChip, fmtDate } from './PayrollListScreen';
+import { PayrollSection, SlipList, SlipListCopy, SlipTarget, fmtDate } from './PayrollListScreen';
 
 export { LAST_SEEN_SALARY_SLIP_KEY };
 
 const c = theme.colors;
 
-export function SalaryCard({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void }) {
-  const kind = salaryFileKind(item);
-  const label = SALARY_FILE_LABEL[kind];
-  const tone = kind === 'pdf' ? 'info' : 'mute';
-  const Icon = kind === 'pdf' ? FileText : kind === 'image' ? FileImage : Receipt;
+const workDays = (item: SalarySlipSummary) =>
+  item.actualWorkDays != null ? `${item.actualWorkDays}${item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công` : null;
+
+/**
+ * Direction B (Claude Design canvas B-Luong): the newest slip is the teal card — amount hidden until the eye is pressed,
+ * work days and status, one white "Xem chi tiết phiếu" button; older months are short white rows under "Các tháng trước".
+ */
+export function SalaryCard({ item, isNew, onPress, index = 0 }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void; index?: number }) {
+  if (index > 0) return <SalaryMonthRow item={item} onPress={onPress} heading={index === 1} />;
+  return <SalaryHero item={item} isNew={isNew} onPress={onPress} />;
+}
+
+function SalaryHero({ item, isNew, onPress }: { item: SalarySlipSummary; isNew: boolean; onPress: () => void }) {
+  const [shown, setShown] = useState(false);
+  const label = SALARY_FILE_LABEL[salaryFileKind(item)];
   const title = `Phiếu lương tháng ${item.month}/${item.year}`;
   const net = formatVND(item.netSalary);
+  const days = workDays(item);
+  // the soft mint circle drifts 6 px up and back (4 s), at rest under Reduce Motion
+  const reduceMotion = useReduceMotion();
+  const drift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduceMotion) { drift.setValue(0); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(drift, { toValue: 1, duration: 2000, useNativeDriver: true, isInteraction: false }),
+      Animated.timing(drift, { toValue: 0, duration: 2000, useNativeDriver: true, isInteraction: false }),
+    ]));
+    loop.start(); return () => loop.stop();
+  }, [reduceMotion, drift]);
   return (
-    <Card variant={isNew ? 'outlined' : 'surface'} onPress={onPress} accessibilityLabel={`${title}, thực lĩnh ${net}, ${label}${isNew ? ', mới' : ''}`} accessibilityHint="Mở chi tiết phiếu lương">
-      <View style={styles.body}>
-        <View style={styles.head}>
-          <View style={styles.headText}>
-            <Text style={styles.title} numberOfLines={1}>{title}</Text>
-            <Text style={styles.caption} numberOfLines={1}>{periodLine(item.periodName)}</Text>
-          </View>
-          <StatusChip isNew={isNew} />
+    <View style={styles.hero} accessibilityLabel={`${title}, thực lĩnh ${shown ? net : 'đang ẩn'}, ${label}${isNew ? ', mới' : ''}`}>
+      <Animated.View pointerEvents="none" style={[styles.heroBlob, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]} />
+      <View style={styles.heroHead}>
+        <View style={styles.headText}>
+          <Text style={styles.heroTitle} numberOfLines={1}>{`Lương tháng ${item.month}/${item.year}`}</Text>
+          <Text style={styles.heroCaption} numberOfLines={1}>{item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : periodLine(item.periodName)}</Text>
         </View>
-        <View style={styles.netRow}>
-          <View style={styles.netText}>
-            <Text style={styles.caption}>Thực lĩnh</Text>
-            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{net}</Text>
-          </View>
-          <View style={styles.meta}>
-            <Chip label={label} tone={tone} icon={<Icon size={12} color={chipColors[tone].fg} />} />
-            {item.actualWorkDays != null ? (
-              <Text style={styles.caption}>{item.actualWorkDays}{item.standardWorkDays ? `/${item.standardWorkDays}` : ''} công</Text>
-            ) : null}
-          </View>
-        </View>
-        <CardFooter left={item.salaryPublishedAt ? `Phát hành: ${fmtDate(item.salaryPublishedAt)}` : `Tháng ${item.month}/${item.year}`} />
+        {isNew ? <Text style={styles.heroNew}>MỚI</Text> : null}
       </View>
-    </Card>
+      <View style={styles.heroAmountRow}>
+        <View style={styles.headText}>
+          <Text style={styles.heroCaption}>Thực lĩnh</Text>
+          <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{shown ? net : '•••••• ₫'}</Text>
+        </View>
+        <TouchableOpacity style={styles.eye} onPress={() => { hapticFeedback.selection(); setShown(v => !v); }}
+          accessibilityRole="button" accessibilityLabel={shown ? 'Ẩn số tiền' : 'Hiện số tiền'} hitSlop={6}>
+          {shown ? <EyeOff size={20} color={fresh.onTeal} /> : <Eye size={20} color={fresh.onTeal} />}
+        </TouchableOpacity>
+      </View>
+      <View style={styles.heroCells}>
+        <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Công thực tế</Text><Text style={styles.heroCellValue} numberOfLines={1}>{days ?? '--'}</Text></View>
+        <View style={styles.heroCell}><Text style={styles.heroCellLabel}>Trạng thái</Text><Text style={styles.heroCellValue} numberOfLines={1}>Đã phát hành</Text></View>
+      </View>
+      <TouchableOpacity style={styles.heroButton} onPress={onPress} activeOpacity={0.85}
+        accessibilityRole="button" accessibilityLabel={`Xem chi tiết ${title.toLowerCase()}`} accessibilityHint="Mở chi tiết phiếu lương">
+        <Text style={styles.heroButtonText}>Xem chi tiết phiếu</Text>
+        <ChevronRight size={18} color={fresh.teal} strokeWidth={2.4} />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function SalaryMonthRow({ item, onPress, heading }: { item: SalarySlipSummary; onPress: () => void; heading: boolean }) {
+  const label = SALARY_FILE_LABEL[salaryFileKind(item)];
+  const title = `Phiếu lương tháng ${item.month}/${item.year}`;
+  const days = workDays(item);
+  return (
+    <View style={styles.rowWrap}>
+      {heading ? <Text style={styles.olderTitle} accessibilityRole="header">Các tháng trước</Text> : null}
+      <Card onPress={onPress} padding="s3" accessibilityLabel={`${title}${days ? `, ${days}` : ''}, ${label}`} accessibilityHint="Mở chi tiết phiếu lương">
+        <View style={styles.monthRow}>
+          <View style={styles.monthBadge}><Text style={styles.monthBadgeTop}>TH</Text><Text style={styles.monthBadgeNum}>{item.month}</Text></View>
+          <View style={styles.headText}>
+            <Text style={styles.monthTitle} numberOfLines={1}>{`Tháng ${item.month}/${item.year}`}</Text>
+            <Text style={styles.caption} numberOfLines={1}>{[days, 'đã phát hành'].filter(Boolean).join(' · ')}</Text>
+          </View>
+          <ChevronRight size={18} color={c.inkMuted} />
+        </View>
+      </Card>
+    </View>
   );
 }
 
@@ -118,19 +166,19 @@ export default function SalaryListScreen({ navigation, route }: any) {
         onBack={isTabRoot ? undefined : () => { hapticFeedback.touch(); navigation.goBack(); }}
       />
       <View style={styles.tabs} accessibilityRole="tablist">
-        {PAY_TABS.map(({ key, label, tint: t }) => {
+        {PAY_TABS.map(({ key, label }) => {
           const selected = tab === key;
           return (
             <TouchableOpacity
               key={key}
-              style={[styles.tab, selected && { backgroundColor: t.fg }]}
+              style={[styles.tab, selected && styles.tabSelected]}
               onPress={() => { if (!selected) { hapticFeedback.selection(); setTab(key); } }}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               aria-selected={selected}
               accessibilityLabel={label + (unread[key] ? ', có phiếu mới chưa xem' : '')}
             >
-              <Text style={[styles.tabText, { color: t.fg }, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
+              <Text style={[styles.tabText, selected && styles.tabTextSelected]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text>
               {/* App v2: a red dot, not a chip, so the label keeps its room in the pill (the label above says it in words). */}
               {unread[key] ? <View style={[styles.newDot, selected && styles.newDotOn]} /> : null}
             </TouchableOpacity>
@@ -138,8 +186,8 @@ export default function SalaryListScreen({ navigation, route }: any) {
         })}
       </View>
       <Animated.View style={[styles.pane, { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [motionSpec.revealOffset, 0] }) }] }]}>
-      <View style={[styles.purpose, { backgroundColor: active.tint.tile, borderColor: active.tint.border }]} testID="pay-purpose">
-        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={18} color={active.tint.fg} strokeWidth={2} /></View>
+      <View style={styles.purpose} testID="pay-purpose">
+        <View style={[styles.purposeIcon, { backgroundColor: active.tint.bg }]}><ActiveIcon size={16} color={active.tint.fg} strokeWidth={2} /></View>
         <Text style={styles.purposeText} accessibilityLiveRegion="polite">{active.purpose}</Text>
       </View>
       <View style={[styles.pane, tab !== 'salary' && styles.hidden]}>
@@ -151,7 +199,7 @@ export default function SalaryListScreen({ navigation, route }: any) {
           params={target === 'salary' ? params : null}
           copy={SALARY_COPY}
           onNewChange={onSalaryNew}
-          renderCard={(item, isNew, onPress) => <SalaryCard item={item} isNew={isNew} onPress={onPress} />}
+          renderCard={(item, isNew, onPress, index) => <SalaryCard item={item} isNew={isNew} onPress={onPress} index={index} />}
         />
       </View>
       <View style={[styles.pane, tab !== 'payroll' && styles.hidden]}>
@@ -167,26 +215,45 @@ export default function SalaryListScreen({ navigation, route }: any) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: c.canvas },
-  // A pill segmented control: each part's name in its colour; the chosen part is filled with that colour, white text.
-  tabs: { flexDirection: 'row', marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line },
+  // Direction B (canvas B-Luong): a white pill segmented control; the chosen part filled teal with white text, the others ink.
+  tabs: { flexDirection: 'row', gap: 4, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, padding: 4, borderRadius: theme.radius.pill, backgroundColor: c.surface, ...theme.shadows.card },
   tab: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, borderRadius: theme.radius.pill, paddingHorizontal: 6 },
+  tabSelected: { backgroundColor: fresh.teal },
   // flexShrink lets adjustsFontSizeToFit shrink a long name (large text, 360 dp) instead of running into the next tab
-  tabText: { ...theme.typography.body, fontSize: 15, fontWeight: '600', flexShrink: 1 },
-  purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.sm, paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.s3, borderRadius: theme.radius.md, borderWidth: 1 },
-  purposeIcon: { width: 32, height: 32, borderRadius: theme.radius.sm, alignItems: 'center', justifyContent: 'center' },
-  purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.ink },
-  tabTextSelected: { fontWeight: '700', color: c.onNavy },
+  tabText: { ...theme.typography.body, fontSize: 14, fontWeight: '700', color: c.ink, flexShrink: 1 },
+  // what the open part is for: one quiet line with the part's small icon, no box
+  purpose: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginHorizontal: theme.spacing.md, marginBottom: theme.spacing.xs },
+  purposeIcon: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  purposeText: { ...theme.typography.dense, flex: 1, minWidth: 0, color: c.inkMuted },
+  tabTextSelected: { fontWeight: '800', color: fresh.onTeal },
   newDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.dangerText },
   newDotOn: { backgroundColor: c.onNavy },
   pane: { flex: 1 },
   hidden: { display: 'none' },
-  body: { gap: theme.spacing.s3 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
   headText: { flex: 1, minWidth: 0 },
-  title: { ...theme.typography.bodyStrong, color: c.ink },
   caption: { ...theme.typography.caption, color: c.inkMuted },
-  netRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.sm },
-  netText: { flex: 1, minWidth: 0 },
-  amount: { ...theme.typography.figure, color: c.ink },
-  meta: { alignItems: 'flex-end', gap: theme.spacing.xs },
+  // the newest slip: teal card 28, glass cells, white button, a soft mint circle drifting in the corner
+  hero: { borderRadius: 28, backgroundColor: fresh.teal, padding: 20, gap: 14, overflow: 'hidden', ...theme.shadows.elevated },
+  heroBlob: { position: 'absolute', right: -30, bottom: -40, width: 150, height: 150, borderRadius: 75, backgroundColor: fresh.glowSoft },
+  heroHead: { flexDirection: 'row', alignItems: 'flex-start', gap: theme.spacing.sm },
+  heroTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
+  heroCaption: { ...theme.typography.caption, color: fresh.onTealMuted },
+  heroNew: { ...theme.typography.captionBold, fontWeight: '800', overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: fresh.onTealMuted, color: fresh.tealDeep },
+  heroAmountRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
+  heroAmount: { ...theme.typography.figureLg, fontSize: 32, lineHeight: 40, color: fresh.onTeal, fontVariant: ['tabular-nums'] },
+  eye: { width: 44, height: 44, borderRadius: 22, backgroundColor: fresh.glassDark, alignItems: 'center', justifyContent: 'center' },
+  heroCells: { flexDirection: 'row', gap: 8 },
+  heroCell: { flex: 1, minWidth: 0, borderRadius: 16, backgroundColor: fresh.glassDark, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  heroCellLabel: { ...theme.typography.caption, color: fresh.onTealMuted },
+  heroCellValue: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.onTeal },
+  heroButton: { height: 50, borderRadius: 25, backgroundColor: fresh.onTeal, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroButtonText: { ...theme.typography.bodyStrong, fontWeight: '800', color: fresh.teal },
+  // older months: short white rows with a month badge
+  rowWrap: { gap: theme.spacing.s3 },
+  olderTitle: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  monthBadge: { width: 44, height: 44, borderRadius: 15, backgroundColor: fresh.tealTint, alignItems: 'center', justifyContent: 'center' },
+  monthBadgeTop: { fontSize: 13, lineHeight: 15, fontWeight: '800', color: fresh.teal },
+  monthBadgeNum: { fontSize: 16, lineHeight: 18, fontWeight: '800', color: fresh.teal },
+  monthTitle: { ...theme.typography.bodyStrong, fontWeight: '800', color: c.ink },
 });

@@ -52,7 +52,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
   const calls = { navigate: [], dispatch: 0, settings: 0, logout: 0 };
   const storage = store({ user: JSON.stringify(stored) });
   const h = harness('src/screens/ProfileScreen.tsx', {
-    '../components/DiagnosticModal': 'DiagnosticModal', '../components/AccountSessionsSheet': 'AccountSessionsSheet', '../components/AppReleaseInfo': 'AppReleaseInfo', '../components/AppLock': { AppLockSetting: 'AppLockSetting' }, '../components/ui/ScreenReveal': 'ScreenReveal',
+    '../components/DiagnosticModal': 'DiagnosticModal', '../components/AccountSessionsSheet': 'AccountSessionsSheet', '../components/AppReleaseInfo': 'AppReleaseInfo', '../components/AppLock': { AppLockSetting: 'AppLockSetting' }, '../components/ui/ScreenReveal': 'ScreenReveal', '../components/AvatarHalo': 'AvatarHalo',
     '../hooks/useDeveloperAccess': { useDeveloperAccess: () => developer }, '../services/DeveloperAccessState': { getDeveloperGeneration: () => 1 },
     '../services/SyncService': { logout: async () => { calls.logout++; } }, '../services/PushNotifications': { readPushPermission: async () => push },
     '../services/TermsService': { loadTerms: async () => ({ userId: 'u1', version: '2026-10-25.1', acceptedAt: null, sections: [{ title: '1. Mục đích', body: 'GPS' }] }) },
@@ -207,7 +207,7 @@ async function profileScenario({ stored, server, serverError, push, developer = 
       axios: { __esModule: true, default: { post: async (...args) => { posted.push(args); return postReply(); } } }, '@react-native-async-storage/async-storage': storage,
       'expo-haptics': { notificationAsync() {}, NotificationFeedbackType: {} }, '../services/SocketClient': { connectSocket: () => null, disconnectSocket() {} },
       '../services/TokenStorage': { getAuthToken: async () => 'token-new', setAuthToken: async () => true, removeAuthToken: async () => { removed++; return true; } },
-      '../components/login/ParticleNetwork': 'ParticleNetwork', '../components/login/LoginHeader': 'LoginHeader',
+      '../components/login/ParticleNetwork': 'ParticleNetwork', '../components/login/LoginHeader': 'LoginHeader', '../components/login/LoginBlobs': 'LoginBlobs',
       '../components/login/LoginCard': { __esModule: true, default: 'LoginCard', form: deep() }, '../components/ui/Button': 'Button', '../theme': { theme: deep() },
       '../components/ui/ScreenReveal': 'ScreenReveal',
     }, { navigation: { replace() {} } });

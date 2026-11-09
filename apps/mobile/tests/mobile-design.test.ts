@@ -1,7 +1,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { calm, palette, brand, tintPairs, tints, hero } from '../src/theme/designTokens';
+import { calm, palette, brand, tintPairs, tints, hero, fresh } from '../src/theme/designTokens';
 import { FONT, appFontStyle } from '../src/theme/fonts';
 import { lightColors, darkColors } from '../src/theme/colors';
 const yaml = require('yaml');
@@ -16,10 +16,13 @@ const fromSystem: Record<string, string> = {};
 for (const token of tokens.color.tokens) fromSystem[camel(token.name)] = token.value.light;
 assert.deepEqual(calm, fromSystem, 'mobile Calm tokens must equal designs/fieldpulse-accounting tokens.json');
 
-// 2. Legacy keys only resolve to Calm values (no stray colours left from the dark theme).
-const allowed = new Set<string>([...Object.values(calm), 'transparent', palette.overlay, palette.overlayLight]);
-for (const [key, value] of Object.entries(palette)) assert.ok(allowed.has(value), `palette.${key}=${value} is not a Calm token`);
-assert.ok(/^rgba\(18, 26, 43, /.test(palette.overlay), 'scrim is ink-based');
+// 2. Legacy keys only resolve to Calm values or direction B's fresh palette (owner 09/11/2026, chosen on the Claude Design
+// canvas designs/fieldpulse-app-tre-trung): no stray colours.
+const allowed = new Set<string>([...(Object.values(calm) as string[]), ...(Object.values(fresh) as string[]), 'transparent', palette.overlay, palette.overlayLight]);
+for (const [key, value] of Object.entries(palette)) assert.ok(allowed.has(value), `palette.${key}=${value} is not a Calm or fresh token`);
+assert.equal(palette.navy, fresh.teal, 'the one action colour is the deep teal');
+assert.equal(palette.canvas, fresh.ground, 'the ground is the fresh mint');
+assert.ok(/^rgba\(15, 42, 38, /.test(palette.overlay), 'scrim is ink-based');
 assert.deepEqual(lightColors, palette, 'theme colours expose the Calm palette');
 assert.equal(darkColors, lightColors, 'dark theme is deferred: dark-mode devices keep readable Calm values');
 
@@ -41,8 +44,23 @@ const pairs: [string, string][] = [
 ];
 // Owner 06/11/2026 ("ko dùng màu cam, màu của web hiện tại khá ổn"; taste-skill redesign): the old Direction A keys stay for
 // existing callers but every one is a Calm token (no orange, no violet, no tint per feature), and the pairs they draw still read.
-for (const [key, value] of Object.entries(brand)) assert.ok((Object.values(calm) as string[]).includes(value), `brand.${key}=${value} is not a Calm token`);
-for (const key of ['coral', 'blue', 'teal', 'violet', 'dotOvertime'] as const) assert.equal(brand[key], calm.navy, `brand.${key}: navy is the one accent`);
+for (const [key, value] of Object.entries(brand)) assert.ok(([...Object.values(calm), ...Object.values(fresh)] as string[]).includes(value), `brand.${key}=${value} is not a Calm or fresh token`);
+for (const key of ['coral', 'blue', 'teal', 'violet', 'dotOvertime'] as const) assert.equal(brand[key], fresh.teal, `brand.${key}: the deep teal is the one accent`);
+// 2b. Direction B (owner 09/11/2026): white and the light mint on the deep teal card and on its darker glass (blended); the sun
+// colour on the glass; teal words on the mint tints and on white; ink and muted text on the mint ground and the sunken mint;
+// the tint pairs used for chips and icons. Never orange.
+const blend = (rgba: string, under: string) => {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g)!.map(Number);
+  const u = under.slice(1).match(/../g)!.map(v => parseInt(v, 16));
+  return '#' + [r, g, b].map((v, i) => Math.round(v * a + u[i] * (1 - a)).toString(16).padStart(2, '0')).join('').toUpperCase();
+};
+const glass = blend(fresh.glassDark, fresh.teal);
+pairs.push([fresh.onTeal, fresh.teal], [fresh.onTealMuted, fresh.teal], [fresh.onTeal, glass], [fresh.onTealMuted, glass], [fresh.sun, glass],
+  [fresh.teal, fresh.tealTint], [fresh.teal, fresh.tealSoft], [fresh.teal, calm.surface], [fresh.onTint, fresh.tealSoft],
+  [fresh.ink, fresh.ground], [fresh.inkMuted, fresh.ground], [fresh.inkMuted, fresh.sunken], [fresh.inkMuted, calm.surface], [fresh.inkMuted, fresh.tealSoft],
+  [fresh.sky, fresh.skyTint], [fresh.violet, fresh.violetTint], [fresh.amber, fresh.amberTint], [fresh.rose, fresh.roseTint], [fresh.red, calm.surface],
+  [calm.onNavy, fresh.badge], [calm.warningText, calm.warningTint], [calm.warningText, fresh.ground]);
+assert.ok(!JSON.stringify(fresh).toUpperCase().match(/#(C2410C|EA580C|F97316|FB923C)/), 'no orange in the fresh palette');
 pairs.push([brand.onCoral, brand.coral], [brand.onCoral, brand.coralHover], [brand.coralHover, brand.coralTint], [brand.sky, calm.surface], [brand.sky, calm.canvas], [calm.onNavy, calm.navy],
   [brand.blue, brand.blueTint], [brand.teal, brand.tealTint], [brand.violet, brand.violetTint], [calm.onNavy, brand.badge], [calm.ink, brand.tealTint], [calm.inkMuted, brand.blueTint],
   [brand.dotActive, calm.surface], [brand.dotBreak, calm.surface], [calm.navy, calm.navyTint], [calm.inkMuted, calm.surface]);
@@ -78,8 +96,8 @@ for (const bg of [hero.ground, hero.chip]) for (const fg of [hero.ink, hero.inkM
 assert.ok(ratio(hero.idle, hero.ground) >= 3, 'a still (idle) dot is 3:1 on the band');
 assert.ok(ratio(calm.navy, calm.surface) >= 4.5, 'navy text on the white pill button');
 
-// 3d. Type (owner 09/11/2026: the web's look): Geist, the web's font, in four weights, nothing under 13 px, the attendance clock
-// under 48 px (no landing-page figures).
+// 3d. Type (direction B · Bạc hà tươi, owner 09/11/2026): Plus Jakarta Sans in five weights, nothing under 13 px, the attendance
+// clock under 48 px (no landing-page figures).
 // (typography.ts imports react-native, which this runner cannot load: read its roles from the source.)
 const typeSource = fs.readFileSync(path.join(__dirname, '../src/theme/typography.ts'), 'utf8');
 const roles = [...typeSource.matchAll(/^\s+(\w+): f\(FONT\.(\w+), (\d+), (\d+)/gm)].map(([, key, weight, size, line]) => ({ key, weight, size: +size, line: +line }));
@@ -87,12 +105,13 @@ assert.ok(roles.length >= 18, 'every role but mono is set through f(FONT.…)');
 assert.ok(roles.every(r => r.weight in FONT && r.size >= 13 && r.size < 48 && r.line >= r.size * 1.2), `type sizes 13..47 with room for Vietnamese marks: ${roles.map(r => `${r.key} ${r.size}/${r.line}`).join(', ')}`);
 assert.deepEqual([appFontStyle({ fontWeight: '700' }, false), appFontStyle({}, false), appFontStyle({}, true), appFontStyle({ fontFamily: 'monospace', fontWeight: '600' }, false)],
   [{ fontFamily: FONT.bold, fontWeight: 'normal' }, { fontFamily: FONT.regular }, null, null], 'weight picks the family; nested text inherits; monospace is left alone');
-for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/Geist-${file}.ttf`)).size > 100000, `${file} font file shipped`);
-assert.deepEqual(Object.values(FONT), ['Geist-Regular', 'Geist-Medium', 'Geist-SemiBold', 'Geist-Bold'], 'the app uses the web font');
-assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Geist Project Authors[\s\S]*SIL Open Font License/, 'the licence shipped is the font licence');
-// The web's shapes: buttons 8, cards 12, sheets 16 (radius.ts imports nothing, so it loads here).
+for (const file of ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) assert.ok(fs.statSync(path.join(__dirname, `../assets/fonts/PlusJakartaSans-${file}.ttf`)).size > 100000, `${file} font file shipped`);
+assert.deepEqual(Object.values(FONT), ['PlusJakartaSans-Regular', 'PlusJakartaSans-Medium', 'PlusJakartaSans-SemiBold', 'PlusJakartaSans-Bold', 'PlusJakartaSans-ExtraBold'], 'the app font');
+assert.match(fs.readFileSync(path.join(__dirname, '../assets/fonts/OFL.txt'), 'utf8'), /Plus Jakarta Sans Project Authors[\s\S]*SIL Open Font License/, 'the licence shipped is the font licence');
+assert.equal(appFontStyle({ fontWeight: '800' }, false)!.fontFamily, FONT.heavy, '800 is the ExtraBold file, never a faked bold');
+// Direction B shapes: pill buttons and chips, cards 24, sheets 28 (radius.ts imports nothing, so it loads here).
 const { radius } = require('../src/theme/radius');
-assert.deepEqual([radius.control, radius.card, radius.sheet, radius.xs], [8, 12, 16, 6], 'the web radii');
+assert.deepEqual([radius.pill, radius.card, radius.sheet, radius.control], [9999, 24, 28, 16], 'direction B radii');
 
 // 4. Foundation files use tokens only: no raw hex colours.
 const foundation = ['src/navigation/AppNavigator.tsx', 'src/navigation/TabBar.tsx', 'src/components/FieldHeader.tsx', 'src/components/FieldButton.tsx', 'src/components/FieldCard.tsx',

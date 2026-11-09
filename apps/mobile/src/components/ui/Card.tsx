@@ -5,7 +5,7 @@ import { theme } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Panel, as on the web: white, one 1 px line, radius 12, no shadow. `outlined` marks a selected card (navy border); `subtle`
+// Panel (direction B · Bạc hà tươi): white, radius 24, floating on a soft teal shadow, no line. `outlined` marks a selected card (navy border); `subtle`
 // sits on surface-sunken. `elevated`/`glass` are legacy aliases of surface.
 export interface CardProps {
   children: React.ReactNode;
@@ -59,12 +59,12 @@ export default function Card({
 
 const c = theme.colors;
 const styles = StyleSheet.create({
-  base: { borderRadius: theme.radius.card, overflow: 'hidden', borderWidth: 1 },
+  base: { borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'transparent', overflow: 'hidden' },
   innerContainer: { width: '100%' },
   blurWrapper: { width: '100%', borderRadius: theme.radius.card, overflow: 'hidden' },
-  surface: { backgroundColor: c.surface, borderColor: c.line },
-  glass: { backgroundColor: c.surface, borderColor: c.line },
-  elevated: { backgroundColor: c.surface, borderColor: c.line },
-  outlined: { backgroundColor: c.surface, borderColor: c.navy },
-  subtle: { backgroundColor: c.surfaceSunken, borderColor: c.line },
+  surface: { backgroundColor: c.surface, ...theme.shadows.card },
+  glass: { backgroundColor: c.surface, ...theme.shadows.card },
+  elevated: { backgroundColor: c.surface, ...theme.shadows.elevated },
+  outlined: { backgroundColor: c.surface, borderColor: c.navy, ...theme.shadows.card },
+  subtle: { backgroundColor: c.surfaceSunken },
 });

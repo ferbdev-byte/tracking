@@ -1,9 +1,11 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ShieldCheck, Clock, MapPin, Coffee, Flag, Moon } from 'lucide-react-native';
+import LiveClock from '../home/LiveClock';
+import SlideToStart from '../home/SlideToStart';
 import { Button, Card, Chip } from '../ui';
 import { SHIFT_HOURS } from '../../services/ShiftPrivacy';
-import { theme } from '../../theme';
+import { theme, fresh } from '../../theme';
 
 // The start card is the web's white card (owner 09/11/2026: the web's look, an attendance app's language): the shift and
 // its hours, then the one action as a full-width navy button; the hours and privacy rules below read as a short list.
@@ -27,8 +29,12 @@ export default function ShiftStartPanel({ loading, loadingStep, allowTrackingWit
       {onHistory && <Button title="Xem lịch sử check-in & ca" variant="ghost" size="sm" style={s.left} onPress={onHistory} />}
     </View></Card>}
     <View style={s.start}>
-      <View><Text style={s.startNote}>Ca hành chính · {H.morning.split('–')[0]} – {H.end}</Text><Text style={s.title} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text></View>
-      <Button title={loading ? loadingStep || 'Đang xử lý…' : 'Bắt đầu ca làm'} onPress={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" size="lg" />
+      <View style={s.startHead}>
+        <Text style={s.startNote}>Bây giờ · ca {H.morning.split('–')[0]} – {H.end}</Text>
+        <LiveClock style={s.clock} secondsStyle={s.clockSeconds} />
+        <Text style={s.title} accessibilityRole="header">Bắt đầu ca khi bạn sẵn sàng.</Text>
+      </View>
+      <SlideToStart label={loading ? loadingStep || 'Đang xử lý…' : 'Trượt để vào ca'} onComplete={onStart} disabled={loading || !canStart} accessibilityLabel="Bắt đầu ca làm" />
       {canStart ? <Text style={s.startNote}>{isIT ? 'Vai trò IT không bị giới hạn khung vào ca; GPS vẫn chỉ ghi trong khung giờ.' : 'Cần quyền vị trí "Luôn cho phép" để vào ca trong giờ GPS; app hỏi quyền khi bấm. Ngoại tuyến: yêu cầu vào ca được lưu trên máy và gửi khi có mạng.'}</Text>
         : <Text style={s.warn} accessibilityRole="alert">Chỉ được bắt đầu ca từ {H.admission.replace('–', ' đến ')}. Trường hợp ngoại lệ cần quản lý đối soát.</Text>}
     </View>
@@ -47,13 +53,17 @@ const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const s = StyleSheet.create({
   page: { paddingHorizontal: sp.s4, gap: sp.s4 }, stack: { gap: sp.s3 }, row: { flexDirection: 'row', alignItems: 'center', gap: sp.s2 },
   left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
-  start: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, borderRadius: theme.radius.card, padding: sp.s4, gap: sp.s4 },
-  startNote: { ...t.caption, color: c.inkMuted },
-  title: { ...t.h1, color: c.ink },
+  // the start card (direction B · Bạc hà tươi): white, lifted, the time now ticking and "Trượt để vào ca"
+  start: { backgroundColor: c.surface, borderRadius: 28, padding: 20, gap: 14, ...theme.shadows.elevated },
+  startHead: { alignItems: 'center', gap: 2 },
+  startNote: { ...t.caption, color: c.inkMuted, textAlign: 'center' },
+  clock: { ...t.display, color: c.ink },
+  clockSeconds: { fontSize: 22, lineHeight: 56, color: c.inkMuted },
+  title: { ...t.bodyStrong, color: fresh.teal, textAlign: 'center' },
   h2: { ...t.sectionTitle, color: c.ink }, sub: { ...t.dense, color: c.inkMuted }, bodyStrong: { ...t.bodyStrong, color: c.ink },
-  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: theme.radius.control },
+  warn: { ...t.dense, color: c.warningText, backgroundColor: c.warningTint, padding: sp.s3, borderRadius: 12 },
   kv: { flexDirection: 'row', alignItems: 'flex-start', gap: sp.s3 },
-  kvIcon: { width: 36, height: 36, borderRadius: theme.radius.control, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
+  kvIcon: { width: 38, height: 38, borderRadius: 13, backgroundColor: c.navyTint, alignItems: 'center', justifyContent: 'center' },
   k: { ...t.captionBold, color: c.inkMuted }, v: { ...t.dense, color: c.ink },
   divider: { borderTopWidth: 1, borderColor: c.line, paddingTop: sp.s3, alignItems: 'flex-start', gap: sp.s3 },
 });

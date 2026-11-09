@@ -14,7 +14,8 @@ import { theme, motionSpec } from '../../theme';
 import { isReduceMotionEnabled } from '../../theme/motion';
 import { hapticFeedback } from '../../utils/haptics';
 
-// Buttons as on the web (owner 09/11/2026): radius 8, primary = navy fill (brand.coral resolves to navy), white text; secondary = white with a line;
+// Buttons (direction B · Bạc hà tươi, owner 09/11/2026): pills; primary = deep teal fill on a soft teal shadow, white text;
+// secondary = the light mint with teal text;
 // ghost = navy text only; danger = outlined in danger-text (status colours are never large fills). `accent` and
 // `outline` are kept for existing callers and render as primary / navy-outlined.
 // On the navy band: `inverse` = white fill with navy text (the band's main action), `onDark` = white outline and text.
@@ -107,7 +108,7 @@ export default function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: theme.radius.control, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
+  base: { borderRadius: theme.radius.pill, justifyContent: 'center', alignItems: 'center', flexDirection: 'row', borderWidth: 1, borderColor: 'transparent' },
   contentRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   iconLeft: { marginRight: theme.spacing.sm },
   iconRight: { marginLeft: theme.spacing.sm },
@@ -117,22 +118,22 @@ const styles = StyleSheet.create({
   size_md: { minHeight: theme.touchTarget.buttonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.sm },
   size_lg: { minHeight: theme.touchTarget.largeButtonHeight, paddingHorizontal: theme.spacing.xl, paddingVertical: theme.spacing.s3 },
   // Variants: one filled navy button (the web's primary), one white secondary with a control border, text-only ghost
-  primary: { backgroundColor: b.coral, borderColor: b.coral },
-  accent: { backgroundColor: b.coral, borderColor: b.coral },
-  secondary: { backgroundColor: c.surface, borderColor: c.line },
+  primary: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
+  accent: { backgroundColor: b.coral, borderColor: b.coral, ...theme.shadows.elevated },
+  secondary: { backgroundColor: b.coralTint, borderColor: b.coralTint },
   outline: { backgroundColor: c.surface, borderColor: c.navy },
   danger: { backgroundColor: c.surface, borderColor: c.dangerText },
   ghost: { backgroundColor: 'transparent' },
   inverse: { backgroundColor: c.surface, borderColor: c.surface, ...theme.shadows.float },
   onDark: { backgroundColor: 'transparent', borderColor: theme.hero.inkMuted },
   // Text
-  textBase: { fontWeight: '600', textAlign: 'center' },
+  textBase: { fontWeight: '800', textAlign: 'center' },
   textSize_sm: { fontSize: 14, lineHeight: 20 },
   textSize_md: { fontSize: 15, lineHeight: 22 },
   textSize_lg: { fontSize: 17, lineHeight: 24 },
   text_primary: { color: b.onCoral },
   text_accent: { color: b.onCoral },
-  text_secondary: { color: c.ink },
+  text_secondary: { color: c.navy },
   text_outline: { color: c.navy },
   text_danger: { color: c.dangerText },
   text_ghost: { color: c.navy },

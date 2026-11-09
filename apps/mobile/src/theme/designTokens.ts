@@ -1,5 +1,6 @@
 // Canonical values for apps/mobile/DESIGN.md. RN dimensions use logical pixels.
-// `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one.
+// `calm` mirrors designs/fieldpulse-accounting/project/tokens.json (Calm Enterprise, light) one-to-one: the web's palette,
+// kept as the reference the app's colours are measured against (the app no longer follows it: owner 09/11/2026).
 export const calm = {
   canvas: '#F6F7F9', surface: '#FFFFFF', surfaceSunken: '#EEF0F4', line: '#E1E5EB', borderControl: '#8A94A3',
   ink: '#121A2B', inkMuted: '#4A5568', inkSubtle: '#5B6779',
@@ -8,40 +9,60 @@ export const calm = {
   dangerText: '#A8261F', dangerTint: '#FDE9E7',
 } as const;
 
-// Legacy semantic keys used across src/** mapped onto Calm values, so screens not yet redesigned stay readable.
-export const palette = {
-  workSurface: calm.surface, workSurfaceDeep: calm.surface, workBorder: calm.line, workText: calm.ink, workMuted: calm.inkMuted, workSecondary: calm.inkMuted,
-  background: calm.canvas, backgroundSubtle: calm.surfaceSunken,
-  surfaceElevated: calm.surfaceSunken, // `surface` itself comes from ...calm below surfaceCard: calm.surface, surfaceHover: calm.surfaceSunken,
-  primary: calm.navy, primaryLight: calm.focus, primaryDark: calm.navyHover, primaryGlow: calm.navyTint,
-  accent: calm.navy, accentHover: calm.navyHover, accentGlow: calm.navyTint, accentSubtle: calm.navyTint,
-  secondary: calm.inkMuted, secondaryLight: calm.borderControl,
-  success: calm.successText, successLight: calm.successTint, successDark: calm.successText, live: calm.successText, liveGlow: calm.successTint,
-  warning: calm.warningText, warningLight: calm.warningTint, warningDark: calm.warningText,
-  danger: calm.dangerText, dangerLight: calm.dangerTint, dangerDark: calm.dangerText,
-  info: calm.navy, infoLight: calm.navyTint,
-  textPrimary: calm.ink, textSecondary: calm.inkMuted, textTertiary: calm.inkSubtle, textMuted: calm.inkSubtle, textInverted: calm.onNavy,
-  border: calm.line, borderStrong: calm.borderControl, borderActive: calm.navy, divider: calm.line,
-  transparent: 'transparent', overlay: 'rgba(18, 26, 43, 0.45)', overlayLight: 'rgba(255, 255, 255, 0.92)',
-  skeletonBase: calm.surfaceSunken, skeletonHighlight: calm.canvas,
-  // Calm names, for new code.
+// "B · Bạc hà tươi" (owner 09/11/2026: "làm lại hoàn toàn toàn bộ giao diện app mobile, thêm animation, style trẻ trung hiện
+// đại không cần dựa theo bảng web"; direction chosen on the Claude Design canvas designs/fieldpulse-app-tre-trung): a fresh
+// mint ground, a deep teal as the one action colour, a bright teal ring for progress, light tints by meaning (sky, violet,
+// amber, rose) for icons and chips. Never orange (owner 06/11/2026). Every text pair 4.5:1 (tests/mobile-design.test.ts).
+export const fresh = {
+  ground: '#F1FBF7', ink: '#0F2A26', inkMuted: '#3F5F59', line: '#E3F1EC', sunken: '#EEF5F2',
+  teal: '#0F766E', tealDeep: '#115E59', tealTint: '#DDF5EC', tealSoft: '#E6F7F1', ring: '#14B8A6', glow: '#5EEAD4', glowSoft: 'rgba(94, 234, 212, 0.22)',
+  onTeal: '#FFFFFF', onTealMuted: '#CCFBF1', onTint: '#134E4A',
+  // boxes with words on the teal card: a darker glass, so white text holds 4.5:1 (tested on the blend)
+  glassDark: 'rgba(4, 47, 46, 0.35)', glassLine: 'rgba(204, 251, 241, 0.5)', sun: '#FCD34D',
+  sky: '#0369A1', skyTint: '#E0F2FE', violet: '#6D28D9', violetTint: '#F1EAFF',
+  amber: '#92400E', amberTint: '#FFF0D6', rose: '#9D174D', roseTint: '#FCE7F3', red: '#B91C1C', badge: '#DC2626',
+  // decorative blobs drifting behind Đăng nhập (no text on them)
+  blobMint: '#99F6E4', blobSky: '#BAE6FD', blobLilac: '#DDD6FE',
+} as const;
+
+// The app's colours: the Calm names (every screen reads them) resolved onto the fresh palette.
+const app = {
   ...calm,
+  canvas: fresh.ground, surfaceSunken: fresh.sunken, line: fresh.line, ink: fresh.ink, inkMuted: fresh.inkMuted, inkSubtle: fresh.inkMuted,
+  navy: fresh.teal, navyHover: fresh.tealDeep, navyTint: fresh.tealTint, focus: fresh.tealDeep,
 } as const;
 
-// Owner 06/11/2026 ("ko dùng màu cam, màu của web hiện tại khá ổn"; taste-skill redesign): the app takes the web's Calm
-// palette. The Direction A keys stay because screens use them, but every one now resolves to a Calm value: navy is the ONE
-// accent (primary action, active tab, links), no orange, no violet, no tint per feature; status colours only show a state.
-// Every text pair here meets 4.5:1 and every value is a Calm token (tests/mobile-design.test.ts).
+// Legacy semantic keys used across src/** mapped onto the app's colours.
+export const palette = {
+  workSurface: app.surface, workSurfaceDeep: app.surface, workBorder: app.line, workText: app.ink, workMuted: app.inkMuted, workSecondary: app.inkMuted,
+  background: app.canvas, backgroundSubtle: app.surfaceSunken,
+  surfaceElevated: app.surfaceSunken,
+  primary: app.navy, primaryLight: app.focus, primaryDark: app.navyHover, primaryGlow: app.navyTint,
+  accent: app.navy, accentHover: app.navyHover, accentGlow: app.navyTint, accentSubtle: app.navyTint,
+  secondary: app.inkMuted, secondaryLight: app.borderControl,
+  success: app.successText, successLight: app.successTint, successDark: app.successText, live: app.successText, liveGlow: app.successTint,
+  warning: app.warningText, warningLight: app.warningTint, warningDark: app.warningText,
+  danger: app.dangerText, dangerLight: app.dangerTint, dangerDark: app.dangerText,
+  info: app.navy, infoLight: app.navyTint,
+  textPrimary: app.ink, textSecondary: app.inkMuted, textTertiary: app.inkSubtle, textMuted: app.inkSubtle, textInverted: app.onNavy,
+  border: app.line, borderStrong: app.borderControl, borderActive: app.navy, divider: app.line,
+  transparent: 'transparent', overlay: 'rgba(15, 42, 38, 0.45)', overlayLight: 'rgba(255, 255, 255, 0.92)',
+  skeletonBase: app.surfaceSunken, skeletonHighlight: app.canvas,
+  // Calm names, for new code.
+  ...app,
+} as const;
+
+// The Direction A keys stay because screens use them; every one resolves to the app's colours: the deep teal is the ONE
+// action colour (primary action, current tab, links); status colours only show a state.
 export const brand = {
-  coral: calm.navy, coralHover: calm.navyHover, coralTint: calm.navyTint, onCoral: calm.onNavy,
-  sky: calm.inkMuted, heroGlass: calm.surfaceSunken, heroTrack: calm.line,
-  blue: calm.navy, blueTint: calm.surfaceSunken, teal: calm.navy, tealTint: calm.surfaceSunken, violet: calm.navy, violetTint: calm.surfaceSunken,
-  dotActive: calm.successText, dotBreak: calm.warningText, dotOvertime: calm.navy, dotIdle: calm.borderControl, badge: calm.dangerText,
+  coral: fresh.teal, coralHover: fresh.tealDeep, coralTint: fresh.tealTint, onCoral: calm.onNavy,
+  sky: fresh.inkMuted, heroGlass: fresh.sunken, heroTrack: fresh.line,
+  blue: fresh.teal, blueTint: fresh.sunken, teal: fresh.teal, tealTint: fresh.sunken, violet: fresh.teal, violetTint: fresh.sunken,
+  dotActive: fresh.teal, dotBreak: calm.warningText, dotOvertime: fresh.teal, dotIdle: calm.borderControl, badge: fresh.badge,
 } as const;
 
-// Layout (owner 09/11/2026: "app chưa đúng với web … không phải là 1 app chấm công"): the web's Calm shapes — 12 px cards
-// with a 1 px line, 8 px buttons and inputs, 16 px sheets — and a 48 px control (the web's 40 px plus the phone's touch).
-export const layout = { screenInset: 16, editorialInset: 24, compactInset: 12, controlHeight: 48, minTouch: 44, cardRadius: 12, controlRadius: 8, sheetRadius: 16 } as const;
+// Layout (direction B): pill controls 52 px, 24 px cards, 28 px sheets, 18 px screen gutter.
+export const layout = { screenInset: 18, editorialInset: 24, compactInset: 12, controlHeight: 52, minTouch: 44, cardRadius: 24, controlRadius: 16, sheetRadius: 28 } as const;
 // Motion v2: a press sinks to .96 and springs back; blocks rise 14 px in a 50 ms stagger when a screen opens; the tab pill
 // slides between tabs. Everything rests under the OS "reduce motion" setting.
 export const motionSpec = { pressScale: 0.96, pressDuration: 90, revealOffset: 14, revealDuration: 320, revealStagger: 50, tabDuration: 260 } as const;

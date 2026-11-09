@@ -155,7 +155,7 @@ export interface SlipListProps<T extends SlipLike> {
   params?: SlipTarget | null;
   title?: string;
   copy: SlipListCopy;
-  renderCard: (item: T, isNew: boolean, onPress: () => void) => React.ReactElement;
+  renderCard: (item: T, isNew: boolean, onPress: () => void, index: number) => React.ReactElement;
   onNewChange?: (isNew: boolean) => void;
 }
 
@@ -222,7 +222,7 @@ export function SlipList<T extends SlipLike>({ load, seenKey, detailRoute, navig
       updatedAt={updatedAt}
       title={title}
       copy={copy}
-      renderItem={(item, isNew, index) => renderCard(item, isNew, () => void open(item, index))}
+      renderItem={(item, isNew, index) => renderCard(item, isNew, () => void open(item, index), index)}
       onRefresh={() => { hapticFeedback.touch(); setRefreshing(true); void fetchList(); }}
       onRetry={() => { setStatus('loading'); void fetchList(); }}
     />

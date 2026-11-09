@@ -24,6 +24,7 @@ import { connectSocket, disconnectSocket } from '../services/SocketClient';
 import { getAuthToken, setAuthToken, removeAuthToken } from '../services/TokenStorage';
 import ParticleNetwork from '../components/login/ParticleNetwork';
 import LoginHeader from '../components/login/LoginHeader';
+import LoginBlobs from '../components/login/LoginBlobs';
 import LoginCard, { LoginCardRef, LoginNotice, form } from '../components/login/LoginCard';
 import Button from '../components/ui/Button';
 import ScreenReveal from '../components/ui/ScreenReveal';
@@ -172,9 +173,9 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
   return (
     <View style={styles.container}>
-      {/* App v2: a navy band behind the status bar and the greeting (white status-bar content); the card overlaps its edge. */}
-      <StatusBar style="light" />
-      <View style={styles.band} pointerEvents="none" />
+      {/* Direction B · Bạc hà tươi (Claude Design canvas): the mint ground with three drifting blobs, dark status-bar content. */}
+      <StatusBar style="dark" />
+      <LoginBlobs />
       <ParticleNetwork isSuccess={isSuccess} onSuccessAnimationDone={handleNavigateHome} />
       <SafeAreaView style={styles.safeArea}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
@@ -219,7 +220,6 @@ export default function LoginScreen({ navigation }: { navigation: any }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.canvas },
-  band: { position: 'absolute', top: 0, left: 0, right: 0, height: 340, backgroundColor: theme.hero.ground, borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
   safeArea: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: theme.spacing.md, paddingTop: theme.spacing.xl, paddingBottom: theme.spacing.xxl },
   links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: theme.spacing.md },

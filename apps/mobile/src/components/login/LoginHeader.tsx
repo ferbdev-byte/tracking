@@ -1,25 +1,24 @@
 import FieldPulseLogo from '../FieldPulseLogo';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { theme } from '../../theme';
+import { theme, fresh } from '../../theme';
 
 // MS-058 / MS-162: brand row, overline, page title "Chào ngày mới." and one supporting line.
-// App v2: set in white on the navy band at the top of Đăng nhập (LoginScreen draws the band).
+// Direction "B · Bạc hà tươi" (Claude Design canvas artboard B-DangNhap): dark type on the mint ground, a teal brand mark.
 export default function LoginHeader() {
   return <View style={s.hero}>
-    <View style={s.brandRow}><View style={s.mark}><FieldPulseLogo size={26} /></View><Text style={s.wordmark}>FieldPulse</Text></View>
+    <View style={s.brandRow}><View style={s.mark}><FieldPulseLogo size={26} color={fresh.onTeal} /></View><Text style={s.wordmark}>FieldPulse</Text></View>
     <Text style={s.overline}>Không gian làm việc của bạn</Text>
     <Text accessibilityRole="header" style={s.title}>Chào ngày mới.</Text>
     <Text style={s.subtitle}>Một không gian cho mỗi ngày làm việc.</Text>
   </View>;
 }
-const h = theme.hero;
 const s = StyleSheet.create({
-  hero: { gap: theme.spacing.sm, marginBottom: theme.spacing.xl, paddingTop: theme.spacing.sm },
+  hero: { gap: theme.spacing.sm, marginBottom: theme.spacing.xl, paddingTop: 120 },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, marginBottom: theme.spacing.md },
-  mark: { width: 44, height: 44, borderRadius: 14, backgroundColor: h.ink, alignItems: 'center', justifyContent: 'center' },
-  wordmark: { ...theme.typography.routeTitle, fontSize: 20, color: h.ink },
-  overline: { ...theme.typography.caption, color: h.inkMuted },
-  title: { ...theme.typography.pageTitle, fontSize: 34, lineHeight: 42, color: h.ink },
-  subtitle: { ...theme.typography.body, color: h.inkMuted },
+  mark: { width: 52, height: 52, borderRadius: 18, backgroundColor: fresh.teal, alignItems: 'center', justifyContent: 'center', ...theme.shadows.elevated },
+  wordmark: { ...theme.typography.routeTitle, fontSize: 18, color: fresh.teal },
+  overline: { ...theme.typography.caption, color: fresh.inkMuted },
+  title: { ...theme.typography.pageTitle, fontSize: 36, lineHeight: 44, color: fresh.ink },
+  subtitle: { ...theme.typography.body, color: fresh.inkMuted },
 });

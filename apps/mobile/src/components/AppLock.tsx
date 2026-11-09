@@ -98,8 +98,8 @@ export function AppLockSetting() {
   };
   return (
     <View style={s.row}>
-      <Fingerprint size={22} color={theme.colors.navy} />
-      <View style={{ flex: 1 }}>
+      <View style={s.icon}><Fingerprint size={20} color={theme.colors.navy} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.rowTitle}>Mở app bằng {label}</Text>
         <Text style={s.rowSub}>{note || (on ? 'Đang bật · hỏi lại khi rời app hơn 2 phút' : 'Đang tắt')}</Text>
       </View>
@@ -115,6 +115,8 @@ const s = StyleSheet.create({
   title: { ...theme.typography.pageTitle, color: theme.colors.ink },
   sub: { ...theme.typography.body, color: theme.colors.inkMuted, textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.s3, minHeight: 64, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm },
+  // the same 40 px tinted circle as the other Tôi rows, so the titles line up
+  icon: { width: 40, height: 40, borderRadius: 20, backgroundColor: theme.colors.navyTint, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { ...theme.typography.bodyStrong, color: theme.colors.ink },
   rowSub: { ...theme.typography.caption, color: theme.colors.inkMuted },
 });
