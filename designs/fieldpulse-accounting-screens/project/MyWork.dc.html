@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kế toán › Việc của tôi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--canvas:#F6F7F9;--surface:#FFFFFF;--sunk:#EEF0F4;--line:#E1E5EB;--bc:#8A94A3;--ink:#121A2B;--ink2:#4A5568;--ink3:#5B6779;--navy:#1B2F5B;--navyh:#13234A;--tint:#E8EDF7;--focus:#2F5BD3;--okt:#0F6B45;--okb:#E3F4EC;--wt:#8A4B00;--wb:#FFF1DC;--dt:#A8261F;--db:#FDE9E7}
+body{margin:0;background:var(--canvas);color:var(--ink);font:400 14px/20px Geist,system-ui,sans-serif}
+button,a,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.rail{flex:0 0 232px;box-sizing:border-box;padding:16px 12px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border-right:1px solid var(--line)}
+.rail .grp{margin:12px 12px 4px;font:600 11px/16px Geist,sans-serif;letter-spacing:.04em;color:var(--ink3);text-transform:uppercase}
+.rail a{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;color:var(--ink);text-decoration:none;min-height:36px;box-sizing:border-box}
+.rail a[aria-current]{background:var(--tint);color:var(--navy);font-weight:600}
+.rail a:hover{background:var(--sunk)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 32px;background:var(--surface);border-bottom:1px solid var(--line);min-height:64px;box-sizing:border-box}
+.btn{min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--bc);background:var(--surface);color:var(--ink);font-weight:500;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;text-decoration:none}
+.btn.pri{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.pri:hover{background:var(--navyh)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.sm{min-height:32px;padding:0 12px;font-size:13px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--sunk);border-radius:8px}
+.seg button{min-height:32px;padding:0 12px;border:0;background:transparent;color:var(--ink2);font-weight:500;border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--navy);font-weight:600}
+.chip{display:inline-block;padding:2px 8px;border-radius:6px;font:500 12px/16px Geist,sans-serif;white-space:nowrap}
+.chip.ok{background:var(--okb);color:var(--okt)}.chip.warn{background:var(--wb);color:var(--wt)}.chip.dng{background:var(--db);color:var(--dt)}.chip.info{background:var(--tint);color:var(--navy)}.chip.mute{background:var(--sunk);color:var(--ink2)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.kt-sub{padding:0 32px;background:var(--surface);border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs a{min-height:44px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:500;border-bottom:2px solid transparent;text-decoration:none;box-sizing:border-box}
+.tabs a[aria-current="page"]{color:var(--navy);border-bottom-color:var(--navy);font-weight:600}
+.sample{font:500 12px/16px Geist,sans-serif;color:var(--wt);background:var(--wb);padding:6px 10px;border-radius:6px}
+.stat{padding:16px;display:flex;flex-direction:column;gap:4px;flex:1 1 240px;box-sizing:border-box}
+.stat .k{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.stat .v{font-size:24px;line-height:32px}
+.stat .s{color:var(--ink2);font-size:13px;line-height:18px}
+.h2{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.sub{color:var(--ink2)}
+.note{color:var(--ink3);font:500 12px/16px Geist,sans-serif}
+.task{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:14px 16px;border-top:1px solid var(--line)}
+.task:first-child{border-top:0}
+.num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--navy);font:600 13px/28px Geist,sans-serif;text-align:center}
+.num.done{background:var(--okb);color:var(--okt)}
+.want{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.want button{min-height:72px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--ink)}
+.want button:hover{border-color:var(--navy);background:var(--tint)}
+.want .t{font-weight:600;color:var(--navy)}
+.want .d{font-size:12px;line-height:16px;color:var(--ink2)}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.mark{flex:none;width:20px;height:20px;border-radius:50%;font:600 12px/20px Geist,sans-serif;text-align:center}
+.mark.ok{background:var(--okb);color:var(--okt)}.mark.bad{background:var(--db);color:var(--dt)}.mark.wait{background:var(--sunk);color:var(--ink2)}
+.chk a{color:var(--navy)}
+.panel{position:absolute;top:0;right:0;bottom:0;width:min(520px,100%);box-sizing:border-box;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 32px rgba(18,26,43,.16);padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow:auto;z-index:4}
+.pl{font:600 12px/16px Geist,sans-serif;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px}
+.pv{margin:0;padding-left:18px}
+.pv li{margin:2px 0}
+.guide{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px;border-color:var(--navy);background:var(--tint)}
+.steps{display:flex;flex-wrap:wrap;gap:8px 24px;margin:0;padding:0;list-style:none}
+.steps li{display:flex;gap:8px;align-items:center}
+.blocked{color:var(--wt);font-size:18px;line-height:28px;font-weight:600}
+</style>
+</helmet>
+<div style="position:relative;display:flex;flex-wrap:wrap;min-height:1400px;align-items:stretch">
+  <nav class="rail" aria-label="Điều hướng chính">
+    <a href="Dashboard.dc.html" style="font-weight:600;font-size:16px;line-height:24px;margin-bottom:8px">FieldPulse</a>
+    <div class="grp">Hiện trường</div>
+    <a href="Dashboard.dc.html">Bảng điều khiển</a>
+    <a href="Gallery.dc.html">Thư viện ảnh</a>
+    <div class="grp">Tài chính</div>
+    <a href="MyWork.dc.html" aria-current="page">Kế toán</a>
+    <a href="Timesheets.dc.html">Công &amp; Lương</a>
+    <div style="flex:1"></div>
+    <div style="padding:8px 12px;border-top:1px solid var(--line)">
+      <span style="display:block;font-weight:600">{{userName}}</span>
+      <span class="note">{{roleLabel}}</span>
+    </div>
+  </nav>
+
+  <div style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <header class="top">
+      <div style="flex:1 1 200px;min-width:0">
+        <div class="note">Kế toán › Việc của tôi · /accounting</div>
+        <h1 style="margin:0;font-size:18px;line-height:24px;font-weight:600">Kế toán nội bộ</h1>
+      </div>
+      <span class="sample">DỮ LIỆU MẪU - bản thiết kế, không phải số liệu thật</span>
+    </header>
+
+    <nav class="kt-sub" aria-label="Kế toán">
+      <div class="tabs">
+        <a href="MyWork.dc.html" aria-current="page">Việc của tôi <span class="chip warn">{{taskCount}}</span></a>
+        <a href="MoneyRecon.dc.html">Tiền &amp; đối soát</a>
+        <a href="Reconcile.dc.html">Sao kê</a>
+        <a href="Entries.dc.html">Hồ sơ thu chi</a>
+        <a href="AccountingReports.dc.html">Báo cáo</a>
+        <a href="AccountingSettings.dc.html">Thiết lập</a>
+      </div>
+    </nav>
+
+    <main style="padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px;max-width:1200px;box-sizing:border-box;width:100%">
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <span class="note">Điều khiển của bản mẫu:</span>
+        <div class="seg" role="group" aria-label="Xem với vai trò">
+          <button aria-pressed="{{rAC}}" onClick="{{setAC}}">Kế toán</button>
+          <button aria-pressed="{{rSA}}" onClick="{{setSA}}">Chủ (SUPER_ADMIN)</button>
+        </div>
+        <div class="seg" role="group" aria-label="Tình huống">
+          <button aria-pressed="{{sWork}}" onClick="{{setWork}}">Sáng 05/11: còn việc</button>
+          <button aria-pressed="{{sDone}}" onClick="{{setDone}}">Chiều 05/11: xong việc</button>
+        </div>
+        <button class="btn sm" onClick="{{toggleGuide}}" aria-pressed="{{guideOn}}">Lần đầu đăng nhập</button>
+      </div>
+
+      <div>
+        <h2 style="margin:0;font-size:24px;line-height:32px;font-weight:600">Chào {{userName}}</h2>
+        <div class="sub">Thứ Tư, 05/11/2026 · Sao kê ACB mới nhất: <strong>04/11/2026</strong> (nhập lúc 08:40)</div>
+      </div>
+
+      <sc-if value="{{guideOn}}" hint-placeholder-val="{{ false }}">
+        <section class="card guide" aria-labelledby="g-h">
+          <div style="flex:1 1 320px">
+            <h2 id="g-h" class="h2">Lần đầu dùng? Mỗi ngày chỉ có 3 bước</h2>
+            <ol class="steps" style="margin-top:8px">
+              <li><span class="num">1</span>Sáng: nhập sao kê ACB</li>
+              <li><span class="num">2</span>Làm danh sách bên dưới từ trên xuống</li>
+              <li><span class="num">3</span>Cuối ngày: xem ô kiểm tra đã xanh hết</li>
+            </ol>
+          </div>
+          <button class="btn pri" onClick="{{toggleGuide}}">Xem hướng dẫn 1 phút</button>
+          <button class="btn ghost" onClick="{{toggleGuide}}">Bỏ qua</button>
+        </section>
+      </sc-if>
+
+      <sc-if value="{{isSA}}" hint-placeholder-val="{{ false }}">
+        <section class="card" aria-labelledby="sa-h" style="border-color:var(--navy)">
+          <div style="padding:14px 16px 0"><h2 id="sa-h" class="h2">Việc chờ chủ</h2><div class="note">Chỉ SUPER_ADMIN thấy phần này</div></div>
+          <div class="task">
+            <span class="num">!</span>
+            <div style="flex:1 1 280px"><strong>Điều chỉnh lương chờ duyệt</strong><div class="sub">1 điều chỉnh · Lê Văn C (mẫu) · +350.000 phụ cấp xăng · kỳ 10/2026</div></div>
+            <button class="btn pri sm" onClick="{{openPayAdj}}">Xem và duyệt</button>
+          </div>
+        </section>
+      </sc-if>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px">
+        <section class="card stat" aria-label="Tiền công ty đang quản lý">
+          <span class="k">Tiền công ty đang quản lý</span>
+          <sc-if value="{{sDone}}" hint-placeholder-val="{{ false }}">
+            <span class="v amt">56.150.000 ₫</span>
+            <span class="s">Tính đến sao kê 04/11 · đã đủ dữ liệu</span>
+          </sc-if>
+          <sc-if value="{{sWork}}" hint-placeholder-val="{{ true }}">
+            <span class="blocked">Chưa tính được</span>
+            <span class="s">4 dòng ngày 04/11 chưa phân loại hoặc chưa xác nhận. Hệ thống không đoán.</span>
+            <span class="s">Đến hết 03/11 (đã đủ dữ liệu): <span class="amt">7.000.000 ₫</span></span>
+          </sc-if>
+          <a class="btn ghost sm" href="MoneyRecon.dc.html" style="align-self:flex-start;padding:0;color:var(--navy)">Xem Tiền &amp; đối soát →</a>
+        </section>
+        <section class="card stat" aria-label="Việc cần làm hôm nay">
+          <span class="k">Việc cần làm hôm nay</span>
+          <span class="v">{{taskCount}} việc</span>
+          <span class="s">{{taskSub}}</span>
+        </section>
+        <section class="card stat" aria-label="Chưa đối soát">
+          <span class="k">Chưa đối soát</span>
+          <span class="v">{{openLines}}</span>
+          <span class="s">{{openSub}}</span>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="todo-h">
+        <div style="padding:16px 16px 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline">
+          <h2 id="todo-h" class="h2">Hôm nay cần làm</h2>
+          <span class="note">Làm từ trên xuống: phải phân loại xong thì mới ghi sổ được. Dòng nào hết việc sẽ tự ẩn.</span>
+        </div>
+        <sc-if value="{{sWork}}" hint-placeholder-val="{{ true }}">
+          <div>
+            <sc-for list="{{tasks}}" as="t" hint-placeholder-count="6">
+              <div class="task">
+                <span class="num">{{t.no}}</span>
+                <div style="flex:1 1 300px;min-width:0">
+                  <strong>{{t.title}}</strong>
+                  <sc-if value="{{t.readOnly}}" hint-placeholder-val="{{ false }}"><span class="chip mute" style="margin-left:6px">chỉ xem</span></sc-if>
+                  <div class="sub">{{t.detail}}</div>
+                </div>
+                <span class="chip {{t.tone}}">{{t.chip}}</span>
+                <button class="btn sm {{t.btnCls}}" onClick="{{t.open}}">{{t.action}}</button>
+              </div>
+            </sc-for>
+          </div>
+          <div style="padding:10px 16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="mark ok" aria-hidden="true">✓</span><span class="note">Đã xong hôm nay: Nhập sao kê ngày 04/11 (08:40)</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{sDone}}" hint-placeholder-val="{{ false }}">
+          <div style="padding:24px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+            <span class="mark ok" style="width:32px;height:32px;line-height:32px;font-size:16px" aria-hidden="true">✓</span>
+            <div><strong>Xong việc hôm nay</strong><div class="sub">Mọi dòng sao kê đến 04/11 đã phân loại và ghép. Sáng mai nhớ nhập sao kê ngày 05/11.</div></div>
+          </div>
+        </sc-if>
+      </section>
+
+      <section aria-labelledby="want-h" style="display:flex;flex-direction:column;gap:12px">
+        <h2 id="want-h" class="h2">Tôi muốn…</h2>
+        <div class="want">
+          <sc-for list="{{wants}}" as="w" hint-placeholder-count="6">
+            <button onClick="{{w.open}}"><span class="t">{{w.title}}</span><span class="d">{{w.desc}}</span></button>
+          </sc-for>
+        </div>
+      </section>
+
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+        <section class="card" aria-labelledby="day-h" style="flex:1 1 360px;padding:16px">
+          <h2 id="day-h" class="h2">Kiểm tra cuối ngày</h2>
+          <div class="note" style="margin-bottom:4px">Hệ thống tự đánh dấu, bạn không cần tick. Ô đỏ bấm được.</div>
+          <sc-for list="{{dayChecks}}" as="c" hint-placeholder-count="5">
+            <div class="chk"><span class="mark {{c.cls}}" aria-hidden="true">{{c.mark}}</span><span style="flex:1">{{c.text}}</span><sc-if value="{{c.link}}" hint-placeholder-val="{{ false }}"><a href="Reconcile.dc.html">{{c.linkText}}</a></sc-if></div>
+          </sc-for>
+        </section>
+        <section class="card" aria-labelledby="mon-h" style="flex:1 1 360px;padding:16px">
+          <h2 id="mon-h" class="h2">Kiểm tra cuối tháng 11</h2>
+          <div class="note" style="margin-bottom:4px">Hiện đầy đủ từ ngày 25/11. Chưa có nút khóa sổ: chờ chủ quyết việc khóa kỳ.</div>
+          <div class="chk"><span class="mark wait" aria-hidden="true">○</span><span>Mọi dòng sao kê tháng 11 đã phân loại</span></div>
+          <div class="chk"><span class="mark wait" aria-hidden="true">○</span><span>Chênh lệch bằng 0 tại ngày 30/11</span></div>
+          <div class="chk"><span class="mark wait" aria-hidden="true">○</span><span>Tạm ứng còn treo đều có giải trình</span></div>
+          <div class="chk"><span class="mark wait" aria-hidden="true">○</span><span>Công nợ đến hạn đã xem</span></div>
+          <div class="chk"><span class="mark wait" aria-hidden="true">○</span><span>Lương kỳ 10/2026 đã trả đủ</span></div>
+          <button class="btn" disabled style="margin-top:8px;opacity:.5">Tải báo cáo tháng gửi sếp</button>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+    <aside class="panel" role="dialog" aria-modal="false" aria-labelledby="p-h">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <div style="flex:1"><div class="note">Nút này dẫn tới đâu (ghi chú thiết kế)</div><h2 id="p-h" style="margin:0;font-size:20px;line-height:28px;font-weight:600">{{p.title}}</h2></div>
+        <button class="btn ghost sm" onClick="{{closePanel}}" aria-label="Đóng">Đóng</button>
+      </div>
+      <div><p class="pl">Mở ra</p><p style="margin:0">{{p.opens}}</p></div>
+      <div><p class="pl">Bạn làm</p><ol class="pv"><sc-for list="{{p.steps}}" as="x" hint-placeholder-count="3"><li>{{x}}</li></sc-for></ol></div>
+      <div><p class="pl">Hệ thống điền sẵn</p><ul class="pv"><sc-for list="{{p.auto}}" as="x" hint-placeholder-count="3"><li>{{x}}</li></sc-for></ul></div>
+      <div><p class="pl">Bạn phải tự xác nhận</p><ul class="pv"><sc-for list="{{p.confirm}}" as="x" hint-placeholder-count="2"><li>{{x}}</li></sc-for></ul></div>
+      <div class="card" style="padding:12px 14px;background:var(--wb);border-color:var(--wb)"><p class="pl" style="color:var(--wt)">Nếu làm sai</p><p style="margin:0;color:var(--wt)">{{p.wrong}}</p></div>
+      <div><p class="pl">Kết quả trong sổ</p><p style="margin:0">{{p.result}}</p></div>
+      <div class="note">Dùng lại: {{p.reuse}}</div>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { role: 'AC', sit: 'work', guide: false, panel: null };
+  }
+  renderVals() {
+    const isSA = this.state.role === 'SA';
+    const work = this.state.sit === 'work';
+    const P = {
+      funding: { title: 'Xác nhận tiền sếp chuyển', opens: 'Tiền & đối soát › hộp "Đây có phải tiền cấp?" với dòng +50.000.000 ngày 04/11 đã chọn sẵn.', steps: ['Xem bằng chứng: cùng mã tham chiếu, cùng ngày, cùng số tiền với chân ra của tài khoản người cấp', 'Ghi một câu ghi chú', 'Bấm "Đúng là tiền cấp"'], auto: ['Số tiền, ngày, mã giao dịch', 'Tài khoản người cấp và tài khoản kế toán', 'Mức bằng chứng: chắc chắn / yếu'], confirm: ['Luôn phải bấm xác nhận', 'Bằng chứng yếu: tick thêm "Tôi đã tự kiểm tra"'], wrong: 'Xác nhận nhầm: không tự gỡ được, nhờ chủ gỡ vì tiền cấp ảnh hưởng báo cáo cho sếp. Bấm hai lần (hai tab): lần hai báo "đã xác nhận", không cộng thêm.', result: 'Tiền đã cấp +50.000.000. Không thành doanh thu.', reuse: 'CashflowLive (hộp xác nhận), services/bank/funding.ts' },
+      classify: { title: 'Phân loại dòng sao kê', opens: 'Sao kê › nhóm "Chưa phân loại", đã lọc 3 dòng ngày 04/11.', steps: ['Đọc nội dung chuyển khoản', 'Chọn loại; mỗi loại có một câu giải thích ngay bên cạnh', 'Lưu'], auto: ['Gợi ý loại theo lần trước cùng người chuyển (nếu có)', 'Nội dung "HOAN UNG" hoặc tên nhân viên: gợi ý "Hoàn ứng"'], confirm: ['Mọi lựa chọn loại', '"Khoản riêng": thêm câu "Khoản này không liên quan công ty, sẽ không tính vào thu chi"'], wrong: 'Chọn nhầm khi chưa ghi sổ: bấm "Đổi loại", có lưu lịch sử. Chọn "Doanh thu" cho khoản hoàn ứng: hệ thống hỏi lại "Có phải nhân viên hoàn tạm ứng?".', result: '+2.000.000 → Khoản riêng · −350.000 → Khoản riêng · +1.000.000 → Hoàn ứng (Nguyễn Văn A).', reuse: 'BankWorklist, worklistLogic.labelMeaning + 3 nhãn mới' },
+      post: { title: 'Ghi sổ dòng đã phân loại', opens: 'Sao kê › "Đã phân loại, chưa ghi sổ" › dòng −1.850.000.', steps: ['Chọn "Tạo hồ sơ" hoặc "Khớp với hồ sơ có sẵn"', 'Kiểm tra người nhận và nhóm chi', 'Thêm ảnh hóa đơn hoặc ghi lý do chưa có', 'Bấm "Ghi nhận"'], auto: ['Số tiền, ngày, nội dung, mã giao dịch từ sao kê', 'Tài khoản: tài khoản kế toán', 'Người nhận và nhóm chi của lần trước (Điện lực - mẫu, nhóm Vận hành)'], confirm: ['Bấm "Ghi nhận"', 'Thiếu chứng từ: phải ghi lý do'], wrong: 'Ghép nhầm: "Gỡ khớp" có lý do, rồi ghép lại. Không xóa gì.', result: 'Hồ sơ chi 1.850.000 · Đã ghi nhận · Đã đối soát.', reuse: 'bankPosting.ts (/bank/:id/create-entry), candidates, match' },
+      payroll: { title: 'Trả lương kỳ 10/2026', opens: 'Hồ sơ thu chi › Lương phải trả › kỳ 10/2026, lọc "chưa trả".', steps: ['Chuyển khoản lương trên app ACB', 'Tick những người đã chuyển', 'Bấm "Đã trả"'], auto: ['Số tiền từng người = thực lãnh trên phiếu đã phát hành (khóa, không sửa)', 'Ngày trả: hôm nay', 'Tài khoản: tài khoản kế toán'], confirm: ['Bấm "Đã trả"', 'Không có bước duyệt lần hai: chủ đã duyệt khi phát hành kỳ lương (phương án A, chờ chủ chọn)'], wrong: 'Ghi chi lương bằng tay cho người đã có khoản lương phải trả: hệ thống báo và dẫn về khoản đó. Trả nhầm người: "Điều chỉnh" có lý do.', result: '4 khoản lương phải trả chuyển sang "đã trả"; dòng sao kê về thì ghép như khoản chi thường.', reuse: 'PayrollSlip (payrollSlipId UNIQUE), /payroll-sources, workflow.ts' },
+      debt: { title: 'Công nợ đến hạn', opens: 'Hồ sơ thu chi › Công nợ, lọc "đến hạn trong 7 ngày".', steps: ['Xem khoản nợ [Nhà cung cấp A]', 'Khi đã chuyển tiền: bấm "Đã trả" (trả một phần cũng được)'], auto: ['Số còn nợ', 'Hạn trả', 'Tài khoản kế toán'], confirm: ['Số tiền trả lần này'], wrong: 'Trả vượt số còn nợ: bị chặn với câu "Chỉ còn nợ …".', result: 'Còn nợ giảm; trả hết thì khoản tự đóng.', reuse: 'PAYABLE, pay, totals' },
+      draft: { title: 'Bản nháp chưa ghi nhận', opens: 'Hồ sơ "Phí cân xe" ở bước bạn đang dừng.', steps: ['Điền nốt', 'Bấm "Ghi nhận"'], auto: ['Mọi ô bạn đã điền'], confirm: ['Bấm "Ghi nhận"'], wrong: 'Không cần nữa: "Hủy" có lý do.', result: 'Hồ sơ Đã ghi nhận.', reuse: 'EntryWizard (bản nháp lưu theo người)' },
+      payAdj: { title: 'Duyệt điều chỉnh lương', opens: 'Công & Lương › Điều chỉnh › khoản của Lê Văn C (mẫu).', steps: ['Xem lý do và số tiền', 'Duyệt hoặc trả lại (trả lại phải có lý do)'], auto: ['Người gửi, kỳ, số tiền, lý do'], confirm: ['Chỉ SUPER_ADMIN'], wrong: 'Duyệt nhầm: làm một điều chỉnh ngược lại.', result: 'Phiếu lương cập nhật; khoản lương phải trả tự đọc lại số mới.', reuse: 'PayrollService adjustments (không đổi)' },
+      wExpense: { title: 'Ghi khoản chi', opens: 'Form 4 bước, mục đích "Vận hành".', steps: ['Người nhận', 'Số tiền, ngày, cách trả', 'Chứng từ: chụp ảnh hoặc tải lên', 'Xem lại → "Ghi nhận"'], auto: ['Ngày hôm nay', 'Tài khoản kế toán (khi trả bằng chuyển khoản)', 'Nhóm chi của lần trước cùng người nhận', 'Ảnh chuyển khoản: AI đọc số tiền, ngày, mã; ô không chắc tô vàng'], confirm: ['Bỏ qua cảnh báo trùng: "Vẫn ghi, đây là khoản khác"', 'Ghi khi thiếu chứng từ: phải có lý do', 'Bấm "Ghi nhận"'], wrong: 'Trùng khoản đã có: hiện khoản cũ để mở. Đã ghi nhận rồi mới thấy sai: nút "Ghi sai? Sửa thế nào".', result: 'Hồ sơ chi Đã ghi nhận; chờ dòng sao kê về để ghép.', reuse: 'EntryWizard (+ ô tài khoản), duplicate-check, ReceiptScan' },
+      wIncome: { title: 'Ghi khoản thu', opens: 'Form 4 bước, loại Thu.', steps: ['Người nộp', 'Số tiền, ngày, cách nhận', 'Chứng từ (nếu có)', '"Ghi nhận"'], auto: ['Ngày, tài khoản kế toán'], confirm: ['Bấm "Ghi nhận"'], wrong: 'Tiền sếp cấp không ghi ở đây: dùng "Sếp vừa chuyển tiền". Hoàn ứng không ghi ở đây: dùng "Quyết toán" trên tạm ứng.', result: 'Hồ sơ thu.', reuse: 'EntryWizard' },
+      wFunding: { title: 'Sếp vừa chuyển tiền', opens: 'Đã nhập sao kê: danh sách dòng tiền vào được gợi ý là tiền cấp. Chưa nhập: hộp "Nhập sao kê" trước.', steps: ['Chọn dòng', 'Xem bằng chứng', '"Đúng là tiền cấp"'], auto: ['Gợi ý theo số tiền, thời gian, mã, từ khóa'], confirm: ['Luôn luôn'], wrong: 'Không ghi tiền cấp thành "Ghi khoản thu": tiền cấp không phải doanh thu.', result: 'Tiền đã cấp tăng.', reuse: 'CashflowLive, funding.ts' },
+      wAdvance: { title: 'Đưa tạm ứng', opens: 'Form 4 bước, loại Tạm ứng.', steps: ['Người nhận tạm ứng', 'Số tiền, ngày, cách đưa', '"Ghi nhận"'], auto: ['Ngày, tài khoản kế toán'], confirm: ['Bấm "Ghi nhận"'], wrong: 'Tạm ứng không phải chi phí: chỉ thành chi phí khi người nhận quyết toán. Quyết toán không chuyển thêm tiền.', result: 'Tạm ứng còn treo tăng; chi phí chưa đổi. Quá 7 ngày chưa quyết toán sẽ được nhắc.', reuse: 'EntryWizard (ADVANCE), settle' },
+      wPurchase: { title: 'Mua hàng', opens: 'Câu hỏi đầu: "Trả tiền ngay hay mua nợ?"', steps: ['Trả ngay: như Ghi khoản chi, mục đích Mua hàng', 'Mua nợ: ghi nợ phải trả, bắt buộc có hạn trả'], auto: ['Nhà cung cấp lần trước', 'Tài khoản kế toán'], confirm: ['Bấm "Ghi nhận"', 'Hạn trả (mua nợ)'], wrong: 'Nhà cung cấp trùng tên: hệ thống gợi ý tên đã có.', result: 'Chi phí mua hàng, hoặc công nợ phải trả.', reuse: 'EntryWizard (+ câu hỏi đầu), PAYABLE' },
+      wImport: { title: 'Nhập sao kê', opens: 'Hộp nhập sao kê, đã chọn sẵn tài khoản kế toán (…5678 - mẫu).', steps: ['Tải file Excel từ app ACB', 'Kéo file vào', 'Xem trước → "Nhập"'], auto: ['Tài khoản kế toán', 'Bỏ qua dòng đã có (tô xám)'], confirm: ['Bấm "Nhập"'], wrong: 'File của tài khoản khác: báo số tài khoản không khớp. Thiếu ngày: cảnh báo chuỗi số dư bị đứt.', result: 'Dòng sao kê mới, chờ phân loại.', reuse: 'StatementImportPanel (bỏ ô gõ tên tự do), previewImport' }
+    };
+    const open = (k) => () => this.setState({ panel: k });
+    const acTasks = [
+      { no: '2', key: 'funding', title: 'Xác nhận tiền sếp chuyển', detail: '1 khoản +50.000.000 ₫ ngày 04/11 · bằng chứng chắc chắn (cùng mã tham chiếu)', chip: 'Làm trước', tone: 'warn', action: 'Xác nhận', pri: true },
+      { no: '3', key: 'classify', title: 'Phân loại dòng sao kê', detail: '3 dòng ngày 04/11: +2.000.000 · −350.000 · +1.000.000', chip: '3 dòng', tone: 'warn', action: 'Phân loại', pri: true },
+      { no: '4', key: 'post', title: 'Ghi sổ dòng đã phân loại', detail: '1 dòng −1.850.000 ₫ tiền điện tháng 10 · loại Chi phí', chip: '1 dòng', tone: 'info', action: 'Ghi sổ' },
+      { no: '7', key: 'payroll', title: 'Trả lương kỳ 10/2026', detail: '4 người chưa được trả · tổng 28.400.000 ₫ · hạn trả 10/11', chip: 'Hạn 10/11', tone: 'info', action: 'Xem danh sách' },
+      { no: '9', key: 'debt', title: 'Công nợ đến hạn', detail: '[Nhà cung cấp A] · còn nợ 12.000.000 ₫ · hạn 08/11', chip: 'Còn 3 ngày', tone: 'warn', action: 'Xem' },
+      { no: '10', key: 'draft', title: 'Bản nháp chưa ghi nhận', detail: 'Phí cân xe · 200.000 ₫ · bạn lưu nháp hôm qua', chip: 'Nháp', tone: 'mute', action: 'Tiếp tục' }
+    ];
+    const tasks = acTasks.map(t => ({ no: t.no, title: t.title, detail: t.detail, chip: t.chip, tone: t.tone, action: isSA ? 'Xem' : t.action, btnCls: (t.pri && !isSA) ? 'pri' : '', readOnly: isSA, open: open(t.key) }));
+    const wantsAll = [
+      ['wExpense', 'Ghi khoản chi', 'Chi phí vận hành, có chứng từ'],
+      ['wIncome', 'Ghi khoản thu', 'Khách trả tiền, khách trả nợ'],
+      ['wFunding', 'Sếp vừa chuyển tiền', 'Xác nhận tiền cấp, không phải doanh thu'],
+      ['wAdvance', 'Đưa tạm ứng', 'Đưa trước cho người đi mua, quyết toán sau'],
+      ['wPurchase', 'Mua hàng', 'Trả ngay hoặc ghi nợ nhà cung cấp'],
+      ['wImport', 'Nhập sao kê', 'Tải file Excel sao kê ACB']
+    ];
+    const wants = wantsAll.map(w => ({ title: w[1], desc: w[2], open: open(w[0]) }));
+    const dayChecks = work ? [
+      { cls: 'ok', mark: '✓', text: 'Sao kê đã nhập đến 04/11', link: false, linkText: '' },
+      { cls: 'bad', mark: '✗', text: 'Còn 4 dòng chưa phân loại hoặc chưa xác nhận', link: true, linkText: 'Làm ngay' },
+      { cls: 'bad', mark: '✗', text: 'Còn 1 dòng đã phân loại nhưng chưa ghi sổ', link: true, linkText: 'Làm ngay' },
+      { cls: 'wait', mark: '○', text: 'Chênh lệch: chưa so được vì còn dòng chưa phân loại', link: false, linkText: '' },
+      { cls: 'ok', mark: '✓', text: 'Khoản thiếu chứng từ đều đã có lý do', link: false, linkText: '' }
+    ] : [
+      { cls: 'ok', mark: '✓', text: 'Sao kê đã nhập đến 04/11', link: false, linkText: '' },
+      { cls: 'ok', mark: '✓', text: 'Mọi dòng đã phân loại', link: false, linkText: '' },
+      { cls: 'ok', mark: '✓', text: 'Mọi dòng thu chi đã ghi sổ hoặc ghép', link: false, linkText: '' },
+      { cls: 'ok', mark: '✓', text: 'Chênh lệch = 0 (ngân hàng 59.000.000 = công ty 56.150.000 + riêng 2.850.000)', link: false, linkText: '' },
+      { cls: 'ok', mark: '✓', text: 'Khoản thiếu chứng từ đều đã có lý do', link: false, linkText: '' }
+    ];
+    const pk = this.state.panel;
+    const p = pk ? P[pk] : P.funding;
+    return {
+      isSA, rSA: isSA, rAC: !isSA,
+      userName: isSA ? '[Tên chủ]' : '[Tên kế toán]',
+      roleLabel: isSA ? 'SUPER_ADMIN' : 'ACCOUNTANT',
+      sWork: work, sDone: !work,
+      setAC: () => this.setState({ role: 'AC' }), setSA: () => this.setState({ role: 'SA' }),
+      setWork: () => this.setState({ sit: 'work' }), setDone: () => this.setState({ sit: 'done' }),
+      guideOn: this.state.guide, toggleGuide: () => this.setState({ guide: !this.state.guide }),
+      taskCount: work ? 6 : 0,
+      taskSub: work ? '1 việc làm trước · 1 việc còn 3 ngày đến hạn' : 'Không còn việc nào',
+      openLines: work ? '5 dòng' : '0 dòng',
+      openSub: work ? 'Ngày 04/11 · cần xong trước cuối ngày' : 'Đã đối soát đến hết 04/11',
+      tasks, wants, dayChecks,
+      openPayAdj: open('payAdj'),
+      panelOpen: !!pk, p,
+      closePanel: () => this.setState({ panel: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

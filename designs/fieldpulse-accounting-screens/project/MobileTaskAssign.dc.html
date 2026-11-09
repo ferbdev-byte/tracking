@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Giao việc mới</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#F3F5FA;--surface:#FFFFFF;--line:#E3E7EF;--ctl:#C9D0DC;--ink:#101828;--ink2:#475467;--navy:#16295A;--navy2:#22397A;--sky:#9FC2FF;--coral:#C2410C;--blueb:#E2EBFF;--amber:#92400E;--amberb:#FFF0D6;--ok:#0F6B45;--okb:#DDF5E8;--focus:#2F5BD3}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a,input,textarea{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sample{font:600 11px/16px "Be Vietnam Pro",sans-serif;color:var(--amber);background:var(--amberb);padding:4px 8px;border-radius:6px;align-self:flex-start}
+.hero{background:var(--navy);color:#fff;padding:12px 16px 18px;display:flex;flex-direction:column;gap:12px;border-radius:0 0 24px 24px}
+.ibtn{box-sizing:border-box;width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--navy2);color:#fff;text-decoration:none}
+.field{display:flex;flex-direction:column;gap:6px}
+.lab{font-weight:700;font-size:14px}
+.inp{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);color:var(--ink)}
+.note{color:var(--ink2);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.card{background:var(--surface);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.pick{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);text-align:left;width:100%;box-sizing:border-box}
+.pick[aria-pressed="true"]{border-color:var(--navy);background:var(--blueb)}
+.av{flex:none;width:36px;height:36px;border-radius:50%;background:var(--blueb);color:var(--navy);display:flex;align-items:center;justify-content:center;font-weight:700}
+.box{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--ctl);display:flex;align-items:center;justify-content:center;color:#fff}
+.pick[aria-pressed="true"] .box{background:var(--navy);border-color:var(--navy)}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pills button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--ctl);background:var(--surface);color:var(--ink);font-weight:600}
+.pills button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.sw{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;padding:0;border:0;background:transparent;color:var(--ink);text-align:left}
+.track{flex:none;width:48px;height:28px;border-radius:999px;background:var(--ctl);position:relative}
+.track span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff}
+.sw[aria-checked="true"] .track{background:var(--ok)}
+.sw[aria-checked="true"] .track span{left:23px}
+.btn{min-height:52px;border-radius:14px;border:0;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:16px;text-decoration:none;background:var(--coral);color:#fff}
+</style>
+</helmet>
+<div style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--ground)">
+  <header class="hero">
+    <span class="sample">DỮ LIỆU MẪU · quản lý</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <a class="ibtn" href="MobileTaskBoard.dc.html" aria-label="Quay lại Công việc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a>
+      <h1 style="flex:1;margin:0;font-size:22px;line-height:30px;font-weight:800">Giao việc mới</h1>
+    </div>
+  </header>
+
+  <main style="flex:1;display:flex;flex-direction:column;gap:14px;padding:16px">
+    <section class="card" aria-label="Nội dung việc">
+      <div class="field">
+        <label class="lab" for="t-name">Việc cần làm</label>
+        <input id="t-name" class="inp" value="Chụp kệ hàng siêu thị Co.op Rạch Giá">
+      </div>
+      <div class="field">
+        <label class="lab" for="t-desc">Ghi chú cho người làm <span class="note">(không bắt buộc)</span></label>
+        <textarea id="t-desc" class="inp" rows="3" style="resize:none">Chụp đủ 3 kệ, ghi số mặt hàng hết.</textarea>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-who">
+      <div style="display:flex;align-items:baseline;gap:8px">
+        <h2 id="h-who" class="lab" style="margin:0;flex:1">Giao cho</h2>
+        <span class="note">{{pickedText}}</span>
+      </div>
+      <input class="inp" placeholder="Tìm theo tên" aria-label="Tìm người trong đội">
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+        <button class="pick" aria-pressed="{{p.on}}" onClick="{{p.toggle}}">
+          <span class="av" aria-hidden="true">{{p.initial}}</span>
+          <span style="flex:1;min-width:0"><span style="display:block;font-weight:600">{{p.name}}</span><span class="note">{{p.status}}</span></span>
+          <span class="box" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"></path></svg></span>
+        </button>
+      </sc-for>
+      <span class="note">Chọn nhiều người: mỗi người nhận một việc riêng.</span>
+    </section>
+
+    <section class="card" aria-labelledby="h-due">
+      <h2 id="h-due" class="lab" style="margin:0">Hạn</h2>
+      <div class="pills" role="group" aria-label="Chọn hạn">
+        <button aria-pressed="{{dToday}}" onClick="{{setToday}}">Hôm nay</button>
+        <button aria-pressed="{{dTmr}}" onClick="{{setTmr}}">Ngày mai</button>
+        <button aria-pressed="{{dNone}}" onClick="{{setNone}}">Không có hạn</button>
+      </div>
+      <sc-if value="{{hasDue}}" hint-placeholder-val="{{ true }}">
+        <div class="field">
+          <label class="lab" for="t-time" style="font-weight:600">Trước giờ</label>
+          <input id="t-time" class="inp" value="11:30" style="font-family:'Geist Mono',monospace">
+        </div>
+      </sc-if>
+    </section>
+
+    <section class="card" aria-label="Khi báo xong">
+      <button class="sw" role="switch" aria-checked="{{photo}}" onClick="{{togglePhoto}}">
+        <span style="flex:1"><span style="display:block;font-weight:700">Cần ảnh khi báo xong</span><span class="note">Người làm phải chụp ít nhất 1 ảnh.</span></span>
+        <span class="track" aria-hidden="true"><span></span></span>
+      </button>
+    </section>
+
+    <a class="btn" href="MobileTaskBoard.dc.html">{{submit}}</a>
+    <span class="note" style="text-align:center">Người nhận được thông báo ngay trên điện thoại.</span>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: { c: true, d: false, h: true, m: false }, due: 'today', photo: true }; }
+  renderVals() {
+    const s = this.state;
+    const P = [['c', 'C', 'Nguyễn Thu Chi', 'Đang trong ca · Châu Thành'], ['d', 'D', 'Lê Thanh Duy', 'Đang trong ca · Rạch Giá'], ['h', 'H', 'Phạm Quốc Huy', 'Đang trong ca · Rạch Giá'], ['m', 'M', 'Lê Thị Mai', 'Chưa vào ca']];
+    const n = Object.values(s.picked).filter(Boolean).length;
+    const setDue = (v) => () => this.setState({ due: v });
+    return {
+      people: P.map(([id, initial, name, status]) => ({ initial, name, status, on: !!s.picked[id], toggle: () => this.setState({ picked: { ...s.picked, [id]: !s.picked[id] } }) })),
+      pickedText: n ? `Đã chọn ${n}` : 'Chưa chọn ai',
+      dToday: s.due === 'today', dTmr: s.due === 'tmr', dNone: s.due === 'none', hasDue: s.due !== 'none',
+      setToday: setDue('today'), setTmr: setDue('tmr'), setNone: setDue('none'),
+      photo: s.photo, togglePhoto: () => this.setState({ photo: !s.photo }),
+      submit: n > 1 ? `Giao cho ${n} người` : 'Giao việc',
+    };
+  }
+}
+</script>
+</body>
+</html>

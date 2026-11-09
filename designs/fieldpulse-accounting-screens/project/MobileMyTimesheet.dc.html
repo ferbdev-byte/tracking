@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bảng công của tôi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Geist+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#F3F5FA;--surface:#FFFFFF;--line:#E3E7EF;--ink:#101828;--ink2:#475467;--navy:#16295A;--navy2:#22397A;--sky:#9FC2FF;--coral:#C2410C;--coralb:#FFE7DA;--blue:#1D4ED8;--blueb:#E2EBFF;--teal:#0F766E;--tealb:#D7F5EF;--violet:#6D28D9;--violetb:#EEE5FF;--amber:#92400E;--amberb:#FFF0D6;--ok:#0F6B45;--okb:#DDF5E8;--red:#B42318;--redb:#FEE4E2;--focus:#2F5BD3}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/20px "Be Vietnam Pro",system-ui,sans-serif}
+button,a{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.amt{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.sample{font:600 11px/16px "Be Vietnam Pro",sans-serif;color:var(--amber);background:var(--amberb);padding:4px 8px;border-radius:6px;align-self:flex-start}
+.hero{background:var(--navy);color:#fff;padding:12px 16px 64px;display:flex;flex-direction:column;gap:12px}
+.ibtn{box-sizing:border-box;width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--navy2);color:#fff;border:0;text-decoration:none}
+.sum{margin:-48px 16px 0;background:var(--surface);border-radius:20px;padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;box-shadow:0 10px 30px rgba(22,41,90,.16)}
+.tile{border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.tile b{font-size:22px;line-height:28px}
+.note{color:var(--ink2);font:500 12px/16px "Be Vietnam Pro",sans-serif}
+.card{background:var(--surface);border-radius:18px;margin:0 16px;padding:14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dow{text-align:center;font:600 11px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2)}
+.day{aspect-ratio:1/1;border-radius:10px;border:0;display:flex;align-items:center;justify-content:center;font:600 13px/1 "Geist Mono",monospace;padding:0}
+.day[aria-pressed="true"]{outline:2px solid var(--navy);outline-offset:1px}
+.key{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:12px}
+.key span{display:inline-flex;align-items:center;gap:6px;font:500 12px/16px "Be Vietnam Pro",sans-serif;color:var(--ink2)}
+.key i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+</style>
+</helmet>
+<div style="width:100%;min-height:844px;box-sizing:border-box;display:flex;flex-direction:column;background:var(--ground)">
+  <header class="hero">
+    <span class="sample">DỮ LIỆU MẪU · nhân viên</span>
+    <div style="display:flex;align-items:center;gap:12px">
+      <a class="ibtn" href="MobileHome.dc.html" aria-label="Quay lại Hôm nay"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></a>
+      <h1 style="flex:1;margin:0;font-size:22px;line-height:30px;font-weight:800">Bảng công của tôi</h1>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="ibtn" aria-label="Tháng trước" onClick="{{prev}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg></button>
+      <div style="flex:1;text-align:center;font-weight:700;font-size:17px" aria-live="polite">{{monthLabel}}</div>
+      <button class="ibtn" aria-label="Tháng sau" onClick="{{next}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>
+    </div>
+  </header>
+
+  <main style="flex:1;display:flex;flex-direction:column;gap:14px;padding-bottom:20px">
+    <section class="sum" aria-label="Tổng hợp tháng">
+      <div class="tile" style="background:var(--okb)"><span class="note" style="color:var(--ok)">Ngày công</span><b class="amt">{{s.work}}</b></div>
+      <div class="tile" style="background:var(--amberb)"><span class="note" style="color:var(--amber)">Đi trễ</span><b class="amt">{{s.late}}</b></div>
+      <div class="tile" style="background:var(--violetb)"><span class="note" style="color:var(--violet)">Tăng ca</span><b class="amt">{{s.ot}}</b></div>
+      <div class="tile" style="background:var(--blueb)"><span class="note" style="color:var(--blue)">Nghỉ phép</span><b class="amt">{{s.leave}}</b></div>
+      <div class="tile" style="background:var(--redb)"><span class="note" style="color:var(--red)">Vắng</span><b class="amt">{{s.absent}}</b></div>
+      <div class="tile" style="background:#EEF1F6"><span class="note">Quên kết ca</span><b class="amt">{{s.forgot}}</b></div>
+    </section>
+
+    <section class="card" aria-label="Lịch công theo ngày">
+      <div class="cal">
+        <span class="dow">T2</span><span class="dow">T3</span><span class="dow">T4</span><span class="dow">T5</span><span class="dow">T6</span><span class="dow">T7</span><span class="dow">CN</span>
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="35">
+          <button class="day" style="background:{{d.bg}};color:{{d.fg}};visibility:{{d.vis}}" aria-pressed="{{d.on}}" aria-label="{{d.aria}}" onClick="{{d.pick}}">{{d.n}}</button>
+        </sc-for>
+      </div>
+      <div class="key">
+        <span><i style="background:var(--ok)"></i>Đủ công</span>
+        <span><i style="background:#F5B544"></i>Đi trễ</span>
+        <span><i style="background:var(--blue)"></i>Nghỉ phép</span>
+        <span><i style="background:var(--red)"></i>Vắng</span>
+        <span><i style="background:#EEF1F6;border:1px solid var(--line)"></i>Nghỉ / chưa tới</span>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-day">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <h2 id="h-day" style="margin:0;flex:1;font-size:16px;line-height:22px;font-weight:700">{{sel.title}}</h2>
+        <span style="padding:3px 10px;border-radius:999px;font:600 12px/16px 'Be Vietnam Pro',sans-serif;background:{{sel.bg}};color:{{sel.fg}}">{{sel.state}}</span>
+      </div>
+      <div class="kv"><span class="note">Vào ca</span><span class="amt">{{sel.in}}</span></div>
+      <div class="kv"><span class="note">Kết thúc ca</span><span class="amt">{{sel.out}}</span></div>
+      <div class="kv"><span class="note">Giờ làm</span><span class="amt">{{sel.hours}}</span></div>
+      <div class="kv"><span class="note">Tăng ca</span><span class="amt">{{sel.ot}}</span></div>
+      <div class="kv"><span class="note">Nơi check-in</span><span>{{sel.place}}</span></div>
+    </section>
+    <p class="note" style="margin:0 16px">Số liệu tạm tính từ chấm công trên app. Bảng công chốt để tính lương do kế toán gửi ở mục Lương.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { m: 10, day: 21 }; }
+  renderVals() {
+    const { m, day } = this.state;
+    const ST = { ok: ['Đủ công', '#0F6B45', '#fff'], late: ['Đi trễ', '#F5B544', '#412402'], leave: ['Nghỉ phép', '#1D4ED8', '#fff'], absent: ['Vắng', '#B42318', '#fff'], off: ['Nghỉ', '#EEF1F6', '#475467'], future: ['Chưa tới', '#FFFFFF', '#98A2B3'] };
+    const oct = { first: 3, len: 31, late: [7, 21], leave: [15], absent: [], ot: { 10: '2,0 giờ', 24: '1,5 giờ' } };
+    const nov = { first: 6, len: 30, late: [3], leave: [], absent: [], ot: {}, today: 4 };
+    const M = m === 10 ? oct : nov;
+    const stateOf = (n) => {
+      const dow = (M.first + n - 1) % 7;
+      if (M.today && n > M.today) return 'future';
+      if (dow === 0) return 'off';
+      if (M.leave.includes(n)) return 'leave';
+      if (M.absent.includes(n)) return 'absent';
+      return M.late.includes(n) ? 'late' : 'ok';
+    };
+    const lead = (M.first + 6) % 7;
+    const days = [];
+    for (let i = 0; i < lead; i++) days.push({ n: '', bg: 'transparent', fg: 'transparent', vis: 'hidden', on: false, aria: 'trống', pick: () => {} });
+    let work = 0, late = 0, leave = 0;
+    for (let n = 1; n <= M.len; n++) {
+      const st = stateOf(n); const v = ST[st];
+      if (st === 'ok' || st === 'late') work++; if (st === 'late') late++; if (st === 'leave') leave++;
+      days.push({ n: String(n), bg: v[1], fg: v[2], vis: 'visible', on: n === day, aria: `Ngày ${n}, ${v[0]}`, pick: () => this.setState({ day: n }) });
+    }
+    const st = stateOf(Math.min(day, M.len)); const v = ST[st];
+    const dowName = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][(M.first + day - 1) % 7];
+    const worked = st === 'ok' || st === 'late';
+    return {
+      monthLabel: m === 10 ? 'Tháng 10/2026' : 'Tháng 11/2026 (đến hôm nay)',
+      prev: () => this.setState({ m: 10, day: 21 }), next: () => this.setState({ m: 11, day: 3 }),
+      s: { work: String(work), late: String(late), ot: m === 10 ? '3,5h' : '0h', leave: String(leave), absent: '0', forgot: m === 10 ? '1' : '0' },
+      days,
+      sel: {
+        title: `${dowName}, ${String(day).padStart(2, '0')}/${m}`, state: v[0], bg: v[1], fg: v[2],
+        in: worked ? (st === 'late' ? '08:27' : '07:41') : '—', out: worked ? '17:33' : '—',
+        hours: worked ? (st === 'late' ? '7,5 giờ' : '8,0 giờ') : '—', ot: M.ot[day] || '—', place: worked ? 'Văn phòng Rạch Giá' : '—',
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>
