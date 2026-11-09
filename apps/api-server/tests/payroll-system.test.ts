@@ -501,6 +501,23 @@ async function runPayrollTests() {
       }
       assert(message.includes('đã phát hành'), `${name} bị chặn khi phiếu lương đã phát hành`, message || 'không ném lỗi');
     }
+    // Import lại bảng công: bỏ qua NV_001 (đã phát hành), vẫn nhập NV_002
+    const reimport = await payrollService.importTimesheet(orgId, superAdminId, {
+      month: 5,
+      year: 2026,
+      rows: [
+        { employeeCode: 'NV_001', standardWorkDays: 26, actualWorkDays: 20 },
+        { employeeCode: 'NV_002', standardWorkDays: 26, actualWorkDays: 26 }
+      ]
+    });
+    assert(
+      reimport.matchedCount === 1 &&
+        reimport.unmatchedRows.length === 1 &&
+        reimport.unmatchedRows[0].employeeCode === 'NV_001',
+      'Import lại bảng công bỏ qua người đã phát hành lương, vẫn nhập người còn lại',
+      JSON.stringify(reimport.unmatchedRows)
+    );
+
     const stillThere = await prisma.payrollSlip.findUnique({ where: { id: salarySlip.id } });
     assert(stillThere?.netSalary === BigInt(7000000),'Phiếu lương đã phát hành giữ nguyên 7.000.000đ');
 

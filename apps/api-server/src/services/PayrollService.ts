@@ -1317,6 +1317,16 @@ export class PayrollService {
           include: { items: true }
         });
 
+        // Phát hành lương từng phần: bỏ qua người đã nhận lương, vẫn nhập các dòng còn lại
+        if (existingSlip?.salaryStatus === 'PUBLISHED') {
+          unmatchedRows.push({
+            employeeCode: row.employeeCode,
+            fullName: row.fullName || matchedUser.fullName || undefined,
+            reason: 'Phiếu lương đã phát hành, bỏ qua'
+          });
+          continue;
+        }
+
         // Lấy hồ sơ lương để tự tính
         const salaryProfile = await tx.employeeSalaryProfile.findUnique({
           where: { organizationId_userId: { organizationId, userId: matchedUser.id } }
@@ -1354,7 +1364,6 @@ export class PayrollService {
         };
 
         if (existingSlip) {
-          assertSalaryNotPublished(existingSlip.salaryStatus, `Phiếu lương của ${row.employeeCode}`);
           // Bảo vệ khoản đã chỉnh tay: chỉ xóa items KHÔNG phải manual override
           const manualItems = (existingSlip.items as any[]).filter((it) => it.isManualOverride);
           const autoItemIds = (existingSlip.items as any[]).filter((it) => !it.isManualOverride).map((it) => it.id);
