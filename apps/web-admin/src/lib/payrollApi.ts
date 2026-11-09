@@ -478,14 +478,14 @@ export interface UploadSalaryFilesResult {
   }>;
 }
 
+// Khớp với PayrollService.publishSalaryPeriod
 export interface PublishSalaryPeriodResult {
   periodId: string;
   salaryStatus: PayrollStatus;
-  totalSlips: number;
-  readySlips: number;
-  missingSlips: number;
-  notifiedSlips: number;
-  publishedAt: string;
+  publishedSlipCount: number;
+  newlyPublishedCount: number;
+  missingFileSlipCount: number;
+  alreadyPublished: boolean;
 }
 
 export async function uploadSalaryFilesApi(
@@ -538,6 +538,15 @@ export async function getSalaryFilePreviewUrlApi(
 ): Promise<{ signedUrl: string; fileType: string; fileName: string }> {
   const res = await authFetch(`${API_URL}/api/v1/admin/payroll/slips/${slipId}/salary-file-url`);
   return handleResponse<{ signedUrl: string; fileType: string; fileName: string }>(res, 'Không thể lấy URL xem trước phiếu lương');
+}
+
+export async function revokeSalaryPeriodApi(periodId: string, reason: string): Promise<{ revokedSlipCount: number }> {
+  const res = await authFetch(`${API_URL}/api/v1/admin/payroll/periods/${periodId}/revoke-salary`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+  return handleResponse<{ revokedSlipCount: number }>(res, 'Không thể thu hồi phiếu lương');
 }
 
 export async function publishSalaryPeriodApi(

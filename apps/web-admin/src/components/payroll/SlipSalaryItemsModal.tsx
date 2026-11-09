@@ -262,7 +262,7 @@ export default function SlipSalaryItemsModal({
 
               {!isPeriodDraft && (
                 <div className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/40 text-slate-400 text-xs text-center">
-                  Kỳ lương đã phát hành hoặc đã thu hồi, không thể sửa tay các khoản mục.
+                  Phiếu lương của nhân viên này đã phát hành, không thể sửa tay các khoản mục. Cần sửa thì nhờ Super Admin thu hồi phiếu lương.
                 </div>
               )}
             </div>

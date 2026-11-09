@@ -174,7 +174,8 @@ export default function SalaryFilesUploadModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={uploadResult ? handleFinish : onClose}
+            aria-label="Đóng"
             className="p-1.5 rounded-lg text-[var(--fp-text-muted)] hover:text-white transition-colors"
           >
             <X size={20} />

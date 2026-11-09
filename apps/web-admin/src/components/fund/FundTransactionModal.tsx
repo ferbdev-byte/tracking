@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, AlertCircle, ArrowDownCircle, ArrowUpCircle, ImagePlus, CheckCircle2 } from 'lucide-react';
 import {
   createFundTransaction,
@@ -48,7 +48,8 @@ interface FundTransactionModalProps {
   recipients: FundUserSummary[];
   categories: FundCategory[];
   onClose: () => void;
-  onCreated: (tx: FundTransaction) => void;
+  /** keepOpen: người dùng bấm "Lưu & nhập tiếp", form đã tự xóa để nhập khoản kế tiếp */
+  onCreated: (tx: FundTransaction, keepOpen: boolean) => void;
 }
 
 /** Hạng mục mặc định: hạng mục đầu tiên (theo thứ tự server) của loại tương ứng */
@@ -77,6 +78,7 @@ export default function FundTransactionModal({
   const [proofPreview, setProofPreview] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   // Reset form mỗi lần mở
   useEffect(() => {
@@ -94,6 +96,16 @@ export default function FundTransactionModal({
     // categories cố ý không nằm trong deps: chỉ reset khi mở form, không reset khi danh sách tải lại
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialType]);
+
+  // Esc đóng form (trừ khi đang lưu)
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, submitting, onClose]);
 
   useEffect(() => {
     if (!proof) {
@@ -149,9 +161,11 @@ export default function FundTransactionModal({
     setProof(file);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    // Nút nào gửi form (Enter trong ô nhập = nút submit đầu tiên)
+    const keepOpen = (e.nativeEvent as SubmitEvent).submitter?.dataset.keepOpen === 'true';
 
     if (!categoryId) {
       setError('Vui lòng chọn hạng mục');
@@ -189,7 +203,17 @@ export default function FundTransactionModal({
         bankBalanceAfter: bankBalance,
         proof,
       });
-      onCreated(created);
+      if (keepOpen) {
+        // Giữ loại, hạng mục, ngày giờ để nhập liền nhiều tin báo ngân hàng
+        setAmountText('');
+        setRecipientUserId('');
+        setRecipientName('');
+        setDescription('');
+        setBankBalanceText('');
+        setProof(null);
+        amountInputRef.current?.focus();
+      }
+      onCreated(created, keepOpen);
     } catch (err) {
       setError((err as Error).message || 'Không thể ghi sổ quỹ');
     } finally {
@@ -206,6 +230,13 @@ export default function FundTransactionModal({
       <div
         className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl shadow-2xl p-6 relative"
         style={{ background: 'var(--fp-surface)', border: '1px solid var(--fp-border)' }}
+        onPaste={(e) => {
+          const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'));
+          if (file) {
+            e.preventDefault();
+            handleProofChange(file);
+          }
+        }}
       >
         <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--fp-border)]">
           <div className="flex items-center gap-2.5">
@@ -225,13 +256,6 @@ export default function FundTransactionModal({
             <X size={20} />
           </button>
         </div>
-
-        {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
-            <AlertCircle size={16} className="shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* THU / CHI */}
@@ -290,7 +314,9 @@ export default function FundTransactionModal({
             <input
               type="text"
               inputMode="numeric"
+              ref={amountInputRef}
               value={amountText}
+              autoFocus
               onChange={(e) => setAmountText(formatMoneyInput(e.target.value))}
               placeholder="VD: 2.000.000"
               className={`${inputClass} text-base font-semibold tabular-nums`}
@@ -386,6 +412,11 @@ export default function FundTransactionModal({
             </label>
             <label
               className="flex items-center gap-3 p-3 rounded-xl border border-dashed border-[var(--fp-border)] cursor-pointer hover:border-[var(--fp-accent)] transition-colors"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleProofChange(e.dataTransfer.files?.[0] || null);
+              }}
             >
               {proofPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -396,7 +427,7 @@ export default function FundTransactionModal({
                 </span>
               )}
               <span className="text-sm text-[var(--fp-text-secondary)]">
-                {proof ? proof.name : 'Chọn ảnh hóa đơn / màn hình chuyển khoản (JPG, PNG, WEBP · tối đa 5MB)'}
+                {proof ? proof.name : 'Chọn, kéo thả hoặc dán (Ctrl+V) ảnh hóa đơn / màn hình chuyển khoản (JPG, PNG, WEBP · tối đa 5MB)'}
               </span>
               <input
                 type="file"
@@ -407,7 +438,15 @@ export default function FundTransactionModal({
             </label>
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-3">
+          {/* Lỗi đặt cạnh nút Lưu: form dài phải cuộn, đặt trên đầu sẽ không thấy */}
+          {error && (
+            <div role="alert" className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
@@ -415,6 +454,14 @@ export default function FundTransactionModal({
               className="px-4 py-2 rounded-lg text-sm font-medium text-[var(--fp-text-secondary)] hover:text-white transition-colors"
             >
               Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              data-keep-open="true"
+              className="px-4 py-2 rounded-lg text-sm font-semibold text-[var(--fp-text-secondary)] border border-[var(--fp-border)] hover:text-white hover:border-[var(--fp-accent)] transition-colors disabled:opacity-60"
+            >
+              Lưu &amp; nhập tiếp
             </button>
             <button
               type="submit"

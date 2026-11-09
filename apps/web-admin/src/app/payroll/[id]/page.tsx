@@ -34,6 +34,7 @@ import {
   getPayrollPeriodDetail,
   publishPayrollPeriod,
   revokePayrollPeriod,
+  revokeSalaryPeriodApi,
   reopenPayrollPeriod,
   deletePayrollPeriod,
   PayrollPeriodDetail,
@@ -120,6 +121,8 @@ export default function PayrollPeriodDetailPage() {
 
   // Revoke Modal với input bắt buộc lý do
   const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
+  // Cùng 1 modal lý do cho thu hồi bảng công và thu hồi phiếu lương
+  const [revokeSalary, setRevokeSalary] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [isSubmittingAction, setIsSubmittingAction] = useState(false);
@@ -128,17 +131,18 @@ export default function PayrollPeriodDetailPage() {
   const [slipSearch, setSlipSearch] = useState('');
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  const fetchDetail = async () => {
+  const fetchDetail = async (silent = false) => {
     if (!isAccountantOrAdmin || !periodId) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     setActionError(null);
     try {
       const data = await getPayrollPeriodDetail(periodId);
       setPeriod(data);
+      return data;
     } catch (err: any) {
       setError(err.message || 'Lỗi khi tải chi tiết kỳ công');
     } finally {
@@ -251,7 +255,7 @@ export default function PayrollPeriodDetailPage() {
     try {
       const res = await publishSalaryPeriodApi(periodId);
       showToast(
-        `Phát hành phiếu lương thành công! (${res.readySlips} phiếu có file được phát hành, ${res.missingSlips} nhân viên chưa có file)`,
+        `Phát hành phiếu lương thành công! (${res.newlyPublishedCount} phiếu mới phát hành, ${res.missingFileSlipCount} nhân viên chưa có dữ liệu lương)`,
         'success'
       );
       setIsPublishSalaryModalOpen(false);
@@ -315,13 +319,21 @@ export default function PayrollPeriodDetailPage() {
 
     setIsSubmittingAction(true);
     try {
-      await revokePayrollPeriod(periodId, revokeReason.trim());
-      showToast('Đã thu hồi bảng công thành công. Nhân viên sẽ không còn thấy bảng công.', 'success');
+      if (revokeSalary) {
+        const res = await revokeSalaryPeriodApi(periodId, revokeReason.trim());
+        showToast(
+          `Đã thu hồi ${res.revokedSlipCount} phiếu lương. Sửa xong hãy phát hành lại.`,
+          'success'
+        );
+      } else {
+        await revokePayrollPeriod(periodId, revokeReason.trim());
+        showToast('Đã thu hồi bảng công thành công. Nhân viên sẽ không còn thấy bảng công.', 'success');
+      }
       setIsRevokeModalOpen(false);
       setRevokeReason('');
       await fetchDetail();
     } catch (err: any) {
-      setRevokeError(err.message || 'Không thể thu hồi bảng công');
+      setRevokeError(err.message || (revokeSalary ? 'Không thể thu hồi phiếu lương' : 'Không thể thu hồi bảng công'));
     } finally {
       setIsSubmittingAction(false);
     }
@@ -418,7 +430,7 @@ export default function PayrollPeriodDetailPage() {
             <h3 className="text-lg font-bold">{error || 'Không tìm thấy kỳ công yêu cầu'}</h3>
             <p className="text-sm text-red-400/80">Kỳ công có thể đã bị xóa hoặc bạn không thuộc tổ chức sở hữu.</p>
             <button
-              onClick={fetchDetail}
+              onClick={() => fetchDetail()}
               className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 rounded-xl text-sm font-semibold transition-colors"
             >
               Thử lại
@@ -510,6 +522,24 @@ export default function PayrollPeriodDetailPage() {
               Phát hành phiếu lương ({totals.readySalaryCount}/{totals.slipCount})
             </button>
 
+            {/* Thu hồi phiếu lương đã phát hành để sửa (SUPER_ADMIN) */}
+            {isSuperAdmin && period.salaryStatus === 'PUBLISHED' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setRevokeSalary(true);
+                  setRevokeReason('');
+                  setRevokeError(null);
+                  setIsRevokeModalOpen(true);
+                }}
+                disabled={isSubmittingAction}
+                className="px-3.5 py-2 rounded-xl font-medium text-xs text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-all flex items-center gap-1.5"
+              >
+                <XCircle size={15} />
+                Thu hồi phiếu lương
+              </button>
+            )}
+
             {/* 1. Trạng thái DRAFT: Nút Phát hành bảng công và Nút Xóa (SUPER_ADMIN) */}
             {isSuperAdmin && period.status === 'DRAFT' && (
               <>
@@ -540,6 +570,7 @@ export default function PayrollPeriodDetailPage() {
               <button
                 type="button"
                 onClick={() => {
+                  setRevokeSalary(false);
                   setRevokeReason('');
                   setRevokeError(null);
                   setIsRevokeModalOpen(true);
@@ -571,7 +602,18 @@ export default function PayrollPeriodDetailPage() {
         {actionError && (
           <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm flex items-start gap-2 font-semibold text-red-400">
             <AlertCircle size={18} className="shrink-0 mt-0.5" />
-            <span>{actionError.message}</span>
+            <div>
+              <div>{actionError.message}</div>
+              {actionError.details && actionError.details.length > 0 && (
+                <ul className="mt-2 space-y-0.5 font-normal text-red-300 text-xs list-disc pl-4">
+                  {actionError.details.map((d) => (
+                    <li key={d.slipId}>
+                      {d.fullName} ({d.employeeCode}): thực lãnh {formatVND(d.netSalary)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
 
@@ -673,7 +715,7 @@ export default function PayrollPeriodDetailPage() {
                 onChange={(e) => setSlipSearch(e.target.value)}
                 className="px-3 py-1.5 bg-[var(--fp-bg-base)] border border-[var(--fp-border)] rounded-lg text-white text-xs w-full sm:w-64 focus:outline-none focus:border-[var(--fp-accent)]"
               />
-              {period.status === 'DRAFT' ? (
+              {!isSuperAdmin ? null : period.status === 'DRAFT' ? (
                 <button
                   type="button"
                   onClick={() => setIsImportModalOpen(true)}
@@ -812,6 +854,7 @@ export default function PayrollPeriodDetailPage() {
                                     <Eye size={13} />
                                   )}
                                 </button>
+                                {isSuperAdmin && (
                                 <button
                                   type="button"
                                   onClick={() => handleTriggerSingleUpload(slip.id)}
@@ -825,10 +868,12 @@ export default function PayrollPeriodDetailPage() {
                                     <Upload size={13} />
                                   )}
                                 </button>
+                                )}
                               </>
                             ) : (
                               <div className="flex items-center gap-2">
                                 <span className="text-xs text-[var(--fp-text-muted)] italic">Chưa có file</span>
+                                {isSuperAdmin && (
                                 <button
                                   type="button"
                                   onClick={() => handleTriggerSingleUpload(slip.id)}
@@ -843,6 +888,7 @@ export default function PayrollPeriodDetailPage() {
                                   )}
                                   Đính kèm
                                 </button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -1042,7 +1088,7 @@ export default function PayrollPeriodDetailPage() {
                   <span className="p-2 rounded-lg bg-red-500/10 border border-red-500/20">
                     <XCircle size={20} />
                   </span>
-                  <h3 className="text-lg font-bold text-white">Thu hồi bảng công</h3>
+                  <h3 className="text-lg font-bold text-white">{revokeSalary ? 'Thu hồi phiếu lương' : 'Thu hồi bảng công'}</h3>
                 </div>
                 <button
                   type="button"
@@ -1062,7 +1108,9 @@ export default function PayrollPeriodDetailPage() {
 
               <form onSubmit={handleRevoke} className="space-y-4">
                 <p className="text-xs text-[var(--fp-text-muted)] leading-relaxed">
-                  Khi thu hồi, nhân viên sẽ <strong className="text-white">không còn nhìn thấy</strong> bảng công của kỳ này nữa.
+                  Khi thu hồi, nhân viên sẽ <strong className="text-white">không còn nhìn thấy</strong>{' '}
+                  {revokeSalary ? 'phiếu lương' : 'bảng công'} của kỳ này nữa.
+                  {revokeSalary && ' Sau khi sửa, bấm Phát hành phiếu lương để gửi lại (nhân viên nhận lại thông báo).'}
                   Lý do thu hồi là bắt buộc và sẽ được ghi nhận vào lịch sử kiểm toán của hệ thống.
                 </p>
 
@@ -1181,11 +1229,12 @@ export default function PayrollPeriodDetailPage() {
         {selectedSlipForItems && (
           <SlipSalaryItemsModal
             slip={selectedSlipForItems}
-            isPeriodDraft={period.salaryStatus !== 'PUBLISHED'}
+            isPeriodDraft={selectedSlipForItems.salaryStatus !== 'PUBLISHED'}
             onClose={() => setSelectedSlipForItems(null)}
             onUpdated={async () => {
-              setSelectedSlipForItems(null);
-              await fetchDetail();
+              // Giữ modal mở với số liệu mới để sửa tiếp khoản khác
+              const fresh = await fetchDetail(true);
+              setSelectedSlipForItems((cur) => fresh?.slips.find((s) => s.id === cur?.id) ?? null);
             }}
           />
         )}

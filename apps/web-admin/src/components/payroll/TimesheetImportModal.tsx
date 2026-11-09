@@ -70,6 +70,7 @@ export default function TimesheetImportModal({
   const [accountsMap, setAccountsMap] = useState<Map<string, AccountInfo>>(new Map());
   const [periods, setPeriods] = useState<PayrollPeriodSummary[]>([]);
   const [loadingContext, setLoadingContext] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
 
   // Bộ lọc bảng preview
   const [previewSearch, setPreviewSearch] = useState('');
@@ -95,6 +96,7 @@ export default function TimesheetImportModal({
     let isMounted = true;
     const fetchContext = async () => {
       setLoadingContext(true);
+      setContextError(null);
       try {
         const [accRes, periodsData] = await Promise.all([
           authFetch(`${API_URL}/api/v1/admin/accounts`).then((r) => (r.ok ? r.json() : null)),
@@ -102,6 +104,8 @@ export default function TimesheetImportModal({
         ]);
 
         if (isMounted) {
+          // Không có danh sách nhân viên thì mọi dòng sẽ hiện "không khớp" mà không rõ lý do
+          if (!accRes) setContextError('Không tải được danh sách nhân viên nên chưa khớp được mã NV. Đóng và mở lại để thử lại.');
           if (accRes && Array.isArray(accRes.data || accRes)) {
             const list: AccountInfo[] = accRes.data || accRes;
             const map = new Map<string, AccountInfo>();
@@ -118,6 +122,7 @@ export default function TimesheetImportModal({
         }
       } catch (err) {
         console.error('Error fetching context for import:', err);
+        if (isMounted) setContextError('Không tải được danh sách nhân viên nên chưa khớp được mã NV. Đóng và mở lại để thử lại.');
       } finally {
         if (isMounted) setLoadingContext(false);
       }
@@ -341,15 +346,16 @@ export default function TimesheetImportModal({
         {/* Nội dung Modal (Scrollable) */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Lỗi chung nếu có */}
-          {(parseError || submitError) && (
+          {(parseError || submitError || contextError) && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-3">
               <AlertCircle size={20} className="shrink-0" />
-              <div className="flex-1 font-medium">{parseError || submitError}</div>
+              <div className="flex-1 font-medium">{parseError || submitError || contextError}</div>
               <button
                 type="button"
                 onClick={() => {
                   setParseError(null);
                   setSubmitError(null);
+                  setContextError(null);
                 }}
                 className="text-red-400/80 hover:text-red-300"
               >

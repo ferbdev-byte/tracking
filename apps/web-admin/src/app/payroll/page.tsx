@@ -395,6 +395,7 @@ export default function PayrollPage() {
                     Xóa tất cả bộ lọc
                   </button>
                 ) : (
+                  isSuperAdmin && (
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(true)}
@@ -403,6 +404,7 @@ export default function PayrollPage() {
                   >
                     Khởi tạo kỳ công ngay
                   </button>
+                  )
                 )
               }
             />
@@ -459,10 +461,19 @@ export default function PayrollPage() {
                         </td>
 
                         <td className="p-4">
-                          <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
-                            <BadgeIcon size={13} />
-                            {badgeInfo.label}
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${badgeInfo.class}`}>
+                              <BadgeIcon size={13} />
+                              Công: {badgeInfo.label}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                                period.salaryStatus === 'PUBLISHED' ? STATUS_BADGES.PUBLISHED.class : 'bg-slate-800 text-slate-300 border border-slate-700'
+                              }`}
+                            >
+                              Lương: {period.salaryStatus === 'PUBLISHED' ? 'Đã phát hành' : 'Chưa phát hành'}
+                            </span>
+                          </div>
                         </td>
 
                         <td className="p-4 text-xs text-[var(--fp-text-secondary)]">

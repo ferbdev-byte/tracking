@@ -56,13 +56,24 @@ function formatDateTimeVN(iso: string): string {
   }).format(new Date(iso));
 }
 
-function getCurrentMonthRangeGMT7(): { from: string; to: string } {
+/** Tháng hiện tại (offset = -1: tháng trước) theo giờ Việt Nam */
+function getMonthRangeGMT7(offset = 0): { from: string; to: string } {
   const today = toDateStringGMT7(new Date());
-  const [y, m] = today.split('-').map(Number);
+  const [ty, tm] = today.split('-').map(Number);
+  const first = new Date(Date.UTC(ty, tm - 1 + offset, 1));
+  const y = first.getUTCFullYear();
+  const m = first.getUTCMonth() + 1;
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const mm = String(m).padStart(2, '0');
   return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${String(lastDay).padStart(2, '0')}` };
 }
+
+const RANGE_PRESETS: Array<{ label: string; get: () => { from: string; to: string } }> = [
+  { label: 'Tuần này', get: () => getCurrentWeekRangeGMT7() },
+  { label: 'Tuần trước', get: () => getCurrentWeekRangeGMT7(new Date(Date.now() - 7 * 86400000)) },
+  { label: 'Tháng này', get: () => getMonthRangeGMT7() },
+  { label: 'Tháng trước', get: () => getMonthRangeGMT7(-1) },
+];
 
 function MatchBadge({ tx }: { tx: FundTransaction }) {
   if (tx.voidedAt) {
@@ -102,6 +113,7 @@ export default function FundPage() {
   const [range, setRange] = useState(() => getCurrentWeekRangeGMT7());
   const [filterType, setFilterType] = useState<FundTransactionType | 'ALL'>('ALL');
   const [filterCategoryId, setFilterCategoryId] = useState<string>('ALL');
+  const [onlyMismatch, setOnlyMismatch] = useState(false);
   const [categories, setCategories] = useState<FundCategory[]>([]);
   const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
 
@@ -192,6 +204,7 @@ export default function FundPage() {
   }, [isHydrated, canAccess, openProof]);
 
   const summary = data?.summary;
+  const visibleItems = (onlyMismatch ? data?.items.filter((tx) => tx.isMatched === false) : data?.items) || [];
   const bankDiff = summary ? summary.lastBankDiff : null;
 
   const categoryTotals = summary?.totalsByCategory ?? [];
@@ -201,8 +214,8 @@ export default function FundPage() {
     [categories, filterType]
   );
 
-  const handleCreated = (tx: FundTransaction) => {
-    setModalType(null);
+  const handleCreated = (tx: FundTransaction, keepOpen = false) => {
+    if (!keepOpen) setModalType(null);
     const sign = tx.type === 'IN' ? '+' : '−';
     if (tx.isMatched === false) {
       showToast(`Đã lưu ${sign}${formatVND(tx.amount)} nhưng LỆCH ngân hàng ${formatVND(tx.mismatchAmount)}`, 'error', 'Số dư chưa khớp');
@@ -355,18 +368,26 @@ export default function FundPage() {
             <div className="text-sm font-semibold text-emerald-400 mt-1 tabular-nums">+{summary ? formatVND(summary.totalIn) : '—'}</div>
             <div className="text-sm font-semibold text-rose-400 tabular-nums">−{summary ? formatVND(summary.totalOut) : '—'}</div>
           </div>
-          <div
-            className="p-4 rounded-2xl"
+          <button
+            type="button"
+            onClick={() => setOnlyMismatch((v) => !v)}
+            disabled={!summary?.rangeMismatchCount && !onlyMismatch}
+            aria-pressed={onlyMismatch}
+            title={summary?.rangeMismatchCount ? 'Bấm để chỉ xem các khoản lệch trong kỳ' : undefined}
+            className="p-4 rounded-2xl text-left enabled:hover:border-rose-400 transition-colors"
             style={{
               background: 'var(--fp-surface)',
-              border: `1px solid ${summary?.mismatchCount ? 'rgba(244,63,94,0.4)' : 'var(--fp-border)'}`,
+              border: `1px solid ${onlyMismatch ? 'rgb(251,113,133)' : summary?.rangeMismatchCount ? 'rgba(244,63,94,0.4)' : 'var(--fp-border)'}`,
             }}
           >
-            <div className="text-xs text-[var(--fp-text-muted)]">Khoản lệch (toàn bộ)</div>
-            <div className={`text-xl font-bold mt-1 ${summary?.mismatchCount ? 'text-rose-400' : 'text-emerald-400'}`}>
-              {summary ? summary.mismatchCount : '—'}
+            <div className="text-xs text-[var(--fp-text-muted)]">{onlyMismatch ? 'Đang lọc khoản lệch · bấm để bỏ' : 'Khoản lệch trong kỳ'}</div>
+            <div className={`text-xl font-bold mt-1 ${summary?.rangeMismatchCount ? 'text-rose-400' : 'text-emerald-400'}`}>
+              {summary ? summary.rangeMismatchCount : '—'}
             </div>
-          </div>
+            {summary && summary.mismatchCount !== summary.rangeMismatchCount && (
+              <div className="text-xs text-[var(--fp-text-muted)] mt-0.5">Toàn bộ sổ: {summary.mismatchCount}</div>
+            )}
+          </button>
         </div>
 
         {categoryTotals.length > 0 && (
@@ -407,13 +428,17 @@ export default function FundPage() {
               className={inputClass}
             />
           </div>
-          <div className="flex gap-2">
-            <button type="button" onClick={() => setRange(getCurrentWeekRangeGMT7())} className={`${inputClass} hover:border-[var(--fp-accent)]`}>
-              Tuần này
-            </button>
-            <button type="button" onClick={() => setRange(getCurrentMonthRangeGMT7())} className={`${inputClass} hover:border-[var(--fp-accent)]`}>
-              Tháng này
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {RANGE_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setRange(preset.get())}
+                className={`${inputClass} hover:border-[var(--fp-accent)]`}
+              >
+                {preset.label}
+              </button>
+            ))}
           </div>
           <div>
             <label className="block text-xs text-[var(--fp-text-muted)] mb-1">Loại</label>
@@ -483,6 +508,11 @@ export default function FundPage() {
                     <td colSpan={9} className="px-4 py-10 text-center text-[var(--fp-text-muted)]">Đang tải sổ quỹ...</td>
                   </tr>
                 )}
+                {data && onlyMismatch && visibleItems.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-10 text-center text-[var(--fp-text-muted)]">Không có khoản lệch nào trong kỳ này.</td>
+                  </tr>
+                )}
                 {data && data.items.length === 0 && (
                   <tr>
                     <td colSpan={9} className="px-4 py-10 text-center text-[var(--fp-text-muted)]">
@@ -493,7 +523,7 @@ export default function FundPage() {
                     </td>
                   </tr>
                 )}
-                {data?.items.map((tx) => {
+                {visibleItems.map((tx) => {
                   const isVoided = Boolean(tx.voidedAt);
                   const isOut = tx.type === 'OUT';
                   return (
