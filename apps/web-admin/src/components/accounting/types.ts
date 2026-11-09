@@ -34,6 +34,8 @@ export interface Entry {
 export interface Detail {
   historyHasMore: boolean;
   entry: Entry;
+  /** what was sold or bought (empty when the record has no goods lines) */
+  goods?: { name: string; unit: string; quantity: string; unitPrice: string; amount: string }[];
   movements: {
     id: string;
     kind: string;

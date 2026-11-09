@@ -952,6 +952,8 @@ select.acct-input { padding-right: 28px; }
 .acct-feed-purpose[data-purpose="FUNDING"] { --p-color: #185FA5; --p-tint: #E6F1FB; }
 .acct-feed-purpose[data-purpose="ADVANCE_RETURN"] { --p-color: #3B6D11; --p-tint: #EAF3DE; }
 .acct-feed-purpose[data-purpose="INTERNAL_TRANSFER"] { --p-color: #5F5E5A; --p-tint: #F1EFE8; }
+.acct-feed-purpose[data-purpose="CASH_DEPOSIT"] { --p-color: #0F6E56; --p-tint: #E1F5EE; }
+.acct-feed-purpose[data-purpose="CASH_WITHDRAWAL"] { --p-color: #5F5E5A; --p-tint: #F1EFE8; }
 .acct-feed-party { display: flex; flex-direction: column; gap: 4px; max-width: 520px; }
 .acct-feed-machine { display: flex; flex-direction: column; gap: 8px; }
 .acct-feed-machine svg { vertical-align: -2px; color: var(--tab-color); }
@@ -1043,3 +1045,16 @@ select.acct-input { padding-right: 28px; }
   .acct-nav-tab, .acct-nav-icon, .acct-area-tab, .acct-today-card, .acct-feed-purpose, .acct-feed-line, .acct-video-step, .acct-video-card { transition: none; }
   .acct-nav-tab:active, .acct-today-card:active { transform: none; }
 }
+
+/* Hàng hóa theo cân (09/11/2026): one goods line = name, quantity + unit, unit price, line total; stacks on a phone. */
+.acct-goods-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: start; padding-bottom: 12px; border-bottom: 1px solid var(--calm-line); }
+.acct-goods-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.acct-goods-sum { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 110px; }
+@media (max-width: 767.98px) {
+  /* a phone: one field per row, so the weight and the price are never cut */
+  .acct-goods-row { grid-template-columns: minmax(0, 1fr); }
+  .acct-goods-sum { flex-direction: row; justify-content: space-between; align-items: center; }
+}
+/* "Chụp chứng từ" opens the camera on a phone/tablet (touch screen); on a computer the file picker is enough. */
+.acct-phone-only { display: none; }
+@media (pointer: coarse) { .acct-phone-only { display: inline-flex; } }

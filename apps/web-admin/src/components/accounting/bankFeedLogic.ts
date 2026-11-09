@@ -22,7 +22,7 @@ export type FeedAccount = {
 };
 export type FeedCounts = { waiting: number; machine: number; done: number; missingPaper: number };
 export type Feed = { accounts: FeedAccount[]; lines: FeedLine[]; counts: FeedCounts };
-export type ConfirmResult = { lineId: string; classification: string; entryId: string | null; ruleId: string | null; replay: boolean };
+export type ConfirmResult = { lineId: string; classification: string; entryId: string | null; ruleId: string | null; replay: boolean; depositId?: string | null };
 
 /** The words on the screen for each purpose (the codes are the server's). */
 export const PURPOSE_WORDS: Record<string, string> = {
@@ -33,7 +33,16 @@ export const PURPOSE_WORDS: Record<string, string> = {
   FUNDING: "Tiền cấp",
   INTERNAL_TRANSFER: "Chuyển giữa tài khoản",
   ADVANCE_RETURN: "Hoàn ứng",
+  CASH_DEPOSIT: "Nộp tiền mặt",
+  CASH_WITHDRAWAL: "Rút tiền mặt",
 };
+/**
+ * "Nộp tiền mặt" / "Rút tiền mặt" (09/11/2026) are choices of the screen, not labels of the server: the line is sent as an internal
+ * transfer with cashDeposit / cashWithdrawal, and the server matches it to the deposit or withdrawal already recorded (or records
+ * it from the line). Never income, never expense.
+ */
+export const CASH_DEPOSIT = "CASH_DEPOSIT";
+export const CASH_WITHDRAWAL = "CASH_WITHDRAWAL";
 /** "Tiền cấp" names who gives the money (the configured funder, or the neutral "Người cấp tiền"); never a nickname. */
 export const purposeLabel = (code: string, funder?: Funder | null) =>
   code === "FUNDING" ? `Tiền cấp (${funder ? funderLabel(funder) : FUNDER_NEUTRAL})` : PURPOSE_WORDS[code] ?? code;
@@ -43,7 +52,7 @@ export const purposeLabel = (code: string, funder?: Funder | null) =>
  * Personal money is not offered: only the SUPER_ADMIN labels a line as personal, on the statement screen.
  */
 export const purposesFor = (direction: "IN" | "OUT") =>
-  direction === "OUT" ? ["PURCHASE", "EXPENSE", "ADVANCE", "INTERNAL_TRANSFER"] : ["REVENUE", "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"];
+  direction === "OUT" ? ["PURCHASE", "EXPENSE", CASH_WITHDRAWAL, "ADVANCE", "INTERNAL_TRANSFER"] : ["REVENUE", CASH_DEPOSIT, "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"];
 /** Purposes that become a record (thu, chi, mua hàng, ứng tiền) and so may name a party; the others are only labelled. */
 export const makesRecord = (code: string | null | undefined) => !!code && ["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE"].includes(code);
 /** Records that can carry an invoice (an expense or a purchase). Always optional. */
@@ -106,12 +115,14 @@ export function idsFor(book: Map<string, LineIds>, lineId: string, make: () => s
   return ids;
 }
 
-export type ConfirmBody = { id: string; classification?: string; category?: string; partyId?: string; noParty?: boolean; remember?: { id: string; pattern: string } };
+export type ConfirmBody = { id: string; classification?: string; category?: string; partyId?: string; noParty?: boolean; remember?: { id: string; pattern: string }; cashDeposit?: boolean; cashWithdrawal?: boolean };
 /** A line the machine recognised, confirmed as it is: only the record id (the server uses the rule's group and party). */
 export const machineBody = (ids: LineIds): ConfirmBody => ({ id: ids.entry });
 /** A line confirmed with the keeper's choice. */
 export function confirmBody(line: FeedLine, pick: LinePick, ids: LineIds): ConfirmBody {
   const code = pick.classification ?? "";
+  if (code === CASH_DEPOSIT) return { id: ids.entry, classification: "INTERNAL_TRANSFER", cashDeposit: true };
+  if (code === CASH_WITHDRAWAL) return { id: ids.entry, classification: "INTERNAL_TRANSFER", cashWithdrawal: true };
   const body: ConfirmBody = { id: ids.entry, classification: code };
   const s = line.suggestion;
   if (s?.category && s.classification === code) body.category = s.category;
@@ -151,6 +162,18 @@ export function doneText(line: FeedLine, funder?: Funder | null): string {
   return parts.join(" · ");
 }
 
+/**
+ * Refusals the keeper may overrule with a reason (09/11/2026): the line has the same amount as a cash deposit or withdrawal not yet
+ * matched (a customer can pay the same round sum), or the cash transfer looks recorded already. The reason goes to the server and
+ * stays in the record history; nothing is overruled silently.
+ */
+export function overrideFor(code?: string | null): { ask: string; button: string; flags: (reason: string) => Record<string, unknown> } | null {
+  if (code === "DEPOSIT_LIKELY") return { ask: "Nếu đây là tiền khách chuyển, không phải tiền mặt nộp vào, ghi lý do (ví dụ nội dung chuyển khoản ghi tên khách) rồi bấm:", button: "Đây là tiền khách, ghi tiền thu", flags: (reason) => ({ notCashTransfer: true, notCashTransferReason: reason }) };
+  if (code === "WITHDRAWAL_LIKELY") return { ask: "Nếu đây là khoản chi thật, không phải rút tiền mặt, ghi lý do rồi bấm:", button: "Đây là khoản chi, ghi chi phí", flags: (reason) => ({ notCashTransfer: true, notCashTransferReason: reason }) };
+  if (code === "POSSIBLE_DUPLICATE") return { ask: "Nếu đây là một lần khác (không phải lần đã ghi), ghi lý do rồi bấm:", button: "Đây là lần khác, vẫn ghi", flags: (reason) => ({ confirmDuplicate: true, duplicateReason: reason }) };
+  return null;
+}
+
 /** The server's refusals, in plain Vietnamese. */
 export function feedErrorText(code?: string | null, message?: string | null): string {
   switch (code) {
@@ -170,6 +193,10 @@ export function feedErrorText(code?: string | null, message?: string | null): st
 /** Said only after the server answered. A record from a bank line is recorded AND matched to that line in one go. */
 export function confirmedText(line: FeedLine, r: ConfirmResult, funder?: Funder | null): string {
   if (r.replay) return "Giao dịch này đã được xác nhận trước đó. Không ghi thêm.";
+  if (r.depositId)
+    return line.direction === "IN"
+      ? `Đã ghi là tiền mặt nộp vào tài khoản ${signedAmount(line.direction, line.amount)}: đã khớp với lần nộp tiền mặt, không tính là doanh thu.`
+      : `Đã ghi là rút tiền mặt từ tài khoản ${signedAmount(line.direction, line.amount)}: đã khớp với lần rút, không tính là chi phí (chi phí ghi khi tiêu tiền mặt).`;
   const label = purposeLabel(r.classification, funder);
   const base = r.entryId
     ? `Đã ghi ${label} ${signedAmount(line.direction, line.amount)}: đã có hồ sơ và đã khớp với giao dịch ngân hàng.`

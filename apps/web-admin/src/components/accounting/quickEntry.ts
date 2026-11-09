@@ -1,6 +1,6 @@
 /** Pure rules of the one-screen entry form (owner master plan §III.2–4). No fetching, no React. */
 import type { Draft } from "./entryForm";
-import { payOf, validAmount, KINDS_WITHOUT_PARTY } from "./entryForm";
+import { payOf, validAmount, KINDS_WITHOUT_PARTY, goodsProblem } from "./entryForm";
 import { today } from "./types";
 import type { AccountChoice } from "./paymentAccount";
 import { NO_BANK_ACCOUNT } from "./paymentAccount";
@@ -38,6 +38,8 @@ export function quickProblems(mode: QuickMode, d: Draft, bank: AccountChoice, ty
   const p: Problem[] = [];
   const pay = payOf(d);
   if (!validAmount(d.amount)) p.push({ field: "amount", text: "Nhập số tiền lớn hơn 0." });
+  const goods = goodsProblem(d);
+  if (goods) p.push({ field: "goods", text: goods });
   if (!d.title.trim()) p.push({ field: "title", text: mode === "advance" ? "Ghi ngắn gọn ứng để làm gì." : "Ghi ngắn gọn khoản này là gì." });
   const hasParty = d.noParty || !!d.partyId || !!d.party.trim();
   // A name typed but not chosen is never dropped silently (it would be saved as "no party").

@@ -12,6 +12,9 @@ import { Draft, toRequestBody, loadLocalDraft, clearLocalDraft, purgeLocalDrafts
 import { PAY_DEFAULTS, recordSteps, payVerb, paidLaterByDefault, type RecordStepId } from "./recordPlan";
 import QuickEntryForm from "./QuickEntryForm";
 import QuickLineBox from "./QuickLineBox";
+import { trimQuantity } from "./goodsForm";
+import { ACCEPT as PHOTO_ACCEPT, prepareForUpload } from "./phonePhoto";
+import CashOnHand from "./CashOnHand";
 import { quickModeOf, withMissingDocumentReason, autoPaymentReference } from "./quickEntry";
 import { attachFiles } from "./attachFiles";
 import SalaryAdvancePanel from "./SalaryAdvancePanel";
@@ -373,6 +376,7 @@ export default function AccountingWorkspace() {
       note: e.note,
       missingDocumentReason: e.missingDocumentReason,
       payrollSlipId: "",
+      ...(detail.goods?.length ? { goods: detail.goods.map((g) => ({ name: g.name, unit: g.unit, quantity: trimQuantity(g.quantity), unitPrice: g.unitPrice })) } : {}),
     });
     setEditing(true);
     setFormStep(0);
@@ -559,10 +563,12 @@ export default function AccountingWorkspace() {
       setBusy(false);
     }
   }
-  async function upload(file?: File) {
-    if (!file || !detail) return;
-    if (file.size > 2097152) {
-      setError("Chứng từ tối đa 2 MB.");
+  async function upload(chosen?: File) {
+    if (!chosen || !detail) return;
+    // phone photos (HEIC, several MB) become a JPEG under 2 MB first; PDFs and small images go as they are
+    const file = await prepareForUpload(chosen);
+    if (typeof file === "string") {
+      setError(file);
       return;
     }
     setBusy(true);
@@ -876,6 +882,7 @@ export default function AccountingWorkspace() {
       ) : (
         <>
           {/* "Thu chi": the same "Ghi nhanh" box as on Hôm nay, for cash typed by hand (it never writes by itself) */}
+          {module === "cash" && <CashOnHand request={request} />}
           {module === "cash" && (
             <QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)} onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }} />
           )}
@@ -1324,6 +1331,9 @@ export default function AccountingWorkspace() {
                     <Info label="Nội dung" value={e.title} />
                     <Info label="Đối tượng" value={e.party} />
                     <Info label="Nhóm" value={e.category} />
+                    {!!detail.goods?.length && (
+                      <Info label="Hàng hóa" value={detail.goods.map((g) => `${g.name}: ${Number(g.quantity).toLocaleString("vi-VN", { maximumFractionDigits: 3 })} ${g.unit} × ${money(g.unitPrice)} = ${money(g.amount)}`).join("; ")} />
+                    )}
                     <Info
                       label="Kho / công trình"
                       value={e.workplace || "Chưa gắn"}
@@ -1415,7 +1425,7 @@ export default function AccountingWorkspace() {
                     <Field label="Thêm chứng từ">
                       <input
                         type="file"
-                        accept="image/jpeg,image/png,application/pdf"
+                        accept={PHOTO_ACCEPT}
                         disabled={busy || detail.documents.length >= 5}
                         onChange={(event) =>
                           void upload(event.target.files?.[0])

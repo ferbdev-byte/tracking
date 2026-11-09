@@ -6,6 +6,8 @@ import { CatalogAccount, accountChoice, accountLabel, NO_BANK_ACCOUNT } from "./
 import { needsDocumentToPost, payVerb, recordSteps, MAX_FILES } from "./recordPlan";
 import { PartyPicker, FilePicker, type RecordProgress } from "./EntryWizard";
 import { quickProblems, QUICK_KIND, type QuickMode } from "./quickEntry";
+import GoodsEditor from "./GoodsEditor";
+import { goodsTotal, cashPaymentWarning } from "./goodsForm";
 
 type Req = (path: string, options?: RequestInit) => Promise<Response>;
 type Person = { id: string; name: string; employeeCode: string | null; position: string | null };
@@ -49,6 +51,9 @@ export default function QuickEntryForm({
   const v = payVerb(draft.kind);
   const kinds = QUICK_KIND[mode];
   const incoming = ["INCOME", "RECEIVABLE"].includes(draft.kind);
+  const goods = mode === "advance" ? [] : draft.goods ?? [];
+  const byGoods = goods.length > 0;
+  const cashWarning = pay.paidNow === "yes" ? cashPaymentWarning(draft.kind, pay.payMethod, draft.amount) : null;
 
   // "Có thể đã nhập rồi": same amount, person and dates around — a warning, never a block (existing server check)
   useEffect(() => {
@@ -95,10 +100,18 @@ export default function QuickEntryForm({
         <PartyPicker draft={draft} set={set} request={request} error={err("party")} uid={uid} onQuery={setPartyText} />
       )}
 
+      {mode !== "advance" && (
+        <div>
+          <GoodsEditor kind={draft.kind} rows={goods} disabled={busy || locked} uid={uid} showErrors={showErrors} request={request}
+            onChange={(rows) => set({ goods: rows, amount: rows.length ? goodsTotal(rows) ?? "" : draft.amount })} />
+          {err("goods") && <p className="acct-error">{err("goods")}</p>}
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor={`${uid}-amount`} className="acct-label">Số tiền (đồng)</label>
-          <input id={`${uid}-amount`} inputMode="numeric" autoComplete="off" placeholder="Ví dụ: 1.500.000" disabled={busy || locked}
+          <label htmlFor={`${uid}-amount`} className="acct-label">Số tiền (đồng){byGoods ? " — tự tính từ hàng hóa" : ""}</label>
+          <input id={`${uid}-amount`} inputMode="numeric" autoComplete="off" placeholder="Ví dụ: 1.500.000" disabled={busy || locked} readOnly={byGoods}
             aria-invalid={err("amount") ? true : undefined} value={groupDigits(draft.amount)} maxLength={16}
             onChange={(e) => set({ amount: digitsOnly(e.target.value).slice(0, 12) })} className={`${inputStyle} acct-input--big`} />
           <p className={err("amount") ? "acct-error" : "acct-hint acct-navy"}>{err("amount") || (validAmount(draft.amount) ? money(draft.amount) : "Chỉ cần gõ số, dấu chấm tự thêm.")}</p>
@@ -148,6 +161,7 @@ export default function QuickEntryForm({
           <p role="alert" className="acct-warn mt-2" style={{ marginBottom: 0 }}>{NO_BANK_ACCOUNT} Chọn Tiền mặt, hoặc chọn “Chưa” rồi ghi sau khi chủ thiết lập tài khoản.</p>
         )}
         {err("payMethod") && <p className="acct-error">{err("payMethod")}</p>}
+        {cashWarning && <p role="note" className="acct-warn mt-2" style={{ marginBottom: 0 }}>{cashWarning}</p>}
       </fieldset>
 
       <div>

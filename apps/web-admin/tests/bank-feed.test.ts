@@ -46,6 +46,7 @@ test("lines are grouped per account into Chờ xác nhận / Máy đã nhận / 
 test("label words are the owner's words; Tiền cấp names the configured funder or the neutral 'Người cấp tiền'", () => {
   assert.deepEqual(PURPOSE_WORDS, {
     PURCHASE: "Mua hàng", EXPENSE: "Chi phí", ADVANCE: "Ứng tiền", REVENUE: "Tiền thu", FUNDING: "Tiền cấp", INTERNAL_TRANSFER: "Chuyển giữa tài khoản", ADVANCE_RETURN: "Hoàn ứng",
+    CASH_DEPOSIT: "Nộp tiền mặt", CASH_WITHDRAWAL: "Rút tiền mặt", // 09/11/2026: cash to/from the bank, matched to its transfer, never income or expense
   });
   const duy = funderFrom([{ bookTreatment: "FUNDING_SOURCE", holderNote: "Lê Thanh Duy", isActive: true }]);
   assert.equal(purposeLabel("FUNDING", duy), "Tiền cấp (Lê Thanh Duy)");
@@ -57,8 +58,8 @@ test("label words are the owner's words; Tiền cấp names the configured funde
 });
 
 test("purposes fit the direction of the money; personal money is never offered", () => {
-  assert.deepEqual(purposesFor("OUT"), ["PURCHASE", "EXPENSE", "ADVANCE", "INTERNAL_TRANSFER"]);
-  assert.deepEqual(purposesFor("IN"), ["REVENUE", "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"]);
+  assert.deepEqual(purposesFor("OUT"), ["PURCHASE", "EXPENSE", "CASH_WITHDRAWAL", "ADVANCE", "INTERNAL_TRANSFER"]);
+  assert.deepEqual(purposesFor("IN"), ["REVENUE", "CASH_DEPOSIT", "FUNDING", "ADVANCE_RETURN", "INTERNAL_TRANSFER"]);
   assert.ok(![...purposesFor("IN"), ...purposesFor("OUT")].includes("PERSONAL"));
   assert.deepEqual(["REVENUE", "EXPENSE", "PURCHASE", "ADVANCE", "FUNDING", "INTERNAL_TRANSFER", "ADVANCE_RETURN"].map(makesRecord), [true, true, true, true, false, false, false]);
   assert.deepEqual(["EXPENSE", "PURCHASE", "REVENUE", "ADVANCE"].map(takesPaper), [true, true, false, false]);
