@@ -22,6 +22,7 @@ import {
   Bell,
   LogOut,
   CornerDownLeft,
+  Network,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch, invalidateOperationalCache } from '@/lib/operationalCache';
@@ -188,6 +189,7 @@ export function LucianCommandPalette() {
       { id: 'nav-dev', title: 'Dev', subtitle: 'Chẩn đoán thiết bị và hệ thống', href: '/dev', icon: Activity, devOnly: true },
       { id: 'nav-health', title: 'Hệ thống', subtitle: 'Giám sát tài nguyên máy chủ & kết nối mạng', href: '/system-health', icon: Activity, roles: ['IT'], devOnly: true },
       { id: 'nav-sessions', title: 'Phiên đăng nhập', subtitle: 'Theo dõi phiên truy cập bảo mật', href: '/sessions', icon: ShieldAlert, roles: ['IT'], devOnly: true },
+      { id: 'nav-architecture', title: 'Kiến trúc hệ thống', subtitle: 'Sơ đồ kiến trúc tương tác (Archify)', href: '/architecture', icon: Network, roles: ['IT'] },
       { id: 'nav-gallery', title: 'Thư viện ảnh', subtitle: 'Kho ảnh check-in hiện trường thực tế', href: '/gallery', icon: ImageIcon },
       { id: 'nav-help', title: 'Hướng dẫn sử dụng', subtitle: 'Tài liệu hướng dẫn vận hành chuẩn', href: '/help', roles: ['SUPER_ADMIN', 'IT'], icon: BookOpen },
     ];

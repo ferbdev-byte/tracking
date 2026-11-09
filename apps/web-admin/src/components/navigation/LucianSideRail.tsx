@@ -22,6 +22,7 @@ import {
   Banknote,
   FileSpreadsheet,
   Wallet,
+  Network,
 } from 'lucide-react';
 import { getUserInfo, canViewHelp, removeToken } from '@/lib/auth';
 import { operationalFetch } from '@/lib/operationalCache';
@@ -56,6 +57,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   { name: 'Dev', href: '/dev', icon: Activity, devOnly: true },
   { name: 'Hệ thống', href: '/system-health', icon: Activity, roles: ['IT'], devOnly: true },
   { name: 'Phiên đăng nhập', href: '/sessions', icon: ShieldAlert, roles: ['IT'], devOnly: true },
+  { name: 'Kiến trúc', href: '/architecture', icon: Network, roles: ['IT'] },
   { name: 'Thư viện ảnh', href: '/gallery', icon: ImageIcon },
   { name: 'Hướng dẫn', href: '/help', icon: BookOpen, roles: ['SUPER_ADMIN', 'IT'] },
 ];

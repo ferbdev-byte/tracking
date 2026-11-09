@@ -122,6 +122,10 @@ router.get('/system/health', requireDeveloper, getSystemHealth);
 // System Overview (Exclusive to IT role, role check handled in controller)
 router.get('/system/overview', requireDeveloper, getSystemOverview);
 
+// Architecture diagram (Exclusive to IT role, role check handled in controller)
+import { getArchitectureDiagram } from '../controllers/architecture';
+router.get('/system/architecture', getArchitectureDiagram);
+
 // Audit Logs (Role check handled in controller for 3-tier access: IT > SUPER_ADMIN > ADMIN)
 router.get('/audit-logs', getAuditLogs);
 
