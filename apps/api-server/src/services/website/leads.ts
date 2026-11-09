@@ -25,7 +25,7 @@ const Shape = z
   .object({
     id: z.string(),
     name: z.string().max(400),
-    phone: z.string().max(60),
+    phone: z.string().max(60).optional(),
     email: z.string().max(400).optional(),
     company: z.string().max(400).optional(),
     service: z.string().max(200).optional(),
@@ -63,10 +63,13 @@ export async function submit(tx: DB, site: Site, raw: unknown) {
   const id = body.id.toLowerCase();
   const name = oneLine(body.name);
   if (name.length < 1 || name.length > 120) throw invalid(["name"]);
-  const phone = body.phone.replace(/[\s.\-()]/g, "");
-  if (!/^\+?\d{9,14}$/.test(phone)) throw invalid(["phone"]);
+  const phoneRaw = (body.phone ?? "").replace(/[\s.\-()]/g, "");
+  if (phoneRaw && !/^\+?\d{9,14}$/.test(phoneRaw)) throw invalid(["phone"]);
+  const phone = phoneRaw || null;
   const emailRaw = oneLine(body.email ?? "").toLowerCase();
   if (emailRaw && (emailRaw.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw))) throw invalid(["email"]);
+  // the visitor must be reachable: a phone number or an e-mail, one of the two is enough
+  if (!phone && !emailRaw) throw invalid(["phone", "email"]);
   const company = oneLine(body.company ?? "");
   if (company.length > 160) throw invalid(["company"]);
   const service = oneLine(body.service ?? "");
@@ -79,8 +82,10 @@ export async function submit(tx: DB, site: Site, raw: unknown) {
   const requestHash = sha256(JSON.stringify([name, phone, email, company, service, message, source]));
 
   // abuse brakes in the database (not in memory), so they hold across restarts and several instances
-  const [perPhone] = await tx.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "WebsiteLead" WHERE "organizationId"=${site.organizationId} AND "phone"=${phone} AND "createdAt" > NOW() - INTERVAL '24 hours' AND "id"<>${id}`;
-  if (perPhone.n >= 5) throw new AccountingError("Số điện thoại này đã gửi nhiều yêu cầu. Vui lòng đợi hoặc gọi hotline.", 429, { code: "TOO_MANY" });
+  if (phone) {
+    const [perPhone] = await tx.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "WebsiteLead" WHERE "organizationId"=${site.organizationId} AND "phone"=${phone} AND "createdAt" > NOW() - INTERVAL '24 hours' AND "id"<>${id}`;
+    if (perPhone.n >= 5) throw new AccountingError("Số điện thoại này đã gửi nhiều yêu cầu. Vui lòng đợi hoặc gọi hotline.", 429, { code: "TOO_MANY" });
+  }
   if (ipHash) {
     const [perClient] = await tx.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "WebsiteLead" WHERE "organizationId"=${site.organizationId} AND "ipHash"=${ipHash} AND "createdAt" > NOW() - INTERVAL '1 hour' AND "id"<>${id}`;
     if (perClient.n >= 10) throw new AccountingError("Đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.", 429, { code: "TOO_MANY" });

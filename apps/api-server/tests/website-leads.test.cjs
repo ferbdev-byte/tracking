@@ -109,6 +109,7 @@ const express = require('express');
     const cases = [
       [{ ...lead(), consent: false }, 'consent'], [(({ consent, ...r }) => r)(lead()), 'consent'], [{ ...lead(), hack: 1 }, null],
       [lead({ phone: '12345' }), 'phone'], [lead({ phone: 'abc' }), 'phone'], [lead({ email: 'not-an-email' }), 'email'],
+      [lead({ phone: '', email: '' }), 'email'], [(({ phone, email, ...r }) => r)(lead()), 'phone'],
       [lead({ name: '   ' }), 'name'], [lead({ message: 'x'.repeat(1001) }), 'message'], [lead({ id: 'not-a-uuid' }), 'id'], [{}, null],
     ];
     for (const [body, field] of cases) {
@@ -121,6 +122,21 @@ const express = require('express');
     assert.equal((await pub('/leads', keyA, '{not json')).status, 400);
     assert.equal((await pub('/leads', keyA, JSON.stringify(lead({ message: 'y'.repeat(9000) })))).status, 413);
     assert.equal((await rowsOf(`SELECT count(*)::int AS n FROM "WebsiteLead"`))[0].n, before, 'nothing was stored');
+  });
+
+  await check('a visitor with only an e-mail, or only a phone, is accepted (the site\'s forms allow either)', async () => {
+    const mailOnly = lead({ phone: undefined, email: 'chi.email@example.com' }); delete mailOnly.phone;
+    assert.equal((await pub('/leads', keyA, mailOnly)).status, 201);
+    const phoneOnly = lead({ phone: '0987 654 321' }); delete phoneOnly.email;
+    assert.equal((await pub('/leads', keyA, phoneOnly)).status, 201);
+    const rows = await rowsOf(`SELECT id, phone, email FROM "WebsiteLead" WHERE id = ANY($1)`, [[mailOnly.id, phoneOnly.id]]);
+    assert.equal(rows.find((r) => r.id === mailOnly.id).phone, null); assert.equal(rows.find((r) => r.id === mailOnly.id).email, 'chi.email@example.com');
+    assert.equal(rows.find((r) => r.id === phoneOnly.id).email, null); assert.equal(rows.find((r) => r.id === phoneOnly.id).phone, '0987654321');
+    assert.equal((await pub('/leads', keyA, mailOnly)).status, 200, 'a resend of an e-mail-only request is still a resend');
+    const list = await (await adm('/leads', 'checker')).json();
+    assert.ok(list.rows.some((r) => r.id === mailOnly.id && r.phone === null), 'the screen gets a null phone, not an empty string');
+    // the database refuses a row with neither, even if the application were bypassed
+    await assert.rejects(() => db.query(`INSERT INTO "WebsiteLead" (id,"organizationId","siteId",name,"requestHash","consentAt") VALUES ($1,'org-a',$2,'x',$3,NOW())`, [randomUUID(), siteA, 'f'.repeat(64)]));
   });
 
   await check('a script is told "accepted" but nothing is stored: honeypot filled, or sent faster than a person', async () => {
@@ -200,7 +216,7 @@ const express = require('express');
   await check('rls is on for the three tables, and the migration can run again without error', async () => {
     const rls = await rowsOf(`SELECT relname, relrowsecurity FROM pg_class WHERE relname IN ('WebsiteSite','WebsiteLead','WebsiteLeadHistory') ORDER BY relname`);
     assert.equal(rls.length, 3); assert.ok(rls.every((r) => r.relrowsecurity === true));
-    await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261123090000_website_leads/migration.sql'), 'utf8'));
+    for (const m of ['20261123090000_website_leads', '20261123100000_website_lead_phone_optional']) await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations', m, 'migration.sql'), 'utf8'));
   });
 
   await check('no server log line carries a customer\'s name, phone, e-mail, address or message, and no key', async () => {

@@ -4,7 +4,7 @@ import { authFetch } from "@/lib/auth";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
 import {
-  STATUS_LABEL, STATUS_ORDER, STATUS_TONE, SOURCE_LABEL, describeHistory, leadsPath, nextStatus, phoneLabel, sinceLabel,
+  STATUS_LABEL, STATUS_ORDER, STATUS_TONE, SOURCE_LABEL, contactLine, describeHistory, leadsPath, nextStatus, phoneLabel, sinceLabel,
   type Lead, type LeadHistory, type LeadList, type LeadStatus, type StatusFilter,
 } from "./websiteLogic";
 import "../calm/calm-primitives.css";
@@ -91,7 +91,7 @@ export default function WebsiteLeads() {
                     <span className="web-row-name">{row.name}</span>
                     <Chip tone={STATUS_TONE[row.status]}>{STATUS_LABEL[row.status]}</Chip>
                   </span>
-                  <span className="web-muted">{phoneLabel(row.phone)}{row.service ? ` · ${row.service}` : ""}</span>
+                  <span className="web-muted">{contactLine(row)}{row.service ? ` · ${row.service}` : ""}</span>
                   <span className="web-muted">{sinceLabel(row.createdAt)}{row.assignedName ? ` · ${row.assignedName}` : ""}</span>
                 </button>
               ))}
@@ -113,7 +113,7 @@ export default function WebsiteLeads() {
                       <Chip tone={STATUS_TONE[lead.status]}>{STATUS_LABEL[lead.status]}</Chip>
                     </div>
                     <dl className="web-facts">
-                      <dt>Điện thoại</dt><dd><a href={`tel:${lead.phone}`}>{phoneLabel(lead.phone)}</a></dd>
+                      {lead.phone && <><dt>Điện thoại</dt><dd><a href={`tel:${lead.phone}`}>{phoneLabel(lead.phone)}</a></dd></>}
                       {lead.email && <><dt>Email</dt><dd>{lead.email}</dd></>}
                       {lead.company && <><dt>Đơn vị</dt><dd>{lead.company}</dd></>}
                       {lead.service && <><dt>Dịch vụ</dt><dd>{lead.service}</dd></>}

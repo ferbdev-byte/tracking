@@ -9,7 +9,7 @@ export const STATUS_LABEL: Record<LeadStatus, string> = { NEW: "Mới", CONTACTE
 export const STATUS_TONE: Record<LeadStatus, ChipTone> = { NEW: "warn", CONTACTED: "info", QUOTED: "info", WON: "ok", LOST: "mute", SPAM: "danger" };
 
 export interface Lead {
-  id: string; name: string; phone: string; email: string | null; company: string | null; service: string | null; message: string;
+  id: string; name: string; phone: string | null; email: string | null; company: string | null; service: string | null; message: string;
   source: string; status: LeadStatus; assignedTo: string | null; assignedName: string | null; note: string; version: number; createdAt: string; updatedAt: string;
 }
 export interface LeadHistory { id: string; action: "CREATED" | "STATUS" | "ASSIGN" | "NOTE"; detail: Record<string, any>; createdAt: string; actorId: string | null; actorName: string | null }
@@ -30,6 +30,11 @@ export function phoneLabel(phone: string): string {
   if (/^0\d{9}$/.test(digits)) return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
   if (/^0\d{10}$/.test(digits)) return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`;
   return phone;
+}
+
+/** How to reach the visitor: the phone number if there is one, otherwise the e-mail (the site's forms allow either). */
+export function contactLine(lead: Pick<Lead, "phone" | "email">): string {
+  return lead.phone ? phoneLabel(lead.phone) : lead.email || "Chưa có cách liên hệ";
 }
 
 export function sinceLabel(iso: string, now: Date = new Date()): string {

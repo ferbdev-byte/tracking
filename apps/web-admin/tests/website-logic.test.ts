@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { STATUS_ORDER, STATUS_LABEL, STATUS_TONE, leadsPath, phoneLabel, sinceLabel, nextStatus, describeHistory } from "../src/components/website/websiteLogic";
+import { STATUS_ORDER, STATUS_LABEL, STATUS_TONE, leadsPath, phoneLabel, contactLine, sinceLabel, nextStatus, describeHistory } from "../src/components/website/websiteLogic";
 
 // every status the API knows has a Vietnamese label and a tone; the order starts with the one that needs action
 assert.deepEqual(STATUS_ORDER, ["NEW", "CONTACTED", "QUOTED", "WON", "LOST", "SPAM"]);
@@ -15,6 +15,11 @@ for (const bad of [-1, 1.5, NaN, Infinity]) assert.equal(leadsPath("WON", bad), 
 assert.equal(phoneLabel("0901234567"), "0901 234 567");
 assert.equal(phoneLabel("09012345678"), "0901 2345 678");
 assert.equal(phoneLabel("+84901234567"), "+84901234567");
+
+// a visitor with only an e-mail, or only a phone, is still shown with a way to reach them
+assert.equal(contactLine({ phone: "0901234567", email: "a@b.vn" }), "0901 234 567");
+assert.equal(contactLine({ phone: null, email: "chi.email@example.com" }), "chi.email@example.com");
+assert.equal(contactLine({ phone: null, email: null }), "Chưa có cách liên hệ");
 
 // relative time
 const now = new Date("2026-11-10T10:00:00Z");
