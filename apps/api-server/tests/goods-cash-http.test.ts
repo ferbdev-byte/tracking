@@ -336,6 +336,41 @@ async function main() {
     assert.ok(r.json.entryId);
   });
 
+  await test('Ghi hai lần cùng một lần nộp bằng hai mã (bấm trên dòng ACB rồi ghi tay, hai người cùng lúc) bị chặn; muốn ghi thật phải ghi lý do', async () => {
+    const n = await entries();
+    // the 3.000.000 deposit was recorded from the bank line above; now someone records it again by hand
+    const again = await acc('acct', 'POST', '/cash/deposits', { id: randomUUID(), amount: '3000000', date: day(0), accountId: keToan.id });
+    assert.equal(again.status, 409); assert.equal(again.json.code, 'POSSIBLE_DUPLICATE');
+    assert.match(again.json.error, /Đã có lần nộp 3.000.000 đ/);
+    assert.equal((await acc('acct', 'POST', '/cash/deposits', { id: randomUUID(), amount: '3000000', date: day(0), accountId: keToan.id, confirmDuplicate: true })).status, 400, 'a reason is required');
+    assert.equal(await entries(), n);
+    const sure = await acc('acct', 'POST', '/cash/deposits', { id: randomUUID(), amount: '3000000', date: day(0), accountId: keToan.id, confirmDuplicate: true, duplicateReason: 'Nộp hai lần trong ngày, có hai giấy nộp tiền' });
+    assert.equal(sure.status, 201, JSON.stringify(sure.json));
+    assert.equal(await entries(), n + 2);
+    const note = (await db.$queryRaw`SELECT m."note" FROM "AccountingMovement" m JOIN "AccountingEntry" e ON e."id"=m."entryId" WHERE e."transferGroupId"=${sure.json.data.id} AND e."kind"='TRANSFER_IN'` as any[])[0].note;
+    assert.match(note, /có hai giấy nộp tiền/, 'the reason stays on the record');
+    // two people at the same moment, two different ids, same amount: one deposit, the other is asked
+    const both = await Promise.all([1, 2].map(() => acc('acct', 'POST', '/cash/deposits', { id: randomUUID(), amount: '4400000', date: day(0), accountId: keToan.id })));
+    assert.deepEqual(both.map((x) => x.status).sort(), [201, 409]);
+    assert.equal(both.find((x) => x.status === 409)!.json.code, 'POSSIBLE_DUPLICATE');
+    assert.equal(await entries(), n + 4);
+  });
+
+  await test('Khách chuyển đúng số tiền của một lần nộp chưa khớp: người giữ tài khoản ghi được doanh thu khi ghi lý do; lý do nằm trong lịch sử hồ sơ', async () => {
+    const before = await cash();
+    assert.equal((await acc('acct', 'POST', '/cash/deposits', { id: randomUUID(), amount: '6000000', date: day(0), accountId: keToan.id })).status, 201);
+    const t = incoming(6_000_000, 'VUA HOA PHAT CK 6TR');
+    await poll();
+    const l = await line(t.reference_number);
+    assert.equal((await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'REVENUE', noParty: true })).json.code, 'DEPOSIT_LIKELY');
+    assert.equal((await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'REVENUE', noParty: true, notCashTransfer: true })).status, 400, 'a reason is required');
+    const ok = await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'REVENUE', noParty: true, notCashTransfer: true, notCashTransferReason: 'Nội dung ghi Vựa Hòa Phát chuyển tiền sắt' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    const h = await db.$queryRaw`SELECT "detail" FROM "AccountingHistory" WHERE "entryId"=${ok.json.entryId} AND "action"='NOT_CASH_TRANSFER'` as any[];
+    assert.equal(h.length, 1); assert.match(JSON.stringify(h[0].detail), /Vựa Hòa Phát/);
+    assert.equal(BigInt((await cash()).balance), BigInt(before.balance) - BigInt(6_000_000), 'the deposit still counts, the customer money is income');
+  });
+
   const failed = results.filter(([, ok]) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   server.close();

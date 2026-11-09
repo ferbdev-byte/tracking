@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import { AccountingError, actualDate, amount, text, uuid } from "./rules";
-import { create, entry, LOCK_ONLY, pay, transition, type Actor } from "./workflow";
+import { bankAccountFor, create, entry, LOCK_ONLY, pay, transition, type Actor } from "./workflow";
 import { requireKeeperOrOwner } from "./keeper";
 import { matchMovement } from "./bank";
 
@@ -131,12 +131,38 @@ export async function deposit(tx: DB, actor: Actor, input: any, fromLine?: { amo
     if (!same) throw new AccountingError("Mã lần chuyển này đã dùng cho một lần nộp hoặc rút khác. Tải lại để xem.", 409, { code: "REQUEST_ID_USED" });
     return { id, kind, replay: true, bankMovementId: bank!.movementId, ...(await cashOnHand(tx, actor.organizationId)) };
   }
+  // The same money recorded twice under two ids — by hand and from the bank line, by two people, or by hand with the wrong
+  // account or date — is the double count that matters here. A transfer of the same direction and amount within ±7 days, on
+  // any account, stops the press until the person says why this is another one. The amount lock makes two such presses at
+  // the same moment wait for each other, so the second one sees the first.
+  // the bank account first (company books, active; the only one when none is chosen), so a wrong account is said before anything else
+  const bankAccount = await bankAccountFor(tx, actor, "BANK", { accountId });
+  await tx.$queryRaw`SELECT 1 AS locked FROM (SELECT pg_advisory_xact_lock(hashtext(${"cash-transfer-amount:" + actor.organizationId + ":" + kind + ":" + value.toString()}))) l`;
+  const bankHalf = kind === "DEPOSIT" ? "TRANSFER_IN" : "TRANSFER_OUT";
+  const similar = await tx.$queryRaw<any[]>`
+    SELECT e."transferGroupId" AS id, e."date"::text AS date, a."name" AS "accountName"
+    FROM "AccountingEntry" e
+    JOIN "AccountingMovement" m ON m."entryId"=e."id" AND m."organizationId"=e."organizationId" AND m."kind"='PAYMENT' AND m."method"='BANK'
+    LEFT JOIN "AccountingAccount" a ON a."id"=m."accountId" AND a."organizationId"=m."organizationId"
+    WHERE e."organizationId"=${actor.organizationId} AND e."transferGroupId" IS NOT NULL AND e."transferGroupId"<>${id} AND e."kind"=${bankHalf}
+      AND e."amount"=${value} AND e."date" BETWEEN ${day}::date-7 AND ${day}::date+7
+      AND NOT EXISTS (SELECT 1 FROM "AccountingMovement" r WHERE r."originalMovementId"=m."id" AND r."organizationId"=m."organizationId")
+    ORDER BY ABS(e."date"-${day}::date) LIMIT 3`;
+  let duplicateNote = "";
+  if (similar.length) {
+    const what = kind === "DEPOSIT" ? "nộp" : "rút";
+    const list = similar.map((s) => `ngày ${String(s.date).split("-").reverse().join("/")}${s.accountName ? ` (${s.accountName})` : ""}`).join(", ");
+    if (input?.confirmDuplicate !== true)
+      throw new AccountingError(`Đã có lần ${what} ${value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")} đ ${list}. Nếu đó chính là lần này thì không ghi nữa${fromLine ? " (nhờ SUPER_ADMIN ghép dòng với lần đó nếu khác tài khoản)" : ""}. Nếu đây là một lần ${what} khác, ghi lý do rồi bấm lại.`, 409, { code: "POSSIBLE_DUPLICATE", similar });
+    const why = text(input?.duplicateReason, 300);
+    duplicateNote = `Vẫn ghi dù đã có lần ${what} cùng số tiền ${list}: ${why}`;
+  }
   const ref = `${kind === "DEPOSIT" ? "NOP" : "RUT"}-${id}`;
   const bankMovementId = derived(actor.organizationId, id, kind === "DEPOSIT" ? "in-move" : "out-move");
-  const common = { groupId: id, category: plan.category, reason: plan.reason, value, day, note, accountId };
+  const common = { groupId: id, category: plan.category, reason: plan.reason, value, day, note: [note, duplicateNote].filter(Boolean).join(" · ").slice(0, 1000), accountId: bankAccount };
   await half(tx, actor, { ...common, id: derived(actor.organizationId, id, "out"), movementId: derived(actor.organizationId, id, "out-move"), kind: "TRANSFER_OUT", title: plan.outTitle, via: plan.outVia, reference: plan.outVia === "BANK" && bankRef ? bankRef : ref });
   await half(tx, actor, { ...common, id: derived(actor.organizationId, id, "in"), movementId: derived(actor.organizationId, id, "in-move"), kind: "TRANSFER_IN", title: plan.inTitle, via: plan.inVia, reference: plan.inVia === "BANK" && bankRef ? bankRef : ref });
-  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${derived(actor.organizationId, id, "audit")},${actor.organizationId},${actor.id},${kind === "DEPOSIT" ? "ACCOUNTING_CASH_DEPOSIT" : "ACCOUNTING_CASH_WITHDRAWAL"},'AccountingEntry',${derived(actor.organizationId, id, "in")},${JSON.stringify({ role: actor.role, result: "SUCCESS", transferId: id, amount: value.toString(), date: day, fromBankLine: !!fromLine })})`;
+  await tx.$executeRaw`INSERT INTO "AuditLog" ("id","organizationId","actorUserId","action","resourceType","resourceId","metadata") VALUES (${derived(actor.organizationId, id, "audit")},${actor.organizationId},${actor.id},${kind === "DEPOSIT" ? "ACCOUNTING_CASH_DEPOSIT" : "ACCOUNTING_CASH_WITHDRAWAL"},'AccountingEntry',${derived(actor.organizationId, id, "in")},${JSON.stringify({ role: actor.role, result: "SUCCESS", transferId: id, amount: value.toString(), date: day, fromBankLine: !!fromLine, ...(duplicateNote ? { similar: similar.map((s) => s.id), duplicateNote } : {}) })})`;
   return { id, kind, replay: false, bankMovementId, ...(await cashOnHand(tx, actor.organizationId)) };
 }
 
@@ -169,7 +195,7 @@ export async function depositFromLine(tx: DB, actor: Actor, lineId: string, inpu
     await matchMovement(tx, actor, line.id, { movementId: earlier.movementId, confirm: true, note: `${words}: khớp với lần đã ghi ngày ${earlier.date.split("-").reverse().join("/")}.` });
     return { id: earlier.depositId, kind, replay: false, matchedExisting: true, ...(await cashOnHand(tx, actor.organizationId)) };
   }
-  const recorded = await deposit(tx, actor, { id, note: input?.note }, { amount: BigInt(line.amount), date: day, accountId: line.accountId, kind });
+  const recorded = await deposit(tx, actor, { id, note: input?.note, confirmDuplicate: input?.confirmDuplicate, duplicateReason: input?.duplicateReason }, { amount: BigInt(line.amount), date: day, accountId: line.accountId, kind });
   await matchMovement(tx, actor, line.id, { movementId: recorded.bankMovementId, confirm: true, note: `${words}: ghi từ chính giao dịch này.` });
   return { ...recorded, matchedExisting: false };
 }

@@ -57,7 +57,10 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   // Cash moving between the bank and the cash box is an internal transfer: cash received is not income a second time when
   // it is handed in, and cash withdrawn is not an expense (the expense is recorded when the cash is spent).
   const moved = await likelyCashTransfer(tx, actor.organizationId, line);
-  if (moved) {
+  // Only the amount, account and dates point to the cash transfer: a customer can pay exactly the same round sum. The keeper
+  // may say so, with a reason that stays in the record's history.
+  const notTransfer = moved && input?.notCashTransfer === true ? text(input?.notCashTransferReason, 300) : "";
+  if (moved && !notTransfer) {
     const when = String(moved.date).split("-").reverse().join("/");
     throw plan.direction === "IN"
       ? new AccountingError(`Khoản tiền vào này trùng số tiền với lần nộp tiền mặt ngày ${when} chưa khớp: đó là tiền mặt nộp vào, không phải doanh thu. Chọn “Nộp tiền mặt” để khớp, không ghi doanh thu lần nữa.`, 409, { code: "DEPOSIT_LIKELY", depositId: moved.depositId })
@@ -82,6 +85,7 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   if (!inserted) throw new AccountingError("Mã yêu cầu đã được dùng cho một hồ sơ khác. Tải lại và thử lại.", 409, { code: "REQUEST_ID_USED" });
   await history(tx, actor, entryId, "CREATE", { kind: plan.kind, title, party: who.party, partyId: who.partyId, category, amount: String(amount), date, source: "BANK_LINE", bankTransactionId: line.id });
   await history(tx, actor, entryId, "POST_DIRECT", { from: "DRAFT", to: "APPROVED", reason: "Ghi nhận trực tiếp từ giao dịch ngân hàng đã xác minh (không cần người duyệt riêng)" });
+  if (notTransfer) await history(tx, actor, entryId, "NOT_CASH_TRANSFER", { transferId: moved.depositId, transferDate: moved.date, reason: notTransfer });
 
   // The movement. A reference is unique per organisation and method; the same bank reference on two accounts is possible, so disambiguate by account.
   let reference = line.reference as string;

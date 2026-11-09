@@ -336,7 +336,7 @@ async function duplicate(
  *  - not chosen → the single such account is used; several → the person must choose; none → refused with how to set it up.
  * Cash (and any non-bank method) never carries an account. Nothing here writes; the caller writes after all checks pass.
  */
-async function bankAccountFor(tx: DB, actor: Actor, via: string, input: any): Promise<string | null> {
+export async function bankAccountFor(tx: DB, actor: Actor, via: string, input: any): Promise<string | null> {
   if (via !== "BANK") return null;
   if (input.accountId) {
     const rows = await tx.$queryRaw<any[]>`SELECT "id","type","isActive","bookTreatment" FROM "AccountingAccount" WHERE "id"=${uuid(input.accountId)} AND "organizationId"=${actor.organizationId}`;

@@ -140,7 +140,7 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
     if (label !== "INTERNAL_TRANSFER" || line.direction !== want)
       throw new AccountingError(want === "IN" ? "“Nộp tiền mặt” chỉ dùng cho tiền vào, loại chuyển nội bộ." : "“Rút tiền mặt” chỉ dùng cho tiền ra, loại chuyển nội bộ.", 400, { code: "CASH_DEPOSIT_LABEL" });
     if (!line.movementId && (line.classification !== label || line.classifiedByRuleId)) await classify(tx, actor, { ids: [id], classification: label });
-    const done = await depositFromLine(tx, actor, id, { id: input?.id, note: input?.note });
+    const done = await depositFromLine(tx, actor, id, { id: input?.id, note: input?.note, confirmDuplicate: input?.confirmDuplicate, duplicateReason: input?.duplicateReason });
     return { lineId: id, classification: label, entryId: null, depositId: done.id, ruleId: null, replay: done.replay };
   }
 
@@ -173,6 +173,6 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   }
   if (!plan) return { lineId: id, classification: label, entryId: null, ruleId, replay: false };
   const party = partyId ? { partyId } : plan.kind === "ADVANCE" ? {} : { noParty: true };
-  const posted = await createEntryFromLine(tx, actor, id, { id: input?.id, category, title: input?.title, ...party });
+  const posted = await createEntryFromLine(tx, actor, id, { id: input?.id, category, title: input?.title, ...party, notCashTransfer: input?.notCashTransfer, notCashTransferReason: input?.notCashTransferReason });
   return { lineId: id, classification: label, entryId: posted.entryId, ruleId, replay: posted.replay };
 }
