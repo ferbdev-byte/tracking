@@ -291,7 +291,7 @@ const conflict = (code, error) => { const e = new Error(String(code)); e.respons
     find(rendered, 'cash-withdraw')[0].props.onPress();
     assert.deepEqual(moves, ['DEPOSIT', 'WITHDRAWAL']);
     const fin = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');
-    assert.match(fin, /<CashCard cash=\{cash\} onMove=\{kind => go\('CashMove', \{ kind \}\)\} \/>/);
+    assert.match(fin, /<CashCard cash=\{cash\} onMove=\{kind => go\('CashMove', \{ kind \}\)\}/);
     assert.match(fin, /fresh\('cash', getCash, setCash\)/);
     assert.match(fs.readFileSync(src('navigation/AppNavigator.tsx'), 'utf8'), /<Stack\.Screen name="CashMove" component=\{CashMoveScreen\} \/>/);
 
@@ -304,6 +304,34 @@ const conflict = (code, error) => { const e = new Error(String(code)); e.respons
     assert.match(wd, /Ghi lần rút/);
     assert.match(wd, /Rút từ tài khoản/);
     ok('Kế toán › Thu chi: the cash card (figure, today, last deposit, negative explained), Nộp / Rút open the one-screen form');
+  }
+
+  // ---------- 9b. tiền mặt đầu kỳ: the count at the start of day D, declared by the SUPER_ADMIN only ----------
+  {
+    const read = f => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(read(src('accounting/cashOpening.ts')), read(web('cashOpening.ts')), 'opening words and checks: the web file, byte for byte');
+    http.calls = []; http.handler = async () => ({ data: { data: { ...cashData, opening: { amount: '5000000', date: '2026-11-07' } } } });
+    const back = await C.recordOpening('5000000', '2026-11-07');
+    assert.deepEqual(http.calls[0].body, { amount: '5000000', date: '2026-11-07' });
+    assert.match(http.calls[0].url, /\/api\/v1\/accounting\/cash\/opening$/);
+    assert.equal(back.opening.amount, '5000000');
+    const withOpening = { ...cashData, opening: { amount: '5000000', date: '2026-11-07' }, beforeOpening: 2 };
+    const accountant = text(render(h(Fin.CashCard, { cash: { ok: true, value: withOpening }, onMove: () => {} })));
+    assert.match(accountant, /Gồm 5\.000\.000 đ tiền mặt đếm được đầu ngày 07\/11\/2026, cộng trừ các khoản tiền mặt ghi từ ngày đó\. 2 khoản tiền mặt trước ngày đó/);
+    assert.doesNotMatch(accountant, /Khai tiền mặt đầu kỳ|Sửa tiền mặt đầu kỳ/, 'the accountant never gets the form');
+    const notYet = text(render(h(Fin.CashCard, { cash: { ok: true, value: { ...cashData, balance: '-1500000', opening: null } }, onMove: () => {} })));
+    assert.match(notYet, /Chưa khai tiền mặt đầu kỳ: đếm tiền trong quỹ rồi báo chủ \(SUPER_ADMIN\)/);
+    assert.match(notYet, /hoặc tiền mặt có sẵn từ trước khi dùng sổ \(khai ở “Khai tiền mặt đầu kỳ”\)/);
+    const ownerHtml = text(render(h(Fin.CashCard, { cash: { ok: true, value: { ...cashData, opening: null } }, onMove: () => {}, owner: true })));
+    assert.match(ownerHtml, /Khai tiền mặt đầu kỳ/);
+    assert.doesNotMatch(ownerHtml, /báo chủ/);
+    assert.match(text(render(h(Fin.CashCard, { cash: { ok: true, value: withOpening }, onMove: () => {}, owner: true }))), /Sửa tiền mặt đầu kỳ/);
+    const form = text(render(h(require(src('components/CashOpeningForm.tsx')).default, { current: null, onDone() {}, onCancel() {} })));
+    assert.match(form, /Đếm tiền mặt trong quỹ vào đầu một ngày/);
+    assert.match(form, /Ghi tiền mặt đầu kỳ/);
+    const fin = fs.readFileSync(src('screens/FinanceScreen.tsx'), 'utf8');
+    assert.match(fin, /owner=\{owner\}/, 'owner = seesBalance(role) = SUPER_ADMIN');
+    ok('tiền mặt đầu kỳ: the web rule byte for byte, the card says where the figure comes from, only the SUPER_ADMIN gets the form');
   }
 
   // ---------- 10. the quick entry screen still renders, with the goods button on thu/chi only ----------

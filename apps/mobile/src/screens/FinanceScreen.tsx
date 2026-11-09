@@ -9,6 +9,8 @@ import { theme, TAB_BAR_HEIGHT } from '../theme';
 import { Button, Card, Chip, FigureTile, ListRow, LivePulse, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
 import { getCash, type CashOnHand } from '../api/cash';
 import { cashMoveWords, type CashMoveKind } from '../accounting/cashMove';
+import { cashSourceText, OPENING_ACCOUNTANT_HINT, OPENING_TITLE } from '../accounting/cashOpening';
+import CashOpeningForm from '../components/CashOpeningForm';
 import HubPart from '../components/HubPart';
 import { HUB_PARTS } from '../accounting/hub';
 import { hubBankSummary, type BankFeed } from '../accounting/bankFeed';
@@ -157,7 +159,11 @@ export function MissingDocs({ list, onOpen }: { list: MissingDoc[]; onOpen: (id:
  * "Nộp tiền mặt vào tài khoản" and "Rút tiền mặt từ tài khoản" (each one internal transfer, never income or expense) and the
  * last moves with whether ACB has shown them yet. The holder counts the real cash against this figure.
  */
-export function CashCard({ cash, onMove }: { cash: Load<CashOnHand>; onMove: (kind: CashMoveKind) => void }) {
+export function CashCard({ cash, onMove, owner = false, openingForm = null, onOpening }: {
+  cash: Load<CashOnHand>; onMove: (kind: CashMoveKind) => void;
+  /** Tiền mặt đầu kỳ (09/11/2026): only the SUPER_ADMIN declares it; the form itself is the screen's (it keeps the state) */
+  owner?: boolean; openingForm?: React.ReactNode; onOpening?: () => void;
+}) {
   if (cash === null) return <Skeleton height={124} borderRadius={theme.radius.card} />;
   if (!cash.ok) return <Text style={s.error}>{errorStatus(cash.error) === 403 ? 'Bạn chưa xem được tiền mặt theo sổ.' : 'Chưa tải được tiền mặt theo sổ. Kéo xuống để tải lại.'}</Text>;
   const v = cash.value;
@@ -168,8 +174,12 @@ export function CashCard({ cash, onMove }: { cash: Load<CashOnHand>; onMove: (ki
     <View style={s.gap} testID="cash-card">
       <FigureTile size="lg" tint="amber" icon={Banknote} label="Tiền mặt theo sổ" value={Math.round(Number(v.balance) || 0)} format={n => vnd(n)} valueTone={negative ? 'warn' : undefined}
         accessibilityLabel={`Tiền mặt theo sổ ${vnd(v.balance)}`} />
-      <Text style={s.hint}>Tiền mặt đã thu, đã rút về trừ tiền mặt đã chi, đã nộp{v.since ? `, từ ${dayLabel(v.since)}` : ''}. Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
-      {negative ? <Text style={s.warnBox}>Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt, hoặc tiền mặt có sẵn từ trước khi dùng sổ. Ghi các khoản đó để số khớp với tiền đếm được.</Text> : null}
+      <Text style={s.hint}>{cashSourceText(v)} Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
+      {v.openingProblem ? <Text style={s.warnBox}>{v.openingProblem}</Text> : null}
+      {negative ? <Text style={s.warnBox}>Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt{v.opening ? '' : ', hoặc tiền mặt có sẵn từ trước khi dùng sổ (khai ở “Khai tiền mặt đầu kỳ”)'}. Ghi các khoản đó để số khớp với tiền đếm được.</Text> : null}
+      {!v.opening && !owner ? <Text style={s.hint}>{OPENING_ACCOUNTANT_HINT}</Text> : null}
+      {owner ? (openingForm ?? <Button title={v.opening ? 'Sửa tiền mặt đầu kỳ' : OPENING_TITLE} variant="ghost" size="sm" style={{ alignSelf: 'flex-start' }}
+        onPress={() => onOpening?.()} accessibilityLabel={v.opening ? 'Sửa tiền mặt đếm được đầu kỳ' : 'Khai tiền mặt đếm được đầu kỳ'} testID="cash-opening" />) : null}
       <Button title={cashMoveWords('DEPOSIT').title} size="lg" style={tinted(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={c.onNavy} />} onPress={() => onMove('DEPOSIT')}
         accessibilityLabel="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" />
       <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
@@ -228,6 +238,8 @@ export default function FinanceScreen({ navigation, route }: any) {
   const [missing, setMissing] = useState<Load<MissingDoc[]>>(null);
   const [feed, setFeed] = useState<Load<BankFeed>>(null);
   const [cash, setCash] = useState<Load<CashOnHand>>(null);
+  const [openingOpen, setOpeningOpen] = useState(false);
+  const [openingDone, setOpeningDone] = useState<string | null>(null);
   const [inbox, setInbox] = useState<InboxFile[]>([]);
   const [unsent, setUnsent] = useState<Unsent[]>([]);
   const [done, setDone] = useState<string | null>(null);
@@ -332,7 +344,10 @@ export default function FinanceScreen({ navigation, route }: any) {
               </Card>
             </> : null}
             {/* Tiền mặt theo sổ, nộp và rút (09/11/2026): the same card as the web's Thu chi. */}
-            <CashCard cash={cash} onMove={kind => go('CashMove', { kind })} />
+            {openingDone ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{openingDone}</Text> : null}
+            <CashCard cash={cash} onMove={kind => go('CashMove', { kind })} owner={owner} onOpening={() => { setOpeningDone(null); setOpeningOpen(true); }}
+              openingForm={openingOpen ? <CashOpeningForm current={cash?.ok ? cash.value.opening ?? null : null} onCancel={() => setOpeningOpen(false)}
+                onDone={text => { setOpeningOpen(false); setOpeningDone(text); load(); }} /> : null} />
           </HubPart>
 
           {/* 3. Ứng và công nợ: salary and work advances, and what is still owed (figures of this month's summary). */}

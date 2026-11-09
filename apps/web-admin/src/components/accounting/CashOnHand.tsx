@@ -6,10 +6,12 @@ import { CatalogAccount, accountChoice, accountLabel, defaultAccountId, NO_BANK_
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { cashMoveWords, type CashMoveKind } from "./cashMove";
+import { cashSourceText, openingDoneText, openingProblems, OPENING_ACCOUNTANT_HINT, OPENING_HELP, OPENING_TITLE, type CashOpening } from "./cashOpening";
 
 type Req = (path: string, options?: RequestInit) => Promise<Response>;
 type Cash = {
   balance: string; inToday: string; outToday: string; since: string | null; movements: number;
+  opening: CashOpening; openingProblem: string | null; beforeOpening: number;
   lastDeposit: { date: string; amount: string } | null;
   deposits: { id: string; kind: CashMoveKind; date: string; amount: string; accountName: string | null; reference: string; seenOnBank: boolean }[];
 };
@@ -21,9 +23,13 @@ type Cash = {
  * shows the money, that line matches it in Biến động ACB. The id is made once when the form opens, so a second press or a retry
  * after a dropped connection never records it twice. Nothing is shown as done before the server says so.
  */
-export default function CashOnHand({ request }: { request: Req }) {
+export default function CashOnHand({ request, owner = false }: { request: Req; owner?: boolean }) {
   const uid = useId();
   const [cash, setCash] = useState<Cash | null>(null);
+  // Tiền mặt đầu kỳ (09/11/2026): the SUPER_ADMIN declares the cash counted at the start of a day (like every opening balance)
+  const [opening, setOpening] = useState<{ amount: string; date: string } | null>(null);
+  const [openingBusy, setOpeningBusy] = useState(false);
+  const [openingError, setOpeningError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [open, setOpen] = useState<CashMoveKind | null>(null);
   const [form, setForm] = useState({ id: "", amount: "", date: today(), accountId: "", reference: "" });
@@ -60,6 +66,22 @@ export default function CashOnHand({ request }: { request: Req }) {
   ].filter(Boolean) as string[];
   const over = open === "DEPOSIT" && cash && validAmount(form.amount) && BigInt(form.amount) > BigInt(cash.balance || "0");
   const negative = cash ? cash.balance.startsWith("-") : false;
+  const openingIssues = opening ? openingProblems(opening, today()) : [];
+
+  async function saveOpening() {
+    if (!opening || openingIssues.length || openingBusy) return;
+    setOpeningBusy(true); setOpeningError("");
+    try {
+      await request("/cash/opening", { method: "POST", body: JSON.stringify({ amount: opening.amount, date: opening.date }) });
+      setDone(openingDoneText(opening.amount, opening.date));
+      setOpening(null);
+      load();
+    } catch (e) {
+      setOpeningError(errorWithFix(e));
+    } finally {
+      setOpeningBusy(false);
+    }
+  }
 
   async function submit() {
     if (!open || problems.length || busy) return;
@@ -88,15 +110,18 @@ export default function CashOnHand({ request }: { request: Req }) {
             <>
               <p className="acct-metric-value acct-num" style={{ margin: "4px 0 0" }}>{money(cash.balance)}</p>
               <p className="acct-caption" style={{ margin: "2px 0 0" }}>
-                Tiền mặt đã thu, đã rút về trừ tiền mặt đã chi, đã nộp{cash.since ? `, từ ${dateLabel(cash.since)}` : ""}. Đếm tiền thực tế để đối chiếu.
+                {cashSourceText(cash)} Đếm tiền thực tế để đối chiếu.
                 {(cash.inToday !== "0" || cash.outToday !== "0") && ` Hôm nay: vào ${money(cash.inToday)}, ra ${money(cash.outToday)}.`}
                 {cash.lastDeposit && ` Nộp gần nhất: ${money(cash.lastDeposit.amount)} ngày ${dateLabel(cash.lastDeposit.date)}.`}
               </p>
+              {cash.openingProblem && <p className="acct-warn mt-2" style={{ marginBottom: 0 }}>{cash.openingProblem}</p>}
               {negative && (
                 <p className="acct-warn mt-2" style={{ marginBottom: 0 }}>
-                  Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt, hoặc tiền mặt có sẵn từ trước khi dùng sổ. Ghi các khoản đó để số khớp với tiền đếm được.
+                  Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt
+                  {cash.opening ? "" : ", hoặc tiền mặt có sẵn từ trước khi dùng sổ (khai ở “Khai tiền mặt đầu kỳ”)"}. Ghi các khoản đó để số khớp với tiền đếm được.
                 </p>
               )}
+              {!cash.opening && !owner && <p className="acct-hint" style={{ margin: "6px 0 0" }}>{OPENING_ACCOUNTANT_HINT}</p>}
             </>
           ) : loadError ? <p role="alert" className="acct-error">{loadError}</p> : <p className="acct-caption">Đang tải…</p>}
         </div>
@@ -104,10 +129,39 @@ export default function CashOnHand({ request }: { request: Req }) {
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryStyle} onClick={() => start("DEPOSIT")} disabled={!cash}>Nộp tiền mặt vào tài khoản</button>
             <button type="button" className={buttonStyle} onClick={() => start("WITHDRAWAL")} disabled={!cash}>Rút tiền mặt từ tài khoản</button>
+            {owner && !opening && (
+              <button type="button" className={buttonStyle} disabled={!cash}
+                onClick={() => { setDone(""); setOpeningError(""); setOpening({ amount: cash?.opening?.amount ?? "", date: cash?.opening?.date ?? today() }); }}>
+                {cash?.opening ? "Sửa tiền mặt đầu kỳ" : OPENING_TITLE}
+              </button>
+            )}
           </div>
         )}
       </div>
       {done && <p role="status" className="acct-info mt-3" style={{ marginBottom: 0 }}>{done}</p>}
+
+      {owner && opening && (
+        <form noValidate className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void saveOpening(); }} aria-label={OPENING_TITLE}>
+          <p className="acct-strong sm:col-span-2" style={{ margin: 0 }}>{OPENING_TITLE}</p>
+          <p className="acct-hint sm:col-span-2" style={{ margin: 0 }}>{OPENING_HELP}</p>
+          <div>
+            <label htmlFor={`${uid}-open-amount`} className="acct-label">Tiền mặt đếm được (đồng)</label>
+            <input id={`${uid}-open-amount`} inputMode="numeric" autoComplete="off" value={groupDigits(opening.amount)} maxLength={16} disabled={openingBusy}
+              onChange={(e) => setOpening({ ...opening, amount: digitsOnly(e.target.value).slice(0, 12) || (e.target.value.trim() === "0" ? "0" : "") })} className={`${inputStyle} acct-input--big`} />
+            <p className="acct-hint acct-navy">{/^\d+$/.test(opening.amount) ? money(opening.amount) : "Chỉ cần gõ số; quỹ trống thì ghi 0."}</p>
+          </div>
+          <div>
+            <label htmlFor={`${uid}-open-date`} className="acct-label">Đếm vào đầu ngày</label>
+            <input id={`${uid}-open-date`} type="date" max={today()} value={opening.date} disabled={openingBusy} onChange={(e) => setOpening({ ...opening, date: e.target.value })} className={inputStyle} />
+          </div>
+          {openingIssues.length > 0 && <p className="acct-hint sm:col-span-2" style={{ margin: 0 }}>{openingIssues.join(" ")}</p>}
+          {openingError && <p role="alert" className="acct-alert sm:col-span-2" style={{ margin: 0 }}>{openingError}</p>}
+          <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
+            <button type="button" className={buttonStyle} disabled={openingBusy} onClick={() => setOpening(null)}>Hủy</button>
+            <button type="submit" className={primaryStyle} disabled={openingBusy || openingIssues.length > 0}>{openingBusy ? "Đang ghi…" : "Ghi tiền mặt đầu kỳ"}</button>
+          </div>
+        </form>
+      )}
 
       {open && (
         <form noValidate className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void submit(); }} aria-label={words.title}>

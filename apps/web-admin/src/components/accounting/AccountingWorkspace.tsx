@@ -882,7 +882,7 @@ export default function AccountingWorkspace() {
       ) : (
         <>
           {/* "Thu chi": the same "Ghi nhanh" box as on Hôm nay, for cash typed by hand (it never writes by itself) */}
-          {module === "cash" && <CashOnHand request={request} />}
+          {module === "cash" && <CashOnHand request={request} owner={role === "SUPER_ADMIN"} />}
           {module === "cash" && (
             <QuickLineBox request={request} onRecord={(d) => startQuick(d, true)} onOpenForm={(d) => startQuick(d, false)} onSalaryAdvance={() => { setAdvanceTab("salary"); switchModule("advances"); }} />
           )}

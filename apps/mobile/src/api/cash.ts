@@ -16,11 +16,18 @@ const auth = async () => ({ Authorization: `Bearer ${await getAuthToken()}` });
 export interface CashMoveRow { id: string; kind: CashMoveKind; date: string; amount: string; accountName: string | null; reference: string; seenOnBank: boolean }
 export interface CashOnHand {
   balance: string; inToday: string; outToday: string; since: string | null; movements: number;
+  /** Tiền mặt đầu kỳ: the cash counted at the start of day D (null = not declared); movements before D are not counted again. */
+  opening?: { amount: string; date: string } | null; openingProblem?: string | null; beforeOpening?: number;
   lastDeposit: { date: string; amount: string } | null;
   deposits: CashMoveRow[];
 }
 export async function getCash(): Promise<CashOnHand> {
   const r = await axios.get(`${BASE}/cash`, { headers: await auth(), timeout: 30000 });
+  return r.data?.data;
+}
+/** "Khai tiền mặt đầu kỳ" (SUPER_ADMIN; the server refuses anyone else). The same count and day again change nothing. */
+export async function recordOpening(amount: string, date: string): Promise<CashOnHand> {
+  const r = await axios.post(`${BASE}/cash/opening`, { amount, date }, { headers: await auth(), timeout: 30000 });
   return r.data?.data;
 }
 
