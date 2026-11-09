@@ -375,6 +375,32 @@ export const revokeAdminPeriod = async (req: AuthorizedRequest, res: Response) =
 };
 
 /**
+ * POST /api/v1/admin/payroll/periods/:id/revoke-salary
+ * Thu hồi phiếu lương đã phát hành để sửa (salaryStatus PUBLISHED -> DRAFT)
+ */
+export const revokeAdminSalaryPeriod = async (req: AuthorizedRequest, res: Response) => {
+  setPayrollNoCacheHeaders(res);
+  try {
+    const authUser = req.authUser!;
+    const { id } = req.params;
+    const result = await payrollService.revokeSalaryPeriod(authUser.organizationId, id, authUser.id, req.body?.reason);
+
+    logAuditEvent({
+      req,
+      action: 'PAYROLL_PERIOD_REVOKE_SALARY',
+      resourceType: 'PayrollPeriod',
+      resourceId: id,
+      metadata: { periodId: id, reason: result.reason, revokedSlipCount: result.revokedSlipCount }
+    });
+
+    return res.json({ data: result, message: 'Đã thu hồi phiếu lương' });
+  } catch (error: any) {
+    console.error('[payroll] Error revokeAdminSalaryPeriod:', error);
+    return res.status(400).json({ error: error.message || 'Không thể thu hồi phiếu lương' });
+  }
+};
+
+/**
  * POST /api/v1/admin/payroll/periods/:id/reopen
  * Mở lại kỳ lương thành bản nháp (REVOKED -> DRAFT)
  */

@@ -1928,7 +1928,7 @@ export class PayrollService {
       include: { items: true, period: true }
     });
     if (!slip) throw new Error('Không tìm thấy phiếu lương');
-    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa khoản mục khi phiếu ở trạng thái DRAFT');
+    // Khoản lương chỉ khóa theo phiếu lương (giống saveSalarySlip), không theo bảng công
     assertSalaryNotPublished(slip.salaryStatus);
 
     const item = (slip.items as any[]).find((it) => it.id === dto.itemId);
@@ -1982,7 +1982,6 @@ export class PayrollService {
       include: { items: true, period: true, user: { select: { id: true } } }
     });
     if (!slip) throw new Error('Không tìm thấy phiếu lương');
-    if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể reset khoản khi phiếu ở trạng thái DRAFT');
     assertSalaryNotPublished(slip.salaryStatus);
 
     const item = (slip.items as any[]).find((it) => it.id === itemId);
@@ -2158,6 +2157,45 @@ export class PayrollService {
       missingFileSlipCount: missingSlips.length,
       alreadyPublished: slipsToPublish.length === 0
     };
+  }
+
+  /**
+   * Thu hồi phiếu lương đã phát hành để sửa: salaryStatus PUBLISHED -> DRAFT (kỳ + mọi phiếu)
+   * Nhân viên không còn thấy phiếu cho tới khi phát hành lại. Bắt buộc lý do.
+   */
+  public async revokeSalaryPeriod(organizationId: string, periodId: string, actorId: string, reason: string) {
+    const cleanReason = reason?.trim() || '';
+    if (cleanReason.length < 3 || cleanReason.length > 500) {
+      throw new Error('Lý do thu hồi là bắt buộc và phải có độ dài từ 3 đến 500 ký tự');
+    }
+
+    return this.db.$transaction(async (tx) => {
+      // Điều kiện salaryStatus = PUBLISHED trong câu update: 2 lần bấm cùng lúc chỉ 1 lần thành công
+      const updated = await tx.payrollPeriod.updateMany({
+        where: { id: periodId, organizationId, salaryStatus: 'PUBLISHED' },
+        data: { salaryStatus: 'DRAFT', salaryPublishedAt: null, salaryPublishedById: null }
+      });
+      if (updated.count === 0) {
+        throw new Error('Chỉ thu hồi được kỳ có phiếu lương đã phát hành');
+      }
+
+      const slips = await tx.payrollSlip.updateMany({
+        where: { periodId, salaryStatus: 'PUBLISHED' },
+        data: { salaryStatus: 'DRAFT', salaryPublishedAt: null, salaryPublishedById: null }
+      });
+
+      await tx.payrollStatusHistory.create({
+        data: {
+          periodId,
+          fromStatus: 'PUBLISHED',
+          toStatus: 'DRAFT',
+          actorId,
+          reason: `Thu hồi phiếu lương (${slips.count} phiếu): ${cleanReason}`
+        }
+      });
+
+      return { success: true, periodId, salaryStatus: 'DRAFT', revokedSlipCount: slips.count, reason: cleanReason };
+    });
   }
 
   // ==========================================

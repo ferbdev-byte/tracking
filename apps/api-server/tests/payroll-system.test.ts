@@ -521,6 +521,35 @@ async function runPayrollTests() {
     const stillThere = await prisma.payrollSlip.findUnique({ where: { id: salarySlip.id } });
     assert(stillThere?.netSalary === BigInt(7000000),'Phiếu lương đã phát hành giữ nguyên 7.000.000đ');
 
+    // Thu hồi phiếu lương => nhân viên không thấy nữa, kế toán sửa lại được
+    const revoked = await payrollService.revokeSalaryPeriod(orgId, salaryPeriod.id, superAdminId, 'Nhập sai lương');
+    assert(revoked.revokedSlipCount === 1, 'Thu hồi phiếu lương trả về đúng 1 phiếu');
+    const mySlipsAfterRevoke = await payrollService.getMySalarySlips(orgId, empAId);
+    assert(
+      !mySlipsAfterRevoke.some((s: any) => s.id === salarySlip.id),
+      'Nhân viên không còn thấy phiếu lương đã thu hồi'
+    );
+    const fixed = await payrollService.overridePayrollItem(orgId, salarySlip.id, {
+      itemId: salarySlip.items[0].id,
+      amount: 7500000
+    });
+    assert(fixed.netSalary === 7500000, 'Sau khi thu hồi, kế toán sửa được khoản lương (7.500.000đ)');
+    let revokeTwiceMessage = '';
+    try {
+      await payrollService.revokeSalaryPeriod(orgId, salaryPeriod.id, superAdminId, 'Thu hồi lần 2');
+    } catch (e: any) {
+      revokeTwiceMessage = e.message;
+    }
+    assert(revokeTwiceMessage.includes('Chỉ thu hồi được'), 'Không thu hồi được kỳ chưa phát hành phiếu lương');
+
+    // Bảng công đã phát hành nhưng phiếu lương còn nháp => vẫn sửa được khoản lương
+    await payrollService.publishPeriod(orgId, salaryPeriod.id, superAdminId);
+    const fixedAfterTimesheet = await payrollService.overridePayrollItem(orgId, salarySlip.id, {
+      itemId: salarySlip.items[0].id,
+      amount: 7600000
+    });
+    assert(fixedAfterTimesheet.netSalary === 7600000, 'Bảng công đã phát hành vẫn sửa được khoản khi phiếu lương còn nháp');
+
   } catch (err) {
     console.error('❌ LỖI TRONG QUÁ TRÌNH KIỂM THỬ:', err);
     failed++;

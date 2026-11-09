@@ -13,6 +13,7 @@ import {
   deleteAdminSlip,
   publishAdminPeriod,
   revokeAdminPeriod,
+  revokeAdminSalaryPeriod,
   reopenAdminPeriod,
   getMyPayrollSlips,
   getMyPayrollSlipDetail,
@@ -128,6 +129,7 @@ adminPayrollRouter.delete('/periods/:id', requirePayrollAdmin, deleteAdminPeriod
 adminPayrollRouter.post('/periods/:id/slips', requirePayrollAdmin, upsertAdminSlip);
 adminPayrollRouter.post('/periods/:id/publish', requirePayrollAdmin, publishAdminPeriod);
 adminPayrollRouter.post('/periods/:id/revoke', requirePayrollAdmin, revokeAdminPeriod);
+adminPayrollRouter.post('/periods/:id/revoke-salary', requirePayrollAdmin, revokeAdminSalaryPeriod);
 adminPayrollRouter.post('/periods/:id/reopen', requirePayrollAdmin, reopenAdminPeriod);
 adminPayrollRouter.delete('/slips/:slipId', requirePayrollAdmin, deleteAdminSlip);
 adminPayrollRouter.post('/import-timesheet', requirePayrollAdmin, importTimesheet);
