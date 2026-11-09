@@ -67,19 +67,22 @@ export async function bookBalances(db: DB, org: string) {
     if (orphans.n) blockers.push({ code: "MOVEMENTS_WITHOUT_ACCOUNT", count: orphans.n, message: `${orphans.n} khoản thu/chi qua ngân hàng chưa gắn với tài khoản nào nên chưa biết thuộc tài khoản nào.` });
     let net = BigInt(0), funding = BigInt(0), transfer = BigInt(0);
     if (a.openingDate) {
-      const [[m], [l], [open], [early]] = await Promise.all([db.$queryRaw<any[]>`SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS net
+      const [[m], [l], [open], [early], [personal]] = await Promise.all([db.$queryRaw<any[]>`SELECT COALESCE(SUM(CASE WHEN m."direction"='IN' THEN m."amount" ELSE -m."amount" END),0)::text AS net
         FROM "AccountingMovement" m LEFT JOIN "AccountingMovement" o ON o."id"=m."originalMovementId" AND o."organizationId"=m."organizationId"
         WHERE m."organizationId"=${org} AND COALESCE(m."accountId",o."accountId")=${a.id} AND COALESCE(o."date",m."date")>=${a.openingDate}::date`,
       // money a person labelled as co-founder funding or internal transfer is a bank fact that moved this account's balance but is not income/expense
       db.$queryRaw<any[]>(Prisma.sql`SELECT COALESCE(SUM(b."amount") FILTER (WHERE b."classification"='FUNDING' AND b."direction"='IN'),0)::text AS funding,
           COALESCE(SUM(CASE WHEN b."direction"='IN' THEN b."amount" ELSE -b."amount" END) FILTER (WHERE b."classification"='INTERNAL_TRANSFER'),0)::text AS transfer
         FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date`),
-      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE','PURCHASE','ADVANCE')`),
-      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."visibility"='HELD' AND b."date">=${a.openingDate}::date`)]);
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date AND b."classification" IN ('UNCLASSIFIED','REVENUE','EXPENSE','PURCHASE','ADVANCE','ADVANCE_RETURN')`),
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND b."visibility"='HELD' AND b."date">=${a.openingDate}::date`),
+      // a PERSONAL line moved the bank balance but never enters the company books, so the book cannot match the bank while one exists
+      db.$queryRaw<any[]>(Prisma.sql`SELECT COUNT(*)::int AS n FROM "AccountingBankTransaction" b WHERE b."organizationId"=${org} AND b."accountId"=${a.id} AND ${SHOWN} AND b."movementId" IS NULL AND b."date">=${a.openingDate}::date AND b."classification"='PERSONAL'`)]);
       net = BigInt(m.net);
       funding = BigInt(l.funding); transfer = BigInt(l.transfer);
       if (open.n) blockers.push({ code: "LINES_NOT_BOOKED", count: open.n, message: `${open.n} giao dịch ngân hàng của tài khoản này chưa phân loại hoặc chưa ghi sổ.` });
       if (early.n) blockers.push({ code: "PRIVATE_LINES", message: "Tài khoản có giao dịch đang giữ kín nên sổ không thể đầy đủ." }); // no count: a count would reveal private activity
+      if (personal.n) blockers.push({ code: "PERSONAL_LINES", message: "Tài khoản có khoản riêng của chủ làm đổi số dư ngân hàng nhưng không vào sổ công ty nên chưa tính được số dư theo sổ." }); // no count, same reason
     }
     const complete = blockers.length === 0;
     return {

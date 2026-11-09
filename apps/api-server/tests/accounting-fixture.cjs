@@ -62,5 +62,5 @@ module.exports = async function accountingFixture(seed = false) {
   app.use(express.json({ limit: '50kb' }));
   app.use((req, _res, next) => { req.authUser = actors[req.headers['x-fixture-actor']] || actors.user; next(); });
   app.use('/api/v1/accounting', load(path.join(root, 'src/routes/accounting.ts')).default);
-  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe, bank };
+  return { app, db, prisma, actors, service, run, get, entry, transition, payment, ids, probe, bank, load };
 };
