@@ -7,7 +7,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { getUserInfo, authFetch, canViewHelp } from '../lib/auth';
 import { operationalFetch } from '../lib/operationalCache';
 import { useVisibilityInterval } from '../hooks/useVisibilityInterval';
-import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Wallet, Activity, ShieldAlert } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Users, Building2, LogOut, Radar, Image as ImageIcon, CalendarDays, BarChart2, BookOpen, History, Wallet, Globe, Activity, ShieldAlert } from 'lucide-react';
 import { BRANDING } from '@/config/branding';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
@@ -15,6 +15,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const navItems = [
   { name: 'Bảng điều khiển', href: '/', icon: LayoutDashboard },
   { name: 'Kế toán nội bộ', href: '/accounting', icon: Wallet, roles: ['ACCOUNTANT', 'SUPER_ADMIN'] },
+  { name: 'Website', href: '/website', icon: Globe, roles: ['SUPER_ADMIN'] },
   { name: 'Công & Lương', href: '/timesheets', icon: ClipboardList },
   { name: 'Đơn nghỉ phép', href: '/leaves', icon: CalendarDays, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'], badgeKey: 'leaves' },
   { name: 'Báo cáo', href: '/reports', icon: BarChart2, roles: ['SUPER_ADMIN', 'ADMIN', 'MANAGER'] },

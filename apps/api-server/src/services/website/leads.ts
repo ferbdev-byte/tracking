@@ -147,7 +147,9 @@ export async function update(tx: DB, actor: Actor, id: string, input: any) {
     if (input.status !== status) { changes.push(["STATUS", { from: status, to: input.status }]); status = input.status; }
   }
   if (input.assignedTo !== undefined) {
-    const next = input.assignedTo === null || input.assignedTo === "" ? null : input.assignedTo;
+    // "me" means the person pressing the button, so the screen never needs to know its own user id
+    const requested = input.assignedTo === "me" ? actor.id : input.assignedTo;
+    const next = requested === null || requested === "" ? null : requested;
     if (next !== null && (typeof next !== "string" || next.length > 64)) throw new AccountingError("Người phụ trách không hợp lệ.", 400);
     if (next) {
       const ok = await tx.$queryRaw<any[]>`SELECT 1 FROM "User" WHERE "id"=${next} AND "organizationId"=${actor.organizationId} AND "isActive"=TRUE`;

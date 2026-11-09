@@ -180,6 +180,8 @@ const express = require('express');
     assert.equal((await adm('/leads/' + leadId, 'maker', 'PATCH', { version: 2, status: 'WON' })).status, 403, 'an accountant');
     const again = await adm('/leads/' + leadId, 'checker', 'PATCH', { version: 2, assignedTo: null, status: 'QUOTED' });
     assert.equal(again.status, 200); assert.equal((await rowsOf(`SELECT "assignedTo" FROM "WebsiteLead" WHERE id=$1`, [leadId]))[0].assignedTo, null);
+    const mine = await adm('/leads/' + leadId, 'checker', 'PATCH', { version: 3, assignedTo: 'me' });
+    assert.equal(mine.status, 200); assert.equal((await rowsOf(`SELECT "assignedTo" FROM "WebsiteLead" WHERE id=$1`, [leadId]))[0].assignedTo, 'checker', '"me" is the caller');
     const counts = (await (await adm('/leads', 'checker')).json()).counts; assert.ok(counts.QUOTED >= 1);
   });
 
