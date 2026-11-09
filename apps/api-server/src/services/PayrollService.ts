@@ -196,6 +196,13 @@ export interface ManualOverrideItemDTO {
   overrideNote?: string;
 }
 
+// Phiếu lương đã phát hành (nhân viên đã nhận "Lương đã về"): không cho sửa số tiền hay xóa
+function assertSalaryNotPublished(salaryStatus: string | null | undefined, who = 'Phiếu lương') {
+  if (salaryStatus === 'PUBLISHED') {
+    throw new Error(`${who} đã phát hành cho nhân viên, không thể sửa hoặc xóa`);
+  }
+}
+
 export class PayrollService {
   private db: PrismaClient;
 
@@ -582,6 +589,7 @@ export class PayrollService {
     if (period.status !== 'DRAFT') {
       throw new Error('Chỉ có thể xóa kỳ lương khi ở trạng thái bản nháp (DRAFT)');
     }
+    assertSalaryNotPublished(period.salaryStatus, 'Kỳ lương');
 
     await this.db.payrollPeriod.delete({
       where: { id: periodId }
@@ -659,6 +667,7 @@ export class PayrollService {
       let currentSlipId: string;
 
       if (existingSlip) {
+        assertSalaryNotPublished(existingSlip.salaryStatus);
         currentSlipId = existingSlip.id;
         // Xóa sạch items cũ rồi tạo lại
         await tx.payrollItem.deleteMany({
@@ -779,6 +788,7 @@ export class PayrollService {
     if (slip.period.status !== 'DRAFT') {
       throw new Error('Chỉ có thể xóa phiếu lương khi kỳ lương ở trạng thái bản nháp (DRAFT)');
     }
+    assertSalaryNotPublished(slip.salaryStatus);
 
     await this.db.payrollSlip.delete({
       where: { id: slipId }
@@ -1344,6 +1354,7 @@ export class PayrollService {
         };
 
         if (existingSlip) {
+          assertSalaryNotPublished(existingSlip.salaryStatus, `Phiếu lương của ${row.employeeCode}`);
           // Bảo vệ khoản đã chỉnh tay: chỉ xóa items KHÔNG phải manual override
           const manualItems = (existingSlip.items as any[]).filter((it) => it.isManualOverride);
           const autoItemIds = (existingSlip.items as any[]).filter((it) => !it.isManualOverride).map((it) => it.id);
@@ -1909,6 +1920,7 @@ export class PayrollService {
     });
     if (!slip) throw new Error('Không tìm thấy phiếu lương');
     if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể chỉnh sửa khoản mục khi phiếu ở trạng thái DRAFT');
+    assertSalaryNotPublished(slip.salaryStatus);
 
     const item = (slip.items as any[]).find((it) => it.id === dto.itemId);
     if (!item) throw new Error('Không tìm thấy khoản mục trong phiếu lương này');
@@ -1962,6 +1974,7 @@ export class PayrollService {
     });
     if (!slip) throw new Error('Không tìm thấy phiếu lương');
     if (slip.status !== 'DRAFT') throw new Error('Chỉ có thể reset khoản khi phiếu ở trạng thái DRAFT');
+    assertSalaryNotPublished(slip.salaryStatus);
 
     const item = (slip.items as any[]).find((it) => it.id === itemId);
     if (!item || !item.isManualOverride) throw new Error('Khoản mục không phải manual override hoặc không tồn tại');
@@ -2252,6 +2265,7 @@ export class PayrollService {
       let currentSlipId: string;
 
       if (existingSlip) {
+        assertSalaryNotPublished(existingSlip.salaryStatus);
         currentSlipId = existingSlip.id;
         // Xóa items cũ và cập nhật
         await tx.payrollItem.deleteMany({

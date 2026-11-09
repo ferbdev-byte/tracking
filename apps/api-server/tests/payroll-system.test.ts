@@ -467,6 +467,43 @@ async function runPayrollTests() {
     const empAViewDraft = await payrollService.getMySlipDetail(orgId, empAId, draftSlip.id);
     assert(empAViewDraft === null, 'Nhân viên A xem phiếu trong kỳ DRAFT nhận NULL (HTTP 404 Not Found)');
 
+    // CA 8: Đã phát hành phiếu lương (bảng công vẫn DRAFT) => không sửa/xóa được nữa
+    console.log('\n📋 CA 8: Phiếu lương đã phát hành bị khóa sửa/xóa');
+    const salaryPeriod = await payrollService.createPeriod(orgId, superAdminId, {
+      month: 5,
+      year: 2026,
+      name: 'Kỳ lương đã phát hành tháng 05/2026'
+    });
+    const salarySlip = await payrollService.upsertSlip(orgId, salaryPeriod.id, {
+      userId: empAId,
+      items: [{ group: 'INCOME', name: 'Lương', amount: 7000000 }]
+    });
+    await payrollService.publishSalaryPeriod(orgId, salaryPeriod.id, superAdminId);
+
+    const lockedAttempts: Array<[string, () => Promise<unknown>]> = [
+      ['upsertSlip', () => payrollService.upsertSlip(orgId, salaryPeriod.id, {
+        userId: empAId,
+        items: [{ group: 'INCOME', name: 'Lương', amount: 1 }]
+      })],
+      ['overridePayrollItem', () => payrollService.overridePayrollItem(orgId, salarySlip.id, {
+        itemId: salarySlip.items[0].id,
+        amount: 1
+      })],
+      ['deleteSlip', () => payrollService.deleteSlip(orgId, salarySlip.id)],
+      ['deletePeriod', () => payrollService.deletePeriod(orgId, salaryPeriod.id)]
+    ];
+    for (const [name, attempt] of lockedAttempts) {
+      let message = '';
+      try {
+        await attempt();
+      } catch (e: any) {
+        message = e.message;
+      }
+      assert(message.includes('đã phát hành'), `${name} bị chặn khi phiếu lương đã phát hành`, message || 'không ném lỗi');
+    }
+    const stillThere = await prisma.payrollSlip.findUnique({ where: { id: salarySlip.id } });
+    assert(stillThere?.netSalary === BigInt(7000000),'Phiếu lương đã phát hành giữ nguyên 7.000.000đ');
+
   } catch (err) {
     console.error('❌ LỖI TRONG QUÁ TRÌNH KIỂM THỬ:', err);
     failed++;
