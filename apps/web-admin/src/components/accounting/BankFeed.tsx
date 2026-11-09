@@ -2,10 +2,11 @@
 import Link from "next/link";
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  ArrowDownLeft, ArrowLeftRight, HandCoins, Landmark, Paperclip, PiggyBank, Receipt, RefreshCw, ShoppingCart, Sparkles, Undo2,
+  ArrowDownLeft, ArrowLeftRight, Banknote, HandCoins, Landmark, Paperclip, PiggyBank, Receipt, RefreshCw, ShoppingCart, Sparkles, Undo2,
 } from "lucide-react";
 import { authFetch, getToken } from "@/lib/auth";
 import { dateLabel, buttonStyle, primaryStyle } from "./types";
+import { ACCEPT, prepareForUpload } from "./phonePhoto";
 import { errorWithFix } from "../guide/errorCatalog";
 import { Chip } from "../calm/Chip";
 import { StateBlock } from "../calm/StateBlock";
@@ -22,7 +23,7 @@ import {
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 const DONE_SHOWN = 8;
 const PURPOSE_ICON: Record<string, React.ElementType> = {
-  PURCHASE: ShoppingCart, EXPENSE: Receipt, ADVANCE: HandCoins, REVENUE: ArrowDownLeft, FUNDING: PiggyBank, INTERNAL_TRANSFER: ArrowLeftRight, ADVANCE_RETURN: Undo2,
+  PURCHASE: ShoppingCart, EXPENSE: Receipt, ADVANCE: HandCoins, REVENUE: ArrowDownLeft, FUNDING: PiggyBank, INTERNAL_TRANSFER: ArrowLeftRight, ADVANCE_RETURN: Undo2, CASH_DEPOSIT: Banknote, CASH_WITHDRAWAL: Banknote,
 };
 
 /** GET/POST under /api/v1/accounting; a refusal throws with the server's words and code. */
@@ -48,14 +49,15 @@ function PaperButton({ entryId, onDone }: { entryId: string; onDone: (text: stri
       <input
         id={id}
         type="file"
-        accept="image/jpeg,image/png,application/pdf"
+        accept={ACCEPT}
         className="sr-only acct-feed-file"
         disabled={busy}
         onChange={async (e) => {
-          const file = e.target.files?.[0];
+          const chosen = e.target.files?.[0];
           e.target.value = "";
-          if (!file) return;
-          if (file.size > 2097152) { setError("Hóa đơn tối đa 2 MB (JPG, PNG hoặc PDF)."); return; }
+          if (!chosen) return;
+          const file = await prepareForUpload(chosen);
+          if (typeof file === "string") { setError(file); return; }
           setBusy(true); setError("");
           try { await attachFiles(call, entryId, [file], 0, () => undefined); onDone("Đã gắn hóa đơn vào hồ sơ."); }
           catch (x) { setError(errorWithFix(x)); }
@@ -75,7 +77,8 @@ function PurposePicker({ line, pick, funder, busy, sending, error, onPick, onCon
   line: FeedLine; pick: LinePick; funder: Funder; busy: boolean; sending: boolean; error?: string;
   onPick: (p: LinePick) => void; onConfirm: () => void; onCancel?: () => void;
 }) {
-  const pattern = offersRemember(line) ? line.suggestion?.pattern : null;
+  // a cash deposit is matched to its deposit, never remembered as a rule (a rule cannot tell which deposit it is)
+  const pattern = offersRemember(line) && pick.classification !== "CASH_DEPOSIT" && pick.classification !== "CASH_WITHDRAWAL" ? line.suggestion?.pattern : null;
   return (
     <div className="acct-feed-pick">
       <p className="acct-feed-ask">Đây là khoản gì?</p>

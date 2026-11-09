@@ -3,6 +3,7 @@
  * request body and local draft storage. Kept separate so they can be tested without a browser.
  */
 import { PAY_DEFAULTS, type PayFields } from "./recordPlan";
+import { GOODS_KINDS, goodsBody, goodsProblems, goodsTotal, type GoodsRow } from "./goodsForm";
 export type Draft = {
   id: string;
   kind: string;
@@ -18,6 +19,8 @@ export type Draft = {
   note: string;
   missingDocumentReason: string;
   payrollSlipId: string;
+  /** what was sold or bought (optional); when present the amount is their sum */
+  goods?: GoodsRow[];
 } & Partial<PayFields>;
 
 export const NO_PARTY_LABEL = "(Không có đối tượng)";
@@ -70,6 +73,8 @@ export function validateStep(step: StepId, d: Draft): Record<string, string> {
   }
   if (step === "money") {
     if (!validAmount(d.amount)) e.amount = "Nhập số tiền bằng số, lớn hơn 0, tối đa 12 chữ số.";
+    const g = goodsProblem(d);
+    if (g) e.goods = g;
     if (!d.date) e.date = "Chọn ngày phát sinh.";
     if (["RECEIVABLE", "PAYABLE"].includes(d.kind) && !d.dueDate) e.dueDate = "Công nợ cần ngày đến hạn.";
     if (d.dueDate && d.date && d.dueDate < d.date) e.dueDate = "Hạn thanh toán không được trước ngày phát sinh.";
@@ -79,6 +84,15 @@ export function validateStep(step: StepId, d: Draft): Record<string, string> {
 
 export const firstIncompleteStep = (d: Draft): StepId | null =>
   (["who", "money"] as StepId[]).find((s) => Object.keys(validateStep(s, d)).length) ?? null;
+
+/** Goods lines of a sale or purchase: every line complete and the amount their sum (null = fine). */
+export function goodsProblem(d: Draft): string | null {
+  const rows = GOODS_KINDS.includes(d.kind) ? d.goods ?? [] : [];
+  if (!rows.length) return null;
+  if (Object.keys(goodsProblems(rows)).length) return "Điền đủ tên hàng, số lượng và đơn giá ở từng dòng hàng (hoặc bỏ dòng thừa).";
+  if (goodsTotal(rows) !== d.amount) return "Số tiền phải bằng tổng các dòng hàng.";
+  return null;
+}
 
 /** What goes to the server. Nothing here records money; the server decides every result. */
 export function toRequestBody(d: Draft, version?: number) {
@@ -99,6 +113,8 @@ export function toRequestBody(d: Draft, version?: number) {
   else if (d.noParty || (!d.party.trim() && KINDS_WITHOUT_PARTY.includes(d.kind))) body.noParty = true;
   else body.party = d.party.trim();
   if (d.payrollSlipId) body.payrollSlipId = d.payrollSlipId;
+  // Goods are sent whenever the draft carries them (an empty list removes the lines of an edited record).
+  if (GOODS_KINDS.includes(d.kind) && d.goods) body.goods = goodsBody(d.goods);
   if (version !== undefined) body.version = version;
   return body;
 }

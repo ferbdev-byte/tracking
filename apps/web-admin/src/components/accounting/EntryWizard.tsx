@@ -31,6 +31,9 @@ import {
   MAX_FILES,
   type RecordStepId,
 } from "./recordPlan";
+import GoodsEditor from "./GoodsEditor";
+import { ACCEPT, prepareForUpload } from "./phonePhoto";
+import { GOODS_KINDS, goodsTotal, cashPaymentWarning } from "./goodsForm";
 
 type Req = (path: string, options?: RequestInit) => Promise<Response>;
 type Party = { id: string; name: string; taxCode?: string | null; uses?: number };
@@ -245,7 +248,7 @@ export default function EntryWizard({
         </div>
       )}
 
-      {step === "money" && <MoneyStep draft={draft} set={set} errors={showErrors ? errors : {}} uid={uid} payroll={payroll} editing={editing} />}
+      {step === "money" && <MoneyStep draft={draft} set={set} errors={showErrors ? errors : {}} uid={uid} payroll={payroll} editing={editing} request={request} showErrors={showErrors} busy={busy || locked} />}
 
       {step === "notes" && (
         <div className="grid gap-4">
@@ -338,26 +341,46 @@ function CategoryInput({ id, value, request, onChange }: { id: string; value: st
 
 export function FilePicker({ id, files, setFiles, disabled }: { id: string; files: File[]; setFiles: (f: File[]) => void; disabled: boolean }) {
   const [problem, setProblem] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  // Phone photos (HEIC, several MB) are redrawn as a JPEG under 2 MB before they are kept; PDFs and small images as they are.
+  const add = async (chosen: File[]) => {
+    setPreparing(true);
+    const ready: File[] = [], bad: string[] = [];
+    for (const f of chosen) {
+      const out = await prepareForUpload(f);
+      if (typeof out === "string") bad.push(out);
+      else if (fileProblem(out)) bad.push(fileProblem(out)!);
+      else ready.push(out);
+    }
+    const room = MAX_FILES - files.length;
+    setProblem([...bad, ready.length > room ? `Chỉ thêm được ${room} tệp nữa.` : ""].filter(Boolean).join(" "));
+    setFiles([...files, ...ready.slice(0, room)]);
+    setPreparing(false);
+  };
+  const full = disabled || preparing || files.length >= MAX_FILES;
   return (
     <div>
-      <input
-        id={id}
-        type="file"
-        multiple
-        accept="image/jpeg,image/png,application/pdf"
-        disabled={disabled || files.length >= MAX_FILES}
-        onChange={(event) => {
-          const chosen = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          const bad = chosen.map(fileProblem).filter(Boolean) as string[];
-          const ok = chosen.filter((f) => !fileProblem(f));
-          const room = MAX_FILES - files.length;
-          setProblem([...bad, ok.length > room ? `Chỉ thêm được ${room} tệp nữa.` : ""].filter(Boolean).join(" "));
-          setFiles([...files, ...ok.slice(0, room)]);
-        }}
-        className={inputStyle}
-        style={{ paddingTop: 8 }}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        {/* On a phone "Chụp chứng từ" opens the camera straight away; "Chọn ảnh hoặc PDF" opens the library or files. */}
+        <label htmlFor={`${id}-cam`} className="acct-btn acct-btn--sm acct-phone-only" aria-disabled={full || undefined}>Chụp chứng từ</label>
+        <input id={`${id}-cam`} type="file" accept="image/*" capture="environment" className="sr-only" disabled={full}
+          onChange={(event) => { const chosen = Array.from(event.target.files ?? []); event.target.value = ""; void add(chosen); }} />
+        <input
+          id={id}
+          type="file"
+          multiple
+          accept={ACCEPT}
+          disabled={full}
+          onChange={(event) => {
+            const chosen = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            void add(chosen);
+          }}
+          className={inputStyle}
+          style={{ paddingTop: 8, flex: 1, minWidth: 0 }}
+        />
+      </div>
+      {preparing && <p role="status" className="acct-hint">Đang thu nhỏ ảnh…</p>}
       {problem && <p role="alert" className="acct-error">{problem}</p>}
       {files.length > 0 && (
         <ul className="acct-list mt-2" aria-label="Tệp đã chọn" style={{ fontSize: 13 }}>
@@ -508,17 +531,26 @@ export function PartyPicker({ draft, set, request, error, uid, onQuery }: { draf
   );
 }
 
-function MoneyStep({ draft, set, errors, uid, payroll, editing }: { draft: Draft; set: (p: Partial<Draft>) => void; errors: Record<string, string>; uid: string; payroll: boolean; editing: boolean }) {
+function MoneyStep({ draft, set, errors, uid, payroll, editing, request, showErrors, busy }: { draft: Draft; set: (p: Partial<Draft>) => void; errors: Record<string, string>; uid: string; payroll: boolean; editing: boolean; request: Req; showErrors: boolean; busy: boolean }) {
   const due = ["RECEIVABLE", "PAYABLE"].includes(draft.kind);
+  const goods = GOODS_KINDS.includes(draft.kind) ? draft.goods ?? [] : null;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
+      {goods && (
+        <div className="sm:col-span-2">
+          <GoodsEditor kind={draft.kind} rows={goods} disabled={busy} uid={uid} showErrors={showErrors} request={request}
+            onChange={(rows) => set({ goods: rows, amount: rows.length ? goodsTotal(rows) ?? "" : draft.amount })} />
+          {errors.goods && <p className="acct-error">{errors.goods}</p>}
+        </div>
+      )}
       <div>
-        <label htmlFor={`${uid}-amount`} className="acct-label">Số tiền (đồng)</label>
+        <label htmlFor={`${uid}-amount`} className="acct-label">Số tiền (đồng){goods?.length ? " — tự tính từ hàng hóa" : ""}</label>
         <input
           id={`${uid}-amount`}
           inputMode="numeric"
           autoComplete="off"
           disabled={payroll}
+          readOnly={!!goods?.length}
           placeholder="Ví dụ: 1.500.000"
           aria-invalid={errors.amount ? true : undefined}
           aria-describedby={`${uid}-amount-hint`}
@@ -614,6 +646,7 @@ function PayStep({ draft, pay, set, bank, errors, uid }: { draft: Draft; pay: Pa
             <input id={`${uid}-paydate`} type="date" value={pay.payDate} aria-invalid={errors.payDate ? true : undefined} onChange={(e) => set({ payDate: e.target.value })} className={inputStyle} />
             {errors.payDate && <p className="acct-error">{errors.payDate}</p>}
           </div>
+          {cashPaymentWarning(draft.kind, pay.payMethod, draft.amount) && <p role="note" className="acct-warn sm:col-span-2" style={{ margin: 0 }}>{cashPaymentWarning(draft.kind, pay.payMethod, draft.amount)}</p>}
           <p className="acct-caption sm:col-span-2" style={{ margin: 0 }}>Chỉ {v} một phần? Chọn “Chưa” ở trên, sau khi ghi nhận mở hồ sơ và ghi từng lần với đúng số tiền.</p>
         </div>
       )}
@@ -666,6 +699,7 @@ function Review({ draft, pay, files, request, editing, canRecord, onFix, progres
       {row("Mục đích / nội dung", draft.title, "who")}
       {row(partyWord(draft.kind), draft.noParty ? NO_PARTY_LABEL : draft.party, "who")}
       {row("Số tiền", validAmount(draft.amount) ? money(draft.amount) : "Chưa hợp lệ", "money")}
+      {GOODS_KINDS.includes(draft.kind) && !!draft.goods?.length && row("Hàng hóa", draft.goods.map((g) => `${g.name} ${g.quantity} ${g.unit} × ${money(g.unitPrice || "0")}`).join("; "), "money")}
       {row("Ngày phát sinh", dateLabel(draft.date) + (draft.dueDate ? ` · hạn ${dateLabel(draft.dueDate)}` : ""), "money")}
       {row("Nhóm / kho", [draft.category || "Khác", draft.workplace].filter(Boolean).join(" · "), "who")}
       {row("Chứng từ", files.length ? files.map((f) => f.name).join(", ") : draft.missingDocumentReason ? `Chưa có: ${draft.missingDocumentReason}` : "Chưa có", "notes")}

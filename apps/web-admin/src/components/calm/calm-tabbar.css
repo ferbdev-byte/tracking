@@ -11,6 +11,10 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* An open drawer or sheet covers the whole phone screen, but it lives inside <main> (z-index 2), below this bar (3000):
+   the bar would sit on the drawer's own buttons ("Ghi", "Lưu"). While a drawer is open the bar steps aside. (09/11/2026) */
+body:has(.calm-drawer-root) .calm-tabbar-wrapper { display: none; }
+
 @media (min-width: 768px) {
   .calm-tabbar-wrapper,
   .calm-sheet-backdrop,
