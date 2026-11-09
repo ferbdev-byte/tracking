@@ -1,5 +1,6 @@
 import accountingRouter from './accounting';
 import bankIntegrationRouter from './bankIntegration';
+import websiteRouter from './website';
 import { requireAuthSession } from '../middleware/authSession';
 import { getMySessions, revokeMySession } from '../controllers/mySessions';
 import { exchangeMobileIdentity } from '../controllers/mobileIdentity';
@@ -85,6 +86,7 @@ router.use(loadAuthContext);
 router.use(requireAuthSession);
 router.use('/accounting', accountingRouter);
 router.use('/bank-integration', bankIntegrationRouter);
+router.use('/website', websiteRouter);
 router.get('/auth/me/sessions', getMySessions);
 router.delete('/auth/me/sessions/:id', revokeMySession);
 router.post('/auth/logout', revokeMySession);

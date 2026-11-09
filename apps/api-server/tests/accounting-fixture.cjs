@@ -22,10 +22,10 @@ module.exports = async function accountingFixture(seed = false) {
     if (target === path.join(root, 'src/db.ts')) return { prisma };
     if (modules.has(target)) return modules.get(target);
     const mod = { exports: {} }; modules.set(target, mod.exports);
-    vm.runInNewContext(ts.transpileModule(fs.readFileSync(target, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText, { module: mod, exports: mod.exports, Date, Buffer, BigInt, Error, Number, JSON, require: name => name.startsWith('.') ? load(path.resolve(path.dirname(target), name + '.ts')) : require(name) });
+    vm.runInNewContext(ts.transpileModule(fs.readFileSync(target, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2020 } }).outputText, { module: mod, exports: mod.exports, Date, Buffer, BigInt, Error, Number, JSON, process, console, setTimeout, clearTimeout, require: name => name.startsWith('.') ? load(path.resolve(path.dirname(target), name + '.ts')) : require(name) });
     return mod.exports;
   }
-  await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT,"employeeCode" TEXT); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
+  await db.exec('CREATE TABLE "Organization" (id TEXT PRIMARY KEY); CREATE TABLE "User" (id TEXT PRIMARY KEY,"organizationId" TEXT,"fullName" TEXT,username TEXT,"employeeCode" TEXT,"isActive" BOOLEAN NOT NULL DEFAULT TRUE); CREATE TABLE "PayrollPeriod"(id TEXT PRIMARY KEY,name TEXT,year INT,month INT); CREATE TABLE "PayrollSlip"(id TEXT PRIMARY KEY,"organizationId" TEXT,"userId" TEXT,"periodId" TEXT,"netSalary" BIGINT,"salaryStatus" TEXT);');
   await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b');`);
   for (const a of Object.values(actors)) await db.query('INSERT INTO "User" VALUES ($1,$2,$3,$4,$5)', [a.id, a.organizationId, a.id === 'maker' ? 'Kế toán (mẫu)' : a.id === 'checker' ? 'Người duyệt (mẫu)' : a.id + ' (mẫu)', a.id, 'NV-DEMO']);
   // Replay EVERY migration from the first accounting one, in folder order, exactly like `migrate deploy` does in production.

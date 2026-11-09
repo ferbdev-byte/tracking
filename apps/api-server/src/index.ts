@@ -74,6 +74,10 @@ app.use(cors(corsOptions));
 import bankWebhookRouter from './routes/bankWebhook';
 app.use('/api/v1/bank-webhooks', bankWebhookRouter);
 
+// 2.6 Public website API (write-only requests for advice): own small body limit and site-key check, so it also precedes the global JSON parser
+import publicSiteRouter from './routes/publicSite';
+app.use('/api/v1/public/site', publicSiteRouter);
+
 // 2.9 Nén phản hồi (gzip/brotli khi trình duyệt hỗ trợ): dữ liệu JSON nhẹ đi 3–9 lần trên mạng di động.
 //     Ngưỡng 1 KB (gói nhỏ không đáng nén); bỏ qua luồng sự kiện (text/event-stream) để không bị giữ đệm.
 app.use(compression({ threshold: 1024, filter: (req, res) => String(res.getHeader('Content-Type') || '').includes('text/event-stream') ? false : compression.filter(req, res) }));
