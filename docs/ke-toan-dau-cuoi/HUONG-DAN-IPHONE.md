@@ -23,34 +23,54 @@ Lưu ý: ở một số đời iOS, khi mở từ biểu tượng trên màn hì
 
 App chấm công dùng GPS chạy nền (khi khóa máy), chấm công và check-in ảnh có vị trí. Trên iPhone, những việc này chỉ app cài đặt làm được, web không làm được. Muốn cài app lên iPhone của nhân viên thì Apple bắt buộc có tài khoản **Apple Developer Program**.
 
-### Chọn loại tài khoản
+### Chủ đã chọn: tài khoản cá nhân (09/11/2026)
 
-| | Cá nhân | Công ty (khuyên dùng) |
+Phí 99 USD/năm, bằng loại công ty. Không cần mã D-U-N-S nên làm được ngay.
+
+Cần biết trước khi đăng ký:
+- Trên TestFlight và App Store, app hiện **họ tên thật của người đứng tên**, không hiện tên công ty. Nên để chủ đứng tên.
+- Chỉ người đứng tên quản lý chứng chỉ và tài khoản. Người được mời vào App Store Connect chỉ dùng được App Store Connect.
+- Muốn đổi sang tài khoản công ty về sau thì gửi yêu cầu cho Apple; app được giữ nguyên. Khi đó cần mã D-U-N-S, và Apple có thể xử lý vài tuần.
+
+### Bước 1: chủ tự đăng ký (khoảng 30 phút)
+
+Tôi không đăng ký hay trả phí thay được: đây là tạo tài khoản và thanh toán.
+
+1. Bật **xác thực hai yếu tố** cho Apple ID của chủ: Cài đặt › tên của bạn › Đăng nhập & Bảo mật.
+2. Vào `https://developer.apple.com/programs/enroll/` hoặc mở app **Apple Developer** trên iPhone. Đăng nhập Apple ID, chọn loại **Individual** (cá nhân).
+3. Điền họ tên đúng như giấy tờ, địa chỉ, số điện thoại. Đồng ý điều khoản, rồi trả phí bằng thẻ.
+4. Chờ email **"Welcome to the Apple Developer Program"**.
+
+### Bước 2: sau khi có tài khoản, việc của chủ (một lần)
+
+1. Gửi tôi **Team ID** (10 ký tự, ở developer.apple.com › Account › Membership details). **Không gửi mật khẩu.**
+2. Khi tôi chạy lệnh build iOS, chủ tự đăng nhập Apple ID vào ô ẩn trong terminal. Mã xác thực hai yếu tố sẽ về iPhone của chủ.
+3. Thêm app iOS vào dự án Firebase `fieldpulse-bao-long` để nút "Đăng nhập Google" chạy trên iPhone. Tôi hướng dẫn từng bước khi tới lúc. File tải về gửi qua EAS, không đưa vào mã nguồn.
+
+### Bước 3: cài app cho nhân viên
+
+| | TestFlight bằng link công khai (khuyên dùng) | Cài thẳng (ad hoc) |
 | --- | --- | --- |
-| Phí | 99 USD/năm | 99 USD/năm |
-| Giấy tờ | Apple ID có bảo mật 2 lớp, thẻ thanh toán | Thêm mã **D-U-N-S** của công ty (miễn phí, đăng ký qua Dun & Bradstreet, thường 1–30 ngày) |
-| Thời gian duyệt | Thường trong ngày | Vài ngày đến khoảng 2 tuần |
-| Tên hiện trên app | Tên người đăng ký | Tên công ty |
-| Thêm người cùng quản lý, thử nội bộ | Chỉ một người | Nhiều người |
+| Nhân viên làm gì | Cài app **TestFlight** từ App Store, bấm link mời, cài FieldPulse | Mở link đăng ký máy, chờ tôi build lại, mở link cài, rồi bật **Chế độ nhà phát triển** (Cài đặt › Quyền riêng tư & Bảo mật) |
+| Apple duyệt | Có, cho bản thử đầu tiên | Không |
+| Giới hạn | Tối đa 10.000 người. Mỗi bản dùng 90 ngày, tôi build bản mới trước khi hết hạn | Tối đa 100 iPhone mỗi năm. Thêm máy mới thì phải build lại |
+| Hợp khi | Từ vài người trở lên, có người vào người ra | Một hai máy cần gấp, trước khi Apple duyệt xong |
 
-Khuyên dùng loại **Công ty**: app là của công ty, cần thêm nhiều người, và đổi từ cá nhân sang công ty về sau phải làm việc với Apple. Cần gấp thì đăng ký cá nhân trước để có app sớm.
+Lý do không dùng nhóm thử nội bộ của TestFlight: với tài khoản cá nhân, người thử nội bộ phải là người dùng App Store Connect có vai trò như Developer hay Marketing. Như vậy nhân viên sẽ vào được trang quản lý app.
 
-### Sau khi có tài khoản, việc của chủ (một lần)
+Bản sửa nhỏ vẫn tới iPhone qua cập nhật trong app, giống Android hiện nay. Chỉ phải build lại khi bản TestFlight sắp hết 90 ngày hoặc khi thêm phần native.
 
-1. Đăng ký xong, gửi tôi **tên tài khoản** (Team ID), **không gửi mật khẩu**.
-2. Khi tôi chạy lệnh build iOS, chủ tự gõ đăng nhập Apple vào ô ẩn trong terminal. Hoặc chủ tạo **App Store Connect API key** và tự dán vào EAS.
-3. Tôi build app iOS (cùng code với Android), đưa lên **TestFlight** và gửi link mời.
-4. Nhân viên cài app **TestFlight** từ App Store, bấm link mời, cài FieldPulse.
-
-Bản TestFlight dùng được 90 ngày, sau đó tôi build bản mới. Muốn lâu dài thì đưa lên App Store ở chế độ không công khai (chỉ ai có link mới cài được). Cách này cần Apple duyệt.
+Khi duyệt bản thử, Apple có thể hỏi vì sao app dùng vị trí lúc khóa máy. Tôi soạn sẵn câu trả lời: vị trí chỉ để chấm công và ghi lộ trình trong giờ làm, nhân viên được báo trước.
 
 ### Việc tôi sẽ làm khi có tài khoản
 
-- Thêm cấu hình build iOS vào `apps/mobile/eas.json`. Hiện chỉ có Android.
-- Thêm cấu hình thông báo đẩy cho iPhone.
-- Thử trên iPhone thật trước khi báo xong.
+- Thêm phần iOS vào `apps/mobile/eas.json`. Hiện chỉ có Android.
+- Đăng ký mã app iOS `com.tracking.mobile` với Apple. Nếu mã này đã có người dùng thì đổi mã riêng cho iOS; Android giữ nguyên.
+- Cấu hình đăng nhập Google cho iPhone. Hiện chưa có, và build iOS sẽ thiếu phần này nếu bỏ qua.
+- Thông báo đẩy: khi build, EAS tạo khóa APNs. App đã gửi thông báo qua Expo nên server không phải sửa.
+- Thử trên iPhone thật (máy của chủ hoặc một nhân viên) trước khi báo xong.
 
-Lời văn xin quyền camera, vị trí và vị trí nền trong `app.config.js` đã có sẵn.
+Lời xin quyền camera, vị trí, vị trí nền và Face ID trong `app.config.js` đã có sẵn.
 
 ## Nguồn (đọc ngày 09/11/2026)
 
@@ -59,3 +79,7 @@ Lời văn xin quyền camera, vị trí và vị trí nền trong `app.config.j
 - [Cá nhân hay công ty (Choicely)](https://www.choicely.com/blog/individual-vs-organization-developer-account)
 - [Giới hạn của web app trên iOS (MagicBell)](https://www.magicbell.com/blog/pwa-ios-limitations-safari-support-complete-guide)
 - [Lỗi camera trong web app trên màn hình chính iOS (WebKit bug 202884)](https://bugs.webkit.org/show_bug.cgi?id=202884)
+- [Thêm người thử nội bộ, tài khoản cá nhân và App Store Connect (Apple)](https://www.developer.apple.com/help/app-store-connect/test-a-beta-version/add-internal-testers)
+- [Cài thẳng (ad hoc) bằng EAS, giới hạn 100 máy (Expo)](https://docs.expo.dev/build/internal-distribution/)
+- [Chế độ nhà phát triển trên iOS 16 trở lên (Expo)](https://docs.expo.dev/guides/ios-developer-mode/)
+- [Đổi tài khoản cá nhân sang công ty (Median)](https://median.co/blog/how-to-change-your-apple-developer-account-from-individual-to-organization)
