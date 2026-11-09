@@ -23,7 +23,7 @@ Module.prototype.require = function (id: string) {
   if (id === '@/hooks/useSurfaceMotion') return { useSurfaceMotion: () => {} };
   if (id === '@/hooks/useVisibilityInterval') return { useVisibilityInterval: () => {} };
   if (id === '@/components/providers/ToastProvider') return { useToast: () => ({ showToast() {} }) };
-  if (id === '@/components/providers/DeveloperAccessProvider' || id === './providers/DeveloperAccessProvider') return { useDeveloperAccess: () => devAllowed, devFetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) };
+  if (id === '@/components/providers/DeveloperAccessProvider' || id === './providers/DeveloperAccessProvider') return { useDeveloperAccess: () => devAllowed, useDeveloperChecked: () => true, devFetch: async () => ({ ok: false, status: 500, json: async () => ({}) }) };
   if (id.endsWith('fx/ScrambleText')) return { __esModule: true, default: ({ text }: any) => React.createElement('span', null, text) };
   if (id.endsWith('three/hooks/useGfxQuality')) return { useGfxQuality: () => ({ tier: 'off', isEnabled: false, isLow: false, isHigh: false }) };
   if (id.endsWith('three/hooks/useReducedMotion')) return { useReducedMotion: () => false };

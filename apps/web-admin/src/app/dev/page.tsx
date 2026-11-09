@@ -33,6 +33,7 @@ export default function DevPage() {
   const [selectedDevice, setSelectedDevice] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [snapshotsOff, setSnapshotsOff] = useState(false);
 
   // SY-130, SY-EP-06, SY-EP-07: /dev/overview + /dev/devices song song
   const load = useCallback(async (next?: string) => {
@@ -42,9 +43,11 @@ export default function DevPage() {
         devFetch(`${API_URL}/api/v1/dev/overview`),
         devFetch(`${API_URL}/api/v1/dev/devices?limit=20${next ? `&cursor=${encodeURIComponent(next)}` : ''}`),
       ]);
-      if (!overviewResponse.ok || !devicesResponse.ok) throw new Error(DEV_ERROR_LOAD);
-      const [info, list] = await Promise.all([overviewResponse.json(), devicesResponse.json()]);
-      setOverview(info); setDevices(list.data); setCursor(list.nextCursor);
+      // /dev/devices answers 404 while snapshot storage is off on the server (DEV_SNAPSHOTS_ENABLED): show the overview anyway
+      const snapshotsOff = overviewResponse.ok && devicesResponse.status === 404;
+      if (!overviewResponse.ok || (!devicesResponse.ok && !snapshotsOff)) throw new Error(DEV_ERROR_LOAD);
+      const [info, list] = await Promise.all([overviewResponse.json(), snapshotsOff ? { data: [], nextCursor: null } : devicesResponse.json()]);
+      setOverview(info); setDevices(list.data); setCursor(list.nextCursor); setSnapshotsOff(snapshotsOff);
     } catch (err) { setError(err instanceof Error ? err.message : DEV_ERROR_GENERIC); }
     finally { setLoading(false); }
   }, []);
@@ -157,7 +160,11 @@ export default function DevPage() {
             <Chip tone="info">Nguồn: mobile POST /dev/snapshots (≤16 KB, ±15 phút)</Chip>
           </div>
           {!devices.length && (
-            <div className="sys-cell-empty">Chưa có snapshot. Mở modal chẩn đoán trên thiết bị dev để gửi.</div>
+            <div className="sys-cell-empty">
+              {snapshotsOff
+                ? 'Máy chủ đang tắt lưu snapshot (DEV_SNAPSHOTS_ENABLED trên Render), nên chưa có thiết bị nào. Các số liệu phía trên vẫn đúng.'
+                : 'Chưa có snapshot. Mở modal chẩn đoán trên thiết bị dev để gửi.'}
+            </div>
           )}
           <div className="sys-table-wrap">
             <table className="sys-table" style={{ minWidth: 1040 }}>

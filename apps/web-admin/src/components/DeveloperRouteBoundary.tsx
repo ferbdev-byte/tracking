@@ -1,6 +1,6 @@
 'use client';
 import { usePathname } from 'next/navigation';
-import { useDeveloperAccess } from './providers/DeveloperAccessProvider';
+import { useDeveloperAccess, useDeveloperChecked } from './providers/DeveloperAccessProvider';
 
 /**
  * Cổng client cho /dev, /dev/*, /system-health, /sessions (SY-009, SY-H-03).
@@ -40,8 +40,11 @@ const LINK: React.CSSProperties = {
 export default function DeveloperRouteBoundary({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const allowed = useDeveloperAccess();
+  const checked = useDeveloperChecked();
   const protectedRoute = pathname === '/dev' || pathname.startsWith('/dev/') || pathname === '/system-health' || pathname === '/sessions';
   if (protectedRoute && !allowed) {
+    // the server has not answered yet for this account: say so, never "Không có quyền" to a developer for a moment
+    if (!checked) return <div style={WRAP}><p role="status" style={BODY}>Đang kiểm tra quyền nhà phát triển…</p></div>;
     return (
       <div style={WRAP}>
         <section aria-labelledby="dev-boundary-title" style={CARD}>
