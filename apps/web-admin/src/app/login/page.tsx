@@ -10,6 +10,7 @@ import ScrambleText from '../../components/fx/ScrambleText';
 import AnimatedLogo from '../../components/login/AnimatedLogo';
 import SciFiInput from '../../components/login/SciFiInput';
 import BurstCheckbox from '../../components/login/BurstCheckbox';
+import AppDownload from '../../components/login/AppDownload';
 import { useGfxQuality } from '../../components/three/hooks/useGfxQuality';
 import { useReducedMotion } from '../../components/three/hooks/useReducedMotion';
 import '../../components/calm/sys/calm-login.css';
@@ -274,6 +275,9 @@ export default function LoginPage() {
             </button>
             {isSuccess && <p className="calm-login-ok" role="status">Đang chuyển về Bảng điều khiển…</p>}
           </form>
+
+          {/* Ứng dụng điện thoại (09/11/2026): Android và iPhone */}
+          <AppDownload />
 
           {/* Footer (SH-044) */}
           <p className="calm-login-footer">FieldPulse Admin · Chỉ dành cho Quản trị viên</p>

@@ -117,6 +117,23 @@ Ngày 09/11/2026. Phần web và API đã phát hành sáng cùng ngày (giai đ
 - **"1.234" kg được đọc là 1234 kg** (nghìn), theo quy tắc của web. Dòng "= 1,234 tấn" và thành tiền hiện ngay bên dưới, nên đọc sai sẽ thấy liền. Muốn ghi số lẻ thì gõ dấu phẩy, ví dụ "1,5".
 - **Kế toán xem được Tiền mặt theo sổ**, giữ nguyên quyết định ở giai đoạn 1.
 
+## Bổ sung: nút tải app trên trang đăng nhập web
+
+Chủ yêu cầu chiều 09/11: "thêm đường link ios vào web, thêm 2 icon android và ios".
+
+- **Vị trí:** dưới khung đăng nhập của web, mục "Ứng dụng điện thoại cho nhân viên". Trang này ai cũng mở được, nên gửi link web cho nhân viên là đủ.
+- **Nút Android:** tải thẳng file APK 1.0.6 (bản 11, 181 MB), đúng bản production đang chạy trên các máy. File nằm trên EAS:
+  - link công khai, đã kiểm tải được;
+  - **EAS xóa file này ngày 06/12/2026**, trước ngày đó phải thay link trong `apps/web-admin/src/components/login/appLinks.ts` bằng bản build mới hoặc bản sao trên Drive công ty;
+  - test `app-download` báo lỗi khi `version` hoặc `versionCode` của app khác link, để nhớ thay link sau mỗi lần build APK mới.
+- **Nút iPhone:** chưa có app iOS, nên bấm vào thì hiện hướng dẫn tạm:
+  - app iPhone đang chờ tài khoản Apple Developer;
+  - kế toán và quản lý: Safari → Chia sẻ → "Thêm vào Màn hình chính";
+  - nhân viên chấm công dùng iPhone: tạm thời chưa chấm công được.
+
+  Có link TestFlight thì điền vào `IOS_TESTFLIGHT_URL`, nút tự thành link cài.
+- **Đã kiểm:** test mới 3/3, typecheck web sạch; xem trên trình duyệt ở cỡ máy tính và 375 px, không tràn ngang (ảnh 13, 14).
+
 ## Rủi ro còn lại và việc nên làm sau
 
 - **Chế độ dev của app** (Metro `--dev`) báo lệch phiên bản Worklets: JS 0.10.1, plugin Babel 0.10.4.

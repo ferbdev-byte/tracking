@@ -177,6 +177,27 @@
 
 /* Footer (SH-044) + panel phải (SH-043, chỉ lg+) */
 .calm-login-footer { margin: 0; color: rgba(255, 255, 255, 0.6); font-size: 13px; line-height: 18px; font-weight: 500; text-align: center; }
+
+/* Ứng dụng điện thoại (09/11/2026): Android tải APK, iPhone TestFlight hoặc hướng dẫn tạm — hai nút kiểu huy hiệu cửa hàng */
+.calm-login-apps { display: flex; flex-direction: column; gap: 10px; }
+.calm-login-apps-h { margin: 0; color: rgba(255, 255, 255, 0.85); font-size: 14px; line-height: 20px; font-weight: 600; text-align: center; }
+.calm-login-apps-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.calm-login-app {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 6px 14px;
+  border-radius: var(--calm-radius-sm); border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.1);
+  color: #ffffff; font: inherit; text-decoration: none; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.calm-login-app:hover { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.45); }
+.calm-login-app:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+.calm-login-app[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); }
+.calm-login-app-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.calm-login-app-small { font-size: 12px; line-height: 14px; font-weight: 500; color: rgba(255, 255, 255, 0.75); }
+.calm-login-app-big { font-size: 17px; line-height: 22px; font-weight: 700; }
+.calm-login-apps-hint { margin: 0; color: rgba(255, 255, 255, 0.65); font-size: 12px; line-height: 17px; font-weight: 500; text-align: center; }
+.calm-login-apps-ios {
+  margin: 0; padding: 12px 14px 12px 30px; border-radius: var(--calm-radius-sm); background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2); color: rgba(255, 255, 255, 0.9); font-size: 13px; line-height: 19px; display: grid; gap: 6px;
+}
 .calm-login-side { display: none; flex: 0 1 420px; flex-direction: column; align-items: center; gap: 12px; text-align: center; pointer-events: none; }
 @media (min-width: 1024px) { .calm-login-side { display: flex; } }
 .calm-login-pill {
