@@ -125,11 +125,12 @@ async function main() {
   const cv = (await db.$queryRaw`SELECT "version" FROM "BankConnection" WHERE "id"=${c.json.id}` as any[])[0].version;
   assert.equal((await bi('sa', 'POST', `/connections/${c.json.id}/activate`, { version: cv, ownerConfirmed: true, ownerGrantEvidence: 'Chủ tài khoản tự liên kết trên SePay (kiểm thử)', apiToken: world.token })).status, 200);
   let seq = 0;
-  const incoming = (amount: number, content: string) => {
-    const t = { id: randomUUID(), transaction_date: vn(new Date(Date.now() - (60 - ++seq) * 60000)), account_number: pa.number, va: null, transfer_type: 'in', amount_in: amount, amount_out: 0, accumulated: 0, transaction_content: content, reference_number: `FT${tag}${seq}`, code: null, bank_brand_name: 'ACB', bank_account_id: pa.id, va_id: null, webhook_success: false };
+  const bankLine = (type: 'in' | 'out', amount: number, content: string) => {
+    const t = { id: randomUUID(), transaction_date: vn(new Date(Date.now() - (60 - ++seq) * 60000)), account_number: pa.number, va: null, transfer_type: type, amount_in: type === 'in' ? amount : 0, amount_out: type === 'out' ? amount : 0, accumulated: 0, transaction_content: content, reference_number: `FT${tag}${seq}`, code: null, bank_brand_name: 'ACB', bank_account_id: pa.id, va_id: null, webhook_success: false };
     world.txns.push(t);
     return t;
   };
+  const incoming = (amount: number, content: string) => bankLine('in', amount, content);
   const poll = async () => assert.equal((await poller.pollConnection(db, c.json.id, { fetchImpl: fakeFetch, sleep: async () => undefined, force: true })).status, 'OK');
   const line = async (ref: string) => (await db.$queryRaw`SELECT "id","classification","movementId" FROM "AccountingBankTransaction" WHERE "organizationId"=${org.id} AND "reference"=${ref}` as any[])[0];
   const vua = (await acc('sa', 'POST', '/parties', { name: 'Vựa Hòa Phát' })).json.data.id as string;
@@ -292,6 +293,38 @@ async function main() {
     assert.equal(again.status, 200); assert.equal(again.json.replay, true);
     assert.equal(await entries(), n + 2);
     assert.equal((await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'REVENUE', cashDeposit: true })).json.code, 'CASH_DEPOSIT_LABEL');
+  });
+
+  await test('Rút 2 triệu từ ACB về tiền mặt: một cặp chuyển nội bộ (ngân hàng ra, tiền mặt vào), tiền mặt tăng; ACB báo tiền ra thì ghi “chi phí” bị chặn, “Rút tiền mặt” khớp', async () => {
+    const id = randomUUID();
+    const n = await entries();
+    const r = await acc('acct', 'POST', '/cash/withdrawals', { id, amount: '2000000', date: day(0), accountId: keToan.id });
+    assert.equal(r.status, 201, JSON.stringify(r.json));
+    assert.equal(r.json.data.balance, '3000000');
+    assert.equal(r.json.data.kind, 'WITHDRAWAL');
+    const pair = await db.$queryRaw`SELECT e."kind",m."method",m."direction",m."accountId" FROM "AccountingEntry" e JOIN "AccountingMovement" m ON m."entryId"=e."id" WHERE e."transferGroupId"=${id} ORDER BY e."kind"` as any[];
+    assert.deepEqual(pair, [
+      { kind: 'TRANSFER_IN', method: 'CASH', direction: 'IN', accountId: null },
+      { kind: 'TRANSFER_OUT', method: 'BANK', direction: 'OUT', accountId: keToan.id },
+    ]);
+    assert.equal((await acc('acct', 'POST', '/cash/withdrawals', { id, amount: '2000000', date: day(0), accountId: keToan.id })).json.data.replay, true);
+    assert.equal((await acc('acct', 'POST', '/cash/deposits', { id, amount: '2000000', date: day(0), accountId: keToan.id })).json.code, 'REQUEST_ID_USED', 'a withdrawal id is never reused as a deposit');
+    assert.equal((await acc('it', 'POST', '/cash/withdrawals', { id: randomUUID(), amount: '1000', date: day(0), accountId: keToan.id })).status, 403);
+    assert.equal(await entries(), n + 2);
+    assert.equal(await db.auditLog.count({ where: { organizationId: org.id, action: 'ACCOUNTING_CASH_WITHDRAWAL' } }), 1);
+    const t = bankLine('out', 2_000_000, 'RUT TIEN MAT');
+    await poll();
+    const l = await line(t.reference_number);
+    const asExpense = await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'EXPENSE', noParty: true });
+    assert.equal(asExpense.status, 409); assert.equal(asExpense.json.code, 'WITHDRAWAL_LIKELY');
+    assert.equal((await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'INTERNAL_TRANSFER', cashDeposit: true })).json.code, 'CASH_DEPOSIT_LABEL', 'money out is never a deposit');
+    const ok = await acc('acct', 'POST', `/bank/${l.id}/confirm`, { id: randomUUID(), classification: 'INTERNAL_TRANSFER', cashWithdrawal: true });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json));
+    assert.equal(ok.json.depositId, id);
+    assert.equal(await entries(), n + 2, 'matched, nothing new recorded');
+    assert.equal((await cash()).balance, '3000000');
+    const list = (await acc('acct', 'GET', '/cash')).json.data.deposits;
+    assert.deepEqual(list.filter((d: any) => d.id === id).map((d: any) => [d.kind, d.seenOnBank]), [['WITHDRAWAL', true]]);
   });
 
   await test('Khoản tiền vào bình thường (khách chuyển khoản) vẫn ghi doanh thu được: chặn chỉ khi trùng một lần nộp chưa khớp', async () => {

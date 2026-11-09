@@ -508,7 +508,11 @@ router.get("/goods/recent", safe(async (req, res) => res.json({ data: await good
 router.get("/goods/prices", safe(async (req, res) => res.json({ data: await goods.priceHistory(prisma, actor(req).organizationId, req.query.name) })));
 router.get("/cash", safe(async (req, res) => res.json({ data: { ...(await cash.cashOnHand(prisma, actor(req).organizationId)), deposits: await cash.deposits(prisma, actor(req).organizationId) } })));
 router.post("/cash/deposits", safe(async (req, res) => {
-  const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), req.body));
+  const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), { ...req.body, kind: "DEPOSIT" }));
+  return res.status(data.replay ? 200 : 201).json({ data });
+}));
+router.post("/cash/withdrawals", safe(async (req, res) => {
+  const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), { ...req.body, kind: "WITHDRAWAL" }));
   return res.status(data.replay ? 200 : 201).json({ data });
 }));
 /* ─────────────── Phase 2: partner list (D-16), categories, duplicate warning ─────────────── */

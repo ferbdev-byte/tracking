@@ -133,10 +133,12 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   if (!label || label === "UNCLASSIFIED" || !CLASSIFICATIONS.includes(label)) throw new AccountingError("Chọn khoản này là gì.", 400, { code: "LABEL_REQUIRED" });
   const plan = POSTABLE[label];
 
-  // "Nộp tiền mặt" (09/11/2026): an incoming line that is cash handed in becomes an internal transfer matched to its deposit.
-  if (input?.cashDeposit === true) {
-    if (label !== "INTERNAL_TRANSFER" || line.direction !== "IN")
-      throw new AccountingError("“Nộp tiền mặt” chỉ dùng cho tiền vào, loại chuyển nội bộ.", 400, { code: "CASH_DEPOSIT_LABEL" });
+  // "Nộp tiền mặt" / "Rút tiền mặt" (09/11/2026): a line that is cash moving between the bank and the cash box becomes an internal
+  // transfer matched to that deposit or withdrawal (recorded from the line when it was not recorded yet).
+  if (input?.cashDeposit === true || input?.cashWithdrawal === true) {
+    const want = input?.cashDeposit === true ? "IN" : "OUT";
+    if (label !== "INTERNAL_TRANSFER" || line.direction !== want)
+      throw new AccountingError(want === "IN" ? "“Nộp tiền mặt” chỉ dùng cho tiền vào, loại chuyển nội bộ." : "“Rút tiền mặt” chỉ dùng cho tiền ra, loại chuyển nội bộ.", 400, { code: "CASH_DEPOSIT_LABEL" });
     if (!line.movementId && (line.classification !== label || line.classifiedByRuleId)) await classify(tx, actor, { ids: [id], classification: label });
     const done = await depositFromLine(tx, actor, id, { id: input?.id, note: input?.note });
     return { lineId: id, classification: label, entryId: null, depositId: done.id, ruleId: null, replay: done.replay };

@@ -30,6 +30,8 @@ async function payment(id, value, reference = randomUUID()) { const e = await ge
   await db.exec(`INSERT INTO "Organization" VALUES ('org-a'),('org-b'); INSERT INTO "User" VALUES ('maker','org-a','Fixture maker','maker'),('checker','org-a','Fixture checker','checker'),('outsider','org-b','Fixture outsider','outsider');`);
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261030090000_internal_accounting/migration.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261102120000_accounting_parties/migration.sql'), 'utf8'));
+  // goods lines on records (09/11/2026): create/edit read and write AccountingEntryItem
+  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261122090000_accounting_goods_cash/migration.sql'), 'utf8'));
   for (const v of ['0', '-1', '1.2', '01', '1000000000000', 1000]) assert.throws(() => rules.amount(v));
   const draft = request({ status: 'APPROVED' }); await run(service.create, actor, draft); assert.equal((await get(draft.id)).status, 'DRAFT');
   await assert.rejects(run(service.entry, outsider, draft.id), /Không tìm/);

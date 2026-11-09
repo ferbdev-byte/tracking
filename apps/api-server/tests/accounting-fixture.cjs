@@ -33,6 +33,8 @@ module.exports = async function accountingFixture(seed = false) {
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261105090000_bank_provider_integration/migration.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261107090000_accounting_m2_posting/migration.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261108090000_accounting_direct_post_check/migration.sql'), 'utf8'));
+  // goods lines on records and the deposit link (09/11/2026): create/edit read and write AccountingEntryItem
+  await db.exec(fs.readFileSync(path.join(root, 'prisma/migrations/20261122090000_accounting_goods_cash/migration.sql'), 'utf8'));
   const bank = load(path.join(root, 'src/services/accounting/bank.ts'));
   const service = load(path.join(root, 'src/services/accounting/workflow.ts'));
   const run = (fn, who, ...args) => prisma.$transaction(tx => fn(tx, who, ...args));
