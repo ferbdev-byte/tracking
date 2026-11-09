@@ -37,3 +37,6 @@ skills-lock.json
 .graphify*
 graphify-out/
 
+
+# Archify drafts and receipts
+.archify/
