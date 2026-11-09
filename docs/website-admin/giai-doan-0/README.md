@@ -13,7 +13,7 @@ Ngày 10/11/2026. Thuộc đề xuất [DE-XUAT-TRACKING-LAM-ADMIN-CHO-WEB-BAOLO
 | Quyền truy cập Vercel | Team Vercel chỉ có **1 thành viên: chủ (OWNER)**. 20 bản triển khai gần nhất đều do tài khoản của chủ tạo, từ repo `ferbdev-byte/baolongscrap.vn`. |
 | Bề mặt bảo mật của web đang chạy | Có CSP, HSTS (preload), `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. Điểm yếu để cải thiện sau: `script-src` cho phép `'unsafe-eval'` và `'unsafe-inline'` cùng `cdn.jsdelivr.net`; `connect-src` cho phép mọi `*.supabase.co`. |
 | Hạ tầng làm mới nội dung | Web đã dùng ISR 5 phút cho blog, và đường `/api/admin/blogs` làm mới khi xuất bản. Rất hợp với thiết kế "đọc qua cache" của đề xuất. |
-| Form trên trang | Trang có nhắc `api.emailjs.com` nhưng `connect-src` của CSP không cho phép gọi tới đó, nên đường gửi thư bằng EmailJS từ trình duyệt nhiều khả năng không chạy; form chính là `/api/contact` (lưu `contacts`, báo Telegram). Chưa kiểm form ở trang chủ gửi chính xác vào đâu. |
+| Form trên trang | Trang `/contact` dùng `ModernContactSection` và form giữa trang chủ (`ScrapMarketBait`) đều gửi **thẳng `/api/contact`** (lưu `contacts`, báo Telegram), nên ở giai đoạn 1 chỉ cần một điểm để ghi song song. Còn một component cũ `Contact/ContactForm.js` gọi EmailJS trước rồi mới lưu; vì CSP không cho gọi `api.emailjs.com` nên nếu có trang nào còn dùng nó thì sẽ báo lỗi và **không lưu** yêu cầu. Mình chưa xác nhận có trang nào còn dùng (nhiều khả năng là mã cũ). |
 | Zalo Mini App | **Đang được phát triển** (nhánh `feat/zalo-mini-app`, có bản xem trước ngày 09/11). Nó gọi `/api/contact` từ Zalo. Giai đoạn 1 phải giữ đường này chạy: để web vẫn nhận form rồi chuyển tiếp sang tracking. |
 
 ## 2. Việc của chủ
