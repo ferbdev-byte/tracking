@@ -5,6 +5,7 @@ import { isKeptBy, keeperError } from "./keeper";
 import { classify, CLASSIFICATIONS } from "./bankStatements";
 import * as bankRules from "./bankRules";
 import { createEntryFromLine, POSTABLE } from "./bankPosting";
+import { depositFromLine } from "./cash";
 
 /**
  * Biến động tài khoản kế toán (07/11/2026). The accountant's ACB movements arrive by themselves (SePay polling); the account's
@@ -131,6 +132,15 @@ export async function confirm(tx: DB, actor: Actor, lineId: string, input: any) 
   if (label === "PERSONAL") throw new AccountingError("Chỉ SUPER_ADMIN ghi khoản riêng, ở màn Ngân hàng.", 403, { code: "PERSONAL_OWNER_ONLY" });
   if (!label || label === "UNCLASSIFIED" || !CLASSIFICATIONS.includes(label)) throw new AccountingError("Chọn khoản này là gì.", 400, { code: "LABEL_REQUIRED" });
   const plan = POSTABLE[label];
+
+  // "Nộp tiền mặt" (09/11/2026): an incoming line that is cash handed in becomes an internal transfer matched to its deposit.
+  if (input?.cashDeposit === true) {
+    if (label !== "INTERNAL_TRANSFER" || line.direction !== "IN")
+      throw new AccountingError("“Nộp tiền mặt” chỉ dùng cho tiền vào, loại chuyển nội bộ.", 400, { code: "CASH_DEPOSIT_LABEL" });
+    if (!line.movementId && (line.classification !== label || line.classifiedByRuleId)) await classify(tx, actor, { ids: [id], classification: label });
+    const done = await depositFromLine(tx, actor, id, { id: input?.id, note: input?.note });
+    return { lineId: id, classification: label, entryId: null, depositId: done.id, ruleId: null, replay: done.replay };
+  }
 
   // Already settled (a second press, a retry, another device): answer with what exists, never write again.
   if (line.movementId) {

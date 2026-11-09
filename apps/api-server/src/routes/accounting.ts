@@ -36,6 +36,8 @@ import * as entryImport from "../services/accounting/entryImport";
 import * as files from "../services/accounting/files";
 import * as fileStore from "../services/storage/fileStore";
 import * as contracts from "../services/accounting/contracts";
+import * as goods from "../services/accounting/goods";
+import * as cash from "../services/accounting/cash";
 import { ZipWriter } from "../services/accounting/zip";
 import * as transparency from "../services/accounting/transparency";
 import { hasSalaryAdvances } from "../services/accounting/salaryAdvanceHook";
@@ -500,6 +502,15 @@ router.put(
 );
 /* Làm lại Kế toán, đợt 4: "Ghi nhanh" context — partners with how money last moved with them and their last group (read only). */
 router.get("/quick/context", safe(async (req, res) => res.json(await quickContext(prisma, actor(req).organizationId))));
+/* Hàng hóa theo cân và tiền mặt (owner 09/11/2026): each item's last selling/buying price, one item's price over time, the cash the books
+   say is on hand, the deposits recorded, and "Nộp tiền mặt vào tài khoản" (one deposit = one internal transfer, never income). */
+router.get("/goods/recent", safe(async (req, res) => res.json({ data: await goods.recentGoods(prisma, actor(req).organizationId) })));
+router.get("/goods/prices", safe(async (req, res) => res.json({ data: await goods.priceHistory(prisma, actor(req).organizationId, req.query.name) })));
+router.get("/cash", safe(async (req, res) => res.json({ data: { ...(await cash.cashOnHand(prisma, actor(req).organizationId)), deposits: await cash.deposits(prisma, actor(req).organizationId) } })));
+router.post("/cash/deposits", safe(async (req, res) => {
+  const data = await prisma.$transaction((tx) => cash.deposit(tx, actor(req), req.body));
+  return res.status(data.replay ? 200 : 201).json({ data });
+}));
 /* ─────────────── Phase 2: partner list (D-16), categories, duplicate warning ─────────────── */
 router.get(
   "/parties",
@@ -564,7 +575,7 @@ router.get(
     );
     if (!entries.length)
       throw new AccountingError("Không tìm thấy hồ sơ.", 404);
-    const [movements, settlements, documents, history, adjustments] =
+    const [movements, settlements, documents, history, adjustments, goodsLines] =
       await Promise.all([
         prisma.$queryRaw<
           any[]
@@ -581,10 +592,12 @@ router.get(
         prisma.$queryRaw<
           any[]
         >`SELECT a.*,u."fullName" AS "requesterName" FROM "AccountingAdjustment" a JOIN "User" u ON u."id"=a."requestedBy" WHERE a."entryId"=${id} AND a."organizationId"=${org} ORDER BY a."createdAt" DESC LIMIT 200`,
+        goods.goodsOf(prisma, org, id),
       ]);
     return res.json(
       serialize({
         entry: withTotals(entries[0]),
+        goods: goodsLines,
         movements,
         settlements,
         documents,

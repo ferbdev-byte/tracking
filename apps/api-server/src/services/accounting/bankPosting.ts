@@ -5,6 +5,7 @@ import { requireKeeperOrOwner } from "./keeper";
 import { history, type Actor } from "./workflow";
 import { resolveParty } from "./parties";
 import { requirePrivateAccess } from "./privacy";
+import { likelyDeposit } from "./cash";
 
 /**
  * M2: the accountant turns ONE verified bank line into ONE income/expense record, in ONE database transaction, with no separate approver
@@ -53,6 +54,12 @@ export async function createEntryFromLine(tx: DB, actor: Actor, lineId: string, 
   }
   if (plan.direction !== line.direction) throw new AccountingError("Loại giao dịch không khớp chiều tiền. Phân loại lại rồi thử lại.", 409);
   if (!line.accountId) throw new AccountingError("Giao dịch chưa gắn với tài khoản trong danh mục nên chưa thể ghi sổ.", 409, { code: "ACCOUNT_REQUIRED" });
+  // Cash already counted when it was received must not become income a second time when it is handed in to the bank.
+  if (plan.kind === "INCOME") {
+    const dep = await likelyDeposit(tx, actor.organizationId, line);
+    if (dep)
+      throw new AccountingError(`Khoản tiền vào này trùng số tiền với lần nộp tiền mặt ngày ${String(dep.date).split("-").reverse().join("/")} chưa khớp: đó là tiền mặt nộp vào, không phải doanh thu. Chọn “Nộp tiền mặt” để khớp, không ghi doanh thu lần nữa.`, 409, { code: "DEPOSIT_LIKELY", depositId: dep.depositId });
+  }
   const account = (await tx.$queryRaw<any[]>`SELECT "name","bookTreatment","isActive" FROM "AccountingAccount" WHERE "id"=${line.accountId} AND "organizationId"=${actor.organizationId}`)[0];
   // A person's own account never becomes company income/expense by default: the SUPER_ADMIN decides how each account counts.
   if (!account || account.bookTreatment !== "COMPANY")

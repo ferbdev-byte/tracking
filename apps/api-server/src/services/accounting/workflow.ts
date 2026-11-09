@@ -20,6 +20,7 @@ import {
 import { resolveParty } from "./parties";
 import { bankBalance } from "./cashbook";
 import { salaryAdvancePaid } from "./salaryAdvanceHook";
+import { goodsOf, parseGoods, requireGoodsTotal, saveGoods } from "./goods";
 type DB = Pick<Prisma.TransactionClient, "$queryRaw" | "$executeRaw">;
 export interface Actor {
   id: string;
@@ -153,6 +154,9 @@ export async function create(tx: DB, actor: Actor, input: any) {
       ? { party: input.party as string, partyId: null as string | null }
       : await resolveParty(tx, actor, input, String(input.kind));
   const a = fields({ ...input, party: who.party });
+  // What was sold or bought (owner 09/11/2026): goods lines whose sum must be the record's amount.
+  const goods = parseGoods(a.kind, input.goods);
+  requireGoodsTotal(goods, a.amount);
   const count =
     await tx.$executeRaw`INSERT INTO "AccountingEntry" ("id","organizationId","createdBy","kind","title","party","partyId","category","workplace","amount","date","dueDate","note","missingDocumentReason","payrollSlipId") VALUES (${id},${actor.organizationId},${actor.id},${a.kind},${a.title},${a.party},${who.partyId},${a.category},${a.workplace},${a.amount},${a.date}::date,${a.dueDate}::date,${a.note},${a.missingDocumentReason},${source?.id || null}) ON CONFLICT DO NOTHING`;
   if (!count) {
@@ -166,7 +170,8 @@ export async function create(tx: DB, actor: Actor, input: any) {
       "Mã hồ sơ hoặc phiếu lương đã được dùng. Tải lại danh sách để kiểm tra.",
     );
   }
-  await history(tx, actor, id, "CREATE", { ...a, partyId: who.partyId });
+  if (goods?.length) await saveGoods(tx, actor.organizationId, id, goods);
+  await history(tx, actor, id, "CREATE", { ...a, partyId: who.partyId, ...(goods?.length ? { goods } : {}) });
   return id;
 }
 export async function edit(tx: DB, actor: Actor, id: string, input: any) {
@@ -189,8 +194,13 @@ export async function edit(tx: DB, actor: Actor, id: string, input: any) {
       ? { ...input, title: e.title, party: e.party, amount: String(e.amount) }
       : { ...input, party: who.party },
   );
+  // Goods lines are replaced only when sent; otherwise the lines already on the record must still add up to the amount.
+  const goods = parseGoods(e.kind, input.goods);
+  const before = await goodsOf(tx, actor.organizationId, id);
+  requireGoodsTotal(goods ?? (before.length ? parseGoods(e.kind, before) : undefined), a.amount);
+  if (goods !== undefined) await saveGoods(tx, actor.organizationId, id, goods);
   await tx.$executeRaw`UPDATE "AccountingEntry" SET "title"=${a.title},"party"=${a.party},"partyId"=${who.partyId},"category"=${a.category},"workplace"=${a.workplace},"amount"=${a.amount},"date"=${a.date}::date,"dueDate"=${a.dueDate}::date,"note"=${a.note},"missingDocumentReason"=${a.missingDocumentReason},"status"='DRAFT',"version"="version"+1,"updatedAt"=NOW() WHERE "id"=${id} AND "organizationId"=${actor.organizationId}`;
-  await history(tx, actor, id, "EDIT", { before: e, after: { ...a, partyId: who.partyId } });
+  await history(tx, actor, id, "EDIT", { before: before.length ? { ...e, goods: before } : e, after: { ...a, partyId: who.partyId, ...(goods !== undefined ? { goods } : {}) } });
 }
 export async function transition(tx: DB, actor: Actor, id: string, input: any) {
   const e = await entry(tx, actor, id, input.version);
