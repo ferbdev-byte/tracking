@@ -13,13 +13,15 @@ import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { FINANCE_ROLES } from '../api/finance';
 import { getAdvanceEmployees, AdvanceEmployee } from '../api/salaryAdvance';
 import {
-  BankChoice, bankChoice, canPayNow, digitsOf, dropUnsent, getCompanyBankAccounts, getEntry, groupDigits, isConnectionError, keepUnsent, loadUnsent,
-  photoStillThere, QUICK_TEXT, QuickForm, QuickKind, quickProblems, QuickStep, quickSteps, recordQuick, STEP_TEXT, vnToday,
+  BankChoice, bankChoice, canPayNow, digitsOf, dropUnsent, formGoods, getCompanyBankAccounts, getEntry, groupDigits, isConnectionError, keepUnsent, loadUnsent,
+  photoStillThere, QUICK_TEXT, QuickForm, QuickKind, quickProblems, QuickStep, quickSteps, quantityText, recordQuick, STEP_TEXT, vnToday,
 } from '../api/accountingEntry';
+import { cashPaymentWarning, goodsBody, goodsTotal, lineAmount } from '../accounting/goodsForm';
+import GoodsLines from '../components/GoodsLines';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const newIds = () => ({ entryId: String(uuid.v4()), payId: String(uuid.v4()) });
-const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '' });
+const blank = (kind: QuickKind): QuickForm => ({ kind, title: '', party: '', amount: '', date: vnToday(), paid: true, method: 'CASH', accountId: '', photoUri: '', goods: [] });
 
 /** Two or three choices side by side (Chi/Thu, Đã chi/Chưa chi, Tiền mặt/Chuyển khoản). */
 export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
@@ -85,6 +87,9 @@ export default function QuickEntryScreen({ navigation, route }: any) {
   }, [form.kind, people]);
 
   const problems = quickProblems(form, bank).concat(form.paid && form.date > vnToday() ? ['Ngày trong tương lai thì chưa ghi được là đã trả tiền.'] : []);
+  const goods = formGoods(form);
+  // R1: a purchase of 5 triệu or more paid in cash loses the VAT deduction; a warning only, what really happened is recorded
+  const cashWarning = form.paid ? cashPaymentWarning(form.kind, form.method, form.amount) : null;
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (people || []).filter(p => !q || `${p.name} ${p.employeeCode || ''}`.toLowerCase().includes(q)).slice(0, 8);
@@ -137,6 +142,9 @@ export default function QuickEntryScreen({ navigation, route }: any) {
           <Card style={s.gap}>
             <Text style={[s.h2, { color: c.successText }]} accessibilityRole="alert">Đã ghi nhận {QUICK_TEXT[r.kind].title.replace('Ghi ', '').toLowerCase()} {groupDigits(r.amount)} đ</Text>
             <Text style={s.body}>{r.title}{r.party ? ` · ${r.party}` : ''} · {formatDay(r.date)}</Text>
+            {goodsBody(formGoods(r)).map((g, i) => (
+              <Text key={i} style={s.body}>{g.name}: {quantityText(g.quantity)} {g.unit} × {groupDigits(g.unitPrice)} đ = {groupDigits(lineAmount(g) || '0')} đ</Text>
+            ))}
             <Text style={s.body}>{!r.paid ? `${QUICK_TEXT[r.kind].unpaid}: ghi tiền sau trong hồ sơ.` : result.paymentWaiting ? 'Chưa ghi tiền: công ty chưa có tài khoản ngân hàng trong sổ. Ghi tiền sau trong hồ sơ.' : `${QUICK_TEXT[r.kind].paid} (${r.method === 'CASH' ? 'tiền mặt' : 'chuyển khoản'}).`}</Text>
             <Text style={s.hint}>{r.photoUri ? 'Ảnh chứng từ đã lưu vào hồ sơ; web Kế toán thấy ngay.' : r.kind === 'EXPENSE' ? 'Chưa có chứng từ: hồ sơ nằm trong “Chứng từ còn thiếu” để chụp bổ sung.' : 'Web Kế toán thấy hồ sơ này ngay.'}</Text>
           </Card>
@@ -156,12 +164,16 @@ export default function QuickEntryScreen({ navigation, route }: any) {
           <Choice label="Loại khoản" value={form.kind} options={[['EXPENSE', 'Khoản chi'], ['INCOME', 'Khoản thu']]} onChange={kind => !lock && set({ kind })} />
         ) : null}
 
-        <Text style={s.label}>Số tiền</Text>
+        <Text style={s.label}>Số tiền{goods.length ? ' (tự tính từ hàng hóa)' : ''}</Text>
         <View style={s.amountRow}>
-          <TextInput style={[s.input, s.amount]} value={groupDigits(form.amount)} onChangeText={v => set({ amount: digitsOf(v) })} editable={!lock}
-            keyboardType="number-pad" placeholder="0" placeholderTextColor={c.inkSubtle} accessibilityLabel="Số tiền, đồng" />
+          <TextInput style={[s.input, s.amount, goods.length ? s.computed : null]} value={groupDigits(form.amount)} onChangeText={v => set({ amount: digitsOf(v) })} editable={!lock && !goods.length}
+            keyboardType="number-pad" placeholder="0" placeholderTextColor={c.inkSubtle} accessibilityLabel={goods.length ? 'Số tiền, đồng, tự tính từ các dòng hàng' : 'Số tiền, đồng'} testID="quick-amount" />
           <Text style={s.unit}>đ</Text>
         </View>
+        {form.kind !== 'ADVANCE' ? (
+          <GoodsLines kind={form.kind} rows={goods} disabled={lock} showErrors={tried}
+            onChange={rows => set({ goods: rows, amount: rows.length ? goodsTotal(rows) ?? '' : form.amount })} />
+        ) : null}
 
         <Text style={s.label}>{form.kind === 'ADVANCE' ? 'Mục đích ứng' : 'Nội dung'}</Text>
         <TextInput style={s.input} value={form.title} onChangeText={title => set({ title })} editable={!lock} maxLength={200}
@@ -209,6 +221,7 @@ export default function QuickEntryScreen({ navigation, route }: any) {
                 : bank.state === 'one' ? <Text style={s.hint}>Qua tài khoản {bank.account.name}.</Text>
                 : <Choice label="Tài khoản ngân hàng" value={form.accountId} options={bank.accounts.map(a => [a.id, a.name] as [string, string])} onChange={accountId => !lock && set({ accountId })} />
             ) : null}
+            {cashWarning ? <Text style={s.warn} accessibilityRole="alert" testID="cash-r1-warning">{cashWarning}</Text> : null}
           </>
         ) : null}
 
@@ -272,6 +285,7 @@ const s = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm },
   amount: { flex: 1, minWidth: 0, fontSize: 24, lineHeight: 32, fontWeight: '600', fontVariant: ['tabular-nums'], minHeight: 56 },
   unit: { ...t.sectionTitle, color: c.inkMuted },
+  computed: { backgroundColor: c.surfaceSunken },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: sp.sm },
   choiceItem: { flexGrow: 1, flexBasis: '30%', minHeight: 48, borderRadius: theme.radius.control, borderWidth: 1, borderColor: c.borderControl, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: sp.s3 },
   choiceOn: { backgroundColor: c.navy, borderColor: c.navy },

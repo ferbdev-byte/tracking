@@ -11,7 +11,7 @@ import { hapticFeedback } from '../utils/haptics';
 import { pickReceiptPhoto, sendError } from '../utils/receiptPhoto';
 import { vnd } from '../api/finance';
 import { dayLabel } from '../api/salaryAdvance';
-import { attachPhoto, downloadDocument, EntryDoc, entryStateText, EntryView, getEntry, KIND_TEXT } from '../api/accountingEntry';
+import { attachPhoto, downloadDocument, EntryDoc, EntryGoods, entryStateText, EntryView, getEntry, groupDigits, KIND_TEXT, quantityText } from '../api/accountingEntry';
 
 const c = theme.colors, t = theme.typography, sp = theme.spacing;
 const MAX_DOCS = 5;
@@ -46,6 +46,32 @@ export function DocRow({ doc }: { doc: EntryDoc }) {
       {uri ? <Image source={{ uri }} style={s.preview} resizeMode="contain" accessibilityLabel={`Ảnh chứng từ ${doc.name}`} /> : null}
       {error ? <Text style={s.error} accessibilityRole="alert">{error}</Text> : null}
     </View>
+  );
+}
+
+/** What was sold or bought (09/11/2026): each line at the price of its own day, and their sum (= the record's amount). */
+export function GoodsList({ goods, kind }: { goods: EntryGoods[]; kind: string }) {
+  const total = goods.reduce((n, g) => n + BigInt(g.amount || '0'), BigInt(0)).toString();
+  return (
+    <>
+      <Text style={s.section} accessibilityRole="header">Hàng hóa {['INCOME', 'RECEIVABLE'].includes(kind) ? 'bán' : 'mua'} ({goods.length})</Text>
+      <Card style={s.gap}>
+        {goods.map((g, i) => (
+          <View key={i} style={[s.goodsRow, i > 0 && s.goodsLine]} accessible
+            accessibilityLabel={`${g.name}, ${quantityText(g.quantity)} ${g.unit}, đơn giá ${groupDigits(g.unitPrice)} đồng, thành tiền ${groupDigits(g.amount)} đồng`}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.strong}>{g.name}</Text>
+              <Text style={s.hint}>{quantityText(g.quantity)} {g.unit} × {groupDigits(g.unitPrice)} đ/{g.unit}</Text>
+            </View>
+            <Text style={s.money}>{groupDigits(g.amount)} đ</Text>
+          </View>
+        ))}
+        <View style={[s.goodsRow, s.goodsLine]}>
+          <Text style={[s.strong, { flex: 1 }]}>Tổng</Text>
+          <Text style={s.money}>{groupDigits(total)} đ</Text>
+        </View>
+      </Card>
+    </>
   );
 }
 
@@ -106,6 +132,8 @@ export default function EntryDetailScreen({ navigation, route }: any) {
               {!view!.documents.length && e.missingDocumentReason ? <Text style={s.hint}>Lý do chưa có chứng từ: {e.missingDocumentReason}</Text> : null}
             </Card>
 
+            {view!.goods.length ? <GoodsList goods={view!.goods} kind={e.kind} /> : null}
+
             <Text style={s.section} accessibilityRole="header">Chứng từ ({view!.documents.length})</Text>
             {notice ? <Text style={[s.strong, { color: c.successText }]} accessibilityRole="alert">{notice}</Text> : null}
             {view!.documents.length ? <Card style={s.gap}>{view!.documents.map(d => <DocRow key={d.id} doc={d} />)}</Card>
@@ -136,4 +164,7 @@ const s = StyleSheet.create({
   hint: { ...t.caption, color: c.inkMuted },
   error: { ...t.bodyStrong, color: c.dangerText },
   preview: { width: '100%', height: 320, borderRadius: theme.radius.control, backgroundColor: c.surfaceSunken },
+  money: { ...t.bodyStrong, color: c.ink, fontVariant: ['tabular-nums'] },
+  goodsRow: { flexDirection: 'row', alignItems: 'center', gap: sp.sm, paddingVertical: sp.xs },
+  goodsLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line, paddingTop: sp.sm },
 });

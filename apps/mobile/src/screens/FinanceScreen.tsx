@@ -4,9 +4,11 @@ import { View, Text, StyleSheet, ScrollView, RefreshControl, TextInput, Pressabl
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
-import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt, Wallet, FileText, PlayCircle } from 'lucide-react-native';
+import { ArrowUpRight, ArrowDownLeft, Users, HandCoins, Camera, Plus, Landmark, Receipt, Wallet, FileText, PlayCircle, Banknote } from 'lucide-react-native';
 import { theme, TAB_BAR_HEIGHT } from '../theme';
-import { Button, Card, FigureTile, ListRow, LivePulse, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
+import { Button, Card, Chip, FigureTile, ListRow, LivePulse, ScreenHeader, Sheet, StateView, Skeleton, errorStatus } from '../components/ui';
+import { getCash, type CashOnHand } from '../api/cash';
+import { cashMoveWords, type CashMoveKind } from '../accounting/cashMove';
 import HubPart from '../components/HubPart';
 import { HUB_PARTS } from '../accounting/hub';
 import { hubBankSummary, type BankFeed } from '../accounting/bankFeed';
@@ -150,6 +152,46 @@ export function MissingDocs({ list, onOpen }: { list: MissingDoc[]; onOpen: (id:
   );
 }
 
+/**
+ * Tiền mặt theo sổ (09/11/2026), the web's cash card: what the books say the cash box holds (cash in − cash out recorded), with
+ * "Nộp tiền mặt vào tài khoản" and "Rút tiền mặt từ tài khoản" (each one internal transfer, never income or expense) and the
+ * last moves with whether ACB has shown them yet. The holder counts the real cash against this figure.
+ */
+export function CashCard({ cash, onMove }: { cash: Load<CashOnHand>; onMove: (kind: CashMoveKind) => void }) {
+  if (cash === null) return <Skeleton height={124} borderRadius={theme.radius.card} />;
+  if (!cash.ok) return <Text style={s.error}>{errorStatus(cash.error) === 403 ? 'Bạn chưa xem được tiền mặt theo sổ.' : 'Chưa tải được tiền mặt theo sổ. Kéo xuống để tải lại.'}</Text>;
+  const v = cash.value;
+  const negative = String(v.balance).startsWith('-');
+  const today = v.inToday !== '0' || v.outToday !== '0' ? ` Hôm nay: vào ${vnd(v.inToday)}, ra ${vnd(v.outToday)}.` : '';
+  const last = v.lastDeposit ? ` Nộp gần nhất: ${vnd(v.lastDeposit.amount)} ngày ${dayLabel(v.lastDeposit.date)}.` : '';
+  return (
+    <View style={s.gap} testID="cash-card">
+      <FigureTile size="lg" tint="amber" icon={Banknote} label="Tiền mặt theo sổ" value={Math.round(Number(v.balance) || 0)} format={n => vnd(n)} valueTone={negative ? 'warn' : undefined}
+        accessibilityLabel={`Tiền mặt theo sổ ${vnd(v.balance)}`} />
+      <Text style={s.hint}>Tiền mặt đã thu, đã rút về trừ tiền mặt đã chi, đã nộp{v.since ? `, từ ${dayLabel(v.since)}` : ''}. Đếm tiền thực tế để đối chiếu.{today}{last}</Text>
+      {negative ? <Text style={s.warnBox}>Số âm nghĩa là có khoản chi tiền mặt mà tiền mặt vào chưa được ghi: tiền rút từ tài khoản (bấm “Rút tiền mặt từ tài khoản”), khoản thu tiền mặt, hoặc tiền mặt có sẵn từ trước khi dùng sổ. Ghi các khoản đó để số khớp với tiền đếm được.</Text> : null}
+      <Button title={cashMoveWords('DEPOSIT').title} size="lg" style={tinted(HUB_PARTS.cash.fg)} icon={<ArrowDownLeft size={20} color={c.onNavy} />} onPress={() => onMove('DEPOSIT')}
+        accessibilityLabel="Nộp tiền mặt vào tài khoản công ty" testID="cash-deposit" />
+      <Button title={cashMoveWords('WITHDRAWAL').title} variant="secondary" icon={<ArrowUpRight size={18} color={c.ink} />} onPress={() => onMove('WITHDRAWAL')}
+        accessibilityLabel="Rút tiền mặt từ tài khoản công ty" testID="cash-withdraw" />
+      {v.deposits.length ? (
+        <Card padding="xs">
+          {v.deposits.slice(0, 3).map((d, i) => (
+            <View key={d.id} style={[s.task, i > 0 && s.taskLine]} accessible
+              accessibilityLabel={`${dayLabel(d.date)}, ${cashMoveWords(d.kind).short} ${vnd(d.amount)}${d.accountName ? `, ${d.accountName}` : ''}, ${d.seenOnBank ? 'ACB đã báo, đã khớp' : 'chờ ACB báo'}`}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.strong}>{cashMoveWords(d.kind).short} {vnd(d.amount, false)} đ</Text>
+                <Text style={s.hint} numberOfLines={1}>{dayLabel(d.date)}{d.accountName ? ` · ${d.accountName}` : ''}</Text>
+              </View>
+              <Chip label={d.seenOnBank ? 'ACB đã báo, đã khớp' : 'Chờ ACB báo'} tone={d.seenOnBank ? 'ok' : 'mute'} />
+            </View>
+          ))}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
 /** Biến động ACB on the hub: which account, whether movements arrive by themselves, how many wait for a press. */
 export function BankPartBody({ feed, role }: { feed: Load<BankFeed>; role: string | null }) {
   const p = HUB_PARTS.bank;
@@ -185,6 +227,7 @@ export default function FinanceScreen({ navigation, route }: any) {
   const [adj, setAdj] = useState<Load<Adjustment[]>>(null);
   const [missing, setMissing] = useState<Load<MissingDoc[]>>(null);
   const [feed, setFeed] = useState<Load<BankFeed>>(null);
+  const [cash, setCash] = useState<Load<CashOnHand>>(null);
   const [inbox, setInbox] = useState<InboxFile[]>([]);
   const [unsent, setUnsent] = useState<Unsent[]>([]);
   const [done, setDone] = useState<string | null>(null);
@@ -204,7 +247,7 @@ export default function FinanceScreen({ navigation, route }: any) {
     const key = (part: string) => hubKey(userId, part);
     const kept = <T,>(part: string, set: (v: Load<T>) => void) => { const hit = peek<T>(key(part)); if (hit) set({ ok: true, value: hit.value }); return hit?.at; };
     const times = [owner ? kept('balance', setBalance) : undefined, kept(`summary:${ym}`, setSummary), kept('tasks', setTasks), kept('adjustments', setAdj), kept('missing', setMissing),
-      kept('bankfeed', setFeed)]
+      kept('bankfeed', setFeed), kept('cash', setCash)]
       .filter((at): at is number => typeof at === 'number');
     const keptInbox = peek<InboxFile[]>(key('inbox'));
     if (keptInbox) setInbox(keptInbox.value);
@@ -213,6 +256,7 @@ export default function FinanceScreen({ navigation, route }: any) {
     await Promise.all([
       owner ? fresh('balance', getCashBalance, setBalance) : Promise.resolve(), fresh(`summary:${ym}`, () => getMonthSummary(ym), setSummary), fresh('tasks', getAccountingTasks, setTasks),
       fresh('adjustments', getPendingAdjustments, setAdj), fresh('missing', getMissingDocuments, setMissing), fresh('bankfeed', () => getBankFeed(), setFeed),
+      fresh('cash', getCash, setCash),
       settle(share(key('inbox'), getInboxFiles)).then(ib => setInbox(ib?.ok ? ib.value : [])),
     ]);
     setUpdated(Date.now()); setRefreshing(false);
@@ -287,6 +331,8 @@ export default function FinanceScreen({ navigation, route }: any) {
                 ))}
               </Card>
             </> : null}
+            {/* Tiền mặt theo sổ, nộp và rút (09/11/2026): the same card as the web's Thu chi. */}
+            <CashCard cash={cash} onMove={kind => go('CashMove', { kind })} />
           </HubPart>
 
           {/* 3. Ứng và công nợ: salary and work advances, and what is still owed (figures of this month's summary). */}
@@ -355,6 +401,7 @@ const s = StyleSheet.create({
   body: { ...theme.typography.body, color: c.ink },
   strong: { ...theme.typography.bodyStrong, color: c.ink },
   error: { ...theme.typography.bodyStrong, color: c.dangerText },
+  warnBox: { ...theme.typography.body, color: c.warningText, backgroundColor: c.warningTint, padding: theme.spacing.s3, borderRadius: theme.radius.control },
   section: { ...theme.typography.sectionTitle, color: c.ink, marginTop: theme.spacing.sm },
   money: { ...theme.typography.bodyStrong, fontVariant: ['tabular-nums'] },
   rowBetween: { flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.sm },

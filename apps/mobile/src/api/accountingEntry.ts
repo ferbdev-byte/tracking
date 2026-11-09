@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getAuthToken } from '../services/TokenStorage';
 import type { LineParty } from '../accounting/quickLine';
 import type { QuickRecord } from '../accounting/quickLinePlan';
+import { goodsBody, goodsProblems, goodsTotal, type GoodsRow, type RecentGoods } from '../accounting/goodsForm';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://tracking-ih70.onrender.com';
 const BASE = `${API_URL}/api/v1/accounting`;
@@ -18,14 +19,16 @@ export interface EntrySnapshot {
   id: string; kind: string; title: string; party: string; amount: string; paid: string; remaining: string; date: string;
   status: string; version: number; documents: number; missingDocumentReason: string; approvedBy: string | null; createdBy: string;
 }
-export interface EntryView { entry: EntrySnapshot; documents: EntryDoc[] }
+/** One goods line of a sale or purchase as the server keeps it ("1000" / "1234.5" kg, prices and amounts in đồng). */
+export interface EntryGoods { name: string; unit: string; quantity: string; unitPrice: string; amount: string }
+export interface EntryView { entry: EntrySnapshot; documents: EntryDoc[]; goods: EntryGoods[] }
 export interface BankAccount { id: string; name: string }
 
 /** The record as the web shows it, or null when it does not exist (yet) in this organisation. */
 export async function getEntry(id: string): Promise<EntryView | null> {
   try {
     const r = await axios.get(`${BASE}/entries/${encodeURIComponent(id)}`, { headers: await auth(), timeout: 30000 });
-    return { entry: r.data?.entry, documents: r.data?.documents || [] };
+    return { entry: r.data?.entry, documents: r.data?.documents || [], goods: Array.isArray(r.data?.goods) ? r.data.goods : [] };
   } catch (e: any) {
     if (e?.response?.status === 404) return null;
     throw e;
@@ -133,6 +136,21 @@ export interface QuickForm {
   method: PayMethod | '';
   accountId: string;
   photoUri: string;
+  /** What was sold or bought (09/11/2026), optional: with lines the amount is their sum. Never on an advance. */
+  goods?: GoodsRow[];
+}
+/** A quantity as people read it: "1000.000" → "1.000", "1234.5" → "1.234,5" (thousands with ".", decimals with ","). */
+export function quantityText(q: string): string {
+  const [whole, frac = ''] = String(q).split('.');
+  const f = frac.replace(/0+$/, '');
+  return `${groupDigits(whole.replace(/^0+(?=\d)/, ''))}${f ? `,${f}` : ''}`;
+}
+/** The goods lines this form really carries: only a sale or a purchase has them (an entry kept before 09/11 has none). */
+export const formGoods = (f: Pick<QuickForm, 'kind' | 'goods'>): GoodsRow[] => (f.kind === 'INCOME' || f.kind === 'EXPENSE' ? f.goods ?? [] : []);
+/** Each item's last selling and buying price (the web's /goods/recent), offered as the default price of a goods line. */
+export async function getRecentGoods(): Promise<RecentGoods[]> {
+  const r = await axios.get(`${BASE}/goods/recent`, { headers: await auth(), timeout: 30000 });
+  return Array.isArray(r.data?.data) ? r.data.data : [];
 }
 export const QUICK_TEXT: Record<QuickKind, { title: string; party: string; paid: string; unpaid: string; submit: string; placeholder: string }> = {
   EXPENSE: { title: 'Ghi khoản chi', party: 'Người nhận tiền', paid: 'Đã chi', unpaid: 'Chưa chi', submit: 'Ghi khoản chi', placeholder: 'Ví dụ: Mua dầu máy' },
@@ -165,7 +183,12 @@ export function quickProblems(f: QuickForm, bank: BankChoice | null): string[] {
   else if (f.title.trim().length > 200) out.push('Nội dung tối đa 200 ký tự.');
   if (f.party.trim().length > 200) out.push('Tên người nhận/trả tối đa 200 ký tự.');
   if (f.kind === 'ADVANCE' && !f.party.trim()) out.push('Chọn nhân viên nhận ứng.');
-  if (!/^[1-9]\d{0,11}$/.test(f.amount)) out.push('Nhập số tiền.');
+  // goods lines: the web's words (entryForm.goodsProblem); the amount is their sum, so it is not asked separately
+  const goods = formGoods(f);
+  if (goods.length && Object.keys(goodsProblems(goods)).length) out.push('Điền đủ tên hàng, số lượng và đơn giá ở từng dòng hàng (hoặc bỏ dòng thừa).');
+  else if (goods.length && goodsTotal(goods) !== f.amount) out.push('Số tiền phải bằng tổng các dòng hàng.');
+  else if (goods.length && !/^[1-9]\d{0,11}$/.test(f.amount)) out.push('Tổng các dòng hàng phải lớn hơn 0 đ.');
+  if (!goods.length && !/^[1-9]\d{0,11}$/.test(f.amount)) out.push('Nhập số tiền.');
   if (f.paid && !f.method) out.push('Chọn tiền mặt hay chuyển khoản.');
   if (f.paid && f.method === 'BANK' && bank?.state === 'many' && !transferAccount(bank, f.accountId)) out.push('Chọn tài khoản ngân hàng đã chuyển hoặc nhận tiền.');
   return out;
@@ -204,9 +227,12 @@ export async function recordQuick(f: QuickForm, ids: { entryId: string; payId: s
     onStep?.(step);
     if (step === 'create') {
       const party = f.party.trim();
+      const goods = formGoods(f);
       await axios.post(`${BASE}/entries`, {
         id: ids.entryId, kind: f.kind, title: f.title.trim(), ...(party ? { party } : { noParty: true }), category: 'Khác',
         amount: f.amount, date: f.date, note: '', missingDocumentReason: f.kind === 'EXPENSE' && !f.photoUri ? MISSING_DOCUMENT_LATER : '',
+        // the server checks again that the amount is the sum of the lines (and the database CHECK each line's amount)
+        ...(goods.length ? { goods: goodsBody(goods) } : {}),
       }, { headers: await auth(), timeout: 30000 });
     } else if (step === 'photo') {
       await uploadEntryPhoto(ids.entryId, f.photoUri, await version());

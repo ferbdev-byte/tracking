@@ -48,6 +48,7 @@ import QuickEntryScreen from '../screens/QuickEntryScreen';
 import AdvancePayScreen from '../screens/AdvancePayScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
 import EntryDetailScreen from '../screens/EntryDetailScreen';
+import CashMoveScreen from '../screens/CashMoveScreen';
 import BankFeedScreen from '../screens/BankFeedScreen';
 import VideoGuideScreen from '../screens/VideoGuideScreen';
 
@@ -242,6 +243,8 @@ export default function AppNavigator({
         <Stack.Screen name="AdvancePay" component={AdvancePayScreen} />
         <Stack.Screen name="Documents" component={DocumentsScreen} />
         <Stack.Screen name="EntryDetail" component={EntryDetailScreen} />
+        {/* Nộp / rút tiền mặt (09/11/2026): one internal transfer between the cash box and the company bank account. */}
+        <Stack.Screen name="CashMove" component={CashMoveScreen} />
         {/* Biến động ACB (07/11/2026): the keeper's own account movements; the server answers only what the keeper may see. */}
         <Stack.Screen name="BankFeed" component={BankFeedScreen} />
         {/* Video hướng dẫn (07/11/2026): the web's step-by-step Kế toán videos, opened from Kế toán. */}
